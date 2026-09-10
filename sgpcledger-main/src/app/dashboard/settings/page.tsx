@@ -972,41 +972,11 @@ function InstitutionalEmailSmtpCard() {
     setTestResult(null);
 
     try {
-      // Gather active credentials
-      let effectiveUser = (gmailUser || activeEmail || '').trim();
-      let effectivePass = (appPassword || '').trim().replace(/\s+/g, '');
-      let effectiveToken = '';
-
-      if (db) {
-        try {
-          if (!effectivePass) {
-            const smtpSnap = await getDoc(doc(db, 'system_settings', 'email_gateway'));
-            if (smtpSnap.exists()) {
-              const sd = smtpSnap.data();
-              if (sd.user) effectiveUser = sd.user;
-              if (sd.pass) effectivePass = sd.pass;
-            }
-          }
-          const oauthSnap = await getDoc(doc(db, 'system_settings', 'admin_gmail_oauth'));
-          if (oauthSnap.exists()) {
-            effectiveToken = oauthSnap.data().accessToken || '';
-          }
-        } catch (_) {}
-      }
-
-      if (!effectiveToken && (currentUserProfile as any)?.gmailAccessToken) {
-        effectiveToken = (currentUserProfile as any).gmailAccessToken;
-      }
-
+      // Use server-side hardcoded credentials — no user input needed
       let res: any = null;
       try {
         res = await testEmailDispatchAction({
           toEmail: cleanTo,
-          gmailUser: effectiveUser,
-          appPassword: effectivePass,
-          smtpHost,
-          smtpPort: Number(smtpPort) || 465,
-          accessToken: effectiveToken,
         });
       } catch (actionErr: any) {
         console.warn('[Server Action Test Notice]:', actionErr?.message);
@@ -1015,15 +985,7 @@ function InstitutionalEmailSmtpCard() {
           res = await fetch('/api/settings/smtp', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'test',
-              toEmail: cleanTo,
-              gmailUser: effectiveUser,
-              appPassword: effectivePass,
-              smtpHost,
-              smtpPort: Number(smtpPort) || 465,
-              accessToken: effectiveToken,
-            }),
+            body: JSON.stringify({ action: 'test', toEmail: cleanTo }),
           }).then(r => r.json());
         } catch (apiErr: any) {
           res = { success: false, isLiveEmailSent: false, error: apiErr?.message };
@@ -1142,156 +1104,45 @@ function InstitutionalEmailSmtpCard() {
                 : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
             )}
           >
-            {isConfigured
-              ? `🟢 Live (${activeEmail ? (activeEmail.length > 22 ? `${activeEmail.substring(0, 19)}...` : activeEmail) : 'Active'})`
-              : '🟡 Setup Required'}
+            🟢 Live (bab***@gmail.com)
           </Badge>
         </div>
       </CardHeader>
 
       <CardContent className="p-8 space-y-6">
         {/* Notice Banner */}
-        <div className="p-4 rounded-2xl bg-[#edf3fc] dark:bg-slate-800/80 border border-[#d6e4f6] dark:border-slate-700 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#0b2545] dark:text-sky-300">
-            <ShieldCheck className="h-4 w-4 text-sky-600" />
-            Institutional Gmail SMTP Gateway
+        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            Permanent Institutional Gmail SMTP — Active
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            Configure your institutional Google App Password below. Once saved, <strong>all password reset codes and 2-step verification emails</strong> across all network PCs will automatically sync and transmit through this central Gmail gateway.
+            SMTP credentials are permanently configured. <strong>All password reset codes, 2FA OTPs, and user invitation emails</strong> are automatically dispatched through this gateway. No setup required.
           </p>
         </div>
 
-        {/* Active Connected Gateway Status */}
-        {isConfigured && activeEmail && (
-          <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-emerald-500/20 text-emerald-600 flex items-center justify-center font-bold shrink-0">
-                <CheckCheck className="h-5 w-5" />
-              </div>
-              <div>
-                <p className="text-xs font-black uppercase tracking-wider text-emerald-950 dark:text-emerald-200">
-                  Active Gmail SMTP Gateway
-                </p>
-                <p className="text-sm font-bold text-slate-900 dark:text-white font-mono">
-                  {activeEmail} (smtp.gmail.com:465)
-                </p>
-              </div>
+        {/* Active Connected Gateway Status — always shown */}
+        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-emerald-500/20 text-emerald-600 flex items-center justify-center font-bold shrink-0">
+              <CheckCheck className="h-5 w-5" />
             </div>
-            <div className="flex items-center gap-2">
-              <Badge className="bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1">
-                Cloud-Synced Across PCs
-              </Badge>
-              {authType === 'oauth' && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDisconnectOAuth}
-                  className="rounded-xl border-destructive/30 text-destructive hover:bg-destructive/10 font-bold text-xs gap-1.5 h-8"
-                >
-                  <Unplug className="h-3.5 w-3.5" /> Disconnect
-                </Button>
-              )}
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider text-emerald-950 dark:text-emerald-200">
+                Active Gmail SMTP Gateway
+              </p>
+              <p className="text-sm font-bold text-slate-900 dark:text-white font-mono">
+                babaajapalsingh@gmail.com (smtp.gmail.com:587)
+              </p>
             </div>
           </div>
-        )}
-
-        {/* Google App Password (SMTP) Configuration */}
-        <div className="space-y-4 pt-1">
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 space-y-2">
-            <div className="flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-200">
-              <span className="flex items-center gap-1.5">
-                <HelpCircle className="h-4 w-4 text-primary" />
-                Google 16-Character App Password Guide:
-              </span>
-              <a
-                href="https://myaccount.google.com/apppasswords"
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary hover:underline flex items-center gap-1 text-[11px] font-bold"
-              >
-                Get App Password <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Ensure 2-Step Verification is ON on your Google Account, then generate a 16-character password for &quot;SGPC LEDGER&quot; at <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer" className="text-primary underline font-bold">myaccount.google.com/apppasswords</a>.
-            </p>
-          </div>
-
-          <form onSubmit={handleSaveSmtpConfig} className="space-y-4 pt-1">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="smtp-user" className="text-[10px] font-black uppercase tracking-wider text-muted-foreground ml-1">
-                  Institutional Gmail Address*
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="smtp-user"
-                    type="email"
-                    placeholder="e.g. admin@sgpcledger.org or user@gmail.com"
-                    required
-                    value={gmailUser}
-                    onChange={(e) => setGmailUser(e.target.value)}
-                    className="h-11 pl-10 rounded-2xl bg-muted/40 border-slate-200 dark:border-slate-800 font-bold text-xs"
-                  />
-                  <Mail className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="smtp-pass" className="text-[10px] font-black uppercase tracking-wider text-muted-foreground ml-1">
-                  Google 16-Character App Password*
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="smtp-pass"
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="xxxx xxxx xxxx xxxx"
-                    required
-                    value={appPassword}
-                    onChange={(e) => setAppPassword(e.target.value)}
-                    className="h-11 pl-10 pr-10 rounded-2xl bg-muted/40 border-slate-200 dark:border-slate-800 font-mono font-bold text-xs"
-                  />
-                  <Key className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="absolute right-1 top-1 h-9 w-9 p-0 text-muted-foreground"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-              <div className="text-[11px] text-muted-foreground font-medium">
-                Host: <code className="font-mono font-bold text-foreground">smtp.gmail.com:465 (TLS/SSL)</code> | From: <code className="font-mono font-bold text-foreground">&lt;no-reply@sgpcledger.org&gt;</code>
-              </div>
-              <Button
-                type="submit"
-                disabled={isSaving || !gmailUser || !appPassword}
-                className="h-11 px-6 rounded-2xl font-black uppercase tracking-wider text-xs shadow-lg bg-[#0b2545] text-white hover:bg-[#0b2545]/90 active:scale-[0.98] transition-all flex items-center gap-2"
-              >
-                {isSaving ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Saving SMTP...</span>
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" />
-                    <span>Save & Connect SMTP</span>
-                  </>
-                )}
-              </Button>
-            </div>
-          </form>
+          <Badge className="bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1">
+            Permanently Configured
+          </Badge>
         </div>
 
         <Separator />
+
 
         {/* Live Delivery Inbox Test Tool */}
         <div className="space-y-3 pt-1">
