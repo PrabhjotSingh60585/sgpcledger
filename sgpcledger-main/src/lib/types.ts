@@ -1,0 +1,1102 @@
+'use client';
+
+export type Role = {
+  id: string;
+  name: string;
+  description: string;
+  permissions: string[];
+  userId: string;
+  branchId: string;
+};
+
+export type Shift = {
+  id: string;
+  userId: string;
+  branchId: string;
+  name: string;
+  timing: string;
+  isLocked?: boolean;
+};
+
+export type TeamMember = {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  createdBy: string;
+  branchId: string;
+  assignedDuties?: { [key: string]: boolean };
+  signatureURL?: string;
+  assignedPresetId?: string;
+  mustChangePassword?: boolean;
+  isTemporaryPassword?: boolean;
+  temporaryPassword?: string;
+  inviteStatus?: 'pending' | 'active' | 'revoked';
+  invitedAt?: string;
+};
+
+export type NotificationType = 'info' | 'success' | 'warning' | 'error';
+
+export type Notification = {
+  id: string;
+  userId: string;
+  title: string;
+  message: string;
+  type: NotificationType;
+  createdAt: string;
+  read: boolean;
+};
+
+export type UserProfile = {
+  uid: string;
+  id?: string;
+  name?: string;
+  displayName?: string;
+  email?: string;
+  phone?: string;
+  phoneNumber?: string;
+  photoURL?: string;
+  signatureURL?: string;
+  subheader?: string;
+  role?: 'admin' | 'branch' | 'user' | 'hr' | 'payroll_officer';
+  designation?: string;
+  employeeId?: string;
+  branchId?: string;
+  branchName?: string;
+  createdBy?: string;
+  assignedPresetId?: string;
+  mustChangePassword?: boolean;
+  isTemporaryPassword?: boolean;
+  temporaryPassword?: string;
+  invitedBy?: string;
+  invitedAt?: string;
+  inviteStatus?: 'pending' | 'active' | 'revoked';
+  selectedFont?: 'font-sans' | 'font-roboto' | 'font-punjabi' | 'font-serif';
+  selectedTheme?: 'theme-blue' | 'theme-green' | 'theme-orange' | 'theme-purple' | 'theme-red' | 'theme-slate' | 'theme-rose' | 'theme-amber' | 'theme-emerald' | 'theme-indigo' | 'theme-cyan' | 'theme-zinc';
+  salaryPdfSettings?: PdfSettings;
+  employeeTableColumns?: Record<string, boolean>;
+  defaultBankAccountIdForSummary?: string;
+  devSettings?: {
+    theme?: string;
+    hardwareAcceleration?: boolean;
+    fontSize?: number;
+    disableFooterAnimation?: boolean;
+    disableSidebarAnimation?: boolean;
+    hideMaintenanceFolder?: boolean;
+    hideSidebarMenu?: boolean;
+    highDensityMode?: boolean;
+    reducedMotion?: boolean;
+  };
+  keyboardShortcuts?: ShortcutConfigItem[];
+  assignedDuties?: { [key: string]: boolean };
+  gmailAuthorized?: boolean;
+  gmailEmail?: string;
+  gmailAccessToken?: string;
+  appGmailUser?: string;
+  reportLanguage?: 'English' | 'Punjabi';
+  autoApplySignatures?: boolean;
+  twoFactorEnabled?: boolean;
+  twoFactorMethod?: 'gmail_otp' | 'google_authenticator';
+  twoFactorSecret?: string;
+  twoFactorConfirmedAt?: string;
+};
+
+export type PdfSettings = {
+    fontSize: number;
+    cellPadding: number;
+    minCellHeight: number;
+    isHeaderBold: boolean;
+    nameColumnWidth: number;
+    designationColumnWidth: number;
+    contractColumnWidth: number;
+    balanceColumnWidth: number;
+    isAllTextBold: boolean;
+    isAllTextCentered: boolean;
+    srNoColumnWidth?: number;
+    amountColumnWidth?: number;
+    attendanceColumnWidth?: number;
+    deductionColumnWidth?: number;
+    netPayColumnWidth?: number;
+    expenseDetailsColumnWidth?: number;
+    descriptionColumnWidth?: number;
+    paymentDateColumnWidth?: number;
+    paymentAmountColumnWidth?: number;
+    showExpenseDetails?: boolean;
+    showDescription?: boolean;
+    showRemarks?: boolean;
+    salaryBoxSize?: 'compact' | 'standard' | 'spacious' | 'large';
+    salaryBoxScale?: number;
+    lineWidth?: number;
+    showBalanceLeaves?: boolean;
+};
+
+export type Party = {
+  id: string;
+  name: string;
+  type: 'Staff' | 'Vendor' | 'Department' | 'School' | 'College' | 'Budget Head' | 'Grant';
+  userId: string;
+  branchId: string;
+  email?: string;
+  phoneNumber?: string;
+  address?: string;
+  srNo?: number;
+  parentId?: string | null;
+  nature?: 'Income' | 'Expense';
+  preapprovedAmount?: number;
+  utilizedAmount?: number;
+  isLocked?: boolean;
+  isActive?: boolean;
+  status?: 'Pending' | 'Approved' | 'Rejected';
+};
+
+export type AdvanceProof = {
+  dataUrl: string;
+  fileType: string;
+  fileName: string;
+};
+
+export type Advance = {
+  id: string;
+  type?: 'advance' | 'manual_credit' | 'arrears';
+  requestId: string;
+  partyId: string;
+  date: string;
+  budget: string;
+  description: string;
+  budgetHeadId?: string;
+  amount: number;
+  approvedAmount?: number;
+  adjustedAmount: number;
+  status: 'Draft' | 'IN_SUMMARY' | 'Approved' | 'Rejected' | 'Closed' | 'Pending';
+  userId: string;
+  branchId: string;
+  bankAccountId?: string;
+  underPrincipalApproval?: boolean;
+  underSgpcPermission?: boolean;
+  isGrantAdvance?: boolean;
+  isLocked?: boolean;
+  proofs?: AdvanceProof[];
+  summaryId?: string;
+};
+
+export type Expense = {
+  id: string;
+  poId?: string;
+  partyId: string;
+  date: string;
+  description: string;
+  amount: number;
+  billIds: string[];
+  adjustments: { advanceId: string; amount: number }[];
+  billStatus: 'Passed Bill' | 'Unpassed Bill';
+  paymentMode: 'Bank' | 'Cash' | 'To be Paid';
+  userId: string;
+  branchId: string;
+  bankAccountId?: string | null;
+  status: 'Draft' | 'With Storekeeper' | 'With Accountant' | 'With Branch Manager' | 'Approved' | 'Rejected';
+  autoAdjust?: boolean;
+  srNo?: number;
+  billNo?: string;
+  firmName?: string;
+  letterNo?: string;
+  createdBy: string;
+  isLocked?: boolean;
+};
+
+export type Bill = {
+  id: string;
+  expenseId: string;
+  userId: string;
+  branchId: string;
+  url: string;
+  fileType: string;
+  uploadDate: string;
+  uploadedBy: string;
+  status: 'Pending' | 'Passed' | 'Rejected';
+};
+
+export type BankDetail = {
+    id: string;
+    userId: string;
+    branchId: string;
+    bankName: string;
+    accountHolderName: string;
+    accountNumber: string;
+    ifscCode: string;
+};
+
+export type Transaction = (Advance & { type: 'advance' }) | (Expense & { type: 'expense' });
+
+export type EarningComponent = {
+  id: string;
+  name: string;
+  isCustom: boolean;
+  calculationType: 'Fixed' | 'Percentage';
+  value: number;
+  isAttendanceBased: boolean;
+  isApplicable?: boolean;
+};
+
+export type DeductionComponent = {
+  id: string;
+  name: string;
+  isCustom: boolean;
+  calculationType: 'Fixed' | 'Percentage';
+  value: number;
+  isAttendanceBased: boolean;
+  isApplicable?: boolean;
+};
+
+export type ContractType = string;
+
+export type ContractTypeRecord = {
+  id: string;
+  name: string;
+  description?: string;
+  userId: string;
+  branchId: string;
+};
+
+export const ALL_CONTRACT_TYPES: string[] = [
+  'Regular',
+  'Contract',
+  '89 Days',
+  'Part-Time',
+  'Bill Mukta',
+  'Tender',
+  'Adhoc',
+  'Guest Faculty',
+  'Temporary',
+  'Probation',
+];
+
+export type ContractIncrementRule = {
+  enabled: boolean;
+  type: 'Percentage' | 'Fixed';
+  value: number;
+};
+
+export type SalaryStructure = {
+  id: string;
+  userId: string;
+  branchId: string;
+  name: string;
+  paymentMode: 'Fully SGPC Paid' | 'Grant-in-Aid' | 'Bill Mukta';
+  predefinedGovernmentShare?: number;
+  predefinedSgpcShare?: number;
+  adjustableGovernmentShare?: number;
+  adjustableSgpcShare?: number;
+  liabilityPercentage?: number;
+  applyMaxSgpcShareToAll?: boolean;
+  // Contract Type Increment Policy
+  enableContractTypeIncrements?: boolean;
+  eligibleContractTypesForIncrement?: ContractType[];
+  contractTypeIncrementRules?: Partial<Record<ContractType, ContractIncrementRule>>;
+  earnings: EarningComponent[];
+  deductions: DeductionComponent[];
+  isLocked?: boolean;
+  isActive?: boolean;
+};
+
+export type EmployeeGroup = {
+  id: string;
+  name: string;
+  userId: string;
+  branchId: string;
+  srNo?: number;
+  calculationSource?: 'Basic Salary' | 'Daily Wage' | 'Monthly Rent' | 'Gross Salary' | 'Part-time';
+  pdfSettings?: PdfSettings;
+  isLocked?: boolean;
+  proofs?: AdvanceProof[];
+};
+
+export type VanDetail = {
+  id: string;
+  vanNumber: string;
+  routeNo?: string;
+  amount: number;
+  salaryStructureId?: string;
+};
+
+export type ExtraBenefit = {
+  id: string;
+  name: string;
+  amount: number;
+  type?: 'monthly' | 'yearly' | 'one-time' | 'percentage';
+  remarks?: string;
+};
+
+export type IncrementCategory = 
+  | 'Annual Increment' 
+  | 'Promotion' 
+  | 'Pay Scale Revision' 
+  | 'Special Increment' 
+  | 'Stagnation Increment' 
+  | 'DA Hike' 
+  | 'Contractual Revision' 
+  | 'Other';
+
+export type Increment = {
+  id: string;
+  date: string;
+  previousAmount: number;
+  newAmount: number;
+  type: 'increase' | 'decrease';
+  changeType: 'percentage' | 'fixed';
+  changeValue: number;
+  remarks?: string;
+  effectiveDate: string;
+  payScaleName?: string;
+  previousPayScaleName?: string;
+  grade?: string;
+  previousGrade?: string;
+  designation?: string;
+  previousDesignation?: string;
+  category?: IncrementCategory;
+  orderNumber?: string;
+  orderDate?: string;
+  sanctionedBy?: string;
+  recordedBy?: string;
+  recordedByName?: string;
+  extraBenefits?: ExtraBenefit[];
+  extraBenefitsTotal?: number;
+  newGrossAmount?: number;
+  status?: 'Pending' | 'Approved' | 'Rejected';
+  isApproved?: boolean;
+  approvedBy?: string;
+  approvedByName?: string;
+  approvedAt?: string;
+};
+
+export type Employee = {
+  id: string;
+  srNo?: number;
+  title: 'Mr.' | 'Mrs.' | 'Ms.';
+  name: string;
+  groupId?: string;
+  shiftId?: string;
+  designation: string;
+  salaryStructureId?: string;
+  appointmentDate?: string;
+  dateOfBirth?: string;
+  endOfContractDate?: string;
+  contractStartDate?: string;
+  contractEndDate?: string;
+  calculationSource: 'Basic Salary' | 'Daily Wage' | 'Monthly Rent' | 'Gross Salary' | 'Part-time';
+  amount: number;
+  payScaleName?: string;
+  grade?: string;
+  extraBenefits?: ExtraBenefit[];
+  vanNumber?: string;
+  vanNumbers?: string; 
+  fleet?: VanDetail[];
+  workingDays?: number;
+  contractType: string;
+  status: 'Active' | 'Inactive';
+  createdBy: string;
+  branchId: string;
+  accountNumber?: string;
+  ifscCode?: string;
+  allowedCL?: number;
+  allowedML?: number;
+  allowedOtherLeaves?: number;
+  allowedLeavesPerMonth?: number;
+  openingCLBalance?: number;
+  openingMLBalance?: number;
+  openingLWPBalance?: number;
+  carriedForwardLeaves?: number;
+  leaveBalanceYear?: number;
+  leaveNotes?: string;
+  description?: string;
+  isLocked?: boolean;
+  biometricId?: string;
+  phoneNumber?: string;
+  phone?: string;
+  mobileNumber?: string;
+  employeeId?: string;
+  privateVanMobile?: string;
+  contractorId?: string;
+  increments?: Increment[];
+  // SGPC Institutional Norm Fields
+  fatherOrHusbandName?: string;
+  motherName?: string;
+  gender?: 'Male' | 'Female' | 'Other';
+  bloodGroup?: string;
+  maritalStatus?: 'Single' | 'Married' | 'Widowed' | 'Divorced';
+  amritdhariStatus?: 'Amritdhari' | 'Non-Amritdhari' | 'Sehajdhari';
+  aadhaarNumber?: string;
+  panNumber?: string;
+  epfUan?: string;
+  esiNumber?: string;
+  bankName?: string;
+  bankBranch?: string;
+  permanentAddress?: string;
+  emergencyContact?: string;
+  emergencyPhone?: string;
+  highestQualification?: string;
+  qualificationDetails?: string;
+  joiningDate?: string;
+  confirmationDate?: string;
+  retirementDate?: string;
+  appointmentOrderNo?: string;
+  appointmentOrderDate?: string;
+  photoUrl?: string;
+  // Extended Faculty & Dossier Fields
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
+  spouseName?: string;
+  nationality?: string;
+  socialCategory?: 'General' | 'SC' | 'ST' | 'OBC' | 'EWS' | 'Other';
+  differentlyAbled?: 'No' | 'Yes';
+  alternateMobile?: string;
+  personalEmail?: string;
+  officialEmail?: string;
+  email?: string;
+  currentAddress?: string;
+  facultyType?: 'Teaching' | 'Non-Teaching' | 'Administrative' | 'Support';
+  appointmentType?: 'Regular' | 'Contract' | 'Adhoc' | 'Part-Time' | '89 Days' | 'Guest' | 'Temporary';
+  employmentNature?: 'Permanent' | 'Probation' | 'Temporary' | 'Contractual' | 'Tenure';
+  subjects?: string[];
+  primarySubject?: string;
+  previousExperience?: string;
+  remarks?: string;
+  dossierStatus?: 'Draft' | 'Submitted' | 'Approved' | 'Review';
+  eightyNineDayCycles?: EightyNineDayCycle[];
+};
+
+export type Salary = {
+  id: string;
+  employeeId: string;
+  branchId: string;
+  month: number;
+  year: number;
+  totalDays: number;
+  cl: number;
+  ml: number;
+  lwp: number;
+  breakDays?: number;
+  payableDays: number;
+  baseAmount: number;
+  basicSalary: number;
+  hra: number;
+  da: number;
+  medicalAllowance: number;
+  advance: number;
+  otherAllowances: number;
+  employerEpf: number;
+  employerEsi: number;
+  grossSalary: number;
+  epfDeduction: number;
+  esiDeduction: number;
+  tdsDeduction: number;
+  professionalTax: number;
+  recovery: number;
+  otherDeductions: number;
+  netSalary: number;
+  status: 'draft' | 'review' | 'submitted' | 'approved' | 'pending';
+  isLocked?: boolean;
+  pendingReason?: string | null;
+  createdBy: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  description?: string;
+  showDescriptionOnSalaryBill?: boolean;
+  showDescriptionOnAttendanceSheet?: boolean;
+  forceZeroSalary?: boolean;
+  adminCharge?: number;
+  hraValue?: number;
+  daValue?: number;
+  proofs?: AdvanceProof[];
+  earnings?: EarningComponent[];
+  deductions?: DeductionComponent[];
+  salaryAdjustment?: {
+    type: 'increase' | 'decrease';
+    percentage: number;
+    amount: number;
+  } | null;
+  fleetBreakdown?: { vanNumber: string; routeNo?: string; amount: number; daysWorked: number; amountPayable: number; tds: number; net: number }[];
+};
+
+export type LeaveRequest = {
+  id: string;
+  employeeId: string;
+  branchId: string;
+  startDate: string; // ISO
+  endDate: string; // ISO
+  type: 'CL' | 'ML' | 'LWP' | 'OD' | 'Unassigned';
+  reason: string;
+  status: 'Pending' | 'HR_Verified' | 'Approved' | 'Rejected';
+  stage?: 'HR_Review' | 'Admin_Review' | 'Admin_Approval' | 'Approved' | 'Completed' | 'Rejected';
+  requestedBy: string;
+  hrVerifiedBy?: string;
+  hrVerifiedAt?: string;
+  hrRemarks?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  finalApprovedBy?: string;
+  finalApprovedAt?: string;
+  rejectionReason?: string;
+  createdAt: string; // ISO
+  proofs?: AdvanceProof[];
+  isHistorical?: boolean;
+  academicYear?: string;
+  referenceDocNo?: string;
+  recordedBy?: string;
+  leaveCount?: number;
+  daysCount?: number;
+};
+
+export type StaffProfileUpdateRequest = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  branchId: string;
+  requestedBy: string;
+  requesterEmail?: string;
+  proposedChanges: Partial<Employee>;
+  previousValues?: Partial<Employee>;
+  reason?: string;
+  status: 'Pending' | 'HR_Verified' | 'Approved' | 'Rejected';
+  stage?: 'HR_Review' | 'Admin_Review' | 'Admin_Approval' | 'Approved' | 'Completed' | 'Rejected';
+  hrVerifiedBy?: string;
+  hrVerifiedAt?: string;
+  hrRemarks?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectionReason?: string;
+  createdAt: string; // ISO
+};
+
+export type BiometricRecord = {
+  employeeId: string;
+  name: string;
+  date: string;
+  inTime?: string;
+  outTime?: string;
+  workHours?: string;
+  status?: string; // 'P' | 'HD' | 'OD' | 'CL' | 'ML' | 'LWP' | 'WO' | 'H'
+  isHalfDay?: boolean;
+  isOnDuty?: boolean;
+  durationMinutes?: number;
+  remarks?: string;
+}
+
+export type BiometricData = {
+    userId: string;
+    branchId: string;
+    data: BiometricRecord[];
+    updatedAt: string;
+}
+
+export type HolidayCategory = 'punjab_govt' | 'sgpc' | 'institutional' | 'national';
+
+export interface HolidayItem {
+  id: string;
+  date: string; // YYYY-MM-DD
+  name: string;
+  category: HolidayCategory;
+  description?: string;
+}
+
+export type HolidayData = {
+  userId: string;
+  branchId: string;
+  holidays: string[];
+  holidayItems?: HolidayItem[];
+}
+
+export interface EightyNineDayBreakDetail {
+  date: string; // YYYY-MM-DD
+  dayOfWeek: string;
+  isWorkingDay: boolean;
+  reason?: string;
+}
+
+export interface EightyNineDayCycle {
+  cycleNumber: number;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD (89th day)
+  totalCalendarDays: number; // 89
+  breakStartDate: string; // YYYY-MM-DD
+  breakEndDate: string; // YYYY-MM-DD
+  breakWorkingDaysCount: number; // e.g. 2
+  breakTotalCalendarDays: number;
+  breakDetails: EightyNineDayBreakDetail[];
+  nextCycleStartDate: string; // YYYY-MM-DD
+  status: 'Completed' | 'Active' | 'In Break' | 'Upcoming';
+  remainingActiveDays?: number;
+  progressPercentage?: number;
+}
+
+export interface EightyNineDayScheduleConfig {
+  startDate: string | Date;
+  totalCycles?: number;
+  breakWorkingDays?: number;
+  customHolidays?: (HolidayItem | string)[];
+  includeSgpcHolidays?: boolean;
+  includePunjabGovtHolidays?: boolean;
+}
+
+export interface AttendanceTimeLimits {
+  enforceTimeLimits?: boolean;
+  maxInTime?: string; // e.g. "09:30" (Grace/Morning cutoff)
+  halfDayInTimeCutoff?: string; // e.g. "11:00" (Late arrival after this is Half Day)
+  minOutTime?: string; // e.g. "17:00" (Evening minimum departure time)
+  minFullDayHours?: number; // e.g. 7 hours
+  minHalfDayHours?: number; // e.g. 4 hours
+}
+
+export type StockCategory = {
+  id: string;
+  name: string;
+  description: string;
+  userId: string;
+  branchId: string;
+};
+
+export type StockItem = {
+  id: string;
+  name: string;
+  categoryId: string;
+  quantity: number;
+  unit: string;
+  reorderLevel: number;
+  userId: string;
+  branchId: string;
+};
+
+export type StockLedgerEntry = {
+  id: string;
+  srNo: number;
+  itemId: string;
+  date: string;
+  type: 'in' | 'out';
+  quantity: number;
+  balance: number;
+  remarks: string;
+  userId: string;
+  branchId: string;
+  proofs?: AdvanceProof[];
+};
+
+export type Store = {
+  id: string;
+  name: string;
+  description: string;
+  userId: string;
+  branchId: string;
+};
+
+export type StoreItem = {
+  id: string;
+  name: string;
+  storeId: string;
+  quantity: number;
+  unit: string;
+  reorderLevel: number;
+  userId: string;
+  branchId: string;
+};
+
+export type StoreLedgerEntry = {
+  id: string;
+  srNo: number;
+  itemId: string;
+  date: string;
+  type: 'in' | 'out';
+  quantity: number;
+  balance: number;
+  remarks: string;
+  userId: string;
+  branchId: string;
+  proofs?: AdvanceProof[];
+};
+
+export type AssetCategory =
+  | 'Land & Buildings'
+  | 'Gold, Silver & Sacred Artifacts'
+  | 'Vehicles & Fleet'
+  | 'Langar & Kitchen Machinery'
+  | 'IT, Sound & Security Systems'
+  | 'Furniture & Fixtures'
+  | 'Electrical & Generator Systems'
+  | 'Books & Historical Manuscripts'
+  | 'General Equipment';
+
+export type DepreciationMethod = 'Straight Line (SLM)' | 'Written Down Value (WDV)' | 'None / Non-Depreciating';
+
+export type AssetStatus = 'Active / In Use' | 'Under Maintenance' | 'In Storage' | 'Disposed / Sold' | 'Written Off';
+
+export interface AssetMaintenanceRecord {
+  id: string;
+  date: string;
+  type: 'Preventive' | 'Repair' | 'Overhaul' | 'Inspection';
+  cost: number;
+  performedBy: string;
+  notes: string;
+  nextServiceDate?: string;
+  invoiceNumber?: string;
+}
+
+export interface FixedAsset {
+  id: string;
+  assetTag: string; // e.g. "SGPC-AST-2026-001"
+  name: string;
+  category: AssetCategory;
+  description?: string;
+  location: string; // Gurdwara / Building / Room
+  custodianEmployeeId?: string;
+  custodianName?: string;
+  purchaseDate: string; // YYYY-MM-DD
+  purchaseCost: number;
+  salvageValue: number;
+  usefulLifeYears: number;
+  depreciationMethod: DepreciationMethod;
+  depreciationRatePercentage?: number; // Optional override
+  vendorId?: string;
+  vendorName?: string;
+  invoiceNumber?: string;
+  status: AssetStatus;
+  serialNumber?: string;
+  qrCodeData?: string;
+  maintenanceRecords?: AssetMaintenanceRecord[];
+  disposalDate?: string;
+  disposalAmount?: number;
+  disposalReason?: string;
+  warrantyExpiryDate?: string;
+  branchId: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export type PurchaseOrder = {
+  id: string;
+  branchId: string;
+  budgetHeadId?: string;
+  assignedToUserIds?: string[];
+  createdAt: string;
+  createdBy: string;
+  status: 'Draft' | 'Submitted' | 'Approved by Branch' | 'With Purchase Committee' | 'With Store' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin';
+  items: { id: string; name: string; quantity: number; weight?: string; length?: string; estimatedAmount: number }[];
+  purpose: string;
+  documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string }[];
+  purchaseDetails?: { vendorId: string; billNumber: string; purchaseDate: string; items: { poItemId: string; name: string; quantity: number; rate: number }[] };
+  storeDetails?: { receivedAt: string; grnNumber: string; items: { poItemId: string; name: string; receivedQuantity: number; notes: string }[] };
+  reviewDetails?: { reviewedBy: string; reviewedAt: string; notes: string };
+  approvalDetails?: { approvedBy: string; approvedAt: string; remarks: string };
+  paymentDetails?: { paidBy: string; paidAt: string; mode: 'Cash' | 'Bank'; transactionRef: string; bankAccountId?: string };
+};
+
+export type PurchasePermission = {
+  id: string;
+  userId: string;
+  branchId: string;
+  grantId: string;
+  permissionDate: string;
+  items: { id: string; name: string; quantity: number; rate: number; amount: number }[];
+  totalAmount: number;
+  utilizedAmount: number;
+  status: 'Pending' | 'Approved' | 'Utilized' | 'Cancelled';
+};
+
+export type DispatchLetter = {
+  id: string;
+  dispatchNo: string;
+  date: string;
+  recipient: string;
+  subject: string;
+  content: string;
+  language: 'English' | 'Punjabi';
+  fontFamily: string;
+  fontSize: string;
+  lineHeight?: string;
+  topMargin?: string;
+  sideMargin?: string;
+  headerSpacing?: string;
+  recipientSpacing?: string;
+  subjectSpacing?: string;
+  bodySpacing?: string;
+  createdBy: string;
+  branchId: string;
+  dispatchLabel?: string;
+  dateLabel?: string;
+  toLabel?: string;
+  subjectLabel?: string;
+  showLetterHead?: boolean;
+  showSignatureLines?: boolean;
+  headerOrgName?: string;
+  headerBranchDetails?: string;
+  headerAddress?: string;
+  headerContact?: string;
+  signeeLeft?: string;
+  signeeCenter?: string;
+  signeeRight?: string;
+};
+
+export type ReceiptLetter = {
+  id: string;
+  receiptNo: string;
+  date: string;
+  sender: string;
+  subject: string;
+  fileUrl: string;
+  fileName: string;
+  fileType: string;
+  notes?: string;
+  uploadedBy: string;
+  branchId: string;
+};
+
+export type BankStatementUpload = {
+  id: string;
+  uploadDate: string;
+  uploadedByUserId: string;
+  branchId: string;
+  fileName: string;
+  fileType: string;
+  fileReference: string;
+  periodStartDate: string;
+  periodEndDate: string;
+  startingBalance: number;
+  endingBalance: number;
+  status: 'Uploaded' | 'Processing' | 'Processed' | 'Error';
+};
+
+export type BankStatementTransaction = {
+  id: string;
+  bankStatementUploadId: string;
+  statementUploaderId: string;
+  branchId: string;
+  transactionDate: string;
+  description: string;
+  bankReferenceNumber: string;
+  amount: number;
+  type: 'Deposit' | 'Withdrawal';
+  isMatched: boolean;
+  reconciliationItemIds: string[];
+};
+
+export type CashBookEntry = {
+  id: string;
+  entryDate: string;
+  description: string;
+  amount: number;
+  entryType: 'Receipt' | 'Payment';
+  internalReference: string;
+  createdByUserId: string;
+  branchId: string;
+  createdAt: string;
+  isMatched: boolean;
+  reconciliationItemIds: string[];
+  proofs?: AdvanceProof[];
+};
+
+export type ReconciliationEntry = {
+  id: string;
+  bankStatementUploadId: string;
+  reconciliationDate: string;
+  reconciledByUserId: string;
+  branchId: string;
+  status: 'Draft' | 'Completed' | 'Approved';
+  periodStartDate: string;
+  periodEndDate: string;
+  bankStatementStartingBalance: number;
+  bankStatementEndingBalance: number;
+  cashBookStartingBalance: number;
+  cashBookEndingBalance: number;
+};
+
+export type ReconciliationItem = {
+  id: string;
+  reconciliationEntryId: string;
+  reconciliationCreatorId: string;
+  branchId: string;
+  type: 'BankOnlyItem' | 'CashBookOnlyItem' | 'Match';
+  description: string;
+  amount: number;
+  bankStatementTransactionId?: string;
+  cashBookEntryId?: string;
+  isResolved: boolean;
+};
+
+export type Cheque = {
+  id: string;
+  userId: string;
+  branchId: string;
+  type: 'Inbound' | 'Outbound';
+  chequeNo: string;
+  date: string;
+  amount: number;
+  partyId: string;
+  bankName: string;
+  status: 'Pending' | 'Cleared' | 'Bounced' | 'Cancelled';
+  image?: { url: string; fileName: string; fileType: string };
+  linkedTransactionId?: string;
+  createdAt: string;
+}
+
+export type StationerySet = {
+    id: string;
+    name: string;
+    items: { id: string; itemId: string; name: string; quantity: number; unitPrice: number; source: 'stock' | 'store' }[];
+    totalAmount: number;
+    userId: string;
+    branchId: string;
+};
+
+export type Student = {
+    id: string;
+    admissionNo: string;
+    name: string;
+    classId: string;
+    section: string;
+    gender: 'Male' | 'Female' | 'Other';
+    phoneNumber: string;
+    privateVanMobile?: string;
+    dateOfBirth: string;
+    admissionDate: string;
+    academicYear: string;
+    admissionCategory: string;
+    studentType: 'New' | 'Old';
+    fatherName: string;
+    address: string;
+    city: string;
+    state: string;
+    pincode: string;
+    photoUrl: string | null;
+    status: 'Active' | 'Inactive';
+    branchId: string;
+    stream?: string;
+    rollNo?: string;
+    fatherPhone?: string;
+    fatherEmail?: string;
+    motherName?: string;
+    aadharNumber?: string;
+};
+
+export type ClassFee = {
+    id: string;
+    name: string;
+    section: string;
+    numberOfStudents: number;
+    srNo?: number;
+    fees: { headId: string; headName: string; amount: number }[];
+    collections: { month: string; amount: number }[];
+    branchId: string;
+};
+
+export type FeeStructure = {
+    id: string;
+    branchId: string;
+    classId: string;
+    section: string;
+    studentCategory: string;
+    stream: string;
+    admissionType: string;
+    heads: { id: string; name: string; collectionType: string; monthlyAmounts: Record<string, number> }[];
+};
+
+export type FeeDiscount = {
+    id: string;
+    branchId: string;
+    name: string;
+    admissionType: 'New' | 'Old' | 'All';
+    discountType: 'Percentage' | 'Fixed';
+    value: number;
+    isActive: boolean;
+    createdAt: string;
+};
+
+export type StudentReceipt = {
+    id: string;
+    studentId: string;
+    branchId: string;
+    receiptNo: string;
+    amount: number;
+    balanceAmount: number;
+    mode: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT';
+    receivedOn: string;
+    transactionDate: string;
+    period: string;
+    items: { headId: string; headName: string; dueAmount: number; paidAmount: number }[];
+    narration?: string;
+    transactionId?: string;
+    bankAccountId?: string;
+    authorizedBy?: string;
+    sourceBank?: string;
+    proofs?: AdvanceProof[];
+};
+
+export type ShortcutModifier = 'cmd_ctrl' | 'alt';
+
+export type ShortcutConfigItem = {
+  key: string;
+  modifier: ShortcutModifier;
+  label: string;
+  path?: string;
+  action?: 'toggleSidebar';
+  disabled?: boolean;
+};
+
+export type StaffDocumentType = 
+  | 'DMC / Academic Transcript'
+  | 'Joining Report / Joining Letter'
+  | 'Appointment / Offer Letter'
+  | 'Degree / Diploma Certificate'
+  | 'Identity Proof (Aadhaar / Voter ID)'
+  | 'PAN Card'
+  | 'Experience / Relieving Certificate'
+  | 'Bank Passbook / Cancelled Cheque'
+  | 'Police Verification / Medical Clearance'
+  | 'Other Official Document';
+
+export type StaffDocument = {
+  id: string;
+  branchId: string;
+  employeeId?: string;
+  staffUserId?: string;
+  staffName: string;
+  staffEmail?: string;
+  designation?: string;
+  documentType: StaffDocumentType | string;
+  documentTitle: string;
+  documentNumber?: string;
+  issueDate?: string;
+  expiryDate?: string;
+  remarks?: string;
+  fileUrl: string;
+  fileName: string;
+  fileType: string;
+  fileSize?: number;
+  uploadedBy: string;
+  uploadedByName: string;
+  uploadedAt: string;
+  status: 'Pending' | 'Verified' | 'Rejected';
+  verifiedBy?: string;
+  verifiedByName?: string;
+  verifiedAt?: string;
+  verificationRemarks?: string;
+  rejectionReason?: string;
+};
+
+export type PasswordResetOtpRecord = {
+  email: string;
+  otp: string;
+  expiresAt: number; // Epoch timestamp ms
+  createdAt: number;
+  attempts: number;
+  verified: boolean;
+};
+
+export type SendOtpResponse = {
+  success: boolean;
+  message?: string;
+  messageId?: string;
+  sender?: string;
+  expiresAt?: number;
+  error?: string | null;
+};
+
+

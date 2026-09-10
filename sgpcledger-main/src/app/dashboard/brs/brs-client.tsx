@@ -1,0 +1,907 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { format, isWithinInterval, startOfDay, endOfDay, startOfMonth } from 'date-fns';
+import { 
+    Upload, 
+    Plus, 
+    Scale, 
+    FileText, 
+    CheckCircle2, 
+    AlertCircle, 
+    History, 
+    Camera, 
+    X, 
+    Trash2, 
+    Save, 
+    FileUp, 
+    Loader2, 
+    TrendingUp, 
+    ShieldCheck, 
+    Edit,
+    Filter,
+    Search,
+    ChevronRight,
+    Handshake,
+    Sparkles
+} from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
+import * as XLSX from 'xlsx';
+import Image from 'next/image';
+import { v4 as uuidv4 } from 'uuid';
+import type { AdvanceProof, BankStatementTransaction, CashBookEntry } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { useFirestore } from '@/firebase';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+function EditCashBookDialog({ entry }: { entry: CashBookEntry }) {
+    const { updateCashBookEntry } = useData();
+    const { toast } = useToast();
+    const [open, setOpen] = React.useState(false);
+    
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        const updates = {
+            entryDate: new Date(formData.get('date') as string).toISOString(),
+            description: formData.get('description') as string,
+            amount: (formData.get('type') === 'Payment' ? -1 : 1) * Math.abs(Number(formData.get('amount'))),
+            entryType: formData.get('type') as any,
+            internalReference: formData.get('ref') as string,
+        };
+        try {
+            await updateCashBookEntry(entry.id, updates);
+            toast({ title: 'Record Updated', description: 'Office ledger entry corrected.' });
+            setOpen(false);
+        } catch (e) {
+            toast({ variant: 'destructive', title: 'Update Failed' });
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-primary/10 text-primary"><Edit className="h-4 w-4"/></Button></DialogTrigger>
+            <DialogContent className="rounded-[2rem] border-none shadow-2xl text-slate-900">
+                <DialogHeader><DialogTitle className="text-xl font-black">Edit Office Entry</DialogTitle></DialogHeader>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Date</Label><Input type="date" name="date" required defaultValue={entry.entryDate.split('T')[0]} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Entry Type</Label><Select name="type" defaultValue={entry.entryType}><SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl"><SelectItem value="Receipt" className='font-bold'>Receipt (Inflow)</SelectItem><SelectItem value="Payment" className='font-bold'>Payment (Outflow)</SelectItem></SelectContent></Select></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Amount</Label><Input type="number" name="amount" required step="0.01" defaultValue={Math.abs(entry.amount)} className="h-11 rounded-2xl bg-primary/5 border-none font-black text-lg text-primary shadow-inner" /></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Description</Label><Input name="description" required defaultValue={entry.description} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Internal Reference</Label><Input name="ref" defaultValue={entry.internalReference} className="h-11 rounded-2xl bg-muted/50 border-none font-black shadow-inner" /></div>
+                    <DialogFooter><Button type="submit" className="w-full h-14 rounded-2xl font-black text-base uppercase tracking-widest shadow-xl mt-4 active:scale-95 transition-all bg-primary text-white">Save Changes</Button></DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+function EditBankTransactionDialog({ transaction }: { transaction: BankStatementTransaction }) {
+    const { updateBankStatementTransaction } = useData();
+    const { toast } = useToast();
+    const [open, setOpen] = React.useState(false);
+    
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        const updates = {
+            transactionDate: new Date(formData.get('date') as string).toISOString(),
+            description: formData.get('description') as string,
+            amount: (formData.get('type') === 'Withdrawal' ? -1 : 1) * Math.abs(Number(formData.get('amount'))),
+            type: formData.get('type') as any,
+            bankReferenceNumber: formData.get('ref') as string,
+        };
+        try {
+            await updateBankStatementTransaction(transaction.id, updates);
+            toast({ title: 'Transaction Updated', description: 'Bank statement record corrected.' });
+            setOpen(false);
+        } catch (e) {
+            toast({ variant: 'destructive', title: 'Update Failed' });
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-primary/10 text-primary"><Edit className="h-4 w-4"/></Button></DialogTrigger>
+            <DialogContent className="rounded-[2.5rem] border-none shadow-2xl text-slate-900">
+                <DialogHeader><DialogTitle className="text-xl font-black">Edit Bank Record</DialogTitle></DialogHeader>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Date</Label><Input type="date" name="date" required defaultValue={transaction.transactionDate.split('T')[0]} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Type</Label><Select name="type" defaultValue={transaction.type}><SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl"><SelectItem value="Deposit" className='font-bold'>Deposit (+)</SelectItem><SelectItem value="Withdrawal" className='font-bold'>Withdrawal (-)</SelectItem></SelectContent></Select></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Amount</Label><Input type="number" name="amount" required step="0.01" defaultValue={Math.abs(transaction.amount)} className="h-11 rounded-2xl bg-primary/5 border-none font-black text-lg text-primary shadow-inner" /></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Particulars</Label><Input name="description" required defaultValue={transaction.description} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></div>
+                    <div className="grid gap-2"><Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Bank Ref</Label><Input name="ref" defaultValue={transaction.bankReferenceNumber} className="h-11 rounded-2xl bg-muted/50 border-none font-black shadow-inner" /></div>
+                    <DialogFooter><Button type="submit" className="w-full h-14 rounded-2xl font-black text-base uppercase tracking-widest shadow-xl mt-4 active:scale-95 transition-all bg-primary text-white">Save Changes</Button></DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+export function BRSClient() {
+  const { 
+    bankDetails, 
+    bankStatementTransactions, 
+    cashBookEntries, 
+    reconciliationEntries,
+    addBankStatementUpload, 
+    addCashBookEntry, 
+    addReconciliationEntry, 
+    currentBranchId,
+    deleteCashBookEntry,
+    deleteBankStatementTransaction,
+    currentUserRole,
+    selectedUserIdForAdmin,
+    setSelectedUserIdForAdmin,
+    safeNonAdminUsers,
+  } = useData();
+  
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = React.useState('upload');
+  const [selectedBankId, setSelectedBankId] = React.useState('');
+  const [startDate, setStartDate] = React.useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
+  const [endDate, setEndDate] = React.useState(format(new Date(), 'yyyy-MM-dd'));
+  
+  const [stagingTarget, setStagingTarget] = React.useState<'bank' | 'cash'>('bank');
+  const [stagedTransactions, setStagedTransactions] = React.useState<any[]>([]);
+  const [uploadedFileUrl, setUploadedFileUrl] = React.useState<string | null>(null);
+  const [uploadedFileName, setUploadedFileName] = React.useState<string>('');
+  const [isSaving, setIsSaving] = React.useState(false);
+
+  const bankFileInputRef = React.useRef<HTMLInputElement>(null);
+  const videoRef = React.useRef<HTMLVideoElement>(null);
+
+  const [showCamera, setShowCamera] = React.useState(false);
+  const [cameraMode, setCameraMode] = React.useState<'bank' | 'cash'>('bank');
+  const [capturedProofs, setCapturedProofs] = React.useState<AdvanceProof[]>([]);
+
+  const isAdmin = currentUserRole === 'admin';
+
+  const reconData = React.useMemo(() => {
+    if (!startDate || !endDate) return null;
+    const start = startOfDay(new Date(startDate));
+    const end = endOfDay(new Date(endDate));
+
+    const bankTxs = (bankStatementTransactions || []).filter(t => 
+        isWithinInterval(new Date(t.transactionDate), { start, end })
+    );
+    const cashTxs = (cashBookEntries || []).filter(t => 
+        isWithinInterval(new Date(t.entryDate), { start, end })
+    );
+
+    // Matching logic
+    const matchedPairs: { bank: BankStatementTransaction, cash: CashBookEntry }[] = [];
+    const unmatchedBank: BankStatementTransaction[] = [];
+    const unmatchedCash: CashBookEntry[] = [];
+
+    const tempCash = [...cashTxs];
+
+    bankTxs.forEach(bt => {
+        const cashIdx = tempCash.findIndex(ct => Math.abs(ct.amount) === Math.abs(bt.amount));
+        if (cashIdx !== -1) {
+            matchedPairs.push({ bank: bt, cash: tempCash[cashIdx] });
+            tempCash.splice(cashIdx, 1);
+        } else {
+            unmatchedBank.push(bt);
+        }
+    });
+
+    unmatchedCash.push(...tempCash);
+
+    return { 
+        bankTxs, 
+        cashTxs, 
+        unmatchedBank, 
+        unmatchedCash,
+        matchedPairs,
+        bankBalance: bankTxs.reduce((sum, t) => sum + t.amount, 0),
+        bookBalance: cashTxs.reduce((sum, t) => sum + t.amount, 0)
+    };
+  }, [bankStatementTransactions, cashBookEntries, startDate, endDate]);
+
+  const handleAIClick = () => {
+    const unmatchedBankText = (reconData?.unmatchedBank || []).map(b => ({
+      date: format(new Date(b.transactionDate), 'dd/MM/yyyy'),
+      particulars: b.description,
+      amount: b.amount,
+      ref: b.bankReferenceNumber
+    }));
+
+    const unmatchedCashText = (reconData?.unmatchedCash || []).map(c => ({
+      date: format(new Date(c.entryDate), 'dd/MM/yyyy'),
+      particulars: c.description,
+      amount: c.amount,
+      ref: c.internalReference
+    }));
+
+    const promptText = `I need you to audit and perform reconciliation analysis. Below are the lists of unmatched entries from our Bank Statement and Cash Book. Look for transactions that could be matches, noting slight differences in names, dates (usually within a 5-day window), or amounts.
+
+### Bank Statement Unmatched:
+\${JSON.stringify(unmatchedBankText, null, 2)}
+
+### Cash Book (Office Ledger) Unmatched:
+\${JSON.stringify(unmatchedCashText, null, 2)}
+
+Please suggest potential matched pairs, explain why they match, and point out any discrepancies. Output the suggestion in a structured format with bold bullet points.`;
+
+    window.dispatchEvent(new CustomEvent('open-ai-chat', { detail: { query: promptText } }));
+  };
+
+  const stopCamera = React.useCallback(() => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      (videoRef.current.srcObject as MediaStream).getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+    setShowCamera(false);
+  }, []);
+
+  const handleCameraOpen = async (mode: 'bank' | 'cash') => {
+    if (isAdmin) return;
+    if (mode === 'bank' && (!startDate || !endDate || !selectedBankId)) {
+        toast({ variant: 'destructive', title: 'Context Required', description: 'Please select a bank and date range first.' });
+        return;
+    }
+    setCameraMode(mode);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      setShowCamera(true);
+      setTimeout(() => { if (videoRef.current) videoRef.current.srcObject = stream; }, 100);
+    } catch (error) {
+      toast({ variant: 'destructive', title: 'Camera Error', description: 'Could not access camera.' });
+    }
+  };
+
+  const handleCapture = () => {
+    if (videoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = videoRef.current.videoWidth;
+      canvas.height = videoRef.current.videoHeight;
+      canvas.getContext('2d')?.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL('image/jpeg');
+      const fileName = `${cameraMode}-capture-${Date.now()}.jpg`;
+
+      if (activeTab === 'cashbook' && cameraMode === 'cash') {
+        setCapturedProofs(prev => [...prev, { dataUrl, fileType: 'image/jpeg', fileName }]);
+      } else {
+        setStagingTarget(cameraMode);
+        setUploadedFileUrl(dataUrl);
+        setUploadedFileName(fileName);
+        setStagedTransactions([{ id: uuidv4(), date: startDate || new Date().toISOString().split('T')[0], description: '', amount: 0, type: cameraMode === 'bank' ? 'Deposit' : 'Receipt' }]);
+      }
+      stopCamera();
+    }
+  };
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>, target: 'bank' | 'cash') => {
+    if (isAdmin) return;
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!startDate || !endDate || (target === 'bank' && !selectedBankId)) {
+        toast({ variant: 'destructive', title: 'Context Required', description: 'Please select bank and date range first.' });
+        event.target.value = '';
+        return;
+    }
+    setStagingTarget(target);
+    setUploadedFileName(file.name);
+    
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const workbook = XLSX.read(e.target?.result, { type: 'array', cellDates: true });
+            const sheet = workbook.Sheets[workbook.SheetNames[0]];
+            const jsonData: any[] = XLSX.utils.sheet_to_json(sheet);
+            const transactions = jsonData.map(row => ({
+                id: uuidv4(),
+                date: (row.Date || row.date || row.DATE) ? new Date(row.Date || row.date || row.DATE).toISOString().split('T')[0] : startDate,
+                description: row.Description || row.Narration || row.Particulars || '',
+                ref: row['Ref No'] || row.Reference || '',
+                amount: Math.abs(Number(row.Amount || row.Credit || row.Debit || 0)),
+                type: target === 'bank' ? (row.Credit ? 'Deposit' : 'Withdrawal') : (row.Credit ? 'Receipt' : 'Payment'),
+            }));
+            setStagedTransactions(transactions);
+        } catch (error) { toast({ variant: 'destructive', title: 'Parsing Error' }); }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  const handleSaveStaged = async () => {
+    if (isAdmin || stagedTransactions.length === 0) return;
+    setIsSaving(true);
+    try {
+        if (stagingTarget === 'bank') {
+            const transactions = stagedTransactions.map(t => ({
+                transactionDate: new Date(t.date).toISOString(),
+                description: t.description,
+                bankReferenceNumber: t.ref || String(Math.random()),
+                amount: t.type === 'Withdrawal' ? -Math.abs(t.amount) : Math.abs(t.amount),
+                type: t.type as any,
+                isMatched: false,
+                reconciliationItemIds: [],
+            }));
+            await addBankStatementUpload({
+                uploadDate: new Date().toISOString(), fileName: uploadedFileName || 'Manual Upload', fileType: 'application/xlsx',
+                fileReference: uploadedFileUrl || '', periodStartDate: new Date(startDate).toISOString(), periodEndDate: new Date(endDate).toISOString(), startingBalance: 0, endingBalance: transactions.reduce((sum, t) => sum + t.amount, 0),
+                status: 'Processed'
+            }, transactions);
+        } else {
+            for (const t of stagedTransactions) {
+                await addCashBookEntry({
+                    entryDate: new Date(t.date).toISOString(), description: t.description, amount: t.type === 'Payment' ? -Math.abs(t.amount) : Math.abs(t.amount),
+                    entryType: t.type as any, internalReference: t.ref || '', reconciliationItemIds: [],
+                    proofs: []
+                });
+            }
+        }
+        toast({ title: 'Saved', description: 'Records committed to ledger.' });
+        setStagedTransactions([]); setUploadedFileUrl(null);
+    } catch (error) { toast({ variant: 'destructive', title: 'Save Failed' }); } finally { setIsSaving(false); }
+  };
+
+  const handleAddSingleCashEntry = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (isAdmin) return;
+    const formData = new FormData(e.currentTarget);
+    const date = formData.get('date') as string;
+    const type = formData.get('type') as 'Receipt' | 'Payment';
+    const amount = Number(formData.get('amount'));
+    const description = formData.get('description') as string;
+    const ref = formData.get('ref') as string;
+
+    setIsSaving(true);
+    try {
+        await addCashBookEntry({
+            entryDate: new Date(date).toISOString(),
+            description,
+            amount: type === 'Payment' ? -Math.abs(amount) : Math.abs(amount),
+            entryType: type,
+            internalReference: ref,
+            proofs: capturedProofs,
+            reconciliationItemIds: [],
+        });
+        toast({ title: 'Entry Saved', description: 'Office ledger record created.' });
+        setCapturedProofs([]);
+        (e.target as HTMLFormElement).reset();
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Save Failed' });
+    } finally {
+        setIsSaving(false);
+    }
+  };
+
+  const addStagedRow = () => !isAdmin && setStagedTransactions(prev => [...prev, { id: uuidv4(), date: endDate || new Date().toISOString().split('T')[0], description: '', amount: 0, type: stagingTarget === 'bank' ? 'Deposit' : 'Receipt' }]);
+  const removeStagedRow = (id: string) => !isAdmin && setStagedTransactions(prev => prev.filter(t => t.id !== id));
+  const updateStagedRow = (id: string, field: string, value: any) => !isAdmin && setStagedTransactions(prev => prev.map(t => { if (t.id === id) { if (field === 'amount') return { ...t, [field]: Number(value) || 0 }; return { ...t, [field]: value }; } return t; }));
+
+  return (
+    <div className="space-y-10 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900">
+      {showCamera && (
+          <div className="fixed inset-0 bg-black/80 z-[60] flex items-center justify-center p-4 backdrop-blur-sm">
+              <div className="bg-background p-6 rounded-[2.5rem] space-y-4 w-full max-w-lg shadow-2xl">
+                  <div className="flex justify-between items-center text-slate-900">
+                      <h3 className="text-xl font-black tracking-tight">Lens Capture</h3>
+                      <Button variant="ghost" size="icon" onClick={stopCamera} className="rounded-full"><X className="h-5 w-5" /></Button>
+                  </div>
+                  <video ref={videoRef} className="w-full aspect-video rounded-2xl bg-black" autoPlay muted playsInline />
+                  <div className="flex gap-3 pt-2">
+                      <Button className="flex-1 h-12 rounded-2xl font-bold" onClick={handleCapture}>Snap Document</Button>
+                      <Button className="flex-1 h-12 rounded-2xl font-bold" variant="outline" onClick={stopCamera}>Cancel</Button>
+                  </div>
+              </div>
+          </div>
+      )}
+
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
+        <div className="space-y-1 text-slate-900">
+            <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
+                <Scale className="h-3 w-3" />
+                Audit & Compliance
+            </div>
+            <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900">
+                {isAdmin ? "Audit Hub (BRS)" : "Reconciliation Center"}
+            </h1>
+            <p className="text-muted-foreground font-medium text-lg">Bank Statement Reconciliation & Digital Cash Book Hub.</p>
+        </div>
+        
+        <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2.5rem] border shadow-xl text-slate-900">
+            {isAdmin && (
+                <div className="grid gap-1.5 px-2">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Branch Focus</Label>
+                    <Select value={selectedUserIdForAdmin || 'all-users'} onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}>
+                        <SelectTrigger className="w-[200px] border-none bg-muted/50 rounded-2xl font-bold h-10 text-slate-900">
+                            <SelectValue placeholder="All Branches" />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-2xl shadow-2xl border-primary/10">
+                            <SelectItem value="all-users" className="font-bold text-primary italic">Global Consolidated</SelectItem>
+                            {safeNonAdminUsers.map(user => (
+                                <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+            )}
+            <div className="grid gap-1.5 px-2 border-l">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Account Selector</Label>
+                <Select value={selectedBankId} onValueChange={setSelectedBankId}>
+                    <SelectTrigger className="w-[220px] border-none bg-muted/50 rounded-2xl font-bold h-10 text-slate-900"><SelectValue placeholder="Select Bank..." /></SelectTrigger>
+                    <SelectContent className="rounded-2xl shadow-2xl">{bankDetails.map(b => <SelectItem key={b.id} value={b.id}>{b.bankName}</SelectItem>)}</SelectContent>
+                </Select>
+            </div>
+            <div className="grid gap-1.5 px-2 border-l">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Period Range</Label>
+                <div className="flex items-center gap-2">
+                    <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-32 border-none bg-muted/50 rounded-xl h-9 text-xs font-bold shadow-inner" />
+                    <span className="text-muted-foreground text-xs font-black">TO</span>
+                    <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-32 border-none bg-muted/50 rounded-xl h-9 text-xs font-bold shadow-inner" />
+                </div>
+            </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-slate-900">
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-gradient-to-br from-primary/5 to-white">
+            <CardHeader className="pb-2">
+                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary/70 flex items-center gap-2">
+                    <TrendingUp className="h-3 w-3" />
+                    Statement Position
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="text-3xl font-black tracking-tighter text-slate-900">{currencyFormatter.format(reconData?.bankBalance || 0)}</div>
+                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Net Bank Inflow/Outflow</p>
+            </CardContent>
+        </Card>
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-gradient-to-br from-indigo-50 to-white">
+            <CardHeader className="pb-2">
+                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-indigo-700 flex items-center gap-2">
+                    <FileText className="h-3 w-3" />
+                    Office Book Value
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="text-3xl font-black tracking-tighter text-indigo-900">{currencyFormatter.format(reconData?.bookBalance || 0)}</div>
+                <p className="text-[10px] font-bold text-indigo-700/60 mt-1 uppercase">Internal Ledger Net Value</p>
+            </CardContent>
+        </Card>
+        <Card className={cn("rounded-[2.5rem] border-none shadow-xl transition-all duration-500", (reconData?.bankBalance || 0) === (reconData?.bookBalance || 0) ? "bg-green-500 text-white" : "bg-destructive text-white")}>
+            <CardHeader className="pb-2">
+                <CardTitle className="text-[10px] font-black uppercase tracking-widest opacity-70 flex items-center gap-2">
+                    <ShieldCheck className="h-3 w-3" />
+                    Reconciliation Status
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="text-3xl font-black tracking-tighter">{currencyFormatter.format((reconData?.bankBalance || 0) - (reconData?.bookBalance || 0))}</div>
+                <p className="text-[10px] font-bold opacity-70 mt-1 uppercase">{(reconData?.bankBalance || 0) === (reconData?.bookBalance || 0) ? 'Fully Reconciled' : 'Discrepancy'}</p>
+            </CardContent>
+        </Card>
+      </div>
+
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-10">
+        <div className="relative">
+            <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
+            <TabsList className="bg-transparent h-auto w-full flex flex-wrap justify-between gap-4 p-0">
+                {[
+                    { id: 'upload', label: 'Import Flow', icon: Upload },
+                    { id: 'cashbook', label: 'Office Ledger', icon: FileText },
+                    { id: 'reconcile', label: 'Audit Match', icon: Scale },
+                    { id: 'history', label: 'Past Audits', icon: History },
+                ].map(tab => (
+                    <TabsTrigger 
+                        key={tab.id} value={tab.id}
+                        className="flex-1 min-w-[140px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-lg data-[state=active]:-translate-y-1.5 hover:border-primary hover:bg-primary/10 hover:shadow-md hover:-translate-y-1"
+                    >
+                        <div className={cn(
+                            "h-10 w-10 rounded-xl flex items-center justify-center transition-all duration-300",
+                            activeTab === tab.id ? "bg-primary text-white scale-110 shadow-lg" : "bg-muted text-muted-foreground group-hover:bg-primary/20"
+                        )}>
+                            <tab.icon className="h-5 w-5" />
+                        </div>
+                        <span className="text-xs font-black uppercase tracking-tight">{tab.label}</span>
+                    </TabsTrigger>
+                ))}
+            </TabsList>
+        </div>
+
+        <TabsContent value="upload" className="m-0 focus-visible:ring-0">
+          {stagedTransactions.length === 0 ? (
+                <Card className="rounded-[3rem] border-none shadow-xl overflow-hidden group text-slate-900">
+                    <div className="p-1 bg-gradient-to-br from-primary via-primary/80 to-accent animate-animated-gradient" />
+                    <CardHeader className="text-center pt-12 text-slate-900">
+                        <CardTitle className="text-3xl font-black tracking-tight">Import Workspace</CardTitle>
+                        <CardDescription className="text-lg font-medium text-slate-600">Capture bank statement activity or office ledger logs via Excel or Photo Scan.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="py-16">
+                        <div className="flex flex-col items-center justify-center gap-8 text-slate-900">
+                            <div className="flex gap-12 text-slate-900">
+                                <div className="flex flex-col items-center gap-4">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-primary">Target: Bank Statement</Label>
+                                    <div className="h-24 w-24 rounded-2xl bg-muted/50 border-2 border-dashed flex items-center justify-center text-muted-foreground group-hover:scale-110 transition-transform shadow-inner">
+                                        <FileUp className="w-8 h-8" />
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <Button size="sm" variant="outline" className="rounded-xl h-9 hover:bg-primary/10 hover:border-primary/50" asChild disabled={isAdmin}>
+                                            <label className="cursor-pointer">
+                                                <Input type="file" className="hidden" accept=".csv,.xlsx" onChange={(e) => handleFileUpload(e, 'bank')} />
+                                                File
+                                            </label>
+                                        </Button>
+                                        <Button size="sm" variant="outline" className="rounded-xl h-9 hover:bg-primary/10 hover:border-primary/50" onClick={() => handleCameraOpen('bank')} disabled={isAdmin}><Camera className="h-4 w-4" /></Button>
+                                    </div>
+                                </div>
+                                <div className="h-24 w-px bg-muted self-center" />
+                                <div className="flex flex-col items-center gap-4 text-slate-900">
+                                    <Label className="text-[10px] font-black uppercase tracking-widest text-indigo-600">Target: Office Ledger</Label>
+                                    <div className="h-24 w-24 rounded-2xl bg-indigo-50/50 border-2 border-dashed border-indigo-200 flex items-center justify-center text-indigo-400 shadow-inner group-hover:bg-indigo-100 transition-colors"><FileText className="w-8 h-8" /></div>
+                                    <div className="flex gap-2">
+                                        <Button size="sm" variant="outline" className="rounded-xl h-9 border-indigo-200 text-indigo-600 hover:bg-indigo-100 hover:border-indigo-400" asChild disabled={isAdmin}>
+                                            <label className="cursor-pointer">
+                                                <Input type="file" className="hidden" accept=".csv,.xlsx" onChange={(e) => handleFileUpload(e, 'cash')} />
+                                                File
+                                            </label>
+                                        </Button>
+                                        <Button size="sm" variant="outline" className="rounded-xl h-9 border-indigo-200 text-indigo-600 hover:bg-indigo-100 hover:border-indigo-400" onClick={() => handleCameraOpen('cash')} disabled={isAdmin}><Camera className="h-4 w-4" /></Button>
+                                    </div>
+                                </div>
+                            </div>
+                            {(!selectedBankId || !startDate || !endDate) && (
+                                <p className="text-xs font-black uppercase tracking-[0.2em] text-destructive animate-pulse bg-destructive/10 px-4 py-2 rounded-full border border-destructive/20 flex items-center gap-2">
+                                    <AlertCircle className="w-4 h-4" /> 
+                                    Account & Period Selection Required
+                                </p>
+                            )}
+                        </div>
+                    </CardContent>
+                </Card>
+            ) : (
+                <Card className="rounded-3xl border-none shadow-2xl flex flex-col h-[700px] mx-auto max-w-5xl w-full text-slate-900">
+                    <CardHeader className="py-6 border-b flex-row items-center justify-between text-slate-900">
+                        <div>
+                            <CardTitle className="text-xl font-black">
+                                {stagingTarget === 'bank' ? 'Bank Import Review' : 'Office Ledger Import'}
+                            </CardTitle>
+                            <CardDescription className="text-sm font-medium">Verify imported data before committing to the registry.</CardDescription>
+                        </div>
+                        {!isAdmin && (
+                            <Button size="sm" className="rounded-xl font-black text-[10px] uppercase shadow-lg" onClick={addStagedRow}><Plus className="h-4 w-4 mr-2"/> Add Row</Button>
+                        )}
+                    </CardHeader>
+                    <CardContent className="p-0 flex-1 overflow-auto no-scrollbar">
+                        <Table>
+                            <TableHeader className="sticky top-0 bg-white/80 backdrop-blur-md z-10 shadow-sm text-slate-900">
+                                <TableRow className="border-none text-slate-900">
+                                    <TableHead className="w-32 text-[10px] font-black uppercase text-muted-foreground pl-6">Date</TableHead>
+                                    <TableHead className="text-[10px] font-black uppercase text-muted-foreground">Particulars</TableHead>
+                                    <TableHead className="w-28 text-[10px] font-black uppercase text-muted-foreground">Type</TableHead>
+                                    <TableHead className="w-32 text-right text-[10px] font-black uppercase text-muted-foreground pr-6">Amount</TableHead>
+                                    {!isAdmin && <TableHead className="w-10"></TableHead>}
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {stagedTransactions.map((t) => (
+                                    <TableRow key={t.id} className="hover:bg-primary/5 border-muted/50 transition-colors text-slate-900">
+                                        <TableCell className="p-2 pl-6"><Input type="date" value={t.date} onChange={e => updateStagedRow(t.id, 'date', e.target.value)} className="h-9 rounded-xl border-none bg-muted/50 font-bold text-xs shadow-inner text-slate-900" disabled={isAdmin}/></TableCell>
+                                        <TableCell className="p-2"><Input value={t.description} onChange={e => updateStagedRow(t.id, 'description', e.target.value)} placeholder="Entry details..." className="h-9 rounded-xl border-none bg-muted/50 font-bold text-xs shadow-inner text-slate-900" disabled={isAdmin}/></TableCell>
+                                        <TableCell className="p-2">
+                                            <Select value={t.type} onValueChange={v => updateStagedRow(t.id, 'type', v)} disabled={isAdmin}>
+                                                <SelectTrigger className="h-9 rounded-xl border-none bg-muted/50 font-bold text-xs shadow-inner text-slate-900"><SelectValue /></SelectTrigger>
+                                                <SelectContent className="rounded-2xl shadow-2xl">
+                                                    {stagingTarget === 'bank' ? (
+                                                        <><SelectItem value="Deposit" className="font-bold">Deposit</SelectItem><SelectItem value="Withdrawal" className="font-bold">Withdrawal</SelectItem></>
+                                                    ) : (
+                                                        <><SelectItem value="Receipt" className="font-bold">Receipt</SelectItem><SelectItem value="Payment" className="font-bold">Payment</SelectItem></>
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                        </TableCell>
+                                        <TableCell className="p-2 pr-6"><Input type="number" value={t.amount} onChange={e => updateStagedRow(t.id, 'amount', e.target.value)} className="h-9 rounded-xl border-none bg-muted/50 font-black text-right text-xs shadow-inner text-slate-900" disabled={isAdmin}/></TableCell>
+                                        {!isAdmin && <TableCell className="p-2"><Button variant="ghost" size="icon" onClick={() => removeStagedRow(t.id)} className="h-8 w-8 text-destructive rounded-full hover:bg-destructive/10"><Trash2 className="h-4 w-4"/></Button></TableCell>}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                    {!isAdmin && (
+                        <CardFooter className="py-6 border-t justify-end gap-3 bg-muted/5">
+                            <Button variant="ghost" className="rounded-2xl px-8 font-bold" onClick={() => { setStagedTransactions([]); setUploadedFileUrl(null); }}>Discard</Button>
+                            <Button size="lg" className="rounded-2xl px-10 font-black text-sm uppercase tracking-widest shadow-xl active:scale-95 transition-all bg-primary text-white" onClick={handleSaveStaged} disabled={isSaving || stagedTransactions.length === 0}>
+                                {isSaving ? <Loader2 className="h-5 w-5 animate-spin mr-2"/> : <Save className="h-5 w-5 mr-2" />}
+                                Commit to {stagingTarget === 'bank' ? 'Bank' : 'Ledger'}
+                            </Button>
+                        </CardFooter>
+                    )}
+                </Card>
+            )}
+        </TabsContent>
+
+        <TabsContent value="cashbook" className="m-0 focus-visible:ring-0">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-slate-900">
+                {!isAdmin && (
+                    <Card className="md:col-span-1 rounded-[2.5rem] shadow-xl border-none overflow-hidden h-fit bg-white/50 backdrop-blur-sm text-slate-900">
+                        <CardHeader className="bg-primary/5 text-slate-900 border-b">
+                            <CardTitle className="text-xl font-black">Office Entry Wizard</CardTitle>
+                            <CardDescription className="text-sm font-medium">Record internal office ledger entries manually.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="pt-8 space-y-5">
+                            <form onSubmit={handleAddSingleCashEntry} className="space-y-5">
+                                <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Entry Date</Label><Input type="date" name="date" required defaultValue={new Date().toISOString().split('T')[0]} className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900" /></div>
+                                <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Type</Label><Select name="type" defaultValue="Receipt"><SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900"><SelectValue /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl text-slate-900"><SelectItem value="Receipt" className="font-bold">Receipt (+)</SelectItem><SelectItem value="Payment" className="font-bold">Payment (-)</SelectItem></SelectContent></Select></div>
+                                <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Amount (INR)</Label><Input type="number" name="amount" required step="0.01" className="h-11 rounded-2xl bg-primary/5 border-none font-black text-lg text-primary shadow-inner" /></div>
+                                <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Particulars</Label><Input name="description" required placeholder="Nature of transaction..." className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900" /></div>
+                                <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Ref ID</Label><Input name="ref" placeholder="Voucher / Log No." className="h-11 rounded-2xl bg-muted/50 border-none font-black shadow-inner text-slate-900" /></div>
+                                
+                                <Button type="submit" className="w-full h-14 rounded-2xl font-black text-base uppercase tracking-widest shadow-xl mt-4 active:scale-95 transition-all bg-primary text-white" disabled={isSaving}>
+                                    {isSaving ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : null}
+                                    Record Entry
+                                </Button>
+                            </form>
+                        </CardContent>
+                    </Card>
+                )}
+
+                <div className={cn("space-y-6", isAdmin ? "md:col-span-3" : "md:col-span-2")}>
+                    <Card className="rounded-[2.5rem] shadow-xl border-none overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
+                        <CardHeader className="bg-slate-900 text-white flex-row items-center justify-between py-8 px-8">
+                            <div>
+                                <CardTitle className="text-2xl font-black tracking-tight">Institutional Cash Book</CardTitle>
+                                <CardDescription className="text-white/60 font-medium">Internal digital ledger movements.</CardDescription>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader className="bg-muted/50 border-none text-slate-900">
+                                    <TableRow className="border-none">
+                                        <TableHead className="text-[10px] font-black uppercase text-muted-foreground pl-8 py-4">Date</TableHead>
+                                        <TableHead className="text-[10px] font-black uppercase text-muted-foreground">Particulars</TableHead>
+                                        <TableHead className="text-[10px] font-black uppercase text-muted-foreground">Voucher Ref</TableHead>
+                                        <TableHead className="text-right text-[10px] font-black uppercase text-muted-foreground">Value</TableHead>
+                                        {!isAdmin && <TableHead className="text-right text-[10px] font-black uppercase text-muted-foreground pr-8 w-24">Action</TableHead>}
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {reconData?.cashTxs.map(tx => (
+                                        <TableRow key={tx.id} className="border-muted/50 hover:bg-primary/5 transition-colors text-slate-900">
+                                            <TableCell className="font-bold text-xs pl-8">{format(new Date(tx.entryDate), 'dd MMM yyyy')}</TableCell>
+                                            <TableCell className="font-bold text-sm text-slate-700 uppercase tracking-tight">{tx.description}</TableCell>
+                                            <TableCell className="font-mono text-[10px] font-black uppercase text-primary/60">{tx.internalReference}</TableCell>
+                                            <TableCell className={cn("text-right font-black text-sm", tx.amount > 0 ? "text-green-600" : "text-destructive")}>
+                                                {currencyFormatter.format(tx.amount)}
+                                            </TableCell>
+                                            {!isAdmin && (
+                                                <TableCell className="text-right pr-8">
+                                                    <div className="flex items-center justify-end gap-1">
+                                                        <EditCashBookDialog entry={tx} />
+                                                        <AlertDialog>
+                                                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4"/></Button></AlertDialogTrigger>
+                                                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
+                                                                <AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Record?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">Permanently remove this office entry.</AlertDialogDescription></AlertDialogHeader>
+                                                                <AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteCashBookEntry(tx.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter>
+                                                            </AlertDialogContent>
+                                                        </AlertDialog>
+                                                    </div>
+                                                </TableCell>
+                                            )}
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </div>
+            </div>
+        </TabsContent>
+
+        <TabsContent value="reconcile" className="m-0 focus-visible:ring-0">
+          <div className="space-y-10 text-slate-900">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center bg-white dark:bg-slate-900 p-6 rounded-3xl border shadow-md gap-4">
+              <div>
+                <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-primary animate-pulse" /> AI Match Suggester
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Let Gemini analyze unmatched cash book rows against bank statement entries to suggest reconciliations.</p>
+              </div>
+              <Button 
+                variant="default" 
+                onClick={handleAIClick} 
+                className="rounded-xl h-10 font-black uppercase tracking-wider text-[10px] bg-primary text-white hover:bg-primary/95 flex items-center gap-2 shrink-0 shadow-lg"
+                disabled={!reconData?.unmatchedBank.length && !reconData?.unmatchedCash.length}
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Suggest Matches
+              </Button>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-slate-900">
+              <Card className="rounded-[2.5rem] shadow-xl border-none overflow-hidden text-slate-900 bg-white/50 backdrop-blur-sm">
+                <CardHeader className="bg-primary text-white py-6 px-8">
+                  <div className="flex items-center justify-between"><CardTitle className="text-xl font-black tracking-tight uppercase">Bank Unmatched</CardTitle><Badge className="bg-white/20 border-none text-white font-black px-3 h-6">{reconData?.unmatchedBank.length || 0} ITEMS</Badge></div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader className="bg-muted/50"><TableRow className="border-none"><TableHead className="pl-8 text-[10px] font-black uppercase py-4">Date</TableHead><TableHead className="text-[10px] font-black uppercase">Particulars</TableHead><TableHead className="text-right text-[10px] font-black uppercase pr-8">Amount</TableHead>{!isAdmin && <TableHead className="w-10"></TableHead>}</TableRow></TableHeader>
+                    <TableBody>{reconData?.unmatchedBank.map(bt => (
+                        <TableRow key={bt.id} className="bg-amber-50/30 hover:bg-primary/5 border-amber-100/50 transition-colors text-slate-900">
+                            <TableCell className="pl-8 font-bold text-xs">{format(new Date(bt.transactionDate), 'dd/MM/yy')}</TableCell>
+                            <TableCell className="font-bold text-xs text-amber-900 uppercase tracking-tight">{bt.description}</TableCell>
+                            <TableCell className="text-right font-black text-xs text-primary pr-8">{currencyFormatter.format(bt.amount)}</TableCell>
+                            {!isAdmin && (
+                                <TableCell className="pr-4">
+                                    <div className="flex items-center justify-end gap-1">
+                                        <EditBankTransactionDialog transaction={bt} />
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5"/></Button></AlertDialogTrigger>
+                                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Purge Record?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">Remove this transaction from statement logs.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteBankStatementTransaction(bt.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+                                        </AlertDialog>
+                                    </div>
+                                </TableCell>
+                            )}
+                        </TableRow>
+                    ))}</TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+              <Card className="rounded-[2.5rem] shadow-xl border-none overflow-hidden text-slate-900 bg-white/50 backdrop-blur-sm">
+                <CardHeader className="bg-slate-900 text-white py-6 px-8">
+                  <div className="flex items-center justify-between"><CardTitle className="text-xl font-black tracking-tight uppercase">Office Unmatched</CardTitle><Badge className="bg-white/20 border-none text-white font-black px-3 h-6">{reconData?.unmatchedCash.length || 0} ITEMS</Badge></div>
+                </CardHeader>
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader className="bg-muted/50"><TableRow className="border-none"><TableHead className="pl-8 text-[10px] font-black uppercase py-4">Date</TableHead><TableHead className="text-[10px] font-black uppercase">Particulars</TableHead><TableHead className="text-right text-[10px] font-black uppercase pr-8">Amount</TableHead>{!isAdmin && <TableHead className="w-10"></TableHead>}</TableRow></TableHeader>
+                    <TableBody>{reconData?.unmatchedCash.map(ct => (
+                        <TableRow key={ct.id} className="bg-amber-50/30 hover:bg-primary/5 border-amber-100/50 transition-colors text-slate-900">
+                            <TableCell className="pl-8 font-bold text-xs">{format(new Date(ct.entryDate), 'dd/MM/yy')}</TableCell>
+                            <TableCell className="font-bold text-xs text-amber-900 uppercase tracking-tight">{ct.description}</TableCell>
+                            <TableCell className="text-right font-black text-xs text-slate-900 pr-8">{currencyFormatter.format(ct.amount)}</TableCell>
+                            {!isAdmin && (
+                                <TableCell className="pr-4">
+                                    <div className="flex items-center justify-end gap-1">
+                                        <EditCashBookDialog entry={ct} />
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5"/></Button></AlertDialogTrigger>
+                                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Remove Entry?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">Permanently delete this office ledger entry.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteCashBookEntry(ct.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
+                                        </AlertDialog>
+                                    </div>
+                                </TableCell>
+                            )}
+                        </TableRow>
+                    ))}</TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="rounded-[2.5rem] shadow-xl border-none overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
+                <CardHeader className="bg-indigo-600 text-white py-6 px-8 flex flex-row items-center justify-between">
+                    <div className="flex items-center gap-4">
+                        <Handshake className="h-6 w-6" />
+                        <div>
+                            <CardTitle className="text-xl font-black uppercase tracking-tight">Audit Confirmation: Matched Entries</CardTitle>
+                            <CardDescription className="text-white/60 font-medium">Automatic system matching based on transaction value.</CardDescription>
+                        </div>
+                    </div>
+                    <Badge variant="secondary" className="bg-white/20 border-none text-white font-black px-3 h-6">{reconData?.matchedPairs.length || 0} PAIRS</Badge>
+                </CardHeader>
+                <CardContent className="p-0">
+                    <Table>
+                        <TableHeader className="bg-muted/50">
+                            <TableRow className="border-none text-slate-900">
+                                <TableHead className="pl-8 text-[10px] font-black uppercase py-4">Match Evidence</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase">Bank Particulars</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase">Office Particulars</TableHead>
+                                <TableHead className="text-right pr-8 text-[10px] font-black uppercase">Settled Value</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {reconData?.matchedPairs.map((pair, idx) => (
+                                <TableRow key={idx} className="border-muted/50 hover:bg-green-50/20 transition-all text-slate-900">
+                                    <TableCell className="pl-8 py-4">
+                                        <Badge variant="outline" className="bg-green-50 border-green-200 text-green-700 font-black text-[9px] uppercase px-3 h-6">AUTO MATCH</Badge>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="font-black text-xs uppercase tracking-tight text-slate-900">{pair.bank.description}</div>
+                                        <div className="text-[9px] font-bold text-muted-foreground uppercase">{format(new Date(pair.bank.transactionDate), 'dd MMM yy')}</div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="font-black text-xs uppercase tracking-tight text-slate-900">{pair.cash.description}</div>
+                                        <div className="text-[9px] font-bold text-muted-foreground uppercase">{format(new Date(pair.cash.entryDate), 'dd MMM yy')}</div>
+                                    </TableCell>
+                                    <TableCell className="text-right pr-8 font-black text-sm text-green-600">{currencyFormatter.format(Math.abs(pair.bank.amount))}</TableCell>
+                                </TableRow>
+                            ))}
+                            {(!reconData?.matchedPairs || reconData.matchedPairs.length === 0) && (
+                                <TableRow><TableCell colSpan={4} className="h-32 text-center text-muted-foreground italic">No automatic matches identified in this window.</TableCell></TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+            
+            <Card className="rounded-[3rem] shadow-2xl border-2 border-primary/20 overflow-hidden bg-gradient-to-br from-primary/5 to-accent/5 text-slate-900">
+                <CardHeader className="text-center py-12 text-slate-900">
+                    <CardTitle className="text-3xl font-black tracking-tight">Audit Settlement Matrix</CardTitle>
+                    <CardDescription className="text-base font-medium">Consolidated period summary.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-10 px-10">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8 text-slate-900">
+                        <div className="p-10 rounded-[2.5rem] bg-white dark:bg-slate-900 shadow-lg border-none text-center transform transition-all hover:scale-105 duration-500 text-slate-900"><Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground block mb-3">Statement End Value</Label><p className="text-4xl font-black tracking-tighter text-primary">{currencyFormatter.format(reconData?.bankBalance || 0)}</p></div>
+                        <div className="p-10 rounded-[2.5rem] bg-white dark:bg-slate-900 shadow-lg border-none text-center transform transition-all hover:scale-105 duration-500 text-slate-900"><Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground block mb-3">Office Book Value</Label><p className="text-4xl font-black tracking-tighter text-slate-900 dark:text-white">{currencyFormatter.format(reconData?.bookBalance || 0)}</p></div>
+                        <div className={cn("p-10 rounded-[2.5rem] shadow-2xl scale-110 border-none text-center transition-all duration-500", (reconData?.bankBalance || 0) === (reconData?.bookBalance || 0) ? "bg-green-600 text-white" : "bg-primary text-white shadow-primary/30")}>
+                            <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-white/60 block mb-3">Audit Variance</Label>
+                            <p className="text-4xl font-black tracking-tighter">{currencyFormatter.format((reconData?.bankBalance || 0) - (reconData?.bookBalance || 0))}</p>
+                        </div>
+                    </div>
+                    {!isAdmin && (
+                        <div className="flex justify-center pb-8">
+                            <Button size="lg" className="h-16 px-14 rounded-3xl font-black text-xl uppercase tracking-widest shadow-2xl active:scale-95 transition-all gap-4 bg-primary text-white" disabled={!reconData} onClick={async () => {
+                                if (!firestore || !currentBranchId || !reconData) return;
+                                await addReconciliationEntry({
+                                    bankStatementUploadId: 'manual', reconciliationDate: new Date().toISOString(), status: 'Draft',
+                                    periodStartDate: new Date(startDate).toISOString(), periodEndDate: new Date(endDate).toISOString(),
+                                    bankStatementStartingBalance: 0, bankStatementEndingBalance: reconData.bankBalance,
+                                    cashBookStartingBalance: 0, cashBookEndingBalance: reconData.bookBalance,
+                                }, reconData.unmatchedBank.map(bt => ({
+                                    type: 'BankOnlyItem', description: bt.description, amount: bt.amount,
+                                    bankStatementTransactionId: bt.id, isResolved: false,
+                                })));
+                                toast({ title: 'Audit Session Saved', description: 'Reconciliation log has been committed to history.' });
+                            }}>
+                                <ShieldCheck className="w-7 h-7" /> Commit Settlement Log
+                            </Button>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
+
+        <TabsContent value="history" className="m-0 focus-visible:ring-0">
+            <Card className="rounded-[3rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
+                <CardHeader className="bg-muted/30 border-b py-8 px-8 text-slate-900">
+                    <CardTitle className="text-2xl font-black tracking-tight">Audit Archive</CardTitle>
+                    <CardDescription className="text-sm font-medium">Historical record of settlements.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-0">
+                    <Table>
+                        <TableHeader className="bg-muted/50 border-none text-slate-900">
+                            <TableRow className="border-none text-slate-900">
+                                <TableHead className="pl-8 text-[10px] font-black uppercase tracking-widest py-4">Audit Finalized</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Reconciliation Window</TableHead>
+                                <TableHead className="text-right text-[10px] font-black uppercase tracking-widest">Net Discrepancy</TableHead>
+                                <TableHead className="text-center text-[10px] font-black uppercase tracking-widest">Audit Status</TableHead>
+                                <TableHead className="text-right text-[10px] font-black uppercase tracking-widest pr-8">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {(reconciliationEntries || []).map(re => (
+                                <TableRow key={re.id} className="border-muted/50 hover:bg-primary/5 transition-all text-slate-900">
+                                    <TableCell className="font-black text-xs pl-8">{format(new Date(re.reconciliationDate), 'dd/MM/yyyy')}</TableCell>
+                                    <TableCell className="font-bold text-xs uppercase text-muted-foreground/80">{format(new Date(re.periodStartDate), 'MMM yy')} — {format(new Date(re.periodEndDate), 'MMM yy')}</TableCell>
+                                    <TableCell className="text-right font-black text-sm text-primary">{currencyFormatter.format(re.bankStatementEndingBalance - re.cashBookEndingBalance)}</TableCell>
+                                    <TableCell className="text-center"><Badge variant="outline" className="rounded-full font-black uppercase text-[9px] px-3 border-primary/20 text-primary bg-primary/5">{re.status}</Badge></TableCell>
+                                    <TableCell className="text-right pr-8"><Button variant="ghost" size="sm" className="rounded-xl font-black text-[10px] uppercase text-primary hover:bg-primary/10 transition-all">Verify Report <ChevronRight className="ml-1 h-3 w-3"/></Button></TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

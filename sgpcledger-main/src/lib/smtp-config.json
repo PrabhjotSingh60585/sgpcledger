@@ -1,0 +1,9 @@
+{
+  "user": "sgpcledger@gmail.com",
+  "pass": "",
+  "host": "smtp.gmail.com",
+  "port": 465,
+  "fromEmail": "sgpcledger@gmail.com",
+  "fromName": "SGPC LEDGER",
+  "isCloudConfigured": true
+}

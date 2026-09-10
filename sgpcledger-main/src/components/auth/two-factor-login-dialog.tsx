@@ -1,0 +1,267 @@
+'use client';
+
+import * as React from 'react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { useToast } from '@/hooks/use-toast';
+import {
+  sendTwoFactorGmailOtpAction,
+  verifyTwoFactorGmailOtpAction,
+  verifyTotpCodeAction,
+} from '@/app/actions';
+import {
+  ShieldCheck,
+  KeyRound,
+  Loader2,
+  CheckCircle2,
+  RefreshCw,
+  AlertTriangle,
+} from 'lucide-react';
+
+export interface TwoFactorChallengeConfig {
+  email: string;
+  method?: 'gmail_otp' | 'google_authenticator';
+  totpSecret?: string;
+}
+
+interface TwoFactorLoginDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  config: TwoFactorChallengeConfig | null;
+  onSuccess: () => void;
+}
+
+export function TwoFactorLoginDialog({
+  open,
+  onOpenChange,
+  config,
+  onSuccess,
+}: TwoFactorLoginDialogProps) {
+  const { toast } = useToast();
+  const [code, setCode] = React.useState('');
+  const [isLoading, setIsLoading] = React.useState(false);
+  const [isResending, setIsResending] = React.useState(false);
+  const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = React.useState(0);
+  const [gmailOtpSent, setGmailOtpSent] = React.useState(false);
+
+  React.useEffect(() => {
+    if (open) {
+      setCode('');
+      setErrorMessage(null);
+      setGmailOtpSent(false);
+    }
+  }, [open, config?.email]);
+
+  // Resend cooldown timer
+  React.useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
+
+  // Auto-send Gmail OTP when dialog opens
+  React.useEffect(() => {
+    if (open && config?.email && !gmailOtpSent) {
+      sendGmailOtp();
+    }
+  }, [open, config?.email, gmailOtpSent]);
+
+  const sendGmailOtp = async () => {
+    if (!config?.email) return;
+    setIsResending(true);
+    setErrorMessage(null);
+    try {
+      const res = await sendTwoFactorGmailOtpAction({ email: config.email });
+      if (!res.success) {
+        throw new Error(res.error || 'Failed to dispatch 2FA code via Google SMTP.');
+      }
+      setGmailOtpSent(true);
+      setResendCooldown(30);
+
+      toast({
+        title: '2-Step Verification Code Dispatched 🟢',
+        description: `6-digit security code sent to ${config.email} via Google SMTP. Check your Gmail inbox.`,
+      });
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Could not send 2FA verification code.');
+    } finally {
+      setIsResending(false);
+    }
+  };
+
+  const handleVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+
+    const cleanCode = code.trim().replace(/\s/g, '');
+    if (cleanCode.length !== 6) {
+      setErrorMessage('Please enter the complete 6-digit verification code.');
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      if (!config?.email) {
+        throw new Error('Email identifier missing for 2FA verification.');
+      }
+
+      // 1. Verify via primary Gmail OTP mechanism
+      const res = await verifyTwoFactorGmailOtpAction({ email: config.email, otp: cleanCode });
+      let verified = res.success;
+
+      // 2. Fallback check for users who might have an existing TOTP key configured
+      if (!verified && config.totpSecret) {
+        try {
+          const totpRes = await verifyTotpCodeAction({ secret: config.totpSecret, code: cleanCode });
+          if (totpRes && totpRes.success) {
+            verified = true;
+          }
+        } catch (_) {}
+      }
+
+      if (!verified) {
+        throw new Error(res.error || 'Invalid 6-digit verification code. Please check your Gmail or request a new code.');
+      }
+
+      toast({
+        title: '2-Step Verification Passed',
+        description: 'Identity authenticated successfully.',
+      });
+
+      onSuccess();
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Verification failed. Please check your code.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  if (!config) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-[460px] p-0 overflow-hidden border-none rounded-[2.5rem] shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+        {/* Header Ribbon */}
+        <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-950 p-6 text-white relative overflow-hidden">
+          <div className="absolute top-[-20%] right-[-10%] w-48 h-48 rounded-full bg-primary/20 blur-3xl pointer-events-none" />
+          <div className="flex items-center gap-3">
+            <div className="h-12 w-12 rounded-2xl bg-primary/20 border border-primary/40 flex items-center justify-center text-primary shadow-inner">
+              <ShieldCheck className="h-6 w-6 text-sky-400" />
+            </div>
+            <div>
+              <Badge variant="outline" className="text-[8px] font-black uppercase tracking-widest bg-sky-500/10 text-sky-300 border-sky-500/30">
+                Institutional 2-Step Verification
+              </Badge>
+              <DialogTitle className="text-xl font-black uppercase tracking-tight text-white mt-1">
+                Gmail Security Check
+              </DialogTitle>
+            </div>
+          </div>
+          <DialogDescription className="text-xs font-medium text-slate-300 mt-2">
+            Confirm identity for <strong className="text-amber-300">{config.email}</strong> by entering the 6-digit code sent to your inbox.
+          </DialogDescription>
+        </div>
+
+        <div className="p-6 md:p-8 space-y-5">
+          {errorMessage && (
+            <div className="p-3.5 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive text-xs font-bold flex items-start gap-2.5 animate-in fade-in">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleVerify} className="space-y-4">
+            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2.5">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+              <span className="leading-relaxed">
+                6-digit security code has been sent to your Gmail inbox (<strong className="font-mono text-emerald-950 dark:text-white">{config.email}</strong>).
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="twofactor-code" className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">
+                  6-Digit Verification Code
+                </Label>
+              </div>
+              <div className="relative">
+                <Input
+                  id="twofactor-code"
+                  type="text"
+                  maxLength={6}
+                  placeholder="• • • • • •"
+                  required
+                  autoFocus
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  disabled={isLoading}
+                  className="h-14 text-center tracking-[0.6em] font-mono text-2xl font-black rounded-2xl bg-muted/40 border-2 border-primary/20 focus:border-primary text-slate-900 dark:text-white"
+                />
+                <KeyRound className="absolute left-4 top-4.5 h-5 w-5 text-muted-foreground/60" />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between pt-1 px-1 text-xs">
+              <span className="text-muted-foreground text-[11px]">Didn't receive email?</span>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                disabled={resendCooldown > 0 || isResending}
+                onClick={sendGmailOtp}
+                className="h-auto p-0 font-black uppercase text-[10px] tracking-wider text-primary"
+              >
+                {isResending ? (
+                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                ) : (
+                  <RefreshCw className="h-3 w-3 mr-1" />
+                )}
+                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
+              </Button>
+            </div>
+
+            <div className="pt-2 flex flex-col gap-2.5">
+              <Button
+                type="submit"
+                disabled={isLoading || code.length < 6}
+                className="w-full h-12 rounded-2xl font-black uppercase tracking-widest text-xs shadow-xl bg-primary text-white hover:bg-primary/95 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span>Verifying Code...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>Verify & Continue to Dashboard</span>
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => onOpenChange(false)}
+                className="w-full h-10 rounded-xl text-xs font-bold text-muted-foreground hover:text-foreground"
+              >
+                Cancel Login
+              </Button>
+            </div>
+          </form>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+

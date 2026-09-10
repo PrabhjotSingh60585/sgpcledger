@@ -1,0 +1,831 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  FileText,
+  FileCheck,
+  GraduationCap,
+  Upload,
+  CheckCircle2,
+  XCircle,
+  Clock,
+  Search,
+  Filter,
+  ShieldCheck,
+  Eye,
+  AlertTriangle,
+  User,
+  Users,
+  Sparkles,
+  Download,
+  Calendar,
+  Layers,
+  ArrowRight,
+  UserCheck
+} from 'lucide-react';
+import Link from 'next/link';
+import { UploadStaffDocumentDialog } from '@/components/staff-documents/upload-staff-document-dialog';
+import { StaffDocumentPreviewDialog } from '@/components/staff-documents/staff-document-preview-dialog';
+import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-documents-dialog';
+import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
+import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
+import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
+import { ProfileUpdatesApprovalTab } from '@/components/staff-documents/profile-updates-approval-tab';
+import type { StaffDocument, StaffDocumentType } from '@/lib/types';
+import { format, parseISO, isValid } from 'date-fns';
+import { cn } from '@/lib/utils';
+
+export function StaffDocumentsClient() {
+  const {
+    staffDocuments,
+    staffProfileUpdateRequests,
+    employees,
+    currentUser,
+    currentUserProfile,
+    currentUserRole,
+    isLoading,
+  } = useData();
+
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [selectedCategory, setSelectedCategory] = React.useState<string>('all');
+  const [selectedStatus, setSelectedStatus] = React.useState<string>('all');
+  const [selectedDoc, setSelectedDoc] = React.useState<StaffDocument | null>(null);
+  const [previewOpen, setPreviewOpen] = React.useState(false);
+  const [activeTab, setActiveTab] = React.useState('verification-desk');
+
+  const isAdmin = currentUserRole === 'admin';
+  const isBranch = currentUserRole === 'branch';
+  const canVerify =
+    isAdmin ||
+    isBranch ||
+    currentUserProfile?.assignedDuties?.['canVerifyStaffDocuments'] === true ||
+    currentUserProfile?.assignedDuties?.['canManageStaffProfiles'] === true;
+
+  // If regular user with no verifier permission, default to personal dossier tab
+  React.useEffect(() => {
+    if (!canVerify && activeTab === 'verification-desk') {
+      setActiveTab('my-dossier');
+    }
+  }, [canVerify, activeTab]);
+
+  const allDocs = staffDocuments || [];
+
+  const pendingDocs = React.useMemo(() => {
+    return allDocs.filter((d) => d.status === 'Pending');
+  }, [allDocs]);
+
+  const verifiedDocs = React.useMemo(() => {
+    return allDocs.filter((d) => d.status === 'Verified');
+  }, [allDocs]);
+
+  const rejectedDocs = React.useMemo(() => {
+    return allDocs.filter((d) => d.status === 'Rejected');
+  }, [allDocs]);
+
+  const myDocs = React.useMemo(() => {
+    if (!currentUser) return [];
+    return allDocs.filter(
+      (d) =>
+        d.uploadedBy === currentUser.uid ||
+        d.staffUserId === currentUser.uid ||
+        (currentUserProfile?.displayName &&
+          d.staffName.toLowerCase() === currentUserProfile.displayName.toLowerCase())
+    );
+  }, [allDocs, currentUser, currentUserProfile]);
+
+  // Filtered documents for master matrix
+  const filteredDocs = React.useMemo(() => {
+    let list = [...allDocs];
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (d) =>
+          d.staffName.toLowerCase().includes(q) ||
+          d.documentTitle.toLowerCase().includes(q) ||
+          d.documentType.toLowerCase().includes(q) ||
+          (d.documentNumber && d.documentNumber.toLowerCase().includes(q)) ||
+          (d.designation && d.designation.toLowerCase().includes(q))
+      );
+    }
+
+    if (selectedCategory !== 'all') {
+      list = list.filter((d) => d.documentType === selectedCategory);
+    }
+
+    if (selectedStatus !== 'all') {
+      list = list.filter((d) => d.status === selectedStatus);
+    }
+
+    return list.sort(
+      (a, b) => new Date(b.uploadedAt).getTime() - new Date(a.uploadedAt).getTime()
+    );
+  }, [allDocs, searchQuery, selectedCategory, selectedStatus]);
+
+  const handleOpenPreview = (doc: StaffDocument) => {
+    setSelectedDoc(doc);
+    setPreviewOpen(true);
+  };
+
+  const formatDateStr = (dateStr?: string) => {
+    if (!dateStr) return 'N/A';
+    try {
+      const d = parseISO(dateStr);
+      return isValid(d) ? format(d, 'dd MMM yyyy') : dateStr;
+    } catch {
+      return dateStr;
+    }
+  };
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 dark:text-slate-100">
+      {/* Page Header */}
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
+            <ShieldCheck className="h-4 w-4" />
+            Human Resources & Personnel Records
+          </div>
+          <h1 className="text-3xl font-black tracking-tight md:text-4xl lg:text-5xl text-foreground">
+            Staff Documents & Dossier Hub
+          </h1>
+          <p className="text-muted-foreground font-medium text-sm md:text-base max-w-3xl">
+            Upload and audit official staff academic DMCs, joining reports, appointment orders, and institutional credential records.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <RequestProfileUpdateDialog />
+          <Link href="/dashboard/user-management?tab=onboard">
+            <Button
+              variant="outline"
+              className="h-11 rounded-2xl font-black text-xs uppercase tracking-wider border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-2"
+            >
+              <UserCheck className="h-4 w-4" />
+              <span>Onboard Staff User</span>
+            </Button>
+          </Link>
+          <AddStaffDossierDialog />
+          <UploadStaffDocumentDialog />
+        </div>
+      </div>
+
+      {/* KPI Overview Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {/* Total Documents */}
+        <Card className="rounded-3xl border shadow-md bg-card overflow-hidden">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+              Total Dossier Records
+            </CardTitle>
+            <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+              <FileText className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-black tracking-tight text-foreground">
+              {allDocs.length}
+            </div>
+            <p className="text-[11px] font-bold text-muted-foreground mt-1">
+              Across {employees?.length || 0} roster personnel
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Pending Verification */}
+        <Card className="rounded-3xl border shadow-md bg-amber-500/5 border-amber-500/30 overflow-hidden">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">
+              Pending Audit
+            </CardTitle>
+            <div className="h-8 w-8 rounded-xl bg-amber-500/20 text-amber-600 flex items-center justify-center animate-pulse">
+              <Clock className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-black tracking-tight text-amber-700 dark:text-amber-400">
+              {pendingDocs.length}
+            </div>
+            <p className="text-[11px] font-bold text-amber-600/80 dark:text-amber-400 mt-1">
+              Awaiting administrative verification
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Verified Documents */}
+        <Card className="rounded-3xl border shadow-md bg-emerald-500/5 border-emerald-500/30 overflow-hidden">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-emerald-700 dark:text-emerald-400">
+              Verified & Approved
+            </CardTitle>
+            <div className="h-8 w-8 rounded-xl bg-emerald-500/20 text-emerald-600 flex items-center justify-center">
+              <CheckCircle2 className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-black tracking-tight text-emerald-700 dark:text-emerald-400">
+              {verifiedDocs.length}
+            </div>
+            <p className="text-[11px] font-bold text-emerald-600/80 dark:text-emerald-400 mt-1">
+              Officially sealed in service dossier
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Action Required / Rejected */}
+        <Card className="rounded-3xl border shadow-md bg-card overflow-hidden">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+              Action Required
+            </CardTitle>
+            <div className="h-8 w-8 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center">
+              <XCircle className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-3xl font-black tracking-tight text-destructive">
+              {rejectedDocs.length}
+            </div>
+            <p className="text-[11px] font-bold text-muted-foreground mt-1">
+              Rejection notice sent for correction
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Tabs Layout */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-4">
+          <TabsList className="bg-muted/60 p-1 rounded-2xl h-auto gap-1">
+            {canVerify && (
+              <TabsTrigger
+                value="verification-desk"
+                className="rounded-xl font-black text-xs uppercase px-4 py-2.5 data-[state=active]:bg-background data-[state=active]:shadow-md gap-2"
+              >
+                <Clock className="h-3.5 w-3.5 text-amber-500" />
+                <span>Verification Desk</span>
+                {pendingDocs.length > 0 && (
+                  <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full ml-1">
+                    {pendingDocs.length}
+                  </span>
+                )}
+              </TabsTrigger>
+            )}
+
+            <TabsTrigger
+              value="all-documents"
+              className="rounded-xl font-black text-xs uppercase px-4 py-2.5 data-[state=active]:bg-background data-[state=active]:shadow-md gap-2"
+            >
+              <FileText className="h-3.5 w-3.5 text-primary" />
+              <span>All Documents ({allDocs.length})</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="my-dossier"
+              className="rounded-xl font-black text-xs uppercase px-4 py-2.5 data-[state=active]:bg-background data-[state=active]:shadow-md gap-2"
+            >
+              <User className="h-3.5 w-3.5 text-emerald-500" />
+              <span>My Submissions ({myDocs.length})</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="roster-dossier"
+              className="rounded-xl font-black text-xs uppercase px-4 py-2.5 data-[state=active]:bg-background data-[state=active]:shadow-md gap-2"
+            >
+              <Users className="h-3.5 w-3.5 text-indigo-500" />
+              <span>Staff Roster Matrix</span>
+            </TabsTrigger>
+
+            <TabsTrigger
+              value="profile-updates"
+              className="rounded-xl font-black text-xs uppercase px-4 py-2.5 data-[state=active]:bg-background data-[state=active]:shadow-md gap-2"
+            >
+              <UserCheck className="h-3.5 w-3.5 text-amber-500" />
+              <span>Data Correction Requests</span>
+              {(staffProfileUpdateRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length > 0 && (
+                <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full ml-1 animate-pulse">
+                  {(staffProfileUpdateRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length}
+                </span>
+              )}
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        {/* Tab 1: Verification Desk (Action Queue for Verifiers) */}
+        {canVerify && (
+          <TabsContent value="verification-desk" className="space-y-6 m-0">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-xl font-black tracking-tight text-foreground">
+                  Pending Verification Queue
+                </h3>
+                <p className="text-xs font-semibold text-muted-foreground">
+                  Review submitted DMC transcripts, joining reports, and credential scans.
+                </p>
+              </div>
+            </div>
+
+            {pendingDocs.length === 0 ? (
+              <Card className="rounded-3xl border-dashed p-12 text-center space-y-3 bg-muted/10">
+                <CheckCircle2 className="h-12 w-12 text-emerald-500 mx-auto" />
+                <div className="space-y-1">
+                  <h4 className="text-base font-black text-foreground">All Submissions Verified</h4>
+                  <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                    There are no pending documents in the queue. Newly uploaded staff documents will appear here automatically.
+                  </p>
+                </div>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {pendingDocs.map((doc) => (
+                  <Card
+                    key={doc.id}
+                    className="rounded-3xl border-2 border-amber-500/30 bg-card hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                  >
+                    <CardHeader className="p-5 pb-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge
+                          variant="outline"
+                          className="font-black text-[9px] uppercase tracking-wider px-2 py-0.5 bg-muted"
+                        >
+                          {doc.documentType}
+                        </Badge>
+                        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[9px] font-black uppercase">
+                          <Clock className="h-2.5 w-2.5 mr-1" /> Pending Review
+                        </Badge>
+                      </div>
+                      <CardTitle className="text-base font-black text-foreground line-clamp-1">
+                        {doc.documentTitle}
+                      </CardTitle>
+                      <CardDescription className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                        <User className="h-3 w-3 text-muted-foreground" />
+                        <span className="font-black">{doc.staffName}</span>
+                        {doc.designation && <span className="text-muted-foreground font-medium">({doc.designation})</span>}
+                      </CardDescription>
+                    </CardHeader>
+
+                    <CardContent className="p-5 pt-0 space-y-3">
+                      <div className="bg-muted/40 p-3 rounded-2xl text-[11px] space-y-1 border">
+                        {doc.documentNumber && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground font-medium">Roll / Ref:</span>
+                            <span className="font-mono font-bold text-foreground">{doc.documentNumber}</span>
+                          </div>
+                        )}
+                        {doc.issueDate && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground font-medium">Issued:</span>
+                            <span className="font-bold text-foreground">{formatDateStr(doc.issueDate)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground font-medium">Uploaded:</span>
+                          <span className="font-bold text-foreground">{formatDateStr(doc.uploadedAt)}</span>
+                        </div>
+                      </div>
+
+                      {doc.remarks && (
+                        <p className="text-[11px] text-muted-foreground italic line-clamp-2">
+                          "{doc.remarks}"
+                        </p>
+                      )}
+                    </CardContent>
+
+                    <div className="p-5 pt-0 border-t mt-auto flex items-center gap-2">
+                      <Button
+                        onClick={() => handleOpenPreview(doc)}
+                        className="flex-1 rounded-xl font-black uppercase text-xs tracking-wider bg-primary hover:bg-primary/90 text-white shadow-md h-10 gap-1.5"
+                      >
+                        <Eye className="h-4 w-4" />
+                        <span>Audit & Verify</span>
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        )}
+
+        {/* Tab 2: All Documents Master Registry */}
+        <TabsContent value="all-documents" className="space-y-6 m-0">
+          {/* Filters */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-4 rounded-3xl border shadow-sm">
+            <div className="relative flex-1">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by staff name, document title, roll number..."
+                className="pl-10 rounded-2xl bg-muted/40 font-bold border-none h-11"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                <SelectTrigger className="rounded-2xl font-bold text-xs h-11 w-[180px]">
+                  <SelectValue placeholder="All Categories" />
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl">
+                  <SelectItem value="all">All Categories</SelectItem>
+                  <SelectItem value="DMC / Academic Transcript">DMC / Transcripts</SelectItem>
+                  <SelectItem value="Joining Report / Joining Letter">Joining Reports</SelectItem>
+                  <SelectItem value="Appointment / Offer Letter">Appointment Orders</SelectItem>
+                  <SelectItem value="Degree / Diploma Certificate">Degree / Scrolls</SelectItem>
+                  <SelectItem value="Identity Proof (Aadhaar / Voter ID)">Identity Proofs</SelectItem>
+                  <SelectItem value="PAN Card">PAN Cards</SelectItem>
+                  <SelectItem value="Experience / Relieving Certificate">Experience Orders</SelectItem>
+                  <SelectItem value="Bank Passbook / Cancelled Cheque">Bank Passbooks</SelectItem>
+                  <SelectItem value="Other Official Document">Other Official Docs</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+                <SelectTrigger className="rounded-2xl font-bold text-xs h-11 w-[150px]">
+                  <SelectValue placeholder="All Status" />
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl">
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="Pending">Pending</SelectItem>
+                  <SelectItem value="Verified">Verified</SelectItem>
+                  <SelectItem value="Rejected">Rejected</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Master List Grid */}
+          {filteredDocs.length === 0 ? (
+            <div className="text-center py-16 border-2 border-dashed rounded-3xl space-y-3 bg-muted/10">
+              <FileText className="h-12 w-12 text-muted-foreground/40 mx-auto" />
+              <div className="space-y-1">
+                <h4 className="text-sm font-black uppercase text-foreground">No Matching Documents</h4>
+                <p className="text-xs text-muted-foreground">
+                  Try adjusting your search terms or filters, or upload a new staff credential document.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredDocs.map((doc) => (
+                <Card
+                  key={doc.id}
+                  className="rounded-3xl border bg-card hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                >
+                  <CardHeader className="p-5 pb-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge
+                        variant="outline"
+                        className="font-black text-[9px] uppercase tracking-wider px-2 py-0.5 bg-muted"
+                      >
+                        {doc.documentType}
+                      </Badge>
+                      {doc.status === 'Verified' ? (
+                        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[9px] font-black uppercase">
+                          <CheckCircle2 className="h-3 w-3 mr-1" /> Verified
+                        </Badge>
+                      ) : doc.status === 'Rejected' ? (
+                        <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-[9px] font-black uppercase">
+                          <XCircle className="h-3 w-3 mr-1" /> Action Req
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[9px] font-black uppercase">
+                          <Clock className="h-3 w-3 mr-1" /> Pending
+                        </Badge>
+                      )}
+                    </div>
+                    <CardTitle className="text-base font-black text-foreground line-clamp-1">
+                      {doc.documentTitle}
+                    </CardTitle>
+                    <CardDescription className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                      <User className="h-3 w-3 text-muted-foreground" />
+                      <span className="font-black">{doc.staffName}</span>
+                      {doc.designation && <span className="text-muted-foreground font-medium">({doc.designation})</span>}
+                    </CardDescription>
+                  </CardHeader>
+
+                  <CardContent className="p-5 pt-0 space-y-2.5">
+                    <div className="bg-muted/40 p-3 rounded-2xl text-[11px] space-y-1 border">
+                      {doc.documentNumber && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground font-medium">Roll / Ref:</span>
+                          <span className="font-mono font-bold text-foreground">{doc.documentNumber}</span>
+                        </div>
+                      )}
+                      {doc.issueDate && (
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground font-medium">Issued:</span>
+                          <span className="font-bold text-foreground">{formatDateStr(doc.issueDate)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground font-medium">Uploaded:</span>
+                        <span className="font-bold text-foreground">{formatDateStr(doc.uploadedAt)}</span>
+                      </div>
+                    </div>
+
+                    {doc.rejectionReason && (
+                      <div className="p-2.5 rounded-xl bg-destructive/10 border border-destructive/20 text-[10px] font-bold text-destructive">
+                        Reason: {doc.rejectionReason}
+                      </div>
+                    )}
+                  </CardContent>
+
+                  <div className="p-5 pt-0 border-t mt-auto flex items-center justify-between gap-2">
+                    <span className="text-[10px] text-muted-foreground font-semibold">
+                      By {doc.uploadedByName}
+                    </span>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleOpenPreview(doc)}
+                      className="rounded-xl font-bold text-xs gap-1.5 shadow-sm h-8"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>Inspect</span>
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Tab 3: My Personal Dossier */}
+        <TabsContent value="my-dossier" className="space-y-6 m-0">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-primary/5 p-6 rounded-3xl border border-primary/20">
+            <div className="space-y-1">
+              <h3 className="text-xl font-black tracking-tight text-foreground">
+                My Official Personnel Dossier
+              </h3>
+              <p className="text-xs font-semibold text-muted-foreground">
+                Track all your uploaded academic DMCs, joining reports, and official certificates.
+              </p>
+            </div>
+            <UploadStaffDocumentDialog />
+          </div>
+
+          {myDocs.length === 0 ? (
+            <div className="text-center py-16 border-2 border-dashed rounded-3xl space-y-4 bg-card">
+              <GraduationCap className="h-14 w-14 text-muted-foreground/40 mx-auto" />
+              <div className="space-y-1.5">
+                <h4 className="text-base font-black text-foreground">You Haven't Uploaded Any Documents Yet</h4>
+                <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                  Please upload your 10th/12th DMC, Degree Certificates, and Duty Joining Report for institutional records.
+                </p>
+              </div>
+              <UploadStaffDocumentDialog
+                trigger={
+                  <Button className="rounded-2xl font-black uppercase text-xs tracking-wider bg-primary text-white shadow-lg h-11 px-6 gap-2">
+                    <Upload className="h-4 w-4" />
+                    <span>Upload First Document</span>
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {myDocs.map((doc) => (
+                <Card
+                  key={doc.id}
+                  className="rounded-3xl border bg-card hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                >
+                  <CardHeader className="p-5 pb-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge variant="outline" className="font-black text-[9px] uppercase px-2 py-0.5 bg-muted">
+                        {doc.documentType}
+                      </Badge>
+                      {doc.status === 'Verified' ? (
+                        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[9px] font-black uppercase">
+                          <CheckCircle2 className="h-3 w-3 mr-1" /> Verified
+                        </Badge>
+                      ) : doc.status === 'Rejected' ? (
+                        <Badge className="bg-destructive/15 text-destructive border-destructive/30 text-[9px] font-black uppercase">
+                          <XCircle className="h-3 w-3 mr-1" /> Re-upload Needed
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[9px] font-black uppercase">
+                          <Clock className="h-3 w-3 mr-1" /> Pending Admin
+                        </Badge>
+                      )}
+                    </div>
+                    <CardTitle className="text-base font-black text-foreground line-clamp-1">
+                      {doc.documentTitle}
+                    </CardTitle>
+                    <CardDescription className="text-xs font-semibold text-muted-foreground">
+                      Uploaded on {formatDateStr(doc.uploadedAt)}
+                    </CardDescription>
+                  </CardHeader>
+
+                  <CardContent className="p-5 pt-0 space-y-2.5">
+                    {doc.rejectionReason && (
+                      <div className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20 text-xs font-bold text-destructive space-y-1">
+                        <div className="flex items-center gap-1.5">
+                          <AlertTriangle className="h-3.5 w-3.5" />
+                          <span>Admin Feedback:</span>
+                        </div>
+                        <p className="font-medium text-[11px]">{doc.rejectionReason}</p>
+                      </div>
+                    )}
+                    {doc.verificationRemarks && doc.status === 'Verified' && (
+                      <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                        Remarks: {doc.verificationRemarks}
+                      </div>
+                    )}
+                  </CardContent>
+
+                  <div className="p-5 pt-0 border-t mt-auto flex items-center justify-between gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => handleOpenPreview(doc)}
+                      className="rounded-xl font-bold text-xs gap-1.5 shadow-sm h-8"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>View File</span>
+                    </Button>
+
+                    {doc.status === 'Rejected' && (
+                      <UploadStaffDocumentDialog
+                        preselectedDocType={doc.documentType as StaffDocumentType}
+                        trigger={
+                          <Button
+                            size="sm"
+                            className="rounded-xl font-black uppercase text-[10px] bg-primary text-white h-8 px-3"
+                          >
+                            Resubmit
+                          </Button>
+                        }
+                      />
+                    )}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Tab 4: Staff Roster Dossier Matrix */}
+        <TabsContent value="roster-dossier" className="space-y-6 m-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-xl font-black tracking-tight text-foreground">
+                Staff Personnel Dossier Checklist
+              </h3>
+              <p className="text-xs font-semibold text-muted-foreground">
+                Complete compliance overview for all registered branch employees.
+              </p>
+            </div>
+            <AddStaffDossierDialog />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {(employees || []).map((emp) => {
+              const empDocs = allDocs.filter(
+                (d) =>
+                  d.employeeId === emp.id ||
+                  d.staffName.toLowerCase() === emp.name.toLowerCase()
+              );
+              const verified = empDocs.filter((d) => d.status === 'Verified').length;
+              const pending = empDocs.filter((d) => d.status === 'Pending').length;
+              const hasDmc = empDocs.some((d) => d.documentType === 'DMC / Academic Transcript');
+              const hasJoining = empDocs.some((d) => d.documentType === 'Joining Report / Joining Letter');
+
+              return (
+                <Card
+                  key={emp.id}
+                  className="rounded-3xl border bg-card hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden"
+                >
+                  <CardHeader className="p-5 pb-3 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Badge variant="outline" className="font-black text-[9px] uppercase px-2 py-0.5 bg-muted">
+                        {emp.contractType || 'Regular'}
+                      </Badge>
+                      <Badge
+                        className={`text-[9px] font-black uppercase ${
+                          verified > 0
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30'
+                            : 'bg-muted text-muted-foreground'
+                        }`}
+                      >
+                        {empDocs.length} Docs ({verified} Verified)
+                      </Badge>
+                    </div>
+                    <CardTitle className="text-base font-black text-foreground flex items-center justify-between">
+                      <span>{emp.name}</span>
+                      {emp.amritdhariStatus === 'Amritdhari' && (
+                        <Badge className="bg-indigo-500/15 text-indigo-700 text-[8px] font-black uppercase py-0">
+                          Amritdhari
+                        </Badge>
+                      )}
+                    </CardTitle>
+                    <CardDescription className="text-xs font-semibold text-muted-foreground space-y-0.5">
+                      <div>{emp.designation || 'Staff'}</div>
+                      {emp.fatherOrHusbandName && (
+                        <div className="text-[10px] text-muted-foreground font-medium italic truncate">
+                          s/o or w/o {emp.fatherOrHusbandName}
+                        </div>
+                      )}
+                      {emp.primarySubject && (
+                        <div className="text-[10px] text-primary font-bold">
+                          Subject: {emp.primarySubject}
+                        </div>
+                      )}
+                    </CardDescription>
+                  </CardHeader>
+
+                  <CardContent className="p-5 pt-0 space-y-3">
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div
+                        className={`p-2.5 rounded-xl border flex items-center gap-2 ${
+                          hasDmc ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-muted/30 border-dashed opacity-70'
+                        }`}
+                      >
+                        <GraduationCap className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="font-bold">DMC: {hasDmc ? 'Present' : 'Missing'}</span>
+                      </div>
+                      <div
+                        className={`p-2.5 rounded-xl border flex items-center gap-2 ${
+                          hasJoining ? 'bg-emerald-500/10 border-emerald-500/30' : 'bg-muted/30 border-dashed opacity-70'
+                        }`}
+                      >
+                        <FileCheck className="h-4 w-4 shrink-0 text-muted-foreground" />
+                        <span className="font-bold">Joining: {hasJoining ? 'Present' : 'Missing'}</span>
+                      </div>
+                    </div>
+
+                    {emp.epfUan && (
+                      <div className="text-[10px] font-mono text-emerald-700 font-bold bg-emerald-50/60 px-2 py-1 rounded-lg border border-emerald-100 flex items-center justify-between">
+                        <span className="uppercase text-[8px] font-black tracking-wider">UAN:</span>
+                        <span>{emp.epfUan}</span>
+                      </div>
+                    )}
+                  </CardContent>
+
+                  <div className="p-5 pt-0 border-t mt-auto flex items-center justify-between gap-2">
+                    <StaffDossierDialog
+                      employee={emp}
+                      trigger={
+                        <Button
+                          size="sm"
+                          className="flex-1 rounded-xl font-bold text-xs gap-1.5 shadow-sm h-9 bg-primary text-white"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                          <span>SGPC Dossier</span>
+                        </Button>
+                      }
+                    />
+                    <AddStaffDossierDialog
+                      employeeToEdit={emp}
+                      trigger={
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="rounded-xl font-bold text-xs gap-1 shadow-sm h-9 px-3 border-slate-300"
+                        >
+                          <span>Edit</span>
+                        </Button>
+                      }
+                    />
+                    <EmployeeDocumentsDialog
+                      employee={emp}
+                      trigger={
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="rounded-xl font-bold text-xs gap-1 shadow-sm h-9 px-3"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>Docs ({empDocs.length})</span>
+                        </Button>
+                      }
+                    />
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </TabsContent>
+
+        {/* Tab 5: Data Correction & Multi-Tier Approvals */}
+        <TabsContent value="profile-updates" className="space-y-6 m-0">
+          <ProfileUpdatesApprovalTab />
+        </TabsContent>
+      </Tabs>
+
+      {/* Preview and Verification Modal */}
+      <StaffDocumentPreviewDialog
+        document={selectedDoc}
+        open={previewOpen}
+        onOpenChange={setPreviewOpen}
+      />
+    </div>
+  );
+}

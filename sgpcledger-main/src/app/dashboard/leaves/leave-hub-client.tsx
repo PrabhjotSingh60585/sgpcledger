@@ -1,0 +1,1571 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { sendLeaveStatusNotificationAction, sendHRVerificationAlertAction } from '@/app/actions';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { format, parseISO, isValid, differenceInCalendarDays } from 'date-fns';
+import { 
+    CalendarDays, 
+    PlusCircle, 
+    CheckCircle2, 
+    XCircle, 
+    Clock, 
+    Search,
+    Filter,
+    ShieldCheck,
+    History,
+    AlertCircle,
+    UserCheck,
+    Trash2,
+    ChevronRight,
+    Loader2,
+    FileText,
+    FileSearch,
+    FileSpreadsheet,
+    Download,
+    RefreshCw,
+    Users,
+    Sparkles,
+    Check,
+    Layers,
+    UserMinus,
+    BarChart3,
+    Sliders,
+    ArrowRight,
+    Send,
+    Eye,
+    MessageSquare
+} from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { RequestLeaveDialog } from './request-leave-dialog';
+import { EditLeaveDialog } from './edit-leave-dialog';
+import { SetLeaveBalanceDialog } from './set-leave-balance-dialog';
+import { AddHistoricalLeaveDialog } from './add-historical-leave-dialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { cn, isPdf, openDocument } from '@/lib/utils';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
+import Image from 'next/image';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import * as XLSX from 'xlsx';
+import type { LeaveRequest, Employee } from '@/lib/types';
+
+export function LeaveHubClient() {
+    const { 
+        leaveRequests, 
+        employees, 
+        employeeGroups,
+        allUsers,
+        currentUser, 
+        currentUserProfile, 
+        currentUserRole, 
+        updateLeaveRequest, 
+        deleteLeaveRequest, 
+        verifyLeaveRequestByHR,
+        approveLeaveRequestFinal,
+        rejectLeaveRequest,
+        saveBiometricAttendance,
+        salaries,
+        isLoading, 
+        getUserName,
+        currentBranchId 
+    } = useData();
+
+    const { toast } = useToast();
+    const [searchQuery, setSearchQuery] = React.useState('');
+
+    const isAdmin = currentUserRole === 'admin';
+    const isBranch = currentUserRole === 'branch';
+    const isHR = currentUserProfile?.role === 'hr' || 
+                 currentUserProfile?.role === 'payroll_officer' || 
+                 currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
+                 currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
+    const canApprove = !currentUserProfile?.assignedDuties || currentUserProfile?.assignedDuties['canApproveLeaves'] !== false || isAdmin || isBranch;
+
+    // Default tab based on role
+    const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-admin' : isHR ? 'stage1-hr' : 'my-requests';
+    const [activeTab, setActiveTab] = React.useState<string>(defaultInitialTab);
+
+    // Advanced Filters
+    const [statusFilter, setStatusFilter] = React.useState<string>('all');
+    const [typeFilter, setTypeFilter] = React.useState<string>('all');
+    const [groupFilter, setGroupFilter] = React.useState<string>('all');
+    const today = new Date();
+    const [selectedMonth, setSelectedMonth] = React.useState<number>(today.getMonth() + 1);
+    const [selectedYear, setSelectedYear] = React.useState<number>(today.getFullYear());
+    const [filterByMonthYear, setFilterByMonthYear] = React.useState<boolean>(false);
+
+    // Multi-select for Batch Operations
+    const [selectedRequestIds, setSelectedRequestIds] = React.useState<Set<string>>(new Set());
+    const [isSyncingWithPayroll, setIsSyncingWithPayroll] = React.useState(false);
+    const [isBatchProcessing, setIsBatchProcessing] = React.useState(false);
+
+    // Match logged-in staff member to employee database record
+    const myEmployee = React.useMemo(() => {
+        if (!employees || !currentUser) return null;
+        const userEmail = (currentUser.email || currentUserProfile?.email || '').toLowerCase().trim();
+        const userName = (currentUserProfile?.displayName || currentUser.displayName || '').toLowerCase().trim();
+        return employees.find(e => {
+            const offEmail = (e.officialEmail || '').toLowerCase().trim();
+            const perEmail = (e.personalEmail || '').toLowerCase().trim();
+            const genEmail = (e.email || '').toLowerCase().trim();
+            if (userEmail && (offEmail === userEmail || perEmail === userEmail || genEmail === userEmail)) return true;
+            if (userName && e.name && e.name.toLowerCase().trim() === userName) return true;
+            return false;
+        }) || null;
+    }, [employees, currentUser, currentUserProfile]);
+
+    const getEmployeeName = React.useCallback((id: string) => {
+        const emp = employees.find(e => e.id === id);
+        return emp ? emp.name : 'Unknown Staff';
+    }, [employees]);
+
+    const getEmployee = React.useCallback((id: string) => {
+        return employees.find(e => e.id === id);
+    }, [employees]);
+
+    // Filtered requests with multi-dimensional criteria
+    const filteredRequests = React.useMemo(() => {
+        let list = [...(leaveRequests || [])];
+
+        if (searchQuery) {
+            const q = searchQuery.toLowerCase();
+            list = list.filter(r => {
+                const emp = getEmployee(r.employeeId);
+                return getEmployeeName(r.employeeId).toLowerCase().includes(q) || 
+                    r.type.toLowerCase().includes(q) || 
+                    r.reason.toLowerCase().includes(q) ||
+                    (emp?.biometricId || emp?.id || '').toLowerCase().includes(q) ||
+                    (emp?.designation || '').toLowerCase().includes(q);
+            });
+        }
+
+        if (statusFilter !== 'all') {
+            list = list.filter(r => r.status === statusFilter);
+        }
+
+        if (typeFilter !== 'all') {
+            list = list.filter(r => r.type === typeFilter);
+        }
+
+        if (groupFilter !== 'all') {
+            list = list.filter(r => {
+                const emp = getEmployee(r.employeeId);
+                return emp?.groupId === groupFilter;
+            });
+        }
+
+        if (filterByMonthYear) {
+            list = list.filter(r => {
+                try {
+                    const start = parseISO(r.startDate);
+                    return start.getMonth() + 1 === selectedMonth && start.getFullYear() === selectedYear;
+                } catch (e) {
+                    return true;
+                }
+            });
+        }
+
+        return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }, [leaveRequests, searchQuery, statusFilter, typeFilter, groupFilter, filterByMonthYear, selectedMonth, selectedYear, getEmployeeName, getEmployee]);
+
+    // Stage 1: Pending HR Verification
+    const stage1Pending = React.useMemo(() => 
+        filteredRequests.filter(r => r.status === 'Pending' || r.stage === 'HR_Review'), 
+    [filteredRequests]);
+
+    // Stage 2: Pending Branch Admin / Principal Approval
+    const stage2Pending = React.useMemo(() => 
+        filteredRequests.filter(r => r.status === 'HR_Verified' || r.stage === 'Admin_Review'), 
+    [filteredRequests]);
+
+    // My Requests (submitted by me or for my employee profile)
+    const myRequests = React.useMemo(() => 
+        filteredRequests.filter(r => 
+            r.requestedBy === currentUser?.uid || 
+            (myEmployee && r.employeeId === myEmployee.id) ||
+            (currentUserProfile?.displayName && getEmployeeName(r.employeeId).toLowerCase() === currentUserProfile.displayName.toLowerCase())
+        ), 
+    [filteredRequests, currentUser, myEmployee, currentUserProfile, getEmployeeName]);
+
+    // Audit History (Final Approved or Rejected)
+    const historyRequests = React.useMemo(() => 
+        filteredRequests.filter(r => r.status === 'Approved' || r.status === 'Rejected'), 
+    [filteredRequests]);
+
+    // Active Leaves Today
+    const activeLeavesToday = React.useMemo(() => {
+        const todayStr = format(new Date(), 'yyyy-MM-dd');
+        return (leaveRequests || []).filter(r => {
+            if (r.status !== 'Approved') return false;
+            try {
+                const s = r.startDate.split('T')[0];
+                const e = r.endDate.split('T')[0];
+                return todayStr >= s && todayStr <= e;
+            } catch (err) {
+                return false;
+            }
+        });
+    }, [leaveRequests]);
+
+    // Staff Leave Quota & Balances Aggregates (Annual)
+    const staffLeaveLedger = React.useMemo(() => {
+        return (employees || []).map(emp => {
+            const empLeaves = (leaveRequests || []).filter(r => r.employeeId === emp.id && r.status === 'Approved');
+            
+            let clDays = 0;
+            let mlDays = 0;
+            let lwpDays = 0;
+            let odDays = 0;
+
+            empLeaves.forEach(r => {
+                try {
+                    const start = parseISO(r.startDate);
+                    const end = parseISO(r.endDate);
+                    const days = (r.leaveCount !== undefined && Number(r.leaveCount) > 0)
+                        ? Number(r.leaveCount)
+                        : (r.daysCount !== undefined && Number(r.daysCount) > 0)
+                        ? Number(r.daysCount)
+                        : Math.max(1, differenceInCalendarDays(end, start) + 1);
+
+                    if (r.type === 'CL') clDays += days;
+                    else if (r.type === 'ML') mlDays += days;
+                    else if (r.type === 'LWP') lwpDays += days;
+                    else if (r.type === 'OD') odDays += days;
+                } catch (e) {
+                    const days = (r.leaveCount !== undefined && Number(r.leaveCount) > 0)
+                        ? Number(r.leaveCount)
+                        : (r.daysCount !== undefined && Number(r.daysCount) > 0)
+                        ? Number(r.daysCount)
+                        : 1;
+                    if (r.type === 'CL') clDays += days;
+                    else if (r.type === 'ML') mlDays += days;
+                    else if (r.type === 'LWP') lwpDays += days;
+                    else if (r.type === 'OD') odDays += days;
+                }
+            });
+
+            const totalLeaves = clDays + mlDays + lwpDays + odDays;
+            const carriedForward = emp.carriedForwardLeaves ?? 0;
+            const allowedCl = (emp.allowedCL ?? 12) + carriedForward;
+            const allowedMl = emp.allowedML ?? 10;
+            const remainingCl = Math.max(0, allowedCl - clDays);
+            const remainingMl = Math.max(0, allowedMl - mlDays);
+
+            return {
+                employee: emp,
+                clDays,
+                mlDays,
+                lwpDays,
+                odDays,
+                totalLeaves,
+                allowedCl,
+                allowedMl,
+                carriedForward,
+                remainingCl,
+                remainingMl,
+            };
+        });
+    }, [employees, leaveRequests]);
+
+    // Handle Stage 1 HR Verification & Forwarding
+    const handleHRVerification = async (id: string, newType: string, hrRemarks: string) => {
+        try {
+            const leave = (leaveRequests || []).find(l => l.id === id);
+            const emp = leave ? (employees || []).find(e => e.id === leave.employeeId) : null;
+            const hrName = currentUserProfile?.displayName || currentUser?.displayName || currentUser?.email || 'HR & Payroll Officer';
+
+            if (newType && leave && newType !== leave.type) {
+                await updateLeaveRequest(id, { type: newType });
+            }
+
+            await verifyLeaveRequestByHR(id, hrRemarks, hrName);
+
+            // Forward alert email to Branch Admin / Principal
+            const adminRecipients = (allUsers || [])
+                .filter(u => (u.role === 'admin' || u.role === 'branch') && u.email)
+                .map(u => u.email as string);
+
+            if (adminRecipients.length > 0) {
+                sendHRVerificationAlertAction({
+                    recipientEmails: adminRecipients,
+                    staffName: emp?.name || 'Staff Member',
+                    staffId: emp?.srNo ? `#${emp.srNo}` : emp?.id,
+                    branchName: currentUserProfile?.branchName || 'Institution Branch',
+                    requestType: 'Staff Leave Application',
+                    hrVerifierName: hrName,
+                    hrRemarks: hrRemarks || 'Verified and recommended for final approval.',
+                    details: {
+                        'Leave Category': newType || leave?.type || 'General',
+                        'Duration': `${leave?.startDate} to ${leave?.endDate}`,
+                        'Reason': leave?.reason || 'N/A',
+                        'Verification Status': 'Stage 1 Complete - Forwarded for Final Approval',
+                    },
+                    actionUrl: typeof window !== 'undefined' ? `${window.location.origin}/dashboard/leaves` : undefined,
+                }).catch(err => console.error('HR verification forward email error:', err));
+            }
+
+            toast({
+                title: 'Stage 1 Complete: HR Verified & Forwarded',
+                description: `Requisition for ${emp?.name || 'staff'} has been forwarded to the Branch Admin for final authorization.`
+            });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Verification Failed', description: e.message });
+        }
+    };
+
+    // Handle Stage 2 Branch Admin Final Approval
+    const handleFinalApproval = async (id: string, adminRemarks: string) => {
+        try {
+            const leave = (leaveRequests || []).find(l => l.id === id);
+            const emp = leave ? (employees || []).find(e => e.id === leave.employeeId) : null;
+            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
+            const adminName = currentUserProfile?.displayName || currentUser?.displayName || 'Branch Administration';
+
+            await approveLeaveRequestFinal(id, adminRemarks, adminName);
+
+            if (targetEmail && leave && emp) {
+                try {
+                    await sendLeaveStatusNotificationAction({
+                        employeeName: emp.name,
+                        recipientEmail: targetEmail,
+                        leaveType: leave.type || 'Leave',
+                        startDate: leave.startDate ? format(new Date(leave.startDate), 'dd MMM yyyy') : 'N/A',
+                        endDate: leave.endDate ? format(new Date(leave.endDate), 'dd MMM yyyy') : 'N/A',
+                        totalDays: leave.daysCount || leave.leaveCount || 1,
+                        status: leave.type === 'LWP' ? 'Warning' : 'Approved',
+                        remarks: adminRemarks || leave.reason || 'Authorized by institutional administration.',
+                        approverName: adminName,
+                        branchName: currentUserProfile?.branchName || 'Institutional Branch',
+                    });
+                } catch (emailErr) {
+                    console.warn('[Leave Final Approval Email Error]:', emailErr);
+                }
+            }
+
+            toast({
+                title: 'Leave Authorized & Recorded',
+                description: `Requisition for ${emp?.name || 'staff'} finalized. Email alert dispatched to staff member.`
+            });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Approval Failed', description: e.message });
+        }
+    };
+
+    // Handle Rejection at either Stage 1 or Stage 2
+    const handleRejection = async (id: string, rejectionReason: string) => {
+        try {
+            const leave = (leaveRequests || []).find(l => l.id === id);
+            const emp = leave ? (employees || []).find(e => e.id === leave.employeeId) : null;
+            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
+            const rejectedBy = currentUserProfile?.displayName || currentUser?.displayName || 'Institutional Administration';
+
+            await rejectLeaveRequest(id, rejectionReason, rejectedBy);
+
+            if (targetEmail && leave && emp) {
+                try {
+                    await sendLeaveStatusNotificationAction({
+                        employeeName: emp.name,
+                        recipientEmail: targetEmail,
+                        leaveType: leave.type || 'Leave',
+                        startDate: leave.startDate ? format(new Date(leave.startDate), 'dd MMM yyyy') : 'N/A',
+                        endDate: leave.endDate ? format(new Date(leave.endDate), 'dd MMM yyyy') : 'N/A',
+                        totalDays: leave.daysCount || leave.leaveCount || 1,
+                        status: 'Rejected',
+                        remarks: rejectionReason || 'Requisition was declined during administrative audit.',
+                        approverName: rejectedBy,
+                        branchName: currentUserProfile?.branchName || 'Institutional Branch',
+                    });
+                } catch (emailErr) {
+                    console.warn('[Leave Rejection Email Error]:', emailErr);
+                }
+            }
+
+            toast({
+                title: 'Leave Application Declined',
+                description: `Application has been marked Rejected. Automated notification sent to ${emp?.name || 'staff'}.`
+            });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Rejection Action Failed', description: e.message });
+        }
+    };
+
+    // Bulk Action Handlers
+    const handleBulkApproval = async (status: 'Approved' | 'Rejected', type?: 'CL' | 'ML' | 'LWP' | 'OD') => {
+        if (selectedRequestIds.size === 0) return;
+        setIsBatchProcessing(true);
+        try {
+            const ids = Array.from(selectedRequestIds);
+            for (const id of ids) {
+                if (status === 'Approved') {
+                    await handleFinalApproval(id, 'Bulk approved by administration.');
+                } else {
+                    await handleRejection(id, 'Bulk declined by administration.');
+                }
+            }
+            setSelectedRequestIds(new Set());
+            toast({ 
+                title: `Batch Operation Complete`, 
+                description: `Processed ${ids.length} leave requests with email alerts.` 
+            });
+        } catch (e) {
+            toast({ variant: 'destructive', title: 'Batch Processing Failed' });
+        } finally {
+            setIsBatchProcessing(false);
+        }
+    };
+
+    // Sync Approved Leaves to Biometric Attendance & Payroll
+    const handleSyncLeavesToAttendance = async () => {
+        setIsSyncingWithPayroll(true);
+        try {
+            const approvedInMonth = (leaveRequests || []).filter(r => {
+                if (r.status !== 'Approved') return false;
+                try {
+                    const start = parseISO(r.startDate);
+                    return start.getMonth() + 1 === selectedMonth && start.getFullYear() === selectedYear;
+                } catch (e) {
+                    return false;
+                }
+            });
+
+            // Group by employee
+            const empLeavesMap: Record<string, { cl: number; ml: number; lwp: number }> = {};
+            (employees || []).forEach(e => {
+                empLeavesMap[e.id] = { cl: 0, ml: 0, lwp: 0 };
+            });
+
+            approvedInMonth.forEach(r => {
+                if (!empLeavesMap[r.employeeId]) {
+                    empLeavesMap[r.employeeId] = { cl: 0, ml: 0, lwp: 0 };
+                }
+                const start = parseISO(r.startDate);
+                const end = parseISO(r.endDate);
+                const days = (r.leaveCount !== undefined && Number(r.leaveCount) > 0)
+                    ? Number(r.leaveCount)
+                    : (r.daysCount !== undefined && Number(r.daysCount) > 0)
+                    ? Number(r.daysCount)
+                    : Math.max(1, differenceInCalendarDays(end, start) + 1);
+
+                if (r.type === 'CL') empLeavesMap[r.employeeId].cl += days;
+                else if (r.type === 'ML') empLeavesMap[r.employeeId].ml += days;
+                else if (r.type === 'LWP') empLeavesMap[r.employeeId].lwp += days;
+            });
+
+            let syncedCount = 0;
+            for (const [employeeId, stats] of Object.entries(empLeavesMap)) {
+                if (stats.cl > 0 || stats.ml > 0 || stats.lwp > 0) {
+                    await saveBiometricAttendance(employeeId, selectedMonth, selectedYear, stats.cl, stats.ml, stats.lwp, 0);
+                    syncedCount++;
+                }
+            }
+
+            toast({
+                title: "Leaves Synced to Payroll",
+                description: `Successfully synchronized leave deductions for ${syncedCount} staff members for ${format(new Date(selectedYear, selectedMonth - 1), 'MMMM yyyy')}.`
+            });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: "Sync Failed", description: e?.message || "Could not sync leaves to attendance." });
+        } finally {
+            setIsSyncingWithPayroll(false);
+        }
+    };
+
+    // Export to Excel
+    const handleExportExcel = () => {
+        const rows = filteredRequests.map((r, i) => {
+            const emp = getEmployee(r.employeeId);
+            return {
+                'Sr.No': i + 1,
+                'Staff Member': emp?.name || 'Unknown',
+                'Staff ID / Biometric ID': emp?.biometricId || emp?.id || '',
+                'Designation': emp?.designation || '',
+                'From Date': r.startDate ? format(new Date(r.startDate), 'yyyy-MM-dd') : '',
+                'To Date': r.endDate ? format(new Date(r.endDate), 'yyyy-MM-dd') : '',
+                'Leave Classification': r.type,
+                'Status': r.status,
+                'Workflow Stage': r.stage || 'N/A',
+                'HR Remarks': r.hrRemarks || '',
+                'Reason / Justification': r.reason,
+                'Requested By': getUserName(r.requestedBy),
+                'Logged Date': r.createdAt ? format(new Date(r.createdAt), 'yyyy-MM-dd HH:mm') : ''
+            };
+        });
+
+        const worksheet = XLSX.utils.json_to_sheet(rows);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Leave Register");
+        XLSX.writeFile(workbook, `Leave_Register_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    };
+
+    // Export to PDF
+    const handleExportPdf = () => {
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+        doc.setFontSize(16);
+        doc.setFont('helvetica', 'bold');
+        doc.text("SGPC INSTITUTIONAL LEAVE REGISTER", 40, 40);
+        doc.setFontSize(10);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`Generated on: ${format(new Date(), 'dd MMM yyyy HH:mm')} | Total Records: ${filteredRequests.length}`, 40, 58);
+
+        const tableHead = [['SR', 'STAFF MEMBER', 'DESIGNATION', 'PERIOD', 'TYPE', 'STATUS', 'STAGE', 'REASON', 'APPLIED BY']];
+        const tableBody = filteredRequests.map((r, idx) => {
+            const emp = getEmployee(r.employeeId);
+            const periodStr = `${format(new Date(r.startDate), 'dd MMM')} - ${format(new Date(r.endDate), 'dd MMM yy')}`;
+            return [
+                idx + 1,
+                emp?.name || 'Unknown',
+                emp?.designation || '',
+                periodStr,
+                r.type,
+                r.status,
+                r.stage || 'N/A',
+                r.reason,
+                getUserName(r.requestedBy)
+            ];
+        });
+
+        (doc as any).autoTable({
+            head: tableHead,
+            body: tableBody,
+            startY: 75,
+            theme: 'grid',
+            styles: { fontSize: 8, cellPadding: 4 },
+            headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold' }
+        });
+
+        doc.save(`Leave_Registry_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+    };
+
+    const toggleSelectAll = () => {
+        if (selectedRequestIds.size === filteredRequests.length) {
+            setSelectedRequestIds(new Set());
+        } else {
+            setSelectedRequestIds(new Set(filteredRequests.map(r => r.id)));
+        }
+    };
+
+    const toggleSelectRequest = (id: string) => {
+        const next = new Set(selectedRequestIds);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        setSelectedRequestIds(next);
+    };
+
+    const resetFilters = () => {
+        setSearchQuery('');
+        setStatusFilter('all');
+        setTypeFilter('all');
+        setGroupFilter('all');
+        setFilterByMonthYear(false);
+    };
+
+    return (
+        <div className="space-y-10 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
+            {/* Header */}
+            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
+                <div className="space-y-1">
+                    <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
+                        <CalendarDays className="h-3.5 w-3.5" />
+                        Human Resource & Leave Authority
+                    </div>
+                    <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
+                        Leave Management Hub
+                    </h1>
+                    <p className="text-muted-foreground font-medium text-base md:text-lg">
+                        Multi-tier workflow: Staff Requisition &rarr; HR/Payroll Verification (Stage 1) &rarr; Branch Admin Final Authorization (Stage 2).
+                    </p>
+                </div>
+                
+                <div className="flex flex-wrap items-center gap-3">
+                    {(isAdmin || isBranch || isHR) && (
+                        <>
+                            <SetLeaveBalanceDialog />
+                            <AddHistoricalLeaveDialog />
+                            <Button 
+                                variant="outline" 
+                                className="rounded-2xl font-bold h-11 px-5 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 shadow-sm gap-2"
+                                onClick={handleSyncLeavesToAttendance}
+                                disabled={isSyncingWithPayroll}
+                            >
+                                {isSyncingWithPayroll ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4 text-blue-600" />}
+                                Sync Leaves to Payroll
+                            </Button>
+                        </>
+                    )}
+                    <Button 
+                        variant="outline" 
+                        className="rounded-2xl font-bold h-11 px-4 border-green-200 text-green-700 bg-green-50/50 hover:bg-green-100 shadow-sm gap-2"
+                        onClick={handleExportExcel}
+                    >
+                        <FileSpreadsheet className="h-4 w-4 text-green-600" />
+                        Export XLSX
+                    </Button>
+                    <Button 
+                        variant="outline" 
+                        className="rounded-2xl font-bold h-11 px-4 border-slate-200 shadow-sm gap-2"
+                        onClick={handleExportPdf}
+                    >
+                        <Download className="h-4 w-4" />
+                        PDF Report
+                    </Button>
+                    <RequestLeaveDialog />
+                </div>
+            </div>
+
+            {/* KPI Metrics */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                <Card className="rounded-[2rem] border-none shadow-xl bg-amber-500 text-white overflow-hidden">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 1: HR Review</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage1Pending.length}</div>
+                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending HR Verification</p>
+                    </CardContent>
+                </Card>
+
+                <Card className="rounded-[2rem] border-none shadow-xl bg-blue-600 text-white overflow-hidden">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 2: Admin Approval</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage2Pending.length}</div>
+                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending Branch Final Signoff</p>
+                    </CardContent>
+                </Card>
+
+                <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-green-600">Casual Leaves (CL)</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-3xl font-black tracking-tighter text-green-700 font-mono">
+                            {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'CL').length}
+                        </div>
+                        <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Authorized paid days</p>
+                    </CardContent>
+                </Card>
+
+                <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600">Medical Leaves (ML)</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-3xl font-black tracking-tighter text-blue-700 font-mono">
+                            {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'ML').length}
+                        </div>
+                        <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Medical certified</p>
+                    </CardContent>
+                </Card>
+
+                <Card className="rounded-[2rem] border-none shadow-xl bg-slate-900 text-white overflow-hidden">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-400">On Leave Today</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-3xl font-black tracking-tighter text-amber-400 font-mono">{activeLeavesToday.length}</div>
+                        <p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Active absences today</p>
+                    </CardContent>
+                </Card>
+            </div>
+
+            {/* Filter Controls Bar */}
+            <Card className="rounded-[2.5rem] border-none shadow-lg bg-white dark:bg-slate-900 p-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[280px]">
+                        <div className="relative flex-1 min-w-[200px] max-w-sm">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input 
+                                placeholder="Search by staff name, ID or reason..." 
+                                className="pl-9 h-11 rounded-2xl bg-muted/50 border-none font-bold text-xs shadow-inner"
+                                value={searchQuery}
+                                onChange={e => setSearchQuery(e.target.value)}
+                            />
+                        </div>
+
+                        <Select value={statusFilter} onValueChange={setStatusFilter}>
+                            <SelectTrigger className="h-11 w-44 rounded-2xl bg-muted/50 border-none font-black text-xs">
+                                <SelectValue placeholder="Status" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-2xl shadow-2xl">
+                                <SelectItem value="all" className="font-bold">All Statuses</SelectItem>
+                                <SelectItem value="Pending" className="font-bold text-amber-600">Pending (Stage 1)</SelectItem>
+                                <SelectItem value="HR_Verified" className="font-bold text-blue-600">HR Verified (Stage 2)</SelectItem>
+                                <SelectItem value="Approved" className="font-bold text-green-600">Approved</SelectItem>
+                                <SelectItem value="Rejected" className="font-bold text-red-600">Rejected</SelectItem>
+                            </SelectContent>
+                        </Select>
+
+                        <Select value={typeFilter} onValueChange={setTypeFilter}>
+                            <SelectTrigger className="h-11 w-36 rounded-2xl bg-muted/50 border-none font-black text-xs">
+                                <SelectValue placeholder="Classification" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-2xl shadow-2xl">
+                                <SelectItem value="all" className="font-bold">All Categories</SelectItem>
+                                <SelectItem value="CL" className="font-bold text-green-700">Casual (CL)</SelectItem>
+                                <SelectItem value="ML" className="font-bold text-blue-700">Medical (ML)</SelectItem>
+                                <SelectItem value="LWP" className="font-bold text-red-700">LWP (Unpaid)</SelectItem>
+                                <SelectItem value="OD" className="font-bold text-purple-700">On Duty (OD)</SelectItem>
+                                <SelectItem value="Unassigned" className="font-bold text-slate-500">Unassigned</SelectItem>
+                            </SelectContent>
+                        </Select>
+
+                        {employeeGroups && employeeGroups.length > 0 && (
+                            <Select value={groupFilter} onValueChange={setGroupFilter}>
+                                <SelectTrigger className="h-11 w-40 rounded-2xl bg-muted/50 border-none font-black text-xs">
+                                    <SelectValue placeholder="Department" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-2xl shadow-2xl">
+                                    <SelectItem value="all" className="font-bold">All Departments</SelectItem>
+                                    {employeeGroups.map(g => (
+                                        <SelectItem key={g.id} value={g.id} className="font-bold">{g.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <Select value={String(selectedMonth)} onValueChange={v => setSelectedMonth(Number(v))}>
+                            <SelectTrigger className="h-11 w-32 rounded-2xl bg-muted/50 border-none font-black text-xs">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-2xl shadow-2xl">
+                                {Array.from({ length: 12 }).map((_, i) => (
+                                    <SelectItem key={i + 1} value={String(i + 1)} className="font-bold">
+                                        {format(new Date(2026, i, 1), 'MMMM')}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+
+                        <Select value={String(selectedYear)} onValueChange={v => setSelectedYear(Number(v))}>
+                            <SelectTrigger className="h-11 w-24 rounded-2xl bg-muted/50 border-none font-black text-xs">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-2xl shadow-2xl">
+                                {[2025, 2026, 2027].map(y => (
+                                    <SelectItem key={y} value={String(y)} className="font-bold">{y}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            className="h-11 rounded-2xl text-xs font-bold text-muted-foreground hover:bg-muted/50 px-3"
+                            onClick={resetFilters}
+                        >
+                            Reset
+                        </Button>
+                    </div>
+                </div>
+            </Card>
+
+            {/* Sticky Bulk Operations Banner */}
+            {selectedRequestIds.size > 0 && (
+                <div className="sticky top-4 z-30 bg-slate-900 text-white p-4 rounded-[2rem] shadow-2xl border border-slate-700 flex flex-wrap items-center justify-between gap-4 animate-in slide-in-from-top duration-300">
+                    <div className="flex items-center gap-3">
+                        <Badge className="bg-primary text-white font-black text-xs px-3 py-1">
+                            {selectedRequestIds.size} Selected
+                        </Badge>
+                        <span className="text-xs font-bold text-slate-300">Choose batch action for selected requisitions:</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                        <Button 
+                            size="sm" 
+                            className="rounded-xl font-black text-xs bg-green-600 hover:bg-green-700 text-white"
+                            onClick={() => handleBulkApproval('Approved', 'CL')}
+                            disabled={isBatchProcessing}
+                        >
+                            Final Approve Selected
+                        </Button>
+                        <Button 
+                            size="sm" 
+                            variant="outline" 
+                            className="rounded-xl font-black text-xs text-red-400 border-red-800 hover:bg-red-950"
+                            onClick={() => handleBulkApproval('Rejected')}
+                            disabled={isBatchProcessing}
+                        >
+                            Reject Selected
+                        </Button>
+                        <Button 
+                            size="sm" 
+                            variant="ghost" 
+                            className="rounded-xl font-bold text-xs text-slate-400 hover:bg-slate-800"
+                            onClick={() => setSelectedRequestIds(new Set())}
+                        >
+                            Deselect All
+                        </Button>
+                    </div>
+                </div>
+            )}
+
+            {/* Navigation Tabs */}
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-8">
+                <div className="flex justify-center border-b">
+                    <TabsList className="bg-transparent h-auto p-0 gap-6 flex-wrap">
+                        {(isHR || isAdmin || isBranch) && (
+                            <TabsTrigger value="stage1-hr" className="rounded-none border-b-2 border-transparent data-[state=active]:border-amber-500 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
+                                <UserCheck className="h-4 w-4 text-amber-500" />
+                                Stage 1: HR Verification
+                                {stage1Pending.length > 0 && (
+                                    <Badge variant="destructive" className="ml-1 h-5 px-1.5 font-black text-[10px] bg-amber-500 text-white animate-pulse">
+                                        {stage1Pending.length}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        {(isAdmin || isBranch) && (
+                            <TabsTrigger value="stage2-admin" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
+                                <ShieldCheck className="h-4 w-4 text-blue-600" />
+                                Stage 2: Admin Approval
+                                {stage2Pending.length > 0 && (
+                                    <Badge variant="destructive" className="ml-1 h-5 px-1.5 font-black text-[10px] bg-blue-600 text-white animate-pulse">
+                                        {stage2Pending.length}
+                                    </Badge>
+                                )}
+                            </TabsTrigger>
+                        )}
+                        <TabsTrigger value="my-requests" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
+                            <Clock className="h-4 w-4" />
+                            My Applications &amp; Status ({myRequests.length})
+                        </TabsTrigger>
+                        <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
+                            <History className="h-4 w-4" />
+                            Audit History ({historyRequests.length})
+                        </TabsTrigger>
+                        <TabsTrigger value="staff-balances" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
+                            <Users className="h-4 w-4" />
+                            Staff Quota &amp; Balances Ledger
+                        </TabsTrigger>
+                    </TabsList>
+                </div>
+
+                <div className="pt-2">
+                    {/* Stage 1: HR Verification Queue */}
+                    {(isHR || isAdmin || isBranch) && (
+                        <TabsContent value="stage1-hr" className="m-0 focus-visible:ring-0">
+                            <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
+                                <CardHeader className="bg-amber-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">
+                                    <div>
+                                        <CardTitle className="text-xl font-black text-amber-900 flex items-center gap-2">
+                                            <UserCheck className="h-5 w-5 text-amber-600" />
+                                            Stage 1: HR &amp; Payroll Officer Verification Desk
+                                        </CardTitle>
+                                        <CardDescription className="font-medium text-amber-700">
+                                            Audit supporting evidence, classify leave category (CL/ML/LWP), attach HR remarks, and forward to the Branch Admin for final authorization.
+                                        </CardDescription>
+                                    </div>
+                                    <div className="text-xs font-black text-amber-800 uppercase tracking-widest bg-amber-100 px-3 py-1.5 rounded-xl">
+                                        {stage1Pending.length} Requisitions Awaiting HR Audit
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="p-0">
+                                    <MultiTierLeaveTable 
+                                        data={stage1Pending} 
+                                        employees={employees} 
+                                        stageMode="hr"
+                                        onHRVerify={handleHRVerification}
+                                        onFinalApprove={handleFinalApproval}
+                                        onReject={handleRejection}
+                                        deleteRequest={deleteLeaveRequest} 
+                                        getUserName={getUserName}
+                                        selectedIds={selectedRequestIds}
+                                        onToggleSelect={toggleSelectRequest}
+                                        onToggleSelectAll={toggleSelectAll}
+                                        canApprove={canApprove}
+                                    />
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+                    )}
+
+                    {/* Stage 2: Branch Admin Final Authorization Queue */}
+                    {(isAdmin || isBranch) && (
+                        <TabsContent value="stage2-admin" className="m-0 focus-visible:ring-0">
+                            <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
+                                <CardHeader className="bg-blue-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">
+                                    <div>
+                                        <CardTitle className="text-xl font-black text-blue-900 flex items-center gap-2">
+                                            <ShieldCheck className="h-5 w-5 text-blue-600" />
+                                            Stage 2: Branch Admin / Principal Approval Desk
+                                        </CardTitle>
+                                        <CardDescription className="font-medium text-blue-700">
+                                            Requisitions verified by the HR &amp; Payroll Officer. Grant final institutional sanction to update registry and alert the staff member.
+                                        </CardDescription>
+                                    </div>
+                                    <div className="text-xs font-black text-blue-800 uppercase tracking-widest bg-blue-100 px-3 py-1.5 rounded-xl">
+                                        {stage2Pending.length} HR-Verified Applications
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="p-0">
+                                    <MultiTierLeaveTable 
+                                        data={stage2Pending} 
+                                        employees={employees} 
+                                        stageMode="admin"
+                                        onHRVerify={handleHRVerification}
+                                        onFinalApprove={handleFinalApproval}
+                                        onReject={handleRejection}
+                                        deleteRequest={deleteLeaveRequest} 
+                                        getUserName={getUserName}
+                                        selectedIds={selectedRequestIds}
+                                        onToggleSelect={toggleSelectRequest}
+                                        onToggleSelectAll={toggleSelectAll}
+                                        canApprove={canApprove}
+                                    />
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+                    )}
+
+                    {/* My Requests Tab */}
+                    <TabsContent value="my-requests" className="m-0 focus-visible:ring-0">
+                        <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
+                            <CardHeader className="bg-muted/30 border-b py-6 px-10">
+                                <CardTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
+                                    <Clock className="h-5 w-5 text-primary" />
+                                    My Leave Applications &amp; Pipeline Timeline
+                                </CardTitle>
+                                <CardDescription className="font-medium">
+                                    Real-time tracking: Application Submission &rarr; HR Verification &rarr; Institutional Admin Decision.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent className="p-0">
+                                <MultiTierLeaveTable 
+                                    data={myRequests} 
+                                    employees={employees} 
+                                    stageMode="my-requests"
+                                    onHRVerify={handleHRVerification}
+                                    onFinalApprove={handleFinalApproval}
+                                    onReject={handleRejection}
+                                    deleteRequest={deleteLeaveRequest} 
+                                    getUserName={getUserName}
+                                    selectedIds={selectedRequestIds}
+                                    onToggleSelect={toggleSelectRequest}
+                                    onToggleSelectAll={toggleSelectAll}
+                                    canApprove={canApprove}
+                                />
+                            </CardContent>
+                        </Card>
+                    </TabsContent>
+
+                    {/* Audit History Tab */}
+                    <TabsContent value="history" className="m-0 focus-visible:ring-0">
+                        <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
+                            <CardHeader className="bg-muted/30 border-b py-6 px-10 flex flex-row items-center justify-between">
+                                <div>
+                                    <CardTitle className="text-xl font-black text-slate-900">Assessed Leave Registry</CardTitle>
+                                    <CardDescription className="font-medium">Historical audit trail of all classified and finalized leave cycles.</CardDescription>
+                                </div>
+                                <div className="text-xs font-black text-muted-foreground uppercase">
+                                    {historyRequests.length} Archived Records
+                                </div>
+                            </CardHeader>
+                            <CardContent className="p-0">
+                                <MultiTierLeaveTable 
+                                    data={historyRequests} 
+                                    employees={employees} 
+                                    stageMode="history"
+                                    onHRVerify={handleHRVerification}
+                                    onFinalApprove={handleFinalApproval}
+                                    onReject={handleRejection}
+                                    deleteRequest={deleteLeaveRequest} 
+                                    getUserName={getUserName}
+                                    selectedIds={selectedRequestIds}
+                                    onToggleSelect={toggleSelectRequest}
+                                    onToggleSelectAll={toggleSelectAll}
+                                    canApprove={canApprove}
+                                />
+                            </CardContent>
+                        </Card>
+                    </TabsContent>
+
+                    {/* Staff Balances Tab */}
+                    <TabsContent value="staff-balances" className="m-0 focus-visible:ring-0">
+                        <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
+                            <CardHeader className="bg-muted/30 border-b py-6 px-10 flex flex-row items-center justify-between">
+                                <div>
+                                    <CardTitle className="text-xl font-black text-slate-900">Institutional Leave Quota &amp; Balances</CardTitle>
+                                    <CardDescription className="font-medium">Annual employee allocations (CL/ML), carried forward balances, and active leaves taken.</CardDescription>
+                                </div>
+                            </CardHeader>
+                            <CardContent className="p-0">
+                                <Table>
+                                    <TableHeader className="bg-muted/50 border-none">
+                                        <TableRow className="border-none text-[10px] font-black uppercase tracking-widest">
+                                            <TableHead className="pl-10 py-4">Staff Member</TableHead>
+                                            <TableHead>Department / Group</TableHead>
+                                            <TableHead className="text-center text-green-700">CL Taken</TableHead>
+                                            <TableHead className="text-center text-green-700">CL Balance</TableHead>
+                                            <TableHead className="text-center text-blue-700">ML Taken</TableHead>
+                                            <TableHead className="text-center text-blue-700">ML Balance</TableHead>
+                                            <TableHead className="text-center text-red-700">LWP (Unpaid)</TableHead>
+                                            <TableHead className="text-center text-purple-700">OD Days</TableHead>
+                                            <TableHead className="text-center font-black">Total Leaves</TableHead>
+                                            <TableHead className="text-right pr-10">Manage &amp; Grant</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {staffLeaveLedger.map((item) => (
+                                            <TableRow key={item.employee.id} className="border-muted/50 hover:bg-muted/5 transition-colors">
+                                                <TableCell className="pl-10 py-5">
+                                                    <div className="font-black text-sm text-slate-900">{item.employee.name}</div>
+                                                    <div className="text-[10px] font-bold text-muted-foreground uppercase">{item.employee.designation}</div>
+                                                </TableCell>
+                                                <TableCell className="text-xs font-bold text-slate-600">
+                                                    {item.employee.groupId ? (employeeGroups.find(g => g.id === item.employee.groupId)?.name || 'Default') : 'General'}
+                                                </TableCell>
+                                                <TableCell className="text-center font-mono font-bold text-green-700">
+                                                    <Badge variant="outline" className="bg-green-50 border-green-200 text-green-800 font-bold">
+                                                        {item.clDays} d
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell className="text-center font-mono font-bold text-green-700">
+                                                    <div className="flex flex-col items-center">
+                                                        <span>{item.remainingCl} / {item.allowedCl}</span>
+                                                        {item.carriedForward > 0 && (
+                                                            <span className="text-[8px] font-bold text-purple-600">(+{item.carriedForward} c/f)</span>
+                                                        )}
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell className="text-center font-mono font-bold text-blue-700">
+                                                    <Badge variant="outline" className="bg-blue-50 border-blue-200 text-blue-800 font-bold">
+                                                        {item.mlDays} d
+                                                    </Badge>
+                                                </TableCell>
+                                                <TableCell className="text-center font-mono font-bold text-blue-700">
+                                                    {item.remainingMl} / {item.allowedMl}
+                                                </TableCell>
+                                                <TableCell className="text-center font-mono font-bold text-red-600">
+                                                    {item.lwpDays > 0 ? (
+                                                        <Badge variant="destructive" className="font-bold">
+                                                            {item.lwpDays} d
+                                                        </Badge>
+                                                    ) : (
+                                                        <span className="opacity-30">0</span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell className="text-center font-mono font-bold text-purple-700">
+                                                    {item.odDays} d
+                                                </TableCell>
+                                                <TableCell className="text-center font-mono font-black text-slate-900">
+                                                    {item.totalLeaves} days
+                                                </TableCell>
+                                                <TableCell className="text-right pr-10">
+                                                    <div className="flex items-center justify-end gap-1.5">
+                                                        <SetLeaveBalanceDialog
+                                                            initialEmployeeId={item.employee.id}
+                                                            triggerButton={
+                                                                <Button size="sm" variant="outline" className="rounded-xl h-8 px-2 text-[10px] font-bold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 gap-1">
+                                                                    <Sliders className="h-3 w-3" /> Quota
+                                                                </Button>
+                                                            }
+                                                        />
+                                                        <AddHistoricalLeaveDialog
+                                                            initialEmployeeId={item.employee.id}
+                                                            triggerButton={
+                                                                <Button size="sm" variant="outline" className="rounded-xl h-8 px-2 text-[10px] font-bold border-amber-200 text-amber-800 bg-amber-50/50 hover:bg-amber-100 gap-1">
+                                                                    <History className="h-3 w-3" /> Past
+                                                                </Button>
+                                                            }
+                                                        />
+                                                        <RequestLeaveDialog />
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
+                    </TabsContent>
+                </div>
+            </Tabs>
+        </div>
+    );
+}
+
+// Multi-Tier Leave Table Component
+function MultiTierLeaveTable({ 
+    data, 
+    employees, 
+    stageMode,
+    onHRVerify,
+    onFinalApprove,
+    onReject,
+    deleteRequest, 
+    getUserName,
+    selectedIds,
+    onToggleSelect,
+    onToggleSelectAll,
+    canApprove
+}: { 
+    data: LeaveRequest[], 
+    employees: Employee[], 
+    stageMode: 'hr' | 'admin' | 'my-requests' | 'history',
+    onHRVerify: (id: string, type: string, hrRemarks: string) => Promise<void>,
+    onFinalApprove: (id: string, adminRemarks: string) => Promise<void>,
+    onReject: (id: string, reason: string) => Promise<void>,
+    deleteRequest: (id: string) => Promise<void>, 
+    getUserName: (uid: string) => string,
+    selectedIds: Set<string>,
+    onToggleSelect: (id: string) => void,
+    onToggleSelectAll: () => void,
+    canApprove: boolean
+}) {
+    if (data.length === 0) {
+        return (
+            <div className="h-64 flex flex-col items-center justify-center text-muted-foreground opacity-50 p-20 text-center">
+                <AlertCircle className="h-12 w-12 mb-4 text-slate-400" />
+                <p className="font-black uppercase text-xs tracking-widest leading-relaxed">
+                    {stageMode === 'hr' ? 'No requisitions currently awaiting HR verification.' :
+                     stageMode === 'admin' ? 'No verified applications awaiting final administration approval.' :
+                     stageMode === 'my-requests' ? 'You have no active leave submissions.' :
+                     'No matching records found in registry.'}
+                </p>
+            </div>
+        );
+    }
+
+    const allSelected = data.length > 0 && selectedIds.size === data.length;
+
+    return (
+        <Table>
+            <TableHeader className="bg-muted/50 border-none">
+                <TableRow className="border-none text-[10px] font-black uppercase tracking-widest py-4">
+                    {canApprove && stageMode !== 'my-requests' && (
+                        <TableHead className="w-10 pl-6">
+                            <Checkbox 
+                                checked={allSelected} 
+                                onCheckedChange={onToggleSelectAll} 
+                            />
+                        </TableHead>
+                    )}
+                    <TableHead className={cn("text-[10px] font-black uppercase tracking-widest py-4", (!canApprove || stageMode === 'my-requests') && "pl-10")}>Staff Member</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase tracking-widest">Duration &amp; Days</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase tracking-widest">Classification</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase tracking-widest">Audit Trail &amp; Verification</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase tracking-widest text-center">Workflow Pipeline</TableHead>
+                    <TableHead className="text-right pr-10 text-[10px] font-black uppercase tracking-widest">Audit Actions</TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {data.map((r) => {
+                    const emp = employees.find(e => e.id === r.employeeId);
+                    const isChecked = selectedIds.has(r.id);
+
+                    let daysCount = 1;
+                    let periodSpanDays = 1;
+                    try {
+                        const start = parseISO(r.startDate);
+                        const end = parseISO(r.endDate);
+                        periodSpanDays = Math.max(1, differenceInCalendarDays(end, start) + 1);
+                        daysCount = (r.leaveCount !== undefined && Number(r.leaveCount) > 0)
+                            ? Number(r.leaveCount)
+                            : (r.daysCount !== undefined && Number(r.daysCount) > 0)
+                            ? Number(r.daysCount)
+                            : periodSpanDays;
+                    } catch (e) {
+                        daysCount = (r.leaveCount !== undefined && Number(r.leaveCount) > 0)
+                            ? Number(r.leaveCount)
+                            : (r.daysCount !== undefined && Number(r.daysCount) > 0)
+                            ? Number(r.daysCount)
+                            : 1;
+                    }
+                    
+                    return (
+                        <TableRow key={r.id} className={cn("border-muted/50 hover:bg-muted/5 transition-colors", isChecked && "bg-primary/5")}>
+                            {canApprove && stageMode !== 'my-requests' && (
+                                <TableCell className="pl-6">
+                                    <Checkbox 
+                                        checked={isChecked} 
+                                        onCheckedChange={() => onToggleSelect(r.id)} 
+                                    />
+                                </TableCell>
+                            )}
+                            <TableCell className={cn("py-5", (!canApprove || stageMode === 'my-requests') && "pl-10")}>
+                                <div className="flex items-center gap-2">
+                                    <span className="font-black text-sm uppercase tracking-tight text-slate-900">{emp?.name || 'Unknown Staff'}</span>
+                                    {r.isHistorical && (
+                                        <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 text-[8px] font-black uppercase px-1.5 py-0.5 rounded-md">
+                                            🏛️ Legacy / Past
+                                        </Badge>
+                                    )}
+                                </div>
+                                <div className="text-[9px] font-bold text-muted-foreground uppercase">
+                                    {emp?.designation} • ID: {emp?.biometricId || emp?.employeeId || emp?.id?.slice(0, 6)}
+                                    {r.academicYear && ` • Session: ${r.academicYear}`}
+                                </div>
+                            </TableCell>
+                            <TableCell className="font-bold text-xs">
+                                <div className="flex items-center gap-1 text-slate-900">
+                                    <span>{format(new Date(r.startDate), 'dd MMM')}</span>
+                                    <ChevronRight className="h-3 w-3 opacity-30" />
+                                    <span>{format(new Date(r.endDate), 'dd MMM, yy')}</span>
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                    <span className="text-[9px] font-black uppercase text-primary tracking-tight">({daysCount} {daysCount === 1 ? 'Day' : 'Days'})</span>
+                                    {r.leaveCount !== undefined && periodSpanDays !== daysCount && (
+                                        <span className="text-[8px] font-bold text-muted-foreground uppercase">({periodSpanDays}d span)</span>
+                                    )}
+                                </div>
+                            </TableCell>
+                            <TableCell>
+                                <Badge variant="outline" className={cn(
+                                    "font-black text-[10px] uppercase h-6 px-3 border-2 shadow-inner",
+                                    r.type === 'CL' ? "border-green-200 text-green-700 bg-green-50" :
+                                    r.type === 'ML' ? "border-blue-200 text-blue-700 bg-blue-50" :
+                                    r.type === 'LWP' ? "border-red-200 text-red-700 bg-red-50" :
+                                    r.type === 'OD' ? "border-purple-200 text-purple-700 bg-purple-50" :
+                                    "border-slate-200 text-slate-500 bg-slate-50"
+                                )}>
+                                    {r.type}
+                                </Badge>
+                            </TableCell>
+                            <TableCell className="max-w-[260px]">
+                                <div className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-xs font-medium text-slate-600 italic truncate" title={r.reason}>"{r.reason}"</p>
+                                        {r.proofs && r.proofs.length > 0 && (
+                                            <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <Button variant="ghost" size="sm" className="h-6 w-6 rounded-lg bg-primary/5 hover:bg-primary/10 text-primary border p-0 shrink-0">
+                                                        <FileSearch className="h-3 w-3" />
+                                                    </Button>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-80 rounded-[2rem] shadow-2xl border-primary/10 p-6 bg-white">
+                                                    <div className="space-y-4">
+                                                        <div className="space-y-1">
+                                                            <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Evidence Journal</h4>
+                                                            <p className="text-xs font-bold text-primary">{emp?.name}'s Attachments</p>
+                                                        </div>
+                                                        <div className="grid grid-cols-3 gap-2">
+                                                            {r.proofs.map((p: any, i: number) => {
+                                                                const pdf = isPdf(p.dataUrl, p.fileName, p.fileType);
+                                                                return (
+                                                                    <button key={i} className="relative group rounded-xl overflow-hidden border bg-muted aspect-square shadow-sm" onClick={() => openDocument(p.dataUrl)}>
+                                                                        {pdf ? (
+                                                                            <div className="w-full h-full flex flex-col items-center justify-center">
+                                                                                <FileText className="h-6 w-6 text-primary/40" />
+                                                                                <span className="text-[7px] font-black uppercase mt-1 px-1 truncate w-full text-center">PDF</span>
+                                                                            </div>
+                                                                        ) : (
+                                                                            <Image src={p.dataUrl} alt="Doc" fill className="object-cover group-hover:scale-110 transition-transform duration-500" />
+                                                                        )}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                    </div>
+                                                </PopoverContent>
+                                            </Popover>
+                                        )}
+                                    </div>
+                                    {r.hrRemarks && (
+                                        <div className="text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                                            HR Note: {r.hrRemarks}
+                                        </div>
+                                    )}
+                                    {r.rejectionReason && (
+                                        <div className="text-[10px] font-bold text-red-700 bg-red-50 px-2 py-0.5 rounded-md border border-red-200">
+                                            Declined Reason: {r.rejectionReason}
+                                        </div>
+                                    )}
+                                </div>
+                            </TableCell>
+                            <TableCell className="text-center">
+                                {r.status === 'Approved' ? (
+                                    <Badge className="bg-green-600 text-white font-black text-[9px] uppercase px-2 py-0.5">
+                                        ✓ Approved (Final)
+                                    </Badge>
+                                ) : r.status === 'Rejected' ? (
+                                    <Badge variant="destructive" className="font-black text-[9px] uppercase px-2 py-0.5">
+                                        ✕ Declined
+                                    </Badge>
+                                ) : r.status === 'HR_Verified' || r.stage === 'Admin_Review' ? (
+                                    <Badge className="bg-blue-600 text-white font-black text-[9px] uppercase px-2 py-0.5 animate-pulse">
+                                        Stage 2: Pending Admin
+                                    </Badge>
+                                ) : (
+                                    <Badge className="bg-amber-500 text-white font-black text-[9px] uppercase px-2 py-0.5">
+                                        Stage 1: Pending HR
+                                    </Badge>
+                                )}
+                            </TableCell>
+                            <TableCell className="text-right pr-10">
+                                <div className="flex items-center justify-end gap-2">
+                                    {/* Stage 1 Actions */}
+                                    {(stageMode === 'hr' || (canApprove && (r.status === 'Pending' || r.stage === 'HR_Review'))) && (
+                                        <>
+                                            <HRVerifyDialog leave={r} emp={emp} onVerify={onHRVerify} />
+                                            <RejectDialog leave={r} emp={emp} onReject={onReject} />
+                                        </>
+                                    )}
+
+                                    {/* Stage 2 Actions */}
+                                    {(stageMode === 'admin' || (canApprove && (r.status === 'HR_Verified' || r.stage === 'Admin_Review'))) && (
+                                        <>
+                                            <AdminApproveDialog leave={r} emp={emp} onApprove={onFinalApprove} />
+                                            <RejectDialog leave={r} emp={emp} onReject={onReject} />
+                                        </>
+                                    )}
+
+                                    {/* History / My-Requests View */}
+                                    {stageMode === 'history' && canApprove && (
+                                        <EditLeaveDialog leave={r} />
+                                    )}
+
+                                    {canApprove && (
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10">
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle className="text-xl font-black">Archive Request?</AlertDialogTitle>
+                                                    <AlertDialogDescription className="font-medium text-sm">This will permanently remove this leave record from the registry.</AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => deleteRequest(r.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg px-8">Delete Permanently</AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    )}
+                                </div>
+                            </TableCell>
+                        </TableRow>
+                    );
+                })}
+            </TableBody>
+        </Table>
+    );
+}
+
+// Stage 1 HR Verification Dialog
+function HRVerifyDialog({ 
+    leave, 
+    emp, 
+    onVerify 
+}: { 
+    leave: LeaveRequest; 
+    emp?: Employee; 
+    onVerify: (id: string, type: string, hrRemarks: string) => Promise<void>; 
+}) {
+    const [open, setOpen] = React.useState(false);
+    const [selectedType, setSelectedType] = React.useState<string>(leave.type !== 'Unassigned' ? leave.type : 'CL');
+    const [hrRemarks, setHrRemarks] = React.useState('');
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+    const handleConfirm = async () => {
+        setIsSubmitting(true);
+        try {
+            await onVerify(leave.id, selectedType, hrRemarks);
+            setOpen(false);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button size="sm" className="h-8 rounded-xl font-black text-[9px] uppercase shadow-md bg-amber-500 hover:bg-amber-600 text-white gap-1.5">
+                    <UserCheck className="h-3.5 w-3.5" /> Verify &amp; Forward
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md rounded-[2.5rem] border-none shadow-2xl p-0 text-slate-900">
+                <DialogHeader className="p-6 bg-amber-500 text-white rounded-t-[2.5rem]">
+                    <DialogTitle className="text-xl font-black text-white">Stage 1: HR &amp; Payroll Verification</DialogTitle>
+                    <DialogDescription className="text-white/80 font-medium text-xs">
+                        Audit details for {emp?.name || 'Staff Member'} and forward to Branch Admin.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-6 space-y-4">
+                    <div className="space-y-1.5">
+                        <Label className="text-xs font-black uppercase text-slate-500">Classify Leave Category</Label>
+                        <Select value={selectedType} onValueChange={setSelectedType}>
+                            <SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-2xl shadow-2xl">
+                                <SelectItem value="CL" className="font-bold text-green-700">Casual Leave (CL)</SelectItem>
+                                <SelectItem value="ML" className="font-bold text-blue-700">Medical Leave (ML)</SelectItem>
+                                <SelectItem value="LWP" className="font-bold text-red-700">Leave Without Pay (LWP)</SelectItem>
+                                <SelectItem value="OD" className="font-bold text-purple-700">On Duty (OD)</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                        <Label className="text-xs font-black uppercase text-slate-500">HR Verification Remarks</Label>
+                        <Textarea 
+                            placeholder="e.g., Medical certificate verified. CL quota checked and recommended." 
+                            value={hrRemarks} 
+                            onChange={e => setHrRemarks(e.target.value)}
+                            className="min-h-[80px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
+                        />
+                    </div>
+                </div>
+                <DialogFooter className="p-6 border-t gap-2">
+                    <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button className="rounded-xl font-black bg-amber-500 hover:bg-amber-600 text-white gap-2" onClick={handleConfirm} disabled={isSubmitting}>
+                        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                        Verify &amp; Forward to Admin
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+// Stage 2 Branch Admin Final Approval Dialog
+function AdminApproveDialog({ 
+    leave, 
+    emp, 
+    onApprove 
+}: { 
+    leave: LeaveRequest; 
+    emp?: Employee; 
+    onApprove: (id: string, adminRemarks: string) => Promise<void>; 
+}) {
+    const [open, setOpen] = React.useState(false);
+    const [adminRemarks, setAdminRemarks] = React.useState('');
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+    const handleConfirm = async () => {
+        setIsSubmitting(true);
+        try {
+            await onApprove(leave.id, adminRemarks);
+            setOpen(false);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button size="sm" className="h-8 rounded-xl font-black text-[9px] uppercase shadow-md bg-green-600 hover:bg-green-700 text-white gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5" /> Final Authorize
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md rounded-[2.5rem] border-none shadow-2xl p-0 text-slate-900">
+                <DialogHeader className="p-6 bg-green-600 text-white rounded-t-[2.5rem]">
+                    <DialogTitle className="text-xl font-black text-white">Stage 2: Final Institutional Sanction</DialogTitle>
+                    <DialogDescription className="text-white/80 font-medium text-xs">
+                        Authorize leave for {emp?.name || 'Staff Member'}. Automated email notification will be dispatched.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-6 space-y-4">
+                    {leave.hrRemarks && (
+                        <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900">
+                            <p className="text-[10px] font-black uppercase tracking-wider">HR Officer Remarks</p>
+                            <p className="text-xs font-medium mt-0.5">"{leave.hrRemarks}"</p>
+                            {leave.hrVerifiedBy && (
+                                <p className="text-[9px] font-bold text-amber-700 mt-1">Verified by: {leave.hrVerifiedBy}</p>
+                            )}
+                        </div>
+                    )}
+
+                    <div className="space-y-1.5">
+                        <Label className="text-xs font-black uppercase text-slate-500">Administration Approval Remarks (Optional)</Label>
+                        <Textarea 
+                            placeholder="e.g., Authorized by Principal / Management." 
+                            value={adminRemarks} 
+                            onChange={e => setAdminRemarks(e.target.value)}
+                            className="min-h-[80px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
+                        />
+                    </div>
+                </div>
+                <DialogFooter className="p-6 border-t gap-2">
+                    <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button className="rounded-xl font-black bg-green-600 hover:bg-green-700 text-white gap-2" onClick={handleConfirm} disabled={isSubmitting}>
+                        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+                        Grant Sanction &amp; Alert Staff
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+// Decline / Rejection Dialog
+function RejectDialog({ 
+    leave, 
+    emp, 
+    onReject 
+}: { 
+    leave: LeaveRequest; 
+    emp?: Employee; 
+    onReject: (id: string, reason: string) => Promise<void>; 
+}) {
+    const [open, setOpen] = React.useState(false);
+    const [reason, setReason] = React.useState('');
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+    const handleConfirm = async () => {
+        if (!reason.trim()) {
+            return;
+        }
+        setIsSubmitting(true);
+        try {
+            await onReject(leave.id, reason);
+            setOpen(false);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button size="sm" variant="ghost" className="h-8 rounded-xl font-black text-[9px] uppercase text-red-600 hover:bg-red-50 gap-1">
+                    <XCircle className="h-3.5 w-3.5" /> Decline
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md rounded-[2.5rem] border-none shadow-2xl p-0 text-slate-900">
+                <DialogHeader className="p-6 bg-red-600 text-white rounded-t-[2.5rem]">
+                    <DialogTitle className="text-xl font-black text-white">Decline Leave Requisition</DialogTitle>
+                    <DialogDescription className="text-white/80 font-medium text-xs">
+                        Specify reason for rejection. This will be emailed to {emp?.name || 'the staff member'}.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-6 space-y-4">
+                    <div className="space-y-1.5">
+                        <Label className="text-xs font-black uppercase text-slate-500">Reason for Declining*</Label>
+                        <Textarea 
+                            placeholder="e.g., Critical institutional events scheduled on requested dates. Please reschedule." 
+                            value={reason} 
+                            onChange={e => setReason(e.target.value)}
+                            className="min-h-[100px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
+                        />
+                    </div>
+                </div>
+                <DialogFooter className="p-6 border-t gap-2">
+                    <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button className="rounded-xl font-black bg-red-600 hover:bg-red-700 text-white gap-2" onClick={handleConfirm} disabled={isSubmitting || !reason.trim()}>
+                        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <XCircle className="h-4 w-4" />}
+                        Decline &amp; Send Notice
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}

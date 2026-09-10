@@ -1,0 +1,295 @@
+import {
+  Banknote,
+  Receipt,
+  ShieldCheck,
+  Package,
+  Mail,
+  Users,
+  LayoutGrid,
+  FileCheck2,
+  Lock,
+  Scale,
+  Sparkles,
+  LucideIcon
+} from 'lucide-react';
+
+export interface DutyItem {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+export interface DutyCategory {
+  id: string;
+  label: string;
+  iconName: string;
+  items: DutyItem[];
+}
+
+export const DUTY_CATEGORIES: DutyCategory[] = [
+  {
+    id: 'core',
+    label: 'Core & Dashboard',
+    iconName: 'LayoutGrid',
+    items: [
+      { id: 'canAccessDashboard', label: 'Dashboard Overview', description: 'Access main KPIs and analytics' },
+      { id: 'canAccessReports', label: 'Consolidated Reports', description: 'Access audit reports and balance statements' },
+      { id: 'canAccessHelp', label: 'Help & Knowledge Base', description: 'Access user manuals and documentation' },
+      { id: 'canAccessSettings', label: 'Account Settings', description: 'Modify display, theme, and profile settings' },
+      { id: 'canManageNotifications', label: 'Notification Hub', description: 'Receive system alerts and updates' },
+    ],
+  },
+  {
+    id: 'salary',
+    label: 'Salary & Payroll Desk',
+    iconName: 'Banknote',
+    items: [
+      { id: 'canManageSalary', label: 'Salary Desk Access', description: 'Full access to salary calculation and ledger' },
+      { id: 'canManageSalaryConfig', label: 'Salary Configuration', description: 'Configure pay scales, allowances and formulas' },
+      { id: 'canManageShifts', label: 'Shift & Timing Mgmt', description: 'Configure shift schedules and timings' },
+      { id: 'canManageEmployeeGroups', label: 'Employee Groups', description: 'Manage employee categories and pay bands' },
+      { id: 'canManageEmployees', label: 'Employee Database', description: 'Add and edit staff records' },
+      { id: 'canApplyBulkSettings', label: 'Bulk Salary Application', description: 'Apply salary rules across departments' },
+      { id: 'canManageAttendance', label: 'Biometric Attendance', description: 'Process daily biometric logs and leaves' },
+      { id: 'canProcessSalary', label: 'Process Monthly Salary', description: 'Execute payroll computation routines' },
+      { id: 'canCalculateArrears', label: 'Arrears Calculation', description: 'Compute retrospective pay adjustments' },
+      { id: 'canManageSalaryDrafts', label: 'Salary Drafts', description: 'Save and edit provisional payroll drafts' },
+      { id: 'canManageSalaryApprovals', label: 'Salary Status Review', description: 'Authorize or reject submitted payroll' },
+      { id: 'canAccessSalaryReports', label: 'Payroll Reports', description: 'Generate monthly pay slips and salary sheets' },
+    ],
+  },
+  {
+    id: 'finance',
+    label: 'Finance & Treasury',
+    iconName: 'Receipt',
+    items: [
+      { id: 'canManageAdvances', label: 'Advance Management', description: 'Request, disburse and settle staff advances' },
+      { id: 'canManageCheques', label: 'Cheque Registry', description: 'Issue and track bank cheque instruments' },
+      { id: 'canManageBudgets', label: 'Budget Allocations', description: 'Monitor fiscal heads and spend caps' },
+      { id: 'canManageGrants', label: 'Grant Portfolio', description: 'Manage institutional grants and endowments' },
+      { id: 'canManageBankDetails', label: 'Bank Account Registry', description: 'Maintain institutional bank records' },
+      { id: 'canManageBRS', label: 'BRS & Bank Reconciliation', description: 'Reconcile passbooks with cash books' },
+      { id: 'canManageParties', label: 'Beneficiary & Parties', description: 'Manage vendor and beneficiary master records' },
+    ],
+  },
+  {
+    id: 'bills',
+    label: 'Procurement (PO) & Bills',
+    iconName: 'ShieldCheck',
+    items: [
+      { id: 'canManageBills', label: 'Direct Expense Booking', description: 'Post daily branch operational expenses' },
+      { id: 'canAccessPurchaseWorkflow', label: 'Full Purchase Workflow', description: 'Access end-to-end procurement hub' },
+      { id: 'canCreatePurchaseOrders', label: 'Requisition (PO) Creation', description: 'Raise formal purchase orders' },
+      { id: 'canApprovePurchaseOrders', label: 'Order Authorization', description: 'Approve vendor quotes and POs' },
+      { id: 'canAccessPurchaseCommittee', label: 'Purchase Committee Duty', description: 'Participate in procurement quorum' },
+      { id: 'canAccessStoreReceipt', label: 'Storekeeper Receipt', description: 'Acknowledge physical goods arrival' },
+      { id: 'canAccessBillReview', label: 'Accountant Bill Review', description: 'Verify vendor tax invoices against PO' },
+      { id: 'canRecordPayments', label: 'Payment Disbursement', description: 'Mark procurement bills as disbursed' },
+    ],
+  },
+  {
+    id: 'inventory',
+    label: 'Inventory & Store Ledger',
+    iconName: 'Package',
+    items: [
+      { id: 'canManageStock', label: 'Central Stock Mgmt', description: 'Maintain stock balances and thresholds' },
+      { id: 'canManageStore', label: 'Local Warehouse Mgmt', description: 'Manage branch store and stationery items' },
+      { id: 'canUpdateStockLevels', label: 'Stock Level Updates', description: 'Adjust physical quantity counts' },
+      { id: 'canViewStockLedger', label: 'Ledger Audit Access', description: 'Inspect stock movement histories' },
+    ],
+  },
+  {
+    id: 'communications',
+    label: 'Dispatch & Receipt Matrix',
+    iconName: 'Mail',
+    items: [
+      { id: 'canManageDispatch', label: 'Dispatch Register', description: 'Log outbound letters and parcels' },
+      { id: 'canManageReceipt', label: 'Receipt Matrix', description: 'Log inbound dak and official correspondence' },
+      { id: 'canSyncGmail', label: 'Gmail Sync Control', description: 'Ingest correspondence from institutional mailbox' },
+    ],
+  },
+  {
+    id: 'hr',
+    label: 'Human Resources & Leaves',
+    iconName: 'Users',
+    items: [
+      { id: 'canManageStaffProfiles', label: 'Staff Profile Mgmt', description: 'Manage staff credentials and records' },
+      { id: 'canVerifyStaffDocuments', label: 'Staff Document Verification', description: 'Audit, verify, approve, and reject staff academic DMCs, joining reports, and credential dossiers' },
+      { id: 'canApproveLeaves', label: 'Leave Authorization', description: 'Sanction or decline staff leave applications' },
+      { id: 'canViewLeaveHistory', label: 'View Leave History', description: 'Access comprehensive leave records' },
+    ],
+  },
+];
+
+export interface PredefinedPreset {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  badgeColor: string;
+  iconName: string;
+  duties: Record<string, boolean>;
+}
+
+export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
+  {
+    id: 'payroll_hr',
+    name: 'Payroll, HR & Treasury Officer',
+    tagline: 'Salary, HR & Financial Treasury Specialist',
+    description: 'Unified operational clearance for employee payroll, biometric logs, leave workflows, staff document audits, advances, cheques, budgets, grants, and treasury registries.',
+    badgeColor: 'bg-emerald-600 text-white border-emerald-600',
+    iconName: 'Banknote',
+    duties: {
+      canAccessDashboard: true,
+      canAccessReports: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canManageSalary: true,
+      canManageSalaryConfig: true,
+      canManageShifts: true,
+      canManageEmployeeGroups: true,
+      canManageEmployees: true,
+      canApplyBulkSettings: true,
+      canManageAttendance: true,
+      canProcessSalary: true,
+      canCalculateArrears: true,
+      canManageSalaryDrafts: true,
+      canManageSalaryApprovals: true,
+      canAccessSalaryReports: true,
+      canManageStaffProfiles: true,
+      canVerifyStaffDocuments: true,
+      canApproveLeaves: true,
+      canViewLeaveHistory: true,
+      // Financial Treasury Clearance
+      canManageAdvances: true,
+      canManageCheques: true,
+      canManageBudgets: true,
+      canManageGrants: true,
+      canManageBankDetails: true,
+      canManageBRS: true,
+      canManageParties: true,
+      canManageBills: true,
+      canRecordPayments: true,
+      canAccessBillReview: true,
+      canAccessPurchaseWorkflow: false,
+    },
+  },
+  {
+    id: 'procurement_store',
+    name: 'Procurement & Storekeeper',
+    tagline: 'Purchase Orders & Inventory Control',
+    description: 'Manages physical warehouse stock, stationery, store ledgers, requisition POs, and goods delivery receipts.',
+    badgeColor: 'bg-amber-600 text-white border-amber-600',
+    iconName: 'Package',
+    duties: {
+      canAccessDashboard: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canAccessPurchaseWorkflow: true,
+      canCreatePurchaseOrders: true,
+      canAccessPurchaseCommittee: true,
+      canAccessStoreReceipt: true,
+      canManageStock: true,
+      canManageStore: true,
+      canUpdateStockLevels: true,
+      canViewStockLedger: true,
+      canManageReceipt: true,
+      canManageDispatch: false,
+      canManageSalary: false,
+      canManageAdvances: false,
+    },
+  },
+  {
+    id: 'auditor_compliance',
+    name: 'Auditor & Compliance Inspector',
+    tagline: 'Read-only Oversight & Report Verification',
+    description: 'Full visibility into financial journals, salary archives, stock ledgers, BRS, and comprehensive audit reports without write privileges.',
+    badgeColor: 'bg-purple-600 text-white border-purple-600',
+    iconName: 'Scale',
+    duties: {
+      canAccessDashboard: true,
+      canAccessReports: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canAccessSalaryReports: true,
+      canViewStockLedger: true,
+      canManageBRS: true,
+      canManageCheques: true,
+      canAccessBillReview: true,
+      canViewLeaveHistory: true,
+      canManageSalary: false,
+      canManageSalaryConfig: false,
+      canProcessSalary: false,
+      canManageAdvances: false,
+      canCreatePurchaseOrders: false,
+    },
+  },
+  {
+    id: 'general_staff',
+    name: 'General Staff Member',
+    tagline: 'Basic Operations & Personal Desk',
+    description: 'Standard access for personal leave applications, viewing profile notices, and submitting basic operational expense memos.',
+    badgeColor: 'bg-slate-600 text-white border-slate-600',
+    iconName: 'Users',
+    duties: {
+      canAccessDashboard: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canViewLeaveHistory: true,
+      canManageBills: false,
+      canManageSalary: false,
+      canManageAdvances: false,
+      canManageStock: false,
+    },
+  },
+];
+
+export function getPresetById(id: string): PredefinedPreset | undefined {
+  return PREDEFINED_PERMISSION_PRESETS.find((p) => p.id === id);
+}
+
+export function detectMatchingPreset(duties?: Record<string, boolean>): PredefinedPreset | null {
+  if (!duties) return null;
+  
+  for (const preset of PREDEFINED_PERMISSION_PRESETS) {
+    let match = true;
+    for (const [key, value] of Object.entries(preset.duties)) {
+      if (value && duties[key] !== true) {
+        match = false;
+        break;
+      }
+    }
+    if (match) return preset;
+  }
+  return null;
+}
+
+export function getDutySummary(duties?: Record<string, boolean>) {
+  if (!duties) {
+    return { activeCount: 0, totalCount: 0, categories: [] };
+  }
+
+  let activeCount = 0;
+  let totalCount = 0;
+
+  const categories = DUTY_CATEGORIES.map((cat) => {
+    const catTotal = cat.items.length;
+    const catActive = cat.items.filter((item) => duties[item.id] === true).length;
+    activeCount += catActive;
+    totalCount += catTotal;
+    return {
+      id: cat.id,
+      label: cat.label,
+      active: catActive,
+      total: catTotal,
+      isFullyAuthorized: catActive === catTotal && catTotal > 0,
+      isPartiallyAuthorized: catActive > 0 && catActive < catTotal,
+    };
+  });
+
+  return { activeCount, totalCount, categories };
+}

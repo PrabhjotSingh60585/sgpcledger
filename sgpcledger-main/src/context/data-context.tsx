@@ -1,0 +1,1056 @@
+'use client';
+
+import * as React from 'react';
+import type { UserProfile, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord } from '@/lib/types';
+import type { User } from 'firebase/auth';
+import { useFirestore, useMemoFirebase } from '@/firebase/provider';
+import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, runTransaction, orderBy, limit } from 'firebase/firestore';
+import { useDoc } from '@/firebase/firestore/use-doc';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { useToast } from '@/hooks/use-toast';
+import { v4 as uuidv4 } from 'uuid';
+import { getSafeUsers } from '@/lib/getSafeUsers';
+import { defaultShortcutConfig } from '@/lib/config';
+import { format, parseISO, isValid } from 'date-fns';
+
+import { getActiveOfflineSession, setActiveOfflineSession } from '@/lib/offline-auth';
+import {
+  isGenuineUid,
+  resolveRealUserProfile,
+  syncUserIdentityToCloud,
+} from '@/lib/user-identity-resolver';
+
+interface DataContextType {
+  updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
+  currentUser: User | null;
+  currentUserProfile: UserProfile | null;
+  currentUserRole: 'admin' | 'branch' | 'user';
+  currentBranchId: string | null;
+  allUsers: UserProfile[];
+  safeUsers: UserProfile[];
+  safeNonAdminUsers: UserProfile[];
+  selectedUserIdForAdmin: string | null;
+  setSelectedUserIdForAdmin: (userId: string | null) => void;
+  parties: Party[];
+  advances: Advance[];
+  expenses: Expense[];
+  bills: Bill[];
+  purchaseOrders: PurchaseOrder[];
+  bankDetails: BankDetail[];
+  salaries: Salary[];
+  employees: Employee[];
+  salaryStructures: SalaryStructure[];
+  employeeGroups: EmployeeGroup[];
+  shifts: Shift[];
+  teamMembers: TeamMember[];
+  roles: Role[];
+  contractTypes: ContractTypeRecord[];
+  stockItems: StockItem[];
+  stockCategories: StockCategory[];
+  stockLedgerEntries: StockLedgerEntry[];
+  stores: Store[];
+  storeItems: StoreItem[];
+  storeLedgerEntries: StoreLedgerEntry[];
+  fixedAssets: FixedAsset[];
+  stationerySets: StationerySet[];
+  purchasePermissions: PurchasePermission[];
+  keyboardShortcuts: ShortcutConfigItem[];
+  biometricData: BiometricData | null;
+  holidays: HolidayData | null;
+  bankStatementUploads: BankStatementUpload[];
+  bankStatementTransactions: BankStatementTransaction[];
+  cashBookEntries: CashBookEntry[];
+  reconciliationEntries: ReconciliationEntry[];
+  reconciliationItems: ReconciliationItem[];
+  notifications: Notification[];
+  cheques: Cheque[];
+  leaveRequests: LeaveRequest[];
+  staffProfileUpdateRequests: StaffProfileUpdateRequest[];
+  students: Student[];
+  classFees: ClassFee[];
+  feeStructures: FeeStructure[];
+  feeDiscounts: FeeDiscount[];
+  studentReceipts: StudentReceipt[];
+  dispatchLetters: DispatchLetter[];
+  receiptLetters: ReceiptLetter[];
+  staffDocuments: StaffDocument[];
+  addFixedAsset: (assetData: Omit<FixedAsset, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => Promise<void>;
+  updateFixedAsset: (assetId: string, updates: Partial<FixedAsset>) => Promise<void>;
+  deleteFixedAsset: (assetId: string) => Promise<void>;
+  addAssetMaintenanceLog: (assetId: string, record: Omit<AssetMaintenanceRecord, 'id'>) => Promise<void>;
+  disposeFixedAsset: (assetId: string, disposalData: { date: string; amount: number; reason: string }) => Promise<void>;
+  markNotificationAsRead: (notificationId: string) => Promise<void>;
+  deleteNotification: (notificationId: string) => Promise<void>;
+  addSystemNotification: (title: string, message: string, type: NotificationType, targetUserId?: string) => Promise<void>;
+  saveBiometricData: (data: BiometricRecord[]) => Promise<void>;
+  isLoading: boolean;
+  isProfileLoading: boolean;
+  isSalariesLoading: boolean;
+  cleanupOrphanedAuthUsers: () => Promise<{ success: boolean; deletedCount?: number; message?: string; error?: string; deletedUsers?: any[] }>;
+  bulkUpdate2FA: (enabled: boolean) => Promise<{ success: boolean; count: number; error?: string }>;
+  addParty: (partyData: Omit<Party, 'id' | 'userId' | 'branchId'>, userId: string) => void;
+  updateParty: (partyId: string, userId: string, updates: Partial<Party>) => Promise<void>;
+  deleteParty: (partyId: string, userId: string) => void;
+  updateEmployee: (employeeId: string, updates: Partial<Employee>) => Promise<void>;
+  deleteEmployee: (employeeId: string) => Promise<void>;
+  addEmployeeIncrement: (employeeId: string, increment: Omit<Increment, 'id'>) => Promise<void>;
+  updateEmployeeIncrement: (employeeId: string, incrementId: string, updates: Partial<Increment>) => Promise<void>;
+  deleteEmployeeIncrement: (employeeId: string, incrementId: string) => Promise<void>;
+  approveEmployeeIncrement: (employeeId: string, incrementId: string, approverName?: string) => Promise<void>;
+  addAdvance: (advanceData: Omit<Advance, 'id' | 'adjustedAmount' | 'status' | 'branchId'>) => void;
+  deleteAdvance: (advanceId: string, userId: string) => Promise<void>;
+  addManualCredit: (creditItems: { budgetHeadId: string; amount: number; description?: string; date: string; bankAccountId: string; }[]) => Promise<void>;
+  addOpeningBalanceCredit: (data: { bankAccountId: string; amount: number; date: string; }) => Promise<void>;
+  deleteManualCredit: (advanceId: string) => Promise<void>;
+  clearAllManualCredits: () => Promise<void>;
+  submitDraftsToSummary: (drafts: Advance[]) => Promise<void>;
+  updateAdvance: (advanceId: string, userId: string, updates: Partial<Advance>) => Promise<void>;
+  addExpense: (expenseData: Omit<Expense, 'id' | 'userId' | 'status' | 'adjustments' | 'createdBy' | 'branchId'>, party: Party | null) => Promise<void>;
+  updateExpense: (expenseId: string, userId: string, updates: Partial<Expense>) => Promise<void>;
+  updateExpenseStatus: (expenseId: string, userId: string, status: Expense['status']) => Promise<void>;
+  deleteExpense: (expenseId: string, userId: string) => void;
+  clearAllUtilizedAmounts: () => Promise<void>;
+  getEntityName: (partyId: string) => string;
+  getUserName: (userId: string) => string;
+  getGroupName: (groupId?: string) => string;
+  getShiftName: (shiftId?: string) => string;
+  addBankDetail: (detail: Omit<BankDetail, 'id' | 'userId' | 'branchId'>) => Promise<void>;
+  updateBankDetail: (id: string, detail: Partial<Omit<BankDetail, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
+  deleteBankDetail: (id: string) => Promise<void>;
+  addEmployeesBatch: (employees: Omit<Employee, 'id'>[]) => Promise<void>;
+  lockAllEmployees: () => Promise<void>;
+  unlockAllEmployees: () => Promise<void>;
+  deleteSalary: (salaryId: string) => Promise<void>;
+  updateSalaryStatus: (salaryId: string, status: 'draft' | 'review' | 'submitted' | 'approved' | 'pending', updates?: Partial<Salary>) => Promise<void>;
+  lockSalary: (salaryId: string) => Promise<void>;
+  approveAllSalaries: () => Promise<void>;
+  submitAllDraftsForApproval: () => Promise<void>;
+  deleteAllApprovedSalariesForAllUsers: () => Promise<void>;
+  updateAllDraftsToReview: () => Promise<void>;
+  deleteAllDraftSalaries: (userId: string) => Promise<void>;
+  saveBiometricAttendance: (employeeId: string, month: number, year: number, cl: number, ml: number, lwp: number, breakDays: number) => void;
+  clearBiometricData: () => void;
+  updateHolidays: (holidays: string[] | { holidays: string[]; holidayItems?: HolidayItem[] }) => Promise<void>;
+  addSalaryStructure: (structureData: Omit<SalaryStructure, 'id' | 'branchId'>) => Promise<void>;
+  updateSalaryStructure: (id: string, structureData: Partial<Omit<SalaryStructure, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
+  deleteSalaryStructure: (id: string) => Promise<void>;
+  lockAllSalaryStructures: () => Promise<void>;
+  unlockAllSalaryStructures: () => Promise<void>;
+  applyStructureToEmployees: (structureId: string | null, employeeIds: string[]) => Promise<void>;
+  applyGroupToEmployees: (groupId: string | null, employeeIds: string[]) => Promise<void>;
+  addEmployeeGroup: (name: string, srNo?: number, calculationSource?: Employee['calculationSource']) => Promise<void>;
+  updateEmployeeGroup: (id: string, updates: Partial<Omit<EmployeeGroup, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
+  deleteEmployeeGroup: (id: string) => Promise<void>;
+  lockAllEmployeeGroups: () => Promise<void>;
+  unlockAllEmployeeGroups: () => Promise<void>;
+  addShift: (name: string, timing: string) => Promise<void>;
+  updateShift: (id: string, updates: Partial<Omit<Shift, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
+  deleteShift: (id: string) => void;
+  lockAllShifts: () => Promise<void>;
+  unlockAllShifts: () => Promise<void>;
+  applyShiftToEmployees: (shiftId: string | null, employeeIds: string[]) => Promise<void>;
+  addTeamMember: (teamMemberData: Omit<TeamMember, 'createdBy' | 'branchId'>) => Promise<void>;
+  updateTeamMember: (memberId: string, updates: Partial<TeamMember>) => Promise<void>;
+  deleteTeamMember: (memberId: string, email?: string) => Promise<void>;
+  addRole: (roleData: Omit<Role, 'id' | 'userId' | 'branchId' | 'permissions'>) => Promise<void>;
+  updateRole: (roleId: string, updates: Partial<Role>) => Promise<void>;
+  deleteRole: (roleId: string) => Promise<void>;
+  seedDefaultRoles: () => Promise<void>;
+  addContractType: (name: string, description?: string) => Promise<void>;
+  deleteContractType: (id: string) => Promise<void>;
+  addStockCategory: (categoryData: Omit<StockCategory, 'id' | 'userId' | 'branchId'>) => Promise<void>;
+  updateStockCategory: (categoryId: string, updates: Partial<Omit<StockCategory, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
+  deleteStockCategory: (categoryId: string) => Promise<void>;
+  addStockItem: (itemData: Omit<StockItem, 'id' | 'userId' | 'branchId'>) => Promise<void>;
+  updateStockItem: (itemId: string, updates: Partial<Omit<StockItem, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
+  deleteStockItem: (itemId: string) => Promise<void>;
+  addStockLedgerEntry: (item: StockItem | StoreItem, type: 'in' | 'out', quantity: number, remarks: string, proofs?: AdvanceProof[]) => Promise<void>;
+  addStore: (storeData: Omit<Store, 'id' | 'userId' | 'branchId'>) => Promise<void>;
+  updateStore: (storeId: string, updates: Partial<Omit<Store, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
+  deleteStore: (storeId: string) => Promise<void>;
+  addStoreItem: (itemData: Omit<StoreItem, 'id' | 'userId' | 'quantity' | 'branchId'> & { quantity: number }) => Promise<void>;
+  updateStoreItem: (itemId: string, updates: Partial<Omit<StoreItem, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
+  deleteStoreItem: (itemId: string) => Promise<void>;
+  addStoreLedgerEntry: (item: StoreItem, type: 'in' | 'out', quantity: number, remarks: string, proofs?: AdvanceProof[]) => Promise<void>;
+  addStationerySet: (setData: Omit<StationerySet, 'id' | 'userId' | 'branchId'>) => Promise<void>;
+  deleteStationerySet: (id: string) => Promise<void>;
+  addPurchaseOrder: (poData: Omit<PurchaseOrder, 'id' | 'createdAt' | 'createdBy' | 'branchId' | 'status'>, status: 'Draft' | 'Submitted', budgetHeadId?: string) => Promise<void>;
+  updatePurchaseOrder: (poId: string, branchId: string, updates: Partial<PurchaseOrder>) => Promise<void>;
+  deletePurchaseOrder: (poId: string, branchId: string) => Promise<void>;
+  addPurchasePermission: (permissionData: Omit<PurchasePermission, 'id' | 'userId' | 'utilizedAmount' | 'status' | 'branchId'>) => Promise<void>;
+  updatePurchasePermission: (permissionId: string, updates: Partial<Omit<PurchasePermission, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
+  deletePurchasePermission: (permissionId: string) => Promise<void>;
+  addBankStatementUpload: (data: Omit<BankStatementUpload, 'id' | 'uploadedByUserId' | 'branchId'>, transactions: Omit<BankStatementTransaction, 'id' | 'bankStatementUploadId' | 'statementUploaderId' | 'branchId'>[]) => Promise<void>;
+  deleteBankStatementTransaction: (id: string) => Promise<void>;
+  updateBankStatementTransaction: (id: string, updates: Partial<BankStatementTransaction>) => Promise<void>;
+  addCashBookEntry: (data: Omit<CashBookEntry, 'id' | 'createdByUserId' | 'branchId' | 'createdAt' | 'isMatched'>) => Promise<void>;
+  deleteCashBookEntry: (id: string) => Promise<void>;
+  updateCashBookEntry: (id: string, updates: Partial<CashBookEntry>) => Promise<void>;
+  addReconciliationEntry: (data: Omit<ReconciliationEntry, 'id' | 'reconciledByUserId' | 'branchId'>, items: Omit<ReconciliationItem, 'id' | 'reconciliationEntryId' | 'reconciliationCreatorId' | 'branchId'>[]) => Promise<void>;
+  addCheque: (data: Omit<Cheque, 'id' | 'userId' | 'branchId' | 'createdAt'>) => Promise<void>;
+  updateCheque: (id: string, updates: Partial<Cheque>) => Promise<void>;
+  deleteCheque: (id: string) => Promise<void>;
+  addLeaveRequest: (data: Omit<LeaveRequest, 'id' | 'branchId' | 'requestedBy' | 'createdAt'> & { status?: 'Pending' | 'HR_Verified' | 'Approved' | 'Rejected', stage?: 'HR_Review' | 'Admin_Review' | 'Approved' | 'Rejected', approvedBy?: string, approvedAt?: string }) => Promise<string | undefined>;
+  updateLeaveRequest: (id: string, u: any) => Promise<void>;
+  deleteLeaveRequest: (id: string) => Promise<void>;
+  verifyLeaveRequestByHR: (id: string, hrRemarks: string, hrName: string) => Promise<void>;
+  approveLeaveRequestFinal: (id: string, adminRemarks: string, adminName: string) => Promise<void>;
+  rejectLeaveRequest: (id: string, rejectionReason: string, rejectedBy: string) => Promise<void>;
+  addStaffProfileUpdateRequest: (data: Omit<StaffProfileUpdateRequest, 'id' | 'branchId' | 'requestedBy' | 'createdAt' | 'status' | 'stage'>) => Promise<string | undefined>;
+  updateStaffProfileUpdateRequest: (id: string, updates: Partial<StaffProfileUpdateRequest>) => Promise<void>;
+  verifyStaffProfileUpdateRequestByHR: (id: string, hrRemarks: string, hrName: string) => Promise<void>;
+  approveStaffProfileUpdateRequestFinal: (id: string, adminRemarks: string, adminName: string) => Promise<void>;
+  rejectStaffProfileUpdateRequest: (id: string, rejectionReason: string, rejectedBy: string) => Promise<void>;
+  deleteStaffProfileUpdateRequest: (id: string) => Promise<void>;
+  addStudentsBatch: (students: any[]) => Promise<void>;
+  addStudent: (student: any) => Promise<void>;
+  updateStudent: (id: string, u: any) => Promise<void>;
+  addFeeStructure: (data: any) => Promise<void>;
+  addFeeDiscount: (data: any) => Promise<void>;
+  updateFeeDiscount: (id: string, u: any) => Promise<void>;
+  deleteFeeDiscount: (id: string) => Promise<void>;
+  addStudentReceipt: (data: any) => Promise<void>;
+  updateStudentReceipt: (id: string, u: any) => Promise<void>;
+  deleteStudentReceipt: (id: string) => Promise<void>;
+  addClassFee: (data: any) => Promise<void>;
+  addDispatchLetter: (data: any) => Promise<void>;
+  deleteDispatchLetter: (id: string) => Promise<void>;
+  addReceiptLetter: (data: any) => Promise<void>;
+  deleteReceiptLetter: (id: string) => Promise<void>;
+  addStaffDocument: (data: Omit<StaffDocument, 'id' | 'branchId' | 'status' | 'uploadedBy' | 'uploadedByName' | 'uploadedAt'>) => Promise<void>;
+  updateStaffDocument: (id: string, updates: Partial<StaffDocument>) => Promise<void>;
+  verifyStaffDocument: (id: string, status: 'Verified' | 'Rejected', remarks?: string) => Promise<void>;
+  deleteStaffDocument: (id: string) => Promise<void>;
+  authorizeGmail: (token: string, email: string) => Promise<void>;
+  disconnectGmail: () => Promise<void>;
+}
+
+const DataContext = React.createContext<DataContextType | undefined>(undefined);
+
+export function DataProvider({ children, user }: { children: React.ReactNode; user: User | null }) {
+  const { toast } = useToast();
+  const db = useFirestore();
+  const [selectedUserIdForAdmin, setSelectedUserIdForAdmin] = React.useState<string | null>(null);
+
+  const FISCAL_2026_START = React.useMemo(() => new Date('2026-04-01T00:00:00'), []);
+
+  const userProfileRef = useMemoFirebase(() => (user && db) ? doc(db, 'users', user.uid) : null, [user, db]);
+  const { data: rawUserProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+
+  const currentUserProfile = React.useMemo(() => {
+    return rawUserProfile || (typeof window !== 'undefined' ? getActiveOfflineSession() : null);
+  }, [rawUserProfile]);
+
+  const isSuperAdmin = React.useMemo(() => user?.uid === '8zH7VYp5CzOTFTowKJiwcPf9f023', [user]);
+  const isAdmin = React.useMemo(() => currentUserProfile?.role === 'admin' || isSuperAdmin, [currentUserProfile, isSuperAdmin]);
+  const isBranch = React.useMemo(() => currentUserProfile?.role === 'branch', [currentUserProfile]);
+  const currentUserRole = React.useMemo((): 'admin' | 'branch' | 'user' => isAdmin ? 'admin' : isBranch ? 'branch' : 'user', [isAdmin, isBranch]);
+
+  const branchRootId = React.useMemo(() => {
+    if (!user) return null; 
+
+    let candidate = user.uid;
+    if (isAdmin) candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || user.uid;
+    else if (isBranch) candidate = currentUserProfile?.branchId || user.uid;
+    else candidate = currentUserProfile?.branchId || user.uid;
+
+    // Guard against email strings as branch IDs: resolve genuine UID
+    if (candidate && candidate.includes('@')) {
+      // 1. Try currentUserProfile.uid if genuine
+      if (isGenuineUid(currentUserProfile?.uid)) return currentUserProfile!.uid;
+
+      // 2. Try local cache
+      if (typeof window !== 'undefined') {
+        try {
+          const credsStr = localStorage.getItem('sgpc_offline_credentials');
+          if (credsStr) {
+            const usersMap = JSON.parse(credsStr);
+            const rec = usersMap[candidate.toLowerCase()];
+            if (isGenuineUid(rec?.profile?.branchId)) return rec.profile.branchId;
+            if (isGenuineUid(rec?.profile?.uid)) return rec.profile.uid;
+          }
+        } catch (_) {}
+      }
+    }
+
+    return candidate;
+  }, [isAdmin, isBranch, selectedUserIdForAdmin, currentUserProfile, user]);
+
+  // Auto-heal active session if UID or branchId was erroneously set to an email address
+  React.useEffect(() => {
+    if (!db || !currentUserProfile?.email) return;
+    const cleanEmail = currentUserProfile.email.trim().toLowerCase();
+    const hasCorruptedId = !isGenuineUid(currentUserProfile.uid) || !isGenuineUid(currentUserProfile.branchId);
+
+    if (hasCorruptedId) {
+      resolveRealUserProfile(db, cleanEmail).then((genuine) => {
+        if (genuine && isGenuineUid(genuine.uid)) {
+          console.log('[Data Context Auto-Heal]: Reconnected genuine original branch UID:', genuine.uid);
+          setActiveOfflineSession(genuine);
+        }
+      });
+    } else {
+      // Keep cloud registry fresh with genuine profile
+      syncUserIdentityToCloud(db, currentUserProfile).catch(() => {});
+    }
+  }, [db, currentUserProfile]);
+
+  const allUsersCollection = useMemoFirebase(() => {
+    if (!db || !currentUserProfile) return null;
+    if (currentUserRole === 'user') return null; // Standard employees don't need users lists
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'users');
+    if (branchRootId) return query(collection(db, 'users'), where('branchId', '==', branchRootId), limit(100));
+    return null;
+  }, [db, isAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole]);
+
+  const { data: allUsersData, isLoading: isAllUsersLoading } = useCollection<UserProfile>(allUsersCollection);
+  const { data: teamMembers } = useCollection<TeamMember>(useMemoFirebase(() => (user && db && currentUserProfile && branchRootId) ? collection(db, 'users', branchRootId, 'team_members') : null, [user, db, branchRootId, currentUserProfile]));
+  const { data: roles } = useCollection<Role>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'roles'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
+  const { data: contractTypes } = useCollection<ContractTypeRecord>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'contract_types'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
+  const { data: parties, isLoading: isPartiesLoading } = useCollection<Party>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'parties') : null, [db, branchRootId]));
+  const { data: advances, isLoading: isAdvancesLoading } = useCollection<Advance>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'advances') : null, [db, branchRootId]));
+  const { data: expenses, isLoading: isExpensesLoading } = useCollection<Expense>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'expenses') : null, [db, branchRootId]));
+  const { data: bills } = useCollection<Bill>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bills') : null, [db, branchRootId]));
+  const { data: bankDetails, isLoading: isBankDetailsLoading } = useCollection<BankDetail>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bank_details') : null, [db, branchRootId]));
+  const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'employees');
+    if (branchRootId) return query(collection(db, 'employees'), where('branchId', '==', branchRootId));
+    return null;
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
+  
+  const { data: salaries, isLoading: isSalariesLoading } = useCollection<Salary>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'salaries');
+    if (!branchRootId) return null;
+    return query(collection(db, 'salaries'), where('branchId', '==', branchRootId));
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
+
+  const { data: salaryStructures } = useCollection<SalaryStructure>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'salary_structures'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: employeeGroups } = useCollection<EmployeeGroup>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'employee_groups'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: shifts } = useCollection<Shift>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'shifts'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: stockItems } = useCollection<StockItem>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'stock_items') : null, [db, branchRootId]));
+  const { data: stockCategories } = useCollection<StockCategory>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'stock_categories') : null, [db, branchRootId]));
+  const { data: stockLedgerEntries } = useCollection<StockLedgerEntry>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'stock_ledger') : null, [db, branchRootId]));
+  const { data: stores } = useCollection<Store>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'stores') : null, [db, branchRootId])); 
+  const { data: storeItems } = useCollection<StoreItem>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'store_items') : null, [db, branchRootId]));
+  const { data: storeLedgerEntries } = useCollection<StoreLedgerEntry>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'store_ledger') : null, [db, branchRootId]));
+  const { data: fixedAssets } = useCollection<FixedAsset>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'fixed_assets') : null, [db, branchRootId]));
+  const { data: stationerySets } = useCollection<StationerySet>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'stationery_sets') : null, [db, branchRootId]));
+  const { data: purchaseOrders } = useCollection<PurchaseOrder>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'purchase_orders'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: purchasePermissions } = useCollection<PurchasePermission>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'purchase_permissions') : null, [db, branchRootId]));
+  const { data: notifications } = useCollection<Notification>(useMemoFirebase(() => (user && db && currentUserProfile) ? query(collection(db, 'users', user.uid, 'notifications'), orderBy('createdAt', 'desc')) : null, [user, db, currentUserProfile]));
+  const { data: cheques } = useCollection<Cheque>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'cheques') : null, [db, branchRootId]));
+  const { data: leaveRequests } = useCollection<LeaveRequest>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'leave_requests');
+    if (branchRootId) return query(collection(db, 'leave_requests'), where('branchId', '==', branchRootId));
+    return null;
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
+  const { data: staffProfileUpdateRequests } = useCollection<StaffProfileUpdateRequest>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'staff_profile_update_requests');
+    if (branchRootId) return query(collection(db, 'staff_profile_update_requests'), where('branchId', '==', branchRootId));
+    return null;
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
+  const { data: dispatchLetters } = useCollection<DispatchLetter>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'dispatch_letters'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: receiptLetters } = useCollection<ReceiptLetter>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'receipt_letters'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: staffDocuments } = useCollection<StaffDocument>(useMemoFirebase(() => {
+    if (!db || isProfileLoading || !currentUserProfile) return null;
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'staff_documents');
+    if (branchRootId) return query(collection(db, 'staff_documents'), where('branchId', '==', branchRootId));
+    return null;
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin, isProfileLoading, currentUserProfile]));
+  const { data: students } = useCollection<Student>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'students'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: classFees } = useCollection<ClassFee>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'class_fees'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: feeStructures } = useCollection<FeeStructure>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fee_structures'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: feeDiscounts } = useCollection<FeeDiscount>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fee_discounts'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: studentReceipts } = useCollection<StudentReceipt>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'student_receipts'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: bankStatementUploads } = useCollection<BankStatementUpload>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bankStatementUploads') : null, [db, branchRootId]));
+  const { data: bankStatementTransactions } = useCollection<BankStatementTransaction>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bankStatementTransactions') : null, [db, branchRootId]));
+  const { data: cashBookEntries } = useCollection<CashBookEntry>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'cashBookEntries') : null, [db, branchRootId]));
+  const { data: reconciliationEntries } = useCollection<ReconciliationEntry>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'reconciliationEntries') : null, [db, branchRootId]));
+  const { data: reconciliationItems } = useCollection<ReconciliationItem>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'reconciliationItems') : null, [db, branchRootId]));
+
+  const { data: biometricData } = useDoc<BiometricData>(useMemoFirebase(() => (db && branchRootId) ? doc(db, 'biometricData', branchRootId) : null, [db, branchRootId]));
+  const { data: holidays } = useDoc<HolidayData>(useMemoFirebase(() => (db && branchRootId) ? doc(db, 'holidays', branchRootId) : null, [db, branchRootId]));
+
+  const allUsers = React.useMemo(() => getSafeUsers(allUsersData), [allUsersData]);
+  const safeUsers = React.useMemo(() => allUsers.filter(u => u.uid !== '8zH7VYp5CzOTFTowKJiwcPf9f023'), [allUsers]);
+  const safeNonAdminUsers = React.useMemo(() => safeUsers.filter(u => u.role === 'branch'), [safeUsers]);
+
+  const markNotificationAsRead = React.useCallback(async (id: string) => { if (user && db) await updateDoc(doc(db, 'users', user.uid, 'notifications', id), { read: true }); }, [user, db]);
+  const deleteNotification = React.useCallback(async (id: string) => { if (user && db) await deleteDoc(doc(db, 'users', user.uid, 'notifications', id)); }, [user, db]);
+  const addSystemNotification = React.useCallback(async (t: string, m: string, ty: NotificationType, tid?: string) => { const target = tid || user?.uid; if (target && db) { const id = uuidv4(); await setDoc(doc(db, 'users', target, 'notifications', id), { id, userId: target, title: t, message: m, type: ty, createdAt: new Date().toISOString(), read: false }); } }, [user, db]);
+  const saveBiometricData = React.useCallback(async (d: BiometricRecord[]) => { if (user && db && branchRootId) await setDoc(doc(db, 'biometricData', branchRootId), { userId: user.uid, branchId: branchRootId, data: d, updatedAt: new Date().toISOString() }); }, [user, db, branchRootId]);
+  const getEntityName = React.useCallback((pid: string) => parties?.find(x => x.id === pid)?.name || allUsers.find(x => x.uid === pid)?.displayName || pid, [parties, allUsers]);
+  const getUserName = React.useCallback((uid: string) => allUsers.find(x => x.uid === uid)?.displayName || uid, [allUsers]);
+  const getGroupName = React.useCallback((gid?: string) => gid ? employeeGroups?.find(x => x.id === gid)?.name || 'Unknown' : 'N/A', [employeeGroups]);
+  const getShiftName = React.useCallback((sid?: string) => sid ? shifts?.find(x => x.id === sid)?.name || 'Unknown' : 'N/A', [shifts]);
+
+  const sanitizeUpdate = React.useCallback((obj: any): any => {
+    if (obj === null || typeof obj !== 'object') return obj;
+    return Object.keys(obj).reduce((acc: any, key) => {
+      if (obj[key] !== undefined) {
+        acc[key] = obj[key];
+      }
+      return acc;
+    }, {});
+  }, []);
+
+  const updateUserProfile = React.useCallback(async (d: any, uid?: string) => { const target = uid || user?.uid; if (target && db) await setDoc(doc(db, 'users', target), sanitizeUpdate(d), { merge: true }); }, [user, db, sanitizeUpdate]);
+  const addParty = React.useCallback(async (d: any, uid: string) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'parties', id), { ...sanitizeUpdate(d), userId: uid, branchId: branchRootId, id }); } }, [db, branchRootId, sanitizeUpdate]);
+  const updateParty = React.useCallback(async (id: string, uid: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'parties', id), sanitizeUpdate(u)); }, [db, branchRootId, sanitizeUpdate]);
+  const deleteParty = React.useCallback(async (id: string, uid: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'parties', id)); }, [db, branchRootId]);
+  const updateEmployee = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'employees', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
+  const deleteEmployee = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'employees', id)); }, [db]);
+  const addEmployeeIncrement = React.useCallback(async (eid: string, i: Omit<Increment, 'id'>) => {
+    if (db && employees) {
+      const emp = employees.find(x => x.id === eid);
+      if (!emp) return;
+      const id = uuidv4();
+      const processedBenefits = (i.extraBenefits || []).map(b => ({
+        ...b,
+        id: b.id || uuidv4()
+      }));
+      const benefitsTotal = processedBenefits.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+      const newInc: Increment = {
+        ...sanitizeUpdate(i),
+        id,
+        extraBenefits: processedBenefits,
+        extraBenefitsTotal: benefitsTotal,
+        newGrossAmount: Number(i.newAmount || 0) + benefitsTotal,
+      };
+      const upInc = [...(emp.increments || []), newInc];
+      const updatePayload: any = {
+        increments: upInc,
+        amount: i.newAmount
+      };
+      if (i.payScaleName) updatePayload.payScaleName = i.payScaleName;
+      if (i.grade) updatePayload.grade = i.grade;
+      if (i.designation) updatePayload.designation = i.designation;
+      if (processedBenefits.length > 0) updatePayload.extraBenefits = processedBenefits;
+      await updateDoc(doc(db, 'employees', eid), updatePayload);
+    }
+  }, [db, employees, sanitizeUpdate]);
+
+  const updateEmployeeIncrement = React.useCallback(async (eid: string, incrementId: string, updates: Partial<Increment>) => {
+    if (db && employees) {
+      const emp = employees.find(x => x.id === eid);
+      if (!emp || !emp.increments) return;
+      const existingIndex = emp.increments.findIndex(inc => inc.id === incrementId);
+      if (existingIndex === -1) return;
+
+      const processedBenefits = updates.extraBenefits ? updates.extraBenefits.map(b => ({
+        ...b,
+        id: b.id || uuidv4()
+      })) : emp.increments[existingIndex].extraBenefits || [];
+
+      const benefitsTotal = processedBenefits.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+      const newAmount = updates.newAmount !== undefined ? updates.newAmount : emp.increments[existingIndex].newAmount;
+
+      const updatedInc: Increment = {
+        ...emp.increments[existingIndex],
+        ...sanitizeUpdate(updates),
+        extraBenefits: processedBenefits,
+        extraBenefitsTotal: benefitsTotal,
+        newGrossAmount: Number(newAmount || 0) + benefitsTotal
+      };
+
+      const upInc = [...emp.increments];
+      upInc[existingIndex] = updatedInc;
+
+      const sorted = [...upInc].sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
+      const latestInc = sorted[0];
+
+      const updatePayload: any = { increments: upInc };
+      if (latestInc && latestInc.id === incrementId) {
+        updatePayload.amount = updatedInc.newAmount;
+        if (updatedInc.payScaleName) updatePayload.payScaleName = updatedInc.payScaleName;
+        if (updatedInc.grade) updatePayload.grade = updatedInc.grade;
+        if (updatedInc.designation) updatePayload.designation = updatedInc.designation;
+        if (processedBenefits.length > 0) updatePayload.extraBenefits = processedBenefits;
+      }
+
+      await updateDoc(doc(db, 'employees', eid), updatePayload);
+    }
+  }, [db, employees, sanitizeUpdate]);
+
+  const deleteEmployeeIncrement = React.useCallback(async (eid: string, incrementId: string) => {
+    if (db && employees) {
+      const emp = employees.find(x => x.id === eid);
+      if (!emp || !emp.increments) return;
+      const upInc = emp.increments.filter(inc => inc.id !== incrementId);
+
+      let targetAmount = emp.amount;
+      let targetPayScale = emp.payScaleName;
+      let targetGrade = emp.grade;
+      let targetBenefits = emp.extraBenefits;
+
+      if (upInc.length > 0) {
+        const sorted = [...upInc].sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
+        const latest = sorted[0];
+        targetAmount = latest.newAmount;
+        targetPayScale = latest.payScaleName || emp.payScaleName;
+        targetGrade = latest.grade || emp.grade;
+        targetBenefits = latest.extraBenefits;
+      } else {
+        const deleted = emp.increments.find(inc => inc.id === incrementId);
+        if (deleted && deleted.previousAmount !== undefined) {
+          targetAmount = deleted.previousAmount;
+          targetPayScale = deleted.previousPayScaleName || emp.payScaleName;
+          targetGrade = deleted.previousGrade || emp.grade;
+        }
+      }
+
+      const updatePayload: any = {
+        increments: upInc,
+        amount: targetAmount,
+      };
+      if (targetPayScale !== undefined) updatePayload.payScaleName = targetPayScale;
+      if (targetGrade !== undefined) updatePayload.grade = targetGrade;
+      if (targetBenefits !== undefined) updatePayload.extraBenefits = targetBenefits;
+
+      await updateDoc(doc(db, 'employees', eid), updatePayload);
+    }
+  }, [db, employees]);
+
+  const approveEmployeeIncrement = React.useCallback(async (eid: string, incrementId: string, approverName?: string) => {
+    if (db && employees) {
+      const emp = employees.find(x => x.id === eid);
+      if (!emp || !emp.increments) return;
+      const upInc = emp.increments.map(inc => {
+        if (inc.id === incrementId) {
+          return {
+            ...inc,
+            status: 'Approved' as const,
+            isApproved: true,
+            approvedBy: user?.uid,
+            approvedByName: approverName || currentUserProfile?.displayName || user?.email || 'Authorized Administrator',
+            approvedAt: new Date().toISOString(),
+          };
+        }
+        return inc;
+      });
+      await updateDoc(doc(db, 'employees', eid), { increments: upInc });
+    }
+  }, [db, employees, user, currentUserProfile]);
+
+  const addAdvance = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'advances', id), { ...d, id, branchId: branchRootId, adjustedAmount: 0, status: 'Draft' }); } }, [user, db, branchRootId]);
+  const deleteAdvance = React.useCallback(async (id: string, userId: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'advances', id)); }, [db, branchRootId]);
+  const updateAdvance = React.useCallback(async (id: string, uid: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'advances', id), u); }, [db, branchRootId]);
+  
+  const addManualCredit = React.useCallback(async (cr: any[]) => { if (!user || !db || !branchRootId) return; const batch = writeBatch(db); for (const it of cr) { const id = uuidv4(); const h = parties?.find(p => p.id === it.budgetHeadId); const dt = new Date(it.date); const isF = dt >= FISCAL_2026_START; batch.set(doc(db, 'users', branchRootId, 'advances', id), { id, requestId: `manual_${Date.now()}`, partyId: user.uid, date: dt.toISOString(), budget: h?.name || it.description || 'Manual Credit', description: it.description || 'Opening Balance / Credit', budgetHeadId: it.budgetHeadId, amount: it.amount, approvedAmount: it.amount, adjustedAmount: 0, status: 'Approved', userId: user.uid, branchId: branchRootId, bankAccountId: it.bankAccountId, type: 'manual_credit' }); if (h && isF) batch.update(doc(db, 'users', branchRootId, 'parties', h.id), { preapprovedAmount: (h.preapprovedAmount || 0) + it.amount }); } await batch.commit(); }, [user, db, branchRootId, parties, FISCAL_2026_START]);
+  const addOpeningBalanceCredit = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'advances', id), { id, requestId: `open_${Date.now()}`, partyId: user.uid, date: new Date(d.date).toISOString(), budget: 'Opening Balance', description: 'Bank Opening Balance', amount: d.amount, approvedAmount: d.amount, adjustedAmount: 0, status: 'Approved', userId: user.uid, branchId: branchRootId, bankAccountId: d.bankAccountId, type: 'manual_credit' }); } }, [user, db, branchRootId]);
+  const deleteManualCredit = React.useCallback(async (id: string) => { if (!user || !db || !branchRootId) return; const adv = advances?.find(a => a.id === id); if (!adv) return; await runTransaction(db, async (t) => { const ref = doc(db, 'users', branchRootId, 'advances', id); if (adv.budgetHeadId) { const hRef = doc(db, 'users', branchRootId, 'parties', adv.budgetHeadId); const hDoc = await t.get(hRef); if (hDoc.exists()) t.update(hRef, { preapprovedAmount: Math.max(0, (hDoc.data().preapprovedAmount || 0) - adv.amount) }); } t.delete(ref); }); }, [user, db, branchRootId, advances]);
+  const clearAllManualCredits = React.useCallback(async () => { if (!db || !branchRootId || !advances) return; const batch = writeBatch(db); advances.filter(a => a.type === 'manual_credit').forEach(a => batch.delete(doc(db, 'users', branchRootId, 'advances', a.id))); await batch.commit(); }, [db, branchRootId, advances]);
+  const submitDraftsToSummary = React.useCallback(async (dr: Advance[]) => { if (!db || !branchRootId) return; const batch = writeBatch(db); dr.forEach(d => { if (d.status === 'Draft') batch.update(doc(db, 'users', branchRootId, 'advances', d.id), { status: 'IN_SUMMARY' }); }); await batch.commit(); const aid = '8zH7VYp5CzOTFTowKJiwcPf9f023'; const id = uuidv4(); await setDoc(doc(db, 'users', aid, 'notifications', id), { id, userId: aid, title: "Summary Audit Ready", message: `Branch ${currentUserProfile?.displayName} has submitted ${dr.length} requisitions for audit.`, type: 'warning', createdAt: new Date().toISOString(), read: false }); }, [db, branchRootId, currentUserProfile]);
+
+  const addExpense = React.useCallback(async (ed: any, p: Party | null) => { if (!user || !db || !branchRootId) return; await runTransaction(db, async (t) => { const eid = uuidv4(); const eRef = doc(db, 'users', branchRootId, 'expenses', eid); const isF = new Date(ed.date) >= FISCAL_2026_START; let bIds: string[] = []; if (ed.billIds) { for (const b of ed.billIds) { const bid = uuidv4(); t.set(doc(db, 'users', branchRootId, 'bills', bid), { id: bid, expenseId: eid, userId: user.uid, branchId: branchRootId, url: b.dataUrl, fileType: b.fileType, uploadDate: new Date().toISOString(), uploadedBy: user.uid, status: b.status || 'Pending' }); bIds.push(bid); } } if (p && isF) t.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: (p.utilizedAmount || 0) + ed.amount }); t.set(eRef, { ...ed, id: eid, userId: user.uid, branchId: branchRootId, billIds: bIds, adjustments: [], status: 'Approved', createdBy: user.uid }); }); }, [user, db, branchRootId, FISCAL_2026_START]);
+  const updateExpense = React.useCallback(async (id: string, uid: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'expenses', id), u); }, [db, branchRootId]);
+  const updateExpenseStatus = React.useCallback(async (id: string, uid: string, s: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'expenses', id), { status: s }); }, [db, branchRootId]);
+  const deleteExpense = React.useCallback(async (id: string, uid: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'expenses', id)); }, [db, branchRootId]);
+  const clearAllUtilizedAmounts = React.useCallback(async () => { if (db && branchRootId && parties) { const batch = writeBatch(db); parties.forEach(p => batch.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: 0 })); await batch.commit(); } }, [db, branchRootId, parties]);
+
+  const addBankDetail = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'bank_details', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
+  const updateBankDetail = React.useCallback(async (id: string, d: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'bank_details', id), d); }, [db, branchRootId]);
+  const deleteBankDetail = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'bank_details', id)); }, [db, branchRootId]);
+
+  const addEmployeesBatch = React.useCallback(async (es: any[]) => { if (db && branchRootId) { const batch = writeBatch(db); es.forEach(e => { const id = uuidv4(); batch.set(doc(db, 'employees', id), { ...sanitizeUpdate(e), id, branchId: branchRootId }); }); await batch.commit(); } }, [db, branchRootId, sanitizeUpdate]);
+  const lockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: true })); await batch.commit(); } }, [db, employees]);
+  const unlockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: false })); await batch.commit(); } }, [db, employees]);
+  const deleteSalary = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salaries', id)); }, [db]);
+  const updateSalaryStatus = React.useCallback(async (id: string, s: any, u?: any) => { if (db) await updateDoc(doc(db, 'salaries', id), { ...u, status: s }); }, [db]);
+  const lockSalary = React.useCallback(async (id: string) => { if (db) await updateDoc(doc(db, 'salaries', id), { isLocked: true }); }, [db]);
+  const approveAllSalaries = React.useCallback(async () => { if (db && salaries) { const batch = writeBatch(db); salaries.filter(s => s.status === 'submitted').forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'approved' })); await batch.commit(); } }, [db, salaries]);
+  const submitAllDraftsForApproval = React.useCallback(async () => { if (db && salaries && user) { const batch = writeBatch(db); salaries.filter(s => s.status === 'draft' && s.createdBy === user.uid).forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'submitted' })); await batch.commit(); } }, [db, salaries, user]);
+  const deleteAllApprovedSalariesForAllUsers = React.useCallback(async () => { if (db && salaries) { const batch = writeBatch(db); salaries.filter(s => s.status === 'approved' && !s.isLocked).forEach(s => batch.delete(doc(db, 'salaries', s.id))); await batch.commit(); } }, [db, salaries]);
+  const updateAllDraftsToReview = React.useCallback(async () => { if (db && salaries && user) { const batch = writeBatch(db); salaries.filter(s => (s.status === 'draft' || s.status === 'review') && s.createdBy === user.uid).forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'submitted' })); await batch.commit(); } }, [db, salaries, user]);
+  const deleteAllDraftSalaries = React.useCallback(async (uid: string) => { if (db && salaries) { const batch = writeBatch(db); salaries.filter(s => s.status === 'draft' && s.createdBy === uid).forEach(s => batch.delete(doc(db, 'salaries', s.id))); await batch.commit(); } }, [db, salaries]);
+
+  const saveBiometricAttendance = React.useCallback(async (eid: string, m: number, y: number, cl: number, ml: number, lwp: number, b: number) => { if (!user || !db || !branchRootId) return; const sid = salaries?.find(s => s.employeeId === eid && s.month === m && s.year === y)?.id; const data: any = { cl, ml, lwp, breakDays: b, status: 'draft', month: m, year: y, employeeId: eid, totalDays: new Date(y, m, 0).getDate(), createdBy: user.uid, branchId: branchRootId }; if (sid) await updateDoc(doc(db, 'salaries', sid), data); else { const id = uuidv4(); await setDoc(doc(db, 'salaries', id), { ...data, id }); } }, [user, db, branchRootId, salaries]);
+  const clearBiometricData = React.useCallback(async () => { if (db && branchRootId) await deleteDoc(doc(db, 'biometricData', branchRootId)); }, [db, branchRootId]);
+  const updateHolidays = React.useCallback(async (arg: string[] | { holidays: string[]; holidayItems?: HolidayItem[] }) => {
+    if (!db || !branchRootId) return;
+    let holidaysList: string[] = [];
+    let itemsList: HolidayItem[] = [];
+    if (Array.isArray(arg)) {
+      holidaysList = arg;
+      const existingItems = holidays?.holidayItems || [];
+      itemsList = existingItems.filter(item => holidaysList.includes(item.date));
+      holidaysList.forEach(date => {
+        if (!itemsList.some(item => item.date === date)) {
+          itemsList.push({
+            id: `hol-${date}`,
+            date,
+            name: 'Institutional Holiday',
+            category: 'institutional',
+          });
+        }
+      });
+    } else {
+      holidaysList = arg.holidays;
+      itemsList = arg.holidayItems || [];
+    }
+    await setDoc(doc(db, 'holidays', branchRootId), {
+      holidays: holidaysList,
+      holidayItems: itemsList,
+      branchId: branchRootId,
+      userId: user?.uid
+    });
+  }, [db, branchRootId, user, holidays]);
+
+  const addSalaryStructure = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'salary_structures', id), { ...d, id, branchId: branchRootId, userId: user.uid }); } }, [user, db, branchRootId]);
+  const updateSalaryStructure = React.useCallback(async (id: string, d: any) => { if (db) await updateDoc(doc(db, 'salary_structures', id), d); }, [db]);
+  const deleteSalaryStructure = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salary_structures', id)); }, [db]);
+  const lockAllSalaryStructures = React.useCallback(async () => { if (db && salaryStructures) { const batch = writeBatch(db); salaryStructures.forEach(s => batch.update(doc(db, 'salary_structures', s.id), { isLocked: true })); await batch.commit(); } }, [db, salaryStructures]);
+  const unlockAllSalaryStructures = React.useCallback(async () => { if (db && salaryStructures) { const batch = writeBatch(db); salaryStructures.forEach(s => batch.update(doc(db, 'salary_structures', s.id), { isLocked: false })); await batch.commit(); } }, [db, salaryStructures]);
+  const applyStructureToEmployees = React.useCallback(async (sid: string | null, eids: string[]) => { if (db) { const batch = writeBatch(db); eids.forEach(id => batch.update(doc(db, 'employees', id), { salaryStructureId: sid })); await batch.commit(); } }, [db]);
+
+  const addEmployeeGroup = React.useCallback(async (n: string, sr?: number, cs?: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'employee_groups', id), { id, name: n, srNo: sr, calculationSource: cs, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
+  const updateEmployeeGroup = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'employee_groups', id), u); }, [db]);
+  const deleteEmployeeGroup = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'employee_groups', id)); }, [db]);
+  const lockAllEmployeeGroups = React.useCallback(async () => { if (db && employeeGroups) { const batch = writeBatch(db); employeeGroups.forEach(g => batch.update(doc(db, 'employee_groups', g.id), { isLocked: true })); await batch.commit(); } }, [db, employeeGroups]);
+  const unlockAllEmployeeGroups = React.useCallback(async () => { if (db && employeeGroups) { const batch = writeBatch(db); employeeGroups.forEach(g => batch.update(doc(db, 'employee_groups', g.id), { isLocked: false })); await batch.commit(); } }, [db, employeeGroups]);
+  const applyGroupToEmployees = React.useCallback(async (gid: string | null, eids: string[]) => {
+    if (db) {
+      const batch = writeBatch(db);
+      const groupToApply = gid ? employeeGroups?.find(g => g.id === gid) : null;
+      eids.forEach(id => {
+        const emp = employees?.find(e => e.id === id);
+        if (emp && !emp.isLocked) {
+          const updates: any = { groupId: gid };
+          if (groupToApply?.calculationSource) {
+            updates.calculationSource = groupToApply.calculationSource;
+          }
+          batch.update(doc(db, 'employees', id), updates);
+        }
+      });
+      await batch.commit();
+    }
+  }, [db, employees, employeeGroups]);
+
+  const addShift = React.useCallback(async (n: string, t: string) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'shifts', id), { id, name: n, timing: t, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
+  const updateShift = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'shifts', id), u); }, [db]);
+  const deleteShift = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'shifts', id)); }, [db]);
+  const lockAllShifts = React.useCallback(async () => { if (db && shifts) { const batch = writeBatch(db); shifts.forEach(s => batch.update(doc(db, 'shifts', s.id), { isLocked: true })); await batch.commit(); } }, [db, shifts]);
+  const unlockAllShifts = React.useCallback(async () => { if (db && shifts) { const batch = writeBatch(db); shifts.forEach(s => batch.update(doc(db, 'shifts', s.id), { isLocked: false })); await batch.commit(); } }, [db, shifts]);
+  const applyShiftToEmployees = React.useCallback(async (sid: string | null, eids: string[]) => { if (db) { const batch = writeBatch(db); eids.forEach(id => batch.update(doc(db, 'employees', id), { shiftId: sid })); await batch.commit(); } }, [db]);
+
+  const addTeamMember = React.useCallback(async (d: any) => { if (user && db && branchRootId) await setDoc(doc(db, 'users', branchRootId, 'team_members', d.id), { ...d, createdBy: user.uid, branchId: branchRootId }); }, [user, db, branchRootId]);
+  const updateTeamMember = React.useCallback(async (id: string, u: any) => { if (user && db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'team_members', id), sanitizeUpdate(u)); }, [user, db, branchRootId, sanitizeUpdate]);
+  const deleteTeamMember = React.useCallback(async (id: string, email?: string) => {
+    if (db) {
+      const targetUser = allUsers?.find(u => u.uid === id) || teamMembers?.find(tm => tm.id === id);
+      const targetEmail = email || targetUser?.email;
+
+      try {
+        await deleteDoc(doc(db, 'users', id));
+      } catch (err) {
+        console.warn('[deleteUser root doc notice]:', err);
+      }
+      if (branchRootId) {
+        try {
+          await deleteDoc(doc(db, 'users', branchRootId, 'team_members', id));
+        } catch (_) {}
+      }
+      if (user && user.uid !== branchRootId) {
+        try {
+          await deleteDoc(doc(db, 'users', user.uid, 'team_members', id));
+        } catch (_) {}
+      }
+
+      // Automatically delete user from Firebase Auth backend as well (by UID and Email)
+      try {
+        await fetch('/api/auth/delete-user', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ userId: id, email: targetEmail }),
+        });
+      } catch (authErr) {
+        console.warn('[deleteUser Auth Backend notice]:', authErr);
+      }
+    }
+  }, [user, db, branchRootId, allUsers, teamMembers]);
+
+  const cleanupOrphanedAuthUsers = React.useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/delete-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'cleanup_orphans' }),
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        return await res.json();
+      }
+      const text = await res.text();
+      return { success: false, error: text.slice(0, 100) || 'Non-JSON server response' };
+    } catch (err: any) {
+      return { success: false, error: err?.message || 'Failed to connect to auth cleanup backend' };
+    }
+  }, []);
+
+  const bulkUpdate2FA = React.useCallback(async (enabled: boolean) => {
+    if (!db) return { success: false, count: 0, error: 'Database not initialized' };
+    try {
+      const usersSnap = await getDocs(collection(db, 'users'));
+      const batchList: Promise<any>[] = [];
+      let currentBatch = writeBatch(db);
+      let opCount = 0;
+      let totalUpdated = 0;
+
+      usersSnap.forEach((userDoc) => {
+        currentBatch.set(
+          userDoc.ref,
+          {
+            twoFactorEnabled: enabled,
+            twoFactorMethod: enabled ? 'gmail_otp' : null,
+            twoFactorUpdatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+        opCount++;
+        totalUpdated++;
+
+        if (opCount === 450) {
+          batchList.push(currentBatch.commit());
+          currentBatch = writeBatch(db);
+          opCount = 0;
+        }
+      });
+
+      if (opCount > 0) {
+        batchList.push(currentBatch.commit());
+      }
+
+      await Promise.all(batchList);
+
+      return { success: true, count: totalUpdated };
+    } catch (err: any) {
+      console.error('[Bulk 2FA Error]:', err);
+      return { success: false, count: 0, error: err?.message || 'Failed to bulk update 2FA' };
+    }
+  }, [db]);
+
+  const addRole = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'roles', id), { ...d, id, userId: user.uid, branchId: branchRootId, permissions: [] }); } }, [user, db, branchRootId]);
+  const updateRole = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'roles', id), u); }, [db]);
+  const deleteRole = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'roles', id)); }, [db]);
+  const seedDefaultRoles = React.useCallback(async () => { if (!user || !db || !branchRootId) return; const batch = writeBatch(db); const defs = [{ name: 'Principal', description: 'Institutional Head' }, { name: 'P.R.T.', description: 'Primary Religious Teacher' }, { name: 'K.G.T.', description: 'Kindergarten Teacher' }, { name: 'General Teacher', description: 'Academic Staff' }, { name: 'Nanny', description: 'Caregiving Staff' }, { name: 'Sweeper', description: 'Maintenance Staff' }, { name: 'Driver', description: 'Logistics Staff' }, { name: 'Music Teacher', description: 'Arts Staff' }]; defs.forEach(r => { const id = uuidv4(); batch.set(doc(db, 'roles', id), { id, name: r.name, description: r.description, userId: user.uid, branchId: branchRootId, permissions: [] }); }); await batch.commit(); }, [user, db, branchRootId]);
+
+  const addContractType = React.useCallback(async (name: string, description?: string) => {
+    if (user && db && branchRootId) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'contract_types', id), {
+        id,
+        name: name.trim(),
+        description: description?.trim() || '',
+        userId: user.uid,
+        branchId: branchRootId,
+      });
+    }
+  }, [user, db, branchRootId]);
+
+  const deleteContractType = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'contract_types', id));
+  }, [db]);
+
+  const addStockCategory = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'stock_categories', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
+  const updateStockCategory = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'stock_categories', id), u); }, [db, branchRootId]);
+  const deleteStockCategory = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'stock_categories', id)); }, [db, branchRootId]);
+  const addStockItem = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'stock_items', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
+  const updateStockItem = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'stock_items', id), u); }, [db, branchRootId]);
+  const deleteStockItem = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'stock_items', id)); }, [db, branchRootId]);
+  const addStockLedgerEntry = React.useCallback(async (item: any, ty: any, q: number, rem: string, ps?: any) => { if (!user || !db || !branchRootId) return; const id = uuidv4(); const bal = ty === 'in' ? item.quantity + q : item.quantity - q; const batch = writeBatch(db); const col = 'storeId' in item ? 'store_ledger' : 'stock_ledger'; const itemCol = 'storeId' in item ? 'store_items' : 'stock_items'; batch.set(doc(db, 'users', branchRootId, col, id), { id, srNo: 1, itemId: item.id, date: new Date().toISOString(), type: ty, quantity: q, balance: bal, remarks: rem, userId: user.uid, branchId: branchRootId, proofs: ps || [] }); batch.update(doc(db, 'users', branchRootId, itemCol, item.id), { quantity: bal }); await batch.commit(); }, [user, db, branchRootId]);
+
+  const addStore = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'stores', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
+  const updateStore = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'stores', id), u); }, [db, branchRootId]);
+  const deleteStore = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'stores', id)); }, [db, branchRootId]);
+  const addStoreItem = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'store_items', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
+  const updateStoreItem = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'store_items', id), u); }, [db, branchRootId]);
+  const deleteStoreItem = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'store_items', id)); }, [db, branchRootId]);
+  const addStoreLedgerEntry = React.useCallback(async (item: any, ty: any, q: number, rem: string, ps?: any) => { if (!user || !db || !branchRootId) return; const id = uuidv4(); const bal = ty === 'in' ? item.quantity + q : item.quantity - q; const batch = writeBatch(db); batch.set(doc(db, 'users', branchRootId, 'store_ledger', id), { id, srNo: 1, itemId: item.id, date: new Date().toISOString(), type: ty, quantity: q, balance: bal, remarks: rem, userId: user.uid, branchId: branchRootId, proofs: ps || [] }); batch.update(doc(db, 'users', branchRootId, 'store_items', item.id), { quantity: bal }); await batch.commit(); }, [user, db, branchRootId]);
+
+  const addStationerySet = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'stationery_sets', id), { ...d, id, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
+  const deleteStationerySet = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'stationery_sets', id)); }, [db, branchRootId]);
+
+  const addPurchaseOrder = React.useCallback(async (po: any, s: any, bid?: string) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'purchase_orders', id), { ...po, id, status: s, budgetHeadId: bid, branchId: branchRootId, createdBy: user.uid, createdAt: new Date().toISOString() }); } }, [user, db, branchRootId]);
+  const updatePurchaseOrder = React.useCallback(async (id: string, bid: string, u: any) => { if (db) await updateDoc(doc(db, 'purchase_orders', id), u); }, [db]);
+  const deletePurchaseOrder = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'purchase_orders', id)); }, [db]);
+
+  const addPurchasePermission = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'purchase_permissions', id), { ...d, id, userId: user.uid, branchId: branchRootId, utilizedAmount: 0, status: 'Approved' }); } }, [user, db, branchRootId]);
+  const updatePurchasePermission = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'purchase_permissions', id), u); }, [db, branchRootId]);
+  const deletePurchasePermission = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'purchase_permissions', id)); }, [db, branchRootId]);
+
+  const addBankStatementUpload = React.useCallback(async (d: any, txs: any[]) => { if (!user || !db || !branchRootId) return; const id = uuidv4(); const batch = writeBatch(db); batch.set(doc(db, 'users', branchRootId, 'bankStatementUploads', id), { ...d, id, uploadedByUserId: user.uid, branchId: branchRootId }); txs.forEach(t => { const tid = uuidv4(); batch.set(doc(db, 'users', branchRootId, 'bankStatementTransactions', tid), { ...t, id: tid, bankStatementUploadId: id, statementUploaderId: user.uid, branchId: branchRootId }); }); await batch.commit(); }, [user, db, branchRootId]);
+  const deleteBankStatementTransaction = React.useCallback(async (id: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'bankStatementTransactions', id)); }, [db, branchRootId]);
+  const updateBankStatementTransaction = React.useCallback(async (id: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'bankStatementTransactions', id), u); }, [db, branchRootId]);
+
+  const addCashBookEntry = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'cashBookEntries', id), { ...d, id, createdByUserId: user.uid, branchId: branchRootId, createdAt: new Date().toISOString(), isMatched: false }); } }, [user, db, branchRootId]);
+  const deleteCashBookEntry = React.useCallback(async (id: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'cashBookEntries', id)); }, [db, branchRootId]);
+  const updateCashBookEntry = React.useCallback(async (id: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'cashBookEntries', id), u); }, [db, branchRootId]);
+
+  const addReconciliationEntry = React.useCallback(async (d: any, its: any[]) => { if (user && db && branchRootId) { const id = uuidv4(); const batch = writeBatch(db); batch.set(doc(db, 'users', branchRootId, 'reconciliationEntries', id), { ...d, id, reconciledByUserId: user.uid, branchId: branchRootId }); its.forEach(it => { const iid = uuidv4(); batch.set(doc(db, 'users', branchRootId, 'reconciliationItems', iid), { ...it, id: iid, reconciliationEntryId: id, reconciliationCreatorId: user.uid, branchId: branchRootId }); }); await batch.commit(); } }, [user, db, branchRootId]);
+
+  const addCheque = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'cheques', id), { ...d, id, userId: user.uid, branchId: branchRootId, createdAt: new Date().toISOString() }); } }, [user, db, branchRootId]);
+  const updateCheque = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'cheques', id), u); }, [db, branchRootId]);
+  const deleteCheque = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'cheques', id)); }, [db, branchRootId]);
+
+  const addLeaveRequest = React.useCallback(async (d: any) => {
+    if (!user || !db || !branchRootId) return;
+    const id = uuidv4();
+    await setDoc(doc(db, 'leave_requests', id), sanitizeUpdate({
+      status: 'Pending',
+      stage: 'HR_Review',
+      ...d,
+      id,
+      branchId: branchRootId,
+      requestedBy: user.uid,
+      createdAt: new Date().toISOString()
+    }));
+    return id;
+  }, [user, db, branchRootId, sanitizeUpdate]);
+  const updateLeaveRequest = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'leave_requests', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
+  const deleteLeaveRequest = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'leave_requests', id)); }, [db]);
+  const verifyLeaveRequestByHR = React.useCallback(async (id: string, hrRemarks: string, hrName: string) => {
+    if (!db) return;
+    await updateDoc(doc(db, 'leave_requests', id), sanitizeUpdate({
+      status: 'HR_Verified',
+      stage: 'Admin_Review',
+      hrVerifiedBy: hrName,
+      hrVerifiedAt: new Date().toISOString(),
+      hrRemarks: hrRemarks || undefined,
+    }));
+  }, [db, sanitizeUpdate]);
+  const approveLeaveRequestFinal = React.useCallback(async (id: string, adminRemarks: string, adminName: string) => {
+    if (!db) return;
+    await updateDoc(doc(db, 'leave_requests', id), sanitizeUpdate({
+      status: 'Approved',
+      stage: 'Approved',
+      finalApprovedBy: adminName,
+      finalApprovedAt: new Date().toISOString(),
+      approvedBy: adminName,
+      approvedAt: new Date().toISOString(),
+      remarks: adminRemarks || undefined,
+    }));
+  }, [db, sanitizeUpdate]);
+  const rejectLeaveRequest = React.useCallback(async (id: string, rejectionReason: string, rejectedBy: string) => {
+    if (!db) return;
+    await updateDoc(doc(db, 'leave_requests', id), sanitizeUpdate({
+      status: 'Rejected',
+      stage: 'Rejected',
+      rejectionReason,
+      rejectedBy,
+      rejectedAt: new Date().toISOString(),
+    }));
+  }, [db, sanitizeUpdate]);
+
+  const addStaffProfileUpdateRequest = React.useCallback(async (d: Omit<StaffProfileUpdateRequest, 'id' | 'branchId' | 'requestedBy' | 'createdAt' | 'status' | 'stage'>) => {
+    if (!user || !db || !branchRootId) return;
+    const id = uuidv4();
+    const newReq: StaffProfileUpdateRequest = {
+      ...d,
+      id,
+      branchId: branchRootId,
+      requestedBy: user.uid,
+      requesterEmail: user.email || d.requesterEmail,
+      status: 'Pending',
+      stage: 'HR_Review',
+      createdAt: new Date().toISOString(),
+    };
+    await setDoc(doc(db, 'staff_profile_update_requests', id), sanitizeUpdate(newReq));
+    return id;
+  }, [user, db, branchRootId, sanitizeUpdate]);
+  const updateStaffProfileUpdateRequest = React.useCallback(async (id: string, updates: Partial<StaffProfileUpdateRequest>) => {
+    if (db) await updateDoc(doc(db, 'staff_profile_update_requests', id), sanitizeUpdate(updates));
+  }, [db, sanitizeUpdate]);
+  const verifyStaffProfileUpdateRequestByHR = React.useCallback(async (id: string, hrRemarks: string, hrName: string) => {
+    if (!db) return;
+    await updateDoc(doc(db, 'staff_profile_update_requests', id), sanitizeUpdate({
+      status: 'HR_Verified',
+      stage: 'Admin_Review',
+      hrVerifiedBy: hrName,
+      hrVerifiedAt: new Date().toISOString(),
+      hrRemarks: hrRemarks || undefined,
+    }));
+  }, [db, sanitizeUpdate]);
+  const approveStaffProfileUpdateRequestFinal = React.useCallback(async (id: string, adminRemarks: string, adminName: string) => {
+    if (!db) return;
+    const reqRef = doc(db, 'staff_profile_update_requests', id);
+    const reqDoc = await getDoc(reqRef);
+    if (!reqDoc.exists()) return;
+    const reqData = reqDoc.data() as StaffProfileUpdateRequest;
+
+    await updateDoc(reqRef, sanitizeUpdate({
+      status: 'Approved',
+      stage: 'Approved',
+      approvedBy: adminName,
+      approvedAt: new Date().toISOString(),
+      adminRemarks: adminRemarks || undefined,
+    }));
+
+    if (reqData.employeeId && reqData.proposedChanges) {
+      await updateDoc(doc(db, 'employees', reqData.employeeId), sanitizeUpdate(reqData.proposedChanges));
+    }
+  }, [db, sanitizeUpdate]);
+  const rejectStaffProfileUpdateRequest = React.useCallback(async (id: string, rejectionReason: string, rejectedBy: string) => {
+    if (!db) return;
+    await updateDoc(doc(db, 'staff_profile_update_requests', id), sanitizeUpdate({
+      status: 'Rejected',
+      stage: 'Rejected',
+      rejectionReason,
+      rejectedBy,
+      rejectedAt: new Date().toISOString(),
+    }));
+  }, [db, sanitizeUpdate]);
+  const deleteStaffProfileUpdateRequest = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'staff_profile_update_requests', id));
+  }, [db]);
+
+  const addStudentsBatch = React.useCallback(async (ss: any[]) => { if (db && branchRootId) { const batch = writeBatch(db); ss.forEach(x => { const id = uuidv4(); batch.set(doc(db, 'students', id), { ...x, id, branchId: branchRootId }); }); await batch.commit(); } }, [db, branchRootId]);
+  const addStudent = React.useCallback(async (s: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'students', id), { ...s, id, branchId: branchRootId }); } }, [db, branchRootId]);
+  const updateStudent = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'students', id), u); }, [db]);
+  
+  const addFeeStructure = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_structures', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);
+  const addFeeDiscount = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_discounts', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);
+  const updateFeeDiscount = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'fee_discounts', id), u); }, [db]);
+  const deleteFeeDiscount = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'fee_discounts', id)); }, [db]);
+
+  const addStudentReceipt = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'student_receipts', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);
+  const updateStudentReceipt = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'student_receipts', id), u); }, [db]);
+  const deleteStudentReceipt = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'student_receipts', id)); }, [db]);
+
+  const addClassFee = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'class_fees', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);
+  
+  const addDispatchLetter = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'dispatch_letters', id), { ...d, id, branchId: branchRootId, createdBy: user.uid }); } }, [user, db, branchRootId]);
+  const deleteDispatchLetter = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'dispatch_letters', id)); }, [db]);
+  const addReceiptLetter = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'receipt_letters', id), { ...d, id, branchId: branchRootId, uploadedBy: user.uid }); } }, [user, db, branchRootId]);
+  const deleteReceiptLetter = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'receipt_letters', id)); }, [db]);
+
+  const addStaffDocument = React.useCallback(async (d: Omit<StaffDocument, 'id' | 'branchId' | 'status' | 'uploadedBy' | 'uploadedByName' | 'uploadedAt'>) => {
+    if (!user || !db || !branchRootId) return;
+    const id = uuidv4();
+    const uploaderName = currentUserProfile?.displayName || user.displayName || user.email || 'Staff Member';
+    const newDoc: StaffDocument = {
+      ...d,
+      id,
+      branchId: branchRootId,
+      uploadedBy: user.uid,
+      uploadedByName: uploaderName,
+      uploadedAt: new Date().toISOString(),
+      status: 'Pending',
+    };
+    await setDoc(doc(db, 'staff_documents', id), newDoc);
+  }, [user, db, branchRootId, currentUserProfile]);
+
+  const updateStaffDocument = React.useCallback(async (id: string, updates: Partial<StaffDocument>) => {
+    if (db) await updateDoc(doc(db, 'staff_documents', id), updates);
+  }, [db]);
+
+  const verifyStaffDocument = React.useCallback(async (id: string, status: 'Verified' | 'Rejected', remarks?: string) => {
+    if (!user || !db) return;
+    const verifierName = currentUserProfile?.displayName || user.displayName || user.email || 'Admin Verifier';
+    const updates: Partial<StaffDocument> = {
+      status,
+      verifiedBy: user.uid,
+      verifiedByName: verifierName,
+      verifiedAt: new Date().toISOString(),
+      verificationRemarks: status === 'Verified' ? (remarks || 'Approved and verified') : undefined,
+      rejectionReason: status === 'Rejected' ? (remarks || 'Document rejected') : undefined,
+    };
+    await updateDoc(doc(db, 'staff_documents', id), updates);
+  }, [user, db, currentUserProfile]);
+
+  const deleteStaffDocument = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'staff_documents', id));
+  }, [db]);
+
+  const addFixedAsset = React.useCallback(async (assetData: Omit<FixedAsset, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => {
+    if (!user || !db || !branchRootId) return;
+    const id = uuidv4();
+    const newAsset: FixedAsset = {
+      ...assetData,
+      id,
+      branchId: branchRootId,
+      createdBy: user.uid,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    await setDoc(doc(db, 'users', branchRootId, 'fixed_assets', id), newAsset);
+  }, [user, db, branchRootId]);
+
+  const updateFixedAsset = React.useCallback(async (assetId: string, updates: Partial<FixedAsset>) => {
+    if (!db || !branchRootId) return;
+    await updateDoc(doc(db, 'users', branchRootId, 'fixed_assets', assetId), {
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [db, branchRootId]);
+
+  const deleteFixedAsset = React.useCallback(async (assetId: string) => {
+    if (!db || !branchRootId) return;
+    await deleteDoc(doc(db, 'users', branchRootId, 'fixed_assets', assetId));
+  }, [db, branchRootId]);
+
+  const addAssetMaintenanceLog = React.useCallback(async (assetId: string, record: Omit<AssetMaintenanceRecord, 'id'>) => {
+    if (!db || !branchRootId) return;
+    const assetRef = doc(db, 'users', branchRootId, 'fixed_assets', assetId);
+    const assetSnap = await getDoc(assetRef);
+    if (assetSnap.exists()) {
+      const asset = assetSnap.data() as FixedAsset;
+      const newRecord: AssetMaintenanceRecord = {
+        ...record,
+        id: uuidv4(),
+      };
+      const currentLogs = asset.maintenanceRecords || [];
+      await updateDoc(assetRef, {
+        maintenanceRecords: [...currentLogs, newRecord],
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }, [db, branchRootId]);
+
+  const disposeFixedAsset = React.useCallback(async (assetId: string, disposalData: { date: string; amount: number; reason: string }) => {
+    if (!db || !branchRootId) return;
+    await updateDoc(doc(db, 'users', branchRootId, 'fixed_assets', assetId), {
+      status: 'Disposed / Sold',
+      disposalDate: disposalData.date,
+      disposalAmount: disposalData.amount,
+      disposalReason: disposalData.reason,
+      updatedAt: new Date().toISOString(),
+    });
+  }, [db, branchRootId]);
+
+  const authorizeGmail = React.useCallback(async (t: string, e: string) => { if (user && db) await updateDoc(doc(db, 'users', user.uid), { gmailAuthorized: true, gmailEmail: e, gmailAccessToken: t }); }, [user, db]);
+  const disconnectGmail = React.useCallback(async () => { if (user && db) await updateDoc(doc(db, 'users', user.uid), { gmailAuthorized: false, gmailEmail: null, gmailAccessToken: null }); }, [user, db]);
+
+  // Ultra-fast non-blocking loading: Only block if user profile is completely missing and resolving
+  const isLoading = isProfileLoading && !currentUserProfile;
+
+  const contextValue: DataContextType = {
+    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, 
+    parties: parties || [], advances: advances || [], expenses: expenses || [], bills: bills || [], purchaseOrders: purchaseOrders || [], bankDetails: bankDetails || [], 
+    salaries: salaries || [], employees: employees || [], salaryStructures: salaryStructures || [], employeeGroups: employeeGroups || [], shifts: shifts || [], 
+    teamMembers: teamMembers || [], roles: roles || [], contractTypes: contractTypes || [], stockItems: stockItems || [], stockCategories: stockCategories || [], stockLedgerEntries: stockLedgerEntries || [], stores: stores || [], storeItems: storeItems || [], storeLedgerEntries: storeLedgerEntries || [], 
+    fixedAssets: fixedAssets || [],
+    stationerySets: stationerySets || [], purchasePermissions: purchasePermissions || [], keyboardShortcuts: currentUserProfile?.keyboardShortcuts || defaultShortcutConfig, biometricData: biometricData || null, holidays: holidays || null, 
+    bankStatementUploads: bankStatementUploads || [], bankStatementTransactions: bankStatementTransactions || [], cashBookEntries: cashBookEntries || [], reconciliationEntries: reconciliationEntries || [], reconciliationItems: reconciliationItems || [],
+    notifications: notifications || [], cheques: cheques || [], leaveRequests: leaveRequests || [], staffProfileUpdateRequests: staffProfileUpdateRequests || [], dispatchLetters: dispatchLetters || [], receiptLetters: receiptLetters || [], staffDocuments: staffDocuments || [], students: students || [], classFees: classFees || [], feeStructures: feeStructures || [], feeDiscounts: feeDiscounts || [], studentReceipts: studentReceipts || [],
+    markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, 
+    addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, addStudent, updateStudent, addFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, updateStudentReceipt, deleteStudentReceipt, addClassFee, addDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument, 
+    addFixedAsset, updateFixedAsset, deleteFixedAsset, addAssetMaintenanceLog, disposeFixedAsset,
+    authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA
+  };
+
+  return (
+    <DataContext.Provider value={contextValue}>
+      {children}
+    </DataContext.Provider>
+  );
+}
+
+export function useData() {
+  const context = React.useContext(DataContext);
+  if (context === undefined) throw new Error('useData must be used within a DataProvider');
+  return context;
+}

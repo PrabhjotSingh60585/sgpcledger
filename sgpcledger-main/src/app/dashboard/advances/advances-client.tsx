@@ -1,0 +1,501 @@
+'use client';
+
+import * as React from 'react';
+import { useUser } from '@/firebase';
+import { AdvancesTable } from '@/components/advances/advances-table';
+import { userAdvanceLedgerColumns, adminLedgerColumns, adminAdvanceRequestColumns } from './columns';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import type { Advance, UserProfile } from '@/lib/types';
+import { useData } from '@/context/data-context';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Filter, HandCoins, Search, ArrowRight, Send, Trash2, Edit, ChevronRight, X, LayoutGrid, Calendar, PlusCircle, Wallet, CalendarDays } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { AddAdvanceRequestDialog } from '@/components/advances/add-advance-request-dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import MonthlySummaryReport from './summary-report';
+import { format, subMonths, isWithinInterval, startOfMonth, startOfDay, endOfDay } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+export function AdvancesClient() {
+    const { 
+        advances: allAdvances, 
+        expenses: allExpenses, 
+        currentUser, 
+        currentUserProfile, 
+        currentUserRole, 
+        safeNonAdminUsers, 
+        selectedUserIdForAdmin, 
+        setSelectedUserIdForAdmin, 
+        getEntityName, 
+        isLoading, 
+        submitDraftsToSummary, 
+        deleteAdvance, 
+        parties, 
+        currentBranchId 
+    } = useData();
+
+    const [globalFilter, setGlobalFilter] = React.useState('');
+    const [adminActiveTab, setAdminActiveTab] = React.useState('summary');
+    const [userLedgerTab, setUserLedgerTab] = React.useState('request');
+    const { toast } = useToast();
+    
+    const [startDate, setStartDate] = React.useState<string>(format(startOfMonth(new Date()), 'yyyy-MM-dd'));
+    const [endDate, setEndDate] = React.useState<string>(format(new Date(), 'yyyy-MM-dd'));
+    const [summaryTargetDate, setSummaryTargetDate] = React.useState<Date | undefined>(undefined);
+
+    const advances = allAdvances || [];
+    const expenses = allExpenses || [];
+    const manualAdvancesLoading = isLoading || !allAdvances;
+
+    const isAdmin = currentUserRole === 'admin';
+    
+    const budgetHeadsAndGrants = React.useMemo(() => {
+        if (!parties || !currentBranchId) return [];
+        return parties.filter(p => (p.type === 'Budget Head' || p.type === 'Grant'));
+    }, [parties, currentBranchId]);
+
+    const pendingAdminAdvances = React.useMemo(() => {
+        return (advances || []).filter(a => a.status === 'IN_SUMMARY').sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    }, [advances]);
+
+    const handleDeleteDraft = async (advance: Advance) => {
+        try {
+            await deleteAdvance(advance.id, advance.userId);
+            toast({ title: 'Success', description: 'Draft advance has been deleted.' });
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not delete draft.' });
+        }
+    }
+    
+     const realCarryForwardBalance = React.useMemo(() => {
+        const userAdvances = (allAdvances || []);
+        const userExpenses = (allExpenses || []);
+        
+        const totalAdvanceInflow = userAdvances
+            .filter(a => a.status === 'Approved' && a.bankAccountId)
+            .reduce((sum, a) => sum + (a.approvedAmount || a.amount || 0), 0);
+            
+        const totalExpenseOutflow = userExpenses
+            .filter(e => e.status === 'Approved' && e.bankAccountId)
+            .reduce((sum, e) => sum + e.amount, 0);
+
+        return totalAdvanceInflow - totalExpenseOutflow;
+    }, [allAdvances, allExpenses]);
+    
+    const userDraftAdvances = React.useMemo(() => {
+        if (isAdmin || !currentUser) return [];
+        let drafts = advances.filter(a => a.status === 'Draft' && a.userId === currentUser.uid);
+        return drafts.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    }, [advances, isAdmin, currentUser]);
+
+    const awaitingApprovalAdvances = React.useMemo(() => {
+        if (isAdmin || !currentUser) return [];
+        const pendingStatuses: Advance['status'][] = ['IN_SUMMARY', 'Pending'];
+        let pending = advances.filter(a => pendingStatuses.includes(a.status) && a.userId === currentUser.uid);
+        return pending.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+    }, [advances, isAdmin, currentUser]);
+
+    const userDraftsTotal = React.useMemo(() => {
+        return userDraftAdvances.reduce((acc, item) => {
+            acc.amount += item.amount;
+            return acc;
+        }, { amount: 0 });
+    }, [userDraftAdvances]);
+
+    const displayedLedgerItems = React.useMemo(() => {
+        if (!advances) return [];
+        let items = (advances || []).filter(a => a.status === 'Approved');
+        if (!isAdmin && currentUser) {
+            items = items.filter(a => a.userId === currentUser.uid);
+        }
+        
+        if (startDate && endDate) {
+            const start = startOfDay(new Date(startDate));
+            const end = endOfDay(new Date(endDate));
+            items = items.filter(a => {
+                const d = new Date(a.date);
+                return isWithinInterval(d, { start, end });
+            });
+        }
+
+        return items.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    }, [advances, isAdmin, currentUser, startDate, endDate]);
+
+    const approvedTotals = React.useMemo(() => {
+        const approved = displayedLedgerItems.reduce((acc, item) => {
+            acc.amount += item.approvedAmount || item.amount;
+            acc.adjusted += item.adjustedAmount || 0;
+            acc.balance += (item.approvedAmount || item.amount) - (item.adjustedAmount || 0);
+            return acc;
+        }, { amount: 0, adjusted: 0, balance: 0 });
+        
+        return approved;
+    }, [displayedLedgerItems]);
+
+    const handleViewInSummary = (advance: Advance) => {
+        setSummaryTargetDate(new Date(advance.date));
+        setUserLedgerTab('summary');
+    };
+
+    const handleViewAllInSummary = () => {
+        if (!userDraftAdvances.length) {
+            toast({ variant: 'destructive', title: 'No drafts', description: 'There are no drafts to view in a summary.' });
+            return;
+        }
+        setSummaryTargetDate(new Date(userDraftAdvances[0].date));
+        setUserLedgerTab('summary');
+    };
+
+    const usersWithAdvanceActivity = React.useMemo(() => {
+        if (!isAdmin || !advances) return [];
+
+        const userPeriodMap = new Map<string, { periods: Set<string>; latestAdvance: Date }>();
+        const relevantUserAdvances = advances.filter(a => a.status === 'IN_SUMMARY');
+
+        for (const advance of relevantUserAdvances) {
+            const period = format(new Date(advance.date), 'yyyy-MM');
+            const advanceDate = new Date(advance.date);
+            const existingEntry = userPeriodMap.get(advance.userId);
+
+            if (!existingEntry) {
+                userPeriodMap.set(advance.userId, { periods: new Set([period]), latestAdvance: advanceDate });
+            } else {
+                existingEntry.periods.add(period);
+                if (advanceDate > existingEntry.latestAdvance) {
+                    existingEntry.latestAdvance = advanceDate;
+                }
+            }
+        }
+        
+        return Array.from(userPeriodMap.entries())
+            .map(([userId, { periods, latestAdvance }]) => ({ userId, periods, latestAdvance }))
+            .sort((a, b) => b.latestAdvance.getTime() - a.latestAdvance.getTime());
+
+    }, [advances, isAdmin]);
+    
+    const totalSummaries = React.useMemo(() => {
+        if (!isAdmin) return 0;
+        return usersWithAdvanceActivity.length;
+    }, [usersWithAdvanceActivity, isAdmin]);
+
+    return (
+        <div className="space-y-8 animate-in fade-in duration-500 h-full overflow-y-auto custom-scrollbar">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-6">
+                <div className="space-y-1 text-slate-900">
+                    <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
+                        <HandCoins className="h-3 w-3" />
+                        Treasury Management
+                    </div>
+                     <h1 className="text-4xl font-black tracking-tighter md:text-5xl">
+                        {isAdmin ? 'Treasury Review' : 'Advance Center'}
+                    </h1>
+                    <p className="text-muted-foreground text-lg font-medium">
+                        {isAdmin ? 'Review branch requests and audit multi-month summaries.' : 'Manage your cash advance drafts and monthly reports.'}
+                    </p>
+                </div>
+                 <div className="shrink-0 flex items-center gap-3">
+                    {isAdmin && (
+                        <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border shadow-sm group">
+                            <div className="flex items-center gap-2 px-2">
+                                <Filter className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
+                                <span className="text-[10px] font-black uppercase text-muted-foreground">Branch:</span>
+                            </div>
+                            <Select
+                                value={selectedUserIdForAdmin || 'all-users'}
+                                onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}
+                            >
+                                <SelectTrigger id="user-filter" className="w-[200px] border-none shadow-none h-9 bg-transparent font-bold">
+                                    <SelectValue placeholder="All Branches" />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl shadow-2xl border-primary/10">
+                                    <SelectItem value="all-users" className="font-bold">All Branches</SelectItem>
+                                    {safeNonAdminUsers.map(user => (
+                                        <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            {selectedUserIdForAdmin && (
+                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl" onClick={() => setSelectedUserIdForAdmin(null)}>
+                                    <X className="h-4 w-4 text-destructive" />
+                                </Button>
+                            )}
+                        </div>
+                    )}
+                    {!isAdmin && <AddAdvanceRequestDialog trigger={<Button size="lg" className="rounded-2xl shadow-lg font-bold">New Request</Button>} />}
+                </div>
+            </div>
+             
+             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+                <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2rem] border shadow-xl text-slate-900">
+                    <div className="grid gap-1.5 px-2">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Search Database</Label>
+                        <div className="relative">
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Find requests..."
+                                value={globalFilter}
+                                onChange={(e) => setGlobalFilter(e.target.value)}
+                                className="pl-9 h-10 bg-muted/50 border shadow-inner rounded-xl text-xs font-bold w-48"
+                            />
+                        </div>
+                    </div>
+                    <div className="grid gap-1.5 px-2 border-l">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Audit window</Label>
+                        <div className="flex items-center gap-2">
+                            <CalendarDays className="h-4 w-4 text-primary" />
+                            <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-32 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold shadow-inner" />
+                            <span className="text-muted-foreground text-[10px] font-black">TO</span>
+                            <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-32 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold shadow-inner" />
+                        </div>
+                    </div>
+                </div>
+                 
+                 <div className="flex gap-4">
+                    <Card className="bg-primary/5 border-primary/10 shadow-sm rounded-2xl min-w-[200px]">
+                        <CardHeader className="p-4 pb-1">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary/70">Vault Balance</CardTitle>
+                        </CardHeader>
+                        <CardContent className="p-4 pt-0">
+                            <div className="text-2xl font-black tracking-tighter text-slate-900">{currencyFormatter.format(realCarryForwardBalance)}</div>
+                            <p className="text-[10px] text-muted-foreground mt-1 font-bold">Total Inflow - All Debits</p>
+                        </CardContent>
+                    </Card>
+                 </div>
+             </div>
+            
+            {isAdmin ? (
+                <Tabs value={adminActiveTab} onValueChange={setAdminActiveTab} className="space-y-6">
+                    <div className="flex justify-center border-b">
+                        <TabsList className="bg-transparent h-auto p-0 gap-10">
+                            <TabsTrigger value="summary" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold transition-all">
+                                Monthly Summaries
+                                <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none">{totalSummaries}</Badge>
+                            </TabsTrigger>
+                            <TabsTrigger value="requests" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold transition-all">
+                                Individual Requests
+                                <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none">{pendingAdminAdvances.length}</Badge>
+                            </TabsTrigger>
+                            <TabsTrigger value="ledger" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold transition-all">
+                                Audit Ledger
+                            </TabsTrigger>
+                        </TabsList>
+                    </div>
+
+                    <TabsContent value="summary" className="m-0 focus-visible:ring-0">
+                        {isLoading ? (
+                            <div className='p-12 text-center text-muted-foreground font-medium italic animate-pulse'>Fetching multi-month summaries...</div>
+                        ) : usersWithAdvanceActivity.length > 0 ? (
+                            <div className="grid grid-cols-1 gap-6">
+                                {usersWithAdvanceActivity.map(({ userId, periods }) => (
+                                    <Card key={userId} className="border-none shadow-none bg-transparent">
+                                        <CardHeader className="px-0">
+                                            <CardTitle className="text-lg font-bold flex items-center gap-2">
+                                                <div className="h-2 w-2 rounded-full bg-primary" />
+                                                {getEntityName(userId)}
+                                            </CardTitle>
+                                        </CardHeader>
+                                        <div className="grid gap-4">
+                                            {Array.from(periods).sort().reverse().map(period => (
+                                                <MonthlySummaryReport key={`${userId}-${period}`} userId={userId} targetDate={new Date(`${period}-02`)} isEmbedded={true} />
+                                            ))}
+                                        </div>
+                                    </Card>
+                                ))}
+                            </div>
+                        ) : (
+                            <div className="p-20 text-center text-muted-foreground border-2 border-dashed rounded-3xl">
+                                <LayoutGrid className="h-12 w-12 mx-auto opacity-10 mb-4" />
+                                <p className="text-xl font-bold">Queue Empty</p>
+                                <p className="text-sm">All branch summaries have been reviewed.</p>
+                            </div>
+                        )}
+                    </TabsContent>
+
+                    <TabsContent value="requests" className="m-0 focus-visible:ring-0">
+                        <Card className="rounded-3xl shadow-xl overflow-hidden border-none">
+                            <CardContent className="p-0">
+                                <AdvancesTable 
+                                    columns={adminAdvanceRequestColumns} 
+                                    data={pendingAdminAdvances} 
+                                    isLoading={manualAdvancesLoading}
+                                    globalFilter={globalFilter}
+                                />
+                            </CardContent>
+                        </Card>
+                    </TabsContent>
+
+                    <TabsContent value="ledger" className="m-0 focus-visible:ring-0 space-y-6">
+                        <Card className="rounded-3xl shadow-xl overflow-hidden border-none bg-white">
+                            <AdvancesTable 
+                                columns={adminLedgerColumns} 
+                                data={displayedLedgerItems} 
+                                isLoading={manualAdvancesLoading} 
+                                globalFilter={globalFilter}
+                                footer={(
+                                    <TableRow className="font-bold text-base bg-muted/50 border-t-2 text-slate-900">
+                                        <TableCell colSpan={3} className="text-right">Period Total</TableCell>
+                                        <TableCell className='text-right'>{currencyFormatter.format(approvedTotals.amount)}</TableCell>
+                                        <TableCell className='text-right'>{currencyFormatter.format(approvedTotals.adjusted)}</TableCell>
+                                        <TableCell className='text-right'>{currencyFormatter.format(approvedTotals.balance)}</TableCell>
+                                        <TableCell colSpan={1}></TableCell>
+                                    </TableRow>
+                                )}
+                            />
+                        </Card>
+                    </TabsContent>
+                </Tabs>
+            ) : (
+                <Card className="border-none shadow-none bg-transparent">
+                    <Tabs value={userLedgerTab} onValueChange={userLedgerTab => setUserLedgerTab(userLedgerTab)} className="space-y-8">
+                        <div className="flex justify-center border-b">
+                            <TabsList className="bg-transparent h-auto p-0 gap-10">
+                                <TabsTrigger value="request" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold">New Entry</TabsTrigger>
+                                <TabsTrigger value="drafts" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold">
+                                    Drafts <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none">{userDraftAdvances.length}</Badge>
+                                </TabsTrigger>
+                                <TabsTrigger value="summary" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold">Summary Report</TabsTrigger>
+                                <TabsTrigger value="pending" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold">
+                                    Awaiting Approval <Badge variant="destructive" className="ml-2">{awaitingApprovalAdvances.length}</Badge>
+                                </TabsTrigger>
+                                <TabsTrigger value="approved" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold">Approved</TabsTrigger>
+                            </TabsList>
+                        </div>
+
+                        <TabsContent value="request" className="m-0 focus-visible:ring-0 space-y-8">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                <AddAdvanceRequestDialog trigger={
+                                    <Card className="p-8 text-center border-2 border-dashed rounded-[2rem] hover:bg-primary/5 transition-all cursor-pointer group flex flex-col items-center justify-center min-h-[220px]">
+                                        <div className="h-14 w-14 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-4 group-hover:scale-110 transition-transform shadow-sm">
+                                            <PlusCircle className="h-7 w-7" />
+                                        </div>
+                                        <p className="text-xl font-black tracking-tight text-slate-900">Custom Request</p>
+                                        <p className="text-muted-foreground text-xs font-medium mt-2 max-w-[200px]">Initiate a generic advance for multiple heads or reasons.</p>
+                                    </Card>
+                                }/>
+
+                                {budgetHeadsAndGrants.map(head => {
+                                    const balance = (head.preapprovedAmount || 0) - (head.utilizedAmount || 0);
+                                    return (
+                                        <Card key={head.id} className="rounded-[2rem] border shadow-sm hover:shadow-md transition-all group overflow-hidden bg-white dark:bg-slate-900">
+                                            <div className="p-1 bg-primary/5 group-hover:bg-primary/10 transition-colors" />
+                                            <CardHeader className="pb-2">
+                                                <div className="flex justify-between items-start">
+                                                    <Badge variant="outline" className="text-[9px] uppercase font-black tracking-widest bg-muted/50 border-none px-2 h-5">
+                                                        {head.type}
+                                                    </Badge>
+                                                    <Wallet className="h-5 w-5 text-muted-foreground/30 group-hover:text-primary/40 transition-colors" />
+                                                </div>
+                                                <CardTitle className="text-lg font-black tracking-tight leading-tight mt-3 text-slate-900">
+                                                    {head.name}
+                                                </CardTitle>
+                                            </CardHeader>
+                                            <CardContent className="pt-2">
+                                                <div className="flex flex-col gap-1">
+                                                    <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest">Available Budget</span>
+                                                    <div className={cn(
+                                                        "text-2xl font-black tracking-tighter",
+                                                        balance >= 0 ? "text-slate-900 dark:text-slate-100" : "text-destructive"
+                                                    )}>
+                                                        {currencyFormatter.format(balance)}
+                                                    </div>
+                                                </div>
+                                            </CardContent>
+                                            <CardFooter className="pt-2 border-t bg-muted/5">
+                                                <AddAdvanceRequestDialog 
+                                                    preselectedBudgetHeadId={head.id}
+                                                    trigger={
+                                                        <Button className="w-full rounded-xl font-bold shadow-sm h-10 group-hover:shadow-lg transition-all">
+                                                            Request Advance
+                                                        </Button>
+                                                    }
+                                                />
+                                            </CardFooter>
+                                        </Card>
+                                    );
+                                })}
+                            </div>
+
+                            {budgetHeadsAndGrants.length === 0 && !isLoading && (
+                                <div className="p-20 text-center border-2 border-dashed rounded-3xl bg-muted/5">
+                                    <LayoutGrid className="h-12 w-12 mx-auto opacity-10 mb-4" />
+                                    <p className="text-2xl font-black tracking-tight text-slate-900">No Active Budget Heads</p>
+                                    <p className="text-muted-foreground font-medium mt-1">Please define your budget heads in the 'My Budget' section to enable quick requests.</p>
+                                </div>
+                            )}
+                        </TabsContent>
+
+                        <TabsContent value="drafts" className="m-0 focus-visible:ring-0 space-y-6">
+                            <div className="flex justify-end">
+                                <Button size="lg" onClick={handleViewAllInSummary} disabled={userDraftAdvances.length === 0} className="rounded-2xl font-bold shadow-md">
+                                    <Send className="mr-2 h-4 w-4" /> View All in Summary
+                                </Button>
+                            </div>
+                            <Card className="rounded-3xl shadow-xl overflow-hidden border-none bg-white">
+                                <AdvancesTable
+                                    columns={userAdvanceLedgerColumns({ handleDelete: handleDeleteDraft, onViewInSummary: handleViewInSummary })}
+                                    data={userDraftAdvances}
+                                    isLoading={manualAdvancesLoading}
+                                    globalFilter={globalFilter}
+                                    footer={(
+                                        <TableRow className="font-bold text-base bg-muted/50 text-slate-900">
+                                            <TableCell colSpan={2} className="text-right">Total Draft Value</TableCell>
+                                            <TableCell>{currencyFormatter.format(userDraftsTotal.amount)}</TableCell>
+                                            <TableCell colSpan={4}></TableCell>
+                                        </TableRow>
+                                    )}
+                                />
+                            </Card>
+                        </TabsContent>
+
+                        <TabsContent value="summary" className="m-0 focus-visible:ring-0">
+                            <MonthlySummaryReport targetDate={summaryTargetDate} />
+                        </TabsContent>
+
+                        <TabsContent value="pending" className="m-0 focus-visible:ring-0">
+                            <Card className="rounded-3xl shadow-xl overflow-hidden border-none bg-white">
+                                <AdvancesTable
+                                    columns={userAdvanceLedgerColumns({ handleDelete: () => {}, onViewInSummary: () => {} })}
+                                    data={awaitingApprovalAdvances}
+                                    isLoading={manualAdvancesLoading}
+                                    globalFilter={globalFilter}
+                                />
+                            </Card>
+                        </TabsContent>
+
+                        <TabsContent value="approved" className="m-0 focus-visible:ring-0">
+                            <Card className="rounded-3xl shadow-xl overflow-hidden border-none bg-white">
+                                <AdvancesTable 
+                                    columns={userAdvanceLedgerColumns({ handleDelete: handleDeleteDraft, onViewInSummary: () => {} })} 
+                                    data={displayedLedgerItems} 
+                                    isLoading={manualAdvancesLoading} 
+                                    globalFilter={globalFilter}
+                                    footer={(
+                                        <TableRow className="font-bold text-base bg-muted/50 border-t-2 text-slate-900">
+                                            <TableCell colSpan={2} className="text-right">Period Total</TableCell>
+                                            <TableCell>{currencyFormatter.format(approvedTotals.amount)}</TableCell>
+                                            <TableCell>{currencyFormatter.format(approvedTotals.adjusted)}</TableCell>
+                                            <TableCell className='text-primary'>{currencyFormatter.format(approvedTotals.balance)}</TableCell>
+                                            <TableCell colSpan={2}></TableCell>
+                                        </TableRow>
+                                    )}
+                                />
+                            </Card>
+                        </TabsContent>
+                    </Tabs>
+                </Card>
+            )}
+        </div>
+    )
+}
