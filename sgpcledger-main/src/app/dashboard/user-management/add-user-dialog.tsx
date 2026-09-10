@@ -257,9 +257,11 @@ export function AddUserDialog() {
           assignedDuties: customDuties,
           mustChangePassword: isInviteMode,
           isTemporaryPassword: isInviteMode,
-          temporaryPassword: isInviteMode ? data.temporaryPassword : '',
+          adminId: currentUser.uid,
           inviteStatus: isInviteMode ? ('pending' as const) : ('active' as const),
           invitedAt: new Date().toISOString(),
+          inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+          status: 'active' as const,
         };
         try {
           await addTeamMember(teamMemberData);

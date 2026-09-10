@@ -16,6 +16,7 @@ export interface ProvisionUserParams {
   assignedPresetId?: string;
   assignedDuties?: Record<string, boolean>;
   isInviteMode?: boolean;
+  adminId?: string;
   inviterId?: string;
   inviterName?: string;
   portalUrl?: string;
@@ -66,6 +67,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
     assignedPresetId = 'general_staff',
     assignedDuties = {},
     isInviteMode = true,
+    adminId,
     inviterId,
     inviterName = 'Institutional Administration',
     portalUrl,
@@ -92,9 +94,17 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
 
   // STEP 1: Attempt Server-Side API Route
   try {
+    let accessToken: string | undefined;
+    try {
+      accessToken = await getAuth().currentUser?.getIdToken();
+    } catch (_) {}
+
     const response = await fetch('/api/auth/create-user', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
       body: JSON.stringify({
         name: cleanName,
         email: cleanEmail,
@@ -105,6 +115,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
         assignedPresetId,
         assignedDuties,
         isInviteMode,
+        adminId,
         inviterId,
         inviterName,
         portalUrl: effectivePortalUrl,
@@ -195,10 +206,12 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
       assignedDuties: assignedDuties,
       mustChangePassword: Boolean(isInviteMode),
       isTemporaryPassword: Boolean(isInviteMode),
-      temporaryPassword: isInviteMode ? temporaryPassword : '',
+      adminId: adminId || (targetRole === 'user' || targetRole === 'branch' ? inviterId : undefined),
       invitedBy: inviterId || 'system',
       invitedAt: new Date().toISOString(),
+      inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       inviteStatus: isInviteMode ? 'pending' : 'active',
+      status: 'active',
       twoFactorEnabled: false,
       updatedAt: new Date().toISOString(),
     };
@@ -228,9 +241,11 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
             assignedDuties,
             mustChangePassword: Boolean(isInviteMode),
             isTemporaryPassword: Boolean(isInviteMode),
-            temporaryPassword: isInviteMode ? temporaryPassword : '',
+            adminId: adminId || (targetRole === 'user' || targetRole === 'branch' ? inviterId : undefined),
             inviteStatus: isInviteMode ? 'pending' : 'active',
             invitedAt: new Date().toISOString(),
+            inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+            status: 'active',
             employeeId: employeeId || undefined,
           },
           { merge: true }

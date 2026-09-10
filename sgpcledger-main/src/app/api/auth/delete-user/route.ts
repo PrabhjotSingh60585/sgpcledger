@@ -1,8 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { getAdminRequestContext, SUPER_ADMIN_UID } from '@/lib/api-auth';
 
 export async function POST(req: Request) {
   try {
+    const requester = await getAdminRequestContext(req);
+    if (!requester) {
+      return NextResponse.json({ success: false, error: 'Administrator authentication required.' }, { status: 401 });
+    }
+
     let body: any = {};
     try {
       body = await req.json();
@@ -14,8 +20,6 @@ export async function POST(req: Request) {
     }
 
     const { userId, userIds, email, action } = body;
-    const SUPER_ADMIN_UID = '8zH7VYp5CzOTFTowKJiwcPf9f023';
-
     let auth: any = null;
     let db: any = null;
 
@@ -34,8 +38,43 @@ export async function POST(req: Request) {
       );
     }
 
+    const canManageUser = async (targetUid: string): Promise<boolean> => {
+      if (requester.isSuperAdmin) return true;
+      const targetSnapshot = await db.collection('users').doc(targetUid).get();
+      return targetSnapshot.data()?.adminId === requester.uid;
+    };
+
+    const softDeleteUser = async (targetUid: string): Promise<void> => {
+      const deletedAt = new Date().toISOString();
+      await auth.updateUser(targetUid, { disabled: true });
+      const lifecycleData = {
+        status: 'deleted',
+        deletedAt,
+        deletedBy: requester.uid,
+      };
+      const batch = db.batch();
+      batch.set(db.collection('users').doc(targetUid), lifecycleData, { merge: true });
+      batch.set(db.collection('teamMembers').doc(targetUid), lifecycleData, { merge: true });
+      await batch.commit();
+      void db.collection('audit_logs').add({
+        userId: requester.uid,
+        userEmail: requester.profile.email || '',
+        role: requester.profile.role || 'admin',
+        adminId: requester.isSuperAdmin ? null : requester.uid,
+        action: 'USER_DELETED',
+        resource: 'users',
+        resourceId: targetUid,
+        success: true,
+        details: { mode: 'soft-delete' },
+        timestamp: new Date(),
+      }).catch(() => {});
+    };
+
     // Action 1: Cleanup all orphaned users (Users in Auth but deleted from Firestore 'users' collection)
     if (action === 'cleanup_orphans') {
+      if (!requester.isSuperAdmin) {
+        return NextResponse.json({ success: false, error: 'Only Super Admin can clean up orphaned users.' }, { status: 403 });
+      }
       try {
         // 1. Fetch all Firestore user IDs
         const firestoreUsersSnapshot = await db.collection('users').get();
@@ -106,14 +145,18 @@ export async function POST(req: Request) {
 
     // Action 2: Batch delete specific user IDs
     if (Array.isArray(userIds) && userIds.length > 0) {
+      if (!requester.isSuperAdmin) {
+        return NextResponse.json({ success: false, error: 'Only Super Admin can batch delete users.' }, { status: 403 });
+      }
       try {
-        const deleteResult = await auth.deleteUsers(userIds);
+        await Promise.all(userIds.filter((id: string) => id !== SUPER_ADMIN_UID).map(async (targetUid: string) => {
+          await softDeleteUser(targetUid);
+        }));
         return NextResponse.json(
           {
             success: true,
-            message: `Deleted ${deleteResult.successCount} users from Firebase Auth.`,
-            deletedCount: deleteResult.successCount,
-            errors: deleteResult.errors,
+            message: `Soft-deleted ${userIds.length} users.`,
+            deletedCount: userIds.length,
           },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
@@ -131,16 +174,15 @@ export async function POST(req: Request) {
       try {
         const userRecord = await auth.getUserByEmail(cleanEmail);
         if (userRecord && userRecord.uid !== SUPER_ADMIN_UID) {
-          await auth.deleteUser(userRecord.uid);
-
-          try {
-            await db.collection('users').doc(userRecord.uid).delete();
-          } catch (_) {}
+          if (!(await canManageUser(userRecord.uid))) {
+            return NextResponse.json({ success: false, error: 'You cannot manage this user.' }, { status: 403 });
+          }
+          await softDeleteUser(userRecord.uid);
 
           return NextResponse.json(
             {
               success: true,
-              message: `User with email "${cleanEmail}" (${userRecord.uid}) permanently deleted from Firebase Auth backend.`,
+              message: `User with email "${cleanEmail}" (${userRecord.uid}) was soft-deleted and disabled.`,
               deletedUid: userRecord.uid,
             },
             { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -172,16 +214,17 @@ export async function POST(req: Request) {
         );
       }
 
+      if (!(await canManageUser(userId))) {
+        return NextResponse.json({ success: false, error: 'You cannot manage this user.' }, { status: 403 });
+      }
+
       try {
-        await auth.deleteUser(userId);
-        try {
-          await db.collection('users').doc(userId).delete();
-        } catch (_) {}
+        await softDeleteUser(userId);
 
         return NextResponse.json(
           {
             success: true,
-            message: `User ${userId} deleted from Firebase Auth backend.`,
+            message: `User ${userId} was soft-deleted and disabled.`,
           },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );

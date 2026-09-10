@@ -31,8 +31,11 @@ export type TeamMember = {
   mustChangePassword?: boolean;
   isTemporaryPassword?: boolean;
   temporaryPassword?: string;
+  adminId?: string;
   inviteStatus?: 'pending' | 'active' | 'revoked';
   invitedAt?: string;
+  inviteExpiresAt?: string;
+  status?: 'active' | 'suspended' | 'deleted';
 };
 
 export type NotificationType = 'info' | 'success' | 'warning' | 'error';
@@ -47,6 +50,47 @@ export type Notification = {
   read: boolean;
 };
 
+export type AuditAction =
+  | 'SIGN_IN'
+  | 'FAILED_SIGN_IN'
+  | 'SIGN_OUT'
+  | 'PASSWORD_CHANGED'
+  | 'PASSWORD_RESET'
+  | 'USER_CREATED'
+  | 'USER_DELETED'
+  | 'USER_SUSPENDED'
+  | 'USER_REACTIVATED'
+  | 'PERMISSION_CHANGED'
+  | 'BRANCH_CREATED'
+  | 'BRANCH_PERMISSION_CHANGED'
+  | 'UNAUTHORIZED_ACCESS_ATTEMPT'
+  | 'SESSION_REVOKED'
+  | 'INVITATION_SENT'
+  | 'INVITATION_REVOKED'
+  | 'TEMP_PASSWORD_LOGIN'
+  | 'ADMIN_CREATED'
+  | 'ADMIN_DISABLED'
+  | 'CONFIG_CHANGED'
+  | 'MFA_ENABLED'
+  | 'MFA_DISABLED';
+
+export type AuditLogEntry = {
+  id: string;
+  timestamp: string;
+  userId: string;
+  userEmail?: string;
+  role?: UserProfile['role'];
+  branchId?: string | null;
+  adminId?: string | null;
+  action: AuditAction;
+  resource: string;
+  resourceId?: string;
+  success: boolean;
+  ipAddress?: string;
+  sessionId?: string;
+  details?: Record<string, unknown>;
+};
+
 export type UserProfile = {
   uid: string;
   id?: string;
@@ -58,11 +102,13 @@ export type UserProfile = {
   photoURL?: string;
   signatureURL?: string;
   subheader?: string;
-  role?: 'admin' | 'branch' | 'user' | 'hr' | 'payroll_officer';
+  role?: 'superadmin' | 'admin' | 'branch' | 'user' | 'hr' | 'payroll_officer';
   designation?: string;
   employeeId?: string;
   branchId?: string;
   branchName?: string;
+  adminId?: string;
+  governedBranchIds?: string[];
   createdBy?: string;
   assignedPresetId?: string;
   mustChangePassword?: boolean;
@@ -70,7 +116,16 @@ export type UserProfile = {
   temporaryPassword?: string;
   invitedBy?: string;
   invitedAt?: string;
+  inviteExpiresAt?: string;
   inviteStatus?: 'pending' | 'active' | 'revoked';
+  status?: 'active' | 'suspended' | 'deleted';
+  suspendedAt?: string;
+  suspendedBy?: string;
+  deletedAt?: string;
+  deletedBy?: string;
+  lastLoginAt?: string;
+  lastLoginIp?: string;
+  sessionRevocationTime?: number;
   selectedFont?: 'font-sans' | 'font-roboto' | 'font-punjabi' | 'font-serif';
   selectedTheme?: 'theme-blue' | 'theme-green' | 'theme-orange' | 'theme-purple' | 'theme-red' | 'theme-slate' | 'theme-rose' | 'theme-amber' | 'theme-emerald' | 'theme-indigo' | 'theme-cyan' | 'theme-zinc';
   salaryPdfSettings?: PdfSettings;

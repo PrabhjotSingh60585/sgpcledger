@@ -2,9 +2,15 @@ import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { firebaseConfig } from '@/firebase/config';
 import { sendEmailInvitationAction } from '@/app/actions';
+import { getAdminRequestContext } from '@/lib/api-auth';
 
 export async function POST(req: Request) {
   try {
+    const requester = await getAdminRequestContext(req);
+    if (!requester) {
+      return NextResponse.json({ success: false, error: 'Administrator authentication required.' }, { status: 401 });
+    }
+
     let body: any = {};
     try {
       body = await req.json();
@@ -22,6 +28,7 @@ export async function POST(req: Request) {
       assignedPresetId = 'general_staff',
       assignedDuties = {},
       isInviteMode = true,
+      adminId,
       inviterId,
       inviterName = 'Institutional Administration',
       portalUrl,
@@ -41,6 +48,11 @@ export async function POST(req: Request) {
     const cleanEmail = email.toLowerCase().trim();
     const cleanName = (name || cleanEmail.split('@')[0]).trim();
     const targetRole: 'admin' | 'branch' | 'user' = role === 'admin' ? 'admin' : role === 'branch' ? 'branch' : 'user';
+    if (targetRole === 'admin' && !requester.isSuperAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Super Admin can create administrators.' }, { status: 403 });
+    }
+    const effectiveAdminId = requester.isSuperAdmin ? adminId : requester.uid;
+    const effectiveInviterId = requester.uid;
     const SUPER_ADMIN_UID = '8zH7VYp5CzOTFTowKJiwcPf9f023';
 
     let finalUid = '';
@@ -109,16 +121,18 @@ export async function POST(req: Request) {
           email: cleanEmail,
           role: targetRole,
           designation: designation,
-          createdBy: inviterId || 'system',
+          createdBy: effectiveInviterId,
           branchId: finalBranchId,
           assignedPresetId: assignedPresetId,
           assignedDuties: assignedDuties,
           mustChangePassword: Boolean(isInviteMode),
           isTemporaryPassword: Boolean(isInviteMode),
-          temporaryPassword: isInviteMode ? temporaryPassword : '',
-          invitedBy: inviterId || 'system',
+          adminId: effectiveAdminId || (targetRole === 'user' || targetRole === 'branch' ? effectiveInviterId : undefined),
+          invitedBy: effectiveInviterId,
           invitedAt: new Date().toISOString(),
+          inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
           inviteStatus: isInviteMode ? 'pending' : 'active',
+          status: 'active',
           twoFactorEnabled: false,
           updatedAt: new Date().toISOString(),
         };
@@ -130,6 +144,20 @@ export async function POST(req: Request) {
         }
 
         await db.collection('users').doc(finalUid).set(userProfileData, { merge: true });
+
+        void db.collection('audit_logs').add({
+          userId: effectiveInviterId,
+          userEmail: requester.profile.email || '',
+          role: requester.profile.role || 'admin',
+          branchId: finalBranchId,
+          adminId: effectiveAdminId || null,
+          action: 'USER_CREATED',
+          resource: 'users',
+          resourceId: finalUid,
+          success: true,
+          details: { targetRole },
+          timestamp: new Date(),
+        }).catch(() => {});
 
         if (employeeId) {
           try {
@@ -153,9 +181,11 @@ export async function POST(req: Request) {
             assignedDuties,
             mustChangePassword: Boolean(isInviteMode),
             isTemporaryPassword: Boolean(isInviteMode),
-            temporaryPassword: isInviteMode ? temporaryPassword : '',
+            adminId: effectiveAdminId || (targetRole === 'user' || targetRole === 'branch' ? effectiveInviterId : undefined),
             inviteStatus: isInviteMode ? 'pending' : 'active',
             invitedAt: new Date().toISOString(),
+            inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+            status: 'active',
             employeeId: employeeId || undefined,
           }, { merge: true });
         } catch (_) {}
@@ -222,13 +252,15 @@ export async function POST(req: Request) {
             email: { stringValue: cleanEmail },
             role: { stringValue: targetRole },
             designation: { stringValue: designation },
-            createdBy: { stringValue: inviterId || 'system' },
+            createdBy: { stringValue: effectiveInviterId },
             branchId: { stringValue: targetRole === 'branch' ? finalUid : branchId || 'main_branch' },
             assignedPresetId: { stringValue: assignedPresetId },
             mustChangePassword: { booleanValue: Boolean(isInviteMode) },
             isTemporaryPassword: { booleanValue: Boolean(isInviteMode) },
-            temporaryPassword: { stringValue: isInviteMode ? temporaryPassword : '' },
+            adminId: { stringValue: effectiveAdminId || (targetRole === 'user' || targetRole === 'branch' ? effectiveInviterId : '') },
+            inviteExpiresAt: { stringValue: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() },
             inviteStatus: { stringValue: isInviteMode ? 'pending' : 'active' },
+            status: { stringValue: 'active' },
             twoFactorEnabled: { booleanValue: false },
             updatedAt: { stringValue: new Date().toISOString() },
           };

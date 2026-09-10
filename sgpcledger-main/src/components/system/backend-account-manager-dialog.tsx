@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import { firebaseConfig } from '@/firebase/config';
+import { auth } from '@/firebase';
 import {
   Trash2,
   ExternalLink,
@@ -80,9 +81,13 @@ export function BackendAccountManagerDialog({
     setDeleteResult(null);
 
     try {
+      const accessToken = await auth.currentUser?.getIdToken();
       const res = await fetch('/api/auth/delete-user', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
         body: JSON.stringify({ email }),
       });
       let data: any = null;

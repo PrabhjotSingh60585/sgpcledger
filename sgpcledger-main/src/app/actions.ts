@@ -908,7 +908,7 @@ Issued by: ${inviterName}
         console.log(`[SGPC App Gmail Service] Invitation dispatch result for ${recipientEmail}:`, dispatchResult);
 
         return {
-          success: true, // Always allow user onboarding in DB to succeed; credentials can be copied manually
+          success: Boolean(dispatchResult.isLiveEmailSent),
           messageId: dispatchResult.messageId || `SGPC-INV-${Date.now()}`,
           sender: effectiveSender,
           simulated: !dispatchResult.isLiveEmailSent,
@@ -917,7 +917,7 @@ Issued by: ${inviterName}
     } catch (error: any) {
         console.warn("sendEmailInvitationAction caught notice:", error?.message);
         return {
-            success: true,
+          success: false,
             simulated: true,
             messageId: `SGPC-INV-FALLBACK-${Date.now()}`,
             error: error?.message || 'Email gateway unavailable. Temporary credentials generated.'

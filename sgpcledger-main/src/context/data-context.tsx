@@ -298,10 +298,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const allUsersCollection = useMemoFirebase(() => {
     if (!db || !currentUserProfile) return null;
     if (currentUserRole === 'user') return null; // Standard employees don't need users lists
-    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'users');
+    if (isAdmin && !selectedUserIdForAdmin && user) {
+      if (isSuperAdmin) return collection(db, 'users');
+      return query(collection(db, 'users'), where('adminId', '==', user.uid), limit(100));
+    }
     if (branchRootId) return query(collection(db, 'users'), where('branchId', '==', branchRootId), limit(100));
     return null;
-  }, [db, isAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole]);
+  }, [db, isAdmin, isSuperAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole, user]);
 
   const { data: allUsersData, isLoading: isAllUsersLoading } = useCollection<UserProfile>(allUsersCollection);
   const { data: teamMembers } = useCollection<TeamMember>(useMemoFirebase(() => (user && db && currentUserProfile && branchRootId) ? collection(db, 'users', branchRootId, 'team_members') : null, [user, db, branchRootId, currentUserProfile]));
@@ -640,44 +643,35 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const addTeamMember = React.useCallback(async (d: any) => { if (user && db && branchRootId) await setDoc(doc(db, 'users', branchRootId, 'team_members', d.id), { ...d, createdBy: user.uid, branchId: branchRootId }); }, [user, db, branchRootId]);
   const updateTeamMember = React.useCallback(async (id: string, u: any) => { if (user && db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'team_members', id), sanitizeUpdate(u)); }, [user, db, branchRootId, sanitizeUpdate]);
   const deleteTeamMember = React.useCallback(async (id: string, email?: string) => {
-    if (db) {
+    if (user) {
       const targetUser = allUsers?.find(u => u.uid === id) || teamMembers?.find(tm => tm.id === id);
       const targetEmail = email || targetUser?.email;
 
       try {
-        await deleteDoc(doc(db, 'users', id));
-      } catch (err) {
-        console.warn('[deleteUser root doc notice]:', err);
-      }
-      if (branchRootId) {
-        try {
-          await deleteDoc(doc(db, 'users', branchRootId, 'team_members', id));
-        } catch (_) {}
-      }
-      if (user && user.uid !== branchRootId) {
-        try {
-          await deleteDoc(doc(db, 'users', user.uid, 'team_members', id));
-        } catch (_) {}
-      }
-
-      // Automatically delete user from Firebase Auth backend as well (by UID and Email)
-      try {
+        const accessToken = await user.getIdToken();
         await fetch('/api/auth/delete-user', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
           body: JSON.stringify({ userId: id, email: targetEmail }),
         });
       } catch (authErr) {
-        console.warn('[deleteUser Auth Backend notice]:', authErr);
+        console.warn('[deleteUser API notice]:', authErr);
       }
     }
   }, [user, db, branchRootId, allUsers, teamMembers]);
 
   const cleanupOrphanedAuthUsers = React.useCallback(async () => {
     try {
+      const accessToken = await user?.getIdToken();
       const res = await fetch('/api/auth/delete-user', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
         body: JSON.stringify({ action: 'cleanup_orphans' }),
       });
       const contentType = res.headers.get('content-type') || '';
@@ -689,7 +683,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     } catch (err: any) {
       return { success: false, error: err?.message || 'Failed to connect to auth cleanup backend' };
     }
-  }, []);
+  }, [user]);
 
   const bulkUpdate2FA = React.useCallback(async (enabled: boolean) => {
     if (!db) return { success: false, count: 0, error: 'Database not initialized' };

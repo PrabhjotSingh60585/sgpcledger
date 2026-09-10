@@ -393,9 +393,11 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
             assignedDuties: customDuties,
             mustChangePassword: mustChangePassword,
             isTemporaryPassword: mustChangePassword,
-            temporaryPassword: mustChangePassword ? temporaryPassword : '',
+            adminId: currentUser.uid,
             inviteStatus: mustChangePassword ? 'pending' : 'active',
             invitedAt: new Date().toISOString(),
+            inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+            status: 'active' as const,
           });
         } catch (_) {}
       }

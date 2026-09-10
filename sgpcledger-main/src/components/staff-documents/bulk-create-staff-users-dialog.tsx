@@ -122,7 +122,6 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
     currentUserProfile,
     currentBranchId: branchRootId,
     updateUserProfile,
-    db,
   } = useData();
   const { toast } = useToast();
   const router = useRouter();
@@ -411,7 +410,6 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
           inviterName: currentUserProfile?.displayName || 'Administration',
           portalUrl,
           autoDispatchGmail: autoDispatchGmail,
-          db: db,
           allUsers: allUsers,
         });
 

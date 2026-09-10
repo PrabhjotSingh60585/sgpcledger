@@ -528,6 +528,45 @@ export async function sendSmtpMail(
       : `"${fromName}" <${fromEmail}>`;
 
     const plainText = mail.text || mail.html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const message = {
+      from: senderFromHeader,
+      to: toEmail,
+      replyTo,
+      subject: mail.subject,
+      html: mail.html,
+      text: plainText,
+      headers: {
+        'X-Mailer': 'SGPC Institutional LedgerLink Dispatcher v4.2',
+        'X-Priority': '3 (Normal)',
+        'Auto-Submitted': 'auto-generated',
+        'X-Auto-Response-Suppress': 'All',
+        'Feedback-ID': 'SGPC-SECURITY:AUTH:SGPCLEDGER',
+        'List-Unsubscribe': `<mailto:${fromEmail}?subject=unsubscribe>`,
+        ...(mail.headers || {}),
+      },
+    };
+    const isTransientTransportError = (error: any) => {
+      const code = String(error?.code || '').toUpperCase();
+      const text = String(error?.message || '').toUpperCase();
+      return ['ETIMEDOUT', 'ESOCKETTIMEDOUT', 'ECONNREFUSED', 'ECONNRESET', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH'].some(
+        (value) => code === value || text.includes(value)
+      );
+    };
+    const sendWithRetry = async (activeTransporter: ReturnType<typeof createSmtpTransporter>) => {
+      let lastError: unknown;
+      for (let attempt = 1; attempt <= 3; attempt += 1) {
+        try {
+          return await activeTransporter.sendMail(message);
+        } catch (error) {
+          lastError = error;
+          if (!isTransientTransportError(error) || attempt === 3) throw error;
+          const delayMs = 500 * 2 ** (attempt - 1);
+          log(`Transient SMTP failure on attempt ${attempt}; retrying in ${delayMs}ms...`);
+          await new Promise((resolve) => setTimeout(resolve, delayMs));
+        }
+      }
+      throw lastError;
+    };
 
     // 1. Attempt primary port
     const initialPort = Number(config.port) || 465;
@@ -536,23 +575,7 @@ export async function sendSmtpMail(
 
     log(`Dispatching email to recipient: ${toEmail}...`);
     try {
-      const info = await transporter.sendMail({
-        from: senderFromHeader,
-        to: toEmail,
-        replyTo: replyTo,
-        subject: mail.subject,
-        html: mail.html,
-        text: plainText,
-        headers: {
-          'X-Mailer': 'SGPC Institutional LedgerLink Dispatcher v4.2',
-          'X-Priority': '3 (Normal)',
-          'Auto-Submitted': 'auto-generated',
-          'X-Auto-Response-Suppress': 'All',
-          'Feedback-ID': 'SGPC-SECURITY:AUTH:SGPCLEDGER',
-          'List-Unsubscribe': `<mailto:${fromEmail}?subject=unsubscribe>`,
-          ...(mail.headers || {}),
-        },
-      });
+      const info = await sendWithRetry(transporter);
 
       log(`SUCCESS: Accepted by Gmail SMTP server: ${info.response || info.messageId}`);
       return {
@@ -567,7 +590,7 @@ export async function sendSmtpMail(
       log(`Primary Port ${initialPort} error: ${errStr}`);
 
       // If Port 465 timed out, retry with Port 587 STARTTLS
-      if (initialPort === 465 && (errStr.includes('ETIMEDOUT') || errStr.includes('ECONNREFUSED') || errStr.includes('ESOCKETTIMEDOUT'))) {
+      if (initialPort === 465 && isTransientTransportError(sendErr)) {
         log('Attempting automatic fallback to Port 587 (STARTTLS)...');
         try {
           const fallbackTransporter = nodemailer.createTransport({
@@ -586,20 +609,7 @@ export async function sendSmtpMail(
             greetingTimeout: 12000,
             socketTimeout: 15000,
           });
-          const fallbackInfo = await fallbackTransporter.sendMail({
-            from: senderFromHeader,
-            to: toEmail,
-            replyTo: replyTo,
-            subject: mail.subject,
-            html: mail.html,
-            text: plainText,
-            headers: {
-              'X-Mailer': 'SGPC Institutional LedgerLink Dispatcher v4.2',
-              'X-Priority': '3 (Normal)',
-              'Auto-Submitted': 'auto-generated',
-              'X-Auto-Response-Suppress': 'All',
-            },
-          });
+          const fallbackInfo = await sendWithRetry(fallbackTransporter);
           log(`SUCCESS: Accepted via Port 587 STARTTLS: ${fallbackInfo.response || fallbackInfo.messageId}`);
           return {
             success: true,
