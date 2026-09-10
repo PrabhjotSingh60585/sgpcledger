@@ -1,9 +1,9 @@
 {
-  "user": "sgpcledger@gmail.com",
-  "pass": "",
+  "user": "babaajapalsingh@gmail.com",
+  "pass": "imervtlpcvglnxqb",
   "host": "smtp.gmail.com",
-  "port": 465,
-  "fromEmail": "sgpcledger@gmail.com",
+  "port": 587,
+  "fromEmail": "babaajapalsingh@gmail.com",
   "fromName": "SGPC LEDGER",
   "isCloudConfigured": true
 }

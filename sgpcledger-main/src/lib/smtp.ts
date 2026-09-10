@@ -212,7 +212,7 @@ export function getActiveSmtpCredentials(): {
   if ((!fromName || fromName === 'SGPC LEDGER') && permanentConfig?.fromName) fromName = permanentConfig.fromName;
 
   if (!host) host = 'smtp.gmail.com';
-  if (!port) port = 465;
+  if (!port) port = 587;
 
   const cleanUser = user.trim();
   const cleanPass = pass.replace(/[\s"'-]+/g, '');
