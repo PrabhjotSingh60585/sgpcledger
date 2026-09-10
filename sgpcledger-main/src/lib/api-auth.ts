@@ -1,7 +1,10 @@
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import type { UserProfile } from '@/lib/types';
 
-export const SUPER_ADMIN_UID = '8zH7VYp5CzOTFTowKJiwcPf9f023';
+export const SUPER_ADMIN_UIDS = [
+  '8zH7VYp5CzOTFTowKJiwcPf9f023',
+  'qfNmMOdLBFcvGv5whZusePkRSpF2',
+];
 
 export type AdminRequestContext = {
   uid: string;
@@ -19,7 +22,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
     const decodedToken = await getAdminAuth().verifyIdToken(token);
     const profileSnapshot = await getAdminDb().collection('users').doc(decodedToken.uid).get();
     const profile = profileSnapshot.data() as UserProfile | undefined;
-    const isSuperAdmin = decodedToken.uid === SUPER_ADMIN_UID || profile?.role === 'superadmin';
+    const isSuperAdmin = SUPER_ADMIN_UIDS.includes(decodedToken.uid) || profile?.role === 'superadmin';
 
     if (!profile || (!isSuperAdmin && !['admin', 'branch'].includes(profile.role || ''))) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;

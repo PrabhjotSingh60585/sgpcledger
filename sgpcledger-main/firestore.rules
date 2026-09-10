@@ -13,6 +13,7 @@ service cloud.firestore {
     function isSuperAdmin() {
       return isSignedIn() && (
         request.auth.uid == '8zH7VYp5CzOTFTowKJiwcPf9f023' ||
+        request.auth.uid == 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
           currentProfile().data.role == 'superadmin'
