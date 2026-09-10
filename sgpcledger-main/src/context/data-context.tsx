@@ -25,6 +25,7 @@ interface DataContextType {
   currentUser: User | null;
   currentUserProfile: UserProfile | null;
   currentUserRole: 'admin' | 'branch' | 'user';
+  isSuperAdmin: boolean;
   currentBranchId: string | null;
   allUsers: UserProfile[];
   safeUsers: UserProfile[];
@@ -241,7 +242,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     return rawUserProfile || (typeof window !== 'undefined' ? getActiveOfflineSession() : null);
   }, [rawUserProfile]);
 
-  const isSuperAdmin = React.useMemo(() => user?.uid === '8zH7VYp5CzOTFTowKJiwcPf9f023', [user]);
+  const isSuperAdmin = React.useMemo(
+    () => user?.uid === '8zH7VYp5CzOTFTowKJiwcPf9f023' || currentUserProfile?.role === 'superadmin',
+    [user, currentUserProfile]
+  );
   const isAdmin = React.useMemo(() => currentUserProfile?.role === 'admin' || isSuperAdmin, [currentUserProfile, isSuperAdmin]);
   const isBranch = React.useMemo(() => currentUserProfile?.role === 'branch', [currentUserProfile]);
   const currentUserRole = React.useMemo((): 'admin' | 'branch' | 'user' => isAdmin ? 'admin' : isBranch ? 'branch' : 'user', [isAdmin, isBranch]);
@@ -1022,7 +1026,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const isLoading = isProfileLoading && !currentUserProfile;
 
   const contextValue: DataContextType = {
-    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, 
+    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     parties: parties || [], advances: advances || [], expenses: expenses || [], bills: bills || [], purchaseOrders: purchaseOrders || [], bankDetails: bankDetails || [], 
     salaries: salaries || [], employees: employees || [], salaryStructures: salaryStructures || [], employeeGroups: employeeGroups || [], shifts: shifts || [], 
     teamMembers: teamMembers || [], roles: roles || [], contractTypes: contractTypes || [], stockItems: stockItems || [], stockCategories: stockCategories || [], stockLedgerEntries: stockLedgerEntries || [], stores: stores || [], storeItems: storeItems || [], storeLedgerEntries: storeLedgerEntries || [], 

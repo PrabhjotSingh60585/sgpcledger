@@ -491,10 +491,14 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
         });
       }
     } catch (err: any) {
+      const rawMessage = err?.message || '';
+      const description = rawMessage.includes('Server Components render') || rawMessage.includes('digest property')
+        ? 'The invitation service failed on the cloud server. Check Gmail SMTP secrets in the cloud deployment and try again.'
+        : rawMessage || 'Could not send email. Please copy credentials manually.';
       toast({
         variant: 'destructive',
         title: 'Dispatch Failed',
-        description: err?.message || 'Could not send email. Please copy credentials manually.',
+        description,
       });
     } finally {
       setIsResendingGmail(false);

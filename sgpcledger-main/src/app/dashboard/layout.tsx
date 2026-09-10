@@ -8,6 +8,7 @@ import { DataProvider, useData } from '@/context/data-context';
 import { useUser } from '@/firebase';
 import { useFirestore } from '@/firebase/provider';
 import { useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { ClientOnly } from '@/components/client-only';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
@@ -24,8 +25,15 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const { currentUserProfile, isProfileLoading } = useData();
   const db = useFirestore();
   const router = useRouter();
+  const pathname = usePathname();
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+
+  useEffect(() => {
+    if (currentUserProfile?.role === 'superadmin' && pathname === '/dashboard') {
+      router.replace('/dashboard/super-admin');
+    }
+  }, [currentUserProfile?.role, pathname, router]);
 
   // Auto-sync SMTP gateway credentials from Firestore to this PC if missing
   useEffect(() => {

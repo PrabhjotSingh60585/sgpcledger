@@ -18,7 +18,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
     const decodedToken = await getAdminAuth().verifyIdToken(token);
     const profileSnapshot = await getAdminDb().collection('users').doc(decodedToken.uid).get();
     const profile = profileSnapshot.data() as UserProfile | undefined;
-    const isSuperAdmin = decodedToken.uid === SUPER_ADMIN_UID;
+    const isSuperAdmin = decodedToken.uid === SUPER_ADMIN_UID || profile?.role === 'superadmin';
 
     if (!profile || (!isSuperAdmin && profile.role !== 'admin')) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;

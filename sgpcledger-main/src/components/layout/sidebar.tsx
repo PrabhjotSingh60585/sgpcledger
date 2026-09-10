@@ -45,7 +45,7 @@ import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { currentUser, currentUserRole, advances, salaries, currentUserProfile, leaveRequests, staffDocuments } = useData();
+  const { currentUser, currentUserRole, advances, salaries, currentUserProfile, leaveRequests, staffDocuments, isSuperAdmin } = useData();
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
@@ -115,6 +115,7 @@ export function AppSidebar() {
     {
         label: 'SYSTEM ARCHIVE',
         items: [
+        ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
             { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports' },
             { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'] },
             { href: '/dashboard/parties', label: 'Beneficiaries', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties' },
