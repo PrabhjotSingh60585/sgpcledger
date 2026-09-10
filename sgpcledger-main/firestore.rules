@@ -11,7 +11,13 @@ service cloud.firestore {
     }
 
     function isSuperAdmin() {
-      return isSignedIn() && request.auth.uid == '8zH7VYp5CzOTFTowKJiwcPf9f023' &&
+      return isSignedIn() && (
+        request.auth.uid == '8zH7VYp5CzOTFTowKJiwcPf9f023' ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          currentProfile().data.role == 'superadmin'
+        )
+      ) &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended';
