@@ -130,6 +130,15 @@ export function AppSidebar() {
     }
   ];
 
+  const visibleNavGroups = isSuperAdmin
+    ? navGroups
+        .filter((group) => group.label === 'SYSTEM ARCHIVE' || group.label === 'PREFERENCES')
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item: any) => item.href === '/dashboard/super-admin' || item.href === '/dashboard/help'),
+        }))
+    : navGroups;
+
   const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty }: any) => {
     if (roles && !roles.includes(currentUserRole)) return null;
     if (duty && !can(duty)) return null;
@@ -181,7 +190,7 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-6 md:space-y-8 pt-2 md:pt-4">
-        {navGroups.map((group) => (
+        {visibleNavGroups.map((group) => (
             <SidebarGroup key={group.label} className="p-0">
                 <SidebarGroupLabel className="text-[8px] md:text-[9px] font-black uppercase text-white/20 tracking-[0.4em] px-4 mb-2 md:mb-3">
                     {group.label}

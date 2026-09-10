@@ -47,6 +47,39 @@ SGPC_NOREPLY_EMAIL=no-reply@sgpcledger.org
 SGPC_FROM_NAME=SGPC LEDGER
 ```
 
+#### Method C: Permanent Cloud Deployment Setup
+
+Never commit the Gmail app password to GitHub. Add it as an encrypted secret in the service that runs the app.
+
+**Firebase App Hosting**
+
+The repository already references these Secret Manager names in `apphosting.yaml`:
+
+```text
+GMAIL_USER
+GMAIL_APP_PASSWORD
+```
+
+Create/update both secrets in the Firebase project, then redeploy App Hosting. The remaining SMTP values are non-secret and are configured in `apphosting.yaml`.
+
+**Vercel**
+
+Add these Environment Variables in the Vercel project for Production, Preview, and Development as appropriate:
+
+```text
+GMAIL_USER
+GMAIL_APP_PASSWORD
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SGPC_NOREPLY_EMAIL=babaajapalsingh@gmail.com
+SGPC_FROM_NAME=SGPC LEDGER
+```
+
+**GitHub Actions**
+
+If GitHub Actions deploys the app, add `GMAIL_USER` and `GMAIL_APP_PASSWORD` under repository or environment secrets and map them into the deployment command. Do not put the values in workflow YAML, `.env.example`, commits, or build artifacts.
+
 ---
 
 ## 🛡️ Anti-Spam & Deliverability Guarantees

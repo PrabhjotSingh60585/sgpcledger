@@ -93,7 +93,16 @@ service cloud.firestore {
       );
       allow create: if isSuperAdmin();
       allow update: if isSuperAdmin() || (
-        isSignedIn() && request.auth.uid == userId &&
+        isActiveUser() && request.auth.uid == userId &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.adminId == resource.data.adminId &&
+        request.resource.data.status == resource.data.status &&
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.governedBranchIds == resource.data.governedBranchIds
+      ) || (
+        isAdmin() &&
+        resource.data.adminId == request.auth.uid &&
         request.resource.data.uid == resource.data.uid &&
         request.resource.data.role == resource.data.role &&
         request.resource.data.adminId == resource.data.adminId &&

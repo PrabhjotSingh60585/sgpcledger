@@ -7,6 +7,7 @@ export type AdminRequestContext = {
   uid: string;
   profile: UserProfile;
   isSuperAdmin: boolean;
+  isBranch: boolean;
 };
 
 export async function getAdminRequestContext(req: Request): Promise<AdminRequestContext | null> {
@@ -20,13 +21,14 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
     const profile = profileSnapshot.data() as UserProfile | undefined;
     const isSuperAdmin = decodedToken.uid === SUPER_ADMIN_UID || profile?.role === 'superadmin';
 
-    if (!profile || (!isSuperAdmin && profile.role !== 'admin')) return null;
+    if (!profile || (!isSuperAdmin && !['admin', 'branch'].includes(profile.role || ''))) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
     return {
       uid: decodedToken.uid,
       profile,
       isSuperAdmin,
+      isBranch: profile.role === 'branch',
     };
   } catch {
     return null;

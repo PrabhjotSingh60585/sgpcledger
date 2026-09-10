@@ -208,11 +208,10 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
   // Guess best preset for an employee based on their designation
   const guessPresetFromDesignation = (desig: string): string => {
     const d = (desig || '').toLowerCase();
-    if (d.includes('principal') || d.includes('headmaster') || d.includes('director')) return 'principal';
-    if (d.includes('account') || d.includes('cashier') || d.includes('bursar') || d.includes('clerk')) return 'accountant';
+    if (d.includes('auditor') || d.includes('inspect') || d.includes('principal') || d.includes('headmaster') || d.includes('director')) return 'auditor_compliance';
+    if (d.includes('account') || d.includes('cashier') || d.includes('bursar') || d.includes('clerk')) return 'payroll_hr';
     if (d.includes('salary') || d.includes('hr') || d.includes('payroll')) return 'payroll_hr';
-    if (d.includes('store') || d.includes('stock') || d.includes('inventory') || d.includes('custodian')) return 'store_incharge';
-    if (d.includes('auditor') || d.includes('inspect')) return 'auditor_readonly';
+    if (d.includes('store') || d.includes('stock') || d.includes('inventory') || d.includes('custodian')) return 'procurement_store';
     return 'general_staff';
   };
 

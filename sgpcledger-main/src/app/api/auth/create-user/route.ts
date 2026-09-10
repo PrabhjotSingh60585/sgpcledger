@@ -48,11 +48,23 @@ export async function POST(req: Request) {
     const cleanEmail = email.toLowerCase().trim();
     const cleanName = (name || cleanEmail.split('@')[0]).trim();
     const targetRole: 'admin' | 'branch' | 'user' = role === 'admin' ? 'admin' : role === 'branch' ? 'branch' : 'user';
+    if (requester.isBranch && targetRole !== 'user') {
+      return NextResponse.json({ success: false, error: 'Branch accounts can invite staff users only.' }, { status: 403 });
+    }
     if (targetRole === 'admin' && !requester.isSuperAdmin) {
       return NextResponse.json({ success: false, error: 'Only Super Admin can create administrators.' }, { status: 403 });
     }
-    const effectiveAdminId = requester.isSuperAdmin ? adminId : requester.uid;
+    const effectiveAdminId = requester.isSuperAdmin
+      ? adminId
+      : requester.isBranch
+        ? requester.profile.adminId || requester.uid
+        : requester.uid;
     const effectiveInviterId = requester.uid;
+    const finalBranchIdForRequest = targetRole === 'branch'
+      ? undefined
+      : requester.isBranch
+        ? requester.profile.branchId || 'main_branch'
+        : branchId || 'main_branch';
     const SUPER_ADMIN_UID = '8zH7VYp5CzOTFTowKJiwcPf9f023';
 
     let finalUid = '';
@@ -112,7 +124,7 @@ export async function POST(req: Request) {
       }
 
       if (adminSdkWorked && finalUid) {
-        const finalBranchId = targetRole === 'branch' ? finalUid : branchId || 'main_branch';
+        const finalBranchId = targetRole === 'branch' ? finalUid : finalBranchIdForRequest!;
 
         // Save profile in Firestore via Admin DB
         const userProfileData: Record<string, any> = {
@@ -253,7 +265,7 @@ export async function POST(req: Request) {
             role: { stringValue: targetRole },
             designation: { stringValue: designation },
             createdBy: { stringValue: effectiveInviterId },
-            branchId: { stringValue: targetRole === 'branch' ? finalUid : branchId || 'main_branch' },
+            branchId: { stringValue: targetRole === 'branch' ? finalUid : finalBranchIdForRequest },
             assignedPresetId: { stringValue: assignedPresetId },
             mustChangePassword: { booleanValue: Boolean(isInviteMode) },
             isTemporaryPassword: { booleanValue: Boolean(isInviteMode) },
@@ -287,7 +299,7 @@ export async function POST(req: Request) {
       }
     }
 
-    const finalBranchId = targetRole === 'branch' ? finalUid : branchId || 'main_branch';
+    const finalBranchId = targetRole === 'branch' ? finalUid : finalBranchIdForRequest!;
 
     // 3. Dispatch Live Gmail Invitation
     let emailDispatchResult: any = { sent: false, simulated: true };
@@ -328,7 +340,6 @@ export async function POST(req: Request) {
           role: targetRole,
           designation: designation,
           branchId: finalBranchId,
-          temporaryPassword: temporaryPassword,
         },
         isExistingUser,
         emailDispatch: emailDispatchResult,

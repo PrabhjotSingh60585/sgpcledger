@@ -150,6 +150,12 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
     if (apiData && apiData.success && apiData.user?.uid) {
       return apiData;
     }
+    if (apiData && !response.ok) {
+      return {
+        success: false,
+        error: apiData.error || `User provisioning rejected by server (${response.status}).`,
+      };
+    }
   } catch (apiErr) {
     console.warn('[Create-User API route unreachable, executing client-side fallback]:', apiErr);
   }
