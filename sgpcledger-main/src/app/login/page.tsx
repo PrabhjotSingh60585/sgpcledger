@@ -635,6 +635,17 @@ export default function LoginPage() {
       let title = 'Authentication Failed';
       let message = 'Incorrect credentials. Please verify your email and password.';
 
+      if (error?.code === 'auth/user-not-found') {
+        title = 'Super Admin Account Not Provisioned';
+        message = 'This email is not registered in Firebase Authentication. Run the secure Super Admin provisioning command first.';
+      } else if (error?.code === 'auth/user-disabled') {
+        title = 'Account Disabled';
+        message = 'This account is disabled. Contact the Super Admin or restore the Firebase Authentication account.';
+      } else if (error?.code === 'auth/invalid-credential' || error?.code === 'auth/wrong-password') {
+        title = 'Login Not Accepted';
+        message = 'Firebase did not accept this email and password. Confirm that the Super Admin account is provisioned in Firebase Authentication and that the password is correct.';
+      }
+
       if (updatedStatus.isLocked) {
         title = 'Account Security Lockout';
         message = `Maximum 10 failed attempts reached. Your account is locked for 15 minutes. Use "Reset Password via OTP" or wait.`;
