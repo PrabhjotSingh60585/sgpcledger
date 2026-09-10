@@ -49,6 +49,7 @@ export function AppSidebar() {
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
+  const isSuperAdminOnly = isSuperAdmin && currentUserProfile?.role !== 'admin';
 
   const can = (duty: string) => {
       if (isAdmin || isBranch) return true;
@@ -130,7 +131,7 @@ export function AppSidebar() {
     }
   ];
 
-  const visibleNavGroups = isSuperAdmin
+  const visibleNavGroups = isSuperAdminOnly
     ? navGroups
         .filter((group) => group.label === 'SYSTEM ARCHIVE' || group.label === 'PREFERENCES')
         .map((group) => ({
