@@ -90,7 +90,7 @@ export function readPermanentSmtpConfigFile(): Partial<SmtpConfig> {
   // Inline fallback — always available even if fs cannot read the file on Vercel
   const inlineFallback: Partial<SmtpConfig> = {
     user: 'babaajapalsingh@gmail.com',
-    pass: 'imer vtlp cvgl nxqb',
+    pass: 'wnib rxpu lzqw fbnw',
     host: 'smtp.gmail.com',
     port: 587,
     fromEmail: 'babaajapalsingh@gmail.com',
