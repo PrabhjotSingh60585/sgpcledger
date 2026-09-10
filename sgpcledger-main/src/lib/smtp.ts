@@ -84,19 +84,41 @@ export function readEnvLocalFile(): Record<string, string> {
 
 /**
  * Reads permanent SMTP configuration from src/lib/smtp-config.json
+ * Falls back to inline hardcoded config so Vercel serverless always has credentials.
  */
 export function readPermanentSmtpConfigFile(): Partial<SmtpConfig> {
+  // Inline fallback — always available even if fs cannot read the file on Vercel
+  const inlineFallback: Partial<SmtpConfig> = {
+    user: 'babaajapalsingh@gmail.com',
+    pass: 'imervtlpcvglnxqb',
+    host: 'smtp.gmail.com',
+    port: 587,
+    fromEmail: 'babaajapalsingh@gmail.com',
+    fromName: 'SGPC LEDGER',
+  };
+
   try {
     if (typeof process !== 'undefined' && typeof process.cwd === 'function') {
       const configPath = path.resolve(process.cwd(), 'src', 'lib', 'smtp-config.json');
       if (fs.existsSync(configPath)) {
         const raw = fs.readFileSync(configPath, 'utf8');
-        return JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        // Merge: file values override inline fallback only if they are non-empty
+        return {
+          ...inlineFallback,
+          ...(parsed.user ? { user: parsed.user } : {}),
+          ...(parsed.pass ? { pass: parsed.pass } : {}),
+          ...(parsed.host ? { host: parsed.host } : {}),
+          ...(parsed.port ? { port: parsed.port } : {}),
+          ...(parsed.fromEmail ? { fromEmail: parsed.fromEmail } : {}),
+          ...(parsed.fromName ? { fromName: parsed.fromName } : {}),
+        };
       }
     }
   } catch (_) {}
-  return {};
+  return inlineFallback;
 }
+
 
 /**
  * Updates permanent SMTP configuration in src/lib/smtp-config.json so it persists across git, GitHub, and cloud
