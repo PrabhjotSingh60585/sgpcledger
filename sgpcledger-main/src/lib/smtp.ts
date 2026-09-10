@@ -328,6 +328,10 @@ export function createSmtpTransporter(config: SmtpConfig) {
   const host = config.host || 'smtp.gmail.com';
   const port = Number(config.port) || 465;
   const isSecure = port === 465;
+  const isVercelRuntime = process.env.VERCEL === '1';
+  const connectionTimeout = isVercelRuntime ? 5000 : 12000;
+  const greetingTimeout = isVercelRuntime ? 5000 : 12000;
+  const socketTimeout = isVercelRuntime ? 7000 : 15000;
   const cleanUser = (config.user || '').trim();
   const cleanPass = (config.pass || '').replace(/[\s"'-]+/g, '');
   const isGmail = host.toLowerCase().includes('gmail.com') || cleanUser.toLowerCase().endsWith('@gmail.com') || cleanUser.toLowerCase().endsWith('@googlemail.com');
@@ -343,9 +347,9 @@ export function createSmtpTransporter(config: SmtpConfig) {
         rejectUnauthorized: false,
         minVersion: 'TLSv1.2',
       },
-      connectionTimeout: 12000,
-      greetingTimeout: 12000,
-      socketTimeout: 15000,
+      connectionTimeout,
+      greetingTimeout,
+      socketTimeout,
     });
   }
 
@@ -361,9 +365,9 @@ export function createSmtpTransporter(config: SmtpConfig) {
       rejectUnauthorized: false,
       minVersion: 'TLSv1.2',
     },
-    connectionTimeout: 12000,
-    greetingTimeout: 12000,
-    socketTimeout: 15000,
+    connectionTimeout,
+    greetingTimeout,
+    socketTimeout,
   });
 }
 
@@ -554,13 +558,14 @@ export async function sendSmtpMail(
     };
     const sendWithRetry = async (activeTransporter: ReturnType<typeof createSmtpTransporter>) => {
       let lastError: unknown;
-      for (let attempt = 1; attempt <= 3; attempt += 1) {
+      const maxAttempts = process.env.VERCEL === '1' ? 2 : 3;
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         try {
           return await activeTransporter.sendMail(message);
         } catch (error) {
           lastError = error;
-          if (!isTransientTransportError(error) || attempt === 3) throw error;
-          const delayMs = 500 * 2 ** (attempt - 1);
+          if (!isTransientTransportError(error) || attempt === maxAttempts) throw error;
+          const delayMs = process.env.VERCEL === '1' ? 250 : 500 * 2 ** (attempt - 1);
           log(`Transient SMTP failure on attempt ${attempt}; retrying in ${delayMs}ms...`);
           await new Promise((resolve) => setTimeout(resolve, delayMs));
         }
@@ -569,9 +574,12 @@ export async function sendSmtpMail(
     };
 
     // 1. Attempt primary port
-    const initialPort = Number(config.port) || 465;
+    const initialPort = process.env.VERCEL === '1' && Number(config.port) === 465
+      ? 587
+      : Number(config.port) || 465;
     log(`Initializing Nodemailer transport (${config.host || 'smtp.gmail.com'}:${initialPort})...`);
-    let transporter = createSmtpTransporter(config);
+    const effectiveConfig = { ...config, port: initialPort, secure: initialPort === 465 };
+    let transporter = createSmtpTransporter(effectiveConfig);
 
     log(`Dispatching email to recipient: ${toEmail}...`);
     try {
