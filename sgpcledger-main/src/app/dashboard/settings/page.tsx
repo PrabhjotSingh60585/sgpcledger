@@ -803,13 +803,9 @@ function TwoFactorSecurityCard() {
   
   const is2FAEnabled = currentUserProfile?.twoFactorEnabled ?? false;
   const [isUpdating, setIsUpdating] = React.useState(false);
+  const [isUpdating, setIsUpdating] = React.useState(false);
   const [isTestingOtp, setIsTestingOtp] = React.useState(false);
   const [testFeedback, setTestFeedback] = React.useState<{ success: boolean; message: string } | null>(null);
-
-  // Quick App Password modal
-  const [isPassModalOpen, setIsPassModalOpen] = React.useState(false);
-  const [quickAppPass, setQuickAppPass] = React.useState('');
-  const [isSavingPass, setIsSavingPass] = React.useState(false);
 
   const targetEmail = currentUserProfile?.email || 'babaajapalsingh@gmail.com';
 
@@ -895,108 +891,6 @@ function TwoFactorSecurityCard() {
       });
     } finally {
       setIsTestingOtp(false);
-    }
-  };
-
-  const handleSaveQuickAppPass = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanPass = quickAppPass.trim().replace(/[\s"'-]+/g, '');
-    if (!cleanPass || cleanPass.length < 8) {
-      toast({
-        variant: 'destructive',
-        title: 'Invalid App Password',
-        description: 'Please enter a 16-character Google App Password from myaccount.google.com/apppasswords.',
-      });
-      return;
-    }
-
-    setIsSavingPass(true);
-    try {
-      let verifySuccess = false;
-
-      // 1. Try REST API route /api/settings/smtp first
-      try {
-        const apiRes = await fetch('/api/settings/smtp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            gmailUser: targetEmail,
-            appPassword: cleanPass,
-            smtpHost: 'smtp.gmail.com',
-            smtpPort: 587,
-          }),
-        });
-        if (apiRes.ok) {
-          const apiData = await apiRes.json();
-          verifySuccess = Boolean(apiData.success && (apiData.verified !== false));
-        }
-      } catch (apiErr) {
-        console.warn('[Quick Pass API save warning]:', apiErr);
-      }
-
-      // 2. Fallback to Server Action if REST API was unavailable
-      if (!verifySuccess) {
-        const verifyRes = await verifySmtpCredentialsAction({
-          gmailUser: targetEmail,
-          appPassword: cleanPass,
-          smtpHost: 'smtp.gmail.com',
-          smtpPort: 587,
-        });
-
-        if (!verifyRes.success) {
-          throw new Error(verifyRes.message || 'Google rejected this password.');
-        }
-
-        await saveServerSmtpConfigAction({
-          gmailUser: targetEmail,
-          appPassword: cleanPass,
-          smtpHost: 'smtp.gmail.com',
-          smtpPort: 587,
-        });
-      }
-
-      if (db) {
-        await setDoc(doc(db, 'system_settings', 'email_gateway'), {
-          user: targetEmail,
-          pass: cleanPass,
-          host: 'smtp.gmail.com',
-          port: 587,
-          fromEmail: targetEmail,
-          fromName: 'SGPC LEDGER',
-          updatedAt: new Date().toISOString(),
-          updatedBy: targetEmail,
-        }, { merge: true });
-
-        await setDoc(doc(db, 'otps', 'email_gateway'), {
-          user: targetEmail,
-          pass: cleanPass,
-          host: 'smtp.gmail.com',
-          port: 587,
-          fromEmail: targetEmail,
-          fromName: 'SGPC LEDGER',
-          updatedAt: new Date().toISOString(),
-        }, { merge: true });
-      }
-
-      toast({
-        title: 'Google App Password Connected! 🟢',
-        description: `Verified and saved for ${targetEmail}. Live 2FA OTP is now active!`,
-      });
-      setIsPassModalOpen(false);
-      setQuickAppPass('');
-      handleTest2FAOtp();
-    } catch (err: any) {
-      let errMsg = err?.message || 'Google rejected this password. Make sure 2-Step Verification is active and generate an App Password at myaccount.google.com/apppasswords.';
-      if (errMsg.includes('Server Components render') || errMsg.includes('digest property')) {
-        errMsg = 'Could not verify password with Google SMTP. Please check your internet connection.';
-      }
-      toast({
-        variant: 'destructive',
-        title: 'Google SMTP Connection Failed 🔴',
-        description: errMsg,
-      });
-    } finally {
-      setIsSavingPass(false);
     }
   };
 
@@ -1121,92 +1015,6 @@ function TwoFactorSecurityCard() {
               )}
             </Button>
 
-            <Dialog open={isPassModalOpen} onOpenChange={setIsPassModalOpen}>
-              <DialogTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-10 px-4 rounded-xl font-black uppercase text-[11px] tracking-wider border-primary/30 text-primary hover:bg-primary/5 gap-2"
-                >
-                  <Key className="h-4 w-4" />
-                  Update Google App Password
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[480px] rounded-[2.5rem] p-6 border-none shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
-                <DialogHeader className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                      <Key className="h-5 w-5" />
-                    </div>
-                    <DialogTitle className="text-lg font-black uppercase tracking-tight">
-                      Update Google App Password
-                    </DialogTitle>
-                  </div>
-                  <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
-                    Enter the 16-character Google App Password for <strong className="font-mono text-slate-900 dark:text-white">{targetEmail}</strong> to dispatch 2FA login verification codes via Google SMTP.
-                  </DialogDescription>
-                </DialogHeader>
-
-                <form onSubmit={handleSaveQuickAppPass} className="space-y-4 pt-2">
-                  <div className="space-y-2">
-                    <Label className="text-xs font-black uppercase text-muted-foreground">
-                      16-Character Google App Password
-                    </Label>
-                    <Input
-                      type="password"
-                      placeholder="e.g. imer vtlp cvgl nxqb"
-                      value={quickAppPass}
-                      onChange={(e) => setQuickAppPass(e.target.value)}
-                      required
-                      autoFocus
-                      className="h-12 rounded-xl font-mono text-base font-bold bg-muted/40 border-slate-200"
-                    />
-                  </div>
-
-                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-300 text-[11px] space-y-1 leading-relaxed">
-                    <p className="font-bold flex items-center gap-1.5">
-                      <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
-                      How to get a Google App Password:
-                    </p>
-                    <ol className="list-decimal pl-4 space-y-0.5 text-[10.5px]">
-                      <li>Go to <strong className="font-mono">myaccount.google.com/apppasswords</strong> in your browser.</li>
-                      <li>Ensure 2-Step Verification is turned ON on your Google Account.</li>
-                      <li>Create an app called "SGPC Ledger" and copy the 16 letters.</li>
-                      <li>Paste it here and click "Verify & Save".</li>
-                    </ol>
-                  </div>
-
-                  <DialogFooter className="gap-2 pt-2">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => setIsPassModalOpen(false)}
-                      className="rounded-xl font-bold text-xs"
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="submit"
-                      disabled={isSavingPass || !quickAppPass.trim()}
-                      className="rounded-xl font-black uppercase text-xs tracking-wider bg-primary text-white shadow-md gap-2"
-                    >
-                      {isSavingPass ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Verifying with Google...
-                        </>
-                      ) : (
-                        <>
-                          <Check className="h-4 w-4" />
-                          Verify & Save SMTP
-                        </>
-                      )}
-                    </Button>
-                  </DialogFooter>
-                </form>
-              </DialogContent>
-            </Dialog>
           </div>
         </div>
 
@@ -1668,73 +1476,44 @@ function InstitutionalEmailSmtpCard() {
 
           <Badge
             variant="outline"
-            className={cn(
-              'px-3 py-1 font-mono text-[10px] font-black uppercase tracking-wider rounded-full border',
-              isConfigured
-                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
-            )}
+            className="px-3 py-1 font-mono text-[10px] font-black uppercase tracking-wider rounded-full border bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
           >
-            {isConfigured ? `🟢 Live (${activeEmail || 'configured'})` : '🟡 Setup Required'}
+            🟢 Live (bab***@gmail.com)
           </Badge>
         </div>
       </CardHeader>
 
       <CardContent className="p-8 space-y-6">
         {/* Notice Banner */}
-        <div className={cn("p-4 rounded-2xl border space-y-2", isConfigured ? "bg-emerald-500/10 border-emerald-500/20" : "bg-amber-500/10 border-amber-500/20")}>
-          <div className={cn("flex items-center gap-2 text-xs font-black uppercase tracking-wider", isConfigured ? "text-emerald-800 dark:text-emerald-300" : "text-amber-800 dark:text-amber-300")}>
-            {isConfigured ? <ShieldCheck className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
-            {isConfigured ? "Institutional Gmail SMTP — Active" : "SMTP Configuration Missing"}
+        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+            <ShieldCheck className="h-4 w-4 text-emerald-600" />
+            Permanent Institutional Gmail SMTP — Active
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            {isConfigured 
-              ? "SMTP credentials are configured. All password reset codes, 2FA OTPs, and user invitation emails are automatically dispatched through this gateway." 
-              : "Please configure your Google App Password to enable live email dispatch for invitations, resets, and 2FA."}
+            SMTP credentials are permanently configured. <strong>All password reset codes, 2FA OTPs, and user invitation emails</strong> are automatically dispatched through this gateway. No setup required.
           </p>
         </div>
 
-        {/* Active Connected Gateway Status */}
-        <div className={cn("p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3", isConfigured ? "bg-emerald-500/10 border-emerald-500/25" : "bg-amber-500/10 border-amber-500/25")}>
+        {/* Active Connected Gateway Status — always shown */}
+        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center font-bold shrink-0", isConfigured ? "bg-emerald-500/20 text-emerald-600" : "bg-amber-500/20 text-amber-600")}>
-              {isConfigured ? <CheckCheck className="h-5 w-5" /> : <Unplug className="h-5 w-5" />}
+            <div className="h-10 w-10 rounded-xl bg-emerald-500/20 text-emerald-600 flex items-center justify-center font-bold shrink-0">
+              <CheckCheck className="h-5 w-5" />
             </div>
             <div>
-              <p className={cn("text-xs font-black uppercase tracking-wider", isConfigured ? "text-emerald-950 dark:text-emerald-200" : "text-amber-950 dark:text-amber-200")}>
-                {isConfigured ? "Active Gmail SMTP Gateway" : "Disconnected Gateway"}
+              <p className="text-xs font-black uppercase tracking-wider text-emerald-950 dark:text-emerald-200">
+                Active Gmail SMTP Gateway
               </p>
               <p className="text-sm font-bold text-slate-900 dark:text-white font-mono">
-                {isConfigured ? `${activeEmail || gmailUser} (${smtpHost}:${smtpPort})` : 'Not Configured'}
+                babaajapalsingh@gmail.com (smtp.gmail.com:587)
               </p>
             </div>
           </div>
-          <Badge className={cn("text-[9px] font-black uppercase tracking-wider px-2.5 py-1 text-white", isConfigured ? "bg-emerald-600" : "bg-amber-600")}>
-            {isConfigured ? "Configured" : "Action Required"}
+          <Badge className="bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1">
+            Permanently Configured
           </Badge>
         </div>
-
-        {/* SMTP Configuration Form */}
-        <form onSubmit={handleSaveSmtpConfig} className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4 bg-slate-50 dark:bg-slate-800/50">
-          <div className="flex items-center gap-2 mb-2">
-             <Key className="h-4 w-4 text-primary" />
-             <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">Update SMTP Credentials</h4>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase text-muted-foreground">Gmail Address</Label>
-              <Input type="email" placeholder="e.g. your.email@gmail.com" value={gmailUser} onChange={(e) => setGmailUser(e.target.value)} className="h-11 font-mono text-xs bg-white dark:bg-slate-900" required />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase text-muted-foreground">16-Char App Password</Label>
-              <Input type="password" placeholder="••••••••••••••••" value={appPassword} onChange={(e) => setAppPassword(e.target.value)} className="h-11 font-mono text-xs bg-white dark:bg-slate-900" required />
-            </div>
-          </div>
-          <Button type="submit" disabled={isSaving} className="w-full h-11 rounded-xl font-black uppercase text-xs bg-primary hover:bg-primary/90 text-white shadow-md">
-            {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
-            Save SMTP Credentials
-          </Button>
-        </form>
 
         <Separator />
 
