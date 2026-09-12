@@ -144,18 +144,21 @@ export function OtpPasswordResetDialog({
 
       if (apiRes.ok) {
         const data = await apiRes.json();
-        if (data.success) return data;
-        throw new Error(data.error || 'Failed to dispatch code');
+        return data; // Return the exact API response directly, even if success is false (e.g. rate limit error)
       }
     } catch (apiErr: any) {
       console.warn('[OTP API Route Warning, trying action]:', apiErr?.message);
     }
 
-    // 2. Fallback to Server Action
-    return await sendPasswordResetOtpAction({
-      email: targetEmail,
-      workCategory: 'faculty_password_reset',
-    });
+    // 2. Fallback to Server Action ONLY if the API route physically crashes or network fails
+    try {
+      return await sendPasswordResetOtpAction({
+        email: targetEmail,
+        workCategory: 'faculty_password_reset',
+      });
+    } catch (actionErr: any) {
+      return { success: false, error: actionErr?.message };
+    }
   };
 
   // Step 1: Send OTP

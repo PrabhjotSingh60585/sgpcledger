@@ -839,14 +839,22 @@ function TwoFactorSecurityCard() {
       let res: any = null;
 
       try {
-        res = await sendTwoFactorGmailOtpAction({ email: targetEmail, isTest: true });
-      } catch (actionErr: any) {
-        console.warn('[2FA OTP Server Action Notice]:', actionErr?.message);
-        res = {
-          success: false,
-          error: 'Could not connect to Google SMTP gateway. Please verify your internet connection and 16-character Google App Password in Settings.',
-        };
-      }
+        // Try server action first
+        try {
+          res = await sendTwoFactorGmailOtpAction({ email: targetEmail, isTest: true });
+        } catch (actionErr: any) {
+          console.warn('[2FA OTP Server Action Notice]:', actionErr?.message);
+          // Fallback to REST API route (exactly like the bottom card)
+          try {
+            res = await fetch('/api/auth/otp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'send_2fa_otp', email: targetEmail, isTest: true }),
+            }).then(r => r.json());
+          } catch (apiErr: any) {
+            res = { success: false, error: apiErr?.message };
+          }
+        }
 
       // Sanitize internal Next.js Server Action error messages
       let errMessage = res?.error || 'Failed to dispatch via Google SMTP. Please verify your Google App Password.';
