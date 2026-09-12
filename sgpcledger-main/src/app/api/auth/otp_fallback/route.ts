@@ -20,7 +20,8 @@ export async function POST(req: Request) {
       
       // 1. Rate Limit Check
       if (!isTest) {
-        const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/two_factor_otps/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
+        const checkCollection = action === 'send_reset_otp' ? 'otps' : 'two_factor_otps';
+        const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${checkCollection}/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
         const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
@@ -37,7 +38,8 @@ export async function POST(req: Request) {
       const expiresAt = Date.now() + 10 * 60 * 1000;
 
       // 3. Save to Firestore
-      const patchUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/two_factor_otps/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
+      const collectionName = action === 'send_reset_otp' ? 'otps' : 'two_factor_otps';
+      const patchUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionName}/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
       await fetch(patchUrl, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
