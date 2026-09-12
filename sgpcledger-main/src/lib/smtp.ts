@@ -87,15 +87,8 @@ export function readEnvLocalFile(): Record<string, string> {
  * Falls back to inline hardcoded config so Vercel serverless always has credentials.
  */
 export function readPermanentSmtpConfigFile(): Partial<SmtpConfig> {
-  // Inline fallback — always available even if fs cannot read the file on Vercel
-  const inlineFallback: Partial<SmtpConfig> = {
-    user: 'babaajapalsingh@gmail.com',
-    pass: 'wnibrxpulzqwfbnw',
-    host: 'smtp.gmail.com',
-    port: 587,
-    fromEmail: 'babaajapalsingh@gmail.com',
-    fromName: 'SGPC LEDGER',
-  };
+  // Inline fallback removed to ensure proper fetching of real credentials from Firestore
+  const inlineFallback: Partial<SmtpConfig> = {};
 
   try {
     if (typeof process !== 'undefined' && typeof process.cwd === 'function') {
@@ -246,7 +239,7 @@ export function getActiveSmtpCredentials(): {
   );
 
   const effectiveUser = cleanUser || 'babaajapalsingh@gmail.com';
-  const effectivePass = cleanPass || 'wnibrxpulzqwfbnw';
+  const effectivePass = cleanPass || '';
   const effectivePort = port || 587;
 
   return {
