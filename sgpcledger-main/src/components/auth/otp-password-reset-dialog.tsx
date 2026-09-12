@@ -132,7 +132,7 @@ export function OtpPasswordResetDialog({
   const dispatchOtpRequest = async (targetEmail: string) => {
     // 1. Try dedicated API route first for rock-solid HTTP transport
     try {
-      const apiRes = await fetch('/api/auth/otp', {
+      const apiRes = await fetch('/api/auth/otp_fallback', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -144,20 +144,12 @@ export function OtpPasswordResetDialog({
 
       if (apiRes.ok) {
         const data = await apiRes.json();
-        return data; // Return the exact API response directly, even if success is false (e.g. rate limit error)
+        return data; 
+      } else {
+        return { success: false, error: 'Could not contact verification server.' };
       }
     } catch (apiErr: any) {
-      console.warn('[OTP API Route Warning, trying action]:', apiErr?.message);
-    }
-
-    // 2. Fallback to Server Action ONLY if the API route physically crashes or network fails
-    try {
-      return await sendPasswordResetOtpAction({
-        email: targetEmail,
-        workCategory: 'faculty_password_reset',
-      });
-    } catch (actionErr: any) {
-      return { success: false, error: actionErr?.message };
+      return { success: false, error: apiErr?.message };
     }
   };
 
@@ -259,7 +251,7 @@ export function OtpPasswordResetDialog({
       
       let result: any = null;
       try {
-        const apiRes = await fetch('/api/auth/otp', {
+        const apiRes = await fetch('/api/auth/otp_fallback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -271,15 +263,11 @@ export function OtpPasswordResetDialog({
         });
         if (apiRes.ok) {
           result = await apiRes.json();
+        } else {
+          result = { success: false, error: 'Could not contact verification server.' };
         }
-      } catch (_) {}
-
-      if (!result || !result.success) {
-        result = await resetPasswordWithOtpAction({
-          email: cleanEmail,
-          otp: cleanOtp,
-          newPassword,
-        });
+      } catch (err: any) {
+        result = { success: false, error: err.message };
       }
 
       if (!result || !result.success) {
