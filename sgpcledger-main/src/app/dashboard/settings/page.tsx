@@ -803,7 +803,6 @@ function TwoFactorSecurityCard() {
   
   const is2FAEnabled = currentUserProfile?.twoFactorEnabled ?? false;
   const [isUpdating, setIsUpdating] = React.useState(false);
-  const [isUpdating, setIsUpdating] = React.useState(false);
   const [isTestingOtp, setIsTestingOtp] = React.useState(false);
   const [testFeedback, setTestFeedback] = React.useState<{ success: boolean; message: string } | null>(null);
 
