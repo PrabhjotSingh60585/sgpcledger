@@ -28,7 +28,7 @@ type SuperAdminConfig = {
 };
 
 const defaultConfig: SuperAdminConfig = {
-  smtpHost: 'smtp.gmail.com', smtpPort: 465, requireMfaForAdmins: true,
+  smtpHost: 'smtp.gmail.com', smtpPort: 587, requireMfaForAdmins: true,
   requireMfaForBranches: false, invitationExpiryDays: 7, sessionTimeoutMinutes: 60,
   auditLogRetentionDays: 365, logAllUserActions: true, logAuthenticationEvents: true,
   enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true },

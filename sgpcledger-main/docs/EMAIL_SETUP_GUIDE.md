@@ -1,6 +1,6 @@
 # 📧 SGPC LEDGER ERP - Institutional Email & SMTP Setup Guide
 
-This guide explains how to configure live email delivery so that all **Verification Codes**, **Password Reset OTPs**, and **2-Step Verification (2FA)** emails land in users' **Primary Inboxes** from `SGPC LEDGER <no-reply@sgpcledger.org>` via Google SMTP (TLS/SSL `smtp.gmail.com:465`).
+This guide explains how to configure live email delivery so that all **Verification Codes**, **Password Reset OTPs**, and **2-Step Verification (2FA)** emails land in users' **Primary Inboxes** from `SGPC LEDGER <no-reply@sgpcledger.org>` via Google SMTP (TLS/SSL `smtp.gmail.com:587`).
 
 ---
 
@@ -41,8 +41,8 @@ GMAIL_APP_PASSWORD=abcd efgh ijkl mnop
 
 # SMTP Server Settings (Pre-configured)
 SMTP_HOST=smtp.gmail.com
-SMTP_PORT=465
-SMTP_SECURE=true
+SMTP_PORT=587
+SMTP_SECURE=false
 SGPC_NOREPLY_EMAIL=no-reply@sgpcledger.org
 SGPC_FROM_NAME=SGPC LEDGER
 ```
@@ -70,8 +70,8 @@ Add these Environment Variables in the Vercel project for Production, Preview, a
 GMAIL_USER
 GMAIL_APP_PASSWORD
 SMTP_HOST=smtp.gmail.com
-SMTP_PORT=465
-SMTP_SECURE=true
+SMTP_PORT=587
+SMTP_SECURE=false
 SGPC_NOREPLY_EMAIL=babaajapalsingh@gmail.com
 SGPC_FROM_NAME=SGPC LEDGER
 ```
@@ -97,5 +97,5 @@ SGPC LEDGER is pre-configured with full RFC 5322 deliverability compliance:
 | Issue | Cause | Solution |
 | :--- | :--- | :--- |
 | **"Google SMTP Authentication Failed (535)"** | Normal Gmail password used instead of App Password | Go to [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords) and create a 16-character App Password. |
-| **"Connection Timed Out"** | Port 465 blocked by local proxy | Verify internet connectivity or check firewall settings. |
+| **"Connection Timed Out"** | Port 587 blocked by local proxy | Verify internet connectivity or check firewall settings. |
 | **No Email in Inbox** | Credentials missing in `.env.local` | Follow the 30-Second Setup above or use the In-App Settings tool. |

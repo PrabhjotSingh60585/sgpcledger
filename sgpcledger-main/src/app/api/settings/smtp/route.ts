@@ -38,7 +38,7 @@ export async function POST(req: Request) {
       gmailUser,
       appPassword,
       smtpHost = 'smtp.gmail.com',
-      smtpPort = 465,
+      smtpPort = 587,
       accessToken,
       email,
       toEmail,
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
         user: gmailUser,
         pass: appPassword,
         host: smtpHost,
-        port: Number(smtpPort) || 465,
+        port: Number(smtpPort) || 587,
         accessToken,
       });
 
@@ -137,7 +137,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const portNum = Number(smtpPort) || 465;
+    const portNum = Number(smtpPort) || 587;
 
     // Set in memory & process.env
     setRuntimeSmtpConfig({

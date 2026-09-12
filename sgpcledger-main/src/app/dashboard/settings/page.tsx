@@ -841,11 +841,52 @@ function TwoFactorSecurityCard() {
     setIsTestingOtp(true);
     setTestFeedback(null);
     try {
-      const res = await sendTwoFactorGmailOtpAction({ email: targetEmail });
-      if (res.success) {
+      let res: any = null;
+
+      // 1. Try dedicated REST API route first (rock-solid HTTP transport, bypasses Next.js Server Action production limits)
+      try {
+        const apiRes = await fetch('/api/auth/otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'send_2fa_otp',
+            email: targetEmail,
+            isTest: true,
+          }),
+        });
+        if (apiRes.ok) {
+          res = await apiRes.json();
+        } else {
+          const errData = await apiRes.json().catch(() => ({}));
+          console.warn('[2FA OTP API Notice]:', errData?.error);
+        }
+      } catch (apiErr: any) {
+        console.warn('[2FA OTP API Fetch Notice]:', apiErr?.message);
+      }
+
+      // 2. Fallback to Server Action if REST API was unavailable
+      if (!res) {
+        try {
+          res = await sendTwoFactorGmailOtpAction({ email: targetEmail, isTest: true });
+        } catch (actionErr: any) {
+          console.warn('[2FA OTP Server Action Notice]:', actionErr?.message);
+          res = {
+            success: false,
+            error: 'Could not connect to Google SMTP gateway. Please verify your internet connection and 16-character Google App Password in Settings.',
+          };
+        }
+      }
+
+      // Sanitize internal Next.js Server Action error messages
+      let errMessage = res?.error || 'Failed to dispatch via Google SMTP. Please verify your Google App Password.';
+      if (errMessage.includes('Server Components render') || errMessage.includes('digest property')) {
+        errMessage = 'Google SMTP connection timed out. Please verify your 16-character Google App Password in Settings.';
+      }
+
+      if (res && res.success) {
         setTestFeedback({
           success: true,
-          message: `6-digit security code successfully dispatched to ${targetEmail} via Google SMTP! Please check your Gmail inbox.`,
+          message: `6-digit security code successfully dispatched to ${targetEmail} via Google SMTP (${res.transport || 'smtp.gmail.com'})! Please check your Gmail inbox.`,
         });
         toast({
           title: '2FA Test Code Dispatched 🟢',
@@ -854,23 +895,27 @@ function TwoFactorSecurityCard() {
       } else {
         setTestFeedback({
           success: false,
-          message: res.error || 'Failed to dispatch via Google SMTP. Please verify your Google App Password.',
+          message: errMessage,
         });
         toast({
           variant: 'destructive',
           title: 'SMTP Dispatch Failed 🔴',
-          description: res.error || 'Google SMTP failed to deliver the 2FA code.',
+          description: errMessage,
         });
       }
     } catch (err: any) {
+      let msg = err?.message || 'Error occurred while contacting Google SMTP gateway.';
+      if (msg.includes('Server Components render') || msg.includes('digest property')) {
+        msg = 'Google SMTP connection timed out. Please verify your 16-character Google App Password in Settings.';
+      }
       setTestFeedback({
         success: false,
-        message: err.message || 'Error occurred while contacting Google SMTP gateway.',
+        message: msg,
       });
       toast({
         variant: 'destructive',
         title: 'Dispatch Error',
-        description: err.message,
+        description: msg,
       });
     } finally {
       setIsTestingOtp(false);
@@ -891,23 +936,48 @@ function TwoFactorSecurityCard() {
 
     setIsSavingPass(true);
     try {
-      const verifyRes = await verifySmtpCredentialsAction({
-        gmailUser: targetEmail,
-        appPassword: cleanPass,
-        smtpHost: 'smtp.gmail.com',
-        smtpPort: 587,
-      });
+      let verifySuccess = false;
 
-      if (!verifyRes.success) {
-        throw new Error(verifyRes.message || 'Google rejected this password.');
+      // 1. Try REST API route /api/settings/smtp first
+      try {
+        const apiRes = await fetch('/api/settings/smtp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            gmailUser: targetEmail,
+            appPassword: cleanPass,
+            smtpHost: 'smtp.gmail.com',
+            smtpPort: 587,
+          }),
+        });
+        if (apiRes.ok) {
+          const apiData = await apiRes.json();
+          verifySuccess = Boolean(apiData.success && (apiData.verified !== false));
+        }
+      } catch (apiErr) {
+        console.warn('[Quick Pass API save warning]:', apiErr);
       }
 
-      await saveServerSmtpConfigAction({
-        gmailUser: targetEmail,
-        appPassword: cleanPass,
-        smtpHost: 'smtp.gmail.com',
-        smtpPort: 587,
-      });
+      // 2. Fallback to Server Action if REST API was unavailable
+      if (!verifySuccess) {
+        const verifyRes = await verifySmtpCredentialsAction({
+          gmailUser: targetEmail,
+          appPassword: cleanPass,
+          smtpHost: 'smtp.gmail.com',
+          smtpPort: 587,
+        });
+
+        if (!verifyRes.success) {
+          throw new Error(verifyRes.message || 'Google rejected this password.');
+        }
+
+        await saveServerSmtpConfigAction({
+          gmailUser: targetEmail,
+          appPassword: cleanPass,
+          smtpHost: 'smtp.gmail.com',
+          smtpPort: 587,
+        });
+      }
 
       if (db) {
         await setDoc(doc(db, 'system_settings', 'email_gateway'), {
@@ -940,10 +1010,14 @@ function TwoFactorSecurityCard() {
       setQuickAppPass('');
       handleTest2FAOtp();
     } catch (err: any) {
+      let errMsg = err?.message || 'Google rejected this password. Make sure 2-Step Verification is active and generate an App Password at myaccount.google.com/apppasswords.';
+      if (errMsg.includes('Server Components render') || errMsg.includes('digest property')) {
+        errMsg = 'Could not verify password with Google SMTP. Please check your internet connection.';
+      }
       toast({
         variant: 'destructive',
         title: 'Google SMTP Connection Failed 🔴',
-        description: err.message || 'Google rejected this password. Make sure 2-Step Verification is active and generate an App Password at myaccount.google.com/apppasswords.',
+        description: errMsg,
       });
     } finally {
       setIsSavingPass(false);
@@ -1212,7 +1286,7 @@ function InstitutionalEmailSmtpCard() {
   const [authType, setAuthType] = React.useState<'oauth' | 'smtp' | 'none'>('none');
   const [activeEmail, setActiveEmail] = React.useState('');
   const [smtpHost, setSmtpHost] = React.useState('smtp.gmail.com');
-  const [smtpPort, setSmtpPort] = React.useState(465);
+  const [smtpPort, setSmtpPort] = React.useState(587);
 
   // SMTP Form inputs
   const [gmailUser, setGmailUser] = React.useState('');
@@ -1242,7 +1316,7 @@ function InstitutionalEmailSmtpCard() {
         setAuthType(res.authType || (res.hasOAuthToken ? 'oauth' : 'smtp'));
         setActiveEmail(res.oauthEmail || res.gmailUser || '');
         setSmtpHost(res.host || 'smtp.gmail.com');
-        setSmtpPort(res.port || 465);
+        setSmtpPort(res.port || 587);
       }
     } catch (_) {
       try {
@@ -1252,7 +1326,7 @@ function InstitutionalEmailSmtpCard() {
           setAuthType(apiRes.authType || (apiRes.hasOAuthToken ? 'oauth' : 'smtp'));
           setActiveEmail(apiRes.oauthEmail || apiRes.gmailUser || '');
           setSmtpHost(apiRes.host || 'smtp.gmail.com');
-          setSmtpPort(apiRes.port || 465);
+          setSmtpPort(apiRes.port || 587);
         }
       } catch (_) {}
     }
@@ -1293,7 +1367,7 @@ function InstitutionalEmailSmtpCard() {
                   gmailUser: sd.user,
                   appPassword: sd.pass,
                   smtpHost: sd.host || 'smtp.gmail.com',
-                  smtpPort: sd.port || 465,
+                  smtpPort: sd.port || 587,
                 });
               }
             } catch (_) {}
@@ -1375,7 +1449,7 @@ function InstitutionalEmailSmtpCard() {
             user: cleanUser,
             pass: cleanPass,
             host: smtpHost,
-            port: Number(smtpPort) || 465,
+            port: Number(smtpPort) || 587,
             fromEmail: cleanUser,
             fromName: 'SGPC LEDGER',
             updatedAt: new Date().toISOString(),
@@ -1387,7 +1461,7 @@ function InstitutionalEmailSmtpCard() {
             user: cleanUser,
             pass: cleanPass,
             host: smtpHost,
-            port: Number(smtpPort) || 465,
+            port: Number(smtpPort) || 587,
             fromEmail: cleanUser,
             fromName: 'SGPC LEDGER',
             updatedAt: new Date().toISOString(),
@@ -1416,7 +1490,7 @@ function InstitutionalEmailSmtpCard() {
           gmailUser: cleanUser,
           appPassword: cleanPass,
           smtpHost,
-          smtpPort: Number(smtpPort) || 465,
+          smtpPort: Number(smtpPort) || 587,
         });
       } catch (actionErr: any) {
         console.warn('Server Action Notice:', actionErr.message);
@@ -1429,7 +1503,7 @@ function InstitutionalEmailSmtpCard() {
               gmailUser: cleanUser,
               appPassword: cleanPass,
               smtpHost,
-              smtpPort: Number(smtpPort) || 465,
+              smtpPort: Number(smtpPort) || 587,
             }),
           }).then(r => r.json());
         } catch (apiErr) {

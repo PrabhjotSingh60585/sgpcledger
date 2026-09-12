@@ -1508,7 +1508,7 @@ export async function saveServerSmtpConfigAction(params: {
   smtpPort?: number;
 }): Promise<{ success: boolean; verified?: boolean; error?: string | null; message?: string }> {
   try {
-    const { gmailUser, appPassword, smtpHost = 'smtp.gmail.com', smtpPort = 465 } = params;
+    const { gmailUser, appPassword, smtpHost = 'smtp.gmail.com', smtpPort = 587 } = params;
     const cleanUser = (gmailUser || '').trim();
     const cleanPass = (appPassword || '').trim().replace(/\s+/g, '');
 
@@ -1524,7 +1524,7 @@ export async function saveServerSmtpConfigAction(params: {
       user: cleanUser,
       pass: cleanPass,
       host: smtpHost,
-      port: Number(smtpPort) || 465,
+      port: Number(smtpPort) || 587,
       fromEmail: cleanUser,
       fromName: 'SGPC LEDGER',
     });
@@ -1544,7 +1544,7 @@ export async function saveServerSmtpConfigAction(params: {
       user: cleanUser,
       pass: cleanPass,
       host: smtpHost,
-      port: Number(smtpPort) || 465,
+      port: Number(smtpPort) || 587,
       fromEmail: cleanUser,
       fromName: 'SGPC LEDGER',
     });
@@ -1588,7 +1588,7 @@ export async function saveServerSmtpConfigAction(params: {
         user: cleanUser,
         pass: cleanPass,
         host: smtpHost,
-        port: Number(smtpPort) || 465,
+        port: Number(smtpPort) || 587,
       });
     } catch (vErr: any) {
       console.warn('[SMTP Live Check Warning]:', vErr?.message);
@@ -1700,7 +1700,7 @@ export async function getSmtpStatusAction(): Promise<{
       isConfigured: false,
       gmailUser: '',
       host: 'smtp.gmail.com',
-      port: 465,
+      port: 587,
       hasOAuthToken: false,
       oauthEmail: '',
       authType: 'none',
@@ -2033,6 +2033,7 @@ export async function sendTwoFactorGmailOtpAction(params: {
   email: string;
   senderGmailAccessToken?: string;
   appGmailUser?: string;
+  isTest?: boolean;
 }): Promise<{
   success: boolean;
   messageId?: string;
@@ -2045,21 +2046,23 @@ export async function sendTwoFactorGmailOtpAction(params: {
   error?: string | null;
 }> {
   try {
-    const { email, senderGmailAccessToken, appGmailUser } = params;
+    const { email, senderGmailAccessToken, appGmailUser, isTest } = params;
     const normalizedEmail = (email || '').trim().toLowerCase();
 
     if (!normalizedEmail || !normalizedEmail.includes('@')) {
       return { success: false, error: 'Valid email required for 2-step verification.' };
     }
 
-    // Rate limit 2FA OTP to 30s
-    let existing = twoFactorOtpStore.get(normalizedEmail);
-    if (!existing) {
-      existing = (await getTwoFactorOtpFromCloud(normalizedEmail)) || undefined;
-    }
-    if (existing && Date.now() - existing.createdAt < 30000) {
-      const wait = Math.ceil((30000 - (Date.now() - existing.createdAt)) / 1000);
-      return { success: false, error: `Please wait ${wait}s before requesting a new 2FA code.` };
+    // Rate limit 2FA OTP to 30s (bypassed for diagnostic test button in Settings)
+    if (!isTest) {
+      let existing = twoFactorOtpStore.get(normalizedEmail);
+      if (!existing) {
+        existing = (await getTwoFactorOtpFromCloud(normalizedEmail)) || undefined;
+      }
+      if (existing && Date.now() - existing.createdAt < 30000) {
+        const wait = Math.ceil((30000 - (Date.now() - existing.createdAt)) / 1000);
+        return { success: false, error: `Please wait ${wait}s before requesting a new 2FA code.` };
+      }
     }
 
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
@@ -2198,7 +2201,11 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
       error: null,
     };
   } catch (error: any) {
-    return { success: false, error: error.message || 'Failed to dispatch 2FA code.' };
+    let msg = error?.message || 'Failed to dispatch 2FA code.';
+    if (msg.includes('Server Components render') || msg.includes('digest property')) {
+      msg = 'Could not contact Google SMTP gateway. Please verify your internet connection or Google App Password in Settings.';
+    }
+    return { success: false, error: msg };
   }
 }
 

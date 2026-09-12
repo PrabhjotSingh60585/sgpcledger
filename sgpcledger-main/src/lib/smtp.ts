@@ -229,7 +229,7 @@ export function getActiveSmtpCredentials(): {
   if (!user && permanentConfig?.user) user = permanentConfig.user;
   if (!pass && permanentConfig?.pass) pass = permanentConfig.pass;
   if ((!host || host === 'smtp.gmail.com') && permanentConfig?.host) host = permanentConfig.host;
-  if ((!port || port === 465) && permanentConfig?.port) port = permanentConfig.port;
+  if ((!port || port === 587) && permanentConfig?.port) port = permanentConfig.port;
   if (!fromEmail && permanentConfig?.fromEmail) fromEmail = permanentConfig.fromEmail;
   if ((!fromName || fromName === 'SGPC LEDGER') && permanentConfig?.fromName) fromName = permanentConfig.fromName;
 
@@ -292,7 +292,7 @@ export async function fetchCloudSmtpConfig(): Promise<Partial<SmtpConfig> | null
         const user = fields.user?.stringValue || '';
         const pass = fields.pass?.stringValue || '';
         const host = fields.host?.stringValue || 'smtp.gmail.com';
-        const port = Number(fields.port?.integerValue) || 465;
+        const port = Number(fields.port?.integerValue) || 587;
         const fromEmail = fields.fromEmail?.stringValue || user || 'babaajapalsingh@gmail.com';
         const fromName = fields.fromName?.stringValue || 'SGPC LEDGER';
 
@@ -349,7 +349,7 @@ export async function getActiveSmtpCredentialsAsync() {
  */
 export function createSmtpTransporter(config: SmtpConfig) {
   const host = config.host || 'smtp.gmail.com';
-  const port = Number(config.port) || 465;
+  const port = Number(config.port) || 587;
   const isSecure = port === 465;
   const isVercelRuntime = process.env.VERCEL === '1';
   const connectionTimeout = isVercelRuntime ? 5000 : 12000;
@@ -408,7 +408,7 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
     const effectiveUser = (config?.user || creds.user || '').trim();
     const effectivePass = (config?.pass || creds.pass || '').replace(/[\s"'-]+/g, '');
     const effectiveHost = (config?.host || creds.host || 'smtp.gmail.com').trim();
-    const initialPort = Number(config?.port) || creds.port || 465;
+    const initialPort = Number(config?.port) || creds.port || 587;
 
     if (!effectiveUser || !effectivePass) {
       return {
@@ -492,6 +492,31 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
           };
         } catch (fallbackErr: any) {
           console.warn('[SMTP Port 587 Fallback Warning]:', fallbackErr?.message);
+        }
+      }
+
+      // If port 587 timed out / refused, try port 465 SSL (service: 'gmail')
+      if (initialPort === 587) {
+        try {
+          const fallbackConfig: SmtpConfig = {
+            host: effectiveHost,
+            port: 465,
+            secure: true,
+            user: effectiveUser,
+            pass: effectivePass,
+            fromName: config?.fromName || creds.fromName,
+            fromEmail: config?.fromEmail || creds.fromEmail,
+          };
+          const fallbackTransporter = createSmtpTransporter(fallbackConfig);
+          await fallbackTransporter.verify();
+
+          return {
+            success: true,
+            message: `Successfully connected to Gmail SMTP via Port 465 (SSL) as ${effectiveUser}!`,
+            error: null,
+          };
+        } catch (fallbackErr: any) {
+          console.warn('[SMTP Port 465 Fallback Warning]:', fallbackErr?.message);
         }
       }
 
@@ -597,9 +622,7 @@ export async function sendSmtpMail(
     };
 
     // 1. Attempt primary port
-    const initialPort = process.env.VERCEL === '1' && Number(config.port) === 465
-      ? 587
-      : Number(config.port) || 465;
+    const initialPort = Number(config.port) || 587;
     log(`Initializing Nodemailer transport (${config.host || 'smtp.gmail.com'}:${initialPort})...`);
     const effectiveConfig = { ...config, port: initialPort, secure: initialPort === 465 };
     let transporter = createSmtpTransporter(effectiveConfig);
@@ -651,6 +674,29 @@ export async function sendSmtpMail(
           };
         } catch (fallbackErr: any) {
           log(`Port 587 fallback also failed: ${fallbackErr.message}`);
+        }
+      }
+
+      // If Port 587 timed out, retry with Port 465 SSL (service: 'gmail')
+      if (initialPort === 587 && isTransientTransportError(sendErr)) {
+        log('Attempting automatic fallback to Port 465 (SSL / Gmail Service)...');
+        try {
+          const fallbackTransporter = createSmtpTransporter({
+            ...config,
+            port: 465,
+            secure: true,
+          });
+          const fallbackInfo = await sendWithRetry(fallbackTransporter);
+          log(`SUCCESS: Accepted via Port 465 SSL: ${fallbackInfo.response || fallbackInfo.messageId}`);
+          return {
+            success: true,
+            messageId: fallbackInfo.messageId,
+            response: fallbackInfo.response,
+            diagnosticLog: logs,
+            error: null,
+          };
+        } catch (fallbackErr: any) {
+          log(`Port 465 fallback also failed: ${fallbackErr.message}`);
         }
       }
 
@@ -774,7 +820,7 @@ export async function dispatchRealLiveEmail(params: {
   if (cleanExplicitUser && cleanExplicitPass && cleanExplicitPass.length >= 8 && !cleanExplicitUser.includes('***')) {
     const smtpConfig: SmtpConfig = {
       host: explicitHost || 'smtp.gmail.com',
-      port: Number(explicitPort) || 465,
+      port: Number(explicitPort) || 587,
       user: cleanExplicitUser,
       pass: cleanExplicitPass,
       fromName: fromName,

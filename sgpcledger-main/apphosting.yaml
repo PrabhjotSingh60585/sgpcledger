@@ -17,9 +17,9 @@ env:
   - variable: SMTP_HOST
     value: smtp.gmail.com
   - variable: SMTP_PORT
-    value: '465'
+    value: '587'
   - variable: SMTP_SECURE
-    value: 'true'
+    value: 'false'
   - variable: SGPC_NOREPLY_EMAIL
     value: babaajapalsingh@gmail.com
   - variable: SGPC_FROM_NAME

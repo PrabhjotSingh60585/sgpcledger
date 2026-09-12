@@ -69,6 +69,7 @@ export async function POST(req: Request) {
         email: cleanEmail,
         senderGmailAccessToken,
         appGmailUser,
+        isTest: Boolean(body.isTest),
       });
 
       return NextResponse.json(res);
