@@ -740,8 +740,8 @@ export async function dispatchRealLiveEmail(params: {
     html,
     text,
     fromName = 'SGPC LEDGER',
-    fromEmail = 'sgpcledger@gmail.com',
-    replyTo = '"SGPC LEDGER Support" <sgpcledger@gmail.com>',
+    fromEmail: inputFromEmail,
+    replyTo: inputReplyTo,
     accessToken,
     user: explicitUser,
     pass: explicitPass,
@@ -752,6 +752,8 @@ export async function dispatchRealLiveEmail(params: {
   const normalizedTo = toEmail.trim().toLowerCase();
   const cleanExplicitUser = (explicitUser || '').trim();
   const cleanExplicitPass = (explicitPass || '').replace(/[\s"'-]+/g, '');
+  const fromEmail = (inputFromEmail || cleanExplicitUser || 'babaajapalsingh@gmail.com').trim();
+  const replyTo = inputReplyTo || `"SGPC LEDGER Support" <${fromEmail}>`;
 
   // 0. Check global super admin SMTP toggle
   const superAdminConfig = await getSuperAdminConfigAsync();
