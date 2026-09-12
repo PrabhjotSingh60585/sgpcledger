@@ -38,7 +38,7 @@ import { useAuth } from '@/firebase';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
-import { Loader2, Type, CheckCircle2, Save, Monitor, Activity, Palette, Keyboard, ShieldCheck, X, Zap, Languages, PenTool, Edit, LayoutGrid, RefreshCw, Sparkles, Smartphone, Mail, Copy, Check, AlertTriangle, Server, Send, Terminal, Key, Eye, EyeOff, ExternalLink, HelpCircle, Lock, Unplug, CheckCheck } from 'lucide-react';
+import { Loader2, Type, CheckCircle2, Save, Monitor, Activity, Palette, Keyboard, ShieldCheck, X, Zap, Languages, PenTool, Edit, LayoutGrid, RefreshCw, Sparkles, Smartphone, Mail, Copy, Check, AlertTriangle, AlertCircle, Server, Send, Terminal, Key, Eye, EyeOff, ExternalLink, HelpCircle, Lock, Unplug, CheckCheck } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -61,6 +61,7 @@ import {
   saveAdminGmailOAuthAction,
   disconnectAdminGmailOAuthAction,
   testEmailDispatchAction,
+  sendTwoFactorGmailOtpAction,
 } from '@/app/actions';
 
 const profileFormSchema = z.object({
@@ -532,10 +533,20 @@ export default function SettingsPage() {
 
 function TwoFactorSecurityCard() {
   const { currentUserProfile, updateUserProfile } = useData();
+  const db = useFirestore();
   const { toast } = useToast();
   
   const is2FAEnabled = currentUserProfile?.twoFactorEnabled ?? false;
   const [isUpdating, setIsUpdating] = React.useState(false);
+  const [isTestingOtp, setIsTestingOtp] = React.useState(false);
+  const [testFeedback, setTestFeedback] = React.useState<{ success: boolean; message: string } | null>(null);
+
+  // Quick App Password modal
+  const [isPassModalOpen, setIsPassModalOpen] = React.useState(false);
+  const [quickAppPass, setQuickAppPass] = React.useState('');
+  const [isSavingPass, setIsSavingPass] = React.useState(false);
+
+  const targetEmail = currentUserProfile?.email || 'babaajapalsingh@gmail.com';
 
   const handleToggle2FA = async (enabled: boolean) => {
     setIsUpdating(true);
@@ -558,6 +569,119 @@ function TwoFactorSecurityCard() {
       });
     } finally {
       setIsUpdating(false);
+    }
+  };
+
+  const handleTest2FAOtp = async () => {
+    setIsTestingOtp(true);
+    setTestFeedback(null);
+    try {
+      const res = await sendTwoFactorGmailOtpAction({ email: targetEmail });
+      if (res.success) {
+        setTestFeedback({
+          success: true,
+          message: `6-digit security code successfully dispatched to ${targetEmail} via Google SMTP! Please check your Gmail inbox.`,
+        });
+        toast({
+          title: '2FA Test Code Dispatched 🟢',
+          description: `Live code sent to ${targetEmail} via Google SMTP. Check your Gmail inbox.`,
+        });
+      } else {
+        setTestFeedback({
+          success: false,
+          message: res.error || 'Failed to dispatch via Google SMTP. Please verify your Google App Password.',
+        });
+        toast({
+          variant: 'destructive',
+          title: 'SMTP Dispatch Failed 🔴',
+          description: res.error || 'Google SMTP failed to deliver the 2FA code.',
+        });
+      }
+    } catch (err: any) {
+      setTestFeedback({
+        success: false,
+        message: err.message || 'Error occurred while contacting Google SMTP gateway.',
+      });
+      toast({
+        variant: 'destructive',
+        title: 'Dispatch Error',
+        description: err.message,
+      });
+    } finally {
+      setIsTestingOtp(false);
+    }
+  };
+
+  const handleSaveQuickAppPass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanPass = quickAppPass.trim().replace(/[\s"'-]+/g, '');
+    if (!cleanPass || cleanPass.length < 8) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid App Password',
+        description: 'Please enter a 16-character Google App Password from myaccount.google.com/apppasswords.',
+      });
+      return;
+    }
+
+    setIsSavingPass(true);
+    try {
+      const verifyRes = await verifySmtpCredentialsAction({
+        gmailUser: targetEmail,
+        appPassword: cleanPass,
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+      });
+
+      if (!verifyRes.success) {
+        throw new Error(verifyRes.message || 'Google rejected this password.');
+      }
+
+      await saveServerSmtpConfigAction({
+        gmailUser: targetEmail,
+        appPassword: cleanPass,
+        smtpHost: 'smtp.gmail.com',
+        smtpPort: 587,
+      });
+
+      if (db) {
+        await setDoc(doc(db, 'system_settings', 'email_gateway'), {
+          user: targetEmail,
+          pass: cleanPass,
+          host: 'smtp.gmail.com',
+          port: 587,
+          fromEmail: targetEmail,
+          fromName: 'SGPC LEDGER',
+          updatedAt: new Date().toISOString(),
+          updatedBy: targetEmail,
+        }, { merge: true });
+
+        await setDoc(doc(db, 'otps', 'email_gateway'), {
+          user: targetEmail,
+          pass: cleanPass,
+          host: 'smtp.gmail.com',
+          port: 587,
+          fromEmail: targetEmail,
+          fromName: 'SGPC LEDGER',
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
+      }
+
+      toast({
+        title: 'Google App Password Connected! 🟢',
+        description: `Verified and saved for ${targetEmail}. Live 2FA OTP is now active!`,
+      });
+      setIsPassModalOpen(false);
+      setQuickAppPass('');
+      handleTest2FAOtp();
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Google SMTP Connection Failed 🔴',
+        description: err.message || 'Google rejected this password. Make sure 2-Step Verification is active and generate an App Password at myaccount.google.com/apppasswords.',
+      });
+    } finally {
+      setIsSavingPass(false);
     }
   };
 
@@ -608,33 +732,166 @@ function TwoFactorSecurityCard() {
       <CardContent className="p-8 space-y-6">
         {/* Single Unified 2FA Method: Gmail OTP */}
         <div className={cn(
-          "p-6 rounded-2xl border-2 transition-all flex items-start gap-4",
+          "p-6 rounded-2xl border-2 transition-all flex flex-col gap-4",
           is2FAEnabled
             ? "border-primary/20 bg-primary/5 shadow-sm"
             : "border-slate-200 bg-slate-50/60 dark:bg-slate-800/30 opacity-80"
         )}>
-          <div className={cn(
-            "h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm",
-            is2FAEnabled ? "bg-primary/10 text-primary" : "bg-slate-200 text-slate-500"
-          )}>
-            <Mail className="h-6 w-6" />
-          </div>
-          <div className="space-y-1.5 flex-1">
-            <div className="flex items-center gap-2">
-              <p className="font-black text-sm uppercase tracking-wider text-slate-900 dark:text-white">
-                Institutional Gmail Security OTP (Single Unified Method)
+          <div className="flex items-start gap-4">
+            <div className={cn(
+              "h-12 w-12 rounded-2xl flex items-center justify-center shrink-0 shadow-sm",
+              is2FAEnabled ? "bg-primary/10 text-primary" : "bg-slate-200 text-slate-500"
+            )}>
+              <Mail className="h-6 w-6" />
+            </div>
+            <div className="space-y-1.5 flex-1">
+              <div className="flex items-center gap-2">
+                <p className="font-black text-sm uppercase tracking-wider text-slate-900 dark:text-white">
+                  Institutional Gmail Security OTP (Single Unified Method)
+                </p>
+                <Badge variant="outline" className="text-[9px] font-black uppercase px-2 py-0.5 border-primary/30 text-primary">
+                  Active Method
+                </Badge>
+              </div>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Every login attempt generates a fresh 6-digit security authorization code dispatched immediately to your registered institutional Gmail address (<strong className="font-mono text-slate-900 dark:text-white">{targetEmail}</strong>) via the central Google SMTP gateway.
               </p>
-              <Badge variant="outline" className="text-[9px] font-black uppercase px-2 py-0.5 border-primary/30 text-primary">
-                Active Method
-              </Badge>
+              <div className="pt-2 flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                <span>Dispatched via configured Google App Password SMTP gateway across all terminals.</span>
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              Every login attempt generates a fresh 6-digit security authorization code dispatched immediately to your registered institutional Gmail address (<strong className="font-mono text-slate-900 dark:text-white">{currentUserProfile?.email || 'admin@sgpcledger.org'}</strong>) via the central Google SMTP gateway.
-            </p>
-            <div className="pt-2 flex items-center gap-2 text-[11px] font-bold text-slate-700 dark:text-slate-300">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" />
-              <span>Dispatched via configured Google App Password SMTP gateway across all terminals.</span>
+          </div>
+
+          {/* Test Status Feedback Box */}
+          {testFeedback && (
+            <div className={cn(
+              "p-4 rounded-2xl border text-xs font-bold flex items-start gap-3 transition-all animate-in fade-in",
+              testFeedback.success
+                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+                : "bg-destructive/10 border-destructive/30 text-destructive"
+            )}>
+              {testFeedback.success ? (
+                <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+              ) : (
+                <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+              )}
+              <div className="space-y-1">
+                <p className="font-extrabold">{testFeedback.success ? 'SMTP Delivery Confirmed 🟢' : 'SMTP Delivery Issue Detected 🔴'}</p>
+                <p className="font-normal text-[11px] leading-relaxed">{testFeedback.message}</p>
+              </div>
             </div>
+          )}
+
+          {/* Interactive SMTP Action Row */}
+          <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-primary/10">
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={handleTest2FAOtp}
+              disabled={isTestingOtp}
+              className="h-10 px-5 rounded-xl font-black uppercase text-[11px] tracking-wider bg-primary text-white shadow-md gap-2"
+            >
+              {isTestingOtp ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Testing Google SMTP...
+                </>
+              ) : (
+                <>
+                  <Send className="h-4 w-4" />
+                  Send Test 2FA OTP to {targetEmail}
+                </>
+              )}
+            </Button>
+
+            <Dialog open={isPassModalOpen} onOpenChange={setIsPassModalOpen}>
+              <DialogTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-10 px-4 rounded-xl font-black uppercase text-[11px] tracking-wider border-primary/30 text-primary hover:bg-primary/5 gap-2"
+                >
+                  <Key className="h-4 w-4" />
+                  Update Google App Password
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-[480px] rounded-[2.5rem] p-6 border-none shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                <DialogHeader className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+                      <Key className="h-5 w-5" />
+                    </div>
+                    <DialogTitle className="text-lg font-black uppercase tracking-tight">
+                      Update Google App Password
+                    </DialogTitle>
+                  </div>
+                  <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+                    Enter the 16-character Google App Password for <strong className="font-mono text-slate-900 dark:text-white">{targetEmail}</strong> to dispatch 2FA login verification codes via Google SMTP.
+                  </DialogDescription>
+                </DialogHeader>
+
+                <form onSubmit={handleSaveQuickAppPass} className="space-y-4 pt-2">
+                  <div className="space-y-2">
+                    <Label className="text-xs font-black uppercase text-muted-foreground">
+                      16-Character Google App Password
+                    </Label>
+                    <Input
+                      type="password"
+                      placeholder="e.g. imer vtlp cvgl nxqb"
+                      value={quickAppPass}
+                      onChange={(e) => setQuickAppPass(e.target.value)}
+                      required
+                      autoFocus
+                      className="h-12 rounded-xl font-mono text-base font-bold bg-muted/40 border-slate-200"
+                    />
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-900 dark:text-amber-300 text-[11px] space-y-1 leading-relaxed">
+                    <p className="font-bold flex items-center gap-1.5">
+                      <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                      How to get a Google App Password:
+                    </p>
+                    <ol className="list-decimal pl-4 space-y-0.5 text-[10.5px]">
+                      <li>Go to <strong className="font-mono">myaccount.google.com/apppasswords</strong> in your browser.</li>
+                      <li>Ensure 2-Step Verification is turned ON on your Google Account.</li>
+                      <li>Create an app called "SGPC Ledger" and copy the 16 letters.</li>
+                      <li>Paste it here and click "Verify & Save".</li>
+                    </ol>
+                  </div>
+
+                  <DialogFooter className="gap-2 pt-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => setIsPassModalOpen(false)}
+                      className="rounded-xl font-bold text-xs"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={isSavingPass || !quickAppPass.trim()}
+                      className="rounded-xl font-black uppercase text-xs tracking-wider bg-primary text-white shadow-md gap-2"
+                    >
+                      {isSavingPass ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Verifying with Google...
+                        </>
+                      ) : (
+                        <>
+                          <Check className="h-4 w-4" />
+                          Verify & Save SMTP
+                        </>
+                      )}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
           </div>
         </div>
 
@@ -854,7 +1111,7 @@ function InstitutionalEmailSmtpCard() {
             pass: cleanPass,
             host: smtpHost,
             port: Number(smtpPort) || 465,
-            fromEmail: 'sgpcledger@gmail.com',
+            fromEmail: cleanUser,
             fromName: 'SGPC LEDGER',
             updatedAt: new Date().toISOString(),
             updatedBy: currentUser?.email || 'Admin',
@@ -866,7 +1123,7 @@ function InstitutionalEmailSmtpCard() {
             pass: cleanPass,
             host: smtpHost,
             port: Number(smtpPort) || 465,
-            fromEmail: 'sgpcledger@gmail.com',
+            fromEmail: cleanUser,
             fromName: 'SGPC LEDGER',
             updatedAt: new Date().toISOString(),
           }, { merge: true });

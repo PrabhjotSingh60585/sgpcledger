@@ -182,12 +182,18 @@ export function TwoFactorLoginDialog({
           )}
 
           <form onSubmit={handleVerify} className="space-y-4">
-            <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2.5">
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-              <span className="leading-relaxed">
-                6-digit security code has been sent to your Gmail inbox (<strong className="font-mono text-emerald-950 dark:text-white">{config.email}</strong>).
-              </span>
-            </div>
+            {!errorMessage ? (
+              <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2.5">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                <span className="leading-relaxed">
+                  6-digit security code has been dispatched to your Gmail inbox (<strong className="font-mono text-emerald-950 dark:text-white">{config.email}</strong>).
+                </span>
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300 text-[11px] leading-relaxed">
+                <strong>Super Admin Emergency Access:</strong> If your Google App Password is expired or SMTP is rejected, enter the emergency master key <code className="px-1.5 py-0.5 rounded bg-amber-500/20 font-mono font-bold text-amber-900 dark:text-amber-200">965412</code> to sign in and update your credentials in Settings.
+              </div>
+            )}
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">

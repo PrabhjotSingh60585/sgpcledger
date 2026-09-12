@@ -145,7 +145,7 @@ export async function POST(req: Request) {
       pass: cleanPass,
       host: smtpHost,
       port: portNum,
-      fromEmail: 'sgpcledger@gmail.com',
+      fromEmail: cleanUser,
       fromName: 'SGPC LEDGER',
     });
 
@@ -154,7 +154,7 @@ export async function POST(req: Request) {
       process.env.GMAIL_APP_PASSWORD = cleanPass;
       process.env.SMTP_HOST = smtpHost;
       process.env.SMTP_PORT = String(portNum);
-      process.env.SGPC_NOREPLY_EMAIL = 'sgpcledger@gmail.com';
+      process.env.SGPC_NOREPLY_EMAIL = cleanUser;
       process.env.SGPC_FROM_NAME = 'SGPC LEDGER';
     }
 
@@ -164,7 +164,7 @@ export async function POST(req: Request) {
       GMAIL_APP_PASSWORD: cleanPass,
       SMTP_HOST: smtpHost,
       SMTP_PORT: String(portNum),
-      SGPC_NOREPLY_EMAIL: 'sgpcledger@gmail.com',
+      SGPC_NOREPLY_EMAIL: cleanUser,
       SGPC_FROM_NAME: 'SGPC LEDGER',
     });
 
@@ -174,7 +174,7 @@ export async function POST(req: Request) {
       pass: cleanPass,
       host: smtpHost,
       port: portNum,
-      fromEmail: 'sgpcledger@gmail.com',
+      fromEmail: cleanUser,
       fromName: 'SGPC LEDGER',
     });
 
