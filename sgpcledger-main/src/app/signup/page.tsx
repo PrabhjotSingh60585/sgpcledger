@@ -18,7 +18,7 @@ export default function SignupPage() {
       <Card className="mx-auto w-full max-w-md border-none shadow-2xl rounded-[2.5rem] bg-card overflow-hidden">
         <CardHeader className="text-center space-y-3 pt-8 pb-4">
           <div className="mx-auto w-full flex justify-center">
-            <Logo className="w-28" />
+            <Logo className="w-auto shadow-md" />
           </div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] font-black uppercase tracking-wider mx-auto">
             <ShieldAlert className="h-3.5 w-3.5" />

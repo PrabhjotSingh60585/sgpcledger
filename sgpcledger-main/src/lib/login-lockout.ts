@@ -1,6 +1,6 @@
 'use client';
 
-const MAX_FAILED_ATTEMPTS = 10;
+const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes in milliseconds
 
 export interface LockoutStatus {
@@ -90,7 +90,7 @@ export function getLoginLockoutStatus(email: string): LockoutStatus {
 
 /**
  * Record a failed password attempt.
- * If attempts reach 10, activates a 15-minute lockout.
+ * If attempts reach 5, activates a 15-minute lockout.
  */
 export function recordFailedLoginAttempt(email: string): LockoutStatus {
   if (typeof window === 'undefined' || !email) {

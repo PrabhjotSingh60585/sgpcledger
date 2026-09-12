@@ -260,7 +260,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     let employerEsi = 0;
     const employerEsiEarning = (earnings || []).find(e => e.name.toLowerCase() === 'employer esi');
     if (employerEsiEarning?.isApplicable && proratedBasic <= 21000) {
-      const esiVal = Number(employerEsiEarning.value) || 4;
+      const esiVal = Number(employerEsiEarning.value) || 3.25;
       employerEsi = roundValue(employerEsiEarning.calculationType === 'Percentage' ? (proratedBasic * (esiVal / 100)) : esiVal);
       calculatedEarnings.push({ name: 'Employer ESI', value: employerEsi });
     }
@@ -492,14 +492,52 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
           setValue('ml', existingSalary.ml || 0);
           setValue('lwp', existingSalary.lwp || 0);
           setValue('breakDays', existingSalary.breakDays || 0);
+          if (existingSalary.baseAmount !== undefined && existingSalary.baseAmount > 0) {
+            setValue('basicSalary', existingSalary.baseAmount);
+          } else if (existingSalary.basicSalary !== undefined) {
+            setValue('basicSalary', existingSalary.basicSalary);
+          }
+          if (existingSalary.earnings && existingSalary.earnings.length > 0) {
+            setValue('earnings', existingSalary.earnings.map(e => ({
+              id: e.id,
+              name: e.name,
+              isCustom: !!e.isCustom,
+              calculationType: e.calculationType || 'Fixed',
+              value: Number(e.value) || 0,
+              isAttendanceBased: !!e.isAttendanceBased,
+              isApplicable: e.isApplicable !== false,
+            })));
+          }
+          if (existingSalary.deductions && existingSalary.deductions.length > 0) {
+            setValue('deductions', existingSalary.deductions.map(d => ({
+              id: d.id,
+              name: d.name,
+              isCustom: !!d.isCustom,
+              calculationType: d.calculationType || 'Fixed',
+              value: Number(d.value) || 0,
+              isAttendanceBased: !!d.isAttendanceBased,
+              isApplicable: d.isApplicable !== false,
+            })));
+          }
+          if (existingSalary.description !== undefined) {
+            setValue('description', existingSalary.description);
+          }
+          if (existingSalary.showDescriptionOnSalaryBill !== undefined) {
+            setValue('showDescriptionOnSalaryBill', existingSalary.showDescriptionOnSalaryBill);
+          }
+          if (existingSalary.showDescriptionOnAttendanceSheet !== undefined) {
+            setValue('showDescriptionOnAttendanceSheet', existingSalary.showDescriptionOnAttendanceSheet);
+          }
       } else {
         setValue('cl', 0);
         setValue('ml', 0);
         setValue('lwp', 0);
         setValue('breakDays', 0);
+        if (selectedEmployee && !isManualEdit) {
+            handleEmployeeChange(selectedEmployee.id);
+        }
       }
-    }
-    if (selectedEmployee && !isManualEdit) {
+    } else if (selectedEmployee && !isManualEdit) {
         handleEmployeeChange(selectedEmployee.id);
     }
   }, [selectedEmployeeId, selectedMonth, selectedYear, salaries, setValue, selectedEmployee, handleEmployeeChange, isManualEdit]);

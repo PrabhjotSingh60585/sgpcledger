@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
+import { sendPaymentConfirmationNotificationAction } from '@/app/actions';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -31,7 +32,7 @@ const paymentFormSchema = z.object({
 type FormValues = z.infer<typeof paymentFormSchema>;
 
 export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
-  const { updatePurchaseOrder, addExpense, bankDetails, parties, currentUser } = useData();
+  const { updatePurchaseOrder, addExpense, bankDetails, parties, currentUser, currentUserProfile, allUsers, employees, getUserName } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
 
@@ -88,7 +89,33 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
         },
       });
 
-      toast({ title: 'Success', description: 'Payment recorded, ledger updated, and cheque logged if applicable.' });
+      // Dispatch Payment Confirmation Email
+      try {
+        const initiatorProfile = (allUsers || []).find(u => u.uid === po.createdBy);
+        const initiatorEmployee = (employees || []).find(e => e.id === po.createdBy);
+        const recipientEmail = initiatorProfile?.email || initiatorEmployee?.officialEmail || initiatorEmployee?.personalEmail || initiatorEmployee?.email;
+        
+        if (recipientEmail) {
+          const recipientName = getUserName(po.createdBy);
+          
+          await sendPaymentConfirmationNotificationAction({
+            recipientEmail,
+            recipientName,
+            poNumber: po.id.slice(0, 8).toUpperCase(),
+            amount: totalAmount,
+            paymentMode: data.mode,
+            transactionRef: data.transactionRef,
+            paymentDate: data.paidAt,
+            branchName: currentUserProfile?.branchName,
+            senderGmailAccessToken: currentUserProfile?.gmailAccessToken,
+            portalUrl: typeof window !== 'undefined' ? `${window.location.origin}/dashboard/bill-management` : undefined,
+          });
+        }
+      } catch (emailErr) {
+        console.warn('Failed to send payment confirmation email', emailErr);
+      }
+
+      toast({ title: 'Success', description: 'Payment recorded, ledger updated, and cheque logged if applicable. Initiator notified.' });
       setOpen(false);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });

@@ -17,8 +17,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Clock, ShieldAlert, LogOut, Sparkles } from 'lucide-react';
 
-const INACTIVITY_TIMEOUT_MS = 60 * 1000; // 1 minute (60 seconds)
-const WARNING_THRESHOLD_SECONDS = 15; // Show warning when 15 seconds remaining
+const INACTIVITY_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes (300 seconds)
+const WARNING_THRESHOLD_SECONDS = 30; // Show warning when 30 seconds remaining
 
 export function InactivityGuard() {
   const { user } = useUser();
@@ -26,7 +26,7 @@ export function InactivityGuard() {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [remainingSeconds, setRemainingSeconds] = React.useState<number>(60);
+  const [remainingSeconds, setRemainingSeconds] = React.useState<number>(300);
   const [showWarning, setShowWarning] = React.useState<boolean>(false);
   const lastActivityRef = React.useRef<number>(Date.now());
   const isLoggingOutRef = React.useRef<boolean>(false);
@@ -34,7 +34,7 @@ export function InactivityGuard() {
   // Reset the inactivity timer upon any user interaction
   const resetTimer = React.useCallback(() => {
     lastActivityRef.current = Date.now();
-    setRemainingSeconds(60);
+    setRemainingSeconds(300);
     setShowWarning(false);
   }, []);
 
@@ -61,7 +61,7 @@ export function InactivityGuard() {
     toast({
       variant: 'destructive',
       title: 'Session Expired (Inactivity)',
-      description: 'You have been automatically logged out due to 1 minute of inactivity.',
+      description: 'You have been automatically logged out due to 5 minutes of inactivity.',
     });
 
     router.push('/login?reason=inactivity');

@@ -96,7 +96,7 @@ type StructureFormValues = z.infer<typeof structureFormSchema>;
 
 const defaultEarnings: EarningComponent[] = [
     { id: uuidv4(), name: 'Employer EPF', isCustom: false, calculationType: 'Percentage', value: 12, isAttendanceBased: true },
-    { id: uuidv4(), name: 'Employer ESI', isCustom: false, calculationType: 'Percentage', value: 4, isAttendanceBased: true },
+    { id: uuidv4(), name: 'Employer ESI', isCustom: false, calculationType: 'Percentage', value: 3.25, isAttendanceBased: true },
     { id: uuidv4(), name: 'HRA', isCustom: false, calculationType: 'Percentage', value: 0, isAttendanceBased: true },
     { id: uuidv4(), name: 'DA', isCustom: false, calculationType: 'Percentage', value: 0, isAttendanceBased: true },
     { id: uuidv4(), name: 'Medical Allowance', isCustom: false, calculationType: 'Fixed', value: 0, isAttendanceBased: false },
@@ -106,7 +106,7 @@ const defaultEarnings: EarningComponent[] = [
 
 const defaultDeductions: DeductionComponent[] = [
     { id: uuidv4(), name: 'EPF', isCustom: false, calculationType: 'Percentage', value: 12, isAttendanceBased: true },
-    { id: uuidv4(), name: 'ESI', isCustom: false, calculationType: 'Percentage', value: 0.75, isAttendanceBased: true },
+    { id: uuidv4(), name: 'ESI', isCustom: false, calculationType: 'Percentage', value: 4, isAttendanceBased: true },
     { id: uuidv4(), name: 'Professional Tax', isCustom: false, calculationType: 'Fixed', value: 0, isAttendanceBased: false },
     { id: uuidv4(), name: 'TDS', isCustom: false, calculationType: 'Fixed', value: 0, isAttendanceBased: false },
 ];
@@ -440,9 +440,8 @@ function EditStructureDialog({ structure }: { structure: SalaryStructure }) {
 }
 
 export default function SalaryStructuresTab() {
-  const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, currentUser, lockAllSalaryStructures, unlockAllSalaryStructures } = useData();
+  const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, currentUser, lockAllSalaryStructures, unlockAllSalaryStructures, isSuperAdmin } = useData();
   const { toast } = useToast();
-  const isSuperAdmin = currentUser?.uid === '8zH7VYp5CzOTFTowKJiwcPf9f023';
 
   const handleLock = async (structureId: string, lock: boolean) => {
     try {

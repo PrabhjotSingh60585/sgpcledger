@@ -25,7 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Employee } from '@/lib/types';
 
 export default function GroupsTab() {
-  const { employeeGroups, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, isLoading, lockAllEmployeeGroups, unlockAllEmployeeGroups, currentUser } = useData();
+  const { employeeGroups, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, isLoading, lockAllEmployeeGroups, unlockAllEmployeeGroups, currentUser, isSuperAdmin } = useData();
   const { toast } = useToast();
   const [newGroupName, setNewGroupName] = React.useState('');
   const [newGroupSrNo, setNewGroupSrNo] = React.useState<number | string>('');
@@ -35,7 +35,6 @@ export default function GroupsTab() {
   const [editingGroupSrNo, setEditingGroupSrNo] = React.useState<number | string>('');
   const [editingGroupCalcSource, setEditingGroupCalcSource] = React.useState<Employee['calculationSource'] | ''>('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const isSuperAdmin = currentUser?.uid === '8zH7VYp5CzOTFTowKJiwcPf9f023';
   
   const nextSrNo = React.useMemo(() => {
     if (employeeGroups.length === 0) return 1;

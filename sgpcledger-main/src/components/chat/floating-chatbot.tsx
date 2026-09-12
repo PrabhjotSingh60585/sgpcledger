@@ -56,7 +56,7 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
         { 
             id: 'welcome', 
             role: 'model', 
-            content: 'Sat Sri Akal! I am your Latest Finance Assistant. Powered by Gemini 2.5 Pro, I can analyze your document scans and stream answers in real-time. How can I help you?' 
+            content: 'Sat Sri Akal! I am your Latest Finance Assistant. Powered by Google Gemini AI, I can analyze your document scans and stream answers in real-time. How can I help you?' 
         }
     ]);
     const [language, setLanguage] = React.useState<'English' | 'Punjabi'>('English');

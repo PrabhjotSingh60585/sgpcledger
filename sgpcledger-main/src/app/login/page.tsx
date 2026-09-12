@@ -170,43 +170,43 @@ const INSTITUTION_CATEGORIES = [
 const EXTENDED_FEATURES = [
   {
     icon: Layers,
-    title: 'Real-Time Double-Entry Accounting',
-    desc: 'Audit-ready financial accounts, cash books, trial balance, and automated bank reconciliation statements (BRS).',
+    title: 'Double-Entry Ledgers & Cash Book',
+    desc: 'Audit-ready financial day books, real-time trial balance, voucher postings, opening balances, and automated bank reconciliation (BRS).',
   },
   {
-    icon: Receipt,
-    title: 'Instant Receipts & Gmail Dispatch',
-    desc: 'Automated thermal slip printing and real-time email dispatch of donation receipts directly to devotee Gmail inboxes.',
-  },
-  {
-    icon: ShieldCheck,
-    title: '2-Step Verification & Biometrics',
-    desc: 'Gmail OTP verification with automated 15-minute brute-force lockout safeguards.',
-  },
-  {
-    icon: Globe,
-    title: 'Multi-Branch Gurdwara Sync',
-    desc: 'Centralized financial aggregation across Golden Temple, affiliated historic Gurdwaras, and trust institutions.',
-  },
-  {
-    icon: WifiOff,
-    title: 'Encrypted Offline Counter Resilience',
-    desc: 'Local encrypted transaction caching during network outages with instant background cloud sync upon reconnect.',
-  },
-  {
-    icon: FileText,
-    title: 'Bill & Advance Approval Workflow',
-    desc: 'Multi-tier audit verification, approval checkpoints, and digital authorization signatures for expense claims.',
-  },
-  {
-    icon: Package,
-    title: 'Langar & Store Inventory Tracking',
-    desc: 'Provisions, asset ledgers, donation item records, and automated low-stock inventory alerts.',
+    icon: UserCheck,
+    title: 'Staff Faculty Dossier & HR Registry',
+    desc: 'Centralized personnel dossiers with verified photographs, qualifications, subject assignments, biometric machine IDs, and service histories.',
   },
   {
     icon: CalendarCheck,
-    title: 'Payroll & Duty Permissions Matrix',
-    desc: 'Staff salary vouchers, attendance records, and granular permission presets (Accountant, Cashier, Auditor).',
+    title: 'Automated Salary & 89-Day Break Cycles',
+    desc: 'Comprehensive payroll calculations with EPF (12% / admin charges), ESI (3.25% Employer, 4% Employee), leave accounting, and 89-day contractual break alerts.',
+  },
+  {
+    icon: Clock,
+    title: 'Biometric Attendance & Leave Hub',
+    desc: 'Biometric machine attendance sync, customizable shifts, and multi-tier leave request & approval workflows with automated email alerts.',
+  },
+  {
+    icon: Package,
+    title: 'Procurement Requisitions & Store GRN',
+    desc: 'Storekeeper requisition workflows, purchase orders, budget allocations, goods receipt notes (GRN), and vendor invoice verification.',
+  },
+  {
+    icon: GraduationCap,
+    title: 'Student Fee & Educational Accounts',
+    desc: 'Tuition fee structures, installment tracking, concessions/discounts, fine management, and official thermal/digital student fee receipts.',
+  },
+  {
+    icon: ShieldCheck,
+    title: '2FA OTP & 15-Min Lockout Defense',
+    desc: 'Institutional Gmail OTP verification, 5-minute inactivity session defense, and automated 15-minute brute-force lockout after 5 failed attempts.',
+  },
+  {
+    icon: Building2,
+    title: 'Multi-Branch & Super Admin Governance',
+    desc: 'Granular role isolation across branches (Super Admin, Branch Admin, Staff), branch switching, activity audit logs, and global SMTP controls.',
   },
 ];
 
@@ -383,7 +383,7 @@ export default function LoginPage() {
       toast({
         variant: 'destructive',
         title: 'Account Temporarily Locked',
-        description: `10 failed attempts recorded. Please wait ${formatTimer(currentLockout.remainingSeconds)} or reset your password via OTP.`,
+        description: `5 failed attempts recorded. Please wait ${formatTimer(currentLockout.remainingSeconds)} or reset your password via OTP.`,
       });
       return;
     }
@@ -828,7 +828,7 @@ export default function LoginPage() {
               </div>
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm">
                 <Lock className="h-3.5 w-3.5 text-sky-400" />
-                <span>15-Min Brute-Force Lockout Defense</span>
+                <span>15-Min Brute-Force Lockout Defense (5 Attempts)</span>
               </div>
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm">
                 <WifiOff className="h-3.5 w-3.5 text-indigo-400" />
@@ -1379,7 +1379,7 @@ export default function LoginPage() {
                   </Badge>
                 </div>
                 <p className="text-[10px] font-medium leading-relaxed text-rose-300">
-                  <strong>10 incorrect password attempts</strong> recorded. Access is locked for <strong>15 minutes</strong>.
+                  <strong>5 incorrect password attempts</strong> recorded. Access is locked for <strong>15 minutes</strong>.
                 </p>
                 <Button
                   type="button"
@@ -1394,8 +1394,8 @@ export default function LoginPage() {
               </div>
             )}
 
-            {/* Warning notice when 5 or more failed attempts */}
-            {!lockoutStatus.isLocked && lockoutStatus.attempts >= 5 && (
+            {/* Warning notice when 3 or more failed attempts */}
+            {!lockoutStatus.isLocked && lockoutStatus.attempts >= 3 && (
               <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 flex items-center gap-2 text-[10px] font-bold animate-in fade-in">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-amber-400" />
                 <span>

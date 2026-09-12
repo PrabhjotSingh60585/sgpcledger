@@ -24,6 +24,7 @@ type SuperAdminConfig = {
   logAllUserActions: boolean;
   logAuthenticationEvents: boolean;
   enabledFeatures: Record<string, boolean>;
+  globalSmtpEnabled: boolean;
 };
 
 const defaultConfig: SuperAdminConfig = {
@@ -31,6 +32,7 @@ const defaultConfig: SuperAdminConfig = {
   requireMfaForBranches: false, invitationExpiryDays: 7, sessionTimeoutMinutes: 60,
   auditLogRetentionDays: 365, logAllUserActions: true, logAuthenticationEvents: true,
   enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true },
+  globalSmtpEnabled: true,
 };
 
 export default function SuperAdminPage() {
@@ -81,7 +83,7 @@ export default function SuperAdminPage() {
       <Tabs defaultValue="smtp" className="space-y-6">
         <TabsList className="grid h-auto grid-cols-2 gap-2 bg-transparent md:grid-cols-5 lg:grid-cols-10">{tabs.map(([value, label]) => <TabsTrigger key={value} value={value} className="min-h-10 text-[10px] font-black">{label}</TabsTrigger>)}</TabsList>
         <div className="rounded-2xl border bg-card p-6 shadow-sm">
-          <TabsContent value="smtp" className="mt-0 space-y-5"><Heading icon={Mail} title="SMTP Configuration" /><div className="grid gap-4 md:grid-cols-2"><Field label="SMTP Host"><Input value={config.smtpHost} onChange={(e) => updateConfig('smtpHost', e.target.value)} /></Field><Field label="SMTP Port"><Input type="number" value={config.smtpPort} onChange={(e) => updateConfig('smtpPort', Number(e.target.value))} /></Field></div><p className="text-xs text-muted-foreground">Credentials remain deployment secrets. This panel stores endpoint metadata only.</p></TabsContent>
+          <TabsContent value="smtp" className="mt-0 space-y-5"><Heading icon={Mail} title="SMTP Configuration" /><Toggle label="Enable SMTP Globally Across Application" checked={config.globalSmtpEnabled !== false} onChange={(v) => updateConfig('globalSmtpEnabled', v)} /><div className="grid gap-4 md:grid-cols-2"><Field label="SMTP Host"><Input value={config.smtpHost} onChange={(e) => updateConfig('smtpHost', e.target.value)} /></Field><Field label="SMTP Port"><Input type="number" value={config.smtpPort} onChange={(e) => updateConfig('smtpPort', Number(e.target.value))} /></Field></div><p className="text-xs text-muted-foreground">Master toggle ensures 2FA gracefully falls back to simulation mode if disabled. Credentials remain deployment secrets.</p></TabsContent>
           <TabsContent value="auth" className="mt-0 space-y-4"><Heading icon={LockKeyhole} title="Authentication Configuration" /><Toggle label="Require MFA for Admins" checked={config.requireMfaForAdmins} onChange={(v) => updateConfig('requireMfaForAdmins', v)} /><Toggle label="Require MFA for Branch Managers" checked={config.requireMfaForBranches} onChange={(v) => updateConfig('requireMfaForBranches', v)} /></TabsContent>
           <TabsContent value="users" className="mt-0 space-y-4"><Heading icon={Users} title="User Workflow" /><Toggle label="Log all user lifecycle actions" checked={config.logAllUserActions} onChange={(v) => updateConfig('logAllUserActions', v)} /><p className="text-sm text-muted-foreground">Create, suspend, reactivate, invite, permission, and deletion events are recorded for every user.</p></TabsContent>
           <TabsContent value="branches" className="mt-0 space-y-4"><Heading icon={Database} title="Branch Workflow" /><p className="text-sm text-muted-foreground">Admins govern explicit branch IDs. Branch invitations inherit the branch manager&apos;s branch and cannot create Admin or Branch accounts.</p></TabsContent>

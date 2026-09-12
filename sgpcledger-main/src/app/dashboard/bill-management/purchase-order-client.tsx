@@ -136,14 +136,20 @@ export function PurchaseOrderClient() {
                 const isActive = head ? (head.isActive !== false) : true;
                 return isUser && isApproved && isActive;
             })
-            .map(a => ({
-                id: a.id,
-                date: a.date,
-                description: a.type === 'manual_credit' && a.budget === 'Opening Balance' ? (a.description || 'Opening Balance') : `${a.budget}: ${a.description}`,
-                amount: a.amount,
-                type: a.type === 'manual_credit' && a.budget === 'Opening Balance' ? 'Opening Balance' : 'Advance'
-            }))
-            .sort((a,b) => new Date(a.date).getTime() - new Date(a.date).getTime());
+            .map(a => {
+                const head = parties.find(p => p.id === a.budgetHeadId);
+                const budgetName = head?.name || a.budget || (a.type === 'manual_credit' ? 'Opening Balance' : 'General Advance Fund');
+                return {
+                    id: a.budgetHeadId || a.id,
+                    advanceId: a.id,
+                    date: a.date,
+                    budgetName,
+                    description: a.type === 'manual_credit' && a.budget === 'Opening Balance' ? (a.description || 'Opening Balance') : `${budgetName}: ${a.description || 'Allotment'}`,
+                    amount: a.amount,
+                    type: a.type === 'manual_credit' && a.budget === 'Opening Balance' ? 'Opening Balance' : 'Advance'
+                };
+            })
+            .sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }, [advances, currentUser, parties]);
 
     const handleRowClick = (po: PurchaseOrder) => {
@@ -164,13 +170,13 @@ export function PurchaseOrderClient() {
             <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8 no-print">
                 <div className="grid gap-2 w-full lg:w-[450px]">
                     <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Search Purchase Matrix</Label>
-                    <div className="relative">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+                    <div className="relative group">
+                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground transition-colors group-hover:text-primary" />
                         <Input 
                             placeholder="Find by purpose, branch, or fund..." 
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
-                            className="pl-12 h-14 rounded-3xl bg-white dark:bg-slate-900 border-none shadow-2xl font-bold text-base focus-visible:ring-primary/20"
+                            className="pl-12 h-14 rounded-3xl bg-white/60 backdrop-blur-xl dark:bg-slate-900/60 border border-white/40 shadow-[0_8px_30px_rgb(0,0,0,0.08)] font-bold text-base focus-visible:ring-primary/20 transition-all duration-300 hover:bg-white/80 hover:shadow-[0_8px_30px_rgb(0,0,0,0.12)]"
                         />
                     </div>
                 </div>
@@ -188,9 +194,9 @@ export function PurchaseOrderClient() {
                                 key={step.id} 
                                 value={step.id}
                                 className={cn(
-                                    "flex-1 flex flex-col items-center gap-3 bg-white dark:bg-slate-900 border-2 p-5 rounded-[1.5rem] transition-all duration-500 shadow-sm",
-                                    "data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-2xl data-[state=active]:-translate-y-2",
-                                    "hover:border-primary/40 hover:shadow-lg"
+                                    "flex-1 flex flex-col items-center gap-3 bg-white/60 backdrop-blur-xl dark:bg-slate-900/60 border border-white/40 p-5 rounded-[1.5rem] transition-all duration-500 shadow-sm",
+                                    "data-[state=active]:border-primary data-[state=active]:bg-primary/10 data-[state=active]:shadow-2xl data-[state=active]:-translate-y-2",
+                                    "hover:border-primary/40 hover:shadow-lg hover:-translate-y-1"
                                 )}
                             >
                                 <div className={cn(
@@ -210,8 +216,8 @@ export function PurchaseOrderClient() {
 
                 <div className="pt-2">
                     <TabsContent value="purchase-order" className="m-0 focus-visible:ring-0">
-                        <Card className="border-none shadow-2xl bg-white dark:bg-slate-900 rounded-[3rem] overflow-hidden">
-                            <CardHeader className="bg-primary/5 border-b py-10 px-10">
+                        <Card className="border border-white/40 shadow-[0_8px_30px_rgb(0,0,0,0.12)] bg-white/70 backdrop-blur-2xl dark:bg-slate-900/70 rounded-[3rem] overflow-hidden">
+                            <CardHeader className="bg-gradient-to-r from-primary/5 via-primary/10 to-transparent border-b border-white/20 py-10 px-10">
                                 <div className="flex justify-between items-center">
                                     <div>
                                         <CardTitle className="text-2xl font-black uppercase tracking-tight text-slate-900">Procurement Requisition</CardTitle>
@@ -229,7 +235,7 @@ export function PurchaseOrderClient() {
                                     <div className="grid gap-6">
                                         {userFinanceItems.length > 0 ? (
                                             userFinanceItems.map(item => (
-                                                <div key={item.id} className="flex items-center justify-between p-6 rounded-[2rem] border-2 border-dashed bg-white hover:border-primary/40 transition-all group shadow-sm hover:shadow-xl text-slate-900">
+                                                <div key={item.id} className="flex items-center justify-between p-6 rounded-[2rem] border border-white/40 bg-white/60 backdrop-blur-lg hover:border-primary/40 transition-all duration-300 group shadow-sm hover:shadow-xl hover:-translate-y-1 text-slate-900">
                                                     <div className="flex items-center gap-6">
                                                         <div className="h-16 w-16 rounded-[1.5rem] bg-muted/50 flex items-center justify-center text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary group-hover:rotate-3 transition-all shadow-inner">
                                                             <Database className="h-8 w-8" />
@@ -251,6 +257,7 @@ export function PurchaseOrderClient() {
                                                             <CreatePurchaseOrderDialog 
                                                                 trigger={<Button variant="outline" size="lg" className="rounded-2xl font-black uppercase text-[10px] tracking-widest border-primary/20 text-primary hover:bg-primary/5 h-12 px-8 shadow-sm">Initialize PO</Button>} 
                                                                 preselectedBudgetHeadId={item.id} 
+                                                                preselectedBudgetName={item.budgetName}
                                                             />
                                                         )}
                                                     </div>

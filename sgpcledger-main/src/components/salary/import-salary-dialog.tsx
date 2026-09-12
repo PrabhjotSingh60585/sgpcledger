@@ -878,9 +878,9 @@ export function ImportSalaryDialog({
           !isRent && base > 0
             ? Math.round(Math.min(base, 15000) * 0.12)
             : 0;
-        // Employer ESI at 4%
+        // Employer ESI at 3.25%
         const esiInitial =
-          !isRent && base <= 21000 ? Math.round(base * 0.04) : 0;
+          !isRent && base <= 21000 ? Math.round(base * 0.0325) : 0;
 
         // Structure earning values
         let hraInitial = 0;
@@ -930,8 +930,9 @@ export function ImportSalaryDialog({
           otherAllowancesInitial;
 
         const empEpfInitial = epfInitial * 2;
+        // Employee ESI at 4%
         const empEsiInitial =
-          !isRent && base <= 21000 ? Math.round(base * 0.0075) : 0;
+          !isRent && base <= 21000 ? Math.round(base * 0.04) : 0;
         const tdsInitial = isRent ? Math.round(base * 0.01) : 0;
         const totalDedInitial = empEpfInitial + empEsiInitial + tdsInitial;
         const netInitial = grossInitial - totalDedInitial;
@@ -1013,12 +1014,12 @@ export function ImportSalaryDialog({
               });
               break;
             case 'employerEsi':
-              // Employer ESI at 4%
+              // Employer ESI at 3.25%
               rowCells.push({
                 t: 'n',
                 f: isRent || base > 21000
                   ? `0`
-                  : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.04, 0), 0)`,
+                  : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0325, 0), 0)`,
                 v: esiInitial,
               });
               break;
@@ -1056,13 +1057,14 @@ export function ImportSalaryDialog({
               });
               break;
             case 'employeeEsi':
+              // Employee ESI at 4%
               rowCells.push({
                 t: 'n',
                 f: isRent || base > 21000
                   ? `0`
                   : hasEmployerEsi
-                  ? `IF(${colRef('employerEsi', r)}>0, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`
-                  : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`,
+                  ? `IF(${colRef('employerEsi', r)}>0, ROUND(${colRef('prorated', r)}*0.04, 0), 0)`
+                  : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.04, 0), 0)`,
                 v: empEsiInitial,
               });
               break;
@@ -1171,7 +1173,7 @@ export function ImportSalaryDialog({
           case 'employerEsi':
             dummyRow.push({
               t: 'n',
-              f: `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.04, 0), 0)`,
+              f: `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0325, 0), 0)`,
               v: dummyEsi,
             });
             break;
@@ -1185,7 +1187,11 @@ export function ImportSalaryDialog({
             dummyRow.push({ t: 'n', f: `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}*2, 0)`, v: dummyEmpEpf });
             break;
           case 'employeeEsi':
-            dummyRow.push(0);
+            dummyRow.push({
+              t: 'n',
+              f: `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.04, 0), 0)`,
+              v: 0,
+            });
             break;
           case 'otherDeductions':
             dummyRow.push(0);
@@ -1220,7 +1226,7 @@ export function ImportSalaryDialog({
 
     toast({
       title: 'Structure-Filtered Template Ready',
-      description: `Downloaded template showing only ${activeCols.length} applied columns for ${staffToExport.length} staff member(s) with live formulas, contract upto, and 4% Employer ESI.`,
+      description: `Downloaded template showing only ${activeCols.length} applied columns for ${staffToExport.length} staff member(s) with live formulas, contract upto, 3.25% Employer ESI, and 4% Employee ESI.`,
     });
   };
 
@@ -1243,11 +1249,12 @@ export function ImportSalaryDialog({
 
       const prorated = isDailyWage ? base * totalDaysInMonth : base;
       const epf = (!isRent && base > 0) ? Math.round(Math.min(base, 15000) * 0.12) : 0;
-      // Employer ESI at 4%
-      const esi = (!isRent && base <= 21000) ? Math.round(base * 0.04) : 0;
+      // Employer ESI at 3.25%
+      const esi = (!isRent && base <= 21000) ? Math.round(base * 0.0325) : 0;
       const gross = prorated + epf + esi;
       const empEpf = epf * 2;
-      const empEsi = (!isRent && base <= 21000) ? Math.round(base * 0.0075) : 0;
+      // Employee ESI at 4%
+      const empEsi = (!isRent && base <= 21000) ? Math.round(base * 0.04) : 0;
       const tds = isRent ? Math.round(base * 0.01) : 0;
       const totalDed = empEpf + empEsi + tds;
       const net = gross - totalDed;

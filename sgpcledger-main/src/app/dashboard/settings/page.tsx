@@ -679,9 +679,8 @@ function InstitutionalEmailSmtpCard() {
   const { toast } = useToast();
   const db = useFirestore();
   const auth = useAuth();
-  const { currentUserRole, currentUser, currentUserProfile } = useData();
+  const { currentUserRole, currentUser, currentUserProfile, isSuperAdmin } = useData();
 
-  const isSuperAdmin = currentUser?.uid === '8zH7VYp5CzOTFTowKJiwcPf9f023';
   const isAdmin = currentUserRole === 'admin' || currentUserProfile?.role === 'admin' || isSuperAdmin;
   const isBranch = currentUserRole === 'branch';
   const canManageSmtp = isAdmin || isBranch || isSuperAdmin;

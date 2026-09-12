@@ -49,6 +49,7 @@ import {
   DollarSign,
   Crop,
   Check,
+  UserCheck,
 } from 'lucide-react';
 import { DesignationSelect } from '@/components/common/designation-select';
 import { ContractTypeSelect } from '@/components/common/contract-type-select';
@@ -184,6 +185,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
     groupId: 'none',
     shiftId: 'none',
     salaryStructureId: 'none',
+    calculationSource: 'Basic Salary' as 'Basic Salary' | 'Daily Wage' | 'Monthly Rent' | 'Gross Salary' | 'Part-time',
     amount: 0,
     payScaleName: '',
     grade: '',
@@ -194,7 +196,12 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
     bankBranch: '',
     epfUan: '',
     esiNumber: '',
+    allowedCL: 12,
+    allowedML: 10,
+    allowedOtherLeaves: 0,
   });
+
+  const [selectedExistingEmpId, setSelectedExistingEmpId] = React.useState<string>('new');
 
   const nextSrNo = React.useMemo(() => {
     if (employeeToEdit?.srNo) return employeeToEdit.srNo;
@@ -202,85 +209,94 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
     return Math.max(...employees.map(e => e.srNo || 0)) + 1;
   }, [employees, employeeToEdit]);
 
+  const populateFormFromEmployee = React.useCallback((emp: Employee) => {
+    let fName = emp.firstName || '';
+    let lName = emp.lastName || '';
+    let mName = emp.middleName || '';
+    if (!fName && emp.name) {
+      const parts = emp.name.split(' ');
+      fName = parts[0] || '';
+      if (parts.length > 2) {
+        mName = parts.slice(1, -1).join(' ');
+        lName = parts[parts.length - 1];
+      } else if (parts.length === 2) {
+        lName = parts[1];
+      }
+    }
+
+    setFormData({
+      salutation: (emp.title as any) || 'Mr.',
+      firstName: fName,
+      middleName: mName,
+      lastName: lName,
+      fatherOrHusbandName: emp.fatherOrHusbandName || '',
+      motherName: emp.motherName || '',
+      spouseName: emp.spouseName || '',
+      gender: emp.gender || 'Male',
+      dateOfBirth: emp.dateOfBirth ? emp.dateOfBirth.split('T')[0] : '',
+      maritalStatus: emp.maritalStatus || 'Married',
+      bloodGroup: emp.bloodGroup || '',
+      nationality: emp.nationality || 'Indian',
+      socialCategory: emp.socialCategory || 'General',
+      differentlyAbled: emp.differentlyAbled || 'No',
+      amritdhariStatus: emp.amritdhariStatus || 'Non-Amritdhari',
+
+      phoneNumber: emp.phoneNumber || emp.phone || emp.mobileNumber || '',
+      alternateMobile: emp.alternateMobile || '',
+      personalEmail: emp.personalEmail || emp.email || '',
+      officialEmail: emp.officialEmail || '',
+      currentAddress: emp.currentAddress || '',
+      permanentAddress: emp.permanentAddress || '',
+
+      aadhaarNumber: emp.aadhaarNumber || '',
+      panNumber: emp.panNumber || '',
+
+      facultyType: emp.facultyType || 'Teaching',
+      appointmentType: (emp.appointmentType as any) || (emp.contractType as any) || 'Regular',
+      contractStartDate: emp.contractStartDate ? emp.contractStartDate.split('T')[0] : '',
+      contractEndDate: emp.contractEndDate ? emp.contractEndDate.split('T')[0] : '',
+      employmentNature: emp.employmentNature || 'Permanent',
+      joiningDate: emp.joiningDate ? emp.joiningDate.split('T')[0] : (emp.appointmentDate ? emp.appointmentDate.split('T')[0] : ''),
+      schoolDesignation: emp.designation || '',
+      customDesignation: '',
+      subjects: emp.subjects || [],
+      primarySubject: emp.primarySubject || '',
+
+      highestQualification: emp.highestQualification || '',
+      qualificationDetails: emp.qualificationDetails || '',
+      previousExperience: emp.previousExperience || '',
+      remarks: emp.remarks || emp.description || '',
+
+      groupId: emp.groupId || 'none',
+      shiftId: emp.shiftId || 'none',
+      salaryStructureId: emp.salaryStructureId || 'none',
+      calculationSource: (emp.calculationSource as any) || 'Basic Salary',
+      amount: emp.amount || 0,
+      payScaleName: emp.payScaleName || '',
+      grade: emp.grade || '',
+      biometricId: emp.biometricId || '',
+      accountNumber: emp.accountNumber || '',
+      ifscCode: emp.ifscCode || '',
+      bankName: emp.bankName || 'State Bank of India',
+      bankBranch: emp.bankBranch || '',
+      epfUan: emp.epfUan || '',
+      esiNumber: emp.esiNumber || '',
+      allowedCL: emp.allowedCL ?? 12,
+      allowedML: emp.allowedML ?? 10,
+      allowedOtherLeaves: emp.allowedOtherLeaves ?? 0,
+    });
+    setPhotoUrl(emp.photoUrl || '');
+    setIsCropped(!!emp.photoUrl);
+  }, []);
+
   // Sync when editing an existing employee
   React.useEffect(() => {
     if (open) {
       if (employeeToEdit) {
-        // Parse name into parts if not stored separately
-        let fName = employeeToEdit.firstName || '';
-        let lName = employeeToEdit.lastName || '';
-        let mName = employeeToEdit.middleName || '';
-        if (!fName && employeeToEdit.name) {
-          const parts = employeeToEdit.name.split(' ');
-          fName = parts[0] || '';
-          if (parts.length > 2) {
-            mName = parts.slice(1, -1).join(' ');
-            lName = parts[parts.length - 1];
-          } else if (parts.length === 2) {
-            lName = parts[1];
-          }
-        }
-
-        setFormData({
-          salutation: (employeeToEdit.title as any) || 'Mr.',
-          firstName: fName,
-          middleName: mName,
-          lastName: lName,
-          fatherOrHusbandName: employeeToEdit.fatherOrHusbandName || '',
-          motherName: employeeToEdit.motherName || '',
-          spouseName: employeeToEdit.spouseName || '',
-          gender: employeeToEdit.gender || 'Male',
-          dateOfBirth: employeeToEdit.dateOfBirth ? employeeToEdit.dateOfBirth.split('T')[0] : '',
-          maritalStatus: employeeToEdit.maritalStatus || 'Married',
-          bloodGroup: employeeToEdit.bloodGroup || '',
-          nationality: employeeToEdit.nationality || 'Indian',
-          socialCategory: employeeToEdit.socialCategory || 'General',
-          differentlyAbled: employeeToEdit.differentlyAbled || 'No',
-          amritdhariStatus: employeeToEdit.amritdhariStatus || 'Non-Amritdhari',
-
-          phoneNumber: employeeToEdit.phoneNumber || '',
-          alternateMobile: employeeToEdit.alternateMobile || '',
-          personalEmail: employeeToEdit.personalEmail || '',
-          officialEmail: employeeToEdit.officialEmail || '',
-          currentAddress: employeeToEdit.currentAddress || '',
-          permanentAddress: employeeToEdit.permanentAddress || '',
-
-          aadhaarNumber: employeeToEdit.aadhaarNumber || '',
-          panNumber: employeeToEdit.panNumber || '',
-
-          facultyType: employeeToEdit.facultyType || 'Teaching',
-          appointmentType: (employeeToEdit.appointmentType as any) || (employeeToEdit.contractType as any) || 'Regular',
-          contractStartDate: employeeToEdit.contractStartDate ? employeeToEdit.contractStartDate.split('T')[0] : '',
-          contractEndDate: employeeToEdit.contractEndDate ? employeeToEdit.contractEndDate.split('T')[0] : '',
-          employmentNature: employeeToEdit.employmentNature || 'Permanent',
-          joiningDate: employeeToEdit.joiningDate ? employeeToEdit.joiningDate.split('T')[0] : (employeeToEdit.appointmentDate ? employeeToEdit.appointmentDate.split('T')[0] : ''),
-          schoolDesignation: employeeToEdit.designation || '',
-          customDesignation: '',
-          subjects: employeeToEdit.subjects || [],
-          primarySubject: employeeToEdit.primarySubject || '',
-
-          highestQualification: employeeToEdit.highestQualification || '',
-          qualificationDetails: employeeToEdit.qualificationDetails || '',
-          previousExperience: employeeToEdit.previousExperience || '',
-          remarks: employeeToEdit.remarks || employeeToEdit.description || '',
-
-          groupId: employeeToEdit.groupId || 'none',
-          shiftId: employeeToEdit.shiftId || 'none',
-          salaryStructureId: employeeToEdit.salaryStructureId || 'none',
-          amount: employeeToEdit.amount || 0,
-          payScaleName: employeeToEdit.payScaleName || '',
-          grade: employeeToEdit.grade || '',
-          biometricId: employeeToEdit.biometricId || '',
-          accountNumber: employeeToEdit.accountNumber || '',
-          ifscCode: employeeToEdit.ifscCode || '',
-          bankName: employeeToEdit.bankName || 'State Bank of India',
-          bankBranch: employeeToEdit.bankBranch || '',
-          epfUan: employeeToEdit.epfUan || '',
-          esiNumber: employeeToEdit.esiNumber || '',
-        });
-        setPhotoUrl(employeeToEdit.photoUrl || '');
-        setIsCropped(!!employeeToEdit.photoUrl);
+        setSelectedExistingEmpId(employeeToEdit.id);
+        populateFormFromEmployee(employeeToEdit);
       } else {
+        setSelectedExistingEmpId('new');
         // Reset form for fresh entry
         setFormData({
           salutation: 'Mr.',
@@ -328,6 +344,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
           groupId: 'none',
           shiftId: 'none',
           salaryStructureId: 'none',
+          calculationSource: 'Basic Salary',
           amount: 0,
           payScaleName: '',
           grade: '',
@@ -338,12 +355,93 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
           bankBranch: '',
           epfUan: '',
           esiNumber: '',
+          allowedCL: 12,
+          allowedML: 10,
+          allowedOtherLeaves: 0,
         });
         setPhotoUrl('');
         setIsCropped(false);
       }
     }
-  }, [open, employeeToEdit]);
+  }, [open, employeeToEdit, populateFormFromEmployee]);
+
+  const handleSelectExistingEmp = (empId: string) => {
+    setSelectedExistingEmpId(empId);
+    if (empId === 'new') {
+      setFormData({
+        salutation: 'Mr.',
+        firstName: '',
+        middleName: '',
+        lastName: '',
+        fatherOrHusbandName: '',
+        motherName: '',
+        spouseName: '',
+        gender: 'Male',
+        dateOfBirth: '',
+        maritalStatus: 'Married',
+        bloodGroup: '',
+        nationality: 'Indian',
+        socialCategory: 'General',
+        differentlyAbled: 'No',
+        amritdhariStatus: 'Non-Amritdhari',
+
+        phoneNumber: '',
+        alternateMobile: '',
+        personalEmail: '',
+        officialEmail: '',
+        currentAddress: '',
+        permanentAddress: '',
+
+        aadhaarNumber: '',
+        panNumber: '',
+
+        facultyType: 'Teaching',
+        appointmentType: 'Regular',
+        contractStartDate: new Date().toISOString().split('T')[0],
+        contractEndDate: calculate89DayEndDate(new Date()),
+        employmentNature: 'Permanent',
+        joiningDate: new Date().toISOString().split('T')[0],
+        schoolDesignation: '',
+        customDesignation: '',
+        subjects: [],
+        primarySubject: '',
+
+        highestQualification: '',
+        qualificationDetails: '',
+        previousExperience: '',
+        remarks: '',
+
+        groupId: 'none',
+        shiftId: 'none',
+        salaryStructureId: 'none',
+        calculationSource: 'Basic Salary',
+        amount: 0,
+        payScaleName: '',
+        grade: '',
+        biometricId: '',
+        accountNumber: '',
+        ifscCode: '',
+        bankName: 'State Bank of India',
+        bankBranch: '',
+        epfUan: '',
+        esiNumber: '',
+        allowedCL: 12,
+        allowedML: 10,
+        allowedOtherLeaves: 0,
+      });
+      setPhotoUrl('');
+      setIsCropped(false);
+    } else {
+      const target = (employees || []).find((e) => e.id === empId);
+      if (target) {
+        populateFormFromEmployee(target);
+        toast({
+          title: 'Existing Staff Record Loaded',
+          description: `Loaded existing details for ${target.name}. Dossier and previous salary drafts will be preserved.`,
+        });
+      }
+    }
+  };
 
   // Handle Photo selection & crop
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -459,8 +557,17 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
       const finalFullName = constructFullName();
       const finalDesignation = (formData.schoolDesignation || formData.customDesignation || '').trim();
 
+      // Find if employee already exists by ID, exact name, Aadhaar, or phone
+      const matchedEmp = employeeToEdit || 
+        (selectedExistingEmpId !== 'new' ? (employees || []).find((e) => e.id === selectedExistingEmpId) : null) ||
+        (employees || []).find((e) => 
+          (e.name && e.name.trim().toLowerCase() === finalFullName.toLowerCase()) ||
+          (formData.aadhaarNumber && e.aadhaarNumber && e.aadhaarNumber.trim() === formData.aadhaarNumber.trim()) ||
+          (formData.phoneNumber && e.phoneNumber && e.phoneNumber.trim() === formData.phoneNumber.trim())
+        );
+
       const employeePayload: Partial<Employee> = {
-        srNo: nextSrNo,
+        srNo: matchedEmp?.srNo || nextSrNo,
         title: formData.salutation as any,
         name: finalFullName,
         firstName: formData.firstName.trim(),
@@ -495,7 +602,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
         contractEndDate: formData.contractEndDate ? new Date(formData.contractEndDate).toISOString() : undefined,
         employmentNature: formData.employmentNature,
         joiningDate: formData.joiningDate ? new Date(formData.joiningDate).toISOString() : undefined,
-        appointmentDate: formData.joiningDate ? new Date(formData.joiningDate).toISOString() : undefined,
+        appointmentDate: formData.joiningDate ? new Date(formData.joiningDate).toISOString() : (matchedEmp?.appointmentDate || undefined),
         designation: finalDesignation,
         subjects: formData.subjects,
         primarySubject: formData.primarySubject || (formData.subjects[0] || undefined),
@@ -507,29 +614,38 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
         description: formData.remarks.trim() || undefined,
 
         photoUrl: photoUrl || undefined,
-        dossierStatus: asReview ? 'Submitted' : (employeeToEdit?.dossierStatus || 'Draft'),
+        dossierStatus: asReview ? 'Submitted' : (matchedEmp?.dossierStatus || 'Draft'),
         status: 'Active',
-        calculationSource: 'Basic Salary',
-        amount: Number(formData.amount) || 0,
-        payScaleName: formData.payScaleName.trim() || undefined,
-        grade: formData.grade.trim() || undefined,
-        groupId: formData.groupId === 'none' ? undefined : formData.groupId,
-        shiftId: formData.shiftId === 'none' ? undefined : formData.shiftId,
-        salaryStructureId: formData.salaryStructureId === 'none' ? undefined : formData.salaryStructureId,
-        biometricId: formData.biometricId.trim() || undefined,
-        accountNumber: formData.accountNumber.trim() || undefined,
-        ifscCode: formData.ifscCode.trim() || undefined,
-        bankName: formData.bankName.trim() || undefined,
-        bankBranch: formData.bankBranch.trim() || undefined,
-        epfUan: formData.epfUan.trim() || undefined,
-        esiNumber: formData.esiNumber.trim() || undefined,
+        calculationSource: formData.calculationSource || matchedEmp?.calculationSource || 'Basic Salary',
+        amount: Number(formData.amount) > 0 ? Number(formData.amount) : (matchedEmp?.amount || 0),
+        payScaleName: formData.payScaleName.trim() || matchedEmp?.payScaleName || undefined,
+        grade: formData.grade.trim() || matchedEmp?.grade || undefined,
+        groupId: formData.groupId !== 'none' ? formData.groupId : (matchedEmp?.groupId || undefined),
+        shiftId: formData.shiftId !== 'none' ? formData.shiftId : (matchedEmp?.shiftId || undefined),
+        salaryStructureId: formData.salaryStructureId !== 'none' ? formData.salaryStructureId : (matchedEmp?.salaryStructureId || undefined),
+        biometricId: formData.biometricId.trim() || matchedEmp?.biometricId || undefined,
+        accountNumber: formData.accountNumber.trim() || matchedEmp?.accountNumber || undefined,
+        ifscCode: formData.ifscCode.trim() || matchedEmp?.ifscCode || undefined,
+        bankName: formData.bankName.trim() || matchedEmp?.bankName || undefined,
+        bankBranch: formData.bankBranch.trim() || matchedEmp?.bankBranch || undefined,
+        epfUan: formData.epfUan.trim() || matchedEmp?.epfUan || undefined,
+        esiNumber: formData.esiNumber.trim() || matchedEmp?.esiNumber || undefined,
+        fleet: matchedEmp?.fleet || [],
+        increments: matchedEmp?.increments || [],
+        eightyNineDayCycles: matchedEmp?.eightyNineDayCycles || [],
+        allowedCL: Number(formData.allowedCL) > 0 ? Number(formData.allowedCL) : (matchedEmp?.allowedCL ?? 12),
+        allowedML: Number(formData.allowedML) > 0 ? Number(formData.allowedML) : (matchedEmp?.allowedML ?? 10),
+        allowedOtherLeaves: Number(formData.allowedOtherLeaves) >= 0 ? Number(formData.allowedOtherLeaves) : (matchedEmp?.allowedOtherLeaves ?? 0),
+        carriedForwardLeaves: matchedEmp?.carriedForwardLeaves ?? 0,
+        leaveBalanceYear: matchedEmp?.leaveBalanceYear ?? new Date().getFullYear(),
+        leaveNotes: matchedEmp?.leaveNotes || undefined,
       };
 
-      if (employeeToEdit) {
-        await updateEmployee(employeeToEdit.id, employeePayload);
+      if (matchedEmp) {
+        await updateEmployee(matchedEmp.id, employeePayload);
         toast({
           title: asReview ? 'Profile Submitted for Review' : 'Staff Profile Updated',
-          description: `${finalFullName}'s dossier record has been successfully updated.`,
+          description: `${finalFullName}'s dossier record has been preserved and updated without removing salary drafts.`,
         });
       } else {
         await addEmployeesBatch([employeePayload as any]);
@@ -624,6 +740,133 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
         {/* Scrollable Form Body */}
         <ScrollArea className="flex-1 p-6 md:p-8 space-y-8">
           <div className="space-y-8 max-w-5xl mx-auto pb-8">
+
+            {/* LINK WITH EXISTING STAFF RECORD (PRESERVE PREVIOUS SALARY DRAFTS & STAFF DETAILS) */}
+            {!employeeToEdit && (
+              <Card className="rounded-3xl border border-primary/20 bg-primary/[0.03] dark:bg-primary/[0.06] shadow-sm overflow-hidden">
+                <CardHeader className="p-5 pb-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <CardTitle className="text-sm font-black uppercase tracking-wider text-primary flex items-center gap-2">
+                      <UserCheck className="h-4 w-4" /> Link With Existing Staff Record (Prevent Duplicate & Preserve Salary Drafts)
+                    </CardTitle>
+                    {selectedExistingEmpId && selectedExistingEmpId !== 'new' && (
+                      <Badge className="bg-emerald-600 text-white font-bold text-xs px-3 py-1 gap-1">
+                        <CheckCircle2 className="h-3 w-3" /> Linked to Existing Record
+                      </Badge>
+                    )}
+                  </div>
+                  <CardDescription className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                    If this staff member is already enrolled in the Staff/Salary registry, select them below. Their profile will be autofilled and updating it will preserve all their previous salary drafts, increments, leaves, and biometric links.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-5 pt-0">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <div className="flex-1">
+                      <Select
+                        value={selectedExistingEmpId}
+                        onValueChange={(val) => {
+                          setSelectedExistingEmpId(val);
+                          if (val === 'new') {
+                            setFormData({
+                              salutation: 'Mr.',
+                              firstName: '',
+                              middleName: '',
+                              lastName: '',
+                              fatherOrHusbandName: '',
+                              motherName: '',
+                              spouseName: '',
+                              gender: 'Male',
+                              dateOfBirth: '',
+                              maritalStatus: 'Married',
+                              bloodGroup: '',
+                              nationality: 'Indian',
+                              socialCategory: 'General',
+                              differentlyAbled: 'No',
+                              amritdhariStatus: 'Non-Amritdhari',
+                              phoneNumber: '',
+                              alternateMobile: '',
+                              personalEmail: '',
+                              officialEmail: '',
+                              currentAddress: '',
+                              permanentAddress: '',
+                              aadhaarNumber: '',
+                              panNumber: '',
+                              facultyType: 'Teaching',
+                              appointmentType: 'Regular',
+                              contractStartDate: new Date().toISOString().split('T')[0],
+                              contractEndDate: calculate89DayEndDate(new Date()),
+                              employmentNature: 'Permanent',
+                              joiningDate: new Date().toISOString().split('T')[0],
+                              schoolDesignation: '',
+                              customDesignation: '',
+                              subjects: [],
+                              primarySubject: '',
+                              highestQualification: '',
+                              qualificationDetails: '',
+                              previousExperience: '',
+                              remarks: '',
+                              groupId: 'none',
+                              shiftId: 'none',
+                              salaryStructureId: 'none',
+                              calculationSource: 'Basic Salary',
+                              amount: 0,
+                              payScaleName: '',
+                              grade: '',
+                              biometricId: '',
+                              accountNumber: '',
+                              ifscCode: '',
+                              bankName: 'State Bank of India',
+                              bankBranch: '',
+                              epfUan: '',
+                              esiNumber: '',
+                              allowedCL: 12,
+                              allowedML: 10,
+                              allowedOtherLeaves: 0,
+                            });
+                            setPhotoUrl('');
+                            setIsCropped(false);
+                          } else {
+                            const emp = employees.find((e) => e.id === val);
+                            if (emp) {
+                              populateFormFromEmployee(emp);
+                            }
+                          }
+                        }}
+                      >
+                        <SelectTrigger className="h-11 rounded-2xl bg-white dark:bg-slate-900 font-bold border-primary/30">
+                          <SelectValue placeholder="Select existing staff member to link..." />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-2xl max-h-72">
+                          <SelectItem value="new" className="font-bold text-primary">
+                            + Fresh Dossier Entry (New Staff Member)
+                          </SelectItem>
+                          {(employees || []).map((emp) => (
+                            <SelectItem key={emp.id} value={emp.id} className="font-semibold">
+                              {emp.name || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || 'Unnamed'} 
+                              {emp.designation ? ` — ${emp.designation}` : ''} 
+                              {emp.employeeId ? ` [${emp.employeeId}]` : (emp.srNo ? ` [SGPC-${String(emp.srNo).padStart(4, '0')}]` : '')}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {selectedExistingEmpId && selectedExistingEmpId !== 'new' && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedExistingEmpId('new');
+                        }}
+                        className="rounded-xl text-xs font-bold text-muted-foreground hover:text-foreground"
+                      >
+                        Unlink / Clear
+                      </Button>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
 
             {/* 1. FACULTY PHOTOGRAPH CARD */}
             <Card className="rounded-3xl border shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
@@ -1407,6 +1650,65 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                   </div>
 
                   <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Wage Basis / Calculation</Label>
+                    <Select
+                      value={formData.calculationSource}
+                      onValueChange={(val: any) => setFormData({ ...formData, calculationSource: val })}
+                    >
+                      <SelectTrigger className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold">
+                        <SelectValue placeholder="Basic Salary" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-2xl">
+                        <SelectItem value="Basic Salary" className="font-bold">Basic Salary</SelectItem>
+                        <SelectItem value="Daily Wage" className="font-bold">Daily Wage</SelectItem>
+                        <SelectItem value="Gross Salary" className="font-bold">Gross Salary</SelectItem>
+                        <SelectItem value="Monthly Rent" className="font-bold">Monthly Rent</SelectItem>
+                        <SelectItem value="Part-time" className="font-bold">Part-time</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Salary Structure</Label>
+                    <Select
+                      value={formData.salaryStructureId}
+                      onValueChange={(val) => setFormData({ ...formData, salaryStructureId: val })}
+                    >
+                      <SelectTrigger className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold">
+                        <SelectValue placeholder="Select Structure" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-2xl">
+                        <SelectItem value="none">No Structure / Default</SelectItem>
+                        {(salaryStructures || []).map((s) => (
+                          <SelectItem key={s.id} value={s.id} className="font-bold">
+                            {s.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Working Shift</Label>
+                    <Select
+                      value={formData.shiftId}
+                      onValueChange={(val) => setFormData({ ...formData, shiftId: val })}
+                    >
+                      <SelectTrigger className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold">
+                        <SelectValue placeholder="Select Shift" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-2xl">
+                        <SelectItem value="none">Standard General Shift</SelectItem>
+                        {(shifts || []).map((s) => (
+                          <SelectItem key={s.id} value={s.id} className="font-bold">
+                            {s.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">Sanctioned Basic Pay (INR)</Label>
                     <Input
                       type="number"
@@ -1432,6 +1734,16 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                       value={formData.grade}
                       onChange={(e) => setFormData({ ...formData, grade: e.target.value })}
                       placeholder="e.g. Level-7"
+                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Biometric Machine ID</Label>
+                    <Input
+                      value={formData.biometricId}
+                      onChange={(e) => setFormData({ ...formData, biometricId: e.target.value })}
+                      placeholder="e.g. 1042"
                       className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold"
                     />
                   </div>
@@ -1466,11 +1778,51 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Biometric ID</Label>
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Bank Branch</Label>
                     <Input
-                      value={formData.biometricId}
-                      onChange={(e) => setFormData({ ...formData, biometricId: e.target.value })}
-                      placeholder="Machine ID"
+                      value={formData.bankBranch}
+                      onChange={(e) => setFormData({ ...formData, bankBranch: e.target.value })}
+                      placeholder="Branch name / location"
+                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">EPF UAN</Label>
+                    <Input
+                      value={formData.epfUan}
+                      onChange={(e) => setFormData({ ...formData, epfUan: e.target.value })}
+                      placeholder="12-digit UAN"
+                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">ESI Number</Label>
+                    <Input
+                      value={formData.esiNumber}
+                      onChange={(e) => setFormData({ ...formData, esiNumber: e.target.value })}
+                      placeholder="17-digit IP No."
+                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-mono font-bold"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Annual Casual Leaves (CL)</Label>
+                    <Input
+                      type="number"
+                      value={formData.allowedCL}
+                      onChange={(e) => setFormData({ ...formData, allowedCL: Number(e.target.value) || 0 })}
+                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Annual Medical Leaves (ML)</Label>
+                    <Input
+                      type="number"
+                      value={formData.allowedML}
+                      onChange={(e) => setFormData({ ...formData, allowedML: Number(e.target.value) || 0 })}
                       className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold"
                     />
                   </div>

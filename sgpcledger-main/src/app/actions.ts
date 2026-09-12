@@ -22,6 +22,8 @@ import {
   buildStaffSubmissionAlertEmailHtml,
   buildHRVerificationAlertEmailHtml,
   buildProfileUpdateStatusEmailHtml,
+  buildPOStoreReceiptEmailHtml,
+  buildPaymentConfirmationEmailHtml,
 } from '@/lib/smtp';
 
 import { getAdminAuth } from '@/lib/firebase-admin';
@@ -2445,6 +2447,157 @@ Branch: ${branchName}
       isLiveEmailSent: false,
       error: error?.message || 'Failed to dispatch leave decision notice.',
     };
+  }
+}
+
+/**
+ * Dispatch Purchase Order Store Receipt Notification (Store Keeper Approval)
+ */
+export async function sendPOStoreReceiptNotificationAction(params: {
+  recipientEmail: string;
+  initiatorName: string;
+  poNumber: string;
+  vendorName: string;
+  receivedDate: string;
+  grnNumber: string;
+  branchName?: string;
+  portalUrl?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{
+  success: boolean;
+  messageId?: string;
+  isLiveEmailSent: boolean;
+  error?: string | null;
+}> {
+  try {
+    const {
+      recipientEmail,
+      initiatorName,
+      poNumber,
+      vendorName,
+      receivedDate,
+      grnNumber,
+      branchName = 'Central Administrative Branch',
+      portalUrl,
+      senderGmailAccessToken,
+    } = params;
+
+    const normalizedEmail = (recipientEmail || '').trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes('@')) {
+      return {
+        success: false,
+        isLiveEmailSent: false,
+        error: 'No valid recipient email address provided for PO notification.',
+      };
+    }
+
+    const subject = `SGPC Ledger: Items Received for PO ${poNumber}`;
+    const htmlBody = buildPOStoreReceiptEmailHtml({
+      initiatorName,
+      poNumber,
+      vendorName,
+      receivedDate,
+      grnNumber,
+      branchName,
+      portalUrl,
+    });
+
+    const dispatchRes = await dispatchRealLiveEmail({
+      toEmail: normalizedEmail,
+      subject,
+      html: htmlBody,
+      text: `Items received for PO ${poNumber} from ${vendorName} (GRN: ${grnNumber}).`,
+      fromName: 'SGPC LEDGER (Store)',
+      fromEmail: 'sgpcledger@gmail.com',
+      accessToken: senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchRes.success,
+      messageId: dispatchRes.messageId,
+      isLiveEmailSent: dispatchRes.isLiveEmailSent,
+      error: dispatchRes.error,
+    };
+  } catch (e: any) {
+    console.error('PO store receipt notification error:', e);
+    return { success: false, isLiveEmailSent: false, error: e.message || 'Notification failure' };
+  }
+}
+
+/**
+ * Dispatch Payment Confirmation Notification
+ */
+export async function sendPaymentConfirmationNotificationAction(params: {
+  recipientEmail: string;
+  recipientName: string;
+  poNumber: string;
+  amount: number;
+  paymentMode: string;
+  transactionRef: string;
+  paymentDate: string;
+  branchName?: string;
+  portalUrl?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{
+  success: boolean;
+  messageId?: string;
+  isLiveEmailSent: boolean;
+  error?: string | null;
+}> {
+  try {
+    const {
+      recipientEmail,
+      recipientName,
+      poNumber,
+      amount,
+      paymentMode,
+      transactionRef,
+      paymentDate,
+      branchName = 'Central Administrative Branch',
+      portalUrl,
+      senderGmailAccessToken,
+    } = params;
+
+    const normalizedEmail = (recipientEmail || '').trim().toLowerCase();
+    if (!normalizedEmail || !normalizedEmail.includes('@')) {
+      return {
+        success: false,
+        isLiveEmailSent: false,
+        error: 'No valid recipient email address provided for payment notification.',
+      };
+    }
+
+    const subject = `SGPC Ledger: Payment Processed for PO ${poNumber}`;
+    const htmlBody = buildPaymentConfirmationEmailHtml({
+      recipientName,
+      poNumber,
+      amount,
+      paymentMode,
+      transactionRef,
+      paymentDate,
+      branchName,
+      portalUrl,
+    });
+
+    const dispatchRes = await dispatchRealLiveEmail({
+      toEmail: normalizedEmail,
+      subject,
+      html: htmlBody,
+      text: `Payment of ${amount} processed for PO ${poNumber} via ${paymentMode} (Ref: ${transactionRef}).`,
+      fromName: 'SGPC LEDGER (Accounts)',
+      fromEmail: 'sgpcledger@gmail.com',
+      accessToken: senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchRes.success,
+      messageId: dispatchRes.messageId,
+      isLiveEmailSent: dispatchRes.isLiveEmailSent,
+      error: dispatchRes.error,
+    };
+  } catch (e: any) {
+    console.error('Payment confirmation notification error:', e);
+    return { success: false, isLiveEmailSent: false, error: e.message || 'Notification failure' };
   }
 }
 

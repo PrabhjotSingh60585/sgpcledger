@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
-import { getAdminRequestContext, SUPER_ADMIN_UID } from '@/lib/api-auth';
+import { getAdminRequestContext, SUPER_ADMIN_UIDS } from '@/lib/api-auth';
 
 export async function POST(req: Request) {
   try {
@@ -103,7 +103,7 @@ export async function POST(req: Request) {
 
         // 3. Find orphaned users (in Auth, but missing in Firestore)
         const orphanedUsers = authUsers.filter(
-          (user: any) => user.uid !== SUPER_ADMIN_UID && !existingFirestoreUids.has(user.uid)
+          (user: any) => !SUPER_ADMIN_UIDS.includes(user.uid) && !existingFirestoreUids.has(user.uid)
         );
 
         if (orphanedUsers.length === 0) {
@@ -149,7 +149,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Only Super Admin can batch delete users.' }, { status: 403 });
       }
       try {
-        await Promise.all(userIds.filter((id: string) => id !== SUPER_ADMIN_UID).map(async (targetUid: string) => {
+        await Promise.all(userIds.filter((id: string) => !SUPER_ADMIN_UIDS.includes(id)).map(async (targetUid: string) => {
           await softDeleteUser(targetUid);
         }));
         return NextResponse.json(
@@ -173,7 +173,7 @@ export async function POST(req: Request) {
       const cleanEmail = email.toLowerCase().trim();
       try {
         const userRecord = await auth.getUserByEmail(cleanEmail);
-        if (userRecord && userRecord.uid !== SUPER_ADMIN_UID) {
+        if (userRecord && !SUPER_ADMIN_UIDS.includes(userRecord.uid)) {
           if (!(await canManageUser(userRecord.uid))) {
             return NextResponse.json({ success: false, error: 'You cannot manage this user.' }, { status: 403 });
           }
@@ -207,7 +207,7 @@ export async function POST(req: Request) {
 
     // Action 4: Single user deletion by UID
     if (userId && typeof userId === 'string') {
-      if (userId === SUPER_ADMIN_UID) {
+      if (SUPER_ADMIN_UIDS.includes(userId)) {
         return NextResponse.json(
           { success: false, error: 'Cannot delete Super Admin' },
           { status: 200, headers: { 'Content-Type': 'application/json' } }

@@ -448,9 +448,8 @@ function EditStructureDialog({ structure }: { structure: SalaryStructure }) {
 }
 
 export default function SalaryStructuresTab() {
-  const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, currentUser, lockAllSalaryStructures, unlockAllSalaryStructures } = useData();
+  const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, currentUser, lockAllSalaryStructures, unlockAllSalaryStructures, isSuperAdmin } = useData();
   const { toast } = useToast();
-  const isSuperAdmin = currentUser?.uid === '8zH7VYp5CzOTFTowKJiwcPf9f023';
 
   const handleToggleActive = async (structureId: string, isActive: boolean) => {
     try {

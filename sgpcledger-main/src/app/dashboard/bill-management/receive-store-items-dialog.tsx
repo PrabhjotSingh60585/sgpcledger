@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { PackageCheck, Upload, Trash2, Camera, X, HardDrive } from 'lucide-react';
-import { listGoogleDriveFilesAction, getGoogleDriveFileAction } from '@/app/actions';
+import { listGoogleDriveFilesAction, getGoogleDriveFileAction, sendPOStoreReceiptNotificationAction } from '@/app/actions';
 import { PurchaseOrder } from '@/lib/types';
 import { Label } from '@/components/ui/label';
 import Image from 'next/image';
@@ -38,7 +38,7 @@ const receiveFormSchema = z.object({
 type FormValues = z.infer<typeof receiveFormSchema>;
 
 export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
-  const { updatePurchaseOrder, currentUser, currentUserProfile } = useData();
+  const { updatePurchaseOrder, currentUser, currentUserProfile, allUsers, employees, parties, getUserName } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -191,7 +191,34 @@ export function ReceiveStoreItemsDialog({ po }: { po: PurchaseOrder }) {
         },
         documents: newDocs,
       });
-      toast({ title: 'Success', description: 'Items received and moved to bill review.' });
+
+      // Dispatch Email Notification
+      try {
+        const initiatorProfile = (allUsers || []).find(u => u.uid === po.createdBy);
+        const initiatorEmployee = (employees || []).find(e => e.id === po.createdBy);
+        const recipientEmail = initiatorProfile?.email || initiatorEmployee?.officialEmail || initiatorEmployee?.personalEmail || initiatorEmployee?.email;
+        
+        if (recipientEmail) {
+          const vendorName = (parties || []).find(p => p.id === po.purchaseDetails?.vendorId)?.name || 'Unknown Vendor';
+          const initiatorName = getUserName(po.createdBy);
+          
+          await sendPOStoreReceiptNotificationAction({
+            recipientEmail,
+            initiatorName,
+            poNumber: po.id.slice(0, 8).toUpperCase(),
+            vendorName,
+            receivedDate: data.receivedAt,
+            grnNumber: data.grnNumber,
+            branchName: currentUserProfile?.branchName,
+            senderGmailAccessToken: currentUserProfile?.gmailAccessToken,
+            portalUrl: typeof window !== 'undefined' ? `${window.location.origin}/dashboard/bill-management` : undefined,
+          });
+        }
+      } catch (emailErr) {
+        console.warn('Failed to send store receipt email', emailErr);
+      }
+
+      toast({ title: 'Success', description: 'Items received and moved to bill review. Initiator notified.' });
       setOpen(false);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });

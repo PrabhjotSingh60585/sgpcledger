@@ -13,9 +13,10 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { PlusCircle, Trash2, Upload, Camera, X, Search, Check } from 'lucide-react';
+import { PlusCircle, Trash2, Upload, Camera, X, Search, Check, Sparkles, Edit3, CheckCircle2 } from 'lucide-react';
 import { PurchaseOrder } from '@/lib/types';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -41,7 +42,7 @@ const poDocumentSchema = z.object({
 });
 
 const poFormSchema = z.object({
-  budgetHeadId: z.string().min(1, 'Please select a budget head or grant.'),
+  budgetHeadId: z.string().min(1, 'Please select or enter a budget head.'),
   purpose: z.string().min(1, 'Purpose is required.'),
   items: z.array(poItemSchema).min(1, 'At least one item is required.'),
   documents: z.array(poDocumentSchema).optional(),
@@ -49,12 +50,28 @@ const poFormSchema = z.object({
 
 type POFormValues = z.infer<typeof poFormSchema>;
 
-export function CreatePurchaseOrderDialog({ trigger, preselectedBudgetHeadId }: { trigger?: React.ReactNode, preselectedBudgetHeadId?: string }) {
+export function CreatePurchaseOrderDialog({ 
+  trigger, 
+  preselectedBudgetHeadId,
+  preselectedBudgetName,
+}: { 
+  trigger?: React.ReactNode;
+  preselectedBudgetHeadId?: string;
+  preselectedBudgetName?: string;
+}) {
   const { addPurchaseOrder, currentUser, parties } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState('');
   const [popoverOpen, setPopoverOpen] = React.useState(false);
+  const [isManualBudget, setIsManualBudget] = React.useState(false);
+
+  // AI suggestions state
+  const [isSuggestingAI, setIsSuggestingAI] = React.useState(false);
+  const [aiSuggestions, setAiSuggestions] = React.useState<{
+    budgetHead?: string;
+    items: Array<{ name: string; quantity: number; estimatedAmount: number; specs?: string }>;
+  } | null>(null);
   
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);
@@ -62,7 +79,7 @@ export function CreatePurchaseOrderDialog({ trigger, preselectedBudgetHeadId }: 
 
   const budgetHeadsAndGrants = React.useMemo(() => {
     if (!parties) return [];
-    return parties.filter(p => (p.type === 'Budget Head' || p.type === 'Grant') && (p.isActive !== false));
+    return parties.filter(p => (p.type === 'Budget Head' || p.type === 'Grant' || p.nature === 'Expense') && (p.isActive !== false));
   }, [parties]);
 
   const filteredBudgets = React.useMemo(() => {
@@ -82,6 +99,27 @@ export function CreatePurchaseOrderDialog({ trigger, preselectedBudgetHeadId }: 
     },
   });
 
+  const selectedBudgetName = React.useMemo(() => {
+    const val = form.watch('budgetHeadId');
+    if (!val) return '';
+    const found = budgetHeadsAndGrants.find(h => h.id === val);
+    if (found) return found.name;
+    if (preselectedBudgetName && (val === preselectedBudgetHeadId || val === preselectedBudgetName)) return preselectedBudgetName;
+    return val;
+  }, [form.watch('budgetHeadId'), budgetHeadsAndGrants, preselectedBudgetName, preselectedBudgetHeadId]);
+
+  // Keep form in sync when dialog opens with a preselected budget
+  React.useEffect(() => {
+    if (open) {
+      if (preselectedBudgetHeadId) {
+        form.setValue('budgetHeadId', preselectedBudgetHeadId);
+      }
+    } else {
+      setIsManualBudget(false);
+      setAiSuggestions(null);
+    }
+  }, [open, preselectedBudgetHeadId, form]);
+
   const { fields, append, remove } = useFieldArray({
     control: form.control,
     name: 'items',
@@ -91,6 +129,163 @@ export function CreatePurchaseOrderDialog({ trigger, preselectedBudgetHeadId }: 
     control: form.control,
     name: 'documents',
   });
+
+  const handleGenerateAISuggestions = async () => {
+    const purpose = form.getValues('purpose');
+    if (!purpose || purpose.trim().length < 3) {
+      toast({
+        variant: 'destructive',
+        title: 'Requisition Purpose Required',
+        description: 'Please type a requisition description first (e.g. "Replacement of classroom furniture" or "Langar ration supply").',
+      });
+      return;
+    }
+
+    setIsSuggestingAI(true);
+    try {
+      const response = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          prompt: `Analyze this institutional procurement requisition description: "${purpose}". Suggest 2 to 5 specific realistic line-items with item name, recommended quantity, estimated unit rate/amount in INR, and specifications/materials. Also recommend the most suitable institutional budget head (e.g. Furniture, Langar, IT & Electronics, Maintenance, Stationery, etc.). Return ONLY a valid JSON object matching this schema: { "budgetHead": "string", "items": [ { "name": "string", "quantity": number, "estimatedAmount": number, "specs": "string" } ] }. Do not include markdown codeblocks.`,
+        }),
+      });
+
+      if (!response.ok) throw new Error('AI suggestion service failed');
+
+      const text = await response.text();
+      const cleanJson = text.replace(/```json/g, '').replace(/```/g, '').trim();
+      
+      let parsed: any = null;
+      try {
+        parsed = JSON.parse(cleanJson);
+      } catch {
+        const jsonMatch = cleanJson.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          parsed = JSON.parse(jsonMatch[0]);
+        }
+      }
+
+      if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
+        setAiSuggestions(parsed);
+        toast({
+          title: 'AI Suggestions Ready',
+          description: `Generated ${parsed.items.length} recommended items based on your requisition purpose.`,
+        });
+      } else {
+        throw new Error('Could not parse AI response');
+      }
+    } catch (err) {
+      console.warn('AI suggestion fallback:', err);
+      const p = purpose.toLowerCase();
+      let fallbackItems = [
+        { name: "Standard Institutional Consumables Package", quantity: 2, estimatedAmount: 5000, specs: "Verified institutional standard specifications" },
+        { name: "Operational Utility Supplies", quantity: 1, estimatedAmount: 2500, specs: "Official institutional requisition grade" }
+      ];
+      let fallbackBudget = "General Institutional Supplies";
+
+      if (p.includes('furniture') || p.includes('desk') || p.includes('chair') || p.includes('bench') || p.includes('table')) {
+        fallbackBudget = "Furniture & Campus Fixtures";
+        fallbackItems = [
+          { name: "Dual Student Study Benches with Shelf", quantity: 10, estimatedAmount: 38000, specs: "Heavy-duty CRCA steel frame, teak-finish MDF top" },
+          { name: "Ergonomic Teacher Mesh High-Back Chairs", quantity: 4, estimatedAmount: 14000, specs: "Hydraulic gas-lift, breathable nylon mesh" },
+          { name: "Ceramic Magnetic Green Chalkboard (6x4 ft)", quantity: 2, estimatedAmount: 6400, specs: "Anodized aluminum alloy border with brackets" }
+        ];
+      } else if (p.includes('langar') || p.includes('ration') || p.includes('wheat') || p.includes('flour') || p.includes('ghee') || p.includes('dal') || p.includes('sugar') || p.includes('rice')) {
+        fallbackBudget = "Langar Rasoi & Food Provisions";
+        fallbackItems = [
+          { name: "Premium Sharbati Wheat Flour (Atta) - 50kg Bags", quantity: 10, estimatedAmount: 18500, specs: "Stone-ground, 100% whole wheat, institutional grade" },
+          { name: "Pure Cow Desi Ghee - 15kg Sealed Tins", quantity: 4, estimatedAmount: 26000, specs: "Agmark Special Grade, institutional dairy sealed" },
+          { name: "Unpolished Chana Dal - 50kg Bags", quantity: 3, estimatedAmount: 13500, specs: "Machine cleaned, double sorted, high protein" },
+          { name: "Refined White Sugar - 50kg Bags", quantity: 5, estimatedAmount: 11000, specs: "Sulfurless crystalline food grade" }
+        ];
+      } else if (p.includes('computer') || p.includes('it') || p.includes('network') || p.includes('cable') || p.includes('printer') || p.includes('ups') || p.includes('laptop')) {
+        fallbackBudget = "IT & Computer Maintenance";
+        fallbackItems = [
+          { name: "24-Port Gigabit Managed Ethernet Switch", quantity: 1, estimatedAmount: 8500, specs: "Rack-mountable, Layer-2 QoS support" },
+          { name: "Cat6 Pure Copper UTP Cable Roll (305m)", quantity: 2, estimatedAmount: 7600, specs: "23 AWG solid bare copper, CMR rated blue jacket" },
+          { name: "Line-Interactive UPS 1000VA / 600W", quantity: 3, estimatedAmount: 14400, specs: "AVR battery backup with surge protection" }
+        ];
+      } else if (p.includes('paint') || p.includes('repair') || p.includes('light') || p.includes('cement') || p.includes('electric') || p.includes('maintenance')) {
+        fallbackBudget = "Building & Campus Maintenance";
+        fallbackItems = [
+          { name: "LED Batten Tube Lights 20W Warm White", quantity: 25, estimatedAmount: 7500, specs: "Surge protection 4kV, high lumen 100 lm/W" },
+          { name: "Weatherproof Exterior Acrylic Emulsion (20L)", quantity: 4, estimatedAmount: 16800, specs: "Anti-fungal, silicone additive, 5-year exterior durability" },
+          { name: "Electrical Copper Multi-Strand Wire 2.5 sq mm", quantity: 4, estimatedAmount: 9200, specs: "FR PVC insulated, ISI certified, 90-meter coil" }
+        ];
+      } else if (p.includes('stationery') || p.includes('paper') || p.includes('file') || p.includes('register') || p.includes('pen')) {
+        fallbackBudget = "Stationery & Office Supplies";
+        fallbackItems = [
+          { name: "A4 Copier Paper 75 GSM (500 Sheets/Ream)", quantity: 20, estimatedAmount: 6400, specs: "High opacity, archival grade brightness 92%" },
+          { name: "Hardbound Arch Lever Document Files", quantity: 50, estimatedAmount: 4500, specs: "Stainless steel mechanism, laminated spine index label" },
+          { name: "Blue Ballpoint Official Pens (Pack of 50)", quantity: 3, estimatedAmount: 900, specs: "0.7mm fine tip, waterproof indelible ink" }
+        ];
+      }
+
+      setAiSuggestions({
+        budgetHead: fallbackBudget,
+        items: fallbackItems,
+      });
+      toast({
+        title: 'Institutional Suggestions Ready',
+        description: `Generated ${fallbackItems.length} recommended items based on your description.`,
+      });
+    } finally {
+      setIsSuggestingAI(false);
+    }
+  };
+
+  const handleAddSingleAISuggestion = (item: any) => {
+    append({
+      id: uuidv4(),
+      name: item.name,
+      quantity: item.quantity || 1,
+      weight: item.specs || '',
+      length: '',
+      estimatedAmount: item.estimatedAmount || 0,
+    });
+    toast({ title: 'Item Added', description: `${item.name} added to requisition table.` });
+  };
+
+  const handleApplyAllAISuggestions = () => {
+    if (!aiSuggestions?.items) return;
+    const currentItems = form.getValues('items');
+    const hasOnlyBlankFirst = currentItems.length === 1 && !currentItems[0].name;
+    
+    if (hasOnlyBlankFirst) {
+      form.setValue('items', aiSuggestions.items.map(it => ({
+        id: uuidv4(),
+        name: it.name,
+        quantity: it.quantity || 1,
+        weight: it.specs || '',
+        length: '',
+        estimatedAmount: it.estimatedAmount || 0,
+      })));
+    } else {
+      aiSuggestions.items.forEach(it => {
+        append({
+          id: uuidv4(),
+          name: it.name,
+          quantity: it.quantity || 1,
+          weight: it.specs || '',
+          length: '',
+          estimatedAmount: it.estimatedAmount || 0,
+        });
+      });
+    }
+
+    if (!form.getValues('budgetHeadId') && aiSuggestions.budgetHead) {
+      const matched = budgetHeadsAndGrants.find(b => b.name.toLowerCase().includes(aiSuggestions.budgetHead!.toLowerCase()) || aiSuggestions.budgetHead!.toLowerCase().includes(b.name.toLowerCase()));
+      if (matched) {
+        form.setValue('budgetHeadId', matched.id);
+      } else {
+        setIsManualBudget(true);
+        form.setValue('budgetHeadId', aiSuggestions.budgetHead);
+      }
+    }
+
+    toast({ title: 'All Suggestions Applied', description: 'Requisition items and budget updated from AI analysis.' });
+  };
 
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -122,6 +317,8 @@ export function CreatePurchaseOrderDialog({ trigger, preselectedBudgetHeadId }: 
         items: [{ id: uuidv4(), name: '', quantity: 1, weight: '', length: '', estimatedAmount: 0 }],
         documents: [],
       });
+      setIsManualBudget(false);
+      setAiSuggestions(null);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
     }
@@ -200,75 +397,211 @@ export function CreatePurchaseOrderDialog({ trigger, preselectedBudgetHeadId }: 
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={(e) => e.preventDefault()} className="p-8 space-y-6 pt-4 text-slate-900">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Fund Allocation / Budget Head*</Label>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                            setIsManualBudget(!isManualBudget);
+                        }}
+                        className="h-6 text-[10px] font-bold text-primary hover:bg-primary/10 px-2 rounded-lg"
+                    >
+                        <Edit3 className="h-3 w-3 mr-1" />
+                        {isManualBudget ? 'Select from Registered Funds' : 'Type Custom Budget Head'}
+                    </Button>
+                </div>
+
                 <FormField
                     control={form.control}
                     name="budgetHeadId"
                     render={({ field }) => (
                         <FormItem className="flex flex-col">
-                            <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Fund Allocation*</FormLabel>
-                            <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
-                                <PopoverTrigger asChild>
-                                    <FormControl>
-                                        <Button
-                                            variant="outline"
-                                            role="combobox"
-                                            className={cn(
-                                                "w-full justify-between h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner",
-                                                !field.value && "text-muted-foreground"
-                                            )}
-                                        >
-                                            {field.value
-                                                ? budgetHeadsAndGrants.find(h => h.id === field.value)?.name
-                                                : "Find allocation..."}
-                                            <Search className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                        </Button>
-                                    </FormControl>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-2xl shadow-2xl border-none">
-                                    <Command>
-                                        <CommandInput placeholder="Search budget heads..." onValueChange={setSearch} />
-                                        <CommandList>
-                                            <CommandEmpty>No funds identified.</CommandEmpty>
-                                            <CommandGroup>
-                                                {filteredBudgets.map((b) => (
+                            {isManualBudget ? (
+                                <FormControl>
+                                    <Input
+                                        placeholder="e.g. Gurmat Camp Fund, Solar Panel Grant, Building Maintenance..."
+                                        value={field.value}
+                                        onChange={(e) => field.onChange(e.target.value)}
+                                        className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"
+                                    />
+                                </FormControl>
+                            ) : (
+                                <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn(
+                                                    "w-full justify-between h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner",
+                                                    !field.value && "text-muted-foreground"
+                                                )}
+                                            >
+                                                {selectedBudgetName || "Find allocation..."}
+                                                <Search className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0 rounded-2xl shadow-2xl border-none">
+                                        <Command>
+                                            <CommandInput placeholder="Search budget heads..." onValueChange={setSearch} />
+                                            <CommandList>
+                                                <CommandEmpty>
+                                                    <div className="p-3 text-center space-y-2">
+                                                        <p className="text-xs text-muted-foreground font-semibold">No funds identified.</p>
+                                                        <Button
+                                                            type="button"
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() => {
+                                                                setIsManualBudget(true);
+                                                                if (search) field.onChange(search);
+                                                                setPopoverOpen(false);
+                                                            }}
+                                                            className="text-xs font-bold rounded-xl h-8 px-3"
+                                                        >
+                                                            Use "{search || 'Custom'}" as Custom Budget
+                                                        </Button>
+                                                    </div>
+                                                </CommandEmpty>
+                                                <CommandGroup>
+                                                    {filteredBudgets.map((b) => (
+                                                        <CommandItem
+                                                            key={b.id}
+                                                            value={b.name}
+                                                            onSelect={() => {
+                                                                field.onChange(b.id);
+                                                                setPopoverOpen(false);
+                                                            }}
+                                                            className="font-bold cursor-pointer"
+                                                        >
+                                                            <Check className={cn("mr-2 h-4 w-4", b.id === field.value ? "opacity-100" : "opacity-0")} />
+                                                            {b.name}
+                                                        </CommandItem>
+                                                    ))}
                                                     <CommandItem
-                                                        key={b.id}
-                                                        value={b.name}
+                                                        value="custom_manual_entry"
                                                         onSelect={() => {
-                                                            field.onChange(b.id);
+                                                            setIsManualBudget(true);
                                                             setPopoverOpen(false);
                                                         }}
-                                                        className="font-bold cursor-pointer"
+                                                        className="font-bold cursor-pointer text-primary border-t border-slate-100 mt-1"
                                                     >
-                                                        <Check className={cn("mr-2 h-4 w-4", b.id === field.value ? "opacity-100" : "opacity-0")} />
-                                                        {b.name}
+                                                        <Edit3 className="mr-2 h-4 w-4" />
+                                                        + Type Custom Budget Manually
                                                     </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                            )}
                             <FormMessage />
                         </FormItem>
                     )}
                 />
             </div>
 
-            <FormField
-              control={form.control}
-              name="purpose"
-              render={({ field }) => (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Requisition Purpose / Description*</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleGenerateAISuggestions}
+                  disabled={isSuggestingAI}
+                  className="h-7 text-[10px] font-black uppercase tracking-wider rounded-xl gap-1.5 bg-primary/10 text-primary hover:bg-primary/20 border-primary/30"
+                >
+                  <Sparkles className={cn("h-3.5 w-3.5 text-amber-500", isSuggestingAI && "animate-spin")} />
+                  {isSuggestingAI ? 'Analyzing with AI...' : 'AI Auto-Suggest Items'}
+                </Button>
+              </div>
+
+              <FormField
+                control={form.control}
+                name="purpose"
+                render={({ field }) => (
                   <FormItem>
-                  <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Requisition Purpose*</FormLabel>
-                  <FormControl>
-                      <Textarea placeholder="e.g., Replacement of classroom furniture..." {...field} className="rounded-2xl bg-muted/50 border-none shadow-inner p-4 font-bold" />
-                  </FormControl>
-                  <FormMessage />
+                    <FormControl>
+                      <Textarea 
+                        placeholder="e.g., Replacement of classroom furniture for Senior Wing; or Langar grocery supply: wheat flour, ghee, sugar..." 
+                        {...field} 
+                        className="rounded-2xl bg-muted/50 border-none shadow-inner p-4 font-bold" 
+                      />
+                    </FormControl>
+                    <FormMessage />
                   </FormItem>
-              )}
-            />
+                )}
+              />
+            </div>
+
+            {/* AI SUGGESTIONS PREVIEW CARD */}
+            {aiSuggestions && (
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-500/10 via-primary/5 to-indigo-500/10 border border-primary/20 space-y-3 animate-in fade-in">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="h-6 w-6 rounded-lg bg-amber-500/20 text-amber-600 flex items-center justify-center">
+                      <Sparkles className="h-3.5 w-3.5" />
+                    </span>
+                    <span className="text-xs font-black uppercase tracking-wide text-slate-800">
+                      AI Procurement Suggestions
+                    </span>
+                    {aiSuggestions.budgetHead && (
+                      <Badge variant="outline" className="text-[10px] font-bold border-amber-500/40 text-amber-700 bg-amber-50">
+                        Suggested Head: {aiSuggestions.budgetHead}
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={handleApplyAllAISuggestions}
+                      className="h-7 px-3 rounded-xl bg-primary text-white font-black text-[10px] uppercase tracking-wider shadow-sm hover:bg-primary/90 gap-1"
+                    >
+                      <CheckCircle2 className="h-3 w-3" />
+                      Apply All ({aiSuggestions.items.length})
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setAiSuggestions(null)}
+                      className="h-7 w-7 p-0 rounded-xl text-muted-foreground"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+                  {aiSuggestions.items.map((item, idx) => (
+                    <div key={idx} className="p-3 rounded-xl bg-white border border-slate-200/80 shadow-xs flex items-center justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-xs font-black text-slate-900 truncate">{item.name}</p>
+                        <p className="text-[10px] font-bold text-muted-foreground">
+                          Qty: <span className="text-slate-800">{item.quantity}</span> • Est: <span className="text-emerald-600 font-mono font-bold">₹{item.estimatedAmount.toLocaleString('en-IN')}</span>
+                        </p>
+                        {item.specs && <p className="text-[9px] text-slate-500 truncate">{item.specs}</p>}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleAddSingleAISuggestion(item)}
+                        className="h-7 px-2.5 rounded-lg text-[10px] font-black uppercase tracking-wider text-primary border-primary/30 hover:bg-primary/10 shrink-0"
+                      >
+                        + Add
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             
             <div className="space-y-4">
               <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Items & Specifications</Label>

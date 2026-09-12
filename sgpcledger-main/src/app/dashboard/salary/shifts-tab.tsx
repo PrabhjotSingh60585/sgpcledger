@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/alert-dialog";
 
 export default function ShiftsTab() {
-  const { shifts, addShift, updateShift, deleteShift, isLoading, lockAllShifts, unlockAllShifts, currentUser } = useData();
+  const { shifts, addShift, updateShift, deleteShift, isLoading, lockAllShifts, unlockAllShifts, currentUser, isSuperAdmin } = useData();
   const { toast } = useToast();
   const [newShiftName, setNewShiftName] = React.useState('');
   const [newShiftTiming, setNewShiftTiming] = React.useState('');
@@ -31,7 +31,6 @@ export default function ShiftsTab() {
   const [editingShiftName, setEditingShiftName] = React.useState('');
   const [editingShiftTiming, setEditingShiftTiming] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
-  const isSuperAdmin = currentUser?.uid === '8zH7VYp5CzOTFTowKJiwcPf9f023';
 
   const handleAddShift = async () => {
     if (!newShiftName.trim() || !newShiftTiming.trim()) {

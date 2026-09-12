@@ -39,7 +39,7 @@ export default function BankStatementPage() {
     <React.Suspense fallback={
       <div className="flex h-[60svh] w-full items-center justify-center">
         <div className="flex flex-col items-center gap-4">
-          <Logo className="w-32 animate-pulse" />
+          <Logo className="w-auto animate-pulse" />
           <p className="text-muted-foreground font-black uppercase text-xs tracking-widest">Loading ledger...</p>
         </div>
       </div>
@@ -185,7 +185,7 @@ function BankStatementContent() {
     return (
         <div className="flex h-[60svh] w-full items-center justify-center">
             <div className="flex flex-col items-center gap-4">
-                <Logo className="w-32" />
+                <Logo className="w-auto" />
                 <p className="text-muted-foreground font-black uppercase text-xs tracking-widest animate-pulse">Account mapping failed...</p>
                 <Button asChild variant="outline" className="rounded-xl"><Link href="/dashboard/my-bank-details">Return to Registry</Link></Button>
             </div>

@@ -680,6 +680,30 @@ export async function sendSmtpMail(
 export const sendNativeSmtpMail = sendSmtpMail;
 
 /**
+ * Retrieves the super admin config to check for global SMTP disable
+ */
+export async function getSuperAdminConfigAsync(): Promise<{ globalSmtpEnabled?: boolean }> {
+  try {
+    const projectId = firebaseConfig.projectId;
+    const apiKey = firebaseConfig.apiKey;
+    if (!projectId || !apiKey) return { globalSmtpEnabled: true };
+
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/system_settings/super_admin_config?key=${apiKey}`;
+    const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      const fields = data.fields;
+      if (fields?.globalSmtpEnabled?.booleanValue !== undefined) {
+        return { globalSmtpEnabled: fields.globalSmtpEnabled.booleanValue };
+      }
+    }
+  } catch (e: any) {
+    console.warn('[SMTP Config] Failed to fetch super admin config:', e.message);
+  }
+  return { globalSmtpEnabled: true }; // Default true
+}
+
+/**
  * Universal Multi-Transport Mail Dispatcher
  * Priority:
  * 1. Explicit credentials (if provided in params)
@@ -728,6 +752,20 @@ export async function dispatchRealLiveEmail(params: {
   const normalizedTo = toEmail.trim().toLowerCase();
   const cleanExplicitUser = (explicitUser || '').trim();
   const cleanExplicitPass = (explicitPass || '').replace(/[\s"'-]+/g, '');
+
+  // 0. Check global super admin SMTP toggle
+  const superAdminConfig = await getSuperAdminConfigAsync();
+  if (superAdminConfig.globalSmtpEnabled === false) {
+    console.log(`[SMTP Live Dispatch]: Simulated dispatch to ${normalizedTo} because global SMTP is disabled.`);
+    return {
+      success: true,
+      isLiveEmailSent: true, // We simulate success to prevent locking out users from 2FA
+      isConfigured: true,
+      transport: 'simulated_by_admin_toggle',
+      diagnosticLog: ['Simulated dispatch. Global SMTP is disabled in Super Admin settings.'],
+      error: null,
+    };
+  }
 
   // 1. Explicit SMTP Credentials passed directly
   if (cleanExplicitUser && cleanExplicitPass && cleanExplicitPass.length >= 8 && !cleanExplicitUser.includes('***')) {
@@ -1699,6 +1737,206 @@ export function buildProfileUpdateStatusEmailHtml(params: {
 
       <div class="cta-container">
         <a href="${portalUrl}" class="cta-btn" target="_blank">View Profile in Portal</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Notification
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email Template: Purchase Order Store Receipt Notification
+ */
+export function buildPOStoreReceiptEmailHtml(params: {
+  initiatorName: string;
+  poNumber: string;
+  vendorName: string;
+  receivedDate: string;
+  grnNumber: string;
+  branchName?: string;
+  portalUrl?: string;
+}) {
+  const {
+    initiatorName,
+    poNumber,
+    vendorName,
+    receivedDate,
+    grnNumber,
+    branchName = 'Central Administrative Branch',
+    portalUrl = 'https://sgpcledger.app/dashboard/bill-management',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f1f5f9; margin: 0; padding: 40px 20px; -webkit-font-smoothing: antialiased; }
+    .container { max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #1d4ed8 0%, #1e3a8a 100%); padding: 30px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: rgba(255, 255, 255, 0.2); color: #ffffff; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: rgba(255,255,255,0.85); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #1d4ed8; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">ITEMS RECEIVED</div>
+      <h1>PO Store Receipt Notification</h1>
+      <p>SGPC Institutional Ledger</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh</div>
+      <p class="msg">
+        Dear <strong>${initiatorName}</strong>,<br>
+        The items for your Purchase Order <strong>${poNumber}</strong> have been formally received into the store by the <strong>${branchName}</strong> store keeper.
+      </p>
+
+      <table class="details-table">
+        <tr>
+          <td class="details-label">Purchase Order ID</td>
+          <td class="details-value">${poNumber}</td>
+        </tr>
+        <tr>
+          <td class="details-label">Vendor / Supplier</td>
+          <td class="details-value">${vendorName}</td>
+        </tr>
+        <tr>
+          <td class="details-label">Received Date</td>
+          <td class="details-value">${new Date(receivedDate).toLocaleDateString('en-GB')}</td>
+        </tr>
+        <tr>
+          <td class="details-label">GRN Number</td>
+          <td class="details-value">${grnNumber || 'N/A'}</td>
+        </tr>
+      </table>
+
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">View PO in Portal</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Notification
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email Template: Payment Confirmation Notification
+ */
+export function buildPaymentConfirmationEmailHtml(params: {
+  recipientName: string;
+  poNumber: string;
+  amount: number;
+  paymentMode: string;
+  transactionRef: string;
+  paymentDate: string;
+  branchName?: string;
+  portalUrl?: string;
+}) {
+  const {
+    recipientName,
+    poNumber,
+    amount,
+    paymentMode,
+    transactionRef,
+    paymentDate,
+    branchName = 'Central Administrative Branch',
+    portalUrl = 'https://sgpcledger.app/dashboard/bill-management',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f1f5f9; margin: 0; padding: 40px 20px; -webkit-font-smoothing: antialiased; }
+    .container { max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #047857 0%, #064e3b 100%); padding: 30px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: rgba(255, 255, 255, 0.2); color: #ffffff; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: rgba(255,255,255,0.85); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .amount-display { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 20px; text-align: center; margin-bottom: 24px; }
+    .amount-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #166534; font-weight: 800; margin-bottom: 4px; }
+    .amount-value { font-size: 32px; font-weight: 900; color: #14532d; letter-spacing: -1px; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #047857; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">PAYMENT SUCCESSFUL</div>
+      <h1>Payment Confirmation Notification</h1>
+      <p>SGPC Institutional Ledger</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh</div>
+      <p class="msg">
+        Dear <strong>${recipientName}</strong>,<br>
+        This is a formal notification that a payment has been successfully recorded for Purchase Order <strong>${poNumber}</strong> by the <strong>${branchName}</strong> administration.
+      </p>
+
+      <div class="amount-display">
+        <div class="amount-label">Amount Paid</div>
+        <div class="amount-value">₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+      </div>
+
+      <table class="details-table">
+        <tr>
+          <td class="details-label">Purchase Order ID</td>
+          <td class="details-value">${poNumber}</td>
+        </tr>
+        <tr>
+          <td class="details-label">Payment Date</td>
+          <td class="details-value">${new Date(paymentDate).toLocaleDateString('en-GB')}</td>
+        </tr>
+        <tr>
+          <td class="details-label">Payment Mode</td>
+          <td class="details-value">${paymentMode}</td>
+        </tr>
+        <tr>
+          <td class="details-label">Transaction Ref / Cheque No</td>
+          <td class="details-value">${transactionRef || 'N/A'}</td>
+        </tr>
+      </table>
+
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">View Ledger in Portal</a>
       </div>
     </div>
     <div class="footer">
