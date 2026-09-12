@@ -2160,7 +2160,6 @@ Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division
 Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
     `.trim();
 
-    const creds = await getActiveSmtpCredentialsAsync();
     const liveDispatchResult = await dispatchRealLiveEmail({
       toEmail: normalizedEmail,
       subject,
@@ -2168,10 +2167,6 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
       text: plainTextBody,
       fromName: 'SGPC LEDGER',
       fromEmail: officialSender,
-      user: creds.user || 'babaajapalsingh@gmail.com',
-      pass: creds.pass || 'wnibrxpulzqwfbnw',
-      host: creds.host || 'smtp.gmail.com',
-      port: creds.port || 587,
       accessToken: senderGmailAccessToken,
     });
 
