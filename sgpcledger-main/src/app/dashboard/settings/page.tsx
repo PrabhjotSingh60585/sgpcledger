@@ -843,38 +843,14 @@ function TwoFactorSecurityCard() {
     try {
       let res: any = null;
 
-      // 1. Try dedicated REST API route first (rock-solid HTTP transport, bypasses Next.js Server Action production limits)
       try {
-        const apiRes = await fetch('/api/auth/otp', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'send_2fa_otp',
-            email: targetEmail,
-            isTest: true,
-          }),
-        });
-        if (apiRes.ok) {
-          res = await apiRes.json();
-        } else {
-          const errData = await apiRes.json().catch(() => ({}));
-          console.warn('[2FA OTP API Notice]:', errData?.error);
-        }
-      } catch (apiErr: any) {
-        console.warn('[2FA OTP API Fetch Notice]:', apiErr?.message);
-      }
-
-      // 2. Fallback to Server Action if REST API was unavailable
-      if (!res) {
-        try {
-          res = await sendTwoFactorGmailOtpAction({ email: targetEmail, isTest: true });
-        } catch (actionErr: any) {
-          console.warn('[2FA OTP Server Action Notice]:', actionErr?.message);
-          res = {
-            success: false,
-            error: 'Could not connect to Google SMTP gateway. Please verify your internet connection and 16-character Google App Password in Settings.',
-          };
-        }
+        res = await sendTwoFactorGmailOtpAction({ email: targetEmail, isTest: true });
+      } catch (actionErr: any) {
+        console.warn('[2FA OTP Server Action Notice]:', actionErr?.message);
+        res = {
+          success: false,
+          error: 'Could not connect to Google SMTP gateway. Please verify your internet connection and 16-character Google App Password in Settings.',
+        };
       }
 
       // Sanitize internal Next.js Server Action error messages
@@ -1699,42 +1675,66 @@ function InstitutionalEmailSmtpCard() {
                 : 'bg-amber-500/20 text-amber-300 border-amber-500/40'
             )}
           >
-            🟢 Live (bab***@gmail.com)
+            {isConfigured ? `🟢 Live (${activeEmail || 'configured'})` : '🟡 Setup Required'}
           </Badge>
         </div>
       </CardHeader>
 
       <CardContent className="p-8 space-y-6">
         {/* Notice Banner */}
-        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
-          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            Permanent Institutional Gmail SMTP — Active
+        <div className={cn("p-4 rounded-2xl border space-y-2", isConfigured ? "bg-emerald-500/10 border-emerald-500/20" : "bg-amber-500/10 border-amber-500/20")}>
+          <div className={cn("flex items-center gap-2 text-xs font-black uppercase tracking-wider", isConfigured ? "text-emerald-800 dark:text-emerald-300" : "text-amber-800 dark:text-amber-300")}>
+            {isConfigured ? <ShieldCheck className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-amber-600" />}
+            {isConfigured ? "Institutional Gmail SMTP — Active" : "SMTP Configuration Missing"}
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            SMTP credentials are permanently configured. <strong>All password reset codes, 2FA OTPs, and user invitation emails</strong> are automatically dispatched through this gateway. No setup required.
+            {isConfigured 
+              ? "SMTP credentials are configured. All password reset codes, 2FA OTPs, and user invitation emails are automatically dispatched through this gateway." 
+              : "Please configure your Google App Password to enable live email dispatch for invitations, resets, and 2FA."}
           </p>
         </div>
 
-        {/* Active Connected Gateway Status — always shown */}
-        <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        {/* Active Connected Gateway Status */}
+        <div className={cn("p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3", isConfigured ? "bg-emerald-500/10 border-emerald-500/25" : "bg-amber-500/10 border-amber-500/25")}>
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-emerald-500/20 text-emerald-600 flex items-center justify-center font-bold shrink-0">
-              <CheckCheck className="h-5 w-5" />
+            <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center font-bold shrink-0", isConfigured ? "bg-emerald-500/20 text-emerald-600" : "bg-amber-500/20 text-amber-600")}>
+              {isConfigured ? <CheckCheck className="h-5 w-5" /> : <Unplug className="h-5 w-5" />}
             </div>
             <div>
-              <p className="text-xs font-black uppercase tracking-wider text-emerald-950 dark:text-emerald-200">
-                Active Gmail SMTP Gateway
+              <p className={cn("text-xs font-black uppercase tracking-wider", isConfigured ? "text-emerald-950 dark:text-emerald-200" : "text-amber-950 dark:text-amber-200")}>
+                {isConfigured ? "Active Gmail SMTP Gateway" : "Disconnected Gateway"}
               </p>
               <p className="text-sm font-bold text-slate-900 dark:text-white font-mono">
-                babaajapalsingh@gmail.com (smtp.gmail.com:587)
+                {isConfigured ? `${activeEmail || gmailUser} (${smtpHost}:${smtpPort})` : 'Not Configured'}
               </p>
             </div>
           </div>
-          <Badge className="bg-emerald-600 text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-1">
-            Permanently Configured
+          <Badge className={cn("text-[9px] font-black uppercase tracking-wider px-2.5 py-1 text-white", isConfigured ? "bg-emerald-600" : "bg-amber-600")}>
+            {isConfigured ? "Configured" : "Action Required"}
           </Badge>
         </div>
+
+        {/* SMTP Configuration Form */}
+        <form onSubmit={handleSaveSmtpConfig} className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4 bg-slate-50 dark:bg-slate-800/50">
+          <div className="flex items-center gap-2 mb-2">
+             <Key className="h-4 w-4 text-primary" />
+             <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">Update SMTP Credentials</h4>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">Gmail Address</Label>
+              <Input type="email" placeholder="e.g. your.email@gmail.com" value={gmailUser} onChange={(e) => setGmailUser(e.target.value)} className="h-11 font-mono text-xs bg-white dark:bg-slate-900" required />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">16-Char App Password</Label>
+              <Input type="password" placeholder="••••••••••••••••" value={appPassword} onChange={(e) => setAppPassword(e.target.value)} className="h-11 font-mono text-xs bg-white dark:bg-slate-900" required />
+            </div>
+          </div>
+          <Button type="submit" disabled={isSaving} className="w-full h-11 rounded-xl font-black uppercase text-xs bg-primary hover:bg-primary/90 text-white shadow-md">
+            {isSaving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+            Save SMTP Credentials
+          </Button>
+        </form>
 
         <Separator />
 
