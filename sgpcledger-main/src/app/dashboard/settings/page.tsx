@@ -855,6 +855,7 @@ function TwoFactorSecurityCard() {
             res = { success: false, error: apiErr?.message };
           }
         }
+      }
 
       // Sanitize internal Next.js Server Action error messages
       let errMessage = res?.error || 'Failed to dispatch via Google SMTP. Please verify your Google App Password.';
