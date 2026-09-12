@@ -36,7 +36,7 @@ function promptSecret(question) {
 }
 
 async function main() {
-  const email = (process.env.SUPER_ADMIN_EMAIL || 'sgpcledger@gmail.com').trim().toLowerCase();
+  const email = (process.env.SUPER_ADMIN_EMAIL || 'babaajapalsingh@gmail.com').trim().toLowerCase();
   const password = process.env.SUPER_ADMIN_PASSWORD || await promptSecret('Super Admin password (hidden): ');
   if (!password || password.length < 8) throw new Error('Password must be at least 8 characters.');
 

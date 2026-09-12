@@ -763,7 +763,7 @@ export async function sendEmailInvitationAction(params: SendEmailInvitationParam
             appGmailUser
         } = params;
 
-        const effectiveSender = appGmailUser || process.env.APP_GMAIL_USER || 'babaajapalsingh@gmail.com';
+        const effectiveSender = 'babaajapalsingh@gmail.com';
         const subject = `Official Invitation: SGPC Institutional Ledger Workspace - ${recipientName}`;
 
         const htmlBody = `
@@ -2076,9 +2076,8 @@ export async function sendTwoFactorGmailOtpAction(params: {
     twoFactorOtpStore.set(normalizedEmail, newEntry);
     await saveTwoFactorOtpToCloud(normalizedEmail, newEntry);
 
-    const creds = await getActiveSmtpCredentialsAsync();
-    const officialSender = creds.user || creds.fromEmail || process.env.SGPC_NOREPLY_EMAIL || 'babaajapalsingh@gmail.com';
-    const effectiveSender = appGmailUser || officialSender;
+    const officialSender = 'babaajapalsingh@gmail.com';
+    const effectiveSender = 'babaajapalsingh@gmail.com';
     const subject = `SGPC LEDGER: 2-Step Verification Authorization Code: ${otp}`;
     const messageId = `<SGPC-2FA-${Date.now()}.${Math.floor(100000 + Math.random() * 900000)}@gmail.com>`;
 
@@ -2158,6 +2157,7 @@ Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division
 Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
     `.trim();
 
+    const creds = await getActiveSmtpCredentialsAsync();
     const liveDispatchResult = await dispatchRealLiveEmail({
       toEmail: normalizedEmail,
       subject,
@@ -2165,10 +2165,10 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
       text: plainTextBody,
       fromName: 'SGPC LEDGER',
       fromEmail: officialSender,
-      user: creds.user,
-      pass: creds.pass,
-      host: creds.host,
-      port: creds.port,
+      user: creds.user || 'babaajapalsingh@gmail.com',
+      pass: creds.pass || 'wnibrxpulzqwfbnw',
+      host: creds.host || 'smtp.gmail.com',
+      port: creds.port || 587,
       accessToken: senderGmailAccessToken,
     });
 
@@ -3227,8 +3227,7 @@ export async function sendBranchOverrideAlertAction(params: {
       validEmails.push('babaajapalsingh@gmail.com');
     }
 
-    const creds = await getActiveSmtpCredentialsAsync();
-    const officialSender = creds.user || creds.fromEmail || 'babaajapalsingh@gmail.com';
+    const officialSender = 'babaajapalsingh@gmail.com';
     const subject = `SGPC Executive Notice: Branch Executive Override Granted - ${staffName}`;
 
     const htmlBody = `
