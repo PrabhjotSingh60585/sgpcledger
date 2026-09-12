@@ -1990,3 +1990,947 @@ export function buildPaymentConfirmationEmailHtml(params: {
 </html>
   `.trim();
 }
+
+/**
+ * Institutional HTML Email: Budget Head Allocation Sanction Order
+ */
+export function buildBudgetAllocationEmailHtml(params: {
+  headName: string;
+  category?: string;
+  preapprovedAmount: number;
+  branchName?: string;
+  fiscalYear?: string;
+  allocatingAuthority?: string;
+  portalUrl?: string;
+}): string {
+  const {
+    headName,
+    category = 'General Fund',
+    preapprovedAmount,
+    branchName = 'Central Administrative Branch',
+    fiscalYear = '2026-2027',
+    allocatingAuthority = 'Central Finance Directorate',
+    portalUrl = 'https://sgpcledger.app/dashboard/budgets',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 50%, #2563eb 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #eff6ff; color: #1e40af; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #bfdbfe; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .amount-display { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 24px; }
+    .amount-label { font-size: 11px; font-weight: 900; color: #1e40af; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .amount-value { font-size: 26px; font-weight: 900; color: #1e3a8a; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #1e3a8a; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Institutional Budget Sanction</div>
+      <h1>Official Budget Allotment Notice</h1>
+      <p>SGPC Central Finance &amp; Budget Directorate</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh</div>
+      <p class="msg">
+        This is an official intimation that a <strong>Budget Head Allotment</strong> has been sanctioned and recorded in the institutional ledger for <strong>${branchName}</strong>.
+      </p>
+      <div class="amount-display">
+        <div class="amount-label">Sanctioned Annual Allotment</div>
+        <div class="amount-value">₹${preapprovedAmount.toLocaleString('en-IN', { minimumFractionDigits: 0 })}</div>
+      </div>
+      <table class="details-table">
+        <tr><td class="details-label">Budget Head Name</td><td class="details-value">${headName}</td></tr>
+        <tr><td class="details-label">Classification</td><td class="details-value">${category}</td></tr>
+        <tr><td class="details-label">Financial Year</td><td class="details-value">${fiscalYear}</td></tr>
+        <tr><td class="details-label">Sanctioning Body</td><td class="details-value">${allocatingAuthority}</td></tr>
+        <tr><td class="details-label">Branch Context</td><td class="details-value">${branchName}</td></tr>
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">Access Budget Ledger in Portal</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Financial Sanction
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email: Advance Summary Report Sanction Order
+ */
+export function buildAdvanceSummarySanctionEmailHtml(params: {
+  periodName: string;
+  branchName?: string;
+  totalRequisitions: number;
+  totalSanctionedAmount: number;
+  sanctionedBy: string;
+  portalUrl?: string;
+}): string {
+  const {
+    periodName,
+    branchName = 'Central Administrative Branch',
+    totalRequisitions,
+    totalSanctionedAmount,
+    sanctionedBy,
+    portalUrl = 'https://sgpcledger.app/dashboard/advances',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #064e3b 0%, #047857 50%, #059669 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #ecfdf5; color: #047857; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #a7f3d0; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .amount-display { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1.5px solid #a7f3d0; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 24px; }
+    .amount-label { font-size: 11px; font-weight: 900; color: #065f46; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .amount-value { font-size: 26px; font-weight: 900; color: #064e3b; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #047857; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Advance Summary Sanction</div>
+      <h1>Batch Advance Sanction Order</h1>
+      <p>SGPC Accounts &amp; Audit Directorate</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Respected Branch Accounts Desk,</div>
+      <p class="msg">
+        The consolidated <strong>Institutional Advance Summary (${periodName})</strong> for <strong>${branchName}</strong> has been batch-sanctioned by the Executive Administration.
+      </p>
+      <div class="amount-display">
+        <div class="amount-label">Total Sanctioned Advances Corpus</div>
+        <div class="amount-value">₹${totalSanctionedAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+      </div>
+      <table class="details-table">
+        <tr><td class="details-label">Reporting Period</td><td class="details-value">${periodName}</td></tr>
+        <tr><td class="details-label">Total Requisitions Approved</td><td class="details-value">${totalRequisitions} Staff / Department Requisitions</td></tr>
+        <tr><td class="details-label">Sanctioning Officer</td><td class="details-value">${sanctionedBy}</td></tr>
+        <tr><td class="details-label">Institutional Branch</td><td class="details-value">${branchName}</td></tr>
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">View Sanctioned Advances Summary</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Executive Sanction Advisory
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email: Advance Settlement Voucher
+ */
+export function buildAdvanceSettlementEmailHtml(params: {
+  employeeName: string;
+  advanceId: string;
+  purpose: string;
+  adjustedAmount: number;
+  remainingBalance: number;
+  settledBy: string;
+  branchName?: string;
+  portalUrl?: string;
+}): string {
+  const {
+    employeeName,
+    advanceId,
+    purpose,
+    adjustedAmount,
+    remainingBalance,
+    settledBy,
+    branchName = 'Central Administrative Branch',
+    portalUrl = 'https://sgpcledger.app/dashboard/advances',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #0b2545 0%, #134074 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #e2e8f0; color: #0f172a; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .amount-display { background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 24px; }
+    .amount-label { font-size: 11px; font-weight: 900; color: #475569; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .amount-value { font-size: 24px; font-weight: 900; color: #0f172a; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #0b2545; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Advance Settlement Voucher</div>
+      <h1>Official Advance Settlement Notice</h1>
+      <p>SGPC Accounts Audit Desk</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh</div>
+      <p class="msg">
+        Dear <strong>${employeeName}</strong>,<br>
+        A settlement adjustment has been registered against your institutional advance in <strong>${branchName}</strong>.
+      </p>
+      <div class="amount-display">
+        <div class="amount-label">Settled / Adjusted Amount</div>
+        <div class="amount-value">₹${adjustedAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+      </div>
+      <table class="details-table">
+        <tr><td class="details-label">Advance Reference ID</td><td class="details-value">${advanceId}</td></tr>
+        <tr><td class="details-label">Purpose / Budget Head</td><td class="details-value">${purpose}</td></tr>
+        <tr><td class="details-label">Remaining Balance</td><td class="details-value" style="color: #047857; font-weight: 900;">₹${remainingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>
+        <tr><td class="details-label">Settled By</td><td class="details-value">${settledBy}</td></tr>
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">View Settlement Ledger in Portal</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Audit Intimation
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email: Monthly Payroll Batch Disbursal Sanction
+ */
+export function buildPayrollBatchDisbursalEmailHtml(params: {
+  monthName: string;
+  year: number;
+  branchName?: string;
+  totalStaff: number;
+  totalNetSalary: number;
+  sanctionedBy: string;
+  portalUrl?: string;
+}): string {
+  const {
+    monthName,
+    year,
+    branchName = 'Central Administrative Branch',
+    totalStaff,
+    totalNetSalary,
+    sanctionedBy,
+    portalUrl = 'https://sgpcledger.app/dashboard/salary',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #eff6ff; color: #1e40af; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #bfdbfe; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .amount-display { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 24px; }
+    .amount-label { font-size: 11px; font-weight: 900; color: #1e40af; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .amount-value { font-size: 26px; font-weight: 900; color: #1e3a8a; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #1e3a8a; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Official Payroll Sanction Order</div>
+      <h1>Monthly Salary Disbursal Clearance</h1>
+      <p>SGPC Central Payroll &amp; Audit Directorate</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Respected Cashier &amp; Accounts Officers,</div>
+      <p class="msg">
+        The monthly institutional payroll for <strong>${monthName} ${year}</strong> at <strong>${branchName}</strong> has been scrutinized, verified, and officially sanctioned for bank credit.
+      </p>
+      <div class="amount-display">
+        <div class="amount-label">Net Disbursable Salary Corpus</div>
+        <div class="amount-value">₹${totalNetSalary.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+      </div>
+      <table class="details-table">
+        <tr><td class="details-label">Payroll Period</td><td class="details-value">${monthName} ${year}</td></tr>
+        <tr><td class="details-label">Total Staff Beneficiaries</td><td class="details-value">${totalStaff} Employees</td></tr>
+        <tr><td class="details-label">Sanctioning Authority</td><td class="details-value">${sanctionedBy} (Administrator)</td></tr>
+        <tr><td class="details-label">Institutional Branch</td><td class="details-value">${branchName}</td></tr>
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">Export Bank Transfer List</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Official Payroll Sanction
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email: Desk Order Level 1 - Purchase Order Indent Created
+ */
+export function buildPOIndentCreatedEmailHtml(params: {
+  poNumber: string;
+  vendorName: string;
+  estimatedTotal: number;
+  itemsCount: number;
+  createdBy: string;
+  branchName?: string;
+  portalUrl?: string;
+}): string {
+  const {
+    poNumber,
+    vendorName,
+    estimatedTotal,
+    itemsCount,
+    createdBy,
+    branchName = 'Central Administrative Branch',
+    portalUrl = 'https://sgpcledger.app/dashboard/bill-management',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #0f172a 0%, #334155 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #f1f5f9; color: #0f172a; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .amount-display { background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 24px; }
+    .amount-label { font-size: 11px; font-weight: 900; color: #475569; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .amount-value { font-size: 24px; font-weight: 900; color: #0f172a; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #0f172a; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Level 1: Requisition Submitted</div>
+      <h1>Purchase Order Indent Created</h1>
+      <p>SGPC Institutional Procurement Directorate</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Respected Branch Incharge &amp; Accounts Desk,</div>
+      <p class="msg">
+        A new Purchase Order Indent (<strong>${poNumber}</strong>) has been prepared and submitted for your scrutiny and branch authorization.
+      </p>
+      <div class="amount-display">
+        <div class="amount-label">Estimated Indent Total</div>
+        <div class="amount-value">₹${estimatedTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+      </div>
+      <table class="details-table">
+        <tr><td class="details-label">Purchase Order ID</td><td class="details-value">${poNumber}</td></tr>
+        <tr><td class="details-label">Target Vendor</td><td class="details-value">${vendorName}</td></tr>
+        <tr><td class="details-label">Item Count</td><td class="details-value">${itemsCount} Line Items</td></tr>
+        <tr><td class="details-label">Initiated By</td><td class="details-value">${createdBy}</td></tr>
+        <tr><td class="details-label">Institutional Branch</td><td class="details-value">${branchName}</td></tr>
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">Scrutinize &amp; Authorize in Portal</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Indent Tracking
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email: Desk Order Level 2 - Branch Incharge Authorized
+ */
+export function buildPOBranchAuthorizedEmailHtml(params: {
+  poNumber: string;
+  vendorName: string;
+  totalAmount: number;
+  authorizedBy: string;
+  branchName?: string;
+  portalUrl?: string;
+}): string {
+  const {
+    poNumber,
+    vendorName,
+    totalAmount,
+    authorizedBy,
+    branchName = 'Central Administrative Branch',
+    portalUrl = 'https://sgpcledger.app/dashboard/bill-management',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #eff6ff; color: #1e40af; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #bfdbfe; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .amount-display { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 24px; }
+    .amount-label { font-size: 11px; font-weight: 900; color: #1e40af; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .amount-value { font-size: 24px; font-weight: 900; color: #1e3a8a; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #1e3a8a; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Level 2: Branch Incharge Authorized</div>
+      <h1>PO Cleared &amp; Forwarded to Secretariat</h1>
+      <p>SGPC Executive Sanctioning Directorate</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Respected Sanctioning Authority / Secretariat,</div>
+      <p class="msg">
+        Purchase Order <strong>${poNumber}</strong> has been audited and authorized by the Branch Incharge. It is now awaiting final executive sanction by the President / General Secretary.
+      </p>
+      <div class="amount-display">
+        <div class="amount-label">Sanction Requested Amount</div>
+        <div class="amount-value">₹${totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+      </div>
+      <table class="details-table">
+        <tr><td class="details-label">Purchase Order ID</td><td class="details-value">${poNumber}</td></tr>
+        <tr><td class="details-label">Vendor Name</td><td class="details-value">${vendorName}</td></tr>
+        <tr><td class="details-label">Authorized By</td><td class="details-value">${authorizedBy} (Branch Incharge)</td></tr>
+        <tr><td class="details-label">Institutional Branch</td><td class="details-value">${branchName}</td></tr>
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">Grant Final Executive Sanction</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Executive Workflow Desk
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email: Desk Order Level 3 - Final Executive Sanction (President / General Secretary)
+ */
+export function buildPOFinalExecutiveSanctionEmailHtml(params: {
+  poNumber: string;
+  vendorName: string;
+  vendorEmail?: string;
+  totalAmount: number;
+  presidentSecretaryName: string;
+  branchName?: string;
+  deliveryTerms?: string;
+  portalUrl?: string;
+}): string {
+  const {
+    poNumber,
+    vendorName,
+    vendorEmail,
+    totalAmount,
+    presidentSecretaryName,
+    branchName = 'Central Administrative Branch',
+    deliveryTerms = 'Prompt supply in accordance with institutional specifications.',
+    portalUrl = 'https://sgpcledger.app/dashboard/bill-management',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #064e3b 0%, #047857 50%, #059669 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #ecfdf5; color: #047857; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #a7f3d0; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .amount-display { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1.5px solid #a7f3d0; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 24px; }
+    .amount-label { font-size: 11px; font-weight: 900; color: #065f46; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .amount-value { font-size: 26px; font-weight: 900; color: #064e3b; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #047857; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Official Institutional Sanction Order</div>
+      <h1>Purchase Order Executive Sanction</h1>
+      <p>Shiromani Gurdwara Parbandhak Committee Secretariat</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Respected ${vendorName},</div>
+      <p class="msg">
+        The competent executive authority (President / General Secretary) of the <strong>Shiromani Gurdwara Parbandhak Committee</strong> has officially granted final sanction for Purchase Order <strong>${poNumber}</strong>.
+      </p>
+      <div class="amount-display">
+        <div class="amount-label">Sanctioned Order Value</div>
+        <div class="amount-value">₹${totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+      </div>
+      <table class="details-table">
+        <tr><td class="details-label">Purchase Order ID</td><td class="details-value">${poNumber}</td></tr>
+        <tr><td class="details-label">Vendor Name</td><td class="details-value">${vendorName} ${vendorEmail ? `(${vendorEmail})` : ''}</td></tr>
+        <tr><td class="details-label">Institutional Branch</td><td class="details-value">${branchName}</td></tr>
+        <tr><td class="details-label">Executive Sanction By</td><td class="details-value">${presidentSecretaryName}</td></tr>
+        <tr><td class="details-label">Delivery Terms</td><td class="details-value">${deliveryTerms}</td></tr>
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">View Official PO Voucher</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Official Executive Sanction
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email: Store Goods Stock Issuance Advice
+ */
+export function buildStoreStockIssuanceEmailHtml(params: {
+  itemName: string;
+  quantity: number;
+  issuedTo: string;
+  balanceRemaining: number;
+  issuedBy: string;
+  branchName?: string;
+  remarks?: string;
+  portalUrl?: string;
+}): string {
+  const {
+    itemName,
+    quantity,
+    issuedTo,
+    balanceRemaining,
+    issuedBy,
+    branchName = 'Central Store Directorate',
+    remarks,
+    portalUrl = 'https://sgpcledger.app/dashboard/store',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #334155 0%, #1e293b 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #f1f5f9; color: #0f172a; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #1e293b; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Store Stock Issuance</div>
+      <h1>Goods Issuance Voucher</h1>
+      <p>SGPC Central Store &amp; Inventory Directorate</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh</div>
+      <p class="msg">
+        Goods have been issued from the institutional store at <strong>${branchName}</strong>.
+      </p>
+      <table class="details-table">
+        <tr><td class="details-label">Item Description</td><td class="details-value">${itemName}</td></tr>
+        <tr><td class="details-label">Issued Quantity</td><td class="details-value" style="color: #2563eb; font-weight: 900;">${quantity} Units</td></tr>
+        <tr><td class="details-label">Recipient / Department</td><td class="details-value">${issuedTo}</td></tr>
+        <tr><td class="details-label">Balance Remaining in Store</td><td class="details-value">${balanceRemaining} Units</td></tr>
+        <tr><td class="details-label">Issued By (Storekeeper)</td><td class="details-value">${issuedBy}</td></tr>
+        ${remarks ? `<tr><td class="details-label">Remarks / Purpose</td><td class="details-value">${remarks}</td></tr>` : ''}
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">Access Store Stock Ledger</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Inventory Voucher
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email: Critical Low Stock Alert
+ */
+export function buildLowStockCriticalAlertEmailHtml(params: {
+  itemName: string;
+  currentQuantity: number;
+  minStockLevel: number;
+  branchName?: string;
+  storeKeeperName?: string;
+  portalUrl?: string;
+}): string {
+  const {
+    itemName,
+    currentQuantity,
+    minStockLevel,
+    branchName = 'Central Store Directorate',
+    storeKeeperName = 'Store Incharge',
+    portalUrl = 'https://sgpcledger.app/dashboard/store',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #7f1d1d 0%, #b91c1c 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #fef2f2; color: #b91c1c; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #fecaca; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .warning-box { background-color: #fef2f2; border: 1.5px solid #fecaca; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 24px; }
+    .warning-label { font-size: 11px; font-weight: 900; color: #991b1b; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .warning-value { font-size: 26px; font-weight: 900; color: #7f1d1d; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #b91c1c; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">URGENT INVENTORY DEFICIT WARNING</div>
+      <h1>Critical Low Stock Warning</h1>
+      <p>SGPC Central Store &amp; Procurement Desk</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Attention: Procurement Officer &amp; ${storeKeeperName},</div>
+      <p class="msg">
+        The inventory balance for <strong>${itemName}</strong> at <strong>${branchName}</strong> has dropped below the mandatory safety threshold. An immediate procurement indent is required.
+      </p>
+      <div class="warning-box">
+        <div class="warning-label">Current Available Units</div>
+        <div class="warning-value">${currentQuantity} Units Remaining</div>
+      </div>
+      <table class="details-table">
+        <tr><td class="details-label">Stock Item</td><td class="details-value">${itemName}</td></tr>
+        <tr><td class="details-label">Minimum Safety Level</td><td class="details-value">${minStockLevel} Units</td></tr>
+        <tr><td class="details-label">Deficit Gap</td><td class="details-value" style="color: #b91c1c; font-weight: 900;">${Math.max(0, minStockLevel - currentQuantity)} Units Required</td></tr>
+        <tr><td class="details-label">Institutional Branch</td><td class="details-value">${branchName}</td></tr>
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">Generate Procurement Indent</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Stock Level Monitor
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email: Grant Sanction Order
+ */
+export function buildGrantSanctionOrderEmailHtml(params: {
+  grantName: string;
+  sanctionedAmount: number;
+  branchName?: string;
+  sanctionedBy: string;
+  purpose?: string;
+  portalUrl?: string;
+}): string {
+  const {
+    grantName,
+    sanctionedAmount,
+    branchName = 'Central Administrative Branch',
+    sanctionedBy,
+    purpose = 'Institutional Scheme & Relief Corpus',
+    portalUrl = 'https://sgpcledger.app/dashboard/admin-grant-management',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #eff6ff; color: #1e40af; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #bfdbfe; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .amount-display { background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%); border: 1.5px solid #bfdbfe; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 24px; }
+    .amount-label { font-size: 11px; font-weight: 900; color: #1e40af; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .amount-value { font-size: 26px; font-weight: 900; color: #1e3a8a; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #1e3a8a; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Official Grant Sanction Order</div>
+      <h1>Institutional Grant Sanction</h1>
+      <p>SGPC Directorate of Grants &amp; Welfare Schemes</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh</div>
+      <p class="msg">
+        The Central Secretariat has officially sanctioned the grant allotment for <strong>${grantName}</strong> at <strong>${branchName}</strong>.
+      </p>
+      <div class="amount-display">
+        <div class="amount-label">Sanctioned Grant Corpus</div>
+        <div class="amount-value">₹${sanctionedAmount.toLocaleString('en-IN', { minimumFractionDigits: 0 })}</div>
+      </div>
+      <table class="details-table">
+        <tr><td class="details-label">Grant Scheme / Head</td><td class="details-value">${grantName}</td></tr>
+        <tr><td class="details-label">Intended Purpose</td><td class="details-value">${purpose}</td></tr>
+        <tr><td class="details-label">Sanctioning Authority</td><td class="details-value">${sanctionedBy}</td></tr>
+        <tr><td class="details-label">Beneficiary Branch</td><td class="details-value">${branchName}</td></tr>
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">Access Grant Audit Ledger</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Official Welfare Sanction
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email: Grant Purchase Permission Sanction
+ */
+export function buildGrantPurchasePermissionEmailHtml(params: {
+  permissionId: string;
+  grantName: string;
+  allowedAmount: number;
+  sanctionedBy: string;
+  validUntil?: string;
+  branchName?: string;
+  portalUrl?: string;
+}): string {
+  const {
+    permissionId,
+    grantName,
+    allowedAmount,
+    sanctionedBy,
+    validUntil = 'End of Current Financial Year',
+    branchName = 'Central Administrative Branch',
+    portalUrl = 'https://sgpcledger.app/dashboard/grant',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #064e3b 0%, #047857 50%, #059669 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #ecfdf5; color: #047857; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #a7f3d0; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .amount-display { background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 1.5px solid #a7f3d0; border-radius: 14px; padding: 18px 20px; text-align: center; margin-bottom: 24px; }
+    .amount-label { font-size: 11px; font-weight: 900; color: #065f46; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+    .amount-value { font-size: 26px; font-weight: 900; color: #064e3b; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #f8fafc; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #047857; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Expenditure Clearance</div>
+      <h1>Grant Purchase Permission Sanction</h1>
+      <p>SGPC Central Procurement &amp; Grant Audit Desk</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Respected Branch Administrator,</div>
+      <p class="msg">
+        Purchase permission against Grant Scheme <strong>${grantName}</strong> has been scrutinized and officially approved.
+      </p>
+      <div class="amount-display">
+        <div class="amount-label">Permitted Purchase Limit</div>
+        <div class="amount-value">₹${allowedAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+      </div>
+      <table class="details-table">
+        <tr><td class="details-label">Permission Reference</td><td class="details-value">${permissionId}</td></tr>
+        <tr><td class="details-label">Associated Grant Scheme</td><td class="details-value">${grantName}</td></tr>
+        <tr><td class="details-label">Sanctioning Officer</td><td class="details-value">${sanctionedBy}</td></tr>
+        <tr><td class="details-label">Validity Window</td><td class="details-value">${validUntil}</td></tr>
+        <tr><td class="details-label">Institutional Branch</td><td class="details-value">${branchName}</td></tr>
+      </table>
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">View Permission in Portal</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Sanction Clearance
+    </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}

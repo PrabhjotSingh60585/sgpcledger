@@ -19,6 +19,7 @@ import Image from 'next/image';
 import type { AdvanceProof } from '@/lib/types';
 import { Label } from '@/components/ui/label';
 import { AddStoreItemDialog } from './add-store-item-dialog';
+import { sendStoreStockIssuanceNotificationAction, sendLowStockCriticalAlertNotificationAction } from '@/app/actions';
 
 const updateStoreFormSchema = z.object({
   itemId: z.string().min(1, 'Please select a store item.'),
@@ -126,6 +127,24 @@ export default function UpdateStoreStockTab() {
     setIsSubmitting(true);
     try {
       await addStoreLedgerEntry(selectedItem, data.type, data.quantity, data.remarks || '', data.proofs);
+      const newBalance = data.type === 'in' ? selectedItem.quantity + data.quantity : selectedItem.quantity - data.quantity;
+      if (data.type === 'out') {
+        sendStoreStockIssuanceNotificationAction({
+          itemName: selectedItem.name,
+          quantity: data.quantity,
+          issuedTo: data.remarks || 'Departmental Indent',
+          balanceRemaining: newBalance,
+          issuedBy: 'Storekeeper',
+          remarks: data.remarks,
+        }).catch(err => console.warn('[Store Issuance Notice]:', err));
+      }
+      if (newBalance <= (selectedItem.reorderLevel || 5)) {
+        sendLowStockCriticalAlertNotificationAction({
+          itemName: selectedItem.name,
+          currentQuantity: newBalance,
+          minStockLevel: selectedItem.reorderLevel || 5,
+        }).catch(err => console.warn('[Low Stock Alert Notice]:', err));
+      }
       toast({ title: 'Success', description: 'Store stock updated successfully.' });
       form.reset();
     } catch (e: any) {

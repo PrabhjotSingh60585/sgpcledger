@@ -38,6 +38,7 @@ import * as XLSX from 'xlsx';
 import { useSearchParams } from 'next/navigation';
 import { format, isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay, parseISO, isValid, subMonths, addMonths } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
+import { sendAdvanceSummarySanctionNotificationAction } from '@/app/actions';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
@@ -824,6 +825,13 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                 batch.update(doc(db, 'users', reportOwnerId, 'advances', d.id), { status: 'Approved', approvedAmount: d.amount });
             });
             await batch.commit();
+            const totalSanctioned = processedReportData.draftsInPeriod.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+            sendAdvanceSummarySanctionNotificationAction({
+                periodName: format(parseISO(startDate), 'MMMM yyyy'),
+                totalRequisitions: processedReportData.draftsInPeriod.length,
+                totalSanctionedAmount: totalSanctioned,
+                sanctionedBy: (currentUser as any)?.displayName || currentUser?.email || 'Executive Administration',
+            }).catch(err => console.warn('[Advance Summary Sanction Notice]:', err));
             toast({ title: "Batch Approval Success", description: `Entire summary of ${processedReportData.draftsInPeriod.length} items approved.` });
         } catch (e) {
             toast({ variant: 'destructive', title: "Approval Error" });

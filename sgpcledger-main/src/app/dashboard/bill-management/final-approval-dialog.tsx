@@ -12,6 +12,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Textarea } from '@/components/ui/textarea';
 import { ShieldCheck, CheckSquare, XCircle } from 'lucide-react';
 import { PurchaseOrder } from '@/lib/types';
+import { sendPOFinalExecutiveSanctionNotificationAction } from '@/app/actions';
 
 const approvalFormSchema = z.object({
   remarks: z.string().optional(),
@@ -20,7 +21,7 @@ const approvalFormSchema = z.object({
 type FormValues = z.infer<typeof approvalFormSchema>;
 
 export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
-  const { updatePurchaseOrder, currentUser } = useData();
+  const { updatePurchaseOrder, currentUser, executeSecureAction } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
 
@@ -31,6 +32,37 @@ export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
 
   const handleAction = async (status: 'Approved' | 'Rejected by Branch') => {
     try {
+      if (status === 'Approved') {
+        const total = po.items?.reduce((sum, item) => sum + (item.estimatedAmount || 0), 0) || 0;
+        await executeSecureAction(
+          'procurementPOApproval',
+          {
+            title: 'Final Purchase Order Authorization',
+            description: `Authorizing payment and procurement execution for PO #${po.id.slice(0, 8)} (${po.purpose}, Total: ₹${total.toLocaleString('en-IN')}).`,
+          },
+          async () => {
+            await updatePurchaseOrder(po.id, po.branchId, {
+              status,
+              approvalDetails: {
+                approvedBy: currentUser?.uid || '',
+                approvedAt: new Date().toISOString(),
+                remarks: form.getValues('remarks') || '',
+              },
+            });
+            sendPOFinalExecutiveSanctionNotificationAction({
+              poNumber: `PO-${po.id.slice(0, 8).toUpperCase()}`,
+              vendorName: po.purpose || 'Institutional Vendor',
+              totalAmount: total,
+              presidentSecretaryName: (currentUser as any)?.displayName || currentUser?.email || 'General Secretary / President',
+              branchName: 'Central Secretariat',
+            }).catch(err => console.warn('[PO Executive Sanction Notice]:', err));
+            toast({ title: 'Success', description: 'Purchase Order approved.' });
+            setOpen(false);
+          }
+        );
+        return;
+      }
+
       await updatePurchaseOrder(po.id, po.branchId, {
         status,
         approvalDetails: {
@@ -39,7 +71,7 @@ export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
           remarks: form.getValues('remarks') || '',
         },
       });
-      toast({ title: 'Success', description: `Purchase Order ${status === 'Approved' ? 'approved' : 'rejected'}.` });
+      toast({ title: 'Success', description: 'Purchase Order rejected.' });
       setOpen(false);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });

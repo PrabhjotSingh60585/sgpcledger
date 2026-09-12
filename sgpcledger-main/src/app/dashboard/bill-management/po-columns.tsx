@@ -23,6 +23,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import Image from 'next/image';
 import { CreatePurchaseEntryDialog } from './create-purchase-entry-dialog';
 import { AssignBudgetDialog } from './assign-budget-dialog';
+import { sendPOBranchAuthorizedNotificationAction } from '@/app/actions';
 import { ReceiveStoreItemsDialog } from './receive-store-items-dialog';
 import { BillReviewDialog } from './bill-review-dialog';
 import { FinalApprovalDialog } from './final-approval-dialog';
@@ -38,7 +39,7 @@ const UserNameCell = ({ userId }: { userId: string }) => {
 export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
 
   const ActionsCell = ({ row }: { row: { original: PurchaseOrder } }) => {
-    const { updatePurchaseOrder, deletePurchaseOrder, currentUserRole } = useData();
+    const { updatePurchaseOrder, deletePurchaseOrder, currentUserRole, executeSecureAction } = useData();
     const po = row.original;
     const isBranch = currentUserRole === 'branch';
     const isAdmin = currentUserRole === 'admin';
@@ -48,7 +49,23 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
     }
 
     const handleApprove = () => {
-        updatePurchaseOrder(po.id, po.branchId, { status: 'Approved by Branch' });
+        const total = po.items?.reduce((sum, item) => sum + (item.estimatedAmount || 0), 0) || 0;
+        executeSecureAction(
+            'procurementPOApproval',
+            {
+                title: 'Purchase Order Approval Authorization',
+                description: `Authorizing Purchase Order #${po.id.slice(0, 8)} (${po.purpose}) for ₹${total.toLocaleString('en-IN')}.`,
+            },
+            () => {
+                updatePurchaseOrder(po.id, po.branchId, { status: 'Approved by Branch' });
+                sendPOBranchAuthorizedNotificationAction({
+                    poNumber: `PO-${po.id.slice(0, 8).toUpperCase()}`,
+                    vendorName: po.purpose || 'Institutional Procurement',
+                    totalAmount: total,
+                    authorizedBy: 'Branch Incharge',
+                }).catch(err => console.warn('[PO Branch Authorized Notice]:', err));
+            }
+        );
     }
 
     const handleDelete = () => {

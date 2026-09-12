@@ -138,7 +138,7 @@ export function UserManagementClient() {
     }
   }, [paramTab]);
 
-  const { teamMembers, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA } = useData();
+  const { teamMembers, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction } = useData();
   const [filterRole, setFilterRole] = React.useState<string>('all');
   const [searchQuery, setSearchQuery] = React.useState('');
   const { toast } = useToast();
@@ -229,11 +229,23 @@ export function UserManagementClient() {
 
   const handleDelete = async (memberId: string, email?: string) => {
     try {
-      await deleteTeamMember(memberId, email);
-      toast({
-        title: 'User Deleted Successfully 🟢',
-        description: 'The staff account has been permanently removed.',
-      });
+      const targetUser = allUsers?.find(u => u.uid === memberId) || teamMembers?.find(tm => tm.id === memberId);
+      const targetEmail = email || targetUser?.email || 'user';
+      const targetName = (targetUser as any)?.displayName || targetUser?.name || targetEmail;
+      await executeSecureAction(
+        'userAccountDeletion',
+        {
+          title: 'User Deletion Security Clearance',
+          description: `Authorizing permanent removal of user account for ${targetName} (${targetEmail}).`,
+        },
+        async () => {
+          await deleteTeamMember(memberId, email);
+          toast({
+            title: 'User Deleted Successfully 🟢',
+            description: 'The staff account has been permanently removed.',
+          });
+        }
+      );
     } catch (err: any) {
       toast({
         variant: 'destructive',

@@ -36,6 +36,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import type { Party } from '@/lib/types';
 import { Textarea } from '../ui/textarea';
+import { sendBudgetAllocationNotificationAction, sendGrantSanctionNotificationAction } from '@/app/actions';
 
 const partyFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -83,6 +84,20 @@ export function AddPartyDialog({ trigger, onSuccess, preselectedType }: AddParty
     }
     try {
       await addParty(data, currentUser.uid);
+      if (data.type === 'Budget Head') {
+        sendBudgetAllocationNotificationAction({
+          headName: data.name,
+          category: data.nature || 'Expense',
+          preapprovedAmount: Number(data.preapprovedAmount) || 0,
+          allocatingAuthority: (currentUser as any)?.displayName || currentUser?.email || 'Central Administration',
+        }).catch(err => console.warn('[Budget Allocation Email Notice]:', err));
+      } else if (data.type === 'Grant') {
+        sendGrantSanctionNotificationAction({
+          grantName: data.name,
+          sanctionedAmount: Number(data.preapprovedAmount) || 0,
+          sanctionedBy: (currentUser as any)?.displayName || currentUser?.email || 'Central Administration',
+        }).catch(err => console.warn('[Grant Sanction Email Notice]:', err));
+      }
       toast({
         title: 'Beneficiary Created',
         description: `"${data.name}" has been successfully created.`,

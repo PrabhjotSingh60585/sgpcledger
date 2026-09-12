@@ -1,10 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import type { UserProfile, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord } from '@/lib/types';
+import type { UserProfile, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree } from '@/lib/types';
+import { defaultTwoFactorPolicyTree } from '@/lib/types';
+import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
-import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, runTransaction, orderBy, limit } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, runTransaction, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
@@ -225,6 +227,12 @@ interface DataContextType {
   deleteStaffDocument: (id: string) => Promise<void>;
   authorizeGmail: (token: string, email: string) => Promise<void>;
   disconnectGmail: () => Promise<void>;
+  twoFactorPolicies: TwoFactorPolicyTree;
+  executeSecureAction: (
+    policyKey: keyof TwoFactorPolicyTree,
+    meta: { title: string; description?: string; targetEmail?: string },
+    action: () => Promise<void> | void
+  ) => Promise<void>;
 }
 
 const DataContext = React.createContext<DataContextType | undefined>(undefined);
@@ -234,6 +242,42 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const db = useFirestore();
   const [selectedUserIdForAdmin, setSelectedUserIdForAdmin] = React.useState<string | null>(null);
 
+  // Universal Dual 2FA Policy Tree State
+  const [twoFactorPolicies, setTwoFactorPolicies] = React.useState<TwoFactorPolicyTree>(defaultTwoFactorPolicyTree);
+  const [secureModalState, setSecureModalState] = React.useState<{
+    open: boolean;
+    title: string;
+    description?: string;
+    targetEmail: string;
+    totpSecret?: string;
+    onSuccess: () => Promise<void> | void;
+  }>({
+    open: false,
+    title: '',
+    description: '',
+    targetEmail: '',
+    onSuccess: () => {},
+  });
+
+  const lastVerifiedTimeRef = React.useRef<{ [key: string]: number }>({});
+
+  // Real-time synchronization of Super Admin 2FA Policy Tree
+  React.useEffect(() => {
+    if (!db) return;
+    const unsub = onSnapshot(doc(db, 'system_settings', 'super_admin_config'), (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        if (data?.twoFactorPolicies) {
+          setTwoFactorPolicies({
+            ...defaultTwoFactorPolicyTree,
+            ...data.twoFactorPolicies,
+          });
+        }
+      }
+    }, (err) => console.warn('2FA Policy subscription notice:', err));
+    return () => unsub();
+  }, [db]);
+
   const FISCAL_2026_START = React.useMemo(() => new Date('2026-04-01T00:00:00'), []);
 
   const userProfileRef = useMemoFirebase(() => (user && db) ? doc(db, 'users', user.uid) : null, [user, db]);
@@ -242,6 +286,39 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const currentUserProfile = React.useMemo(() => {
     return rawUserProfile || (typeof window !== 'undefined' ? getActiveOfflineSession() : null);
   }, [rawUserProfile]);
+
+  const executeSecureAction = React.useCallback(async (
+    policyKey: keyof TwoFactorPolicyTree,
+    meta: { title: string; description?: string; targetEmail?: string },
+    action: () => Promise<void> | void
+  ) => {
+    if (twoFactorPolicies.master2FAEnabled === false || twoFactorPolicies[policyKey] === false) {
+      await action();
+      return;
+    }
+
+    const effectiveEmail = meta.targetEmail || currentUserProfile?.email || user?.email || 'babaajapalsingh@gmail.com';
+    const gracePeriodMinutes = typeof twoFactorPolicies.sessionGraceMinutes === 'number' ? twoFactorPolicies.sessionGraceMinutes : 10;
+    const gracePeriodMs = gracePeriodMinutes * 60 * 1000;
+    const lastVerified = lastVerifiedTimeRef.current[effectiveEmail] || 0;
+
+    if (gracePeriodMs > 0 && Date.now() - lastVerified < gracePeriodMs) {
+      await action();
+      return;
+    }
+
+    setSecureModalState({
+      open: true,
+      title: meta.title,
+      description: meta.description,
+      targetEmail: effectiveEmail,
+      totpSecret: currentUserProfile?.twoFactorSecret,
+      onSuccess: async () => {
+        lastVerifiedTimeRef.current[effectiveEmail] = Date.now();
+        await action();
+      },
+    });
+  }, [twoFactorPolicies, currentUserProfile, user]);
 
   const isSuperAdmin = React.useMemo(
     () => ['8zH7VYp5CzOTFTowKJiwcPf9f023', 'qfNmMOdLBFcvGv5whZusePkRSpF2'].includes(user?.uid || '') || currentUserProfile?.role === 'superadmin',
@@ -1054,12 +1131,22 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, 
     addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, addStudent, updateStudent, addFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, updateStudentReceipt, deleteStudentReceipt, addClassFee, addDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument, 
     addFixedAsset, updateFixedAsset, deleteFixedAsset, addAssetMaintenanceLog, disposeFixedAsset,
-    authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA
+    authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA,
+    twoFactorPolicies, executeSecureAction
   };
 
   return (
     <DataContext.Provider value={contextValue}>
       {children}
+      <Universal2FADialog
+        open={secureModalState.open}
+        onOpenChange={(open) => setSecureModalState((prev) => ({ ...prev, open }))}
+        actionTitle={secureModalState.title}
+        actionDescription={secureModalState.description}
+        targetEmail={secureModalState.targetEmail}
+        totpSecret={secureModalState.totpSecret}
+        onSuccess={secureModalState.onSuccess}
+      />
     </DataContext.Provider>
   );
 }

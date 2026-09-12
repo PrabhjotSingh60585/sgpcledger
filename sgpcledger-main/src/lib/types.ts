@@ -1158,4 +1158,26 @@ export type SendOtpResponse = {
   error?: string | null;
 };
 
+export type TwoFactorPolicyTree = {
+  master2FAEnabled: boolean;
+  enforceOnLogin: boolean;
+  payrollSalaryDisbursal: boolean;
+  procurementPOApproval: boolean;
+  leaveExecutiveOverride: boolean;
+  userAccountDeletion: boolean;
+  superAdminPolicyChange: boolean;
+  sessionGraceMinutes: number;
+};
+
+export const defaultTwoFactorPolicyTree: TwoFactorPolicyTree = {
+  master2FAEnabled: true,
+  enforceOnLogin: true,
+  payrollSalaryDisbursal: true,
+  procurementPOApproval: true,
+  leaveExecutiveOverride: true,
+  userAccountDeletion: true,
+  superAdminPolicyChange: true,
+  sessionGraceMinutes: 10,
+};
+
 

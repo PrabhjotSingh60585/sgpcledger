@@ -25,10 +25,10 @@ import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuChe
 import { ScrollArea } from '@/components/ui/scroll-area';
 
 
-import { sendSalaryRejectionNotificationAction } from '@/app/actions';
+import { sendSalaryRejectionNotificationAction, sendPayrollBatchDisbursalNotificationAction } from '@/app/actions';
 
 export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId }: { navigateToTab: (tab: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
-  const { salaries, employees, deleteSalary, updateSalaryStatus, employeeGroups, currentUserRole, currentUser, currentUserProfile } = useData();
+  const { salaries, employees, deleteSalary, updateSalaryStatus, employeeGroups, currentUserRole, currentUser, currentUserProfile, executeSecureAction } = useData();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
@@ -94,8 +94,29 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
         toast({ title: 'Salary Record Deleted' });
       } else if (action === 'approve') {
         if (!isAdmin) throw new Error("Administrative clearance required to authorize salary.");
-        await updateSalaryStatus(salaryId, 'approved');
-        toast({ title: 'Salary Approved', description: 'Salary record has been officially authorized.' });
+        const sal = (salaries || []).find(s => s.id === salaryId);
+        const emp = sal ? getEmployee(sal.employeeId) : null;
+        await executeSecureAction(
+          'payrollSalaryDisbursal',
+          {
+            title: 'Salary Authorization Security Check',
+            description: `Authorizing salary release for ${emp?.name || 'employee'} (${sal?.month || ''}/${sal?.year || ''}).`,
+          },
+          async () => {
+            await updateSalaryStatus(salaryId, 'approved');
+            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
+            sendPayrollBatchDisbursalNotificationAction({
+              monthName: format(new Date(2000, (sal?.month || 1) - 1, 1), 'MMMM'),
+              year: sal?.year || new Date().getFullYear(),
+              totalStaff: 1,
+              totalNetSalary: Number(sal?.netSalary) || 0,
+              sanctionedBy: (currentUserProfile as any)?.displayName || currentUser?.displayName || 'Administrator',
+              branchName: currentUserProfile?.branchId || 'Central Administrative Branch',
+              recipientEmail: targetEmail || 'babaajapalsingh@gmail.com',
+            }).catch(err => console.warn('[Payroll Disbursal Email Notice]:', err));
+            toast({ title: 'Salary Approved', description: 'Salary record has been officially authorized.' });
+          }
+        );
       } else if (action === 'reject') {
         const sal = (salaries || []).find(s => s.id === salaryId);
         const emp = sal ? (employees || []).find(e => e.id === sal.employeeId) : null;

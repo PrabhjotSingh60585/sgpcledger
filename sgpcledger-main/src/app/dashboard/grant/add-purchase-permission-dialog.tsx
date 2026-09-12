@@ -23,6 +23,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { sendGrantPurchasePermissionNotificationAction } from '@/app/actions';
 import { useData } from '@/context/data-context';
 import { PlusCircle, Trash2 } from 'lucide-react';
 import { useFieldArray, useForm } from 'react-hook-form';
@@ -92,6 +93,13 @@ export function AddPurchasePermissionDialog() {
   async function onSubmit(data: PermissionFormValues) {
     try {
       await addPurchasePermission(data);
+      const selectedGrant = grants.find(g => g.id === data.grantId);
+      sendGrantPurchasePermissionNotificationAction({
+        permissionId: `PP-${Date.now().toString().slice(-6)}`,
+        grantName: selectedGrant?.name || 'Institutional Grant Scheme',
+        allowedAmount: data.totalAmount,
+        sanctionedBy: (currentUser as any)?.displayName || currentUser?.email || 'Branch Administrator',
+      }).catch(err => console.warn('[Grant Permission Notice]:', err));
       toast({ title: 'Success', description: 'Purchase permission created.' });
       setOpen(false);
       form.reset();

@@ -473,9 +473,27 @@ export default function LoginPage() {
               console.warn('Could not cache offline credentials:', cacheErr);
             }
 
-            // 2FA has been disabled globally upon user request
-            is2faActive = false;
-            totpSecret = undefined;
+            // Check user-level or Super Admin Policy Tree 2FA enforcement
+            if (profile.twoFactorEnabled) {
+              is2faActive = true;
+              totpSecret = profile.twoFactorSecret;
+            }
+
+            try {
+              const superConfigSnap = await getDoc(doc(firestore, 'system_settings', 'super_admin_config'));
+              if (superConfigSnap.exists()) {
+                const sData = superConfigSnap.data();
+                const policies = sData.twoFactorPolicies;
+                if (policies && policies.master2FAEnabled !== false && policies.enforceOnLogin !== false) {
+                  is2faActive = true;
+                  if (!totpSecret && profile.twoFactorSecret) {
+                    totpSecret = profile.twoFactorSecret;
+                  }
+                }
+              }
+            } catch (cfgErr) {
+              console.warn('Super admin policy check notice:', cfgErr);
+            }
           } else {
             // User was deleted from Firestore backend
             await import('firebase/auth').then(({ signOut }) => signOut(auth));

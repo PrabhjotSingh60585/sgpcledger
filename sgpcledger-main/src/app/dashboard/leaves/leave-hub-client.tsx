@@ -81,7 +81,8 @@ export function LeaveHubClient() {
         salaries,
         isLoading, 
         getUserName,
-        currentBranchId 
+        currentBranchId,
+        executeSecureAction
     } = useData();
 
     const { toast } = useToast();
@@ -380,48 +381,57 @@ export function LeaveHubClient() {
             );
             const hrEmail = hrUser?.email || 'babaajapalsingh@gmail.com';
 
-            await overrideLeaveRequestByBranch(id, overrideReason, branchAdminName);
+            await executeSecureAction(
+                'leaveExecutiveOverride',
+                {
+                    title: 'Branch Executive Override Authorization',
+                    description: `Authorizing Stage 1 leave override for ${emp?.name || 'Staff Member'} (${leave?.type || 'Leave'}).`,
+                },
+                async () => {
+                    await overrideLeaveRequestByBranch(id, overrideReason, branchAdminName);
 
-            // 1. Notify employee of approval
-            if (targetEmail && leave && emp) {
-                try {
-                    await sendLeaveStatusNotificationAction({
-                        employeeName: emp.name,
-                        recipientEmail: targetEmail,
-                        leaveType: leave.type || 'Leave',
-                        startDate: leave.startDate ? format(new Date(leave.startDate), 'dd MMM yyyy') : 'N/A',
-                        endDate: leave.endDate ? format(new Date(leave.endDate), 'dd MMM yyyy') : 'N/A',
-                        totalDays: leave.daysCount || leave.leaveCount || 1,
-                        status: 'Approved',
-                        remarks: `[Branch Executive Override] ${overrideReason || 'Authorized directly by Branch Administration.'}`,
-                        approverName: branchAdminName,
-                        branchName: currentUserProfile?.branchName || 'Institutional Branch',
+                    // 1. Notify employee of approval
+                    if (targetEmail && leave && emp) {
+                        try {
+                            await sendLeaveStatusNotificationAction({
+                                employeeName: emp.name,
+                                recipientEmail: targetEmail,
+                                leaveType: leave.type || 'Leave',
+                                startDate: leave.startDate ? format(new Date(leave.startDate), 'dd MMM yyyy') : 'N/A',
+                                endDate: leave.endDate ? format(new Date(leave.endDate), 'dd MMM yyyy') : 'N/A',
+                                totalDays: leave.daysCount || leave.leaveCount || 1,
+                                status: 'Approved',
+                                remarks: `[Branch Executive Override] ${overrideReason || 'Authorized directly by Branch Administration.'}`,
+                                approverName: branchAdminName,
+                                branchName: currentUserProfile?.branchName || 'Institutional Branch',
+                            });
+                        } catch (emailErr) {
+                            console.warn('[Leave Override Employee Email Error]:', emailErr);
+                        }
+                    }
+
+                    // 2. Dispatch automated alert email to HR Officer / Duty Holder
+                    try {
+                        await sendBranchOverrideAlertAction({
+                            staffName: emp?.name || 'Staff Member',
+                            staffId: emp?.srNo ? `#${emp.srNo}` : emp?.id,
+                            leaveType: leave?.type || 'Staff Leave Application',
+                            duration: `${leave?.startDate} to ${leave?.endDate}`,
+                            branchName: currentUserProfile?.branchName || 'Institutional Branch',
+                            overrideBy: branchAdminName,
+                            overrideReason: overrideReason || 'HR duties absent or delegated. Executive override exercised by Branch Administration.',
+                            dutyHolderEmail: hrEmail,
+                        });
+                    } catch (hrErr) {
+                        console.warn('[Branch Override HR Alert Email Error]:', hrErr);
+                    }
+
+                    toast({
+                        title: 'Branch Executive Override Executed ⚡',
+                        description: `Leave for ${emp?.name || 'staff'} approved directly. Automated notice dispatched to HR & duty holder.`
                     });
-                } catch (emailErr) {
-                    console.warn('[Leave Override Employee Email Error]:', emailErr);
                 }
-            }
-
-            // 2. Dispatch automated alert email to HR Officer / Duty Holder
-            try {
-                await sendBranchOverrideAlertAction({
-                    staffName: emp?.name || 'Staff Member',
-                    staffId: emp?.srNo ? `#${emp.srNo}` : emp?.id,
-                    leaveType: leave?.type || 'Staff Leave Application',
-                    duration: `${leave?.startDate} to ${leave?.endDate}`,
-                    branchName: currentUserProfile?.branchName || 'Institutional Branch',
-                    overrideBy: branchAdminName,
-                    overrideReason: overrideReason || 'HR duties absent or delegated. Executive override exercised by Branch Administration.',
-                    dutyHolderEmail: hrEmail,
-                });
-            } catch (hrErr) {
-                console.warn('[Branch Override HR Alert Email Error]:', hrErr);
-            }
-
-            toast({
-                title: 'Branch Executive Override Executed ⚡',
-                description: `Leave for ${emp?.name || 'staff'} approved directly. Automated notice dispatched to HR & duty holder.`
-            });
+            );
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Override Action Failed', description: e.message });
         }

@@ -21,6 +21,7 @@ import Image from 'next/image';
 import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { sendPOIndentCreatedNotificationAction } from '@/app/actions';
 
 const poItemSchema = z.object({
   id: z.string(),
@@ -309,6 +310,16 @@ export function CreatePurchaseOrderDialog({
         items: data.items,
         documents: data.documents || [],
       }, status, data.budgetHeadId);
+      if (status !== 'Draft') {
+        const totalEst = (data.items || []).reduce((sum, item) => sum + (Number(item.estimatedAmount) || 0), 0);
+        sendPOIndentCreatedNotificationAction({
+          poNumber: `PO-${Date.now().toString().slice(-6)}`,
+          vendorName: data.purpose || 'Institutional Vendor',
+          estimatedTotal: totalEst,
+          itemsCount: (data.items || []).length,
+          createdBy: (currentUser as any)?.displayName || currentUser?.email || 'Store Incharge',
+        }).catch(err => console.warn('[PO Indent Created Notice]:', err));
+      }
       toast({ title: 'Success', description: `Purchase Order ${status === 'Draft' ? 'saved as draft' : 'submitted for approval'}.` });
       setOpen(false);
       form.reset({

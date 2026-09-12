@@ -16,6 +16,7 @@ import type { Party } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { EditPartyDialog } from '@/components/parties/edit-party-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { sendGrantSanctionNotificationAction } from '@/app/actions';
 import { cn } from '@/lib/utils';
 import { Switch } from '@/components/ui/switch';
 
@@ -38,6 +39,14 @@ const AdminGrantTable = ({ items, onItemSelect }: { items: Party[]; onItemSelect
 
     const handleUpdateStatus = (grant: Party, status: Party['status'], isLocked: boolean) => {
         updateParty(grant.id, grant.userId, { status, isLocked });
+        if (status === 'Approved') {
+            sendGrantSanctionNotificationAction({
+                grantName: grant.name,
+                sanctionedAmount: Number(grant.preapprovedAmount) || 0,
+                sanctionedBy: 'Central Grants Directorate',
+                purpose: 'Institutional Relief Scheme Allotment',
+            }).catch(err => console.warn('[Grant Sanction Notice]:', err));
+        }
         toast({ title: 'Success', description: `Grant "${grant.name}" status updated to ${status}.` });
     };
 

@@ -10,6 +10,17 @@ import {
   buildProfileUpdateStatusEmailHtml,
   buildPOStoreReceiptEmailHtml,
   buildPaymentConfirmationEmailHtml,
+  buildBudgetAllocationEmailHtml,
+  buildAdvanceSummarySanctionEmailHtml,
+  buildAdvanceSettlementEmailHtml,
+  buildPayrollBatchDisbursalEmailHtml,
+  buildPOIndentCreatedEmailHtml,
+  buildPOBranchAuthorizedEmailHtml,
+  buildPOFinalExecutiveSanctionEmailHtml,
+  buildStoreStockIssuanceEmailHtml,
+  buildLowStockCriticalAlertEmailHtml,
+  buildGrantSanctionOrderEmailHtml,
+  buildGrantPurchasePermissionEmailHtml,
 } from '@/lib/smtp';
 import { sendEmailInvitationAction } from '@/app/actions';
 
@@ -145,9 +156,130 @@ export async function GET(req: Request) {
     results.push({ subject: 'Invitation', success: false, error: e.message });
   }
 
+  // 13. Budget Allocation Sanction Order
+  const budgetHtml = buildBudgetAllocationEmailHtml({
+    headName: 'Langar & Community Kitchen Reserve',
+    category: 'Institutional Essential',
+    preapprovedAmount: 5000000,
+    branchName: 'Sri Darbar Sahib Central Complex',
+    fiscalYear: '2026-2027',
+    allocatingAuthority: 'Central Finance Directorate',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - Budget Allocation Order`, budgetHtml);
+
+  // 14. Advance Summary Report Sanction Order
+  const advanceSummaryHtml = buildAdvanceSummarySanctionEmailHtml({
+    periodName: 'September 2026',
+    branchName: 'Central Secretariat',
+    totalRequisitions: 14,
+    totalSanctionedAmount: 785000,
+    sanctionedBy: 'Executive Secretary',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - Advance Summary Sanction`, advanceSummaryHtml);
+
+  // 15. Advance Settlement Voucher
+  const advanceSettleHtml = buildAdvanceSettlementEmailHtml({
+    employeeName: 'Bhai Gurpreet Singh',
+    advanceId: 'ADV-2026-088',
+    purpose: 'Gurmat Camp Supplies',
+    adjustedAmount: 45000,
+    remainingBalance: 5000,
+    settledBy: 'Central Accounts Desk',
+    branchName: 'Sri Amritsar Central Branch',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - Advance Settlement Voucher`, advanceSettleHtml);
+
+  // 16. Monthly Payroll Batch Disbursal Sanction
+  const payrollDisbursalHtml = buildPayrollBatchDisbursalEmailHtml({
+    monthName: 'September',
+    year: 2026,
+    branchName: 'Central Secretariat & Darbar Sahib Desk',
+    totalStaff: 48,
+    totalNetSalary: 2340500,
+    sanctionedBy: 'Secretary (Admin)',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - Payroll Batch Disbursal Sanction`, payrollDisbursalHtml);
+
+  // 17. PO Indent Created (Level 1)
+  const poIndentHtml = buildPOIndentCreatedEmailHtml({
+    poNumber: 'PO-2026-042',
+    vendorName: 'Amritsar Printing Press & Stationery',
+    estimatedTotal: 185000,
+    itemsCount: 8,
+    createdBy: 'Store Incharge',
+    branchName: 'Central Administrative Branch',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - PO Indent Created (Level 1)`, poIndentHtml);
+
+  // 18. PO Branch Authorized (Level 2)
+  const poBranchAuthHtml = buildPOBranchAuthorizedEmailHtml({
+    poNumber: 'PO-2026-042',
+    vendorName: 'Amritsar Printing Press & Stationery',
+    totalAmount: 185000,
+    authorizedBy: 'Branch Incharge (General Administration)',
+    branchName: 'Central Administrative Branch',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - PO Branch Authorized (Level 2)`, poBranchAuthHtml);
+
+  // 19. PO Final Executive Sanction (Level 3)
+  const poFinalExecHtml = buildPOFinalExecutiveSanctionEmailHtml({
+    poNumber: 'PO-2026-042',
+    vendorName: 'Amritsar Printing Press & Stationery',
+    vendorEmail: 'vendor.amritsar@example.com',
+    totalAmount: 185000,
+    presidentSecretaryName: 'General Secretary SGPC',
+    branchName: 'Central Administrative Branch',
+    deliveryTerms: 'Within 7 business days to Central Store',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - PO Final Executive Sanction (Level 3)`, poFinalExecHtml);
+
+  // 20. Store Stock Goods Issuance Advice
+  const storeIssuanceHtml = buildStoreStockIssuanceEmailHtml({
+    itemName: 'Official SGPC Letterhead & Envelopes',
+    quantity: 500,
+    issuedTo: 'Public Relations Directorate',
+    balanceRemaining: 1200,
+    issuedBy: 'Central Storekeeper',
+    branchName: 'Central Store Directorate',
+    remarks: 'Approved by Branch Administrator',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - Store Stock Issuance Voucher`, storeIssuanceHtml);
+
+  // 21. Critical Low Stock Alert
+  const lowStockHtml = buildLowStockCriticalAlertEmailHtml({
+    itemName: 'Diwan Sound & Mic Cables',
+    currentQuantity: 3,
+    minStockLevel: 15,
+    branchName: 'Teja Singh Samundri Hall Store',
+    storeKeeperName: 'Sound Equipment Custodian',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - Critical Low Stock Alert`, lowStockHtml);
+
+  // 22. Grant Sanction Order
+  const grantSanctionHtml = buildGrantSanctionOrderEmailHtml({
+    grantName: 'Sikligar Sikh Welfare & Educational Grant 2026',
+    sanctionedAmount: 2500000,
+    branchName: 'Education Directorate',
+    sanctionedBy: 'President, SGPC',
+    purpose: 'Higher education and vocational scholarships',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - Grant Sanction Order`, grantSanctionHtml);
+
+  // 23. Grant Purchase Permission Sanction
+  const grantPermHtml = buildGrantPurchasePermissionEmailHtml({
+    permissionId: 'PP-2026-009',
+    grantName: 'Gurdwara Library Modernization Grant',
+    allowedAmount: 350000,
+    sanctionedBy: 'Library Sub-Committee & Secretary',
+    validUntil: '31 March 2027',
+    branchName: 'Central Sikh Reference Library',
+  });
+  await dispatch(`SGPC LEDGER: Demo Test - Grant Purchase Permission Sanction`, grantPermHtml);
+
   return NextResponse.json({
-    message: 'Demo tests executed',
+    message: 'All institutional demo tests executed',
     targetEmail,
+    totalTestsRun: results.length,
     results
   });
 }

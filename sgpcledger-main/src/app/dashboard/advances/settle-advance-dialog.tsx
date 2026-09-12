@@ -28,6 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { Advance } from '@/lib/types';
 import { Textarea } from '@/components/ui/textarea';
 import { useData } from '@/context/data-context';
+import { sendAdvanceSettlementNotificationAction } from '@/app/actions';
 
 const settleAdvanceFormSchema = z.object({
   amount: z.coerce.number().min(0.01, 'Amount must be greater than 0.'),
@@ -79,6 +80,15 @@ export function SettleAdvanceDialog({ advance }: SettleAdvanceDialogProps) {
             requestId: `settlement_${advance.id}`,
         });
         
+        sendAdvanceSettlementNotificationAction({
+          employeeName: (user as any)?.displayName || user?.email || 'Staff Member',
+          advanceId: advance.id,
+          purpose: data.budget,
+          adjustedAmount: data.amount,
+          remainingBalance: Math.max(0, outstandingBalance - data.amount),
+          settledBy: (user as any)?.displayName || user?.email || 'Accounts Desk',
+        }).catch(err => console.warn('[Advance Settlement Notice]:', err));
+
         toast({
           title: 'Settlement Draft Created',
           description: `A new advance draft has been created. Please find and submit it from the 'Drafts' tab.`,

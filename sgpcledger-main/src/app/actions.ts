@@ -25,6 +25,17 @@ import {
   buildProfileUpdateStatusEmailHtml,
   buildPOStoreReceiptEmailHtml,
   buildPaymentConfirmationEmailHtml,
+  buildBudgetAllocationEmailHtml,
+  buildAdvanceSummarySanctionEmailHtml,
+  buildAdvanceSettlementEmailHtml,
+  buildPayrollBatchDisbursalEmailHtml,
+  buildPOIndentCreatedEmailHtml,
+  buildPOBranchAuthorizedEmailHtml,
+  buildPOFinalExecutiveSanctionEmailHtml,
+  buildStoreStockIssuanceEmailHtml,
+  buildLowStockCriticalAlertEmailHtml,
+  buildGrantSanctionOrderEmailHtml,
+  buildGrantPurchasePermissionEmailHtml,
 } from '@/lib/smtp';
 
 import { getAdminAuth } from '@/lib/firebase-admin';
@@ -3331,4 +3342,525 @@ Notice: This request was finalized directly by Branch Administration under Execu
     return { success: false, isLiveEmailSent: false, error: error?.message };
   }
 }
+
+/**
+ * Institutional Action: Dispatch Budget Head Allocation Sanction Order
+ */
+export async function sendBudgetAllocationNotificationAction(params: {
+  headName: string;
+  category?: string;
+  preapprovedAmount: number;
+  branchName?: string;
+  fiscalYear?: string;
+  allocatingAuthority?: string;
+  recipientEmail?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const toEmail = (params.recipientEmail || 'babaajapalsingh@gmail.com').trim();
+    const subject = `SGPC Budget Directorate: Official Allotment Sanction - ${params.headName}`;
+    const htmlBody = buildBudgetAllocationEmailHtml({
+      headName: params.headName,
+      category: params.category,
+      preapprovedAmount: params.preapprovedAmount,
+      branchName: params.branchName,
+      fiscalYear: params.fiscalYear,
+      allocatingAuthority: params.allocatingAuthority,
+    });
+
+    const dispatchResult = await dispatchRealLiveEmail({
+      toEmail,
+      subject,
+      html: htmlBody,
+      text: `SGPC Institutional Budget Sanction Order: ${params.headName} allotted ₹${params.preapprovedAmount}.`,
+      fromName: 'SGPC Central Budget Directorate',
+      fromEmail: 'babaajapalsingh@gmail.com',
+      accessToken: params.senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchResult.isLiveEmailSent,
+      messageId: dispatchResult.messageId,
+      isLiveEmailSent: dispatchResult.isLiveEmailSent,
+      error: dispatchResult.error || null,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
+/**
+ * Institutional Action: Dispatch Advance Summary Sanction Order
+ */
+export async function sendAdvanceSummarySanctionNotificationAction(params: {
+  periodName: string;
+  branchName?: string;
+  totalRequisitions: number;
+  totalSanctionedAmount: number;
+  sanctionedBy: string;
+  recipientEmail?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const toEmail = (params.recipientEmail || 'babaajapalsingh@gmail.com').trim();
+    const subject = `SGPC Accounts Directive: Advance Summary Sanction Order (${params.periodName}) - ${params.branchName || 'Central'}`;
+    const htmlBody = buildAdvanceSummarySanctionEmailHtml({
+      periodName: params.periodName,
+      branchName: params.branchName,
+      totalRequisitions: params.totalRequisitions,
+      totalSanctionedAmount: params.totalSanctionedAmount,
+      sanctionedBy: params.sanctionedBy,
+    });
+
+    const dispatchResult = await dispatchRealLiveEmail({
+      toEmail,
+      subject,
+      html: htmlBody,
+      text: `SGPC Batch Advance Sanction Order: ${params.totalRequisitions} items sanctioned for total ₹${params.totalSanctionedAmount}.`,
+      fromName: 'SGPC Accounts Directorate',
+      fromEmail: 'babaajapalsingh@gmail.com',
+      accessToken: params.senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchResult.isLiveEmailSent,
+      messageId: dispatchResult.messageId,
+      isLiveEmailSent: dispatchResult.isLiveEmailSent,
+      error: dispatchResult.error || null,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
+/**
+ * Institutional Action: Dispatch Advance Settlement Confirmation
+ */
+export async function sendAdvanceSettlementNotificationAction(params: {
+  employeeName: string;
+  advanceId: string;
+  purpose: string;
+  adjustedAmount: number;
+  remainingBalance: number;
+  settledBy: string;
+  branchName?: string;
+  recipientEmail?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const toEmail = (params.recipientEmail || 'babaajapalsingh@gmail.com').trim();
+    const subject = `SGPC Accounts Notice: Advance Settlement Adjustment - ${params.employeeName}`;
+    const htmlBody = buildAdvanceSettlementEmailHtml({
+      employeeName: params.employeeName,
+      advanceId: params.advanceId,
+      purpose: params.purpose,
+      adjustedAmount: params.adjustedAmount,
+      remainingBalance: params.remainingBalance,
+      settledBy: params.settledBy,
+      branchName: params.branchName,
+    });
+
+    const dispatchResult = await dispatchRealLiveEmail({
+      toEmail,
+      subject,
+      html: htmlBody,
+      text: `SGPC Advance Settlement Notice: Adjusted ₹${params.adjustedAmount} for ${params.employeeName}. Remaining Balance: ₹${params.remainingBalance}.`,
+      fromName: 'SGPC Accounts Desk',
+      fromEmail: 'babaajapalsingh@gmail.com',
+      accessToken: params.senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchResult.isLiveEmailSent,
+      messageId: dispatchResult.messageId,
+      isLiveEmailSent: dispatchResult.isLiveEmailSent,
+      error: dispatchResult.error || null,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
+/**
+ * Institutional Action: Dispatch Monthly Payroll Batch Disbursal Sanction
+ */
+export async function sendPayrollBatchDisbursalNotificationAction(params: {
+  monthName: string;
+  year: number;
+  branchName?: string;
+  totalStaff: number;
+  totalNetSalary: number;
+  sanctionedBy: string;
+  recipientEmail?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const toEmail = (params.recipientEmail || 'babaajapalsingh@gmail.com').trim();
+    const subject = `SGPC Payroll Sanction: Official Salary Disbursal Order (${params.monthName} ${params.year}) - ${params.branchName || 'Central'}`;
+    const htmlBody = buildPayrollBatchDisbursalEmailHtml({
+      monthName: params.monthName,
+      year: params.year,
+      branchName: params.branchName,
+      totalStaff: params.totalStaff,
+      totalNetSalary: params.totalNetSalary,
+      sanctionedBy: params.sanctionedBy,
+    });
+
+    const dispatchResult = await dispatchRealLiveEmail({
+      toEmail,
+      subject,
+      html: htmlBody,
+      text: `SGPC Official Payroll Sanction Order: ${params.monthName} ${params.year} payroll sanctioned for ${params.totalStaff} staff members. Total Net: ₹${params.totalNetSalary}.`,
+      fromName: 'SGPC Central Payroll Desk',
+      fromEmail: 'babaajapalsingh@gmail.com',
+      accessToken: params.senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchResult.isLiveEmailSent,
+      messageId: dispatchResult.messageId,
+      isLiveEmailSent: dispatchResult.isLiveEmailSent,
+      error: dispatchResult.error || null,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
+/**
+ * Institutional Action: Desk Order Level 1 - PO Indent Created
+ */
+export async function sendPOIndentCreatedNotificationAction(params: {
+  poNumber: string;
+  vendorName: string;
+  estimatedTotal: number;
+  itemsCount: number;
+  createdBy: string;
+  branchName?: string;
+  recipientEmail?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const toEmail = (params.recipientEmail || 'babaajapalsingh@gmail.com').trim();
+    const subject = `SGPC Procurement Alert: New Purchase Indent Submitted (${params.poNumber}) - ${params.vendorName}`;
+    const htmlBody = buildPOIndentCreatedEmailHtml({
+      poNumber: params.poNumber,
+      vendorName: params.vendorName,
+      estimatedTotal: params.estimatedTotal,
+      itemsCount: params.itemsCount,
+      createdBy: params.createdBy,
+      branchName: params.branchName,
+    });
+
+    const dispatchResult = await dispatchRealLiveEmail({
+      toEmail,
+      subject,
+      html: htmlBody,
+      text: `SGPC PO Indent Submitted: ${params.poNumber} for ${params.vendorName}, Estimated: ₹${params.estimatedTotal}.`,
+      fromName: 'SGPC Institutional Procurement',
+      fromEmail: 'babaajapalsingh@gmail.com',
+      accessToken: params.senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchResult.isLiveEmailSent,
+      messageId: dispatchResult.messageId,
+      isLiveEmailSent: dispatchResult.isLiveEmailSent,
+      error: dispatchResult.error || null,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
+/**
+ * Institutional Action: Desk Order Level 2 - Branch Incharge Authorized
+ */
+export async function sendPOBranchAuthorizedNotificationAction(params: {
+  poNumber: string;
+  vendorName: string;
+  totalAmount: number;
+  authorizedBy: string;
+  branchName?: string;
+  recipientEmail?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const toEmail = (params.recipientEmail || 'babaajapalsingh@gmail.com').trim();
+    const subject = `SGPC Procurement Action Required: PO Authorized at Branch Level (${params.poNumber}) - Forwarded to Secretariat`;
+    const htmlBody = buildPOBranchAuthorizedEmailHtml({
+      poNumber: params.poNumber,
+      vendorName: params.vendorName,
+      totalAmount: params.totalAmount,
+      authorizedBy: params.authorizedBy,
+      branchName: params.branchName,
+    });
+
+    const dispatchResult = await dispatchRealLiveEmail({
+      toEmail,
+      subject,
+      html: htmlBody,
+      text: `SGPC PO Branch Authorized: ${params.poNumber} for ₹${params.totalAmount} authorized by ${params.authorizedBy}. Pending Executive Sanction.`,
+      fromName: 'SGPC Branch Procurement Desk',
+      fromEmail: 'babaajapalsingh@gmail.com',
+      accessToken: params.senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchResult.isLiveEmailSent,
+      messageId: dispatchResult.messageId,
+      isLiveEmailSent: dispatchResult.isLiveEmailSent,
+      error: dispatchResult.error || null,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
+/**
+ * Institutional Action: Desk Order Level 3 - Final Executive Sanction
+ */
+export async function sendPOFinalExecutiveSanctionNotificationAction(params: {
+  poNumber: string;
+  vendorName: string;
+  vendorEmail?: string;
+  totalAmount: number;
+  presidentSecretaryName: string;
+  branchName?: string;
+  deliveryTerms?: string;
+  recipientEmails?: string[];
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const targetEmails = (params.recipientEmails && params.recipientEmails.length > 0)
+      ? params.recipientEmails
+      : (params.vendorEmail ? [params.vendorEmail, 'babaajapalsingh@gmail.com'] : ['babaajapalsingh@gmail.com']);
+
+    const validEmails = Array.from(new Set(targetEmails.map(e => (e || '').trim()).filter(e => e.includes('@'))));
+    const subject = `SGPC Executive Order: Official Purchase Order Sanctioned (${params.poNumber}) - ₹${params.totalAmount.toLocaleString('en-IN')}`;
+    const htmlBody = buildPOFinalExecutiveSanctionEmailHtml({
+      poNumber: params.poNumber,
+      vendorName: params.vendorName,
+      vendorEmail: params.vendorEmail,
+      totalAmount: params.totalAmount,
+      presidentSecretaryName: params.presidentSecretaryName,
+      branchName: params.branchName,
+      deliveryTerms: params.deliveryTerms,
+    });
+
+    let anySent = false;
+    let lastMsgId: string | undefined;
+    let lastErr: string | null = null;
+
+    for (const email of validEmails) {
+      const res = await dispatchRealLiveEmail({
+        toEmail: email,
+        subject,
+        html: htmlBody,
+        text: `Official SGPC Purchase Order Sanction (${params.poNumber}) for ${params.vendorName}: ₹${params.totalAmount}. Executive Authority: ${params.presidentSecretaryName}.`,
+        fromName: 'SGPC Executive Secretariat',
+        fromEmail: 'babaajapalsingh@gmail.com',
+        accessToken: params.senderGmailAccessToken,
+      });
+      if (res.isLiveEmailSent) {
+        anySent = true;
+        lastMsgId = res.messageId;
+      } else {
+        lastErr = res.error || null;
+      }
+    }
+
+    return {
+      success: anySent,
+      messageId: lastMsgId,
+      isLiveEmailSent: anySent,
+      error: anySent ? null : lastErr,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
+/**
+ * Institutional Action: Store Stock Issuance Voucher Notice
+ */
+export async function sendStoreStockIssuanceNotificationAction(params: {
+  itemName: string;
+  quantity: number;
+  issuedTo: string;
+  balanceRemaining: number;
+  issuedBy: string;
+  branchName?: string;
+  remarks?: string;
+  recipientEmail?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const toEmail = (params.recipientEmail || 'babaajapalsingh@gmail.com').trim();
+    const subject = `SGPC Store Directorate: Goods Issuance Voucher - ${params.itemName} (${params.quantity} Units)`;
+    const htmlBody = buildStoreStockIssuanceEmailHtml({
+      itemName: params.itemName,
+      quantity: params.quantity,
+      issuedTo: params.issuedTo,
+      balanceRemaining: params.balanceRemaining,
+      issuedBy: params.issuedBy,
+      branchName: params.branchName,
+      remarks: params.remarks,
+    });
+
+    const dispatchResult = await dispatchRealLiveEmail({
+      toEmail,
+      subject,
+      html: htmlBody,
+      text: `SGPC Store Goods Issuance: ${params.quantity} units of ${params.itemName} issued to ${params.issuedTo}. Balance Remaining: ${params.balanceRemaining}.`,
+      fromName: 'SGPC Central Store Desk',
+      fromEmail: 'babaajapalsingh@gmail.com',
+      accessToken: params.senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchResult.isLiveEmailSent,
+      messageId: dispatchResult.messageId,
+      isLiveEmailSent: dispatchResult.isLiveEmailSent,
+      error: dispatchResult.error || null,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
+/**
+ * Institutional Action: Critical Low Stock Alert
+ */
+export async function sendLowStockCriticalAlertNotificationAction(params: {
+  itemName: string;
+  currentQuantity: number;
+  minStockLevel: number;
+  branchName?: string;
+  storeKeeperName?: string;
+  recipientEmail?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const toEmail = (params.recipientEmail || 'babaajapalsingh@gmail.com').trim();
+    const subject = `URGENT SGPC INVENTORY DEFICIT: Low Stock Alert - ${params.itemName} (${params.currentQuantity} Left)`;
+    const htmlBody = buildLowStockCriticalAlertEmailHtml({
+      itemName: params.itemName,
+      currentQuantity: params.currentQuantity,
+      minStockLevel: params.minStockLevel,
+      branchName: params.branchName,
+      storeKeeperName: params.storeKeeperName,
+    });
+
+    const dispatchResult = await dispatchRealLiveEmail({
+      toEmail,
+      subject,
+      html: htmlBody,
+      text: `URGENT SGPC LOW STOCK WARNING: ${params.itemName} has only ${params.currentQuantity} units left (Minimum Safety: ${params.minStockLevel}). Reorder immediately.`,
+      fromName: 'SGPC Inventory Directorate',
+      fromEmail: 'babaajapalsingh@gmail.com',
+      accessToken: params.senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchResult.isLiveEmailSent,
+      messageId: dispatchResult.messageId,
+      isLiveEmailSent: dispatchResult.isLiveEmailSent,
+      error: dispatchResult.error || null,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
+/**
+ * Institutional Action: Grant Sanction Order
+ */
+export async function sendGrantSanctionNotificationAction(params: {
+  grantName: string;
+  sanctionedAmount: number;
+  branchName?: string;
+  sanctionedBy: string;
+  purpose?: string;
+  recipientEmail?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const toEmail = (params.recipientEmail || 'babaajapalsingh@gmail.com').trim();
+    const subject = `SGPC Grant Sanction Order: ${params.grantName} - ₹${params.sanctionedAmount.toLocaleString('en-IN')}`;
+    const htmlBody = buildGrantSanctionOrderEmailHtml({
+      grantName: params.grantName,
+      sanctionedAmount: params.sanctionedAmount,
+      branchName: params.branchName,
+      sanctionedBy: params.sanctionedBy,
+      purpose: params.purpose,
+    });
+
+    const dispatchResult = await dispatchRealLiveEmail({
+      toEmail,
+      subject,
+      html: htmlBody,
+      text: `SGPC Official Grant Sanction Order: Scheme ${params.grantName} sanctioned for ₹${params.sanctionedAmount} by ${params.sanctionedBy}.`,
+      fromName: 'SGPC Grants Directorate',
+      fromEmail: 'babaajapalsingh@gmail.com',
+      accessToken: params.senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchResult.isLiveEmailSent,
+      messageId: dispatchResult.messageId,
+      isLiveEmailSent: dispatchResult.isLiveEmailSent,
+      error: dispatchResult.error || null,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
+/**
+ * Institutional Action: Grant Purchase Permission Sanction
+ */
+export async function sendGrantPurchasePermissionNotificationAction(params: {
+  permissionId: string;
+  grantName: string;
+  allowedAmount: number;
+  sanctionedBy: string;
+  validUntil?: string;
+  branchName?: string;
+  recipientEmail?: string;
+  senderGmailAccessToken?: string;
+}): Promise<{ success: boolean; messageId?: string; isLiveEmailSent: boolean; error?: string | null }> {
+  try {
+    const toEmail = (params.recipientEmail || 'babaajapalsingh@gmail.com').trim();
+    const subject = `SGPC Grant Expenditure Clearance: Purchase Permission (${params.permissionId}) - ${params.grantName}`;
+    const htmlBody = buildGrantPurchasePermissionEmailHtml({
+      permissionId: params.permissionId,
+      grantName: params.grantName,
+      allowedAmount: params.allowedAmount,
+      sanctionedBy: params.sanctionedBy,
+      validUntil: params.validUntil,
+      branchName: params.branchName,
+    });
+
+    const dispatchResult = await dispatchRealLiveEmail({
+      toEmail,
+      subject,
+      html: htmlBody,
+      text: `SGPC Grant Purchase Permission Sanction: Permission ${params.permissionId} for ${params.grantName} approved for ₹${params.allowedAmount} by ${params.sanctionedBy}.`,
+      fromName: 'SGPC Grant Audit Desk',
+      fromEmail: 'babaajapalsingh@gmail.com',
+      accessToken: params.senderGmailAccessToken,
+    });
+
+    return {
+      success: dispatchResult.isLiveEmailSent,
+      messageId: dispatchResult.messageId,
+      isLiveEmailSent: dispatchResult.isLiveEmailSent,
+      error: dispatchResult.error || null,
+    };
+  } catch (err: any) {
+    return { success: false, isLiveEmailSent: false, error: err?.message };
+  }
+}
+
 
