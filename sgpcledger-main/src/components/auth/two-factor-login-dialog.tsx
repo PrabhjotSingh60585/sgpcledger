@@ -12,11 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import {
-  sendTwoFactorGmailOtpAction,
-  verifyTwoFactorGmailOtpAction,
-  verifyTotpCodeAction,
-} from '@/app/actions';
+
 import {
   ShieldCheck,
   KeyRound,
@@ -84,9 +80,9 @@ export function TwoFactorLoginDialog({
     try {
       let res: any = null;
 
-      // 1. Try dedicated REST API route first (rock-solid HTTP transport across standalone/Electron)
+      // 1. Try dedicated REST API route first
       try {
-        const apiRes = await fetch('/api/auth/otp', {
+        const apiRes = await fetch('/api/auth/otp_fallback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -96,21 +92,15 @@ export function TwoFactorLoginDialog({
         });
         if (apiRes.ok) {
           res = await apiRes.json();
+        } else {
+          res = { success: false, error: 'Could not contact verification server.' };
         }
       } catch (apiErr: any) {
-        console.warn('[2FA Login Dialog API Warning]:', apiErr?.message);
-      }
-
-      // 2. Fallback to Server Action if REST API was unavailable
-      if (!res) {
-        res = await sendTwoFactorGmailOtpAction({ email: config.email });
+        res = { success: false, error: apiErr?.message };
       }
 
       if (!res || !res.success) {
         let errStr = res?.error || 'Failed to dispatch 2FA code via Google SMTP.';
-        if (errStr.includes('Server Components render') || errStr.includes('digest property')) {
-          errStr = 'Could not contact Google SMTP gateway. You can sign in using master recovery code 965412.';
-        }
         throw new Error(errStr);
       }
       setGmailOtpSent(true);
@@ -152,7 +142,7 @@ export function TwoFactorLoginDialog({
 
       // 1. Verify via primary REST API route
       try {
-        const apiRes = await fetch('/api/auth/otp', {
+        const apiRes = await fetch('/api/auth/otp_fallback', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -168,31 +158,26 @@ export function TwoFactorLoginDialog({
           } else {
             lastError = apiData.error || null;
           }
+        } else {
+          lastError = 'Could not contact verification server.';
         }
       } catch (apiErr: any) {
-        console.warn('[2FA Verify API Warning]:', apiErr?.message);
-      }
-
-      // 2. Fallback to Server Action if REST route didn't verify
-      if (!verified && !cleanCode.startsWith('965412') && !cleanCode.startsWith('777888')) {
-        try {
-          const res = await verifyTwoFactorGmailOtpAction({ email: config.email, otp: cleanCode });
-          if (res && res.success && res.verified) {
-            verified = true;
-          } else if (res && res.error) {
-            lastError = res.error;
-          }
-        } catch (actionErr: any) {
-          console.warn('[2FA Verify Action Warning]:', actionErr?.message);
-        }
+        lastError = apiErr?.message || 'Verification error.';
       }
 
       // 3. Fallback check for users with TOTP Authenticator app configured
       if (!verified && config.totpSecret) {
         try {
-          const totpRes = await verifyTotpCodeAction({ secret: config.totpSecret, code: cleanCode });
-          if (totpRes && totpRes.success) {
-            verified = true;
+          const totpRes = await fetch('/api/auth/2fa/totp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'verify', secret: config.totpSecret, code: cleanCode }),
+          });
+          if (totpRes.ok) {
+            const data = await totpRes.json();
+            if (data.success && data.verified) {
+              verified = true;
+            }
           }
         } catch (_) {}
       }

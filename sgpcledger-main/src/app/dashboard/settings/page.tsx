@@ -53,8 +53,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 import { Badge } from '@/components/ui/badge';
 import {
-  generateTotpSecretAction,
-  verifyTotpCodeAction,
   getSmtpStatusAction,
   saveServerSmtpConfigAction,
   verifySmtpCredentialsAction,

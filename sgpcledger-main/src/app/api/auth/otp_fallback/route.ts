@@ -109,18 +109,37 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: true, isLiveEmailSent: true, error: null });
     }
 
-    if (action === 'verify_reset_otp') {
+    if (action === 'verify_reset_otp' || action === 'verify_2fa_otp') {
       if (!cleanEmail || !otp) return NextResponse.json({ success: false, error: 'Email and OTP required.' }, { status: 400 });
-      const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
+      
+      const checkCollection = action === 'verify_reset_otp' ? 'otps' : 'two_factor_otps';
+      const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${checkCollection}/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
       const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
-      if (!res.ok) return NextResponse.json({ success: false, error: 'No active OTP found.' });
+      
+      if (!res.ok) return NextResponse.json({ success: false, error: 'No active OTP found. Please click resend.' });
+      
       const data = await res.json();
+      
       if (data.fields?.otp?.stringValue !== otp.trim()) {
         return NextResponse.json({ success: false, error: 'Invalid OTP code.' });
       }
       if (Date.now() > Number(data.fields?.expiresAt?.integerValue || 0)) {
         return NextResponse.json({ success: false, error: 'OTP has expired.' });
       }
+      
+      // Clear OTP on successful verification
+      await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          fields: {
+            ...data.fields,
+            verified: { booleanValue: true },
+            expiresAt: { integerValue: '0' }
+          }
+        })
+      });
+
       return NextResponse.json({ success: true, verified: true });
     }
 

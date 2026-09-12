@@ -14,10 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useFirestore } from '@/firebase/provider';
 import { doc, setDoc, query, collection, where, getDocs } from 'firebase/firestore';
-import {
-  sendPasswordResetOtpAction,
-  resetPasswordWithOtpAction,
-} from '@/app/actions';
+
 import { useToast } from '@/hooks/use-toast';
 import {
   ShieldAlert,
