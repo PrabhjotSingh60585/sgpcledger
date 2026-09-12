@@ -600,6 +600,10 @@ export type LeaveRequest = {
   recordedBy?: string;
   leaveCount?: number;
   daysCount?: number;
+  isOverriddenByBranch?: boolean;
+  branchOverrideBy?: string;
+  branchOverrideAt?: string;
+  branchOverrideReason?: string;
 };
 
 export type StaffProfileUpdateRequest = {

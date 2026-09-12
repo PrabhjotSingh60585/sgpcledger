@@ -763,7 +763,7 @@ export async function sendEmailInvitationAction(params: SendEmailInvitationParam
             appGmailUser
         } = params;
 
-        const effectiveSender = appGmailUser || process.env.APP_GMAIL_USER || 'sgpcledger@gmail.com';
+        const effectiveSender = appGmailUser || process.env.APP_GMAIL_USER || 'babaajapalsingh@gmail.com';
         const subject = `Official Invitation: SGPC Institutional Ledger Workspace - ${recipientName}`;
 
         const htmlBody = `
@@ -1158,7 +1158,7 @@ export async function sendPasswordResetOtpAction(params: {
     const titleLabel = preset.title;
     const purposeDescription = preset.purposeText;
 
-    const officialSender = 'sgpcledger@gmail.com';
+    const officialSender = 'babaajapalsingh@gmail.com';
     const effectiveSender = appGmailUser || process.env.SGPC_NOREPLY_EMAIL || officialSender;
     const messageId = `<SGPC-${Date.now()}.${Math.floor(100000 + Math.random() * 900000)}@gmail.com>`;
     const rfcDate = new Date().toUTCString();
@@ -1385,7 +1385,7 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
     console.error('sendPasswordResetOtpAction error:', error);
     return {
       success: false,
-      error: error.message || 'Failed to dispatch verification code via sgpcledger@gmail.com.',
+      error: error.message || 'Failed to dispatch verification code via babaajapalsingh@gmail.com.',
     };
   }
 }
@@ -1433,7 +1433,7 @@ export async function testEmailDispatchAction(params: {
           <p style="margin: 0 0 16px; color: #334155;">This email confirms that the SGPC LEDGER Institutional Email Gateway is active and delivering messages directly to your inbox.</p>
           <div style="background: #edf3fc; border: 1px solid #d6e4f6; border-radius: 10px; padding: 14px 18px; margin: 18px 0; font-family: monospace; font-size: 12px;">
             <div><strong>Recipient:</strong> ${cleanTo}</div>
-            <div><strong>Sender:</strong> SGPC LEDGER &lt;${gmailUser || 'sgpcledger@gmail.com'}&gt;</div>
+            <div><strong>Sender:</strong> SGPC LEDGER &lt;${gmailUser || 'babaajapalsingh@gmail.com'}&gt;</div>
             <div><strong>Timestamp:</strong> ${new Date().toUTCString()}</div>
           </div>
           <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 14px;" />
@@ -1572,7 +1572,7 @@ export async function saveServerSmtpConfigAction(params: {
               pass: { stringValue: cleanPass },
               host: { stringValue: smtpHost },
               port: { integerValue: String(smtpPort) },
-              fromEmail: { stringValue: 'sgpcledger@gmail.com' },
+              fromEmail: { stringValue: 'babaajapalsingh@gmail.com' },
               fromName: { stringValue: 'SGPC LEDGER' },
               updatedAt: { integerValue: String(Date.now()) },
             },
@@ -2345,7 +2345,7 @@ Please log in to the SGPC Ledger portal to correct and re-submit the salary draf
       html: htmlBody,
       text: plainText,
       fromName: 'SGPC Payroll Audit',
-      fromEmail: 'sgpcledger@gmail.com',
+      fromEmail: 'babaajapalsingh@gmail.com',
       accessToken: senderGmailAccessToken,
     });
 
@@ -2446,7 +2446,7 @@ Branch: ${branchName}
       html: htmlBody,
       text: plainText,
       fromName: 'SGPC Staff Administration',
-      fromEmail: 'sgpcledger@gmail.com',
+      fromEmail: 'babaajapalsingh@gmail.com',
       accessToken: senderGmailAccessToken,
     });
 
@@ -2524,7 +2524,7 @@ export async function sendPOStoreReceiptNotificationAction(params: {
       html: htmlBody,
       text: `Items received for PO ${poNumber} from ${vendorName} (GRN: ${grnNumber}).`,
       fromName: 'SGPC LEDGER (Store)',
-      fromEmail: 'sgpcledger@gmail.com',
+      fromEmail: 'babaajapalsingh@gmail.com',
       accessToken: senderGmailAccessToken,
     });
 
@@ -2601,7 +2601,7 @@ export async function sendPaymentConfirmationNotificationAction(params: {
       html: htmlBody,
       text: `Payment of ${amount} processed for PO ${poNumber} via ${paymentMode} (Ref: ${transactionRef}).`,
       fromName: 'SGPC LEDGER (Accounts)',
-      fromEmail: 'sgpcledger@gmail.com',
+      fromEmail: 'babaajapalsingh@gmail.com',
       accessToken: senderGmailAccessToken,
     });
 
@@ -2718,7 +2718,7 @@ Branch: ${branchName}
       html: htmlBody,
       text: plainText,
       fromName: 'SGPC Contractual Service Directorate',
-      fromEmail: 'sgpcledger@gmail.com',
+      fromEmail: 'babaajapalsingh@gmail.com',
       accessToken: senderGmailAccessToken,
     });
 
@@ -2940,7 +2940,7 @@ Action Required: Please review and verify this request in the SGPC Ledger portal
         html: htmlBody,
         text: plainText,
         fromName: 'SGPC Staff Portal Dispatcher',
-        fromEmail: 'sgpcledger@gmail.com',
+        fromEmail: 'babaajapalsingh@gmail.com',
         accessToken: senderGmailAccessToken,
       });
 
@@ -3060,7 +3060,7 @@ Action Required: Please review and grant final approval in the SGPC Ledger porta
         html: htmlBody,
         text: plainText,
         fromName: 'SGPC HR & Audit Directorate',
-        fromEmail: 'sgpcledger@gmail.com',
+        fromEmail: 'babaajapalsingh@gmail.com',
         accessToken: senderGmailAccessToken,
       });
 
@@ -3156,7 +3156,7 @@ Branch: ${branchName}
       html: htmlBody,
       text: plainText,
       fromName: 'SGPC Staff Administration',
-      fromEmail: 'sgpcledger@gmail.com',
+      fromEmail: 'babaajapalsingh@gmail.com',
       accessToken: senderGmailAccessToken,
     });
 
@@ -3171,3 +3171,163 @@ Branch: ${branchName}
     return { success: false, isLiveEmailSent: false, error: error?.message };
   }
 }
+
+/**
+ * BRANCH OVERRIDE ALERT ACTION
+ * Dispatched when a Branch Administrator overrides an HR duty/approval step
+ * (e.g. HR is absent, on leave, or duties delegated).
+ * Dispatches an automated notice to the HR Officer / Duty Holder so records remain synchronized.
+ */
+export async function sendBranchOverrideAlertAction(params: {
+  staffName?: string;
+  employeeName?: string;
+  staffId?: string;
+  leaveType?: string;
+  duration?: string;
+  startDate?: string;
+  endDate?: string;
+  days?: number;
+  branchName?: string;
+  overrideBy?: string;
+  overriddenByName?: string;
+  overrideReason?: string;
+  overrideRemarks?: string;
+  reason?: string;
+  dutyHolderEmail?: string;
+  hrEmail?: string;
+  hrName?: string;
+  recipientEmails?: string[];
+  senderGmailAccessToken?: string;
+}): Promise<{
+  success: boolean;
+  messageId?: string;
+  isLiveEmailSent: boolean;
+  error?: string | null;
+}> {
+  try {
+    const staffName = params.staffName || params.employeeName || 'Staff Member';
+    const staffId = params.staffId;
+    const leaveType = params.leaveType || 'Staff Leave Application';
+    const duration = params.duration || (params.days ? `${params.days} Days (${params.startDate || ''} to ${params.endDate || ''})` : 'N/A');
+    const branchName = params.branchName || 'Institutional Branch';
+    const overrideBy = params.overrideBy || params.overriddenByName || 'Branch Administration';
+    const overrideReason = params.overrideReason || params.overrideRemarks || params.reason || 'HR duties delegated or HR absent from branch. Executive override exercised by Branch Administration.';
+    const senderGmailAccessToken = params.senderGmailAccessToken;
+
+    const targetHr = params.dutyHolderEmail || params.hrEmail;
+    const emailsList = params.recipientEmails && params.recipientEmails.length > 0
+      ? params.recipientEmails
+      : (targetHr ? [targetHr] : []);
+
+    const validEmails = emailsList
+      .map(e => (e || '').trim().toLowerCase())
+      .filter(e => e.includes('@'));
+
+    if (validEmails.length === 0) {
+      validEmails.push('babaajapalsingh@gmail.com');
+    }
+
+    const creds = await getActiveSmtpCredentialsAsync();
+    const officialSender = creds.user || creds.fromEmail || 'babaajapalsingh@gmail.com';
+    const subject = `SGPC Executive Notice: Branch Executive Override Granted - ${staffName}`;
+
+    const htmlBody = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f1f5f9; color: #0f172a; margin: 0; padding: 25px 12px; }
+    .card { max-width: 580px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 4px 20px rgba(0,0,0,0.08); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #0b2545 0%, #1e3a8a 100%); padding: 26px 32px; text-align: left; }
+    .badge { font-size: 10px; font-weight: 800; color: #f59e0b; letter-spacing: 1.5px; text-transform: uppercase; display: inline-block; margin-bottom: 6px; }
+    .title { margin: 0; font-size: 22px; font-weight: 900; color: #ffffff; }
+    .body { padding: 30px 32px; }
+    .alert-banner { background: #fef3c7; border: 1px solid #fde68a; border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; color: #92400e; font-size: 13px; line-height: 1.6; }
+    .table-box { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+    .table-box td { padding: 10px 14px; font-size: 13px; border-bottom: 1px solid #f1f5f9; }
+    .table-box td.label { font-weight: 700; color: #64748b; width: 38%; }
+    .table-box td.val { font-weight: 800; color: #0f172a; }
+    .footer { font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; padding-top: 18px; margin-top: 18px; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <div class="badge">EXECUTIVE OVERRIDE NOTIFICATION</div>
+      <h1 class="title">SGPC LEDGER</h1>
+    </div>
+    <div class="body">
+      <div class="alert-banner">
+        <strong>Notice to HR &amp; Duty Holder:</strong> A staff leave application has been directly reviewed and authorized by Branch Administration under the <strong>Executive Override</strong> protocol.
+      </div>
+      <table class="table-box">
+        <tr><td class="label">Staff Member:</td><td class="val">${staffName} ${staffId ? `(${staffId})` : ''}</td></tr>
+        <tr><td class="label">Category / Leave:</td><td class="val">${leaveType}</td></tr>
+        <tr><td class="label">Duration:</td><td class="val">${duration}</td></tr>
+        <tr><td class="label">Branch:</td><td class="val">${branchName}</td></tr>
+        <tr><td class="label">Authorized By:</td><td class="val" style="color: #2563eb;">${overrideBy} (Branch Admin)</td></tr>
+        <tr><td class="label">Override Justification:</td><td class="val">${overrideReason}</td></tr>
+        <tr><td class="label">Timestamp:</td><td class="val">${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST</td></tr>
+      </table>
+      <div class="footer">
+        Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT Division<br>
+        Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Duty-Holder Alert
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+    `.trim();
+
+    const plainText = `
+SGPC LEDGER - EXECUTIVE OVERRIDE NOTIFICATION
+============================================================
+To: HR Officer / Duty Holder
+Branch: ${branchName}
+
+Staff Member: ${staffName} ${staffId ? `(${staffId})` : ''}
+Category: ${leaveType}
+Duration: ${duration}
+Authorized By (Branch Admin): ${overrideBy}
+Override Justification: ${overrideReason}
+Timestamp: ${new Date().toISOString()}
+
+Notice: This request was finalized directly by Branch Administration under Executive Override.
+    `.trim();
+
+    let anyLiveSent = false;
+    let lastMessageId: string | undefined;
+    let lastError: string | null = null;
+
+    for (const email of validEmails) {
+      const dispatchResult = await dispatchRealLiveEmail({
+        toEmail: email,
+        subject,
+        html: htmlBody,
+        text: plainText,
+        fromName: 'SGPC Executive Secretariat',
+        fromEmail: officialSender,
+        accessToken: senderGmailAccessToken,
+      });
+
+      if (dispatchResult.isLiveEmailSent) {
+        anyLiveSent = true;
+        lastMessageId = dispatchResult.messageId;
+      } else {
+        lastError = dispatchResult.error || null;
+      }
+    }
+
+    return {
+      success: anyLiveSent,
+      messageId: lastMessageId,
+      isLiveEmailSent: anyLiveSent,
+      error: anyLiveSent ? null : lastError,
+    };
+  } catch (error: any) {
+    console.warn('[Branch Override Alert Error]:', error?.message);
+    return { success: false, isLiveEmailSent: false, error: error?.message };
+  }
+}
+

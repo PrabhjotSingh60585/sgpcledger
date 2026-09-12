@@ -253,7 +253,7 @@ export function getActiveSmtpCredentials(): {
     pass: cleanPass,
     host: host || 'smtp.gmail.com',
     port: port || 465,
-    fromEmail: fromEmail || (oauth?.email || (typeof process !== 'undefined' && process.env?.APP_GMAIL_USER) || envFile.APP_GMAIL_USER || cleanUser || 'sgpcledger@gmail.com'),
+    fromEmail: fromEmail || (oauth?.email || (typeof process !== 'undefined' && process.env?.APP_GMAIL_USER) || envFile.APP_GMAIL_USER || cleanUser || 'babaajapalsingh@gmail.com'),
     fromName: fromName || 'SGPC LEDGER',
     isConfigured,
     hasOAuthToken,
@@ -292,7 +292,7 @@ export async function fetchCloudSmtpConfig(): Promise<Partial<SmtpConfig> | null
         const pass = fields.pass?.stringValue || '';
         const host = fields.host?.stringValue || 'smtp.gmail.com';
         const port = Number(fields.port?.integerValue) || 465;
-        const fromEmail = fields.fromEmail?.stringValue || user || 'sgpcledger@gmail.com';
+        const fromEmail = fields.fromEmail?.stringValue || user || 'babaajapalsingh@gmail.com';
         const fromName = fields.fromName?.stringValue || 'SGPC LEDGER';
 
         if (user && pass && pass.length >= 8) {
@@ -543,7 +543,7 @@ export async function sendSmtpMail(
     }
 
     const fromName = mail.fromName || config.fromName || 'SGPC LEDGER';
-    const fromEmail = mail.fromEmail || config.fromEmail || cleanUser || 'sgpcledger@gmail.com';
+    const fromEmail = mail.fromEmail || config.fromEmail || cleanUser || 'babaajapalsingh@gmail.com';
     const replyTo = mail.replyTo || `"${fromName} Support" <${fromEmail}>`;
 
     const isConsumerGmail =
@@ -914,7 +914,7 @@ export async function dispatchRealLiveEmail(params: {
   if (liveToken) {
     try {
       const boundary = `====_SGPC_LIVE_${Date.now()}_====`;
-      const senderFromEmail = runtimeGmailOAuth?.email || fromEmail || envFile.APP_GMAIL_USER || 'sgpcledger@gmail.com';
+      const senderFromEmail = runtimeGmailOAuth?.email || fromEmail || envFile.APP_GMAIL_USER || 'babaajapalsingh@gmail.com';
       const rfc2822 = [
         `From: "${fromName}" <${senderFromEmail}>`,
         `To: <${normalizedTo}>`,

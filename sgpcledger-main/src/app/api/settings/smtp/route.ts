@@ -63,7 +63,7 @@ export async function POST(req: Request) {
             <p style="margin: 0 0 16px; color: #334155;">This email confirms that the SGPC LEDGER Institutional Email Gateway is active and delivering messages directly to your inbox.</p>
             <div style="background: #edf3fc; border: 1px solid #d6e4f6; border-radius: 10px; padding: 14px 18px; margin: 18px 0; font-family: monospace; font-size: 12px;">
               <div><strong>Recipient:</strong> ${cleanTo}</div>
-              <div><strong>Sender:</strong> SGPC LEDGER &lt;${gmailUser || 'sgpcledger@gmail.com'}&gt;</div>
+              <div><strong>Sender:</strong> SGPC LEDGER &lt;${gmailUser || 'babaajapalsingh@gmail.com'}&gt;</div>
               <div><strong>Timestamp:</strong> ${new Date().toUTCString()}</div>
             </div>
             <hr style="border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0 14px;" />
@@ -192,7 +192,7 @@ export async function POST(req: Request) {
             pass: { stringValue: cleanPass },
             host: { stringValue: smtpHost },
             port: { integerValue: String(portNum) },
-            fromEmail: { stringValue: 'sgpcledger@gmail.com' },
+            fromEmail: { stringValue: cleanUser || 'babaajapalsingh@gmail.com' },
             fromName: { stringValue: 'SGPC LEDGER' },
             updatedAt: { stringValue: new Date().toISOString() },
           },

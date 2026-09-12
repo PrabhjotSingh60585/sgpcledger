@@ -30,6 +30,8 @@ import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 import { NetworkStatusIndicator } from '@/components/network/network-warning-banner';
 import { clearActiveOfflineSession } from '@/lib/offline-auth';
 
+import { UserSwitcher } from './user-switcher';
+
 export function Header() {
     const { currentUser, currentUserProfile, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin } = useData();
     const auth = useAuth();
@@ -110,6 +112,7 @@ export function Header() {
                     </div>
                 </ClientOnly>
                 
+                <UserSwitcher />
                 <NotificationCenter />
 
                 <DropdownMenu>

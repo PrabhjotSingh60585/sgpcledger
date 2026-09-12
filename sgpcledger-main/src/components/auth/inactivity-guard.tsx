@@ -3,7 +3,7 @@
 import * as React from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth, useUser } from '@/firebase';
-import { clearActiveOfflineSession } from '@/lib/offline-auth';
+import { clearActiveOfflineSession, getActiveOfflineSession } from '@/lib/offline-auth';
 import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
@@ -67,11 +67,14 @@ export function InactivityGuard() {
     router.push('/login?reason=inactivity');
   }, [auth, router, toast]);
 
+  const offlineSession = typeof window !== 'undefined' ? getActiveOfflineSession() : null;
+  const isSessionActive = Boolean(user || offlineSession);
+
   // Track global user interactions
   React.useEffect(() => {
-    if (!user) return;
+    if (!isSessionActive) return;
 
-    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'];
+    const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click', 'wheel'];
 
     let lastRecord = 0;
     const handleUserActivity = () => {
@@ -95,11 +98,11 @@ export function InactivityGuard() {
         window.removeEventListener(event, handleUserActivity);
       });
     };
-  }, [user, showWarning]);
+  }, [isSessionActive, showWarning]);
 
-  // Second-by-second countdown check
+  // Second-by-second countdown check (5 minute timeout)
   React.useEffect(() => {
-    if (!user) return;
+    if (!isSessionActive) return;
 
     isLoggingOutRef.current = false;
     lastActivityRef.current = Date.now();
@@ -122,9 +125,9 @@ export function InactivityGuard() {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [user, handleAutoLogout]);
+  }, [isSessionActive, handleAutoLogout]);
 
-  if (!user || !showWarning) return null;
+  if (!isSessionActive || !showWarning) return null;
 
   return (
     <Dialog open={showWarning} onOpenChange={(open) => { if (!open) resetTimer(); }}>

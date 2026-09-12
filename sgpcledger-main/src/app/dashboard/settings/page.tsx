@@ -38,7 +38,7 @@ import { useAuth } from '@/firebase';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
-import { Loader2, Type, CheckCircle2, Save, Monitor, Activity, Palette, Keyboard, ShieldCheck, X, Zap, Languages, PenTool, Edit, LayoutGrid, RefreshCw, Sparkles, Smartphone, Mail, Copy, Check, AlertTriangle, AlertCircle, Server, Send, Terminal, Key, Eye, EyeOff, ExternalLink, HelpCircle, Lock, Unplug, CheckCheck } from 'lucide-react';
+import { Loader2, Type, CheckCircle2, Save, Monitor, Activity, Palette, Keyboard, ShieldCheck, X, Zap, Languages, PenTool, Edit, LayoutGrid, RefreshCw, Sparkles, Smartphone, Mail, Copy, Check, AlertTriangle, AlertCircle, Server, Send, Terminal, Key, Eye, EyeOff, ExternalLink, HelpCircle, Lock, Unplug, CheckCheck, ShieldAlert, Building2, Users } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -62,6 +62,7 @@ import {
   disconnectAdminGmailOAuthAction,
   testEmailDispatchAction,
   sendTwoFactorGmailOtpAction,
+  sendBranchOverrideAlertAction,
 } from '@/app/actions';
 
 const profileFormSchema = z.object({
@@ -160,6 +161,269 @@ function ShortcutsCard() {
             </CardContent>
         </Card>
     );
+}
+
+function BranchExecutiveOverrideCard() {
+  const { currentUserProfile, updateUserProfile } = useData();
+  const db = useFirestore();
+  const { toast } = useToast();
+
+  const [allowBranchOverride, setAllowBranchOverride] = React.useState<boolean>(true);
+  const [notifyHrOnOverride, setNotifyHrOnOverride] = React.useState<boolean>(true);
+  const [hrEmail, setHrEmail] = React.useState<string>('babaajapalsingh@gmail.com');
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [isTestingAlert, setIsTestingAlert] = React.useState(false);
+
+  // Load configuration from Firestore and localStorage
+  React.useEffect(() => {
+    try {
+      const cached = localStorage.getItem('sgpc_branch_override_settings');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed.allowBranchOverride !== undefined) setAllowBranchOverride(parsed.allowBranchOverride);
+        if (parsed.notifyHrOnOverride !== undefined) setNotifyHrOnOverride(parsed.notifyHrOnOverride);
+        if (parsed.hrEmail) setHrEmail(parsed.hrEmail);
+      }
+    } catch (_) {}
+
+    if (db) {
+      getDoc(doc(db, 'system_settings', 'branch_delegation')).then((snap) => {
+        if (snap.exists()) {
+          const data = snap.data();
+          if (data.allowBranchOverride !== undefined) setAllowBranchOverride(data.allowBranchOverride);
+          if (data.notifyHrOnOverride !== undefined) setNotifyHrOnOverride(data.notifyHrOnOverride);
+          if (data.hrEmail) setHrEmail(data.hrEmail);
+        }
+      }).catch(() => {});
+    }
+  }, [db]);
+
+  const handleSaveSettings = async () => {
+    setIsSaving(true);
+    const settings = {
+      allowBranchOverride,
+      notifyHrOnOverride,
+      hrEmail: hrEmail.trim() || 'babaajapalsingh@gmail.com',
+      updatedAt: new Date().toISOString(),
+      updatedBy: currentUserProfile?.email || 'admin',
+    };
+
+    try {
+      localStorage.setItem('sgpc_branch_override_settings', JSON.stringify(settings));
+      if (db) {
+        await setDoc(doc(db, 'system_settings', 'branch_delegation'), settings, { merge: true });
+      }
+      await updateUserProfile({
+        branchOverrideSettings: {
+          allowBranchOverride,
+          notifyHrOnOverride,
+          hrEmail: hrEmail.trim() || 'babaajapalsingh@gmail.com',
+        },
+      } as any);
+
+      toast({
+        title: 'Override Policies Saved 🟢',
+        description: 'Branch Executive Override & HR notification preferences have been recorded.',
+      });
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Save Failed',
+        description: e.message || 'Could not save override policies.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleTestOverrideAlert = async () => {
+    if (!hrEmail.trim()) {
+      toast({
+        variant: 'destructive',
+        title: 'Missing Email',
+        description: 'Please specify the HR / Duty Holder email address.',
+      });
+      return;
+    }
+
+    setIsTestingAlert(true);
+    try {
+      const res = await sendBranchOverrideAlertAction({
+        hrEmail: hrEmail.trim(),
+        hrName: 'HR Officer / Duty Holder',
+        employeeName: 'Bhai Jaswant Singh (Head Granthi)',
+        leaveType: 'Annual Leave',
+        startDate: '2026-09-15',
+        endDate: '2026-09-20',
+        days: 5,
+        reason: 'Family obligation (Test Simulation of Branch Override)',
+        branchName: currentUserProfile?.branchId || 'Sri Amritsar Main Branch',
+        overriddenByName: currentUserProfile?.displayName || 'Principal Gurmeet Singh (Branch Executive)',
+        overrideRemarks: 'HR Officer on leave/duty delegation. Authorized directly under Branch Executive Override Authority.',
+      });
+
+      if (res.success) {
+        toast({
+          title: 'Test Override Alert Dispatched 🟢',
+          description: `Live email successfully delivered to ${hrEmail.trim()} via Google SMTP!`,
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Dispatch Notice',
+          description: res.error || 'Failed to dispatch email alert to HR email.',
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Dispatch Error',
+        description: err.message || 'Error occurred while contacting SMTP gateway.',
+      });
+    } finally {
+      setIsTestingAlert(false);
+    }
+  };
+
+  return (
+    <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
+      <CardHeader className="bg-gradient-to-br from-amber-500/10 via-primary/5 to-transparent py-6 px-8 border-b">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-2xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-600 shadow-sm">
+              <ShieldAlert className="h-5 w-5 fill-current" />
+            </div>
+            <div>
+              <CardTitle className="text-xl font-black tracking-tight">Branch Executive Override & HR Delegation</CardTitle>
+              <CardDescription className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                Branch Management Permissions & Slide Settings
+              </CardDescription>
+            </div>
+          </div>
+          <Badge
+            variant="outline"
+            className={cn(
+              "px-3 py-1 font-mono text-[10px] font-black uppercase tracking-wider rounded-full border",
+              allowBranchOverride
+                ? "bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/40"
+                : "bg-slate-200 text-slate-600 border-slate-300"
+            )}
+          >
+            {allowBranchOverride ? '⚡ Override Active' : '🔒 Override Off'}
+          </Badge>
+        </div>
+      </CardHeader>
+      <CardContent className="p-8 space-y-6">
+        {/* Policy Explainer */}
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-2">
+          <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-amber-900 dark:text-amber-300">
+            <ShieldCheck className="h-4 w-4 text-amber-600" />
+            Duty Delegation & Branch Executive Right
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            When the <strong>HR Officer is absent or duties are delegated</strong>, the Branch Manager or Executive Admin has the legitimate authority to execute an <strong>Executive Override</strong> on pending Stage 1 leave verifications directly from the Leave Hub. When an override occurs, an automated email audit notification is dispatched immediately to the HR duty holder.
+          </p>
+        </div>
+
+        {/* Slide Settings Switches */}
+        <div className="space-y-4">
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-800/80 border shadow-sm">
+            <div className="space-y-0.5 pr-4">
+              <Label className="text-xs font-black uppercase tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+                <Building2 className="h-3.5 w-3.5 text-primary" />
+                Allow Branch Executive Override of HR Stage 1
+              </Label>
+              <p className="text-[11px] text-muted-foreground font-medium">
+                Allows Branch Manager to approve leave directly without waiting for HR verification when HR is absent.
+              </p>
+            </div>
+            <Switch
+              checked={allowBranchOverride}
+              onCheckedChange={setAllowBranchOverride}
+              className="data-[state=checked]:bg-primary"
+            />
+          </div>
+
+          <div className="flex items-center justify-between p-4 rounded-2xl bg-white dark:bg-slate-800/80 border shadow-sm">
+            <div className="space-y-0.5 pr-4">
+              <Label className="text-xs font-black uppercase tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+                <Mail className="h-3.5 w-3.5 text-primary" />
+                Automated Email Alerts to HR / Duty Holder
+              </Label>
+              <p className="text-[11px] text-muted-foreground font-medium">
+                Dispatches an audit alert email with approver name, reason, and employee details via Google SMTP.
+              </p>
+            </div>
+            <Switch
+              checked={notifyHrOnOverride}
+              onCheckedChange={setNotifyHrOnOverride}
+              className="data-[state=checked]:bg-primary"
+            />
+          </div>
+        </div>
+
+        {/* HR / Duty Holder Email Configuration */}
+        <div className="space-y-3 pt-2">
+          <Label className="text-xs font-black uppercase text-muted-foreground flex items-center gap-2">
+            <Users className="h-3.5 w-3.5 text-primary" />
+            HR Officer / Duty Holder Email Address
+          </Label>
+          <div className="relative">
+            <Input
+              type="email"
+              placeholder="e.g. babaajapalsingh@gmail.com or hr@sgpc.org"
+              value={hrEmail}
+              onChange={(e) => setHrEmail(e.target.value)}
+              className="h-11 pl-10 rounded-2xl bg-muted/40 border-slate-200 dark:border-slate-800 font-mono text-xs font-bold"
+            />
+            <Mail className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
+          </div>
+        </div>
+
+        {/* Live Test Alert Dispatch */}
+        <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleTestOverrideAlert}
+            disabled={isTestingAlert}
+            className="w-full sm:w-auto h-11 px-5 rounded-2xl font-black uppercase text-[10px] tracking-wider border-amber-500/30 hover:bg-amber-500/10 text-amber-700 dark:text-amber-400 gap-2"
+          >
+            {isTestingAlert ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Dispatching Alert...
+              </>
+            ) : (
+              <>
+                <Send className="h-3.5 w-3.5" />
+                Send Test Override Email to HR
+              </>
+            )}
+          </Button>
+
+          <Button
+            type="button"
+            onClick={handleSaveSettings}
+            disabled={isSaving}
+            className="w-full sm:flex-1 h-11 rounded-2xl font-black uppercase text-[10px] tracking-wider bg-primary hover:bg-primary/90 text-white shadow-md gap-2"
+          >
+            {isSaving ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                Saving Policies...
+              </>
+            ) : (
+              <>
+                <Save className="h-3.5 w-3.5" />
+                Save Override Settings
+              </>
+            )}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 function ColorThemeCard() {
@@ -499,6 +763,7 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-12 pb-20">
         <div className="space-y-12">
             <ShortcutsCard />
+            <BranchExecutiveOverrideCard />
             <ColorThemeCard />
             <TypographyCard />
             <ExperienceCard />

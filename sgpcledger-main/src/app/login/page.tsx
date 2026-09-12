@@ -241,6 +241,17 @@ export default function LoginPage() {
   const { user, loading } = useUser();
   const { toast } = useToast();
   const auth = useAuth();
+  const [inactivityReason, setInactivityReason] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const reason = new URLSearchParams(window.location.search).get('reason');
+      if (reason === 'inactivity') {
+        setInactivityReason(true);
+        setIsLoginModalOpen(true);
+      }
+    }
+  }, []);
 
   const refreshLockout = useCallback((targetEmail: string) => {
     if (!targetEmail) {
@@ -1361,6 +1372,19 @@ export default function LoginPage() {
                 </div>
                 <p className="text-[10px] text-slate-300 leading-tight">
                   You can sign in to any institutional account previously verified on this device.
+                </p>
+              </div>
+            )}
+
+            {/* 5-Minute Inactivity Session Expiration Banner */}
+            {inactivityReason && (
+              <div className="p-3.5 rounded-2xl bg-amber-500/15 border-2 border-amber-500/40 text-amber-200 space-y-1 animate-in fade-in">
+                <div className="flex items-center gap-2 text-xs font-black uppercase text-amber-300">
+                  <Clock className="h-4 w-4 text-amber-400" />
+                  <span>Session Expired (5-Min Inactivity)</span>
+                </div>
+                <p className="text-[10px] text-amber-100 font-medium leading-relaxed">
+                  You were automatically logged out after <strong>5 minutes of inactivity</strong> to protect institutional records. Please sign in again to continue.
                 </p>
               </div>
             )}

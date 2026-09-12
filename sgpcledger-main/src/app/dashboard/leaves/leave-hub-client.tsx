@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
-import { sendLeaveStatusNotificationAction, sendHRVerificationAlertAction } from '@/app/actions';
+import { sendLeaveStatusNotificationAction, sendHRVerificationAlertAction, sendBranchOverrideAlertAction } from '@/app/actions';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -39,7 +39,8 @@ import {
     ArrowRight,
     Send,
     Eye,
-    MessageSquare
+    MessageSquare,
+    Zap
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { RequestLeaveDialog } from './request-leave-dialog';
@@ -74,6 +75,7 @@ export function LeaveHubClient() {
         deleteLeaveRequest, 
         verifyLeaveRequestByHR,
         approveLeaveRequestFinal,
+        overrideLeaveRequestByBranch,
         rejectLeaveRequest,
         saveBiometricAttendance,
         salaries,
@@ -360,6 +362,68 @@ export function LeaveHubClient() {
             });
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Approval Failed', description: e.message });
+        }
+    };
+
+    // Handle Branch Executive Override (when HR is absent or duties are delegated)
+    const handleBranchOverride = async (id: string, overrideReason: string) => {
+        try {
+            const leave = (leaveRequests || []).find(l => l.id === id);
+            const emp = leave ? (employees || []).find(e => e.id === leave.employeeId) : null;
+            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
+            const branchAdminName = currentUserProfile?.displayName || currentUser?.displayName || 'Branch Administration';
+
+            // Find HR Officer or fallback to administrator email
+            const hrUser = (allUsers || []).find(u => 
+                (u.role === 'user' || u.role === 'hr') && 
+                (u.designation?.toLowerCase().includes('hr') || u.subheader?.toLowerCase().includes('hr') || u.email?.toLowerCase().includes('hr'))
+            );
+            const hrEmail = hrUser?.email || 'babaajapalsingh@gmail.com';
+
+            await overrideLeaveRequestByBranch(id, overrideReason, branchAdminName);
+
+            // 1. Notify employee of approval
+            if (targetEmail && leave && emp) {
+                try {
+                    await sendLeaveStatusNotificationAction({
+                        employeeName: emp.name,
+                        recipientEmail: targetEmail,
+                        leaveType: leave.type || 'Leave',
+                        startDate: leave.startDate ? format(new Date(leave.startDate), 'dd MMM yyyy') : 'N/A',
+                        endDate: leave.endDate ? format(new Date(leave.endDate), 'dd MMM yyyy') : 'N/A',
+                        totalDays: leave.daysCount || leave.leaveCount || 1,
+                        status: 'Approved',
+                        remarks: `[Branch Executive Override] ${overrideReason || 'Authorized directly by Branch Administration.'}`,
+                        approverName: branchAdminName,
+                        branchName: currentUserProfile?.branchName || 'Institutional Branch',
+                    });
+                } catch (emailErr) {
+                    console.warn('[Leave Override Employee Email Error]:', emailErr);
+                }
+            }
+
+            // 2. Dispatch automated alert email to HR Officer / Duty Holder
+            try {
+                await sendBranchOverrideAlertAction({
+                    staffName: emp?.name || 'Staff Member',
+                    staffId: emp?.srNo ? `#${emp.srNo}` : emp?.id,
+                    leaveType: leave?.type || 'Staff Leave Application',
+                    duration: `${leave?.startDate} to ${leave?.endDate}`,
+                    branchName: currentUserProfile?.branchName || 'Institutional Branch',
+                    overrideBy: branchAdminName,
+                    overrideReason: overrideReason || 'HR duties absent or delegated. Executive override exercised by Branch Administration.',
+                    dutyHolderEmail: hrEmail,
+                });
+            } catch (hrErr) {
+                console.warn('[Branch Override HR Alert Email Error]:', hrErr);
+            }
+
+            toast({
+                title: 'Branch Executive Override Executed ⚡',
+                description: `Leave for ${emp?.name || 'staff'} approved directly. Automated notice dispatched to HR & duty holder.`
+            });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Override Action Failed', description: e.message });
         }
     };
 
@@ -881,6 +945,7 @@ export function LeaveHubClient() {
                                         stageMode="hr"
                                         onHRVerify={handleHRVerification}
                                         onFinalApprove={handleFinalApproval}
+                                        onBranchOverride={handleBranchOverride}
                                         onReject={handleRejection}
                                         deleteRequest={deleteLeaveRequest} 
                                         getUserName={getUserName}
@@ -888,6 +953,7 @@ export function LeaveHubClient() {
                                         onToggleSelect={toggleSelectRequest}
                                         onToggleSelectAll={toggleSelectAll}
                                         canApprove={canApprove}
+                                        isBranchAdmin={isAdmin || isBranch}
                                     />
                                 </CardContent>
                             </Card>
@@ -1106,26 +1172,30 @@ function MultiTierLeaveTable({
     stageMode,
     onHRVerify,
     onFinalApprove,
+    onBranchOverride,
     onReject,
     deleteRequest, 
     getUserName,
     selectedIds,
     onToggleSelect,
     onToggleSelectAll,
-    canApprove
+    canApprove,
+    isBranchAdmin
 }: { 
     data: LeaveRequest[], 
     employees: Employee[], 
     stageMode: 'hr' | 'admin' | 'my-requests' | 'history',
     onHRVerify: (id: string, type: string, hrRemarks: string) => Promise<void>,
     onFinalApprove: (id: string, adminRemarks: string) => Promise<void>,
+    onBranchOverride?: (id: string, reason: string) => Promise<void>,
     onReject: (id: string, reason: string) => Promise<void>,
     deleteRequest: (id: string) => Promise<void>, 
     getUserName: (uid: string) => string,
     selectedIds: Set<string>,
     onToggleSelect: (id: string) => void,
     onToggleSelectAll: () => void,
-    canApprove: boolean
+    canApprove: boolean,
+    isBranchAdmin?: boolean
 }) {
     if (data.length === 0) {
         return (
@@ -1289,9 +1359,14 @@ function MultiTierLeaveTable({
                             </TableCell>
                             <TableCell className="text-center">
                                 {r.status === 'Approved' ? (
-                                    <Badge className="bg-green-600 text-white font-black text-[9px] uppercase px-2 py-0.5">
-                                        ✓ Approved (Final)
-                                    </Badge>
+                                    <div className="flex flex-col items-center gap-0.5">
+                                        <Badge className={cn("text-white font-black text-[9px] uppercase px-2 py-0.5", r.isOverriddenByBranch ? "bg-amber-600 shadow-sm" : "bg-green-600")}>
+                                            {r.isOverriddenByBranch ? '⚡ Branch Override' : '✓ Approved (Final)'}
+                                        </Badge>
+                                        {r.branchOverrideBy && (
+                                            <span className="text-[8px] font-bold text-amber-700 dark:text-amber-400">by {r.branchOverrideBy}</span>
+                                        )}
+                                    </div>
                                 ) : r.status === 'Rejected' ? (
                                     <Badge variant="destructive" className="font-black text-[9px] uppercase px-2 py-0.5">
                                         ✕ Declined
@@ -1312,6 +1387,9 @@ function MultiTierLeaveTable({
                                     {(stageMode === 'hr' || (canApprove && (r.status === 'Pending' || r.stage === 'HR_Review'))) && (
                                         <>
                                             <HRVerifyDialog leave={r} emp={emp} onVerify={onHRVerify} />
+                                            {isBranchAdmin && onBranchOverride && (
+                                                <BranchOverrideDialog leave={r} emp={emp} onOverride={onBranchOverride} />
+                                            )}
                                             <RejectDialog leave={r} emp={emp} onReject={onReject} />
                                         </>
                                     )}
@@ -1428,6 +1506,104 @@ function HRVerifyDialog({
                     <Button className="rounded-xl font-black bg-amber-500 hover:bg-amber-600 text-white gap-2" onClick={handleConfirm} disabled={isSubmitting}>
                         {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                         Verify &amp; Forward to Admin
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+// Stage 1 Branch Executive Override Dialog
+function BranchOverrideDialog({
+    leave,
+    emp,
+    onOverride
+}: {
+    leave: LeaveRequest;
+    emp?: Employee;
+    onOverride: (id: string, reason: string) => Promise<void>;
+}) {
+    const [open, setOpen] = React.useState(false);
+    const [reason, setReason] = React.useState('HR duties absent or delegated. Authorized directly under Branch Executive Override.');
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+    const handleConfirm = async () => {
+        setIsSubmitting(true);
+        try {
+            await onOverride(leave.id, reason);
+            setOpen(false);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button 
+                    size="sm" 
+                    variant="outline" 
+                    className="h-8 rounded-xl font-black text-[10px] uppercase tracking-wider border-amber-500/40 text-amber-800 bg-amber-50/60 hover:bg-amber-100/80 gap-1.5 shadow-sm"
+                    title="Branch Executive Override (HR Absent / Delegated)"
+                >
+                    <Zap className="h-3.5 w-3.5 text-amber-600 fill-amber-500" />
+                    Branch Override
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[480px] rounded-[2.5rem] p-6 border-none shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+                <DialogHeader className="space-y-2">
+                    <div className="flex items-center gap-2">
+                        <div className="h-9 w-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                            <Zap className="h-5 w-5 fill-amber-500" />
+                        </div>
+                        <DialogTitle className="text-lg font-black uppercase tracking-tight">
+                            Branch Executive Override
+                        </DialogTitle>
+                    </div>
+                    <DialogDescription className="text-xs text-muted-foreground leading-relaxed">
+                        Authorize this leave application directly without waiting for Stage 1 HR verification. An automated notification email will be dispatched to the HR Officer and duty holder records.
+                    </DialogDescription>
+                </DialogHeader>
+
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs space-y-1.5 mt-2">
+                    <div className="flex justify-between">
+                        <span className="font-bold text-muted-foreground">Staff Member:</span>
+                        <span className="font-black text-slate-900 dark:text-white">{emp?.name || 'Staff'} {emp?.srNo ? `(#${emp.srNo})` : ''}</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="font-bold text-muted-foreground">Leave Duration:</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-white">{leave.startDate} to {leave.endDate}</span>
+                    </div>
+                    <div className="flex justify-between">
+                        <span className="font-bold text-muted-foreground">Current Stage:</span>
+                        <Badge className="bg-amber-500 text-white text-[9px] uppercase font-black">Stage 1: Pending HR</Badge>
+                    </div>
+                </div>
+
+                <div className="space-y-2 pt-3">
+                    <Label className="text-xs font-black uppercase text-muted-foreground">
+                        Override Justification / Remarks
+                    </Label>
+                    <Textarea 
+                        rows={3} 
+                        value={reason} 
+                        onChange={e => setReason(e.target.value)} 
+                        className="rounded-xl text-xs font-medium resize-none border-slate-200"
+                        placeholder="State reason for overriding HR verification..."
+                    />
+                </div>
+
+                <DialogFooter className="pt-4 flex gap-2">
+                    <Button variant="ghost" onClick={() => setOpen(false)} className="rounded-xl text-xs font-bold">
+                        Cancel
+                    </Button>
+                    <Button 
+                        onClick={handleConfirm} 
+                        disabled={isSubmitting} 
+                        className="rounded-xl font-black text-xs uppercase tracking-wider bg-amber-600 hover:bg-amber-700 text-white gap-2 shadow-md"
+                    >
+                        {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4 fill-current" />}
+                        Execute Branch Override &amp; Dispatch Alert
                     </Button>
                 </DialogFooter>
             </DialogContent>

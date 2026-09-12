@@ -393,7 +393,7 @@ export function OtpPasswordResetDialog({
               SECURITY GATEWAY
             </span>
             <span className="text-[9px] font-bold text-slate-300 font-mono">
-              &lt;sgpcledger@gmail.com&gt;
+              &lt;babaajapalsingh@gmail.com&gt;
             </span>
           </div>
           <DialogTitle className="text-2xl font-black uppercase tracking-tight text-white mt-1.5">
