@@ -838,22 +838,20 @@ function TwoFactorSecurityCard() {
     try {
       let res: any = null;
 
+      // Try server action first
       try {
-        // Try server action first
+        res = await sendTwoFactorGmailOtpAction({ email: targetEmail, isTest: true });
+      } catch (actionErr: any) {
+        console.warn('[2FA OTP Server Action Notice]:', actionErr?.message);
+        // Fallback to REST API route (exactly like the bottom card)
         try {
-          res = await sendTwoFactorGmailOtpAction({ email: targetEmail, isTest: true });
-        } catch (actionErr: any) {
-          console.warn('[2FA OTP Server Action Notice]:', actionErr?.message);
-          // Fallback to REST API route (exactly like the bottom card)
-          try {
-            res = await fetch('/api/auth/otp', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'send_2fa_otp', email: targetEmail, isTest: true }),
-            }).then(r => r.json());
-          } catch (apiErr: any) {
-            res = { success: false, error: apiErr?.message };
-          }
+          res = await fetch('/api/auth/otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'send_2fa_otp', email: targetEmail, isTest: true }),
+          }).then(r => r.json());
+        } catch (apiErr: any) {
+          res = { success: false, error: apiErr?.message };
         }
       }
 
