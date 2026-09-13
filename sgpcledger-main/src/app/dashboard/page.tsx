@@ -19,9 +19,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, GraduationCap } from 'lucide-react';
 
 export default function DashboardPage() {
-  const { currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, enabledFeatures } = useData();
+  const { currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
+  const roleType = (isSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'branch' | 'user';
+
+  const canSeeSlide = (featureId: string) => {
+      if (isSuperAdmin) return true;
+      if (roleType === 'admin') return rolePermissions?.admin?.[featureId] !== false;
+      if (roleType === 'branch') return rolePermissions?.branch?.[featureId] !== false;
+      return false;
+  };
 
   const [startDate, setStartDate] = React.useState<string>('2026-04-01');
   const [endDate, setEndDate] = React.useState<string>(format(new Date(), 'yyyy-MM-dd'));
@@ -108,12 +116,12 @@ export default function DashboardPage() {
             <TabsTrigger value="overview" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                 <LayoutGrid className="h-4 w-4" /> Overview
             </TabsTrigger>
-            {(isAdmin || isBranch) && enabledFeatures?.budgetBuilder && (
+            {(isAdmin || isBranch) && canSeeSlide('budget') && (
                 <TabsTrigger value="budgets" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                     <Wallet className="h-4 w-4" /> Budget Builder
                 </TabsTrigger>
             )}
-            {(isAdmin || isBranch) && enabledFeatures?.feeManagement && (
+            {(isAdmin || isBranch) && canSeeSlide('fee') && (
                 <TabsTrigger value="fees" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                     <GraduationCap className="h-4 w-4" /> Fee Management
                 </TabsTrigger>
@@ -216,13 +224,13 @@ export default function DashboardPage() {
         </Accordion>
       </TabsContent>
 
-      {(isAdmin || isBranch) && enabledFeatures?.budgetBuilder && (
+      {(isAdmin || isBranch) && canSeeSlide('budget') && (
           <TabsContent value="budgets" className="mt-0">
               <BudgetsHub />
           </TabsContent>
       )}
 
-      {(isAdmin || isBranch) && enabledFeatures?.feeManagement && (
+      {(isAdmin || isBranch) && canSeeSlide('fee') && (
           <TabsContent value="fees" className="mt-0">
               <FeesHub />
           </TabsContent>

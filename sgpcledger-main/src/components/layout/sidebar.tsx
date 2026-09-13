@@ -45,11 +45,12 @@ import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { currentUser, currentUserRole, advances, salaries, currentUserProfile, leaveRequests, staffDocuments, isSuperAdmin } = useData();
+  const { currentUser, currentUserRole, advances, salaries, currentUserProfile, leaveRequests, staffDocuments, isSuperAdmin, rolePermissions } = useData();
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const isAdmin = effectiveRole === 'admin' || isSuperAdmin;
   const isBranch = effectiveRole === 'branch';
+  const roleType = (isSuperAdmin ? 'superadmin' : effectiveRole) as 'superadmin' | 'admin' | 'branch' | 'user';
 
   const can = (duty: string) => {
     if (isAdmin || isBranch || isSuperAdmin) return true;
@@ -102,33 +103,33 @@ export function AppSidebar() {
     {
       label: 'OPERATIONAL DESK',
       items: [
-        { href: '/dashboard/salary', label: isAdmin ? 'Salary Audit' : 'Salary Desk', icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary' },
-        { href: '/dashboard/advances', label: isAdmin ? 'Advance Audit' : 'Advance Hub', icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances' },
-        { href: '/dashboard/leaves', label: 'Leave Hub', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves' },
+        { href: '/dashboard/salary', label: isAdmin ? 'Salary Audit' : 'Salary Desk', icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/advances', label: isAdmin ? 'Advance Audit' : 'Advance Hub', icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
+        { href: '/dashboard/leaves', label: 'Leave Hub', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
         { href: '/dashboard/staff-documents', label: 'Staff Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount },
       ]
     },
     {
       label: 'PROCUREMENT & ASSETS',
       items: [
-        { href: '/dashboard/bill-management', label: 'Procurement Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow' },
-        { href: '/dashboard/inventory', label: 'Store & Stock', icon: Warehouse, duty: 'canManageStock' },
-        { href: '/dashboard/grant', label: 'Grant Portfolio', icon: Award, duty: 'canManageGrants' },
+        { href: '/dashboard/bill-management', label: 'Procurement Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
+        { href: '/dashboard/inventory', label: 'Store & Stock', icon: Warehouse, duty: 'canManageStock', featureId: 'inventory' },
+        { href: '/dashboard/grant', label: 'Grant Portfolio', icon: Award, duty: 'canManageGrants', featureId: 'grant' },
       ]
     },
     {
       label: 'RECONCILIATION',
       items: [
-        { href: '/dashboard/brs', label: 'BRS Terminal', icon: Scale, duty: 'canManageBRS' },
-        { href: '/dashboard/cheque-register', label: 'Instrument Registry', icon: FileCheck2, duty: 'canManageCheques' },
-        { href: '/dashboard/my-bank-details', label: 'Bank Registry', icon: Landmark, duty: 'canManageBankDetails' },
+        { href: '/dashboard/brs', label: 'BRS Terminal', icon: Scale, duty: 'canManageBRS', featureId: 'brs' },
+        { href: '/dashboard/cheque-register', label: 'Instrument Registry', icon: FileCheck2, duty: 'canManageCheques', featureId: 'cheque' },
+        { href: '/dashboard/my-bank-details', label: 'Bank Registry', icon: Landmark, duty: 'canManageBankDetails', featureId: 'bank' },
       ]
     },
     {
       label: 'SYSTEM ARCHIVE',
       items: [
         ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
-        { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports' },
+        { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports', featureId: 'report' },
         { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'] },
         { href: '/dashboard/parties', label: 'Beneficiaries', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties' },
       ]
@@ -144,9 +145,14 @@ export function AppSidebar() {
 
   const visibleNavGroups = navGroups;
 
-  const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty }: any) => {
+  const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty, featureId }: any) => {
     if (roles && !roles.includes(effectiveRole)) return null;
     if (duty && !can(duty)) return null;
+
+    if (featureId && !isSuperAdmin) {
+      if (roleType === 'admin' && rolePermissions?.admin?.[featureId] === false) return null;
+      if (roleType === 'branch' && rolePermissions?.branch?.[featureId] === false) return null;
+    }
 
     const isActive = (pathname.startsWith(href) && href !== '/dashboard') || pathname === href;
 

@@ -42,6 +42,7 @@ type SuperAdminConfig = {
   logAllUserActions: boolean;
   logAuthenticationEvents: boolean;
   enabledFeatures: Record<string, boolean>;
+  rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
   globalSmtpEnabled: boolean;
   twoFactorPolicies: TwoFactorPolicyTree;
 };
@@ -57,6 +58,10 @@ const defaultConfig: SuperAdminConfig = {
   logAllUserActions: true,
   logAuthenticationEvents: true,
   enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true, budgetBuilder: false, feeManagement: false },
+  rolePermissions: {
+    admin: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true },
+    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true }
+  },
   globalSmtpEnabled: true,
   twoFactorPolicies: defaultTwoFactorPolicyTree,
 };
@@ -149,6 +154,7 @@ export default function SuperAdminPage() {
     ['auth', 'Dual 2FA Tree'],
     ['smtp', 'SMTP Gateway'],
     ['features', 'Feature Flags'],
+    ['role_matrix', 'Role Slide Permissions'],
     ['security', 'Security & Sessions'],
   ];
 
@@ -248,6 +254,70 @@ export default function SuperAdminPage() {
           <TabsContent value="fees" className="mt-0">
             <FeesHub />
           </TabsContent>
+
+          {/* TAB: ROLE MATRIX */}
+          <TabsContent value="role_matrix" className="mt-0 space-y-5 overflow-x-auto">
+            <Heading icon={ShieldCheck} title="Role Slide Permissions (Global Master)" />
+            <p className="text-xs text-muted-foreground mb-4">
+              Select which slides (modules) are available for the Institutional Admin and Branch Manager roles globally. Super Admin implicitly has access to all.
+            </p>
+            <div className="border rounded-2xl overflow-hidden bg-white dark:bg-slate-950">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-muted/50 border-b">
+                  <tr>
+                    <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-muted-foreground">Slide / Module</th>
+                    <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-center text-indigo-600">Institutional Admin</th>
+                    <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-center text-teal-600">Branch Manager</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {[
+                    { id: 'salary', label: 'Salary Desk & Audit' },
+                    { id: 'advance', label: 'Advance Hub & Audit' },
+                    { id: 'leave', label: 'Leave Hub' },
+                    { id: 'procurement', label: 'Procurement Hub' },
+                    { id: 'inventory', label: 'Store & Stock' },
+                    { id: 'grant', label: 'Grant Portfolio' },
+                    { id: 'brs', label: 'BRS Terminal' },
+                    { id: 'cheque', label: 'Instrument Registry' },
+                    { id: 'bank', label: 'Bank Registry' },
+                    { id: 'report', label: 'Audit Reports' },
+                    { id: 'budget', label: 'Budget Builder' },
+                    { id: 'fee', label: 'Fee Management' }
+                  ].map((slide) => (
+                    <tr key={slide.id} className="hover:bg-muted/30 transition-colors">
+                      <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-200">{slide.label}</td>
+                      <td className="px-4 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          className="h-5 w-5 accent-indigo-600 rounded border-slate-300 cursor-pointer"
+                          checked={config.rolePermissions?.admin?.[slide.id] !== false}
+                          onChange={(e) => {
+                            const newAdminPerms = { ...(config.rolePermissions?.admin || {}) };
+                            newAdminPerms[slide.id] = e.target.checked;
+                            updateConfig('rolePermissions', { ...config.rolePermissions, admin: newAdminPerms });
+                          }}
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          className="h-5 w-5 accent-teal-600 rounded border-slate-300 cursor-pointer"
+                          checked={config.rolePermissions?.branch?.[slide.id] !== false}
+                          onChange={(e) => {
+                            const newBranchPerms = { ...(config.rolePermissions?.branch || {}) };
+                            newBranchPerms[slide.id] = e.target.checked;
+                            updateConfig('rolePermissions', { ...config.rolePermissions, branch: newBranchPerms });
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </TabsContent>
+
           {/* TAB 1: SMTP CONFIG */}
           <TabsContent value="smtp" className="mt-0 space-y-5">
             <Heading icon={Mail} title="Institutional SMTP Gateway" />
