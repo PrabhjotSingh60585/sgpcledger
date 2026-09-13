@@ -1033,6 +1033,7 @@ export type Student = {
     fatherEmail?: string;
     motherName?: string;
     aadharNumber?: string;
+    contactNumber?: string;
 };
 
 export type ClassFee = {
@@ -1086,6 +1087,10 @@ export type StudentReceipt = {
     authorizedBy?: string;
     sourceBank?: string;
     proofs?: AdvanceProof[];
+    referenceNo?: string;
+    chequeNo?: string;
+    bankName?: string;
+    chequeStatus?: string;
 };
 
 export type ShortcutModifier = 'cmd_ctrl' | 'alt';

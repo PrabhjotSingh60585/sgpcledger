@@ -121,7 +121,6 @@ export function AppSidebar() {
       items: [
         { href: '/dashboard/brs', label: 'BRS Terminal', icon: Scale, duty: 'canManageBRS' },
         { href: '/dashboard/cheque-register', label: 'Instrument Registry', icon: FileCheck2, duty: 'canManageCheques' },
-        { href: '/dashboard/budgets', label: isAdmin ? "Global Targets" : 'Fiscal Allotments', icon: Target, duty: 'canManageBudgets' },
         { href: '/dashboard/my-bank-details', label: 'Bank Registry', icon: Landmark, duty: 'canManageBankDetails' },
       ]
     },

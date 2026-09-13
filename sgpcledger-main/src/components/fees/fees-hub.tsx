@@ -45,7 +45,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
-export default function FeesHubPage() {
+export function FeesHub() {
     const { students, studentReceipts, classFees, feeStructures, currentUserRole } = useData();
     const [activeTab, setActiveTab] = React.useState('dashboard');
     const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);

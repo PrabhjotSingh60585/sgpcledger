@@ -180,46 +180,80 @@ export function ReportsHub() {
         if (modeFilter !== 'all') receipts = receipts.filter(r => r.mode === modeFilter);
 
         switch(selectedReportId) {
+            // FINANCIAL
             case 'cash-report':
-                return receipts.filter(r => r.mode === 'Cash').map(r => {
-                    const student = students.find(s => s.id === r.studentId);
-                    return {
-                        Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'),
-                        'Receipt No': r.receiptNo,
-                        'Student Name': student?.name || 'Unknown',
-                        'Class': `${classFees.find(cf => cf.id === student?.classId)?.name || 'N/A'} - ${student?.section || 'N/A'}`,
-                        'Amount': r.amount,
-                        'Collected By': getUserName(r.branchId)
-                    };
-                });
-
+                return receipts.filter(r => r.mode === 'Cash').map(r => ({
+                    Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'), 'Receipt No': r.receiptNo,
+                    'Student Name': students.find(s => s.id === r.studentId)?.name || 'Unknown',
+                    'Amount': r.amount, 'Collected By': getUserName(r.branchId)
+                }));
+            case 'online-payment':
+                return receipts.filter(r => ['UPI', 'Card', 'NEFT', 'Netbanking'].includes(r.mode)).map(r => ({
+                    Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'), 'Receipt No': r.receiptNo,
+                    'Student Name': students.find(s => s.id === r.studentId)?.name || 'Unknown',
+                    'Mode': r.mode, 'Reference': r.referenceNo || 'N/A', 'Amount': r.amount
+                }));
+            case 'cheque-report':
+                return receipts.filter(r => r.mode === 'Cheque').map(r => ({
+                    Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'), 'Receipt No': r.receiptNo,
+                    'Student Name': students.find(s => s.id === r.studentId)?.name || 'Unknown',
+                    'Cheque No': r.chequeNo || 'N/A', 'Bank': r.bankName || 'N/A', 'Status': r.chequeStatus || 'Received', 'Amount': r.amount
+                }));
             case 'daily-collection':
                 const dailyMap = new Map();
                 receipts.forEach(r => {
                     const d = format(new Date(r.transactionDate), 'yyyy-MM-dd');
                     const current = dailyMap.get(d) || { Date: d, Cash: 0, Online: 0, Cheque: 0, Total: 0 };
                     if (r.mode === 'Cash') current.Cash += r.amount;
-                    else if (['UPI', 'Card', 'NEFT'].includes(r.mode)) current.Online += r.amount;
                     else if (r.mode === 'Cheque') current.Cheque += r.amount;
+                    else current.Online += r.amount;
                     current.Total += r.amount;
                     dailyMap.set(d, current);
                 });
                 return Array.from(dailyMap.values()).sort((a,b) => b.Date.localeCompare(a.Date));
+            case 'monthly-collection':
+                const monthMap = new Map();
+                receipts.forEach(r => {
+                    const m = format(new Date(r.transactionDate), 'MMM yyyy');
+                    const current = monthMap.get(m) || { Month: m, Collections: 0, Count: 0 };
+                    current.Collections += r.amount; current.Count += 1;
+                    monthMap.set(m, current);
+                });
+                return Array.from(monthMap.values());
+            case 'payment-mode-summary':
+                const modeMap = new Map();
+                receipts.forEach(r => {
+                    const current = modeMap.get(r.mode) || { Mode: r.mode, TotalAmount: 0, TransactionCount: 0 };
+                    current.TotalAmount += r.amount; current.TransactionCount += 1;
+                    modeMap.set(r.mode, current);
+                });
+                return Array.from(modeMap.values());
+            case 'ca-taxation':
+                return receipts.map(r => ({
+                    'Date': format(new Date(r.transactionDate), 'dd/MM/yyyy'), 'Receipt': r.receiptNo,
+                    'Student': students.find(s => s.id === r.studentId)?.name || 'Unknown',
+                    'Mode': r.mode, 'Gross Amount': r.amount, 'GST (Exempt)': 0, 'Net Amount': r.amount
+                }));
 
+            // STUDENT
             case 'fee-register':
                 return reportStudents.map(s => {
                     const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
-                    const totalAssigned = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0), 0) || 0;
+                    const totalAssigned = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((acc, a) => acc + (Number(a) || 0), 0), 0) || 0;
                     const totalPaid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
-                    return {
-                        'Student Name': s.name,
-                        'Class': `${classFees.find(cf => cf.id === s.classId)?.name || 'N/A'} - ${s.section}`,
-                        'Fee Assigned': totalAssigned,
-                        'Paid': totalPaid,
-                        'Balance': totalAssigned - totalPaid
-                    };
+                    return { 'Student Name': s.name, 'Class': `${classFees.find(cf => cf.id === s.classId)?.name || 'N/A'} - ${s.section}`, 'Fee Assigned': totalAssigned, 'Paid': totalPaid, 'Balance': totalAssigned - totalPaid };
                 });
-
+            case 'fee-due-report':
+            case 'top-defaulters':
+                const defaulters = reportStudents.map(s => {
+                    const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
+                    const totalAssigned = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((acc, a) => acc + (Number(a) || 0), 0), 0) || 0;
+                    const totalPaid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
+                    return { 'Student Name': s.name, 'Phone': s.contactNumber || 'N/A', 'Class': `${classFees.find(cf => cf.id === s.classId)?.name || 'N/A'} - ${s.section}`, 'Balance Due': totalAssigned - totalPaid };
+                }).filter(d => d['Balance Due'] > 0);
+                return selectedReportId === 'top-defaulters' ? defaulters.sort((a,b) => b['Balance Due'] - a['Balance Due']).slice(0, 50) : defaulters;
+            
+            // ANALYTICAL & SPECIAL
             case 'class-wise-collection':
                 const classMap = new Map();
                 receipts.forEach(r => {
@@ -228,17 +262,19 @@ export function ReportsHub() {
                     classMap.set(className, (classMap.get(className) || 0) + r.amount);
                 });
                 return Array.from(classMap.entries()).map(([Class, Amount]) => ({ Class, Amount }));
-
-            case 'ca-taxation':
-                return receipts.map(r => ({
-                    'Receipt': r.receiptNo,
-                    'Date': format(new Date(r.transactionDate), 'dd/MM/yyyy'),
-                    'Gross Amount': r.amount,
-                    'GST (Exempt)': 0,
-                    'Net Amount': r.amount,
-                    'Mode': r.mode
+            case 'yearly-summary':
+                const yearMap = new Map();
+                receipts.forEach(r => {
+                    const y = format(new Date(r.transactionDate), 'yyyy');
+                    yearMap.set(y, (yearMap.get(y) || 0) + r.amount);
+                });
+                return Array.from(yearMap.entries()).map(([Year, TotalRevenue]) => ({ Year, TotalRevenue }));
+            case 'fee-activity':
+                return receipts.sort((a,b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime()).slice(0, 100).map(r => ({
+                    Date: format(new Date(r.transactionDate), 'dd/MM/yyyy HH:mm'), 'Receipt': r.receiptNo, 'Mode': r.mode, 'Amount': r.amount
                 }));
 
+            // FALLBACK
             default:
                 return receipts.map(r => ({
                     Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'),
@@ -279,7 +315,7 @@ export function ReportsHub() {
                         <div className="flex items-center gap-2 text-[10px] font-black uppercase text-muted-foreground tracking-widest">
                             <span className="cursor-pointer hover:text-primary" onClick={() => setSelectedReportId(null)}>HUB</span> 
                             <ChevronRight className="h-2.5 w-2.5" /> 
-                            <span className="text-orange-600">{selectedReport.title}</span>
+                            <span className="text-primary">{selectedReport.title}</span>
                         </div>
                         <h2 className="text-2xl font-black tracking-tight">{selectedReport.title}</h2>
                     </div>
@@ -288,8 +324,8 @@ export function ReportsHub() {
                     </Button>
                 </div>
 
-                <Card className="rounded-3xl border-none shadow-sm bg-white dark:bg-slate-900">
-                    <CardHeader className="bg-muted/20 border-b py-6">
+                <Card className="rounded-3xl border border-white/20 shadow-2xl bg-white/70 dark:bg-slate-900/60 backdrop-blur-3xl overflow-hidden">
+                    <CardHeader className="bg-white/40 dark:bg-slate-950/40 backdrop-blur-md border-b border-white/20 py-6">
                         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 items-end">
                             <div className="space-y-2">
                                 <Label className="text-[10px] font-black uppercase text-muted-foreground">Start Date</Label>
@@ -327,21 +363,21 @@ export function ReportsHub() {
                             </div>
                         </div>
                     </CardHeader>
-                    <CardContent className="p-0">
+                    <CardContent className="p-0 bg-white/30 dark:bg-slate-950/30">
                         <div className="overflow-x-auto">
                             <Table>
-                                <TableHeader className="bg-muted/50">
-                                    <TableRow className="border-none hover:bg-muted/50">
+                                <TableHeader className="bg-white/50 dark:bg-slate-900/80 backdrop-blur-md shadow-sm">
+                                    <TableRow className="border-none">
                                         {reportData.length > 0 ? Object.keys(reportData[0]).map(key => (
-                                            <TableHead key={key} className="text-[10px] font-black uppercase tracking-widest py-4">{key}</TableHead>
+                                            <TableHead key={key} className="text-[10px] font-black uppercase tracking-widest py-4 text-primary">{key}</TableHead>
                                         )) : <TableHead>No Data Identified</TableHead>}
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {reportData.length > 0 ? reportData.map((row: any, i) => (
-                                        <TableRow key={i} className="border-muted/50 hover:bg-orange-50/20 transition-all">
+                                        <TableRow key={i} className="border-b border-white/20 dark:border-slate-800/50 hover:bg-white/60 dark:hover:bg-slate-800/50 transition-all">
                                             {Object.values(row).map((val: any, j) => (
-                                                <TableCell key={j} className="font-bold text-xs">
+                                                <TableCell key={j} className="font-bold text-xs text-slate-700 dark:text-slate-300">
                                                     {typeof val === 'number' ? currencyFormatter.format(val) : String(val)}
                                                 </TableCell>
                                             ))}
@@ -351,11 +387,11 @@ export function ReportsHub() {
                                     )}
                                 </TableBody>
                                 {reportData.length > 0 && (
-                                    <TableFooter className="bg-slate-900 text-white">
-                                        <TableRow className="border-none hover:bg-slate-900">
-                                            <TableCell className="py-6 font-black uppercase text-[10px] tracking-widest text-white/60">Portfolio Aggregates</TableCell>
+                                    <TableFooter className="bg-primary/90 backdrop-blur-xl text-primary-foreground shadow-lg border-t-0">
+                                        <TableRow className="border-none hover:bg-primary/90">
+                                            <TableCell className="py-6 font-black uppercase text-[10px] tracking-widest text-primary-foreground/70">Portfolio Aggregates</TableCell>
                                             {Object.keys(reportData[0]).slice(1).map((_, i) => (
-                                                <TableCell key={i} className="text-right font-black">
+                                                <TableCell key={i} className="text-right font-black text-sm">
                                                     {i === Object.keys(reportData[0]).length - 2 ? 
                                                         currencyFormatter.format(reportData.reduce((s, r) => s + (Number(Object.values(r as any)[i+1]) || 0), 0))
                                                         : ''
@@ -386,7 +422,7 @@ export function ReportsHub() {
                         ].map(tab => (
                             <TabsTrigger 
                                 key={tab.id} value={tab.id}
-                                className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
+                                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
                             >
                                 <tab.icon className="h-3.5 w-3.5" />
                                 {tab.label}
@@ -401,15 +437,15 @@ export function ReportsHub() {
                             {reportDefs.filter(r => r.category === cat).map((report) => (
                                 <Card 
                                     key={report.id} 
-                                    className="group cursor-pointer rounded-[1.5rem] border-2 transition-all duration-300 hover:shadow-xl hover:-translate-y-1 bg-white dark:bg-slate-900 hover:border-orange-500/50"
+                                    className="group cursor-pointer rounded-[1.5rem] border border-white/20 transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 bg-white/40 dark:bg-slate-900/40 backdrop-blur-xl hover:bg-white/60 dark:hover:bg-slate-900/60 hover:border-primary/50 overflow-hidden"
                                     onClick={() => setSelectedReportId(report.id)}
                                 >
                                     <CardContent className="p-6 flex flex-col items-center justify-center space-y-3 text-center h-full">
-                                        <div className="h-14 w-14 rounded-2xl bg-orange-50 dark:bg-orange-950/20 flex items-center justify-center text-orange-600 transition-all duration-500 group-hover:bg-orange-500 group-hover:text-white group-hover:shadow-lg group-hover:scale-110">
+                                        <div className="h-14 w-14 rounded-2xl bg-white/50 dark:bg-slate-800/50 shadow-inner flex items-center justify-center text-primary transition-all duration-500 group-hover:bg-primary group-hover:text-white group-hover:shadow-primary/50 group-hover:shadow-xl group-hover:scale-110">
                                             <report.icon className="h-7 w-7" />
                                         </div>
                                         <div className="space-y-1">
-                                            <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-900 dark:text-white group-hover:text-orange-600 transition-colors">
+                                            <h3 className="text-[10px] font-black uppercase tracking-widest text-slate-800 dark:text-slate-200 group-hover:text-primary transition-colors">
                                                 {report.title}
                                             </h3>
                                             <p className="text-[9px] text-muted-foreground font-medium uppercase tracking-tighter line-clamp-2 px-1 leading-tight">

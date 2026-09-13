@@ -22,6 +22,14 @@ import { ActivityLogStream } from '@/components/super-admin/activity-log-stream'
 import { FirebaseDatabaseManager } from '@/components/super-admin/firebase-database-manager';
 import { BranchOverlordManager } from '@/components/super-admin/branch-overlord-manager';
 import { GlobalBroadcastManager } from '@/components/super-admin/global-broadcast-manager';
+import { DeviceIpTracker } from '@/components/super-admin/device-ip-tracker';
+import { FYERollover } from '@/components/super-admin/fye-rollover';
+import { SecurityGeoFence } from '@/components/super-admin/security-geo-fence';
+import { HardwareFleet } from '@/components/super-admin/hardware-fleet';
+import { CustomReportBuilder } from '@/components/super-admin/custom-report-builder';
+import { DisasterRecovery } from '@/components/super-admin/disaster-recovery';
+import { BudgetsHub } from '@/components/budgets/budgets-hub';
+import { FeesHub } from '@/components/fees/fees-hub';
 
 type SuperAdminConfig = {
   smtpHost: string;
@@ -130,6 +138,14 @@ export default function SuperAdminPage() {
     ['activity_trail', 'Activity Trail (One Slide)'],
     ['database', 'Firestore Console'],
     ['broadcast', 'Global Broadcast'],
+    ['ip_tracking', 'Device & IP Radar'],
+    ['fye_rollover', 'FYE Rollover'],
+    ['geo_fence', 'Security Geo-Fence'],
+    ['hardware', 'Hardware Fleet'],
+    ['report_builder', 'Custom Reports'],
+    ['disaster_recovery', 'Disaster Recovery'],
+    ['budgets', 'Budget Builder'],
+    ['fees', 'Fee Management'],
     ['auth', 'Dual 2FA Tree'],
     ['smtp', 'SMTP Gateway'],
     ['features', 'Feature Flags'],
@@ -199,6 +215,38 @@ export default function SuperAdminPage() {
           {/* TAB 5: GLOBAL BROADCAST */}
           <TabsContent value="broadcast" className="mt-0">
             <GlobalBroadcastManager />
+          </TabsContent>
+
+          <TabsContent value="ip_tracking" className="mt-0">
+            <DeviceIpTracker />
+          </TabsContent>
+
+          <TabsContent value="fye_rollover" className="mt-0">
+            <FYERollover />
+          </TabsContent>
+
+          <TabsContent value="geo_fence" className="mt-0">
+            <SecurityGeoFence />
+          </TabsContent>
+
+          <TabsContent value="hardware" className="mt-0">
+            <HardwareFleet />
+          </TabsContent>
+
+          <TabsContent value="report_builder" className="mt-0">
+            <CustomReportBuilder />
+          </TabsContent>
+
+          <TabsContent value="disaster_recovery" className="mt-0">
+            <DisasterRecovery />
+          </TabsContent>
+          
+          <TabsContent value="budgets" className="mt-0">
+            <BudgetsHub />
+          </TabsContent>
+
+          <TabsContent value="fees" className="mt-0">
+            <FeesHub />
           </TabsContent>
           {/* TAB 1: SMTP CONFIG */}
           <TabsContent value="smtp" className="mt-0 space-y-5">

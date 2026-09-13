@@ -183,7 +183,7 @@ const BudgetTable = ({ items, typeLabel, onItemSelect }: { items: Party[], typeL
     )
 }
 
-export default function BudgetsPage() {
+export function BudgetsHub() {
     const { parties, currentUser, currentUserRole, clearAllUtilizedAmounts, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers } = useData();
     const [searchQuery, setSearchQuery] = React.useState('');
     const [activeTab, setActiveTab] = React.useState('budgets');
