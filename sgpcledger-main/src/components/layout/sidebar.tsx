@@ -45,7 +45,10 @@ import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { currentUser, currentUserRole, advances, salaries, currentUserProfile, leaveRequests, staffDocuments, isSuperAdmin, rolePermissions } = useData();
+  const { 
+    currentUserRole, currentUserProfile, currentUser, salaries, advances, leaveRequests, staffDocuments, 
+    isSuperAdmin, rolePermissions, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers 
+  } = useData();
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const isAdmin = effectiveRole === 'admin' || isSuperAdmin;
@@ -106,7 +109,7 @@ export function AppSidebar() {
         { href: '/dashboard/salary', label: isAdmin ? 'Salary Audit' : 'Salary Desk', icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/advances', label: isAdmin ? 'Advance Audit' : 'Advance Hub', icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/leaves', label: 'Leave Hub', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
-        { href: '/dashboard/staff-documents', label: 'Staff Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount },
+        { href: '/dashboard/staff-documents', label: 'Staff Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },
       ]
     },
     {
@@ -129,16 +132,17 @@ export function AppSidebar() {
       label: 'SYSTEM ARCHIVE',
       items: [
         ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
+        { href: '/dashboard/communication-hub', label: 'Communication Hub', icon: Inbox, featureId: 'communication' },
         { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports', featureId: 'report' },
-        { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'] },
-        { href: '/dashboard/parties', label: 'Beneficiaries', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties' },
+        { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'], featureId: 'user_permissions' },
+        { href: '/dashboard/parties', label: 'Beneficiaries', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },
       ]
     },
     {
       label: 'PREFERENCES',
       items: [
-        { href: '/dashboard/settings', label: 'Configuration', icon: Settings2 },
-        { href: '/dashboard/help', label: 'Knowledge Base', icon: LifeBuoy },
+        { href: '/dashboard/settings', label: 'Configuration', icon: Settings2, featureId: 'configuration' },
+        { href: '/dashboard/help', label: 'Knowledge Base', icon: LifeBuoy, featureId: 'knowledge_base' },
       ]
     }
   ];
@@ -200,6 +204,28 @@ export function AppSidebar() {
           <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
         </Link>
       </SidebarHeader>
+
+      {selectedUserIdForAdmin && (
+        <div className="mx-4 mb-4 p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 group-data-[collapsible=icon]:hidden">
+          <div className="flex flex-col gap-2">
+            <div>
+              <p className="text-[9px] font-black uppercase tracking-widest text-amber-500">Impersonation Mode</p>
+              <p className="text-xs font-bold text-white truncate mt-0.5">
+                {safeNonAdminUsers.find(u => u.id === selectedUserIdForAdmin)?.name || 'Branch Office'}
+              </p>
+            </div>
+            <Button 
+              variant="destructive" 
+              size="sm" 
+              className="h-7 w-full text-[10px] uppercase font-black tracking-wider rounded-xl bg-amber-600 hover:bg-amber-500 text-white"
+              onClick={() => setSelectedUserIdForAdmin(null)}
+            >
+              Revert to Super Admin
+            </Button>
+          </div>
+        </div>
+      )}
+
       <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-6 md:space-y-8 pt-2 md:pt-4">
         {visibleNavGroups.map((group) => (
           <SidebarGroup key={group.label} className="p-0">

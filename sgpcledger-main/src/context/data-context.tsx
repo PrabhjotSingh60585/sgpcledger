@@ -1,12 +1,12 @@
 'use client';
 
 import * as React from 'react';
-import type { UserProfile, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree } from '@/lib/types';
+import type { UserProfile, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication } from '@/lib/types';
 import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
-import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, runTransaction, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
@@ -78,6 +78,7 @@ interface DataContextType {
   studentReceipts: StudentReceipt[];
   dispatchLetters: DispatchLetter[];
   receiptLetters: ReceiptLetter[];
+  communications: OfficialCommunication[];
   staffDocuments: StaffDocument[];
   addFixedAsset: (assetData: Omit<FixedAsset, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => Promise<void>;
   updateFixedAsset: (assetId: string, updates: Partial<FixedAsset>) => Promise<void>;
@@ -221,8 +222,11 @@ interface DataContextType {
   addClassFee: (data: any) => Promise<void>;
   addDispatchLetter: (data: any) => Promise<void>;
   deleteDispatchLetter: (id: string) => Promise<void>;
-  addReceiptLetter: (data: any) => Promise<void>;
+  addReceiptLetter: (letterData: Omit<ReceiptLetter, 'id' | 'branchId' | 'uploadedBy'>) => Promise<void>;
   deleteReceiptLetter: (id: string) => Promise<void>;
+  addCommunication: (data: Omit<OfficialCommunication, 'id' | 'createdAt' | 'createdBy' | 'replies'>) => Promise<void>;
+  updateCommunication: (id: string, updates: Partial<OfficialCommunication>) => Promise<void>;
+  deleteCommunication: (id: string) => Promise<void>;
   addStaffDocument: (data: Omit<StaffDocument, 'id' | 'branchId' | 'status' | 'uploadedBy' | 'uploadedByName' | 'uploadedAt'>) => Promise<void>;
   updateStaffDocument: (id: string, updates: Partial<StaffDocument>) => Promise<void>;
   verifyStaffDocument: (id: string, status: 'Verified' | 'Rejected', remarks?: string) => Promise<void>;
@@ -462,6 +466,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
   const { data: dispatchLetters } = useCollection<DispatchLetter>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'dispatch_letters'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: receiptLetters } = useCollection<ReceiptLetter>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'receipt_letters'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: communications } = useCollection<OfficialCommunication>(useMemoFirebase(() => (db) ? collection(db, 'official_communications') : null, [db]));
   const { data: staffDocuments } = useCollection<StaffDocument>(useMemoFirebase(() => {
     if (!db || isProfileLoading || !currentUserProfile) return null;
     if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'staff_documents');
@@ -1065,6 +1070,45 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const addReceiptLetter = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'receipt_letters', id), { ...d, id, branchId: branchRootId, uploadedBy: user.uid }); } }, [user, db, branchRootId]);
   const deleteReceiptLetter = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'receipt_letters', id)); }, [db]);
 
+  const addCommunication = React.useCallback(async (data: Omit<OfficialCommunication, 'id' | 'createdAt' | 'createdBy' | 'replies'>) => {
+    if (!db || !branchRootId || !user) throw new Error('Not initialized');
+    await addDoc(collection(db, 'official_communications'), {
+      ...data,
+      replies: [],
+      createdAt: new Date().toISOString(),
+      createdBy: user.uid,
+    });
+
+    if (data.letterNo || data.fileUrl) {
+      const dispatchId = uuidv4();
+      await setDoc(doc(db, 'dispatch_letters', dispatchId), {
+        id: dispatchId,
+        letterNo: data.letterNo || `DISP/${new Date().getFullYear()}/AUTO`,
+        date: new Date().toISOString(),
+        recipient: data.recipientName,
+        subject: data.subject,
+        notes: 'Auto-generated from Communication Hub',
+        fileUrl: data.fileUrl || '',
+        fileName: data.fileName || 'communication_letter.pdf',
+        fileType: data.fileType || 'application/pdf',
+        branchId: branchRootId,
+        createdBy: user.uid,
+      });
+    }
+  }, [db, branchRootId, user]);
+
+  const updateCommunication = React.useCallback(async (id: string, updates: Partial<OfficialCommunication>) => {
+    if (!db) throw new Error('Not initialized');
+    const ref = doc(db, 'official_communications', id);
+    await updateDoc(ref, updates);
+  }, [db]);
+
+  const deleteCommunication = React.useCallback(async (id: string) => {
+    if (!db) throw new Error('Not initialized');
+    const ref = doc(db, 'official_communications', id);
+    await deleteDoc(ref);
+  }, [db]);
+
   const addStaffDocument = React.useCallback(async (d: Omit<StaffDocument, 'id' | 'branchId' | 'status' | 'uploadedBy' | 'uploadedByName' | 'uploadedAt'>) => {
     if (!user || !db || !branchRootId) return;
     const id = uuidv4();
@@ -1173,10 +1217,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     fixedAssets: fixedAssets || [],
     stationerySets: stationerySets || [], purchasePermissions: purchasePermissions || [], keyboardShortcuts: currentUserProfile?.keyboardShortcuts || defaultShortcutConfig, biometricData: biometricData || null, holidays: holidays || null, 
     bankStatementUploads: bankStatementUploads || [], bankStatementTransactions: bankStatementTransactions || [], cashBookEntries: cashBookEntries || [], reconciliationEntries: reconciliationEntries || [], reconciliationItems: reconciliationItems || [],
-    notifications: notifications || [], cheques: cheques || [], leaveRequests: leaveRequests || [], staffProfileUpdateRequests: staffProfileUpdateRequests || [], dispatchLetters: dispatchLetters || [], receiptLetters: receiptLetters || [], staffDocuments: staffDocuments || [], students: students || [], classFees: classFees || [], feeStructures: feeStructures || [], feeDiscounts: feeDiscounts || [], studentReceipts: studentReceipts || [],
+    notifications: notifications || [], cheques: cheques || [], leaveRequests: leaveRequests || [], staffProfileUpdateRequests: staffProfileUpdateRequests || [], dispatchLetters: dispatchLetters || [], receiptLetters: receiptLetters || [], communications: communications || [], staffDocuments: staffDocuments || [], students: students || [], classFees: classFees || [], feeStructures: feeStructures || [], feeDiscounts: feeDiscounts || [], studentReceipts: studentReceipts || [],
     markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, 
     addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, addStudent, updateStudent, addFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, updateStudentReceipt, deleteStudentReceipt, addClassFee, addDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument, 
     addFixedAsset, updateFixedAsset, deleteFixedAsset, addAssetMaintenanceLog, disposeFixedAsset,
+    addCommunication, updateCommunication, deleteCommunication,
     authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA,
     twoFactorPolicies, executeSecureAction
   };

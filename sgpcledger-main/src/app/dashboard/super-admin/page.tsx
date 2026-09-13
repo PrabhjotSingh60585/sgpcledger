@@ -57,10 +57,10 @@ const defaultConfig: SuperAdminConfig = {
   auditLogRetentionDays: 365,
   logAllUserActions: true,
   logAuthenticationEvents: true,
-  enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true, budgetBuilder: false, feeManagement: false },
+  enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true, budgetBuilder: false, feeManagement: false, communicationHub: true },
   rolePermissions: {
-    admin: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true },
-    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true }
+    admin: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true },
+    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true }
   },
   globalSmtpEnabled: true,
   twoFactorPolicies: defaultTwoFactorPolicyTree,
@@ -283,7 +283,13 @@ export default function SuperAdminPage() {
                     { id: 'bank', label: 'Bank Registry' },
                     { id: 'report', label: 'Audit Reports' },
                     { id: 'budget', label: 'Budget Builder' },
-                    { id: 'fee', label: 'Fee Management' }
+                    { id: 'fee', label: 'Fee Management' },
+                    { id: 'communication', label: 'Communication Hub' },
+                    { id: 'staff_dossiers', label: 'Staff Dossier' },
+                    { id: 'user_permissions', label: 'User Permissions' },
+                    { id: 'beneficiaries', label: 'Beneficiaries (Parties)' },
+                    { id: 'configuration', label: 'Configuration (Settings)' },
+                    { id: 'knowledge_base', label: 'Knowledge Base (Help)' }
                   ].map((slide) => (
                     <tr key={slide.id} className="hover:bg-muted/30 transition-colors">
                       <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-200">{slide.label}</td>

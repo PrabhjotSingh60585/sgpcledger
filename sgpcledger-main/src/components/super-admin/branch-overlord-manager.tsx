@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
+import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { UserProfile } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,6 +29,7 @@ export interface BranchPolicy {
 export function BranchOverlordManager() {
   const db = useFirestore();
   const { toast } = useToast();
+  const router = useRouter();
   const { allUsers, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin } = useData();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -156,8 +158,9 @@ export function BranchOverlordManager() {
     setSelectedUserIdForAdmin(branch.uid);
     toast({
       title: 'Branch Scope Active',
-      description: `Now inspecting records filtered exclusively to ${branch.displayName || branch.branchName || 'Branch'}.`,
+      description: `Now inspecting records filtered exclusively to ${branch.displayName || branch.branchName || 'Branch'}. Redirecting to dashboard...`,
     });
+    router.push('/dashboard');
   };
 
   const handleClearScope = () => {

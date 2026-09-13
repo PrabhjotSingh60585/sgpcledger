@@ -847,7 +847,7 @@ export default function LoginPage() {
             </div>
 
             <h1 className="text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-black tracking-tight text-white leading-[1.08] uppercase">
-              Digital accounting solution for our institutions with <span className="text-amber-400">high-end verification and security.</span>
+              Digital accounting solution for our institutions with <span className="text-amber-400">high-end verification and security to more unique.</span>
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg xl:text-xl text-slate-200 font-medium leading-relaxed max-w-3xl">

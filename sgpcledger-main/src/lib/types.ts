@@ -908,6 +908,34 @@ export type ReceiptLetter = {
   branchId: string;
 };
 
+export type OfficialCommunication = {
+  id: string;
+  category: 'Purchasing Approval' | 'Appointment Letter' | 'General Memo' | 'Leave Forwarding' | 'Notice' | 'Other';
+  subject: string;
+  content: string;
+  senderId: string; // branchId or 'HEAD_OFFICE'
+  senderName: string;
+  senderEmail: string;
+  recipientId: string; // branchId or 'HEAD_OFFICE'
+  recipientName: string;
+  recipientEmail: string;
+  status: 'Pending Review' | 'Approved' | 'Rejected' | 'Actioned' | 'Closed';
+  letterNo?: string;
+  fileUrl?: string;
+  fileName?: string;
+  fileType?: string;
+  createdAt: string;
+  createdBy: string;
+  replies: {
+    id: string;
+    senderId: string;
+    senderName: string;
+    content: string;
+    createdAt: string;
+  }[];
+  attachments?: { name: string; url: string; size: number }[];
+};
+
 export type BankStatementUpload = {
   id: string;
   uploadDate: string;
