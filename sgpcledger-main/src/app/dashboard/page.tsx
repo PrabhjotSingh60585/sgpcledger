@@ -12,9 +12,10 @@ import { Filter, X, LayoutGrid, Clock, Zap, Loader2, RefreshCw } from 'lucide-re
 import { format, startOfMonth, endOfMonth, subMonths, startOfQuarter, endOfQuarter, min, max, isValid, parseISO } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SuperAdminCommandCenter } from '@/components/super-admin/super-admin-command-center';
 
 export default function DashboardPage() {
-  const { currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading } = useData();
+  const { currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin } = useData();
   const isAdmin = currentUserRole === 'admin';
 
   const [startDate, setStartDate] = React.useState<string>('2026-04-01');
@@ -90,6 +91,10 @@ export default function DashboardPage() {
         </div>
     </div>
   );
+
+  if (isSuperAdmin) {
+    return <SuperAdminCommandCenter />;
+  }
 
   return (
     <div className="space-y-6 md:space-y-10 animate-in fade-in duration-500">

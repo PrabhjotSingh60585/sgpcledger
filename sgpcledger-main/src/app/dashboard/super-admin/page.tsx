@@ -20,6 +20,8 @@ import { Badge } from '@/components/ui/badge';
 import { RootWorkflowEngine } from '@/components/super-admin/root-workflow-engine';
 import { ActivityLogStream } from '@/components/super-admin/activity-log-stream';
 import { FirebaseDatabaseManager } from '@/components/super-admin/firebase-database-manager';
+import { BranchOverlordManager } from '@/components/super-admin/branch-overlord-manager';
+import { GlobalBroadcastManager } from '@/components/super-admin/global-broadcast-manager';
 
 type SuperAdminConfig = {
   smtpHost: string;
@@ -124,8 +126,10 @@ export default function SuperAdminPage() {
 
   const tabs: [string, string][] = [
     ['root_engine', 'Root Workflow Engine'],
+    ['branches', 'Branch Overlord'],
     ['activity_trail', 'Activity Trail (One Slide)'],
     ['database', 'Firestore Console'],
+    ['broadcast', 'Global Broadcast'],
     ['auth', 'Dual 2FA Tree'],
     ['smtp', 'SMTP Gateway'],
     ['features', 'Feature Flags'],
@@ -145,25 +149,27 @@ export default function SuperAdminPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-4">
         {[
-          { label: 'Administrators', value: admins.length, icon: ShieldCheck },
-          { label: 'Branches', value: branches.length, icon: Database },
-          { label: 'Pending Invitations', value: pending.length, icon: Mail },
-          { label: 'Suspended Users', value: suspended.length, icon: Users },
-        ].map(({ label, value, icon: Icon }) => (
+          ['Administrators', admins.length, Users],
+          ['Branch Offices', branches.length, Users],
+          ['Suspended Accounts', suspended.length, LockKeyhole],
+          ['Pending Invitations', pending.length, Mail],
+        ].map(([label, count, Icon]: any) => (
           <div key={label} className="rounded-2xl border bg-card p-5 shadow-sm">
-            <Icon className="mb-4 h-5 w-5 text-primary" />
-            <p className="text-3xl font-black">{value}</p>
+            <div className="flex items-center justify-between">
+              <span className="text-2xl font-black">{count}</span>
+              <Icon className="h-5 w-5 text-muted-foreground" />
+            </div>
             <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</p>
           </div>
         ))}
       </div>
 
       <Tabs defaultValue="root_engine" className="space-y-6">
-        <TabsList className="grid h-auto grid-cols-2 gap-2 bg-transparent md:grid-cols-4 lg:grid-cols-7">
+        <TabsList className="flex flex-wrap gap-2 h-auto bg-transparent p-0">
           {tabs.map(([value, label]) => (
-            <TabsTrigger key={value} value={value} className="min-h-10 text-[11px] font-black">
+            <TabsTrigger key={value} value={value} className="min-h-10 text-[11px] font-black border bg-card shadow-sm px-4 rounded-xl">
               {label}
             </TabsTrigger>
           ))}
@@ -175,14 +181,24 @@ export default function SuperAdminPage() {
             <RootWorkflowEngine />
           </TabsContent>
 
-          {/* TAB 2: UNIFIED REAL-TIME ACTIVITY TRAIL */}
+          {/* TAB 2: BRANCH OVERLORD */}
+          <TabsContent value="branches" className="mt-0">
+            <BranchOverlordManager />
+          </TabsContent>
+
+          {/* TAB 3: UNIFIED REAL-TIME ACTIVITY TRAIL */}
           <TabsContent value="activity_trail" className="mt-0">
             <ActivityLogStream />
           </TabsContent>
 
-          {/* TAB 3: ROOT FIRESTORE DATABASE CONSOLE */}
+          {/* TAB 4: ROOT FIRESTORE DATABASE CONSOLE */}
           <TabsContent value="database" className="mt-0">
             <FirebaseDatabaseManager />
+          </TabsContent>
+
+          {/* TAB 5: GLOBAL BROADCAST */}
+          <TabsContent value="broadcast" className="mt-0">
+            <GlobalBroadcastManager />
           </TabsContent>
           {/* TAB 1: SMTP CONFIG */}
           <TabsContent value="smtp" className="mt-0 space-y-5">

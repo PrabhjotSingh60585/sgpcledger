@@ -20,6 +20,7 @@ import { ForcePasswordChangeDialog } from '@/components/auth/force-password-chan
 import { InactivityGuard } from '@/components/auth/inactivity-guard';
 import { cn } from '@/lib/utils';
 import { prefetchCoreRoutes } from '@/lib/cache-boost';
+import { GlobalBroadcastBanner } from '@/components/layout/global-broadcast-banner';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const { currentUserProfile, isProfileLoading } = useData();
@@ -29,11 +30,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
-  useEffect(() => {
-    if (currentUserProfile?.role === 'superadmin' && pathname === '/dashboard') {
-      router.replace('/dashboard/super-admin');
-    }
-  }, [currentUserProfile?.role, pathname, router]);
 
   // Auto-sync SMTP gateway credentials from Firestore to this PC if missing
   useEffect(() => {
@@ -202,6 +198,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           {!isSidebarHidden && <AppSidebar />}
           <SidebarInset className={cn("flex-1 flex flex-col min-w-0 bg-background/50 h-full relative overflow-hidden", isSidebarHidden && "ml-0")}>
             <Header />
+            <GlobalBroadcastBanner />
             <main className="flex-1 overflow-auto custom-scrollbar min-h-0 relative">
                 <div className="container mx-auto p-4 md:p-6 lg:p-10 pb-32 max-w-[1600px] animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
                     {children}
