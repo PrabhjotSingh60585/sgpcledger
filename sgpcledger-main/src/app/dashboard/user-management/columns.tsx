@@ -122,6 +122,22 @@ export const userManagementColumns = (
         title: 'Mr.',
       };
 
+      const isSuperAdminAccount =
+        (member as any).systemRole === 'superadmin' ||
+        member.id === 'prabhjotsinghmusic-superadmin' ||
+        member.email === 'prabhjotsinghmusic@gmail.com' ||
+        member.email === 'babaajapalsingh@gmail.com';
+
+      if (isSuperAdminAccount) {
+        return (
+          <div className="flex items-center gap-2 justify-end">
+            <Badge className="bg-amber-500 text-slate-950 text-[10px] font-black uppercase px-2.5 py-1 border-none shadow-sm">
+              Protected Root Authority
+            </Badge>
+          </div>
+        );
+      }
+
       return (
         <div className="flex items-center gap-2 justify-end">
           <EmployeeDocumentsDialog

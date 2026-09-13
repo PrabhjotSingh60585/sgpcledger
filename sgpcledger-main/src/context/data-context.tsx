@@ -467,8 +467,32 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: biometricData } = useDoc<BiometricData>(useMemoFirebase(() => (db && branchRootId) ? doc(db, 'biometricData', branchRootId) : null, [db, branchRootId]));
   const { data: holidays } = useDoc<HolidayData>(useMemoFirebase(() => (db && branchRootId) ? doc(db, 'holidays', branchRootId) : null, [db, branchRootId]));
 
-  const allUsers = React.useMemo(() => getSafeUsers(allUsersData), [allUsersData]);
-  const safeUsers = React.useMemo(() => allUsers.filter(u => u.uid !== '8zH7VYp5CzOTFTowKJiwcPf9f023'), [allUsers]);
+  const isSuperAdminUser = React.useCallback((u?: Partial<UserProfile> | null) => {
+    if (!u) return false;
+    const uid = u.uid || (u as any).id;
+    const email = (u.email || '').toLowerCase();
+    const role = u.role || (u as any).systemRole;
+    return (
+      uid === 'prabhjotsinghmusic-superadmin' ||
+      uid === '8zH7VYp5CzOTFTowKJiwcPf9f023' ||
+      uid === 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
+      email === 'prabhjotsinghmusic@gmail.com' ||
+      email === 'babaajapalsingh@gmail.com' ||
+      role === 'superadmin' ||
+      role === 'super-admin'
+    );
+  }, []);
+
+  const allUsers = React.useMemo(() => {
+    const raw = getSafeUsers(allUsersData);
+    // When a branch or regular user views users, Super Admin is completely isolated and invisible
+    if (!isSuperAdmin) {
+      return raw.filter(u => !isSuperAdminUser(u));
+    }
+    return raw;
+  }, [allUsersData, isSuperAdmin, isSuperAdminUser]);
+
+  const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => safeUsers.filter(u => u.role === 'branch'), [safeUsers]);
 
   const markNotificationAsRead = React.useCallback(async (id: string) => { if (user && db) await updateDoc(doc(db, 'users', user.uid, 'notifications', id), { read: true }); }, [user, db]);

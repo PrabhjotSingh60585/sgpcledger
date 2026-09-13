@@ -50,10 +50,10 @@ export const OFFICIAL_TEST_PERSONAS: TestingPersona[] = [
     displayName: 'Prabhjot Singh (Super Admin)',
     email: 'prabhjotsinghmusic@gmail.com',
     role: 'superadmin',
-    designation: 'Chief System Architect & Super Administrator',
-    subheader: 'SGPC Headquarters Amritsar',
-    branchId: 'sgpc-central-hq',
-    branchName: 'Central SGPC Secretariat Amritsar',
+    designation: 'Supreme System Architect & Super Administrator',
+    subheader: 'Supreme Central Authority (Zero Branch Lock)',
+    branchId: '',
+    branchName: 'Supreme Central Governance (No Branch Affiliation)',
     badgeLabel: '1. Super Admin',
     badgeColor: 'bg-amber-600 text-white',
     icon: ShieldCheck,
@@ -152,8 +152,8 @@ export function UserSwitcher() {
         role: p.role,
         designation: p.designation,
         subheader: p.subheader,
-        branchId: p.branchId,
-        branchName: p.branchName,
+        branchId: p.branchId || undefined,
+        branchName: p.branchName || undefined,
       };
 
       setActiveOfflineSession(profile);

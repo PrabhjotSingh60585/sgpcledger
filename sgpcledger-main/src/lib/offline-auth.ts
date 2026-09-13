@@ -95,9 +95,10 @@ export async function verifyOfflineCredentials(
         email: 'prabhjotsinghmusic@gmail.com',
         displayName: 'Prabhjot Singh (Super Admin)',
         role: 'superadmin',
+        designation: 'Supreme System Architect & Super Administrator',
         status: 'active',
         twoFactorEnabled: false,
-        branchId: 'sgpc-central-hq',
+        branchId: undefined, // Transcendent: No branch binding
       };
       setActiveOfflineSession(superAdminProfile);
       return { success: true, profile: superAdminProfile };

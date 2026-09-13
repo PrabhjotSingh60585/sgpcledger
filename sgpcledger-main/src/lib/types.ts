@@ -102,7 +102,7 @@ export type UserProfile = {
   photoURL?: string;
   signatureURL?: string;
   subheader?: string;
-  role?: 'superadmin' | 'admin' | 'branch' | 'user' | 'hr' | 'payroll_officer';
+  role?: 'superadmin' | 'super-admin' | 'admin' | 'branch' | 'user' | 'hr' | 'payroll_officer';
   designation?: string;
   employeeId?: string;
   branchId?: string;

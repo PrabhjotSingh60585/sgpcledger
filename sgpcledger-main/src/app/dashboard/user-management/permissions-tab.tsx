@@ -263,13 +263,20 @@ export default function PermissionsTab() {
 
   const filteredUsers = React.useMemo(() => {
     if (!allUsers || !currentUser) return [];
-    let list = allUsers.filter(u => u.uid !== currentUser.uid);
+    let list = allUsers.filter(u =>
+      u.uid !== currentUser.uid &&
+      (u.role as string) !== 'superadmin' &&
+      (u.role as string) !== 'super-admin' &&
+      u.email !== 'prabhjotsinghmusic@gmail.com' &&
+      u.email !== 'babaajapalsingh@gmail.com' &&
+      u.uid !== 'prabhjotsinghmusic-superadmin'
+    );
     
     if (currentUserRole === 'branch') {
         const branchContextId = currentUserProfile?.branchId || currentUser.uid;
         list = list.filter(u => 
             u.role !== 'admin' && 
-            (!u.branchId || u.branchId === branchContextId || u.branchId === currentUser.uid || u.createdBy === currentUser.uid)
+            ((Boolean(u.branchId) && (u.branchId === branchContextId || u.branchId === currentUser.uid)) || u.createdBy === currentUser.uid)
         );
     }
 

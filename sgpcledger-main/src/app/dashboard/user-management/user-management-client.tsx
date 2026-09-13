@@ -139,7 +139,7 @@ export function UserManagementClient() {
     }
   }, [paramTab]);
 
-  const { teamMembers, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction } = useData();
+  const { teamMembers, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction, isSuperAdmin } = useData();
   const [filterRole, setFilterRole] = React.useState<string>('all');
   const [searchQuery, setSearchQuery] = React.useState('');
   const { toast } = useToast();
@@ -266,12 +266,22 @@ export function UserManagementClient() {
   );
 
   const usersToDisplay = React.useMemo(() => {
-    let list = (allUsers || []).map(u => ({
+    let list = (allUsers || []).map(u => {
+      const isSuper =
+        (u.role as string) === 'superadmin' ||
+        (u.role as string) === 'super-admin' ||
+        u.uid === 'prabhjotsinghmusic-superadmin' ||
+        u.email === 'prabhjotsinghmusic@gmail.com' ||
+        u.email === 'babaajapalsingh@gmail.com';
+
+      return {
         id: u.uid,
         name: u.displayName || u.email || 'Unnamed User',
         email: u.email || 'No email',
-        role: u.designation || (u.role === 'branch' ? 'Branch Manager' : 'Staff'),
-        systemRole: u.role || 'user',
+        role: isSuper
+          ? 'Super Administrator (Root Authority)'
+          : u.designation || (u.role === 'branch' ? 'Branch Manager' : 'Staff'),
+        systemRole: isSuper ? 'superadmin' : u.role || 'user',
         createdBy: u.createdBy || '',
         assignedDuties: u.assignedDuties || {},
         branchId: u.branchId,
@@ -281,19 +291,30 @@ export function UserManagementClient() {
         inviteStatus: u.inviteStatus,
         invitedAt: u.invitedAt,
         twoFactorEnabled: Boolean(u.twoFactorEnabled),
-    }));
+      };
+    });
+
+    // Super Admin is transcendent and strictly hidden from branch accounts and regular admins
+    if (!isSuperAdmin) {
+      list = list.filter(u =>
+        u.systemRole !== 'superadmin' &&
+        u.email !== 'prabhjotsinghmusic@gmail.com' &&
+        u.email !== 'babaajapalsingh@gmail.com' &&
+        u.id !== 'prabhjotsinghmusic-superadmin'
+      );
+    }
 
     if (!isAdmin) {
-        const branchContextId = currentUserProfile?.branchId || currentUser?.uid;
-        list = list.filter(u => 
-            u.systemRole !== 'admin' && 
-            u.id !== currentUser?.uid &&
-            (
-                !u.branchId || 
-                u.branchId === branchContextId || 
-                u.createdBy === currentUser?.uid
-            )
-        );
+      const branchContextId = currentUserProfile?.branchId || currentUser?.uid;
+      list = list.filter(u =>
+        u.systemRole !== 'admin' &&
+        u.systemRole !== 'superadmin' &&
+        u.id !== currentUser?.uid &&
+        (
+          (Boolean(u.branchId) && (u.branchId === branchContextId || u.branchId === currentUser?.uid)) ||
+          u.createdBy === currentUser?.uid
+        )
+      );
     }
 
     if (searchQuery) {
