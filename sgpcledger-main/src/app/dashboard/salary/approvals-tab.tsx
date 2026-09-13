@@ -28,7 +28,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { sendSalaryRejectionNotificationAction, sendPayrollBatchDisbursalNotificationAction } from '@/app/actions';
 
 export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId }: { navigateToTab: (tab: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
-  const { salaries, employees, deleteSalary, updateSalaryStatus, employeeGroups, currentUserRole, currentUser, currentUserProfile, executeSecureAction } = useData();
+  const { salaries, employees, allUsers, deleteSalary, updateSalaryStatus, employeeGroups, currentUserRole, currentUser, currentUserProfile, executeSecureAction } = useData();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
@@ -122,7 +122,12 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
         const emp = sal ? (employees || []).find(e => e.id === sal.employeeId) : null;
         await updateSalaryStatus(salaryId, 'draft');
 
-        const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
+        const linkedUser = allUsers?.find(u => 
+          (emp?.id && u.employeeId === emp.id) || 
+          ((emp as any)?.userId && u.uid === (emp as any)?.userId) || 
+          (emp?.name && u.name?.trim().toLowerCase() === emp.name?.trim().toLowerCase())
+        );
+        const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email || linkedUser?.email;
         if (targetEmail && sal && emp) {
           try {
             await sendSalaryRejectionNotificationAction({

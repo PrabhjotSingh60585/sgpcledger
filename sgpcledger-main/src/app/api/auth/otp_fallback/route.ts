@@ -1,6 +1,31 @@
 import { NextResponse } from 'next/server';
+import crypto from 'crypto';
 import { dispatchRealLiveEmail } from '@/lib/smtp';
 import { firebaseConfig } from '@/firebase/config';
+
+interface ServerOtpEntry {
+  otp: string;
+  expiresAt: number;
+  createdAt: number;
+  attempts: number;
+  verified: boolean;
+  userName?: string;
+  institutionName?: string;
+}
+
+// Global cross-module singletons shared across actions.ts, API routes, and Server Actions
+const globalOtpHolder = globalThis as unknown as {
+  __SGPC_SERVER_OTP_STORE__?: Map<string, ServerOtpEntry>;
+  __SGPC_2FA_OTP_STORE__?: Map<string, ServerOtpEntry>;
+};
+if (!globalOtpHolder.__SGPC_SERVER_OTP_STORE__) {
+  globalOtpHolder.__SGPC_SERVER_OTP_STORE__ = new Map<string, ServerOtpEntry>();
+}
+if (!globalOtpHolder.__SGPC_2FA_OTP_STORE__) {
+  globalOtpHolder.__SGPC_2FA_OTP_STORE__ = new Map<string, ServerOtpEntry>();
+}
+const resetOtpStore = globalOtpHolder.__SGPC_SERVER_OTP_STORE__;
+const twoFactorOtpStore = globalOtpHolder.__SGPC_2FA_OTP_STORE__;
 
 export async function POST(req: Request) {
   try {
@@ -17,44 +42,65 @@ export async function POST(req: Request) {
 
     if (action === 'send_2fa_otp' || action === 'send_reset_otp') {
       const isTest = Boolean(body.isTest);
+      const store = action === 'send_reset_otp' ? resetOtpStore : twoFactorOtpStore;
       
-      // 1. Rate Limit Check
-      if (!isTest) {
-        const checkCollection = action === 'send_reset_otp' ? 'otps' : 'two_factor_otps';
-        const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${checkCollection}/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
-        const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          const createdAt = Number(data.fields?.createdAt?.integerValue) || 0;
-          if (Date.now() - createdAt < 30000) {
-            const wait = Math.ceil((30000 - (Date.now() - createdAt)) / 1000);
-            return NextResponse.json({ success: false, error: `Please wait ${wait}s before requesting a new code.` });
+      // 1. Rate Limit Check (in-memory first, then cloud)
+      const memEntry = store.get(cleanEmail);
+      if (!isTest && memEntry && Date.now() - memEntry.createdAt < 30000) {
+        const wait = Math.ceil((30000 - (Date.now() - memEntry.createdAt)) / 1000);
+        return NextResponse.json({ success: false, error: `Please wait ${wait}s before requesting a new code.` });
+      }
+
+      if (!isTest && !memEntry) {
+        try {
+          const checkCollection = action === 'send_reset_otp' ? 'otps' : 'two_factor_otps';
+          const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${checkCollection}/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
+          const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
+          if (res.ok) {
+            const data = await res.json();
+            const createdAt = Number(data.fields?.createdAt?.integerValue) || 0;
+            if (Date.now() - createdAt < 30000) {
+              const wait = Math.ceil((30000 - (Date.now() - createdAt)) / 1000);
+              return NextResponse.json({ success: false, error: `Please wait ${wait}s before requesting a new code.` });
+            }
           }
-        }
+        } catch (_) {}
       }
 
       // 2. Generate OTP
       const generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
       const expiresAt = Date.now() + 10 * 60 * 1000;
 
-      // 3. Save to Firestore
-      const collectionName = action === 'send_reset_otp' ? 'otps' : 'two_factor_otps';
-      const patchUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionName}/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
-      await fetch(patchUrl, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fields: {
-            otp: { stringValue: generatedOtp },
-            expiresAt: { integerValue: String(expiresAt) },
-            createdAt: { integerValue: String(Date.now()) },
-            attempts: { integerValue: String(0) },
-            verified: { booleanValue: false },
-          },
-        }),
-      });
+      // Store in memory singleton (accessible by all routes/actions)
+      const otpEntry: ServerOtpEntry = {
+        otp: generatedOtp,
+        expiresAt,
+        createdAt: Date.now(),
+        attempts: 0,
+        verified: false,
+      };
+      store.set(cleanEmail, otpEntry);
 
-      // 4. Send Email
+      // 3. Save to Firestore (best effort)
+      try {
+        const collectionName = action === 'send_reset_otp' ? 'otps' : 'two_factor_otps';
+        const patchUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionName}/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
+        fetch(patchUrl, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              otp: { stringValue: generatedOtp },
+              expiresAt: { integerValue: String(expiresAt) },
+              createdAt: { integerValue: String(Date.now()) },
+              attempts: { integerValue: String(0) },
+              verified: { booleanValue: false },
+            },
+          }),
+        }).catch(() => {});
+      } catch (_) {}
+
+      // 4. Send Email via Universal SMTP
       const officialSender = 'babaajapalsingh@gmail.com';
       const label = action === 'send_2fa_otp' ? '2-STEP VERIFICATION' : 'PASSWORD RESET';
       const subject = `SGPC LEDGER: ${label} Authorization Code: ${generatedOtp}`;
@@ -112,11 +158,31 @@ export async function POST(req: Request) {
     if (action === 'verify_reset_otp' || action === 'verify_2fa_otp') {
       if (!cleanEmail || !otp) return NextResponse.json({ success: false, error: 'Email and OTP required.' }, { status: 400 });
       
+      const store = action === 'verify_reset_otp' ? resetOtpStore : twoFactorOtpStore;
+      const memEntry = store.get(cleanEmail);
+
+      // Check in-memory store first
+      if (memEntry) {
+        if (memEntry.otp !== otp.trim()) {
+          return NextResponse.json({ success: false, error: 'Invalid OTP code.' });
+        }
+        if (Date.now() > memEntry.expiresAt && memEntry.expiresAt !== 0) {
+          return NextResponse.json({ success: false, error: 'OTP has expired.' });
+        }
+        
+        memEntry.verified = true;
+        memEntry.expiresAt = 0;
+        return NextResponse.json({ success: true, verified: true });
+      }
+
+      // Fallback: check Firestore REST API
       const checkCollection = action === 'verify_reset_otp' ? 'otps' : 'two_factor_otps';
       const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${checkCollection}/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
       const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
       
-      if (!res.ok) return NextResponse.json({ success: false, error: 'No active OTP found. Please click resend.' });
+      if (!res.ok) {
+        return NextResponse.json({ success: false, error: 'No active OTP found. Please click resend.' });
+      }
       
       const data = await res.json();
       
@@ -128,60 +194,66 @@ export async function POST(req: Request) {
       }
       
       // Clear OTP on successful verification
-      await fetch(url, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fields: {
-            ...data.fields,
-            verified: { booleanValue: true },
-            expiresAt: { integerValue: '0' }
-          }
-        })
-      });
+      try {
+        await fetch(url, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              ...data.fields,
+              verified: { booleanValue: true },
+              expiresAt: { integerValue: '0' }
+            }
+          })
+        });
+      } catch (_) {}
 
       return NextResponse.json({ success: true, verified: true });
     }
 
     if (action === 'reset_password') {
       if (!cleanEmail || !otp || !newPassword) return NextResponse.json({ success: false, error: 'Email, OTP, and new password required.' }, { status: 400 });
-      const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
-      const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
-      if (!res.ok) return NextResponse.json({ success: false, error: 'No active OTP found.' });
-      const data = await res.json();
-      if (data.fields?.otp?.stringValue !== otp.trim()) return NextResponse.json({ success: false, error: 'Invalid OTP code.' });
-      if (Date.now() > Number(data.fields?.expiresAt?.integerValue || 0)) return NextResponse.json({ success: false, error: 'OTP has expired.' });
+      
+      const memEntry = resetOtpStore.get(cleanEmail);
+      let isValid = false;
 
-      // Clear the OTP by setting expiresAt to 0
-      await fetch(url, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fields: {
-            ...data.fields,
-            expiresAt: { integerValue: '0' }
+      if (memEntry && (memEntry.verified || memEntry.otp === otp.trim())) {
+        isValid = true;
+        memEntry.expiresAt = 0;
+      } else {
+        const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
+        const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.fields?.otp?.stringValue === otp.trim() || data.fields?.verified?.booleanValue === true) {
+            isValid = true;
           }
-        })
-      });
+        }
+      }
 
-      // Save password hash to otps collection (the same logic actions.ts uses)
-      const crypto = require('crypto');
+      if (!isValid) {
+        return NextResponse.json({ success: false, error: 'Invalid or expired OTP code.' });
+      }
+
+      // Save password hash
       const salt = Math.random().toString(36).substring(2) + Date.now().toString(36);
       const passwordHash = crypto.createHash('sha256').update(newPassword + salt).digest('hex');
       
-      const pwdUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/pwd_${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
-      await fetch(pwdUrl, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fields: {
-            email: { stringValue: cleanEmail },
-            passwordHash: { stringValue: passwordHash },
-            salt: { stringValue: salt },
-            updatedAt: { integerValue: String(Date.now()) }
-          }
-        })
-      });
+      try {
+        const pwdUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/pwd_${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
+        await fetch(pwdUrl, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              email: { stringValue: cleanEmail },
+              passwordHash: { stringValue: passwordHash },
+              salt: { stringValue: salt },
+              updatedAt: { integerValue: String(Date.now()) }
+            }
+          })
+        });
+      } catch (_) {}
 
       return NextResponse.json({ success: true, directResetApplied: true, message: 'Password updated successfully.' });
     }

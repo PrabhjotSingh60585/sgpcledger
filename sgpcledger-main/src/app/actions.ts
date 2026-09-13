@@ -480,72 +480,131 @@ export async function getGoogleDriveFileAction(params: {
  * SEND EMAIL WITH ATTACHMENT ACTION
  */
 export async function sendGmailEmailAction(params: {
-    accessToken: string;
+    accessToken?: string;
     to: string;
     subject: string;
     body: string;
     fileName?: string;
     fileBase64?: string;
-}): Promise<{ success: boolean; error: string | null }> {
-    try {
-        const { accessToken, to, subject, body, fileName, fileBase64 } = params;
+}): Promise<{ success: boolean; error: string | null; transport?: string }> {
+    const { accessToken, to, subject, body, fileName, fileBase64 } = params;
 
-        let mimeMessage = '';
-        if (fileName && fileBase64) {
-            const boundary = 'foo_bar_baz_boundary';
-            mimeMessage = [
-                `To: ${to}`,
-                `Subject: ${subject}`,
-                `MIME-Version: 1.0`,
-                `Content-Type: multipart/mixed; boundary="${boundary}"`,
-                ``,
-                `--${boundary}`,
-                `Content-Type: text/plain; charset="UTF-8"`,
-                ``,
-                body,
-                ``,
-                `--${boundary}`,
-                `Content-Type: application/pdf; name="${fileName}"`,
-                `Content-Transfer-Encoding: base64`,
-                `Content-Disposition: attachment; filename="${fileName}"`,
-                ``,
-                fileBase64,
-                `--${boundary}--`
-            ].join('\r\n');
-        } else {
-            mimeMessage = [
-                `To: ${to}`,
-                `Subject: ${subject}`,
-                `MIME-Version: 1.0`,
-                `Content-Type: text/plain; charset="UTF-8"`,
-                ``,
-                body
-            ].join('\r\n');
+    // Build attachments array for universal SMTP if attachment provided
+    const attachments = fileName && fileBase64 ? [{
+        filename: fileName,
+        content: Buffer.from(fileBase64, 'base64'),
+        contentType: 'application/pdf'
+    }] : undefined;
+
+    const fallbackHtmlBody = `
+      <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
+        <div style="text-align: center; border-bottom: 2px solid #0284c7; padding-bottom: 15px; margin-bottom: 20px;">
+          <h2 style="color: #0369a1; margin: 0;">Shiromani Gurdwara Parbandhak Committee</h2>
+          <p style="color: #64748b; font-size: 13px; margin: 5px 0 0 0;">Official Dispatch & Ledger Notification</p>
+        </div>
+        <div style="white-space: pre-line; margin-bottom: 25px;">
+          ${body.replace(/\n/g, '<br/>')}
+        </div>
+        ${fileName ? `
+          <div style="background-color: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 6px; padding: 12px; margin-bottom: 20px;">
+            <p style="margin: 0; font-size: 13px; color: #475569;">
+              📎 <strong>Attached Document:</strong> ${fileName}
+            </p>
+          </div>
+        ` : ''}
+        <div style="border-top: 1px solid #e2e8f0; padding-top: 15px; font-size: 12px; color: #94a3b8; text-align: center;">
+          <p style="margin: 0;">This is an official document dispatched via SGPC Institutional Dispatch System.</p>
+        </div>
+      </div>
+    `;
+
+    // 1. Try Gmail REST API if an accessToken is explicitly provided
+    if (accessToken && accessToken.trim().length > 10) {
+        try {
+            let mimeMessage = '';
+            if (fileName && fileBase64) {
+                const boundary = 'foo_bar_baz_boundary';
+                mimeMessage = [
+                    `To: ${to}`,
+                    `Subject: ${subject}`,
+                    `MIME-Version: 1.0`,
+                    `Content-Type: multipart/mixed; boundary="${boundary}"`,
+                    ``,
+                    `--${boundary}`,
+                    `Content-Type: text/plain; charset="UTF-8"`,
+                    ``,
+                    body,
+                    ``,
+                    `--${boundary}`,
+                    `Content-Type: application/pdf; name="${fileName}"`,
+                    `Content-Transfer-Encoding: base64`,
+                    `Content-Disposition: attachment; filename="${fileName}"`,
+                    ``,
+                    fileBase64,
+                    `--${boundary}--`
+                ].join('\r\n');
+            } else {
+                mimeMessage = [
+                    `To: ${to}`,
+                    `Subject: ${subject}`,
+                    `MIME-Version: 1.0`,
+                    `Content-Type: text/plain; charset="UTF-8"`,
+                    ``,
+                    body
+                ].join('\r\n');
+            }
+
+            const raw = stringToBase64(mimeMessage)
+                .replace(/\+/g, '-')
+                .replace(/\//g, '_')
+                .replace(/=+$/, '');
+
+            const sendUrl = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
+            const res = await fetch(sendUrl, {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${accessToken}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ raw })
+            });
+
+            if (res.ok) {
+                return { success: true, error: null, transport: 'Gmail OAuth API' };
+            } else {
+                const errBody = await res.text();
+                console.warn(`[Gmail API failed (${res.status})]: Falling back to Universal SMTP. Detail:`, errBody);
+            }
+        } catch (oauthErr: any) {
+            console.warn(`[Gmail API exception]: Falling back to Universal SMTP. Detail:`, oauthErr?.message);
         }
+    }
 
-        const raw = stringToBase64(mimeMessage)
-            .replace(/\+/g, '-')
-            .replace(/\//g, '_')
-            .replace(/=+$/, '');
-
-        const sendUrl = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send';
-        const res = await fetch(sendUrl, {
-            method: 'POST',
-            headers: {
-                'Authorization': `Bearer ${accessToken}`,
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({ raw })
+    // 2. Universal SMTP fallback (works for all branches and admins out-of-the-box)
+    try {
+        console.log(`[Dispatch Action]: Routing email to ${to} via Universal Institutional SGPC SMTP...`);
+        const smtpRes = await dispatchRealLiveEmail({
+            toEmail: to,
+            subject,
+            html: fallbackHtmlBody,
+            text: body,
+            attachments,
         });
 
-        if (!res.ok) {
-            const errBody = await res.text();
-            throw new Error(`Gmail API send failed: ${res.statusText} (${errBody})`);
+        if (smtpRes.success) {
+            return {
+                success: true,
+                error: null,
+                transport: smtpRes.transport || 'Universal SGPC SMTP',
+            };
+        } else {
+            return {
+                success: false,
+                error: smtpRes.error || 'Failed to deliver email via Universal SMTP.',
+            };
         }
-
-        return { success: true, error: null };
     } catch (e: any) {
-        console.error("Gmail send error:", e);
+        console.error("SMTP dispatch error:", e);
         return { success: false, error: e.message || 'Failed to send email.' };
     }
 }
@@ -770,7 +829,7 @@ export async function sendEmailInvitationAction(params: SendEmailInvitationParam
             temporaryPassword,
             presetName = 'Institutional Staff',
             inviterName = 'Administration',
-            portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.app/login',
+            portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login',
             senderGmailAccessToken,
             appGmailUser
         } = params;

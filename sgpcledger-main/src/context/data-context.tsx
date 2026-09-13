@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { UserProfile, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication } from '@/lib/types';
+import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, FiscalBudget, WorkflowDefinition, ApprovalRequest } from '@/lib/types';
 import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
@@ -80,6 +80,56 @@ interface DataContextType {
   receiptLetters: ReceiptLetter[];
   communications: OfficialCommunication[];
   staffDocuments: StaffDocument[];
+  donations: Donation[];
+  golakCounts: GolakCount[];
+  addDonation: (donation: Omit<Donation, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => Promise<void>;
+  updateDonation: (id: string, updates: Partial<Donation>) => Promise<void>;
+  deleteDonation: (id: string) => Promise<void>;
+  addGolakCount: (golakCount: Omit<GolakCount, 'id' | 'branchId' | 'createdAt'>) => Promise<void>;
+  updateGolakCount: (id: string, updates: Partial<GolakCount>) => Promise<void>;
+  deleteGolakCount: (id: string) => Promise<void>;
+  // Feature 2: Sarai
+  rooms: Room[];
+  guests: Guest[];
+  bookings: Booking[];
+  addRoom: (room: Omit<Room, 'id' | 'branchId'>) => Promise<void>;
+  updateRoom: (id: string, updates: Partial<Room>) => Promise<void>;
+  deleteRoom: (id: string) => Promise<void>;
+  addGuest: (guest: Omit<Guest, 'id'>) => Promise<string>;
+  updateGuest: (id: string, updates: Partial<Guest>) => Promise<void>;
+  addBooking: (booking: Omit<Booking, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => Promise<void>;
+  updateBooking: (id: string, updates: Partial<Booking>) => Promise<void>;
+  deleteBooking: (id: string) => Promise<void>;
+  // Feature 3: Fleet
+  vehicles: Vehicle[];
+  fuelLogs: FuelLog[];
+  vehicleMaintenances: VehicleMaintenance[];
+  addVehicle: (vehicle: Omit<Vehicle, 'id' | 'branchId' | 'createdAt'>) => Promise<void>;
+  updateVehicle: (id: string, updates: Partial<Vehicle>) => Promise<void>;
+  deleteVehicle: (id: string) => Promise<void>;
+  addFuelLog: (log: Omit<FuelLog, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => Promise<void>;
+  deleteFuelLog: (id: string) => Promise<void>;
+  addVehicleMaintenance: (m: Omit<VehicleMaintenance, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => Promise<void>;
+  updateVehicleMaintenance: (id: string, updates: Partial<VehicleMaintenance>) => Promise<void>;
+  deleteVehicleMaintenance: (id: string) => Promise<void>;
+  // Feature 4: Budget
+  fiscalBudgets: FiscalBudget[];
+  addFiscalBudget: (budget: Omit<FiscalBudget, 'id' | 'branchId' | 'updatedAt' | 'updatedBy'>) => Promise<void>;
+  updateFiscalBudget: (id: string, updates: Partial<FiscalBudget>) => Promise<void>;
+  deleteFiscalBudget: (id: string) => Promise<void>;
+  // Feature 5: Sequential Workflow
+  workflowDefinitions: WorkflowDefinition[];
+  approvalRequests: ApprovalRequest[];
+  addWorkflowDefinition: (def: Omit<WorkflowDefinition, 'id' | 'branchId' | 'createdAt'>) => Promise<void>;
+  updateWorkflowDefinition: (id: string, updates: Partial<WorkflowDefinition>) => Promise<void>;
+  deleteWorkflowDefinition: (id: string) => Promise<void>;
+  createApprovalRequest: (req: Omit<ApprovalRequest, 'id' | 'branchId' | 'currentStepIndex' | 'status' | 'history' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  processApprovalAction: (requestId: string, action: 'Approved' | 'Rejected' | 'Sent Back', comments?: string) => Promise<void>;
+  branches: Branch[];
+  activeBranchContext: string | null;
+  setActiveBranchContext: (branchId: string | null) => void;
+  linkEmployeeToUser: (employeeId: string, userId: string) => Promise<void>;
+  updateBranchPolicy: (branchId: string, updates: Partial<Branch>) => Promise<void>;
   addFixedAsset: (assetData: Omit<FixedAsset, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => Promise<void>;
   updateFixedAsset: (assetId: string, updates: Partial<FixedAsset>) => Promise<void>;
   deleteFixedAsset: (assetId: string) => Promise<void>;
@@ -247,6 +297,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { toast } = useToast();
   const db = useFirestore();
   const [selectedUserIdForAdmin, setSelectedUserIdForAdmin] = React.useState<string | null>(null);
+  const [activeBranchContext, setActiveBranchContext] = React.useState<string | null>(null);
 
   // Universal Dual 2FA Policy Tree State
   const [twoFactorPolicies, setTwoFactorPolicies] = React.useState<TwoFactorPolicyTree>(defaultTwoFactorPolicyTree);
@@ -415,6 +466,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, isAdmin, isSuperAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole, user]);
 
   const { data: allUsersData, isLoading: isAllUsersLoading } = useCollection<UserProfile>(allUsersCollection);
+  const { data: branches } = useCollection<Branch>(useMemoFirebase(() => db ? collection(db, 'branches') : null, [db]));
   const { data: teamMembers } = useCollection<TeamMember>(useMemoFirebase(() => (user && db && currentUserProfile && branchRootId) ? collection(db, 'users', branchRootId, 'team_members') : null, [user, db, branchRootId, currentUserProfile]));
   const { data: roles } = useCollection<Role>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'roles'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
   const { data: contractTypes } = useCollection<ContractTypeRecord>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'contract_types'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
@@ -473,6 +525,18 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (branchRootId) return query(collection(db, 'staff_documents'), where('branchId', '==', branchRootId));
     return null;
   }, [db, branchRootId, isAdmin, selectedUserIdForAdmin, isProfileLoading, currentUserProfile]));
+
+  const { data: donations } = useCollection<Donation>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'donations'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: golakCounts } = useCollection<GolakCount>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'golak_counts'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: rooms } = useCollection<Room>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'sarai_rooms'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: guests } = useCollection<Guest>(useMemoFirebase(() => db ? collection(db, 'sarai_guests') : null, [db]));
+  const { data: bookings } = useCollection<Booking>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'sarai_bookings'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: vehicles } = useCollection<Vehicle>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fleet_vehicles'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: fuelLogs } = useCollection<FuelLog>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fleet_fuel_logs'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: vehicleMaintenances } = useCollection<VehicleMaintenance>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fleet_maintenance'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: fiscalBudgets } = useCollection<FiscalBudget>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fiscal_budgets'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: workflowDefinitions } = useCollection<WorkflowDefinition>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'workflow_definitions'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: approvalRequests } = useCollection<ApprovalRequest>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'approval_requests'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: students } = useCollection<Student>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'students'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: classFees } = useCollection<ClassFee>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'class_fees'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: feeStructures } = useCollection<FeeStructure>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fee_structures'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
@@ -514,6 +578,250 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => safeUsers.filter(u => u.role === 'branch'), [safeUsers]);
+  const sanitizeUpdate = React.useCallback((obj: any): any => {
+    if (obj === null || typeof obj !== 'object') return obj;
+    return Object.keys(obj).reduce((acc: any, key) => {
+      if (obj[key] !== undefined) {
+        acc[key] = obj[key];
+      }
+      return acc;
+    }, {});
+  }, []);
+
+  const addDonation = React.useCallback(async (donation: Omit<Donation, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => {
+    if (db && branchRootId && user) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'donations', id), { ...sanitizeUpdate(donation), id, branchId: branchRootId, createdBy: user.uid, createdAt: new Date().toISOString() });
+    }
+  }, [db, branchRootId, user, sanitizeUpdate]);
+
+  const updateDonation = React.useCallback(async (id: string, updates: Partial<Donation>) => {
+    if (db) await updateDoc(doc(db, 'donations', id), sanitizeUpdate(updates));
+  }, [db, sanitizeUpdate]);
+
+  const deleteDonation = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'donations', id));
+  }, [db]);
+
+  const addGolakCount = React.useCallback(async (golakCount: Omit<GolakCount, 'id' | 'branchId' | 'createdAt'>) => {
+    if (db && branchRootId) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'golak_counts', id), { ...sanitizeUpdate(golakCount), id, branchId: branchRootId, createdAt: new Date().toISOString() });
+    }
+  }, [db, branchRootId, sanitizeUpdate]);
+
+  const updateGolakCount = React.useCallback(async (id: string, updates: Partial<GolakCount>) => {
+    if (db) await updateDoc(doc(db, 'golak_counts', id), sanitizeUpdate(updates));
+  }, [db, sanitizeUpdate]);
+
+  const deleteGolakCount = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'golak_counts', id));
+  }, [db]);
+
+  // Feature 2: Sarai
+  const addRoom = React.useCallback(async (room: Omit<Room, 'id' | 'branchId'>) => {
+    if (db && branchRootId) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'sarai_rooms', id), { ...sanitizeUpdate(room), id, branchId: branchRootId });
+    }
+  }, [db, branchRootId, sanitizeUpdate]);
+
+  const updateRoom = React.useCallback(async (id: string, updates: Partial<Room>) => {
+    if (db) await updateDoc(doc(db, 'sarai_rooms', id), sanitizeUpdate(updates));
+  }, [db, sanitizeUpdate]);
+
+  const deleteRoom = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'sarai_rooms', id));
+  }, [db]);
+
+  const addGuest = React.useCallback(async (guest: Omit<Guest, 'id'>) => {
+    if (db) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'sarai_guests', id), { ...sanitizeUpdate(guest), id });
+      return id;
+    }
+    return '';
+  }, [db, sanitizeUpdate]);
+
+  const updateGuest = React.useCallback(async (id: string, updates: Partial<Guest>) => {
+    if (db) await updateDoc(doc(db, 'sarai_guests', id), sanitizeUpdate(updates));
+  }, [db, sanitizeUpdate]);
+
+  const addBooking = React.useCallback(async (booking: Omit<Booking, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => {
+    if (db && branchRootId && user) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'sarai_bookings', id), {
+        ...sanitizeUpdate(booking),
+        id,
+        branchId: branchRootId,
+        createdBy: user.uid,
+        createdAt: new Date().toISOString()
+      });
+      if (booking.status === 'Checked-In') {
+        await updateDoc(doc(db, 'sarai_rooms', booking.roomId), { status: 'Occupied' });
+      }
+    }
+  }, [db, branchRootId, user, sanitizeUpdate]);
+
+  const updateBooking = React.useCallback(async (id: string, updates: Partial<Booking>) => {
+    if (db) {
+      await updateDoc(doc(db, 'sarai_bookings', id), sanitizeUpdate(updates));
+      if (updates.status === 'Checked-Out' || updates.status === 'Cancelled') {
+        const bk = bookings?.find(b => b.id === id);
+        if (bk?.roomId) {
+          await updateDoc(doc(db, 'sarai_rooms', bk.roomId), { status: 'Available' });
+        }
+      }
+    }
+  }, [db, bookings, sanitizeUpdate]);
+
+  const deleteBooking = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'sarai_bookings', id));
+  }, [db]);
+
+  // Feature 3: Fleet
+  const addVehicle = React.useCallback(async (v: Omit<Vehicle, 'id' | 'branchId' | 'createdAt'>) => {
+    if (db && branchRootId) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'fleet_vehicles', id), { ...sanitizeUpdate(v), id, branchId: branchRootId, createdAt: new Date().toISOString() });
+    }
+  }, [db, branchRootId, sanitizeUpdate]);
+
+  const updateVehicle = React.useCallback(async (id: string, updates: Partial<Vehicle>) => {
+    if (db) await updateDoc(doc(db, 'fleet_vehicles', id), sanitizeUpdate(updates));
+  }, [db, sanitizeUpdate]);
+
+  const deleteVehicle = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'fleet_vehicles', id));
+  }, [db]);
+
+  const addFuelLog = React.useCallback(async (log: Omit<FuelLog, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => {
+    if (db && branchRootId && user) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'fleet_fuel_logs', id), { ...sanitizeUpdate(log), id, branchId: branchRootId, createdBy: user.uid, createdAt: new Date().toISOString() });
+      if (log.vehicleId && log.odometer) {
+        await updateDoc(doc(db, 'fleet_vehicles', log.vehicleId), { currentOdometer: log.odometer });
+      }
+    }
+  }, [db, branchRootId, user, sanitizeUpdate]);
+
+  const deleteFuelLog = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'fleet_fuel_logs', id));
+  }, [db]);
+
+  const addVehicleMaintenance = React.useCallback(async (m: Omit<VehicleMaintenance, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => {
+    if (db && branchRootId && user) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'fleet_maintenance', id), { ...sanitizeUpdate(m), id, branchId: branchRootId, createdBy: user.uid, createdAt: new Date().toISOString() });
+    }
+  }, [db, branchRootId, user, sanitizeUpdate]);
+
+  const updateVehicleMaintenance = React.useCallback(async (id: string, updates: Partial<VehicleMaintenance>) => {
+    if (db) await updateDoc(doc(db, 'fleet_maintenance', id), sanitizeUpdate(updates));
+  }, [db, sanitizeUpdate]);
+
+  const deleteVehicleMaintenance = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'fleet_maintenance', id));
+  }, [db]);
+
+  // Feature 4: Budget
+  const addFiscalBudget = React.useCallback(async (budget: Omit<FiscalBudget, 'id' | 'branchId' | 'updatedAt' | 'updatedBy'>) => {
+    if (db && branchRootId && user) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'fiscal_budgets', id), { ...sanitizeUpdate(budget), id, branchId: branchRootId, updatedAt: new Date().toISOString(), updatedBy: user.uid });
+    }
+  }, [db, branchRootId, user, sanitizeUpdate]);
+
+  const updateFiscalBudget = React.useCallback(async (id: string, updates: Partial<FiscalBudget>) => {
+    if (db && user) await updateDoc(doc(db, 'fiscal_budgets', id), { ...sanitizeUpdate(updates), updatedAt: new Date().toISOString(), updatedBy: user.uid });
+  }, [db, user, sanitizeUpdate]);
+
+  const deleteFiscalBudget = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'fiscal_budgets', id));
+  }, [db]);
+
+  // Feature 5: Sequential Workflow
+  const addWorkflowDefinition = React.useCallback(async (def: Omit<WorkflowDefinition, 'id' | 'branchId' | 'createdAt'>) => {
+    if (db && branchRootId) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'workflow_definitions', id), { ...sanitizeUpdate(def), id, branchId: branchRootId, createdAt: new Date().toISOString() });
+    }
+  }, [db, branchRootId, sanitizeUpdate]);
+
+  const updateWorkflowDefinition = React.useCallback(async (id: string, updates: Partial<WorkflowDefinition>) => {
+    if (db) await updateDoc(doc(db, 'workflow_definitions', id), sanitizeUpdate(updates));
+  }, [db, sanitizeUpdate]);
+
+  const deleteWorkflowDefinition = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'workflow_definitions', id));
+  }, [db]);
+
+  const createApprovalRequest = React.useCallback(async (req: Omit<ApprovalRequest, 'id' | 'branchId' | 'currentStepIndex' | 'status' | 'history' | 'createdAt' | 'updatedAt'>) => {
+    if (db && branchRootId) {
+      const id = uuidv4();
+      const now = new Date().toISOString();
+      await setDoc(doc(db, 'approval_requests', id), {
+        ...sanitizeUpdate(req),
+        id,
+        branchId: branchRootId,
+        currentStepIndex: 0,
+        status: 'Pending',
+        history: [{
+          stepIndex: 0,
+          stepRole: 'Requester',
+          action: 'Approved' as const,
+          actionBy: req.requestedBy,
+          actionByName: req.requestedByName,
+          timestamp: now,
+          comments: 'Request submitted for multi-tier approval'
+        }],
+        createdAt: now,
+        updatedAt: now
+      });
+    }
+  }, [db, branchRootId, sanitizeUpdate]);
+
+  const processApprovalAction = React.useCallback(async (requestId: string, action: 'Approved' | 'Rejected' | 'Sent Back', comments?: string) => {
+    if (db && user) {
+      const req = approvalRequests?.find(r => r.id === requestId);
+      if (!req) return;
+      const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
+      const now = new Date().toISOString();
+      const newHistory = [...req.history, {
+        stepIndex: req.currentStepIndex,
+        stepRole: def?.steps[req.currentStepIndex]?.role || 'Approver',
+        action,
+        actionBy: user.uid,
+        actionByName: currentUserProfile?.displayName || user.email || 'Authorizer',
+        timestamp: now,
+        comments: comments || ''
+      }];
+
+      if (action === 'Rejected') {
+        await updateDoc(doc(db, 'approval_requests', requestId), {
+          status: 'Rejected',
+          history: newHistory,
+          updatedAt: now
+        });
+      } else if (action === 'Sent Back') {
+        await updateDoc(doc(db, 'approval_requests', requestId), {
+          currentStepIndex: Math.max(0, req.currentStepIndex - 1),
+          history: newHistory,
+          updatedAt: now
+        });
+      } else {
+        const nextStep = req.currentStepIndex + 1;
+        const totalSteps = def?.steps.length || 1;
+        const isFinal = nextStep >= totalSteps;
+        await updateDoc(doc(db, 'approval_requests', requestId), {
+          currentStepIndex: nextStep,
+          status: isFinal ? 'Approved' : 'Pending',
+          history: newHistory,
+          updatedAt: now
+        });
+      }
+    }
+  }, [db, user, currentUserProfile, approvalRequests, workflowDefinitions]);
 
   const markNotificationAsRead = React.useCallback(async (id: string) => { if (user && db) await updateDoc(doc(db, 'users', user.uid, 'notifications', id), { read: true }); }, [user, db]);
   const deleteNotification = React.useCallback(async (id: string) => { if (user && db) await deleteDoc(doc(db, 'users', user.uid, 'notifications', id)); }, [user, db]);
@@ -524,15 +832,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const getGroupName = React.useCallback((gid?: string) => gid ? employeeGroups?.find(x => x.id === gid)?.name || 'Unknown' : 'N/A', [employeeGroups]);
   const getShiftName = React.useCallback((sid?: string) => sid ? shifts?.find(x => x.id === sid)?.name || 'Unknown' : 'N/A', [shifts]);
 
-  const sanitizeUpdate = React.useCallback((obj: any): any => {
-    if (obj === null || typeof obj !== 'object') return obj;
-    return Object.keys(obj).reduce((acc: any, key) => {
-      if (obj[key] !== undefined) {
-        acc[key] = obj[key];
-      }
-      return acc;
-    }, {});
-  }, []);
+  const linkEmployeeToUser = React.useCallback(async (employeeId: string, userId: string) => {
+    if (!db) return;
+    await updateDoc(doc(db, 'users', userId), { linkedEmployeeDocId: employeeId });
+  }, [db]);
+
+  const updateBranchPolicy = React.useCallback(async (branchId: string, updates: Partial<Branch>) => {
+    if (!db) return;
+    await updateDoc(doc(db, 'branches', branchId), sanitizeUpdate(updates));
+  }, [db, sanitizeUpdate]);
 
   const updateUserProfile = React.useCallback(async (d: any, uid?: string) => { const target = uid || user?.uid; if (target && db) await setDoc(doc(db, 'users', target), sanitizeUpdate(d), { merge: true }); }, [user, db, sanitizeUpdate]);
   const addParty = React.useCallback(async (d: any, uid: string) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'parties', id), { ...sanitizeUpdate(d), userId: uid, branchId: branchRootId, id }); } }, [db, branchRootId, sanitizeUpdate]);
@@ -1211,6 +1519,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const contextValue: DataContextType = {
     updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    branches: branches || [], activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
+    donations: donations || [], golakCounts: golakCounts || [], addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
+    rooms: rooms || [], guests: guests || [], bookings: bookings || [], addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
+    vehicles: vehicles || [], fuelLogs: fuelLogs || [], vehicleMaintenances: vehicleMaintenances || [], addVehicle, updateVehicle, deleteVehicle, addFuelLog, deleteFuelLog, addVehicleMaintenance, updateVehicleMaintenance, deleteVehicleMaintenance,
+    fiscalBudgets: fiscalBudgets || [], addFiscalBudget, updateFiscalBudget, deleteFiscalBudget,
+    workflowDefinitions: workflowDefinitions || [], approvalRequests: approvalRequests || [], addWorkflowDefinition, updateWorkflowDefinition, deleteWorkflowDefinition, createApprovalRequest, processApprovalAction,
     parties: parties || [], advances: advances || [], expenses: expenses || [], bills: bills || [], purchaseOrders: purchaseOrders || [], bankDetails: bankDetails || [], 
     salaries: salaries || [], employees: employees || [], salaryStructures: salaryStructures || [], employeeGroups: employeeGroups || [], shifts: shifts || [], 
     teamMembers: teamMembers || [], roles: roles || [], contractTypes: contractTypes || [], stockItems: stockItems || [], stockCategories: stockCategories || [], stockLedgerEntries: stockLedgerEntries || [], stores: stores || [], storeItems: storeItems || [], storeLedgerEntries: storeLedgerEntries || [], 

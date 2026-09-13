@@ -222,7 +222,7 @@ export function AddUserDialog() {
         profileRole === 'branch'
           ? ''
           : data.targetBranchId || currentUserProfile?.branchId || currentUser.uid;
-      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.app/login';
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
 
       const result = await provisionUserAccount({
         name: data.name,
@@ -335,7 +335,7 @@ export function AddUserDialog() {
     setGmailDispatchResult(null);
 
     try {
-      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.app/login';
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
       const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Desk';
 
       const res = await sendEmailInvitationAction({

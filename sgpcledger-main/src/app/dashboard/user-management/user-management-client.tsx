@@ -366,7 +366,7 @@ export function UserManagementClient() {
   const handleSendAppGmail = async (userItem: any) => {
     setSendingGmailId(userItem.id);
     try {
-      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.app/login';
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
       const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Hub';
 
       const res = await sendEmailInvitationAction({
@@ -424,7 +424,7 @@ export function UserManagementClient() {
     let sentCount = 0;
     let failCount = 0;
 
-    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.app/login';
+    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
     const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Hub';
 
     for (let i = 0; i < pendingInvites.length; i++) {

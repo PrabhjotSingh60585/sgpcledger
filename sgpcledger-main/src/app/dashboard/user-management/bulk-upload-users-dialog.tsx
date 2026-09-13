@@ -249,7 +249,7 @@ export function BulkUploadUsersDialog({ trigger }: { trigger?: React.ReactNode }
     let emailSentCount = 0;
     let failedCount = 0;
 
-    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.app/login';
+    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
 
     for (let i = 0; i < validRows.length; i++) {
       const row = validRows[i];

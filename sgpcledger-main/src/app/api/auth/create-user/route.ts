@@ -305,7 +305,7 @@ export async function POST(req: Request) {
     let emailDispatchResult: any = { sent: false, simulated: true };
     if (autoDispatchGmail && isInviteMode) {
       try {
-        const effectivePortalUrl = portalUrl || 'https://sgpcledger.app/login';
+        const effectivePortalUrl = portalUrl || 'https://sgpcledger.org/login';
         const res = await sendEmailInvitationAction({
           recipientEmail: cleanEmail,
           recipientName: cleanName,

@@ -60,9 +60,15 @@ export default function CommunicationHubPage() {
   }, [communications, myEntityId]);
 
   const getEntityDetails = (entityId: string) => {
+    if (!entityId) return { name: 'Unknown', email: '' };
     if (entityId === 'HEAD_OFFICE') return { name: 'Head Office (Root)', email: 'babaajapalsingh@gmail.com' };
-    const branch = branches?.find((b: UserProfile) => b.id === entityId);
-    if (branch) return { name: branch.name || 'Branch', email: branch.email || '' };
+    const branch = branches?.find((b: UserProfile) => b.uid === entityId || (b as any).id === entityId || b.branchId === entityId);
+    if (branch) {
+      return { 
+        name: branch.displayName || branch.name || 'Branch', 
+        email: branch.email || '' 
+      };
+    }
     return { name: 'Unknown', email: '' };
   };
 

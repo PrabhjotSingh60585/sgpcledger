@@ -334,7 +334,12 @@ export function LeaveHubClient() {
         try {
             const leave = (leaveRequests || []).find(l => l.id === id);
             const emp = leave ? (employees || []).find(e => e.id === leave.employeeId) : null;
-            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
+            const linkedUser = (allUsers || []).find(u => 
+                (emp?.id && u.employeeId === emp.id) || 
+                ((emp as any)?.userId && u.uid === (emp as any)?.userId) || 
+                (emp?.name && u.name?.trim().toLowerCase() === emp.name?.trim().toLowerCase())
+            );
+            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email || linkedUser?.email;
             const adminName = currentUserProfile?.displayName || currentUser?.displayName || 'Branch Administration';
 
             await approveLeaveRequestFinal(id, adminRemarks, adminName);
@@ -372,7 +377,12 @@ export function LeaveHubClient() {
         try {
             const leave = (leaveRequests || []).find(l => l.id === id);
             const emp = leave ? (employees || []).find(e => e.id === leave.employeeId) : null;
-            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
+            const linkedUser = (allUsers || []).find(u => 
+                (emp?.id && u.employeeId === emp.id) || 
+                ((emp as any)?.userId && u.uid === (emp as any)?.userId) || 
+                (emp?.name && u.name?.trim().toLowerCase() === emp.name?.trim().toLowerCase())
+            );
+            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email || linkedUser?.email;
             const branchAdminName = currentUserProfile?.displayName || currentUser?.displayName || 'Branch Administration';
 
             // Find HR Officer or fallback to administrator email
@@ -443,7 +453,12 @@ export function LeaveHubClient() {
         try {
             const leave = (leaveRequests || []).find(l => l.id === id);
             const emp = leave ? (employees || []).find(e => e.id === leave.employeeId) : null;
-            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
+            const linkedUser = (allUsers || []).find(u => 
+                (emp?.id && u.employeeId === emp.id) || 
+                ((emp as any)?.userId && u.uid === (emp as any)?.userId) || 
+                (emp?.name && u.name?.trim().toLowerCase() === emp.name?.trim().toLowerCase())
+            );
+            const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email || linkedUser?.email;
             const rejectedBy = currentUserProfile?.displayName || currentUser?.displayName || 'Institutional Administration';
 
             await rejectLeaveRequest(id, rejectionReason, rejectedBy);

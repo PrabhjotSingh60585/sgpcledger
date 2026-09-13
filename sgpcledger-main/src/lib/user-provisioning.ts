@@ -90,7 +90,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
   const cleanName = (name || cleanEmail.split('@')[0]).trim();
   const targetRole: 'admin' | 'branch' | 'user' = role === 'admin' ? 'admin' : role === 'branch' ? 'branch' : 'user';
   const effectivePortalUrl =
-    portalUrl || (typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.app/login');
+    portalUrl || (typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login');
 
   // STEP 1: Attempt Server-Side API Route
   try {

@@ -299,22 +299,14 @@ export function DispatchClient() {
   const handleSendMail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mailLetter) return;
-    if (!currentUserProfile?.gmailAccessToken) {
-      toast({
-        variant: 'destructive',
-        title: 'Gmail Not Connected',
-        description: 'Please connect your Google Account first.',
-      });
-      return;
-    }
     
     setIsSendingMail(true);
     try {
       const fileBase64 = generatePdfBase64(mailLetter);
       const fileName = `Letter_${mailLetter.dispatchNo.replace(/\//g, '_')}.pdf`;
       
-      const { success, error } = await sendGmailEmailAction({
-        accessToken: currentUserProfile.gmailAccessToken,
+      const { success, error, transport } = await sendGmailEmailAction({
+        accessToken: currentUserProfile?.gmailAccessToken,
         to: mailTo,
         subject: mailSubject,
         body: mailBody,
@@ -323,7 +315,10 @@ export function DispatchClient() {
       });
       
       if (success) {
-        toast({ title: 'Success', description: 'Email sent successfully with the PDF attachment!' });
+        toast({
+          title: 'Success',
+          description: `Email sent successfully with PDF attachment${transport ? ` (${transport})` : ''}!`,
+        });
         setMailDialogOpen(false);
       } else {
         throw new Error(error || 'Failed to send email.');
@@ -665,23 +660,29 @@ export function DispatchClient() {
               <Mail className="h-5 w-5 text-primary" /> Send Letter via Email
             </DialogTitle>
             <DialogDescription className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Send PDF copy of {mailLetter?.dispatchNo} using your Gmail account
+              Send PDF copy of {mailLetter?.dispatchNo} via Universal SGPC SMTP or Connected Gmail
             </DialogDescription>
           </DialogHeader>
           
-          {!currentUserProfile?.gmailAuthorized ? (
-            <div className="py-6 flex flex-col items-center justify-center text-center space-y-4">
-              <AlertTriangle className="h-10 w-10 text-amber-500 animate-bounce" />
-              <div className="space-y-1.5 px-4">
-                <p className="font-bold text-sm">Google Account Not Connected</p>
-                <p className="text-xs text-muted-foreground">You must connect your Google account to send emails directly from the app.</p>
+          {!currentUserProfile?.gmailAuthorized && (
+            <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl flex items-center justify-between gap-3 text-xs text-blue-900 dark:text-blue-200">
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                <span className="font-medium">Using Universal Institutional SGPC SMTP gateway</span>
               </div>
-              <Button onClick={() => { setMailDialogOpen(false); setGoogleAuthDialogOpen(true); }} className="h-10 px-6 rounded-xl font-bold bg-primary text-white shadow-md active:scale-95 transition-all">
-                Connect Google Account
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => { setMailDialogOpen(false); setGoogleAuthDialogOpen(true); }}
+                className="h-7 text-[10px] font-bold text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/50"
+              >
+                Connect Personal Gmail
               </Button>
             </div>
-          ) : (
-            <form onSubmit={handleSendMail} className="space-y-4 pt-2">
+          )}
+
+          <form onSubmit={handleSendMail} className="space-y-4 pt-2">
               <div className="space-y-1">
                 <Label htmlFor="mailTo" className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Recipient Email (To)</Label>
                 <Input
@@ -739,7 +740,6 @@ export function DispatchClient() {
                 </Button>
               </DialogFooter>
             </form>
-          )}
         </DialogContent>
       </Dialog>
       

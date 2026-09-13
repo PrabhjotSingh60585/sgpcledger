@@ -285,7 +285,7 @@ const SalaryTable = ({
 
 
 export default function ReviewSalaryTab({ selectedUser, isEditOnly, navigateToTab, onEdit }: { selectedUser: UserProfile | null; isEditOnly?: boolean; navigateToTab?: (tab: string) => void; onEdit?: (salaryId: string) => void; }) {
-  const { salaries, employees, currentUser, currentUserProfile, deleteSalary, updateSalaryStatus, currentUserRole, getEntityName, getUserName, employeeGroups, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, lockSalary } = useData();
+  const { salaries, employees, currentUser, currentUserProfile, allUsers, deleteSalary, updateSalaryStatus, currentUserRole, getEntityName, getUserName, employeeGroups, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, lockSalary } = useData();
   const { toast } = useToast();
   const isAdmin = currentUserRole === 'admin';
   const isFinalApprover = (currentUserProfile?.role as string) === 'final-approver';
@@ -364,7 +364,12 @@ export default function ReviewSalaryTab({ selectedUser, isEditOnly, navigateToTa
           const emp = sal ? (employees || []).find(e => e.id === sal.employeeId) : null;
           updateSalaryStatus(salaryId, 'draft');
 
-          const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
+          const linkedUser = allUsers?.find(u => 
+            (emp?.id && u.employeeId === emp.id) || 
+            ((emp as any)?.userId && u.uid === (emp as any)?.userId) || 
+            (emp?.name && u.name?.trim().toLowerCase() === emp.name?.trim().toLowerCase())
+          );
+          const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email || linkedUser?.email;
           if (targetEmail && sal && emp) {
             sendSalaryRejectionNotificationAction({
               employeeName: emp.name,

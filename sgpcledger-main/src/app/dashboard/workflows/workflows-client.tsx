@@ -1,0 +1,685 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { useFirestore } from '@/firebase/provider';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { format } from 'date-fns';
+import {
+  GitPullRequest,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  RotateCcw,
+  Plus,
+  Search,
+  FileDown,
+  ShieldCheck,
+  Layers,
+  ArrowRight,
+  UserCheck,
+  History,
+  AlertCircle,
+  FileText
+} from 'lucide-react';
+import { jsPDF } from 'jspdf';
+import 'jspdf-autotable';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { useToast } from '@/hooks/use-toast';
+import { WorkflowDefinition, ApprovalRequest } from '@/lib/types';
+
+export function WorkflowsClient() {
+  const {
+    workflowDefinitions,
+    approvalRequests,
+    addWorkflowDefinition,
+    updateWorkflowDefinition,
+    deleteWorkflowDefinition,
+    createApprovalRequest,
+    processApprovalAction,
+    currentUser,
+    currentUserProfile,
+    currentBranchId
+  } = useData();
+
+  const db = useFirestore();
+  const { toast } = useToast();
+
+  const [activeTab, setActiveTab] = React.useState('inbox');
+  const [searchQuery, setSearchQuery] = React.useState('');
+
+  // Dialog States
+  const [isNewPolicyOpen, setIsNewPolicyOpen] = React.useState(false);
+  const [isNewRequestOpen, setIsNewRequestOpen] = React.useState(false);
+
+  // Policy Form State
+  const [policyModule, setPolicyModule] = React.useState<'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure'>('Advance');
+  const [policyTitle, setPolicyTitle] = React.useState('Tiered Advance Sanction');
+  const [minAmount, setMinAmount] = React.useState<number>(10000);
+  const [maxAmount, setMaxAmount] = React.useState<number>(500000);
+  const [step1Role, setStep1Role] = React.useState('Internal Auditor / Accountant');
+  const [step2Role, setStep2Role] = React.useState('Branch Manager / Secretary');
+  const [step3Role, setStep3Role] = React.useState('President / General Secretary');
+
+  // Request Form State
+  const [reqModule, setReqModule] = React.useState<'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure'>('Advance');
+  const [reqTitle, setReqTitle] = React.useState('');
+  const [reqAmount, setReqAmount] = React.useState<number>(25000);
+  const [reqRefId, setReqRefId] = React.useState('');
+
+  // Metrics
+  const pendingRequests = approvalRequests?.filter(r => r.status === 'Pending') || [];
+  const approvedRequests = approvalRequests?.filter(r => r.status === 'Approved') || [];
+  const rejectedRequests = approvalRequests?.filter(r => r.status === 'Rejected') || [];
+  const activePoliciesCount = workflowDefinitions?.filter(w => w.isActive).length || 0;
+
+  // Handle Add Policy
+  const handleAddPolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await addWorkflowDefinition({
+        module: policyModule,
+        title: policyTitle,
+        minAmount: Number(minAmount) || 0,
+        maxAmount: Number(maxAmount) || undefined,
+        isActive: true,
+        steps: [
+          { stepNumber: 1, role: step1Role, actionName: 'Initial Audit & Verification' },
+          { stepNumber: 2, role: step2Role, actionName: 'Departmental Sanction' },
+          { stepNumber: 3, role: step3Role, actionName: 'Final Executive Approval' }
+        ]
+      });
+
+      toast({ title: 'Policy Created', description: `Workflow chain configured for ${policyModule}.` });
+      setIsNewPolicyOpen(false);
+    } catch (err: any) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  // Handle Create Request
+  const handleCreateRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reqTitle || !reqAmount) {
+      toast({ title: 'Validation Error', description: 'Title and amount are required.', variant: 'destructive' });
+      return;
+    }
+
+    try {
+      await createApprovalRequest({
+        module: reqModule,
+        referenceId: reqRefId || `REQ-${Date.now().toString().slice(-6)}`,
+        referenceTitle: reqTitle,
+        amount: Number(reqAmount),
+        requestedBy: currentUser?.uid || 'user',
+        requestedByName: currentUserProfile?.displayName || currentUser?.email || 'Officer'
+      });
+
+      toast({ title: 'Request Submitted', description: 'Placed into sequential approval queue.' });
+      setIsNewRequestOpen(false);
+      setReqTitle('');
+    } catch (err: any) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  // Handle Approval Action
+  const handleApprovalAction = async (requestId: string, action: 'Approved' | 'Rejected' | 'Sent Back') => {
+    const comments = prompt(`Enter comments or justification for ${action}:`);
+    if (comments === null) return; // cancelled
+
+    try {
+      await processApprovalAction(requestId, action, comments);
+      toast({
+        title: `Action Recorded: ${action}`,
+        description: `Approval request was updated successfully.`
+      });
+    } catch (err: any) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  // Export Governance Audit Slip with Anti-Fake QR Code
+  const handleDownloadApprovalSlip = async (req: ApprovalRequest) => {
+    try {
+      const doc = new jsPDF();
+
+      doc.setFontSize(18);
+      doc.setTextColor(30, 41, 59);
+      doc.text('SGPC MULTI-TIER SANCTION ORDER', 105, 25, { align: 'center' });
+
+      doc.setFontSize(10);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Official Sequential Governance Approval • Anti-Counterfeit Stamped', 105, 32, { align: 'center' });
+
+      doc.setDrawColor(226, 232, 240);
+      doc.setLineWidth(0.5);
+      doc.line(20, 38, 190, 38);
+
+      const requestDetails = [
+        ['Sanction Request ID', req.id],
+        ['Voucher / Reference', req.referenceId],
+        ['Department / Category', req.module.toUpperCase()],
+        ['Title / Purpose', req.referenceTitle],
+        ['Sanctioned Amount', `INR ${req.amount.toLocaleString()}`],
+        ['Initiated By', req.requestedByName],
+        ['Current Governance Status', req.status.toUpperCase()],
+        ['Initiation Date', format(new Date(req.createdAt), 'dd MMM yyyy, hh:mm a')]
+      ];
+
+      (doc as any).autoTable({
+        startY: 45,
+        head: [['Specification', 'Sanction Parameters']],
+        body: requestDetails,
+        theme: 'striped',
+        headStyles: { fillColor: [30, 58, 138], textColor: 255 },
+        styles: { fontSize: 9, cellPadding: 4 }
+      });
+
+      // Chain of Custody Table
+      const historyRows = req.history.map((h, i) => [
+        `Tier ${h.stepIndex + 1}: ${h.stepRole}`,
+        h.action.toUpperCase(),
+        h.actionByName,
+        format(new Date(h.timestamp), 'dd MMM yyyy, hh:mm a'),
+        h.comments || 'No remarks'
+      ]);
+
+      (doc as any).autoTable({
+        startY: (doc as any).lastAutoTable.finalY + 10,
+        head: [['Governance Tier & Authority', 'Verdict', 'Signatory Name', 'Timestamp', 'Official Remarks']],
+        body: historyRows,
+        theme: 'grid',
+        headStyles: { fillColor: [51, 65, 85], textColor: 255 },
+        styles: { fontSize: 8, cellPadding: 3 }
+      });
+
+      // Stamp with QR code
+      await generateSecurePdf(
+        db,
+        doc,
+        `Sanction Order - ${req.referenceTitle} - INR ${req.amount}`,
+        currentUser?.uid || 'system',
+        currentBranchId || 'main'
+      );
+
+      doc.save(`SGPC_Sanction_${req.referenceId}_${req.id.slice(0, 6)}.pdf`);
+      toast({ title: 'Slip Downloaded', description: 'Sanction slip generated with anti-fake verification code.' });
+    } catch (err: any) {
+      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  return (
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <h2 className="text-3xl font-bold tracking-tight text-brand-900 dark:text-brand-100">
+              Multi-Tier Approval Workflow Engine
+            </h2>
+            <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-200">
+              Governance Control
+            </Badge>
+          </div>
+          <p className="text-muted-foreground mt-1 text-sm sm:text-base">
+            Establish institutional governance rules, sequential sanction chains, and review pending approval queues.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <Dialog open={isNewPolicyOpen} onOpenChange={setIsNewPolicyOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" className="gap-2 text-xs">
+                <Layers className="w-4 h-4" /> New Workflow Rule
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-xl">
+              <DialogHeader>
+                <DialogTitle>Configure Approval Workflow Chain</DialogTitle>
+                <DialogDescription>
+                  Define mandatory sequential approval tiers based on amount and department.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleAddPolicy} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="polMod">Operational Module</Label>
+                    <Select value={policyModule} onValueChange={(v: any) => setPolicyModule(v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Advance">Advance Disbursements</SelectItem>
+                        <SelectItem value="Procurement">Purchase Orders (Procurement)</SelectItem>
+                        <SelectItem value="Expenditure">Direct Expenses</SelectItem>
+                        <SelectItem value="Leave">Staff Leave Applications</SelectItem>
+                        <SelectItem value="Salary">Payroll Batch Approval</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="polTitle">Workflow Policy Title</Label>
+                    <Input id="polTitle" value={policyTitle} onChange={(e) => setPolicyTitle(e.target.value)} required />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="minAmt">Minimum Threshold (₹)</Label>
+                    <Input id="minAmt" type="number" value={minAmount} onChange={(e) => setMinAmount(Number(e.target.value))} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="maxAmt">Maximum Threshold (₹)</Label>
+                    <Input id="maxAmt" type="number" value={maxAmount} onChange={(e) => setMaxAmount(Number(e.target.value))} />
+                  </div>
+                </div>
+
+                <div className="space-y-3 bg-slate-50 dark:bg-slate-900 p-3 rounded-lg border">
+                  <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Sequential Sanction Tiers
+                  </h4>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold w-12">Tier 1:</span>
+                      <Input value={step1Role} onChange={(e) => setStep1Role(e.target.value)} placeholder="Audit Officer" className="text-xs h-8" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold w-12">Tier 2:</span>
+                      <Input value={step2Role} onChange={(e) => setStep2Role(e.target.value)} placeholder="Branch Manager" className="text-xs h-8" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold w-12">Tier 3:</span>
+                      <Input value={step3Role} onChange={(e) => setStep3Role(e.target.value)} placeholder="General Secretary" className="text-xs h-8" />
+                    </div>
+                  </div>
+                </div>
+
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setIsNewPolicyOpen(false)}>Cancel</Button>
+                  <Button type="submit">Activate Policy</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={isNewRequestOpen} onOpenChange={setIsNewRequestOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2 bg-brand-600 hover:bg-brand-700 text-white text-xs">
+                <Plus className="w-4 h-4" /> Submit for Sanction
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Submit Request for Multi-Tier Sanction</DialogTitle>
+                <DialogDescription>
+                  Enter expenditure details to route through the authorized approval hierarchy.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleCreateRequest} className="space-y-4">
+                <div className="space-y-2">
+                  <Label htmlFor="reqModule">Department / Module</Label>
+                  <Select value={reqModule} onValueChange={(v: any) => setReqModule(v)}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Advance">Staff Advance</SelectItem>
+                      <SelectItem value="Procurement">Vendor Purchase Order</SelectItem>
+                      <SelectItem value="Expenditure">Emergency Repair Expense</SelectItem>
+                      <SelectItem value="Salary">Salary Adjustment</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="reqTitle">Request Title / Purpose *</Label>
+                  <Input
+                    id="reqTitle"
+                    placeholder="e.g. Bulk Wheat Procurement for Langar"
+                    value={reqTitle}
+                    onChange={(e) => setReqTitle(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="reqAmount">Total Amount (₹) *</Label>
+                    <Input
+                      id="reqAmount"
+                      type="number"
+                      value={reqAmount}
+                      onChange={(e) => setReqAmount(Number(e.target.value))}
+                      required
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="reqRef">Voucher / PO Ref #</Label>
+                    <Input
+                      id="reqRef"
+                      placeholder="PO-2026-089"
+                      value={reqRefId}
+                      onChange={(e) => setReqRefId(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setIsNewRequestOpen(false)}>Cancel</Button>
+                  <Button type="submit">Submit Request</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="border-brand-100 dark:border-brand-800 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Pending Action</CardTitle>
+            <Clock className="w-5 h-5 text-amber-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-amber-600">{pendingRequests.length}</div>
+            <p className="text-xs text-muted-foreground mt-1">Awaiting officer sanction</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-brand-100 dark:border-brand-800 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Approved Orders</CardTitle>
+            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-emerald-600">{approvedRequests.length}</div>
+            <p className="text-xs text-muted-foreground mt-1">Fully signed by all tiers</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-brand-100 dark:border-brand-800 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Rejected / Revoked</CardTitle>
+            <XCircle className="w-5 h-5 text-rose-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-rose-600">{rejectedRequests.length}</div>
+            <p className="text-xs text-muted-foreground mt-1">Declined or sent back</p>
+          </CardContent>
+        </Card>
+
+        <Card className="border-brand-100 dark:border-brand-800 shadow-sm">
+          <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Active Chains</CardTitle>
+            <Layers className="w-5 h-5 text-brand-600" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-brand-600">{activePoliciesCount} Rules</div>
+            <p className="text-xs text-muted-foreground mt-1">Multi-tier governance active</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+        <TabsList className="bg-brand-50/60 dark:bg-brand-900/20 p-1 border border-brand-100/50">
+          <TabsTrigger value="inbox" className="gap-2">
+            <Clock className="w-4 h-4" /> Pending Sanctions ({pendingRequests.length})
+          </TabsTrigger>
+          <TabsTrigger value="policies" className="gap-2">
+            <Layers className="w-4 h-4" /> Approval Policies
+          </TabsTrigger>
+          <TabsTrigger value="history" className="gap-2">
+            <History className="w-4 h-4" /> Audit Roster
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Tab 1: Pending Sanctions Inbox */}
+        <TabsContent value="inbox" className="space-y-4">
+          {pendingRequests.length === 0 ? (
+            <Card className="border-dashed">
+              <CardContent className="py-12 text-center text-muted-foreground">
+                <CheckCircle2 className="w-12 h-12 mx-auto mb-3 opacity-20 text-emerald-600" />
+                <p>Inbox is clear! No requests awaiting sanction.</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {pendingRequests.map(req => {
+                const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
+                const totalSteps = def?.steps.length || 3;
+                const currentStep = req.currentStepIndex + 1;
+                const currentRole = def?.steps[req.currentStepIndex]?.role || 'Reviewing Officer';
+
+                return (
+                  <Card key={req.id} className="border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-all">
+                    <CardHeader className="pb-3">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="font-semibold text-brand-900 bg-brand-50 border-brand-200">
+                              {req.module}
+                            </Badge>
+                            <span className="font-mono text-xs text-muted-foreground font-medium">
+                              Ref: {req.referenceId}
+                            </span>
+                          </div>
+                          <CardTitle className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-1">
+                            {req.referenceTitle}
+                          </CardTitle>
+                          <CardDescription className="text-xs">
+                            Submitted by {req.requestedByName} on {format(new Date(req.createdAt), 'dd MMM yyyy')}
+                          </CardDescription>
+                        </div>
+                        <div className="text-right">
+                          <div className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+                            ₹{req.amount.toLocaleString()}
+                          </div>
+                          <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[11px] gap-1">
+                            <Clock className="w-3 h-3" /> Tier {currentStep} of {totalSteps}: {currentRole}
+                          </Badge>
+                        </div>
+                      </div>
+                    </CardHeader>
+
+                    <CardContent className="space-y-4 pt-1">
+                      {/* Visual Stepper Pipeline */}
+                      <div className="bg-slate-50 dark:bg-slate-900/60 p-3 rounded-lg border border-slate-200/80 dark:border-slate-800">
+                        <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                          Sequential Sanction Pipeline
+                        </div>
+                        <div className="flex items-center justify-between relative">
+                          {Array.from({ length: totalSteps }).map((_, idx) => {
+                            const stepRoleName = def?.steps[idx]?.role || `Tier ${idx + 1}`;
+                            const isCompleted = idx < req.currentStepIndex;
+                            const isCurrent = idx === req.currentStepIndex;
+
+                            return (
+                              <div key={idx} className="flex-1 flex flex-col items-center text-center relative z-10">
+                                <div
+                                  className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold transition-all ${
+                                    isCompleted
+                                      ? 'bg-emerald-600 text-white shadow-sm'
+                                      : isCurrent
+                                      ? 'bg-brand-600 text-white ring-4 ring-brand-100 dark:ring-brand-900 animate-pulse'
+                                      : 'bg-slate-200 text-slate-500 dark:bg-slate-800'
+                                  }`}
+                                >
+                                  {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : idx + 1}
+                                </div>
+                                <span className={`text-[10px] mt-1.5 font-medium max-w-[90px] truncate ${isCurrent ? 'text-brand-900 dark:text-brand-200 font-bold' : 'text-muted-foreground'}`}>
+                                  {stepRoleName}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Action Buttons */}
+                      <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2 border-t">
+                        <div className="text-xs text-muted-foreground">
+                          Action Required: <span className="font-semibold text-slate-800 dark:text-slate-200">{currentRole}</span>
+                        </div>
+                        <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                            onClick={() => handleApprovalAction(req.id, 'Rejected')}
+                          >
+                            <XCircle className="w-3.5 h-3.5 mr-1" /> Reject
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs text-amber-700 hover:text-amber-800 hover:bg-amber-50"
+                            onClick={() => handleApprovalAction(req.id, 'Sent Back')}
+                          >
+                            <RotateCcw className="w-3.5 h-3.5 mr-1" /> Send Back
+                          </Button>
+                          <Button
+                            size="sm"
+                            className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                            onClick={() => handleApprovalAction(req.id, 'Approved')}
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                            {currentStep === totalSteps ? 'Final Sanction' : 'Approve Tier'}
+                          </Button>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Tab 2: Workflow Policies */}
+        <TabsContent value="policies" className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {workflowDefinitions?.length === 0 ? (
+              <Card className="col-span-2 border-dashed">
+                <CardContent className="py-12 text-center text-muted-foreground">
+                  <Layers className="w-12 h-12 mx-auto mb-3 opacity-20" />
+                  <p>No workflow policies configured yet.</p>
+                </CardContent>
+              </Card>
+            ) : (
+              workflowDefinitions?.map(policy => (
+                <Card key={policy.id} className="border border-slate-200 dark:border-slate-800">
+                  <CardHeader className="pb-2">
+                    <div className="flex items-center justify-between">
+                      <Badge variant="outline" className="text-brand-900 bg-brand-50 border-brand-200">
+                        {policy.module}
+                      </Badge>
+                      <Badge className="bg-emerald-100 text-emerald-800 text-[10px]">Active Rule</Badge>
+                    </div>
+                    <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">
+                      {policy.title}
+                    </CardTitle>
+                    <CardDescription className="text-xs">
+                      Threshold: ₹{policy.minAmount.toLocaleString()} {policy.maxAmount ? `to ₹${policy.maxAmount.toLocaleString()}` : 'and above'}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-2 pt-1">
+                    <div className="text-xs font-semibold text-muted-foreground">Configured Sequential Tiers:</div>
+                    <div className="space-y-1.5">
+                      {policy.steps.map((step, idx) => (
+                        <div key={idx} className="flex items-center gap-2 text-xs bg-slate-50 dark:bg-slate-900 p-2 rounded border">
+                          <span className="w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-[10px]">
+                            {idx + 1}
+                          </span>
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">{step.role}</span>
+                          <span className="text-muted-foreground text-[11px]">({step.actionName})</span>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
+          </div>
+        </TabsContent>
+
+        {/* Tab 3: Completed Audit Roster */}
+        <TabsContent value="history" className="space-y-4">
+          <Card className="border-brand-100/60 dark:border-brand-800/60 shadow-md">
+            <CardHeader className="bg-gradient-to-r from-brand-50/50 to-transparent dark:from-brand-900/20">
+              <CardTitle>Governance Sanction Roster</CardTitle>
+              <CardDescription>Audited historical approval decisions, signatory timestamps, and anti-fake slips.</CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader className="bg-brand-50/30 dark:bg-brand-900/10">
+                  <TableRow>
+                    <TableHead>Voucher / Title</TableHead>
+                    <TableHead>Department</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Requester</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {approvalRequests?.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
+                        No historical requests logged.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    approvalRequests?.map(req => (
+                      <TableRow key={req.id}>
+                        <TableCell>
+                          <div className="font-semibold text-xs text-slate-900 dark:text-slate-100">
+                            {req.referenceTitle}
+                          </div>
+                          <div className="text-[10px] text-muted-foreground font-mono">Ref: {req.referenceId}</div>
+                        </TableCell>
+                        <TableCell><Badge variant="outline">{req.module}</Badge></TableCell>
+                        <TableCell className="font-bold text-xs font-mono">₹{req.amount.toLocaleString()}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{req.requestedByName}</TableCell>
+                        <TableCell>
+                          <Badge
+                            className={`text-[10px] ${
+                              req.status === 'Approved'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : req.status === 'Pending'
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {req.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="text-xs h-7 gap-1 text-brand-700 hover:text-brand-800"
+                            onClick={() => handleDownloadApprovalSlip(req)}
+                          >
+                            <FileDown className="w-3.5 h-3.5" /> Sanction Slip
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

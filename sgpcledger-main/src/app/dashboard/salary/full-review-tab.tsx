@@ -631,7 +631,11 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         await approveAllSalaries(); 
         toast({ title: "Batch Approved", description: `Successfully processed ${submittedSalaries.length} records.` }); 
 
-        const branchManager = allUsers?.find(u => u.uid === submittedSalaries[0].branchId);
+        const targetBranchId = submittedSalaries[0].branchId;
+        const branchManager = allUsers?.find(u => 
+          (u.branchId === targetBranchId || u.governedBranchIds?.includes(targetBranchId) || u.uid === targetBranchId) &&
+          (u.role === 'branch' || u.role === 'admin')
+        ) || allUsers?.find(u => u.branchId === targetBranchId) || allUsers?.find(u => u.role === 'admin');
         if (branchManager?.email) {
           dispatchSalaryStatusUpdateEmailAction({
             recipientEmail: branchManager.email,

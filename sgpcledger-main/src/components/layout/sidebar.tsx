@@ -36,6 +36,11 @@ import {
   Sparkles,
   Zap,
   GraduationCap,
+  Coins,
+  BedDouble,
+  Truck,
+  PieChart,
+  GitPullRequest,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -113,6 +118,14 @@ export function AppSidebar() {
       ]
     },
     {
+      label: 'SEVA & INSTITUTION',
+      items: [
+        { href: '/dashboard/donations', label: 'Donations & Golak', icon: Coins, featureId: 'donations' },
+        { href: '/dashboard/sarai', label: 'Sarai & Yatris', icon: BedDouble, featureId: 'sarai' },
+        { href: '/dashboard/fleet', label: 'Fleet & Transport', icon: Truck, featureId: 'fleet' },
+      ]
+    },
+    {
       label: 'PROCUREMENT & ASSETS',
       items: [
         { href: '/dashboard/bill-management', label: 'Procurement Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
@@ -121,8 +134,10 @@ export function AppSidebar() {
       ]
     },
     {
-      label: 'RECONCILIATION',
+      label: 'FINANCE & GOVERNANCE',
       items: [
+        { href: '/dashboard/budgets', label: 'Budget vs Actuals', icon: PieChart, featureId: 'budgets' },
+        { href: '/dashboard/workflows', label: 'Approval Workflows', icon: GitPullRequest, featureId: 'workflows' },
         { href: '/dashboard/brs', label: 'BRS Terminal', icon: Scale, duty: 'canManageBRS', featureId: 'brs' },
         { href: '/dashboard/cheque-register', label: 'Instrument Registry', icon: FileCheck2, duty: 'canManageCheques', featureId: 'cheque' },
         { href: '/dashboard/my-bank-details', label: 'Bank Registry', icon: Landmark, duty: 'canManageBankDetails', featureId: 'bank' },

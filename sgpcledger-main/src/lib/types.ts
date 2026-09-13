@@ -91,6 +91,24 @@ export type AuditLogEntry = {
   details?: Record<string, unknown>;
 };
 
+export type Branch = {
+  id: string;
+  branchId: string;
+  branchName: string;
+  branchType: 'Gurdwara' | 'Hospital' | 'School/College' | 'Section Office' | 'Store Depot' | 'Other';
+  contactEmail?: string;
+  contactPhone?: string;
+  headOfBranch?: string;
+  maxCashInHandLimit?: number;
+  monthlyDisbursementBudget?: number;
+  maxStaffQuota?: number;
+  status: 'active' | 'suspended' | 'audit_lock' | 'closed';
+  dispatchPrefix?: string;
+  adminId?: string;
+  createdAt?: string;
+  createdBy?: string;
+};
+
 export type UserProfile = {
   uid: string;
   id?: string;
@@ -144,6 +162,17 @@ export type UserProfile = {
   };
   keyboardShortcuts?: ShortcutConfigItem[];
   assignedDuties?: { [key: string]: boolean };
+  dutyMatrix?: {
+    canApproveSalaries?: boolean;
+    canDisbursePayments?: boolean;
+    canOverrideLeaves?: boolean;
+    canSanctionPurchaseOrders?: boolean;
+    canIssueStoreInventory?: boolean;
+    canExportFinancialReports?: boolean;
+    canManageUsers?: boolean;
+  };
+  subAdminScope?: 'Finance Admin' | 'HR & Payroll Admin' | 'Store & Inventory Admin' | 'None';
+  linkedEmployeeDocId?: string;
   gmailAuthorized?: boolean;
   gmailEmail?: string;
   gmailAccessToken?: string;
@@ -1212,5 +1241,210 @@ export const defaultTwoFactorPolicyTree: TwoFactorPolicyTree = {
   superAdminPolicyChange: true,
   sessionGraceMinutes: 10,
 };
+
+export type Donation = {
+  id: string;
+  branchId: string;
+  donorName: string;
+  donorPhone?: string;
+  donorEmail?: string;
+  donorAddress?: string;
+  donorPan?: string;
+  amount: number;
+  paymentMode: 'Cash' | 'Cheque' | 'Online/UPI' | 'Bank Transfer';
+  referenceNo?: string;
+  date: string;
+  fundType: 'General' | 'Langar' | 'Building' | 'Education' | 'Medical' | 'Other';
+  remarks?: string;
+  status: 'Pending' | 'Realized' | 'Bounced';
+  receiptNo?: string;
+  createdBy: string;
+  createdAt: string;
+};
+
+export type GolakCount = {
+  id: string;
+  branchId: string;
+  date: string;
+  golakName: string;
+  countedBy: string;
+  verifiedBy?: string;
+  denominations: {
+    '2000'?: number;
+    '500'?: number;
+    '200'?: number;
+    '100'?: number;
+    '50'?: number;
+    '20'?: number;
+    '10'?: number;
+    'coins'?: number;
+  };
+  totalAmount: number;
+  status: 'Draft' | 'Submitted' | 'Verified' | 'Deposited';
+  bankDepositReference?: string;
+  remarks?: string;
+  createdAt: string;
+};
+
+export type SecureDocumentLog = {
+  id: string;
+  type: 'PDF' | 'Excel';
+  title: string;
+  generatedBy: string;
+  branchId: string;
+  timestamp: string;
+  checksum: string;
+};
+
+export type Room = {
+  id: string;
+  branchId: string;
+  roomNumber: string;
+  type: 'Single' | 'Double' | 'Family' | 'Dormitory';
+  status: 'Available' | 'Occupied' | 'Maintenance' | 'Reserved';
+  pricePerNight: number;
+  capacity: number;
+  amenities: string[];
+};
+
+export type Guest = {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  idProofType: 'Aadhaar' | 'Passport' | 'Driving License' | 'Other';
+  idProofNumber: string;
+  address: string;
+};
+
+export type Booking = {
+  id: string;
+  branchId: string;
+  roomId: string;
+  guestId: string;
+  checkInDate: string;
+  checkOutDate: string;
+  status: 'Reserved' | 'Checked-In' | 'Checked-Out' | 'Cancelled';
+  totalAmount: number;
+  amountPaid: number;
+  securityDeposit: number;
+  paymentMode: 'Cash' | 'Online/UPI' | 'Card';
+  createdBy: string;
+  createdAt: string;
+};
+
+export type Vehicle = {
+  id: string;
+  branchId: string;
+  registrationNumber: string;
+  makeModel: string;
+  type: 'Bus' | 'Ambulance' | 'Seva Van' | 'Tractor' | 'Car' | 'Truck' | 'Other';
+  capacity: number;
+  driverName?: string;
+  driverPhone?: string;
+  status: 'Active' | 'Under Maintenance' | 'Decommissioned';
+  insuranceExpiry?: string;
+  fitnessExpiry?: string;
+  pollutionExpiry?: string;
+  currentOdometer: number;
+  notes?: string;
+  createdAt?: string;
+};
+
+export type FuelLog = {
+  id: string;
+  branchId: string;
+  vehicleId: string;
+  date: string;
+  odometer: number;
+  fuelType: 'Diesel' | 'Petrol' | 'CNG' | 'Electric';
+  quantityLiters: number;
+  pricePerLiter: number;
+  totalCost: number;
+  fuelStation: string;
+  receiptNumber?: string;
+  driverName?: string;
+  notes?: string;
+  createdBy: string;
+  createdAt: string;
+};
+
+export type VehicleMaintenance = {
+  id: string;
+  branchId: string;
+  vehicleId: string;
+  serviceDate: string;
+  serviceType: 'Scheduled Service' | 'Repair' | 'Tire Replacement' | 'Insurance Renewal' | 'Other';
+  cost: number;
+  garageName: string;
+  odometer: number;
+  nextServiceDueOdometer?: number;
+  nextServiceDueDate?: string;
+  details: string;
+  status: 'Scheduled' | 'In Progress' | 'Completed';
+  createdBy: string;
+  createdAt: string;
+};
+
+export type FiscalBudget = {
+  id: string;
+  branchId: string;
+  fiscalYear: string; // e.g. "2026-2027"
+  budgetHeadId: string;
+  budgetHeadName: string;
+  allocatedAmount: number;
+  revisedAmount?: number;
+  warningThresholdPercent: number; // default 80
+  hardStop: boolean;
+  quarterlyLimits?: { q1?: number; q2?: number; q3?: number; q4?: number };
+  notes?: string;
+  updatedAt: string;
+  updatedBy: string;
+};
+
+export type WorkflowApprovalStep = {
+  stepNumber: number;
+  role: string;
+  assignedUserId?: string;
+  actionName: string;
+};
+
+export type WorkflowDefinition = {
+  id: string;
+  branchId: string;
+  module: 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure';
+  title: string;
+  minAmount: number;
+  maxAmount?: number;
+  steps: WorkflowApprovalStep[];
+  isActive: boolean;
+  createdAt: string;
+};
+
+export type ApprovalRequest = {
+  id: string;
+  branchId: string;
+  module: 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure';
+  referenceId: string;
+  referenceTitle: string;
+  amount: number;
+  requestedBy: string;
+  requestedByName: string;
+  currentStepIndex: number;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  history: {
+    stepIndex: number;
+    stepRole: string;
+    action: 'Approved' | 'Rejected' | 'Sent Back';
+    actionBy: string;
+    actionByName: string;
+    timestamp: string;
+    comments?: string;
+  }[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+
 
 

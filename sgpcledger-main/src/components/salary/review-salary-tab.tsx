@@ -368,7 +368,12 @@ export default function ReviewSalaryTab({ selectedUser, isEditOnly, navigateToTa
           const emp = sal ? (employees || []).find(e => e.id === sal.employeeId) : null;
           updateSalaryStatus(salaryId, 'draft');
 
-          const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email;
+          const linkedUser = allUsers?.find(u => 
+            (emp?.id && u.employeeId === emp.id) || 
+            ((emp as any)?.userId && u.uid === (emp as any)?.userId) || 
+            (emp?.name && u.name?.trim().toLowerCase() === emp.name?.trim().toLowerCase())
+          );
+          const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email || linkedUser?.email;
           if (targetEmail && sal && emp) {
             sendSalaryRejectionNotificationAction({
               employeeName: emp.name,
