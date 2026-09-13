@@ -197,7 +197,26 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
       }
     }
 
-    const finalBranchId = targetRole === 'branch' ? finalUid : branchId || 'main_branch';
+    const inviterProfile = (allUsers || []).find((u) => u.uid === inviterId);
+
+    // Resolve accurate adminId according to hierarchy: Super Admin > Admin > Branch > User
+    let resolvedAdminId = adminId;
+    if (!resolvedAdminId) {
+      if (targetRole === 'admin') {
+        resolvedAdminId = undefined;
+      } else if (targetRole === 'branch') {
+        resolvedAdminId = inviterProfile?.role === 'admin' ? inviterId : inviterProfile?.adminId;
+      } else {
+        // targetRole === 'user': Staff under branch inherit the branch's adminId, never the branch's UID
+        resolvedAdminId = inviterProfile?.role === 'branch'
+          ? inviterProfile.adminId
+          : (inviterProfile?.role === 'admin' ? inviterId : undefined);
+      }
+    }
+
+    const finalBranchId = targetRole === 'branch'
+      ? (branchId || finalUid)
+      : (branchId || (inviterProfile?.role === 'branch' ? inviterProfile.branchId : undefined) || 'main_branch');
 
     // Save profile to Firestore
     const userProfileData: Record<string, any> = {
@@ -212,7 +231,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
       assignedDuties: assignedDuties,
       mustChangePassword: Boolean(isInviteMode),
       isTemporaryPassword: Boolean(isInviteMode),
-      adminId: adminId || (targetRole === 'user' || targetRole === 'branch' ? inviterId : undefined),
+      adminId: resolvedAdminId || undefined,
       invitedBy: inviterId || 'system',
       invitedAt: new Date().toISOString(),
       inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
@@ -247,7 +266,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
             assignedDuties,
             mustChangePassword: Boolean(isInviteMode),
             isTemporaryPassword: Boolean(isInviteMode),
-            adminId: adminId || (targetRole === 'user' || targetRole === 'branch' ? inviterId : undefined),
+            adminId: resolvedAdminId || undefined,
             inviteStatus: isInviteMode ? 'pending' : 'active',
             invitedAt: new Date().toISOString(),
             inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),

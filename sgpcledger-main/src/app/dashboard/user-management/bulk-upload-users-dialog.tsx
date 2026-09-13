@@ -68,7 +68,8 @@ function generateSecureTempPassword(): string {
 }
 
 export function BulkUploadUsersDialog({ trigger }: { trigger?: React.ReactNode }) {
-  const { allUsers, currentUser, currentUserProfile, currentBranchId, addTeamMember } = useData();
+  const { allUsers, currentUser, currentUserRole, currentUserProfile, currentBranchId, addTeamMember } = useData();
+  const isAdmin = currentUserRole === 'admin';
   const { toast } = useToast();
 
   const [open, setOpen] = React.useState(false);
@@ -251,11 +252,21 @@ export function BulkUploadUsersDialog({ trigger }: { trigger?: React.ReactNode }
 
     const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
 
+    const resolvedAdminId = isAdmin
+      ? currentUser.uid
+      : (currentUserProfile?.adminId || '');
+
+    const resolvedBranchId = isAdmin
+      ? (currentBranchId || 'main_branch')
+      : (currentUserProfile?.branchId || currentUser.uid);
+
     for (let i = 0; i < validRows.length; i++) {
       const row = validRows[i];
       const tempPass = generateSecureTempPassword();
       const presetObj = getPresetById(row.presetId || 'general_staff');
       const duties = presetObj?.duties || {};
+      const isBranchRow = row.role === 'branch';
+      const targetBranchId = isBranchRow ? '' : resolvedBranchId;
 
       setProgressStatus(`Provisioning ${i + 1} of ${validRows.length}: ${row.name}...`);
 
@@ -267,7 +278,8 @@ export function BulkUploadUsersDialog({ trigger }: { trigger?: React.ReactNode }
           temporaryPassword: tempPass,
           role: row.role,
           designation: row.designation,
-          branchId: currentBranchId || currentUser.uid,
+          branchId: targetBranchId,
+          adminId: resolvedAdminId,
           assignedPresetId: row.presetId || 'general_staff',
           assignedDuties: duties,
           isInviteMode: true,
@@ -287,17 +299,19 @@ export function BulkUploadUsersDialog({ trigger }: { trigger?: React.ReactNode }
           // Register in local team members context
           const uid = result.user?.uid;
           if (uid && addTeamMember) {
+            const finalBranch = isBranchRow ? uid : (result.user?.branchId || targetBranchId);
             try {
               await addTeamMember({
                 id: uid,
                 name: row.name,
                 email: row.email,
                 role: row.designation,
+                branchId: finalBranch,
                 assignedPresetId: row.presetId || 'general_staff',
                 assignedDuties: duties,
                 mustChangePassword: true,
                 isTemporaryPassword: true,
-                adminId: currentUser.uid,
+                adminId: resolvedAdminId || undefined,
                 inviteStatus: 'pending',
                 invitedAt: new Date().toISOString(),
                 inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),

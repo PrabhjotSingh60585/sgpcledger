@@ -158,10 +158,10 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
   
   const selectedGroup = React.useMemo(() => (employeeGroups || []).find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
 
-  // CRITICAL: Ensure 'approve' is strictly for 'admin' role.
+  // CRITICAL: Ensure 'approve', 'reject', and 'hold' are strictly for 'admin' role. Branch is a submitter, not approver.
   const approvalActions = isAdmin 
     ? ['preview', 'approve', 'reject', 'hold'] 
-    : (isBranch ? ['preview', 'reject', 'hold', 'retract'] : ['retract']);
+    : (isBranch ? ['preview', 'retract'] : ['retract']);
 
   return (
     <div className="space-y-10 text-slate-900">

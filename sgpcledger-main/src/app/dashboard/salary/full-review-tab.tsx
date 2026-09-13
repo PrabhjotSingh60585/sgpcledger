@@ -673,9 +673,9 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
             totalRecords,
             totalNetSalary,
             branchName: currentUserProfile?.branchName,
-            statusText: 'Branch Authorized, Waiting for Final Approval',
-            actionRequired: 'The branch manager has reviewed the salary batch. Please login to authorize the final disbursement.',
-            senderName: currentUserProfile?.displayName || 'Branch Manager',
+            statusText: 'Branch Submitted, Awaiting Administrative Approval',
+            actionRequired: 'The branch desk has submitted this salary batch for audit. Please review and authorize the final disbursement.',
+            senderName: currentUserProfile?.displayName || 'Branch Desk',
             recipientName: adminUser.displayName || 'Administrator',
           });
           toast({ title: 'Admin Notified', description: 'The administrator has been notified to approve the batch.' });
@@ -692,7 +692,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
 
   const approvalActions = isAdmin 
     ? ['preview', 'approve', 'reject', 'edit', 'hold'] 
-    : (isBranch ? ['preview', 'reject', 'edit', 'hold', 'retract'] : ['retract']);
+    : (isBranch ? ['preview', 'edit', 'retract'] : ['retract']);
 
   return (
     <div className="space-y-10 text-slate-900">

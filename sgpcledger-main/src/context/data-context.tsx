@@ -205,7 +205,7 @@ interface DataContextType {
   lockAllShifts: () => Promise<void>;
   unlockAllShifts: () => Promise<void>;
   applyShiftToEmployees: (shiftId: string | null, employeeIds: string[]) => Promise<void>;
-  addTeamMember: (teamMemberData: Omit<TeamMember, 'createdBy' | 'branchId'>) => Promise<void>;
+  addTeamMember: (teamMemberData: Omit<TeamMember, 'createdBy' | 'branchId'> & { branchId?: string }) => Promise<void>;
   updateTeamMember: (memberId: string, updates: Partial<TeamMember>) => Promise<void>;
   deleteTeamMember: (memberId: string, email?: string) => Promise<void>;
   addRole: (roleData: Omit<Role, 'id' | 'userId' | 'branchId' | 'permissions'>) => Promise<void>;
@@ -408,13 +408,21 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const branchRootId = React.useMemo(() => {
     if (!user) return null; 
 
-    let candidate = user.uid;
-    if (isAdmin) candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || user.uid;
-    else if (isBranch) candidate = currentUserProfile?.branchId || user.uid;
-    else candidate = currentUserProfile?.branchId || user.uid;
+    let candidate: string | null = null;
+    if (isAdmin) {
+      // Admin has institutional oversight; candidate is only set when scoping to a specific branch
+      candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || null;
+    } else if (isBranch) {
+      candidate = currentUserProfile?.branchId || user.uid;
+    } else {
+      // Regular staff user is under a branch
+      candidate = currentUserProfile?.branchId || null;
+    }
+
+    if (!candidate) return null;
 
     // Guard against email strings as branch IDs: resolve genuine UID
-    if (candidate && candidate.includes('@')) {
+    if (candidate.includes('@')) {
       // 1. Try currentUserProfile.uid if genuine
       if (isGenuineUid(currentUserProfile?.uid)) return currentUserProfile!.uid;
 
@@ -988,7 +996,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const addOpeningBalanceCredit = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'advances', id), { id, requestId: `open_${Date.now()}`, partyId: user.uid, date: new Date(d.date).toISOString(), budget: 'Opening Balance', description: 'Bank Opening Balance', amount: d.amount, approvedAmount: d.amount, adjustedAmount: 0, status: 'Approved', userId: user.uid, branchId: branchRootId, bankAccountId: d.bankAccountId, type: 'manual_credit' }); } }, [user, db, branchRootId]);
   const deleteManualCredit = React.useCallback(async (id: string) => { if (!user || !db || !branchRootId) return; const adv = advances?.find(a => a.id === id); if (!adv) return; await runTransaction(db, async (t) => { const ref = doc(db, 'users', branchRootId, 'advances', id); if (adv.budgetHeadId) { const hRef = doc(db, 'users', branchRootId, 'parties', adv.budgetHeadId); const hDoc = await t.get(hRef); if (hDoc.exists()) t.update(hRef, { preapprovedAmount: Math.max(0, (hDoc.data().preapprovedAmount || 0) - adv.amount) }); } t.delete(ref); }); }, [user, db, branchRootId, advances]);
   const clearAllManualCredits = React.useCallback(async () => { if (!db || !branchRootId || !advances) return; const batch = writeBatch(db); advances.filter(a => a.type === 'manual_credit').forEach(a => batch.delete(doc(db, 'users', branchRootId, 'advances', a.id))); await batch.commit(); }, [db, branchRootId, advances]);
-  const submitDraftsToSummary = React.useCallback(async (dr: Advance[]) => { if (!db || !branchRootId) return; const batch = writeBatch(db); dr.forEach(d => { if (d.status === 'Draft') batch.update(doc(db, 'users', branchRootId, 'advances', d.id), { status: 'IN_SUMMARY' }); }); await batch.commit(); const aid = '8zH7VYp5CzOTFTowKJiwcPf9f023'; const id = uuidv4(); await setDoc(doc(db, 'users', aid, 'notifications', id), { id, userId: aid, title: "Summary Audit Ready", message: `Branch ${currentUserProfile?.displayName} has submitted ${dr.length} requisitions for audit.`, type: 'warning', createdAt: new Date().toISOString(), read: false }); }, [db, branchRootId, currentUserProfile]);
+  const submitDraftsToSummary = React.useCallback(async (dr: Advance[]) => { if (!db || !branchRootId) return; const batch = writeBatch(db); dr.forEach(d => { if (d.status === 'Draft') batch.update(doc(db, 'users', branchRootId, 'advances', d.id), { status: 'IN_SUMMARY' }); }); await batch.commit(); const aid = currentUserProfile?.adminId || allUsers?.find(u => u.role === 'admin')?.uid || '8zH7VYp5CzOTFTowKJiwcPf9f023'; const id = uuidv4(); await setDoc(doc(db, 'users', aid, 'notifications', id), { id, userId: aid, title: "Summary Audit Ready", message: `Branch ${currentUserProfile?.displayName || 'Desk'} has submitted ${dr.length} requisitions for audit.`, type: 'warning', createdAt: new Date().toISOString(), read: false }); }, [db, branchRootId, currentUserProfile, allUsers]);
 
   const addExpense = React.useCallback(async (ed: any, p: Party | null) => { if (!user || !db || !branchRootId) return; await runTransaction(db, async (t) => { const eid = uuidv4(); const eRef = doc(db, 'users', branchRootId, 'expenses', eid); const isF = new Date(ed.date) >= FISCAL_2026_START; let bIds: string[] = []; if (ed.billIds) { for (const b of ed.billIds) { const bid = uuidv4(); t.set(doc(db, 'users', branchRootId, 'bills', bid), { id: bid, expenseId: eid, userId: user.uid, branchId: branchRootId, url: b.dataUrl, fileType: b.fileType, uploadDate: new Date().toISOString(), uploadedBy: user.uid, status: b.status || 'Pending' }); bIds.push(bid); } } if (p && isF) t.update(doc(db, 'users', branchRootId, 'parties', p.id), { utilizedAmount: (p.utilizedAmount || 0) + ed.amount }); t.set(eRef, { ...ed, id: eid, userId: user.uid, branchId: branchRootId, billIds: bIds, adjustments: [], status: 'Approved', createdBy: user.uid }); }); }, [user, db, branchRootId, FISCAL_2026_START]);
   const updateExpense = React.useCallback(async (id: string, uid: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'expenses', id), u); }, [db, branchRootId]);
@@ -1081,7 +1089,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const unlockAllShifts = React.useCallback(async () => { if (db && shifts) { const batch = writeBatch(db); shifts.forEach(s => batch.update(doc(db, 'shifts', s.id), { isLocked: false })); await batch.commit(); } }, [db, shifts]);
   const applyShiftToEmployees = React.useCallback(async (sid: string | null, eids: string[]) => { if (db) { const batch = writeBatch(db); eids.forEach(id => batch.update(doc(db, 'employees', id), { shiftId: sid })); await batch.commit(); } }, [db]);
 
-  const addTeamMember = React.useCallback(async (d: any) => { if (user && db && branchRootId) await setDoc(doc(db, 'users', branchRootId, 'team_members', d.id), { ...d, createdBy: user.uid, branchId: branchRootId }); }, [user, db, branchRootId]);
+  const addTeamMember = React.useCallback(async (d: any) => { if (user && db && branchRootId) await setDoc(doc(db, 'users', branchRootId, 'team_members', d.id), { ...d, createdBy: user.uid, branchId: d.branchId || branchRootId }); }, [user, db, branchRootId]);
   const updateTeamMember = React.useCallback(async (id: string, u: any) => { if (user && db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'team_members', id), sanitizeUpdate(u)); }, [user, db, branchRootId, sanitizeUpdate]);
   const deleteTeamMember = React.useCallback(async (id: string, email?: string) => {
     if (user) {

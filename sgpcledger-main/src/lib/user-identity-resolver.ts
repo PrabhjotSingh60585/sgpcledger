@@ -78,8 +78,11 @@ export async function resolveRealUserProfile(
             uid: data.uid,
             email: cleanEmail,
             displayName: data.displayName || cleanEmail.split('@')[0],
-            role: data.role || 'branch',
-            branchId: isGenuineUid(data.branchId) ? data.branchId : data.uid,
+            role: data.role || 'user',
+            branchId: isGenuineUid(data.branchId) ? data.branchId : (data.role === 'branch' ? data.uid : undefined),
+            adminId: data.adminId || undefined,
+            governedBranchIds: data.governedBranchIds || undefined,
+            branchName: data.branchName || undefined,
             twoFactorEnabled: Boolean(data.twoFactorEnabled),
             twoFactorSecret: data.twoFactorSecret || '',
             designation: data.designation,
@@ -104,8 +107,11 @@ export async function resolveRealUserProfile(
             uid: uDoc.id,
             email: cleanEmail,
             displayName: data.displayName || data.name || cleanEmail.split('@')[0],
-            role: data.role || 'branch',
-            branchId: isGenuineUid(data.branchId) ? data.branchId : uDoc.id,
+            role: data.role || 'user',
+            branchId: isGenuineUid(data.branchId) ? data.branchId : (data.role === 'branch' ? uDoc.id : undefined),
+            adminId: data.adminId || undefined,
+            governedBranchIds: data.governedBranchIds || undefined,
+            branchName: data.branchName || undefined,
             twoFactorEnabled: Boolean(data.twoFactorEnabled),
             twoFactorSecret: data.twoFactorSecret || '',
             designation: data.designation,
@@ -142,16 +148,17 @@ export async function resolveRealUserProfile(
       const empSnap = await getDocs(empQuery);
       if (!empSnap.empty) {
         const emp = empSnap.docs[0].data();
-        const branchId = isGenuineUid(emp?.branchId) ? emp.branchId : empSnap.docs[0].id;
-        console.log('[Identity Resolver] Found genuine branch reference in employees:', branchId);
+        const branchId = isGenuineUid(emp?.branchId) ? emp.branchId : undefined;
+        console.log('[Identity Resolver] Found employee reference for user:', empSnap.docs[0].id);
         return {
           uid: empSnap.docs[0].id,
           email: cleanEmail,
           displayName: emp.name || cleanEmail.split('@')[0],
-          role: 'branch',
+          role: emp.role || 'user',
           branchId,
+          adminId: emp.adminId || undefined,
           twoFactorEnabled: false,
-          designation: emp.designation || 'Branch Manager',
+          designation: emp.designation || 'Staff Member',
         };
       }
     } catch (_) {}

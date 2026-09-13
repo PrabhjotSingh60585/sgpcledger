@@ -110,6 +110,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
     currentUserRole,
     currentUserProfile,
     roles = [],
+    safeNonAdminUsers = [],
     addTeamMember,
   } = useData();
   const { toast } = useToast();
@@ -235,6 +236,11 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
     // Role
     setTargetRole('user');
 
+    // Branch ID if assigned
+    if ((emp as any).branchId) {
+      setTargetBranchId((emp as any).branchId);
+    }
+
     // Designation matching
     const matchingRole = (roles || []).find(
       (r) => r.name.toLowerCase().trim() === (emp.designation || '').toLowerCase().trim()
@@ -344,12 +350,29 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
       return;
     }
 
+    // Enforce branch selection when Admin creates a staff member
+    if (isAdmin && targetRole === 'user' && !targetBranchId) {
+      toast({
+        variant: 'destructive',
+        title: 'Target Branch Required',
+        description: 'Please select a registered branch desk for this staff member.',
+      });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
+      // Separate branchId and adminId according to hierarchy: Super Admin > Admin > Branch > User
       const effectiveBranchId =
         targetRole === 'branch'
           ? ''
-          : targetBranchId || currentUserProfile?.branchId || currentUser.uid;
+          : isAdmin
+            ? targetBranchId
+            : (currentUserProfile?.branchId || currentUser.uid);
+
+      const resolvedAdminId = isAdmin
+        ? currentUser.uid
+        : (currentUserProfile?.adminId || '');
 
       const portalUrl =
         typeof window !== 'undefined'
@@ -364,6 +387,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
         role: targetRole,
         designation: effectiveDesignation,
         branchId: effectiveBranchId,
+        adminId: resolvedAdminId,
         assignedPresetId: selectedPresetId,
         assignedDuties: customDuties,
         isInviteMode: mustChangePassword,
@@ -381,6 +405,10 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
 
       const createdUid = result.user?.uid;
       if (createdUid) {
+        const finalBranch = targetRole === 'branch'
+          ? createdUid
+          : (result.user?.branchId || effectiveBranchId || 'main_branch');
+
         // Also register in local team members context
         try {
           await addTeamMember({
@@ -388,11 +416,12 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
             name: name.trim(),
             email: email.toLowerCase().trim(),
             role: effectiveDesignation,
+            branchId: finalBranch,
             assignedPresetId: selectedPresetId,
             assignedDuties: customDuties,
             mustChangePassword: mustChangePassword,
             isTemporaryPassword: mustChangePassword,
-            adminId: currentUser.uid,
+            adminId: resolvedAdminId || undefined,
             inviteStatus: mustChangePassword ? 'pending' : 'active',
             invitedAt: new Date().toISOString(),
             inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
@@ -914,6 +943,31 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
                   </SelectContent>
                 </Select>
               </div>
+
+              {/* Branch Selector for Admin onboarding staff */}
+              {isAdmin && targetRole === 'user' && (
+                <div className="space-y-2">
+                  <Label className="text-xs font-black uppercase text-foreground tracking-wider flex items-center gap-1.5">
+                    <Building2 className="h-3.5 w-3.5 text-primary" />
+                    Assign to Registered Branch Desk / Branch ID*
+                  </Label>
+                  <Select
+                    value={targetBranchId}
+                    onValueChange={(val) => setTargetBranchId(val)}
+                  >
+                    <SelectTrigger className="h-11 rounded-xl bg-muted/30 border font-bold text-xs">
+                      <SelectValue placeholder="Select target branch desk..." />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-2xl shadow-2xl">
+                      {(safeNonAdminUsers || []).map((b) => (
+                        <SelectItem key={b.uid} value={b.uid} className="font-bold">
+                          {b.displayName || b.subheader || b.email} (ID: {b.uid.slice(0, 8)}...)
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
 
               {/* Designation Selector */}
               <div className="space-y-2">

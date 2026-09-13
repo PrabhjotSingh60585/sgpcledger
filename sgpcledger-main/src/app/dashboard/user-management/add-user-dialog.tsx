@@ -208,8 +208,19 @@ export function AddUserDialog() {
       return;
     }
 
-    setIsSubmitting(true);
     const profileRole: 'admin' | 'branch' | 'user' = isAdmin ? data.targetRole : 'user';
+
+    // Enforce target branch selection when an Admin creates a staff user
+    if (isAdmin && profileRole === 'user' && !data.targetBranchId) {
+      toast({
+        variant: 'destructive',
+        title: 'Target Branch Required',
+        description: 'Please select a registered branch desk for this staff member.',
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
 
     try {
       const selectedDesignation =
@@ -218,10 +229,20 @@ export function AddUserDialog() {
 
       const isInviteMode = activeTab === 'invite';
       const presetObj = getPresetById(selectedPresetId);
+      
+      // Separate branchId and adminId: Admin UID must NEVER become a branchId
       const targetBranchId =
         profileRole === 'branch'
           ? ''
-          : data.targetBranchId || currentUserProfile?.branchId || currentUser.uid;
+          : isAdmin
+            ? (data.targetBranchId || '')
+            : (currentUserProfile?.branchId || currentUser.uid);
+
+      // Branch account creating staff must inherit supervising Admin's ID, never branch UID as adminId
+      const targetAdminId = isAdmin
+        ? currentUser.uid
+        : (currentUserProfile?.adminId || '');
+
       const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
 
       const result = await provisionUserAccount({
@@ -231,6 +252,7 @@ export function AddUserDialog() {
         role: profileRole,
         designation: selectedDesignation,
         branchId: targetBranchId,
+        adminId: targetAdminId,
         assignedPresetId: selectedPresetId,
         assignedDuties: customDuties,
         isInviteMode: isInviteMode,
@@ -247,17 +269,21 @@ export function AddUserDialog() {
 
       const createdUid = result.user?.uid;
       if (createdUid) {
+        const finalBranch = profileRole === 'branch'
+          ? (result.user?.branchId || createdUid)
+          : (result.user?.branchId || targetBranchId || 'main_branch');
+
         const teamMemberData = {
           id: createdUid,
           name: data.name,
           email: data.email,
           role: selectedDesignation,
-          branchId: result.user?.branchId || targetBranchId || createdUid,
+          branchId: finalBranch,
           assignedPresetId: selectedPresetId,
           assignedDuties: customDuties,
           mustChangePassword: isInviteMode,
           isTemporaryPassword: isInviteMode,
-          adminId: currentUser.uid,
+          adminId: targetAdminId || undefined,
           inviteStatus: isInviteMode ? ('pending' as const) : ('active' as const),
           invitedAt: new Date().toISOString(),
           inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),

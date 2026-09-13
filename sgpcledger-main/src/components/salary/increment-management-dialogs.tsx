@@ -1049,7 +1049,7 @@ export function IncrementHistoryDialog({ employee }: { employee: Employee }) {
   const [sortOrder, setSortOrder] = React.useState<'newest' | 'oldest'>('newest');
   const [viewMode, setViewMode] = React.useState<'timeline' | 'table' | 'service_book'>('timeline');
 
-  const isAdmin = currentUserRole === 'admin' || currentUserRole === 'branch';
+  const isAdmin = currentUserRole === 'admin';
 
   // Selected increment for detail/edit modals
   const [selectedIncrementForDetail, setSelectedIncrementForDetail] = React.useState<Increment | null>(null);

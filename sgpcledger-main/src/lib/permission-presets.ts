@@ -322,8 +322,26 @@ export function getDutySummary(duties?: Record<string, boolean>) {
 }
 
 export function hasPermission(duty: string, role?: string, assignedDuties?: Record<string, boolean>): boolean {
-  // Super admins and Branch incharge/managers have full access to all branch operations
-  if (role === 'admin' || role === 'branch') return true;
+  // Super admins and Central Admins have full access across the system
+  if (role === 'admin' || role === 'superadmin' || role === 'super-admin') return true;
+  
+  // Strict administrative approvals that Branch and standard users NEVER have
+  // A Branch prepares and submits data; only Admin approves!
+  const adminOnlyApprovalDuties = [
+    'canManageSalaryApprovals',
+    'canApprovePurchaseOrders',
+  ];
+  if (role === 'branch' && adminOnlyApprovalDuties.includes(duty)) {
+    return false;
+  }
+
+  // Branch managers have operational access to local branch desks
+  if (role === 'branch') {
+    if (assignedDuties && assignedDuties[duty] !== undefined) {
+      return assignedDuties[duty] === true;
+    }
+    return true;
+  }
   
   // Core self-service duties available to all authenticated employees
   const selfServiceDuties = [

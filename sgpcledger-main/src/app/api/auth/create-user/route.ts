@@ -55,13 +55,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Only Super Admin can create administrators.' }, { status: 403 });
     }
     const effectiveAdminId = requester.isSuperAdmin
-      ? adminId
+      ? (targetRole === 'admin' ? undefined : adminId || undefined)
       : requester.isBranch
-        ? requester.profile.adminId || requester.uid
-        : requester.uid;
+        ? requester.profile.adminId || undefined
+        : (targetRole === 'admin' ? undefined : requester.uid);
     const effectiveInviterId = requester.uid;
     const finalBranchIdForRequest = targetRole === 'branch'
-      ? undefined
+      ? (branchId || undefined)
       : requester.isBranch
         ? requester.profile.branchId || 'main_branch'
         : branchId || 'main_branch';
@@ -124,7 +124,7 @@ export async function POST(req: Request) {
       }
 
       if (adminSdkWorked && finalUid) {
-        const finalBranchId = targetRole === 'branch' ? finalUid : finalBranchIdForRequest!;
+        const finalBranchId = targetRole === 'branch' ? (finalBranchIdForRequest || finalUid) : finalBranchIdForRequest!;
 
         // Save profile in Firestore via Admin DB
         const userProfileData: Record<string, any> = {
@@ -139,7 +139,7 @@ export async function POST(req: Request) {
           assignedDuties: assignedDuties,
           mustChangePassword: Boolean(isInviteMode),
           isTemporaryPassword: Boolean(isInviteMode),
-          adminId: effectiveAdminId || (targetRole === 'user' || targetRole === 'branch' ? effectiveInviterId : undefined),
+          adminId: effectiveAdminId || null,
           invitedBy: effectiveInviterId,
           invitedAt: new Date().toISOString(),
           inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
@@ -193,7 +193,7 @@ export async function POST(req: Request) {
             assignedDuties,
             mustChangePassword: Boolean(isInviteMode),
             isTemporaryPassword: Boolean(isInviteMode),
-            adminId: effectiveAdminId || (targetRole === 'user' || targetRole === 'branch' ? effectiveInviterId : undefined),
+            adminId: effectiveAdminId || null,
             inviteStatus: isInviteMode ? 'pending' : 'active',
             invitedAt: new Date().toISOString(),
             inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
@@ -265,11 +265,11 @@ export async function POST(req: Request) {
             role: { stringValue: targetRole },
             designation: { stringValue: designation },
             createdBy: { stringValue: effectiveInviterId },
-            branchId: { stringValue: targetRole === 'branch' ? finalUid : finalBranchIdForRequest },
+            branchId: { stringValue: targetRole === 'branch' ? (finalBranchIdForRequest || finalUid) : finalBranchIdForRequest },
             assignedPresetId: { stringValue: assignedPresetId },
             mustChangePassword: { booleanValue: Boolean(isInviteMode) },
             isTemporaryPassword: { booleanValue: Boolean(isInviteMode) },
-            adminId: { stringValue: effectiveAdminId || (targetRole === 'user' || targetRole === 'branch' ? effectiveInviterId : '') },
+            adminId: { stringValue: effectiveAdminId || '' },
             inviteExpiresAt: { stringValue: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString() },
             inviteStatus: { stringValue: isInviteMode ? 'pending' : 'active' },
             status: { stringValue: 'active' },

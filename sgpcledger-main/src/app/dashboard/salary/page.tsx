@@ -15,7 +15,7 @@ import { UserProfile, Salary } from '@/lib/types';
 import ApprovalsTab from './approvals-tab';
 import DraftsTab from './drafts-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
-import { Filter, X, FileText, ExternalLink, Banknote, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator } from 'lucide-react';
+import { Filter, X, FileText, ExternalLink, Banknote, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -56,6 +56,7 @@ export default function SalaryManagementPage() {
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'config', label: 'Logic Config', icon: Settings2 },
         { value: 'process', label: 'Calculator', icon: Calculator },
+        { value: 'approvals', label: 'Authorization Desk', icon: ShieldCheck },
         { value: 'adv-reports', label: 'Analytics', icon: BarChart3 },
         { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
       ];

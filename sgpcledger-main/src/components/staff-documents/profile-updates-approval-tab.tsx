@@ -64,9 +64,9 @@ export function ProfileUpdatesApprovalTab() {
                currentUserProfile?.role === 'payroll_officer' || 
                currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true ||
                currentUserProfile?.assignedDuties?.['canManageStaffProfiles'] === true;
-  const canApprove = isAdmin || isBranch || isHR;
+  const canApprove = isAdmin || isHR;
 
-  const defaultTab = (isAdmin || isBranch) ? 'stage2-admin' : isHR ? 'stage1-hr' : 'my-submissions';
+  const defaultTab = isAdmin ? 'stage2-admin' : isHR ? 'stage1-hr' : 'my-submissions';
   const [activeTab, setActiveTab] = React.useState<string>(defaultTab);
 
   const allReqs = staffProfileUpdateRequests || [];
@@ -212,7 +212,7 @@ export function ProfileUpdatesApprovalTab() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
         <div className="flex justify-center border-b">
           <TabsList className="bg-transparent h-auto p-0 gap-6 flex-wrap">
-            {(isHR || isAdmin || isBranch) && (
+            {(isHR || isAdmin) && (
               <TabsTrigger value="stage1-hr" className="rounded-none border-b-2 border-transparent data-[state=active]:border-amber-500 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-amber-500" />
                 Stage 1: HR Verification
@@ -223,7 +223,7 @@ export function ProfileUpdatesApprovalTab() {
                 )}
               </TabsTrigger>
             )}
-            {(isAdmin || isBranch) && (
+            {isAdmin && (
               <TabsTrigger value="stage2-admin" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-blue-600" />
                 Stage 2: Admin Approval
@@ -247,7 +247,7 @@ export function ProfileUpdatesApprovalTab() {
 
         <div className="pt-2">
           {/* Stage 1: HR Verification */}
-          {(isHR || isAdmin || isBranch) && (
+          {(isHR || isAdmin) && (
             <TabsContent value="stage1-hr" className="m-0 focus-visible:ring-0">
               <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                 <CardHeader className="bg-amber-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">
@@ -257,7 +257,7 @@ export function ProfileUpdatesApprovalTab() {
                       Stage 1: HR &amp; Payroll Officer Verification Desk
                     </CardTitle>
                     <CardDescription className="font-medium text-amber-700">
-                      Audit proposed staff profile updates, verify supporting evidence, add remarks, and forward to the Branch Admin.
+                      Audit proposed staff profile updates, verify supporting evidence, add remarks, and forward to Admin.
                     </CardDescription>
                   </div>
                   <div className="text-xs font-black text-amber-800 uppercase tracking-widest bg-amber-100 px-3 py-1.5 rounded-xl">
@@ -280,14 +280,14 @@ export function ProfileUpdatesApprovalTab() {
           )}
 
           {/* Stage 2: Admin Approval */}
-          {(isAdmin || isBranch) && (
+          {isAdmin && (
             <TabsContent value="stage2-admin" className="m-0 focus-visible:ring-0">
               <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                 <CardHeader className="bg-blue-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">
                   <div>
                     <CardTitle className="text-xl font-black text-blue-900 flex items-center gap-2">
                       <ShieldCheck className="h-5 w-5 text-blue-600" />
-                      Stage 2: Branch Admin Final Approval Desk
+                      Stage 2: Central Admin Final Approval Desk
                     </CardTitle>
                     <CardDescription className="font-medium text-blue-700">
                       Sanction verified staff profile changes to automatically apply updates directly to the employee database record.

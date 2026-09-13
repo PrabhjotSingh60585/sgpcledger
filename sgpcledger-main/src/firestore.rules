@@ -27,16 +27,22 @@ service cloud.firestore {
     // Standard profile lookup for institution management
     function isAdmin() {
       let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
-      return isSuperAdmin() || (isSignedIn() && exists(profilePath) && get(profilePath).data.role in ['admin', 'branch']);
+      return isSuperAdmin() || (isSignedIn() && exists(profilePath) && get(profilePath).data.role == 'admin');
+    }
+
+    function isBranch() {
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && exists(profilePath) && get(profilePath).data.role == 'branch';
     }
 
     // Branch membership check for multi-tenant isolation.
     function belongsToBranch(branchId) {
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
       return isSignedIn() && (
         isSuperAdmin() || 
-        request.auth.uid == branchId || 
-        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
-         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == branchId)
+        isAdmin() ||
+        (exists(profilePath) && get(profilePath).data.branchId == branchId) ||
+        (isBranch() && (request.auth.uid == branchId || (exists(profilePath) && get(profilePath).data.branchId == branchId)))
       );
     }
 
