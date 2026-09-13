@@ -47,31 +47,44 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { currentUser, currentUserRole, advances, salaries, currentUserProfile, leaveRequests, staffDocuments, isSuperAdmin } = useData();
 
-  const isAdmin = currentUserRole === 'admin';
-  const isBranch = currentUserRole === 'branch';
-  const isSuperAdminOnly = isSuperAdmin && currentUserProfile?.role !== 'admin';
+  const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+  const isAdmin = effectiveRole === 'admin';
+  const isBranch = effectiveRole === 'branch';
+  const isSuperAdminOnly = isSuperAdmin && !isAdmin;
 
   const can = (duty: string) => {
-    if (isAdmin) return true;
+    if (isAdmin || isBranch) return true;
+    const selfServiceDuties = [
+      'canManageSalary',
+      'canManageAdvances',
+      'canApproveLeaves',
+      'canAccessSettings',
+      'canAccessHelp',
+      'canAccessDashboard',
+      'canManageNotifications',
+      'canManageStaffProfiles',
+      'canViewLeaveHistory',
+    ];
+    if (selfServiceDuties.includes(duty)) return true;
     return currentUserProfile?.assignedDuties?.[duty] === true;
   };
 
   const pendingSalariesCount = React.useMemo(() => {
     if (!salaries) return 0;
-    if (isAdmin) {
+    if (isAdmin || isBranch) {
       return salaries.filter(s => s.status === 'submitted').length;
     }
     return salaries.filter(s => s.createdBy === currentUser?.uid && s.status === 'submitted').length;
-  }, [isAdmin, salaries, currentUser]);
+  }, [isAdmin, isBranch, salaries, currentUser]);
 
   const pendingAdvancesCount = React.useMemo(() => {
     if (!advances) return 0;
     const pendingStatuses = ['IN_SUMMARY', 'Pending'];
-    if (isAdmin) {
+    if (isAdmin || isBranch) {
       return advances.filter(a => pendingStatuses.includes(a.status)).length;
     }
     return advances.filter(a => a.userId === currentUser?.uid && pendingStatuses.includes(a.status)).length;
-  }, [isAdmin, advances, currentUser]);
+  }, [isAdmin, isBranch, advances, currentUser]);
 
   const pendingLeavesCount = React.useMemo(() => {
     if (!leaveRequests) return 0;
@@ -125,8 +138,8 @@ export function AppSidebar() {
     {
       label: 'PREFERENCES',
       items: [
-        { href: '/dashboard/settings', label: 'Configuration', icon: Settings2, duty: 'canAccessSettings' },
-        { href: '/dashboard/help', label: 'Knowledge Base', icon: LifeBuoy, duty: 'canAccessHelp' },
+        { href: '/dashboard/settings', label: 'Configuration', icon: Settings2 },
+        { href: '/dashboard/help', label: 'Knowledge Base', icon: LifeBuoy },
       ]
     }
   ];
@@ -141,7 +154,7 @@ export function AppSidebar() {
     : navGroups;
 
   const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty }: any) => {
-    if (roles && !roles.includes(currentUserRole)) return null;
+    if (roles && !roles.includes(effectiveRole)) return null;
     if (duty && !can(duty)) return null;
 
     const isActive = (pathname.startsWith(href) && href !== '/dashboard') || pathname === href;

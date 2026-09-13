@@ -60,13 +60,15 @@ export function AdvancesClient() {
     const expenses = allExpenses || [];
     const manualAdvancesLoading = isLoading || !allAdvances;
 
-    const isAdmin = currentUserRole === 'admin';
-    const canManageAdvances = isAdmin || hasPermission('canManageAdvances', currentUserRole, currentUserProfile?.assignedDuties);
+    const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+    const isAdmin = effectiveRole === 'admin';
+    const isBranch = effectiveRole === 'branch';
+    const canManageAdvances = isAdmin || isBranch || hasPermission('canManageAdvances', effectiveRole, currentUserProfile?.assignedDuties);
     
     const budgetHeadsAndGrants = React.useMemo(() => {
-        if (!parties || !currentBranchId) return [];
+        if (!parties) return [];
         return parties.filter(p => (p.type === 'Budget Head' || p.type === 'Grant'));
-    }, [parties, currentBranchId]);
+    }, [parties]);
 
     const pendingAdminAdvances = React.useMemo(() => {
         return (advances || []).filter(a => a.status === 'IN_SUMMARY').sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());

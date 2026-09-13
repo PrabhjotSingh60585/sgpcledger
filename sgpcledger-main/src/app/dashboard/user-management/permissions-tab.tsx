@@ -267,7 +267,10 @@ export default function PermissionsTab() {
     
     if (currentUserRole === 'branch') {
         const branchContextId = currentUserProfile?.branchId || currentUser.uid;
-        list = list.filter(u => u.branchId === branchContextId && u.role !== 'admin');
+        list = list.filter(u => 
+            u.role !== 'admin' && 
+            (!u.branchId || u.branchId === branchContextId || u.branchId === currentUser.uid || u.createdBy === currentUser.uid)
+        );
     }
 
     if (search) {

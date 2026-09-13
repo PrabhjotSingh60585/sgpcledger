@@ -226,8 +226,10 @@ export function ChequeRegisterClient() {
     const [searchQuery, setSearchQuery] = React.useState('');
     const { toast } = useToast();
 
-    const isAdmin = currentUserRole === 'admin';
-    const canManageCheques = isAdmin || hasPermission('canManageCheques', currentUserRole, currentUserProfile?.assignedDuties);
+    const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+    const isAdmin = effectiveRole === 'admin';
+    const isBranch = effectiveRole === 'branch';
+    const canManageCheques = isAdmin || isBranch || hasPermission('canManageCheques', effectiveRole, currentUserProfile?.assignedDuties);
 
     const filteredCheques = React.useMemo(() => {
         let list = [...(cheques || [])];

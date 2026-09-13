@@ -192,14 +192,16 @@ const GrantTable = ({ items, onItemSelect, canManageGrants, isAdmin }: { items: 
 export default function GrantManagementPage() {
     const { parties, clearAllUtilizedAmounts, currentBranchId, currentUserRole, currentUserProfile } = useData();
     const [searchQuery, setSearchQuery] = React.useState('');
-    const isAdmin = currentUserRole === 'admin';
-    const canManageGrants = isAdmin || hasPermission('canManageGrants', currentUserRole, currentUserProfile?.assignedDuties);
+    const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+    const isAdmin = effectiveRole === 'admin';
+    const isBranch = effectiveRole === 'branch';
+    const canManageGrants = isAdmin || isBranch || hasPermission('canManageGrants', effectiveRole, currentUserProfile?.assignedDuties);
     const [activeTab, setActiveTab] = React.useState('grants');
     const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
     const [hideInactive, setHideInactive] = React.useState(false);
 
     const grants = React.useMemo(() => {
-        if (!parties || !currentBranchId) return [];
+        if (!parties) return [];
         let filteredItems = (parties || []).filter(p => p.type === 'Grant');
         if (searchQuery) {
             filteredItems = filteredItems.filter(p => p.name.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -208,7 +210,7 @@ export default function GrantManagementPage() {
             filteredItems = filteredItems.filter(p => p.isActive !== false);
         }
         return filteredItems.sort((a,b) => a.name.localeCompare(b.name));
-    }, [parties, searchQuery, currentBranchId, hideInactive]);
+    }, [parties, searchQuery, hideInactive]);
     
     const totals = React.useMemo(() => {
         return grants.reduce((acc, head) => {

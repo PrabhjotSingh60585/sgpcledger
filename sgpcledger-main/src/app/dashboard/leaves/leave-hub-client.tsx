@@ -95,7 +95,7 @@ export function LeaveHubClient() {
                  currentUserProfile?.role === 'payroll_officer' || 
                  currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
                  currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
-    const canApprove = isAdmin || hasPermission('canApproveLeaves', currentUserRole, currentUserProfile?.assignedDuties);
+    const canApprove = isAdmin || isBranch || hasPermission('canApproveLeaves', currentUserRole, currentUserProfile?.assignedDuties);
 
     // Default tab based on role
     const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-admin' : isHR ? 'stage1-hr' : 'my-requests';

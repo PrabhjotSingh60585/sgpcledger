@@ -175,8 +175,10 @@ export function BRSClient() {
   const [cameraMode, setCameraMode] = React.useState<'bank' | 'cash'>('bank');
   const [capturedProofs, setCapturedProofs] = React.useState<AdvanceProof[]>([]);
 
-  const isAdmin = currentUserRole === 'admin';
-  const canManageBRS = isAdmin || hasPermission('canManageBRS', currentUserRole, currentUserProfile?.assignedDuties);
+  const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+  const isAdmin = effectiveRole === 'admin';
+  const isBranch = effectiveRole === 'branch';
+  const canManageBRS = isAdmin || isBranch || hasPermission('canManageBRS', effectiveRole, currentUserProfile?.assignedDuties);
 
   const reconData = React.useMemo(() => {
     if (!startDate || !endDate) return null;

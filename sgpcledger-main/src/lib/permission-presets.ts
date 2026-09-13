@@ -322,7 +322,23 @@ export function getDutySummary(duties?: Record<string, boolean>) {
 }
 
 export function hasPermission(duty: string, role?: string, assignedDuties?: Record<string, boolean>): boolean {
-    if (role === 'admin') return true;
-    if (!assignedDuties) return false;
-    return assignedDuties[duty] === true;
+  // Super admins and Branch incharge/managers have full access to all branch operations
+  if (role === 'admin' || role === 'branch') return true;
+  
+  // Core self-service duties available to all authenticated employees
+  const selfServiceDuties = [
+    'canManageSalary',
+    'canManageAdvances',
+    'canApproveLeaves',
+    'canAccessSettings',
+    'canAccessHelp',
+    'canAccessDashboard',
+    'canManageNotifications',
+    'canManageStaffProfiles',
+    'canViewLeaveHistory',
+  ];
+  if (selfServiceDuties.includes(duty)) return true;
+  
+  if (!assignedDuties) return false;
+  return assignedDuties[duty] === true;
 }

@@ -24,8 +24,10 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 export const GrantExpenseRegister = ({ grant }: { grant?: Party }) => {
     const { expenses, deleteExpense, updateExpense, currentUserRole, currentUserProfile } = useData();
     const { toast } = useToast();
-    const isAdmin = currentUserRole === 'admin';
-    const canManageGrants = isAdmin || hasPermission('canManageGrants', currentUserRole, currentUserProfile?.assignedDuties);
+    const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+    const isAdmin = effectiveRole === 'admin';
+    const isBranch = effectiveRole === 'branch';
+    const canManageGrants = isAdmin || isBranch || hasPermission('canManageGrants', effectiveRole, currentUserProfile?.assignedDuties);
     
     const grantExpenses = React.useMemo(() => {
         if (!grant) return [];

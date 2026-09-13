@@ -39,8 +39,10 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
     const advance = row.original;
     const balance = (advance.approvedAmount || advance.amount) - (advance.adjustedAmount || 0);
     const isSettled = balance <= 0;
-    const isAdmin = currentUserRole === 'admin';
-    const canManageAdvances = isAdmin || hasPermission('canManageAdvances', currentUserRole, currentUserProfile?.assignedDuties);
+    const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+    const isAdmin = effectiveRole === 'admin';
+    const isBranch = effectiveRole === 'branch';
+    const canManageAdvances = isAdmin || isBranch || hasPermission('canManageAdvances', effectiveRole, currentUserProfile?.assignedDuties);
 
     const handleDelete = React.useCallback(async () => {
         handleDeleteProp(advance);
