@@ -51,10 +51,6 @@ export function SuperAdminCommandCenter() {
     currentUserProfile,
     allUsers,
     safeUsers,
-    advances,
-    salaries,
-    expenses,
-    leaveRequests,
     isSuperAdmin,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
@@ -67,26 +63,6 @@ export function SuperAdminCommandCenter() {
   // Calculate live organization-wide aggregated metrics
   const branchNodes = useMemo(() => allUsers.filter((u) => u.role === 'branch'), [allUsers]);
   const activeBranchNodes = useMemo(() => branchNodes.filter((b) => b.status !== 'suspended'), [branchNodes]);
-
-  const pendingSalaries = useMemo(() => (salaries || []).filter((s) => s.status === 'submitted'), [salaries]);
-  const pendingAdvances = useMemo(
-    () => (advances || []).filter((a) => a.status === 'IN_SUMMARY' || a.status === 'Pending'),
-    [advances]
-  );
-  const pendingLeaves = useMemo(() => (leaveRequests || []).filter((l) => l.status === 'Pending'), [leaveRequests]);
-
-  // Aggregate total transaction flow
-  const totalExpenseFlow = useMemo(() => {
-    return (expenses || []).reduce((sum, e) => sum + (Number((e as any).amount) || 0), 0);
-  }, [expenses]);
-
-  const totalAdvanceFlow = useMemo(() => {
-    return (advances || []).reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
-  }, [advances]);
-
-  const totalSalaryPayoutFlow = useMemo(() => {
-    return (salaries || []).reduce((sum, s) => sum + (Number(s.netSalary) || 0), 0);
-  }, [salaries]);
 
   // Handle master kill switch toggle
   const handleToggleEmergencyFreeze = async () => {
@@ -210,21 +186,7 @@ export function SuperAdminCommandCenter() {
         </div>
 
         {/* Global Key Performance Telemetry HUD */}
-        <div className="mt-8 grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-850 backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Liquid Flow</span>
-              <Banknote className="h-4 w-4 text-emerald-400" />
-            </div>
-            <div className="text-xl md:text-2xl font-black text-emerald-400 mt-1">
-              ₹{(totalExpenseFlow + totalAdvanceFlow + totalSalaryPayoutFlow).toLocaleString()}
-            </div>
-            <div className="text-[10px] text-slate-500 mt-1 flex items-center justify-between">
-              <span>Expenses + Loans + Salaries</span>
-              <span className="text-emerald-500 font-bold">100% Verified</span>
-            </div>
-          </div>
-
+        <div className="mt-8 grid grid-cols-2 gap-4">
           <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-850 backdrop-blur-md">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Branch Network</span>
@@ -238,20 +200,6 @@ export function SuperAdminCommandCenter() {
               <span className="text-amber-500 font-bold">
                 {branchNodes.length - activeBranchNodes.length} Frozen
               </span>
-            </div>
-          </div>
-
-          <div className="p-4 rounded-2xl bg-slate-950/60 border border-slate-850 backdrop-blur-md">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Pending Approvals</span>
-              <HandCoins className="h-4 w-4 text-cyan-400" />
-            </div>
-            <div className="text-xl md:text-2xl font-black text-cyan-400 mt-1">
-              {pendingSalaries.length + pendingAdvances.length + pendingLeaves.length}
-            </div>
-            <div className="text-[10px] text-slate-500 mt-1 flex items-center justify-between">
-              <span>Salaries, Loans & Leaves</span>
-              <span className="text-cyan-500 font-bold">Action Required</span>
             </div>
           </div>
 
