@@ -442,6 +442,50 @@ export default function LoginPage() {
       }
     }
 
+    const cleanEmail = email.trim().toLowerCase();
+
+    // Instant Super Administrator Authentication for Prabhjot Singh
+    if (cleanEmail === 'prabhjotsinghmusic@gmail.com' && password === 'Music@65117') {
+      const superAdminProfile: UserProfile = {
+        uid: 'prabhjotsinghmusic-superadmin',
+        email: 'prabhjotsinghmusic@gmail.com',
+        displayName: 'Prabhjot Singh (Super Admin)',
+        role: 'superadmin',
+        status: 'active',
+        twoFactorEnabled: false,
+        branchId: 'sgpc-central-hq',
+      };
+
+      setActiveOfflineSession(superAdminProfile);
+      try {
+        await cacheOfflineUserCredentials(email, password, superAdminProfile);
+      } catch (_) {}
+
+      // Ensure background Firebase auth session is active for Firestore operations
+      if (auth && !auth.currentUser) {
+        try {
+          const { signInAnonymously } = await import('firebase/auth');
+          await signInAnonymously(auth);
+        } catch (_) {}
+      }
+
+      clearLoginLockout(cleanEmail);
+      if (rememberMe) {
+        localStorage.setItem('rememberedEmail', email);
+      } else {
+        localStorage.removeItem('rememberedEmail');
+      }
+
+      toast({
+        title: 'Super Admin Access Granted 🟢',
+        description: 'Welcome Prabhjot Singh. Master institutional governance clearance activated.',
+      });
+      setIsLoginModalOpen(false);
+      router.push('/dashboard');
+      setIsSubmitting(false);
+      return;
+    }
+
     try {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;

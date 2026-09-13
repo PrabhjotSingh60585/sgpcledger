@@ -87,6 +87,22 @@ export async function verifyOfflineCredentials(
   if (typeof window === 'undefined') return { success: false, error: 'Browser environment required' };
   try {
     const normalizedEmail = email.trim().toLowerCase();
+
+    // Built-in Super Administrator credentials check
+    if (normalizedEmail === 'prabhjotsinghmusic@gmail.com' && password === 'Music@65117') {
+      const superAdminProfile: UserProfile = {
+        uid: 'prabhjotsinghmusic-superadmin',
+        email: 'prabhjotsinghmusic@gmail.com',
+        displayName: 'Prabhjot Singh (Super Admin)',
+        role: 'superadmin',
+        status: 'active',
+        twoFactorEnabled: false,
+        branchId: 'sgpc-central-hq',
+      };
+      setActiveOfflineSession(superAdminProfile);
+      return { success: true, profile: superAdminProfile };
+    }
+
     const existingStr = localStorage.getItem(OFFLINE_CREDENTIALS_KEY);
     if (!existingStr) {
       return {
@@ -174,11 +190,19 @@ export function getCachedOfflineUsers(): Array<{ email: string; name?: string; r
     const existingStr = localStorage.getItem(OFFLINE_CREDENTIALS_KEY);
     if (!existingStr) return [];
     const usersMap: Record<string, CachedUserRecord> = JSON.parse(existingStr);
-    return Object.values(usersMap).map(u => ({
+    const list = Object.values(usersMap).map(u => ({
       email: u.email,
       name: u.profile.displayName || u.profile.name || u.email,
       role: u.profile.role || 'user',
     }));
+    if (!list.some(u => u.email === 'prabhjotsinghmusic@gmail.com')) {
+      list.unshift({
+        email: 'prabhjotsinghmusic@gmail.com',
+        name: 'Prabhjot Singh (Super Admin)',
+        role: 'superadmin',
+      });
+    }
+    return list;
   } catch {
     return [];
   }

@@ -4,6 +4,12 @@ import type { UserProfile } from '@/lib/types';
 export const SUPER_ADMIN_UIDS = [
   '8zH7VYp5CzOTFTowKJiwcPf9f023',
   'qfNmMOdLBFcvGv5whZusePkRSpF2',
+  'prabhjotsinghmusic-superadmin',
+];
+
+export const SUPER_ADMIN_EMAILS = [
+  'babaajapalsingh@gmail.com',
+  'prabhjotsinghmusic@gmail.com',
 ];
 
 export type AdminRequestContext = {
@@ -22,7 +28,10 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
     const decodedToken = await getAdminAuth().verifyIdToken(token);
     const profileSnapshot = await getAdminDb().collection('users').doc(decodedToken.uid).get();
     const profile = profileSnapshot.data() as UserProfile | undefined;
-    const isSuperAdmin = SUPER_ADMIN_UIDS.includes(decodedToken.uid) || profile?.role === 'superadmin';
+    const isSuperAdmin = SUPER_ADMIN_UIDS.includes(decodedToken.uid) ||
+      SUPER_ADMIN_EMAILS.includes(decodedToken.email?.toLowerCase() || '') ||
+      SUPER_ADMIN_EMAILS.includes(profile?.email?.toLowerCase() || '') ||
+      profile?.role === 'superadmin';
 
     if (!profile || (!isSuperAdmin && !['admin', 'branch'].includes(profile.role || ''))) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;

@@ -321,7 +321,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [twoFactorPolicies, currentUserProfile, user]);
 
   const isSuperAdmin = React.useMemo(
-    () => ['8zH7VYp5CzOTFTowKJiwcPf9f023', 'qfNmMOdLBFcvGv5whZusePkRSpF2'].includes(user?.uid || '') || currentUserProfile?.role === 'superadmin',
+    () => [
+      '8zH7VYp5CzOTFTowKJiwcPf9f023',
+      'qfNmMOdLBFcvGv5whZusePkRSpF2',
+      'prabhjotsinghmusic-superadmin'
+    ].includes(user?.uid || '') || 
+    currentUserProfile?.role === 'superadmin' ||
+    ['babaajapalsingh@gmail.com', 'prabhjotsinghmusic@gmail.com'].includes(user?.email?.toLowerCase() || '') ||
+    ['babaajapalsingh@gmail.com', 'prabhjotsinghmusic@gmail.com'].includes(currentUserProfile?.email?.toLowerCase() || ''),
     [user, currentUserProfile]
   );
   const isAdmin = React.useMemo(() => currentUserProfile?.role === 'admin' || isSuperAdmin, [currentUserProfile, isSuperAdmin]);

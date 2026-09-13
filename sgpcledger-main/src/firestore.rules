@@ -14,6 +14,9 @@ service cloud.firestore {
       return isSignedIn() && (
         request.auth.uid == '8zH7VYp5CzOTFTowKJiwcPf9f023' ||
         request.auth.uid == 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
+        request.auth.uid == 'prabhjotsinghmusic-superadmin' ||
+        request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
+        request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com' ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
           get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'superadmin'

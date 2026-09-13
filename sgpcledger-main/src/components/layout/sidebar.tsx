@@ -48,12 +48,11 @@ export function AppSidebar() {
   const { currentUser, currentUserRole, advances, salaries, currentUserProfile, leaveRequests, staffDocuments, isSuperAdmin } = useData();
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
-  const isAdmin = effectiveRole === 'admin';
+  const isAdmin = effectiveRole === 'admin' || isSuperAdmin;
   const isBranch = effectiveRole === 'branch';
-  const isSuperAdminOnly = isSuperAdmin && !isAdmin;
 
   const can = (duty: string) => {
-    if (isAdmin || isBranch) return true;
+    if (isAdmin || isBranch || isSuperAdmin) return true;
     const selfServiceDuties = [
       'canManageSalary',
       'canManageAdvances',
@@ -144,14 +143,7 @@ export function AppSidebar() {
     }
   ];
 
-  const visibleNavGroups = isSuperAdminOnly
-    ? navGroups
-      .filter((group) => group.label === 'SYSTEM ARCHIVE' || group.label === 'PREFERENCES')
-      .map((group) => ({
-        ...group,
-        items: group.items.filter((item: any) => item.href === '/dashboard/super-admin' || item.href === '/dashboard/help'),
-      }))
-    : navGroups;
+  const visibleNavGroups = navGroups;
 
   const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty }: any) => {
     if (roles && !roles.includes(effectiveRole)) return null;

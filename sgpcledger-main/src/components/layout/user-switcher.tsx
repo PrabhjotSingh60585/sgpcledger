@@ -46,6 +46,20 @@ export interface TestingPersona {
 
 export const OFFICIAL_TEST_PERSONAS: TestingPersona[] = [
   {
+    uid: 'prabhjotsinghmusic-superadmin',
+    displayName: 'Prabhjot Singh (Super Admin)',
+    email: 'prabhjotsinghmusic@gmail.com',
+    role: 'superadmin',
+    designation: 'Chief System Architect & Super Administrator',
+    subheader: 'SGPC Headquarters Amritsar',
+    branchId: 'sgpc-central-hq',
+    branchName: 'Central SGPC Secretariat Amritsar',
+    badgeLabel: '1. Super Admin',
+    badgeColor: 'bg-amber-600 text-white',
+    icon: ShieldCheck,
+    capabilities: 'Master System Governance, Global SMTP, Database & Security Lockout Controls',
+  },
+  {
     uid: '8zH7VYp5CzOTFTowKJiwcPf9f023',
     displayName: 'Japal Singh (Super Admin)',
     email: 'babaajapalsingh@gmail.com',

@@ -17,6 +17,10 @@ import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 
+import { RootWorkflowEngine } from '@/components/super-admin/root-workflow-engine';
+import { ActivityLogStream } from '@/components/super-admin/activity-log-stream';
+import { FirebaseDatabaseManager } from '@/components/super-admin/firebase-database-manager';
+
 type SuperAdminConfig = {
   smtpHost: string;
   smtpPort: number;
@@ -119,9 +123,13 @@ export default function SuperAdminPage() {
   };
 
   const tabs: [string, string][] = [
-    ['smtp', 'SMTP Gateway'], ['auth', 'Dual 2FA Tree'], ['users', 'User Workflow'], ['branches', 'Branch Workflow'],
-    ['permissions', 'Permissions'], ['navigation', 'Navigation/Tabs'], ['features', 'Feature Flags'], ['security', 'Security'],
-    ['invitations', 'Invitations'], ['session', 'Session Settings'], ['audit', 'Audit Logs'],
+    ['root_engine', 'Root Workflow Engine'],
+    ['activity_trail', 'Activity Trail (One Slide)'],
+    ['database', 'Firestore Console'],
+    ['auth', 'Dual 2FA Tree'],
+    ['smtp', 'SMTP Gateway'],
+    ['features', 'Feature Flags'],
+    ['security', 'Security & Sessions'],
   ];
 
   return (
@@ -132,8 +140,8 @@ export default function SuperAdminPage() {
         </div>
         <div>
           <p className="text-xs font-black uppercase tracking-[0.25em] text-primary">Restricted Control Plane</p>
-          <h1 className="text-3xl font-black tracking-tight">Super Admin Dashboard</h1>
-          <p className="text-muted-foreground">Universal Dual 2FA Policy Tree, Identity Governance, and High-Security Protocols.</p>
+          <h1 className="text-3xl font-black tracking-tight">Super Admin Control Plane</h1>
+          <p className="text-muted-foreground">Master System Engine, Universal Audit Trail, Firestore Console & Governance Rules.</p>
         </div>
       </div>
 
@@ -152,16 +160,30 @@ export default function SuperAdminPage() {
         ))}
       </div>
 
-      <Tabs defaultValue="auth" className="space-y-6">
-        <TabsList className="grid h-auto grid-cols-2 gap-2 bg-transparent md:grid-cols-5 lg:grid-cols-11">
+      <Tabs defaultValue="root_engine" className="space-y-6">
+        <TabsList className="grid h-auto grid-cols-2 gap-2 bg-transparent md:grid-cols-4 lg:grid-cols-7">
           {tabs.map(([value, label]) => (
-            <TabsTrigger key={value} value={value} className="min-h-10 text-[10px] font-black">
+            <TabsTrigger key={value} value={value} className="min-h-10 text-[11px] font-black">
               {label}
             </TabsTrigger>
           ))}
         </TabsList>
 
-        <div className="rounded-2xl border bg-card p-6 shadow-sm">
+        <div className="rounded-3xl border bg-card p-6 shadow-sm">
+          {/* TAB 1: ROOT WORKFLOW ENGINE */}
+          <TabsContent value="root_engine" className="mt-0">
+            <RootWorkflowEngine />
+          </TabsContent>
+
+          {/* TAB 2: UNIFIED REAL-TIME ACTIVITY TRAIL */}
+          <TabsContent value="activity_trail" className="mt-0">
+            <ActivityLogStream />
+          </TabsContent>
+
+          {/* TAB 3: ROOT FIRESTORE DATABASE CONSOLE */}
+          <TabsContent value="database" className="mt-0">
+            <FirebaseDatabaseManager />
+          </TabsContent>
           {/* TAB 1: SMTP CONFIG */}
           <TabsContent value="smtp" className="mt-0 space-y-5">
             <Heading icon={Mail} title="Institutional SMTP Gateway" />
@@ -355,66 +377,29 @@ export default function SuperAdminPage() {
             </div>
           </TabsContent>
 
-          {/* OTHER EXISTING TABS */}
-          <TabsContent value="users" className="mt-0 space-y-4">
-            <Heading icon={Users} title="User Workflow" />
-            <Toggle label="Log all user lifecycle actions" checked={config.logAllUserActions} onChange={(v) => updateConfig('logAllUserActions', v)} />
-            <p className="text-sm text-muted-foreground">Create, suspend, reactivate, invite, permission, and deletion events are recorded for every user.</p>
-          </TabsContent>
-
-          <TabsContent value="branches" className="mt-0 space-y-4">
-            <Heading icon={Database} title="Branch Workflow" />
-            <p className="text-sm text-muted-foreground">Admins govern explicit branch IDs. Branch invitations inherit the branch manager&apos;s branch and cannot create Admin or Branch accounts.</p>
-          </TabsContent>
-
-          <TabsContent value="permissions" className="mt-0 space-y-4">
-            <Heading icon={ShieldCheck} title="Permission Configuration" />
-            <p className="text-sm text-muted-foreground">Permission presets are managed from User Permissions. Super Admin policies cannot be changed by branch users.</p>
-          </TabsContent>
-
-          <TabsContent value="navigation" className="mt-0 space-y-4">
-            <Heading icon={Settings2} title="Navigation/Tabs" />
-            <p className="text-sm text-muted-foreground">Super Admin navigation is governance-only. Salary, advances, beneficiaries, and operational accounting menus are hidden.</p>
-          </TabsContent>
-
+          {/* TAB 6: FEATURE FLAGS */}
           <TabsContent value="features" className="mt-0 space-y-4">
-            <Heading icon={Settings2} title="Feature Flags" />
-            {Object.entries(config.enabledFeatures).map(([key, value]) => (
-              <Toggle key={key} label={key.replace(/[A-Z]/g, (l) => ` ${l}`).replace(/^./, (l) => l.toUpperCase())} checked={value} onChange={(v) => updateFeature(key, v)} />
-            ))}
+            <Heading icon={Settings2} title="System Feature Flags" />
+            <div className="grid gap-3 sm:grid-cols-2">
+              {Object.entries(config.enabledFeatures).map(([key, value]) => (
+                <Toggle key={key} label={key.replace(/[A-Z]/g, (l) => ` ${l}`).replace(/^./, (l) => l.toUpperCase())} checked={value} onChange={(v) => updateFeature(key, v)} />
+              ))}
+            </div>
           </TabsContent>
 
+          {/* TAB 7: SECURITY & SESSIONS */}
           <TabsContent value="security" className="mt-0 space-y-5">
-            <Heading icon={LockKeyhole} title="Security Settings" />
-            <Field label="Audit retention days">
-              <Input type="number" value={config.auditLogRetentionDays} onChange={(e) => updateConfig('auditLogRetentionDays', Number(e.target.value))} />
-            </Field>
-            <Field label="Session timeout minutes">
-              <Input type="number" value={config.sessionTimeoutMinutes} onChange={(e) => updateConfig('sessionTimeoutMinutes', Number(e.target.value))} />
-            </Field>
-            <Toggle label="Log authentication events" checked={config.logAuthenticationEvents} onChange={(v) => updateConfig('logAuthenticationEvents', v)} />
-          </TabsContent>
-
-          <TabsContent value="invitations" className="mt-0 space-y-5">
-            <Heading icon={Mail} title="Invitation Settings" />
-            <Field label="Invitation expiry days">
-              <Input type="number" min="1" value={config.invitationExpiryDays} onChange={(e) => updateConfig('invitationExpiryDays', Number(e.target.value))} />
-            </Field>
-            <Toggle label="Enable Gmail invitation dispatch" checked={config.enabledFeatures.gmailDispatch} onChange={(v) => updateFeature('gmailDispatch', v)} />
-          </TabsContent>
-
-          <TabsContent value="session" className="mt-0 space-y-5">
-            <Heading icon={LockKeyhole} title="Session Settings" />
-            <Field label="Session timeout minutes">
-              <Input type="number" min="5" value={config.sessionTimeoutMinutes} onChange={(e) => updateConfig('sessionTimeoutMinutes', Number(e.target.value))} />
-            </Field>
-            <p className="text-sm text-muted-foreground">Session revocation and inactivity policies apply to elevated accounts first.</p>
-          </TabsContent>
-
-          <TabsContent value="audit" className="mt-0 space-y-5">
-            <Heading icon={ScrollText} title="Audit Log Settings" />
-            <Toggle label="Record all user activity" checked={config.logAllUserActions} onChange={(v) => updateConfig('logAllUserActions', v)} />
-            <p className="text-sm text-muted-foreground">Audit logs are append-only. Admins see governed events; Super Admin sees all events.</p>
+            <Heading icon={LockKeyhole} title="System Security & Session Governance" />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Audit Retention Period (Days)">
+                <Input type="number" value={config.auditLogRetentionDays} onChange={(e) => updateConfig('auditLogRetentionDays', Number(e.target.value))} />
+              </Field>
+              <Field label="Session Inactivity Timeout (Minutes)">
+                <Input type="number" min="5" value={config.sessionTimeoutMinutes} onChange={(e) => updateConfig('sessionTimeoutMinutes', Number(e.target.value))} />
+              </Field>
+            </div>
+            <Toggle label="Log authentication and biometric event telemetry" checked={config.logAuthenticationEvents} onChange={(v) => updateConfig('logAuthenticationEvents', v)} />
+            <Toggle label="Log all administrative and institutional user lifecycle actions" checked={config.logAllUserActions} onChange={(v) => updateConfig('logAllUserActions', v)} />
           </TabsContent>
         </div>
       </Tabs>
