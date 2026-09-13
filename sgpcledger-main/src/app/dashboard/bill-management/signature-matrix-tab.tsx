@@ -11,12 +11,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import Image from 'next/image';
 import { UploadSignatureDialog } from './upload-signature-dialog';
+import { hasPermission } from '@/lib/permission-presets';
 
 export function SignatureMatrixTab() {
-    const { teamMembers, allUsers, currentUserRole, selectedUserIdForAdmin } = useData();
+    const { teamMembers, allUsers, currentUserRole, currentUserProfile, selectedUserIdForAdmin } = useData();
     const [searchQuery, setSearchQuery] = React.useState('');
 
     const isAdmin = currentUserRole === 'admin';
+    const isBranch = currentUserRole === 'branch';
+    const canManageStaff = isAdmin || isBranch || hasPermission('canManageStaffProfiles', currentUserRole, currentUserProfile?.assignedDuties);
 
     const usersToDisplay = React.useMemo(() => {
         if (isAdmin) {
@@ -119,7 +122,11 @@ export function SignatureMatrixTab() {
                                             )}
                                         </TableCell>
                                         <TableCell className="text-right pr-8">
-                                            <UploadSignatureDialog user={user} />
+                                            {canManageStaff ? (
+                                                <UploadSignatureDialog user={user} />
+                                            ) : (
+                                                <Badge variant="outline" className="text-[9px] font-black uppercase border-slate-200 text-slate-400">Specimen Locked</Badge>
+                                            )}
                                         </TableCell>
                                     </TableRow>
                                 ))

@@ -61,7 +61,7 @@ export default function SalaryManagementPage() {
       ];
     } else if (isBranch) {
       return [
-        can('canManageEmployees') && { value: 'employees', label: 'Staff Data', icon: Users },
+        (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
         can('canManageSalaryConfig') && { value: 'config', label: 'Logic Config', icon: Settings2 },
         { value: 'process', label: 'Calculator', icon: Calculator },
         can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
@@ -73,7 +73,7 @@ export default function SalaryManagementPage() {
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     } else {
         return [
-            can('canManageEmployees') && { value: 'employees', label: 'Staff Data', icon: Users },
+            (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
             can('canManageSalaryConfig') && { value: 'config', label: 'Logic Config', icon: Settings2 },
             can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
             can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },

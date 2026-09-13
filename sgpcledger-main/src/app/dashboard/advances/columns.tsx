@@ -23,6 +23,7 @@ import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
 import { EditAdvanceRequestDialog } from '@/components/advances/edit-advance-request-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { hasPermission } from '@/lib/permission-presets';
 import Image from 'next/image';
 import { isPdf, openDocument } from '@/lib/utils';
 
@@ -34,11 +35,12 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDeleteProp }: { row: { original: Advance }, onViewInSummary: (advance: Advance) => void, handleDelete: (advance: Advance) => void }) => {
     const { toast } = useToast();
-    const { deleteAdvance, updateAdvance, currentUserRole } = useData();
+    const { deleteAdvance, updateAdvance, currentUserRole, currentUserProfile } = useData();
     const advance = row.original;
     const balance = (advance.approvedAmount || advance.amount) - (advance.adjustedAmount || 0);
     const isSettled = balance <= 0;
     const isAdmin = currentUserRole === 'admin';
+    const canManageAdvances = isAdmin || hasPermission('canManageAdvances', currentUserRole, currentUserProfile?.assignedDuties);
 
     const handleDelete = React.useCallback(async () => {
         handleDeleteProp(advance);
@@ -66,8 +68,8 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
 
     return (
         <div className='flex items-center justify-end gap-2'>
-            {!isSettled && advance.status === 'Approved' && !advance.isLocked && !isAdmin && <SettleAdvanceDialog advance={advance} />}
-            {advance.status === 'Draft' && !isAdmin && (
+            {!isSettled && advance.status === 'Approved' && !advance.isLocked && !isAdmin && canManageAdvances && <SettleAdvanceDialog advance={advance} />}
+            {advance.status === 'Draft' && !isAdmin && canManageAdvances && (
                 <>
                     <Button variant="outline" size="sm" onClick={() => onViewInSummary(advance)}>
                         <Send className="mr-2 h-4 w-4" /> View in Summary
@@ -75,12 +77,12 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
                     <EditAdvanceRequestDialog advance={advance} />
                 </>
             )}
-             {advance.status === 'IN_SUMMARY' && !isAdmin && (
+             {advance.status === 'IN_SUMMARY' && !isAdmin && canManageAdvances && (
                 <Button variant="outline" size="sm" onClick={() => handleUpdateStatus('Draft')}>
                     <Undo className="mr-2 h-4 w-4" /> Revert to Draft
                 </Button>
             )}
-            {(advance.status === 'Draft' || advance.status === 'IN_SUMMARY') && !isAdmin && (
+            {(advance.status === 'Draft' || advance.status === 'IN_SUMMARY') && !isAdmin && canManageAdvances && (
                  <AlertDialog>
                     <AlertDialogTrigger asChild>
                         <Button variant="destructive" size="icon" className="h-8 w-8">

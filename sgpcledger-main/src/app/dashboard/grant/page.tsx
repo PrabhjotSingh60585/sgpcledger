@@ -45,6 +45,7 @@ import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
+import { hasPermission } from '@/lib/permission-presets';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -53,7 +54,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
-const GrantTable = ({ items, onItemSelect }: { items: Party[]; onItemSelect: (grantId: string) => void }) => {
+const GrantTable = ({ items, onItemSelect, canManageGrants, isAdmin }: { items: Party[]; onItemSelect: (grantId: string) => void, canManageGrants: boolean, isAdmin: boolean }) => {
     const { deleteParty, updateParty } = useData();
     const { toast } = useToast();
 
@@ -120,14 +121,18 @@ const GrantTable = ({ items, onItemSelect }: { items: Party[]; onItemSelect: (gr
                                         </TableCell>
                                         <TableCell><Badge variant="secondary" className="text-[9px] font-bold">{head.type}</Badge></TableCell>
                                         <TableCell className="text-center">
-                                            <div className="flex flex-col items-center gap-1">
-                                                <Switch 
-                                                    checked={isActive} 
-                                                    onCheckedChange={(val) => handleToggleActive(head, val)} 
-                                                    className="data-[state=checked]:bg-primary scale-75"
-                                                />
-                                                <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">{isActive ? 'ON' : 'OFF'}</span>
-                                            </div>
+                                            {canManageGrants ? (
+                                                <div className="flex flex-col items-center gap-1">
+                                                    <Switch 
+                                                        checked={isActive} 
+                                                        onCheckedChange={(val) => handleToggleActive(head, val)} 
+                                                        className="data-[state=checked]:bg-primary scale-75"
+                                                    />
+                                                    <span className="text-[8px] font-black uppercase tracking-widest text-muted-foreground">{isActive ? 'ON' : 'OFF'}</span>
+                                                </div>
+                                            ) : (
+                                                <Badge variant="outline" className="text-[9px] font-bold">{isActive ? 'Active' : 'Inactive'}</Badge>
+                                            )}
                                         </TableCell>
                                         <TableCell className="text-right font-black text-slate-600">{currencyFormatter.format(total)}</TableCell>
                                         <TableCell className="text-right text-red-600 font-black">{currencyFormatter.format(utilized)}</TableCell>
@@ -135,28 +140,30 @@ const GrantTable = ({ items, onItemSelect }: { items: Party[]; onItemSelect: (gr
                                             {currencyFormatter.format(balance)}
                                         </TableCell>
                                         <TableCell className="text-right pr-8">
-                                            <div className='flex items-center justify-end gap-2'>
-                                                <EditPartyDialog party={head} />
-                                                <AlertDialog>
-                                                    <AlertDialogTrigger asChild>
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10">
-                                                            <Trash2 className="h-4 w-4" />
-                                                        </Button>
-                                                    </AlertDialogTrigger>
-                                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                                        <AlertDialogHeader>
-                                                            <AlertDialogTitle className="text-xl font-black">Archive Grant Record?</AlertDialogTitle>
-                                                            <AlertDialogDescription className="text-sm font-medium">
-                                                                This will remove <b>{head.name}</b> from the active registry. Historical audit data will remain in the logs.
-                                                            </AlertDialogDescription>
-                                                        </AlertDialogHeader>
-                                                        <AlertDialogFooter>
-                                                            <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
-                                                            <AlertDialogAction onClick={() => deleteParty(head.id, head.userId)} className="rounded-2xl font-bold bg-destructive text-white border-none shadow-lg">Delete Permanently</AlertDialogAction>
-                                                        </AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                </AlertDialog>
-                                            </div>
+                                            {canManageGrants && (
+                                                <div className='flex items-center justify-end gap-2'>
+                                                    <EditPartyDialog party={head} />
+                                                    <AlertDialog>
+                                                        <AlertDialogTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10">
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </Button>
+                                                        </AlertDialogTrigger>
+                                                        <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                                            <AlertDialogHeader>
+                                                                <AlertDialogTitle className="text-xl font-black">Archive Grant Record?</AlertDialogTitle>
+                                                                <AlertDialogDescription className="text-sm font-medium">
+                                                                    This will remove <b>{head.name}</b> from the active registry. Historical audit data will remain in the logs.
+                                                                </AlertDialogDescription>
+                                                            </AlertDialogHeader>
+                                                            <AlertDialogFooter>
+                                                                <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                                                                <AlertDialogAction onClick={() => deleteParty(head.id, head.userId)} className="rounded-2xl font-bold bg-destructive text-white border-none shadow-lg">Delete Permanently</AlertDialogAction>
+                                                            </AlertDialogFooter>
+                                                        </AlertDialogContent>
+                                                    </AlertDialog>
+                                                </div>
+                                            )}
                                         </TableCell>
                                     </TableRow>
                                 );
@@ -183,8 +190,10 @@ const GrantTable = ({ items, onItemSelect }: { items: Party[]; onItemSelect: (gr
 };
 
 export default function GrantManagementPage() {
-    const { parties, clearAllUtilizedAmounts, currentBranchId } = useData();
+    const { parties, clearAllUtilizedAmounts, currentBranchId, currentUserRole, currentUserProfile } = useData();
     const [searchQuery, setSearchQuery] = React.useState('');
+    const isAdmin = currentUserRole === 'admin';
+    const canManageGrants = isAdmin || hasPermission('canManageGrants', currentUserRole, currentUserProfile?.assignedDuties);
     const [activeTab, setActiveTab] = React.useState('grants');
     const [selectedItemId, setSelectedItemId] = React.useState<string | null>(null);
     const [hideInactive, setHideInactive] = React.useState(false);
@@ -268,24 +277,26 @@ export default function GrantManagementPage() {
                         </div>
                     </div>
                     <div className="pl-2 border-l flex gap-3">
-                        <AddPartyDialog preselectedType='Grant' trigger={<Button size="lg" className="h-14 px-8 rounded-3xl font-black text-base shadow-xl active:scale-95 transition-all"><PlusCircle className="mr-2 h-5 w-5" /> New Grant</Button>} />
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <Button variant="secondary" size="icon" className="h-14 w-14 rounded-3xl text-destructive shadow-lg hover:bg-destructive/10 transition-colors"><RotateCw className="h-5 w-5" /></Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle className="text-xl font-black">Reset Grant Metrics?</AlertDialogTitle>
-                                    <AlertDialogDescription className="font-medium">
-                                        This will reset the "Utilized Amount" for all your grants to zero. This action cannot be reversed.
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={clearAllUtilizedAmounts} className="rounded-2xl font-bold bg-destructive text-white border-none shadow-lg">Clear Utilization</AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
+                        {canManageGrants && <AddPartyDialog preselectedType='Grant' trigger={<Button size="lg" className="h-14 px-8 rounded-3xl font-black text-base shadow-xl active:scale-95 transition-all"><PlusCircle className="mr-2 h-5 w-5" /> New Grant</Button>} />}
+                        {isAdmin && (
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="secondary" size="icon" className="h-14 w-14 rounded-3xl text-destructive shadow-lg hover:bg-destructive/10 transition-colors"><RotateCw className="h-5 w-5" /></Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle className="text-xl font-black">Reset Grant Metrics?</AlertDialogTitle>
+                                        <AlertDialogDescription className="font-medium">
+                                            This will reset the "Utilized Amount" for all your grants to zero. This action cannot be reversed.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                                        <AlertDialogAction onClick={clearAllUtilizedAmounts} className="rounded-2xl font-bold bg-destructive text-white border-none shadow-lg">Clear Utilization</AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        )}
                     </div>
                 </div>
             </div>
@@ -362,9 +373,9 @@ export default function GrantManagementPage() {
                 </div>
 
                 <div className="pt-2">
-                    <TabsContent value="grants" className="m-0 focus-visible:ring-0">
-                        <GrantTable items={grants} onItemSelect={handleItemSelect} />
-                    </TabsContent>
+                    <TabsContent value="grants" className="m-0 border-none outline-none data-[state=active]:animate-in data-[state=active]:fade-in data-[state=active]:slide-in-from-bottom-2 duration-700">
+                    <GrantTable items={grants} onItemSelect={handleItemSelect} canManageGrants={canManageGrants} isAdmin={isAdmin} />
+                </TabsContent>
                     <TabsContent value="register" className="m-0 focus-visible:ring-0">
                         <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/50 backdrop-blur-sm">
                             <CardHeader className="bg-muted/20 border-b py-6 flex-row items-center justify-between">

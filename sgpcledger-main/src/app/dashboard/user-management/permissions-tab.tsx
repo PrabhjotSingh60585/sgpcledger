@@ -258,12 +258,18 @@ function UserPermissionsSheet({ user }: { user: UserProfile }) {
 }
 
 export default function PermissionsTab() {
-  const { allUsers, currentUser, isLoading } = useData();
+  const { allUsers, currentUser, isLoading, currentUserRole, currentUserProfile } = useData();
   const [search, setSearch] = React.useState('');
 
   const filteredUsers = React.useMemo(() => {
     if (!allUsers || !currentUser) return [];
     let list = allUsers.filter(u => u.uid !== currentUser.uid);
+    
+    if (currentUserRole === 'branch') {
+        const branchContextId = currentUserProfile?.branchId || currentUser.uid;
+        list = list.filter(u => u.branchId === branchContextId && u.role !== 'admin');
+    }
+
     if (search) {
       const q = search.toLowerCase();
       list = list.filter(u => 
@@ -273,7 +279,7 @@ export default function PermissionsTab() {
       );
     }
     return list.sort((a,b) => (a.displayName || '').localeCompare(b.displayName || ''));
-  }, [allUsers, currentUser, search]);
+  }, [allUsers, currentUser, search, currentUserRole, currentUserProfile]);
 
   if (isLoading) return <div className="flex h-64 items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" /></div>;
 

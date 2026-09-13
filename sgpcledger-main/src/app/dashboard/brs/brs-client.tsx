@@ -39,8 +39,9 @@ import * as XLSX from 'xlsx';
 import Image from 'next/image';
 import { v4 as uuidv4 } from 'uuid';
 import type { AdvanceProof, BankStatementTransaction, CashBookEntry } from '@/lib/types';
-import { cn } from '@/lib/utils';
 import { useFirestore } from '@/firebase';
+import { hasPermission } from '@/lib/permission-presets';
+import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 
@@ -151,6 +152,7 @@ export function BRSClient() {
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
     safeNonAdminUsers,
+    currentUserProfile,
   } = useData();
   
   const firestore = useFirestore();
@@ -174,6 +176,7 @@ export function BRSClient() {
   const [capturedProofs, setCapturedProofs] = React.useState<AdvanceProof[]>([]);
 
   const isAdmin = currentUserRole === 'admin';
+  const canManageBRS = isAdmin || hasPermission('canManageBRS', currentUserRole, currentUserProfile?.assignedDuties);
 
   const reconData = React.useMemo(() => {
     if (!startDate || !endDate) return null;
@@ -536,29 +539,33 @@ Please suggest potential matched pairs, explain why they match, and point out an
                                     <div className="h-24 w-24 rounded-2xl bg-muted/50 border-2 border-dashed flex items-center justify-center text-muted-foreground group-hover:scale-110 transition-transform shadow-inner">
                                         <FileUp className="w-8 h-8" />
                                     </div>
-                                    <div className="flex gap-2">
-                                        <Button size="sm" variant="outline" className="rounded-xl h-9 hover:bg-primary/10 hover:border-primary/50" asChild disabled={isAdmin}>
-                                            <label className="cursor-pointer">
-                                                <Input type="file" className="hidden" accept=".csv,.xlsx" onChange={(e) => handleFileUpload(e, 'bank')} />
-                                                File
-                                            </label>
-                                        </Button>
-                                        <Button size="sm" variant="outline" className="rounded-xl h-9 hover:bg-primary/10 hover:border-primary/50" onClick={() => handleCameraOpen('bank')} disabled={isAdmin}><Camera className="h-4 w-4" /></Button>
-                                    </div>
+                                    {canManageBRS && (
+                                        <div className="flex gap-2">
+                                            <Button size="sm" variant="outline" className="rounded-xl h-9 hover:bg-primary/10 hover:border-primary/50" asChild disabled={isAdmin}>
+                                                <label className="cursor-pointer">
+                                                    <Input type="file" className="hidden" accept=".csv,.xlsx" onChange={(e) => handleFileUpload(e, 'bank')} />
+                                                    File
+                                                </label>
+                                            </Button>
+                                            <Button size="sm" variant="outline" className="rounded-xl h-9 hover:bg-primary/10 hover:border-primary/50" onClick={() => handleCameraOpen('bank')} disabled={isAdmin}><Camera className="h-4 w-4" /></Button>
+                                        </div>
+                                    )}
                                 </div>
                                 <div className="h-24 w-px bg-muted self-center" />
                                 <div className="flex flex-col items-center gap-4 text-slate-900">
                                     <Label className="text-[10px] font-black uppercase tracking-widest text-indigo-600">Target: Office Ledger</Label>
                                     <div className="h-24 w-24 rounded-2xl bg-indigo-50/50 border-2 border-dashed border-indigo-200 flex items-center justify-center text-indigo-400 shadow-inner group-hover:bg-indigo-100 transition-colors"><FileText className="w-8 h-8" /></div>
-                                    <div className="flex gap-2">
-                                        <Button size="sm" variant="outline" className="rounded-xl h-9 border-indigo-200 text-indigo-600 hover:bg-indigo-100 hover:border-indigo-400" asChild disabled={isAdmin}>
-                                            <label className="cursor-pointer">
-                                                <Input type="file" className="hidden" accept=".csv,.xlsx" onChange={(e) => handleFileUpload(e, 'cash')} />
-                                                File
-                                            </label>
-                                        </Button>
-                                        <Button size="sm" variant="outline" className="rounded-xl h-9 border-indigo-200 text-indigo-600 hover:bg-indigo-100 hover:border-indigo-400" onClick={() => handleCameraOpen('cash')} disabled={isAdmin}><Camera className="h-4 w-4" /></Button>
-                                    </div>
+                                    {canManageBRS && (
+                                        <div className="flex gap-2">
+                                            <Button size="sm" variant="outline" className="rounded-xl h-9 border-indigo-200 text-indigo-600 hover:bg-indigo-100 hover:border-indigo-400" asChild disabled={isAdmin}>
+                                                <label className="cursor-pointer">
+                                                    <Input type="file" className="hidden" accept=".csv,.xlsx" onChange={(e) => handleFileUpload(e, 'cash')} />
+                                                    File
+                                                </label>
+                                            </Button>
+                                            <Button size="sm" variant="outline" className="rounded-xl h-9 border-indigo-200 text-indigo-600 hover:bg-indigo-100 hover:border-indigo-400" onClick={() => handleCameraOpen('cash')} disabled={isAdmin}><Camera className="h-4 w-4" /></Button>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                             {(!selectedBankId || !startDate || !endDate) && (
@@ -579,7 +586,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                             </CardTitle>
                             <CardDescription className="text-sm font-medium">Verify imported data before committing to the registry.</CardDescription>
                         </div>
-                        {!isAdmin && (
+                        {!isAdmin && canManageBRS && (
                             <Button size="sm" className="rounded-xl font-black text-[10px] uppercase shadow-lg" onClick={addStagedRow}><Plus className="h-4 w-4 mr-2"/> Add Row</Button>
                         )}
                     </CardHeader>
@@ -688,13 +695,15 @@ Please suggest potential matched pairs, explain why they match, and point out an
                                                 <TableCell className="text-right pr-8">
                                                     <div className="flex items-center justify-end gap-1">
                                                         <EditCashBookDialog entry={tx} />
-                                                        <AlertDialog>
-                                                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4"/></Button></AlertDialogTrigger>
-                                                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
-                                                                <AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Record?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">Permanently remove this office entry.</AlertDialogDescription></AlertDialogHeader>
-                                                                <AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteCashBookEntry(tx.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter>
-                                                            </AlertDialogContent>
-                                                        </AlertDialog>
+                                                        {canManageBRS && (
+                                                            <AlertDialog>
+                                                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4"/></Button></AlertDialogTrigger>
+                                                                <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                                                    <AlertDialogHeader><AlertDialogTitle className="text-xl font-black text-slate-900">Delete Office Entry?</AlertDialogTitle><AlertDialogDescription>This removes the manual entry from the ledger.</AlertDialogDescription></AlertDialogHeader>
+                                                                    <AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteCashBookEntry(tx.id)} className="rounded-2xl font-bold bg-destructive text-white shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter>
+                                                                </AlertDialogContent>
+                                                            </AlertDialog>
+                                                        )}
                                                     </div>
                                                 </TableCell>
                                             )}
@@ -743,10 +752,15 @@ Please suggest potential matched pairs, explain why they match, and point out an
                                 <TableCell className="pr-4">
                                     <div className="flex items-center justify-end gap-1">
                                         <EditBankTransactionDialog transaction={bt} />
-                                        <AlertDialog>
-                                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5"/></Button></AlertDialogTrigger>
-                                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Purge Record?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">Remove this transaction from statement logs.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteBankStatementTransaction(bt.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
-                                        </AlertDialog>
+                                        {canManageBRS && (
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5"/></Button></AlertDialogTrigger>
+                                                <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                                    <AlertDialogHeader><AlertDialogTitle className="text-xl font-black text-slate-900">Delete Statement Record?</AlertDialogTitle><AlertDialogDescription>This will remove the uploaded bank record.</AlertDialogDescription></AlertDialogHeader>
+                                                    <AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteBankStatementTransaction(bt.id)} className="rounded-2xl font-bold bg-destructive text-white shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
+                                        )}
                                     </div>
                                 </TableCell>
                             )}
@@ -771,10 +785,15 @@ Please suggest potential matched pairs, explain why they match, and point out an
                                 <TableCell className="pr-4">
                                     <div className="flex items-center justify-end gap-1">
                                         <EditCashBookDialog entry={ct} />
-                                        <AlertDialog>
-                                            <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5"/></Button></AlertDialogTrigger>
-                                            <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Remove Entry?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">Permanently delete this office ledger entry.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteCashBookEntry(ct.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
-                                        </AlertDialog>
+                                        {canManageBRS && (
+                                            <AlertDialog>
+                                                <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5"/></Button></AlertDialogTrigger>
+                                                <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl">
+                                                    <AlertDialogHeader><AlertDialogTitle className="text-xl font-black text-slate-900">Delete Office Entry?</AlertDialogTitle><AlertDialogDescription>This will remove the manual ledger entry.</AlertDialogDescription></AlertDialogHeader>
+                                                    <AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteCashBookEntry(ct.id)} className="rounded-2xl font-bold bg-destructive text-white shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter>
+                                                </AlertDialogContent>
+                                            </AlertDialog>
+                                        )}
                                     </div>
                                 </TableCell>
                             )}
@@ -845,20 +864,29 @@ Please suggest potential matched pairs, explain why they match, and point out an
                             <p className="text-4xl font-black tracking-tighter">{currencyFormatter.format((reconData?.bankBalance || 0) - (reconData?.bookBalance || 0))}</p>
                         </div>
                     </div>
-                    {!isAdmin && (
-                        <div className="flex justify-center pb-8">
-                            <Button size="lg" className="h-16 px-14 rounded-3xl font-black text-xl uppercase tracking-widest shadow-2xl active:scale-95 transition-all gap-4 bg-primary text-white" disabled={!reconData} onClick={async () => {
-                                if (!firestore || !currentBranchId || !reconData) return;
-                                await addReconciliationEntry({
-                                    bankStatementUploadId: 'manual', reconciliationDate: new Date().toISOString(), status: 'Draft',
-                                    periodStartDate: new Date(startDate).toISOString(), periodEndDate: new Date(endDate).toISOString(),
-                                    bankStatementStartingBalance: 0, bankStatementEndingBalance: reconData.bankBalance,
-                                    cashBookStartingBalance: 0, cashBookEndingBalance: reconData.bookBalance,
-                                }, reconData.unmatchedBank.map(bt => ({
-                                    type: 'BankOnlyItem', description: bt.description, amount: bt.amount,
-                                    bankStatementTransactionId: bt.id, isResolved: false,
-                                })));
-                                toast({ title: 'Audit Session Saved', description: 'Reconciliation log has been committed to history.' });
+                    {!isAdmin && canManageBRS && (
+                        <div className="flex justify-center pt-6">
+                            <Button size="lg" className="h-16 px-12 rounded-[2rem] font-black text-lg shadow-2xl active:scale-95 transition-all gap-3 bg-primary text-white" onClick={async () => {
+                                if (!selectedBankId) {
+                                    toast({ variant: 'destructive', title: 'Select Bank', description: 'Please select an institutional bank account before committing.' });
+                                    return;
+                                }
+                                try {
+                                    await addReconciliationEntry({
+                                        bankStatementUploadId: selectedBankId,
+                                        periodStartDate: startDate,
+                                        periodEndDate: endDate,
+                                        bankStatementStartingBalance: 0,
+                                        bankStatementEndingBalance: reconData?.bankBalance || 0,
+                                        cashBookStartingBalance: 0,
+                                        cashBookEndingBalance: reconData?.bookBalance || 0,
+                                        reconciliationDate: new Date().toISOString(),
+                                        status: (reconData?.bankBalance || 0) === (reconData?.bookBalance || 0) ? 'Completed' : 'Draft'
+                                    }, []);
+                                    toast({ title: 'Audit Session Saved', description: 'Reconciliation log has been committed to history.' });
+                                } catch (e: any) {
+                                    toast({ variant: 'destructive', title: 'Commit Failed', description: e.message || 'Failed to save reconciliation log.' });
+                                }
                             }}>
                                 <ShieldCheck className="w-7 h-7" /> Commit Settlement Log
                             </Button>

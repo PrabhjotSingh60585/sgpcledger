@@ -30,6 +30,7 @@ import { FinalApprovalDialog } from './final-approval-dialog';
 import { RecordPaymentDialog } from './record-payment-dialog';
 import { openDocument } from '@/lib/utils';
 import { cn } from '@/lib/utils';
+import { hasPermission } from '@/lib/permission-presets';
 
 const UserNameCell = ({ userId }: { userId: string }) => {
     const { getUserName } = useData();
@@ -39,10 +40,18 @@ const UserNameCell = ({ userId }: { userId: string }) => {
 export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
 
   const ActionsCell = ({ row }: { row: { original: PurchaseOrder } }) => {
-    const { updatePurchaseOrder, deletePurchaseOrder, currentUserRole, executeSecureAction } = useData();
+    const { updatePurchaseOrder, deletePurchaseOrder, currentUserRole, currentUser, currentUserProfile, executeSecureAction } = useData();
     const po = row.original;
     const isBranch = currentUserRole === 'branch';
     const isAdmin = currentUserRole === 'admin';
+    const can = (duty: string) => isAdmin || isBranch || hasPermission(duty, currentUserRole, currentUserProfile?.assignedDuties);
+
+    const canCreatePO = can('canCreatePurchaseOrders') || po.createdBy === currentUser?.uid;
+    const canApprovePO = can('canApprovePurchaseOrders');
+    const canCommittee = can('canAccessPurchaseCommittee');
+    const canStore = can('canAccessStoreReceipt');
+    const canBillReview = can('canAccessBillReview');
+    const canPayment = can('canRecordPayments');
 
     const handleSubmit = () => {
         updatePurchaseOrder(po.id, po.branchId, { status: 'Submitted' });
@@ -103,13 +112,13 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
     
     return (
       <div className="text-right flex items-center justify-end gap-2">
-        {po.status === 'Draft' && (
+        {po.status === 'Draft' && canCreatePO && (
             <>
                 <Button variant="outline" size="sm" onClick={handleSubmit} className="rounded-xl font-black h-8 text-[10px] uppercase border-primary/20 text-primary hover:bg-primary/5 transition-all active:scale-95"><Send className='h-3.5 w-3.5 mr-1.5'/>Submit</Button>
                 <EditPurchaseOrderDialog po={po} />
             </>
         )}
-        {(isBranch) && po.status === 'Submitted' && (
+        {(isBranch || canApprovePO) && po.status === 'Submitted' && (
              <>
                 <Button variant="outline" size="sm" onClick={handleApprove} className="rounded-xl font-black h-8 text-[10px] uppercase border-green-200 text-green-600 hover:bg-green-50 shadow-sm"><Check className='h-3.5 w-3.5 mr-1.5'/>Authorize</Button>
                  <AlertDialog>
@@ -129,25 +138,25 @@ export const getPurchaseOrderColumns = (): ColumnDef<PurchaseOrder>[] => {
                 </AlertDialog>
             </>
         )}
-        {(isBranch) && po.status === 'Approved by Branch' && (
+        {(isBranch || canApprovePO) && po.status === 'Approved by Branch' && (
             <AssignBudgetDialog po={po} mode="assign" />
         )}
         {po.status === 'With Purchase Committee' && (
             <>
                 {(isBranch) && <AssignBudgetDialog po={po} mode="update" />}
-                <CreatePurchaseEntryDialog po={po} />
+                {canCommittee && <CreatePurchaseEntryDialog po={po} />}
             </>
         )}
-        {po.status === 'With Store' && (
+        {po.status === 'With Store' && canStore && (
             <ReceiveStoreItemsDialog po={po} />
         )}
-        {po.status === 'Pending Bill Review' && (
+        {po.status === 'Pending Bill Review' && canBillReview && (
             <BillReviewDialog po={po} />
         )}
-        {(isBranch) && po.status === 'Awaiting Final Approval' && (
+        {(isBranch || canApprovePO) && po.status === 'Awaiting Final Approval' && (
             <FinalApprovalDialog po={po} />
         )}
-        {po.status === 'Approved' && (
+        {po.status === 'Approved' && canPayment && (
             <RecordPaymentDialog po={po} />
         )}
         {po.status === 'Paid' && (

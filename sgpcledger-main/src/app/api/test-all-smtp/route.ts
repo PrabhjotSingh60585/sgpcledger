@@ -22,10 +22,42 @@ import {
   buildGrantSanctionOrderEmailHtml,
   buildGrantPurchasePermissionEmailHtml,
 } from '@/lib/smtp';
-import { sendEmailInvitationAction } from '@/app/actions';
+import { sendEmailInvitationAction, testUniversalSmtpAction } from '@/app/actions';
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const targetEmail = (body.email || body.targetEmail || 'babaajapalsingh@gmail.com').trim().toLowerCase();
+    const mode = body.mode || 'demo';
+
+    if (mode === 'demo') {
+      const demoResult = await testUniversalSmtpAction({ targetEmail, mode: 'demo' });
+      return NextResponse.json(demoResult);
+    }
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err?.message }, { status: 500 });
+  }
+
+  // Fallback to full execution if mode === 'all'
+  return runFullSuite(req);
+}
 
 export async function GET(req: Request) {
-  const targetEmail = 'kamalsandhu2109@gmail.com';
+  const url = new URL(req.url);
+  const targetEmail = (url.searchParams.get('email') || url.searchParams.get('targetEmail') || 'babaajapalsingh@gmail.com').trim().toLowerCase();
+  const mode = url.searchParams.get('mode') || 'demo';
+
+  if (mode === 'demo') {
+    const demoResult = await testUniversalSmtpAction({ targetEmail, mode: 'demo' });
+    return NextResponse.json(demoResult);
+  }
+
+  return runFullSuite(req);
+}
+
+async function runFullSuite(req: Request) {
+  const url = new URL(req.url);
+  const targetEmail = (url.searchParams.get('email') || url.searchParams.get('targetEmail') || 'babaajapalsingh@gmail.com').trim().toLowerCase();
   const results: any[] = [];
 
   const dispatch = async (subject: string, html: string) => {
@@ -43,6 +75,7 @@ export async function GET(req: Request) {
 
   // 1. Quick Config Test
   await dispatch(
+
     `SGPC LEDGER: Demo Test - Quick Config`,
     `<div><h1>Demo Test: Quick Config</h1><p>SMTP is working correctly on port 587.</p></div>`
   );

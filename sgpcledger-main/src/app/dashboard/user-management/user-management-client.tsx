@@ -12,6 +12,7 @@ import PermissionsTab from './permissions-tab';
 import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, KeyRound, Copy, CheckCircle2, Send, RefreshCw, AlertCircle, Trash2, Lock, Unlock, Smartphone, Sparkles, Check, Activity, Settings, UserPlus } from 'lucide-react';
 import { SmtpQuickConfigDialog } from '@/components/system/smtp-quick-config-dialog';
 import { BackendAccountManagerDialog } from '@/components/system/backend-account-manager-dialog';
+import { BulkUploadUsersDialog } from './bulk-upload-users-dialog';
 import { useSearchParams } from 'next/navigation';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
@@ -393,6 +394,56 @@ export function UserManagementClient() {
     }
   };
 
+  const [isSendingAllInvites, setIsSendingAllInvites] = React.useState(false);
+  const [sendAllProgress, setSendAllProgress] = React.useState('');
+
+  const handleSendAllInvites = async () => {
+    if (pendingInvites.length === 0) return;
+    setIsSendingAllInvites(true);
+    let sentCount = 0;
+    let failCount = 0;
+
+    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.app/login';
+    const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Hub';
+
+    for (let i = 0; i < pendingInvites.length; i++) {
+      const u = pendingInvites[i];
+      setSendAllProgress(`Dispatching ${i + 1} of ${pendingInvites.length}: ${u.name}...`);
+
+      try {
+        const res = await sendEmailInvitationAction({
+          recipientEmail: u.email,
+          recipientName: u.name,
+          designation: u.role,
+          branchName: branchLabel,
+          role: u.systemRole || 'user',
+          temporaryPassword: u.temporaryPassword || 'SGPC-TEMP-KEY',
+          presetName: u.role,
+          inviterName: currentUserProfile?.displayName || 'Branch Administration',
+          portalUrl: portalUrl,
+          senderGmailAccessToken: currentUserProfile?.gmailAccessToken,
+          appGmailUser: currentUserProfile?.appGmailUser || currentUserProfile?.gmailEmail,
+        });
+
+        if (res.success) {
+          sentCount++;
+        } else {
+          failCount++;
+        }
+      } catch (_) {
+        failCount++;
+      }
+    }
+
+    setIsSendingAllInvites(false);
+    setSendAllProgress('');
+
+    toast({
+      title: '1-Click Invitation Dispatch Finished',
+      description: `Dispatched credentials to ${sentCount} user(s) via SMTP (${failCount} failed).`,
+    });
+  };
+
   const handleCopyCredentials = (userItem: any) => {
     const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Institutional Portal';
     const text = `Official Invitation: SGPC Institutional Ledger Workspace
@@ -549,6 +600,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                   <span>Gmail Gateway</span>
                 </Button>
                 <BackendAccountManagerDialog />
+                <BulkUploadUsersDialog />
                 <Button
                   onClick={() => setActiveTab('onboard')}
                   size="sm"
@@ -592,9 +644,32 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                 Users provisioned with temporary keys who must configure their permanent password on initial sign-in.
               </CardDescription>
             </div>
-            <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 font-black text-xs uppercase px-3 py-1 border border-amber-500/30">
-              {pendingInvites.length} Pending Activation
-            </Badge>
+            <div className="flex items-center gap-3">
+              {pendingInvites.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isSendingAllInvites}
+                  onClick={handleSendAllInvites}
+                  className="h-10 rounded-xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-lg active:scale-95 transition-all"
+                >
+                  {isSendingAllInvites ? (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      <span>{sendAllProgress || 'Sending Invites...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Dispatch All ({pendingInvites.length}) via SMTP</span>
+                    </>
+                  )}
+                </Button>
+              )}
+              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 font-black text-xs uppercase px-3 py-1 border border-amber-500/30">
+                {pendingInvites.length} Pending Activation
+              </Badge>
+            </div>
           </CardHeader>
           <CardContent className="p-8">
             {pendingInvites.length === 0 ? (

@@ -13,6 +13,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Trash2, Lock, Unlock, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { hasPermission } from '@/lib/permission-presets';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
     style: 'decimal',
@@ -24,6 +25,7 @@ export const GrantExpenseRegister = ({ grant }: { grant?: Party }) => {
     const { expenses, deleteExpense, updateExpense, currentUserRole, currentUserProfile } = useData();
     const { toast } = useToast();
     const isAdmin = currentUserRole === 'admin';
+    const canManageGrants = isAdmin || hasPermission('canManageGrants', currentUserRole, currentUserProfile?.assignedDuties);
     
     const grantExpenses = React.useMemo(() => {
         if (!grant) return [];
@@ -82,7 +84,7 @@ export const GrantExpenseRegister = ({ grant }: { grant?: Party }) => {
                     </div>
                     <h3 className="font-black text-sm uppercase tracking-widest">Transaction Audit Trail</h3>
                 </div>
-                {!isAdmin && !grant.isLocked && (
+                {!isAdmin && !grant.isLocked && canManageGrants && (
                     <AddExpenseToGrantDialog grant={grant} onAdd={() => {}} />
                 )}
             </div>
@@ -124,23 +126,25 @@ export const GrantExpenseRegister = ({ grant }: { grant?: Party }) => {
                                                     {exp.isLocked ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
                                                 </Button>
                                             ) : (
-                                                <AlertDialog>
-                                                    <AlertDialogTrigger asChild>
-                                                        <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10" disabled={exp.isLocked || grant.isLocked}>
-                                                            <Trash2 className="h-4 w-4" />
-                                                        </Button>
-                                                    </AlertDialogTrigger>
-                                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
-                                                        <AlertDialogHeader>
-                                                            <AlertDialogTitle className="text-xl font-black">Archive Transaction?</AlertDialogTitle>
-                                                            <AlertDialogDescription className="text-sm font-medium">This will permanently remove this expense from the grant register. Audit trails will be updated.</AlertDialogDescription>
-                                                        </AlertDialogHeader>
-                                                        <AlertDialogFooter>
-                                                            <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
-                                                            <AlertDialogAction onClick={() => handleDelete(exp.id, exp.userId)} className="rounded-2xl font-bold bg-destructive text-white shadow-lg">Delete Entry</AlertDialogAction>
-                                                        </AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                </AlertDialog>
+                                                canManageGrants && (
+                                                    <AlertDialog>
+                                                        <AlertDialogTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10" disabled={exp.isLocked || grant.isLocked}>
+                                                                <Trash2 className="h-4 w-4" />
+                                                            </Button>
+                                                        </AlertDialogTrigger>
+                                                        <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                                            <AlertDialogHeader>
+                                                                <AlertDialogTitle className="text-xl font-black">Archive Transaction?</AlertDialogTitle>
+                                                                <AlertDialogDescription className="text-sm font-medium">This will permanently remove this expense from the grant register. Audit trails will be updated.</AlertDialogDescription>
+                                                            </AlertDialogHeader>
+                                                            <AlertDialogFooter>
+                                                                <AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel>
+                                                                <AlertDialogAction onClick={() => handleDelete(exp.id, exp.userId)} className="rounded-2xl font-bold bg-destructive text-white shadow-lg">Delete Entry</AlertDialogAction>
+                                                            </AlertDialogFooter>
+                                                        </AlertDialogContent>
+                                                    </AlertDialog>
+                                                )
                                             )}
                                         </div>
                                     </TableCell>

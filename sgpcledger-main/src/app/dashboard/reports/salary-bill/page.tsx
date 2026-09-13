@@ -16,6 +16,8 @@ import { Table, TableBody, TableCell, TableFooter as SummaryFooter, TableHead, T
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Suspense } from 'react';
+import { checkAndSend89DayRemindersAction } from '@/app/actions';
+import { hasPermission } from '@/lib/permission-presets';
 import { cn } from '@/lib/utils';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
@@ -1372,17 +1374,18 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                 <MessageSquare className="h-3 w-3 text-primary" /> Remarks
                             </Label>
                         </div>
-                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={handleExportPdf} disabled={filteredSalaries.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
+                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={handleExportPdf} disabled={filteredSalaries.length === 0 || !hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
                         {hasVanContractors && (
                             <Button 
                                 variant="outline" 
                                 className="rounded-2xl font-bold h-12 border-indigo-200 text-indigo-700 bg-indigo-50/60 hover:bg-indigo-100 shadow-sm" 
                                 onClick={handleExportFleetPdf}
+                                disabled={!hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)}
                             >
                                 <Bus className="mr-2 h-4 w-4 text-indigo-600" /> Fleet Schedule PDF
                             </Button>
                         )}
-                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-green-200 text-green-600 shadow-sm" onClick={handleExportExcel} disabled={filteredSalaries.length === 0}><FileSpreadsheet className="mr-2 h-4 w-4" /> Excel (With Formulas)</Button>
+                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-green-200 text-green-600 shadow-sm" onClick={handleExportExcel} disabled={filteredSalaries.length === 0 || !hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)}><FileSpreadsheet className="mr-2 h-4 w-4" /> Excel (With Formulas)</Button>
                         {isAdmin && isReviewMode && (
                             <Button className="rounded-2xl font-black h-12 px-10 shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleCommitAll} disabled={isSavingAll}>
                                 {isSavingAll ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2 text-amber-400" />}

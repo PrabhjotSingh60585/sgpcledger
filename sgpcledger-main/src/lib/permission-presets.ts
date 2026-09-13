@@ -246,6 +246,33 @@ export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
       canManageStock: false,
     },
   },
+  {
+    id: 'payroll_manager',
+    name: 'Payroll Manager',
+    tagline: 'Branch Salary & Payroll Operations',
+    description: 'Custom preset for managing branch-level salary computing, arrears, and employee group configurations.',
+    badgeColor: 'bg-indigo-600 text-white border-indigo-600',
+    iconName: 'Banknote',
+    duties: {
+      canAccessDashboard: true,
+      canAccessReports: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canManageSalary: true,
+      canManageSalaryConfig: true,
+      canManageShifts: true,
+      canManageEmployeeGroups: true,
+      canManageEmployees: true,
+      canApplyBulkSettings: true,
+      canManageAttendance: true,
+      canProcessSalary: true,
+      canCalculateArrears: true,
+      canManageSalaryDrafts: true,
+      canManageSalaryApprovals: true,
+      canAccessSalaryReports: true,
+    },
+  },
 ];
 
 export function getPresetById(id: string): PredefinedPreset | undefined {
@@ -292,4 +319,10 @@ export function getDutySummary(duties?: Record<string, boolean>) {
   });
 
   return { activeCount, totalCount, categories };
+}
+
+export function hasPermission(duty: string, role?: string, assignedDuties?: Record<string, boolean>): boolean {
+    if (role === 'admin') return true;
+    if (!assignedDuties) return false;
+    return assignedDuties[duty] === true;
 }

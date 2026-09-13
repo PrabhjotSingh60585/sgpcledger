@@ -44,6 +44,7 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { OrderFlowNetworkWarning } from '@/components/network/offline-guard';
+import { hasPermission } from '@/lib/permission-presets';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
     style: 'currency',
@@ -80,11 +81,16 @@ export function PurchaseOrderClient() {
     const poColumns = React.useMemo(() => getPurchaseOrderColumns(), []);
     
     const isAdmin = currentUserRole === 'admin';
-    const can = (perm: string) => !currentUserProfile?.assignedDuties || currentUserProfile?.assignedDuties[perm] !== false;
-    const canAccessPurchaseStatus = can('canAccessPurchaseStatus');
+    const isBranch = currentUserRole === 'branch';
+    const can = (perm: string) => isAdmin || isBranch || hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
+
+    const canCreatePurchaseOrders = can('canCreatePurchaseOrders');
+    const canAccessPurchaseStatus = can('canAccessPurchaseStatus') || canCreatePurchaseOrders;
     const canAccessPurchaseCommittee = can('canAccessPurchaseCommittee');
     const canAccessStoreReceipt = can('canAccessStoreReceipt');
     const canAccessBillReview = can('canAccessBillReview');
+    const canApprovePurchaseOrders = can('canApprovePurchaseOrders');
+    const canRecordPayments = can('canRecordPayments');
 
     const selectedPO = React.useMemo(() => 
         (purchaseOrders || []).find(po => po.id === selectedPOId), 
@@ -161,8 +167,16 @@ export function PurchaseOrderClient() {
         if (step.id === 'purchase-committee' && !canAccessPurchaseCommittee) return false;
         if (step.id === 'store' && !canAccessStoreReceipt) return false;
         if (step.id === 'bill-review' && !canAccessBillReview) return false;
+        if (step.id === 'approval' && !canApprovePurchaseOrders) return false;
+        if (step.id === 'payment' && !canRecordPayments) return false;
         return true;
     });
+
+    React.useEffect(() => {
+        if (filteredSteps.length > 0 && !filteredSteps.some(s => s.id === activeWorkflowTab)) {
+            setActiveWorkflowTab(filteredSteps[0].id);
+        }
+    }, [filteredSteps, activeWorkflowTab]);
 
     return (
         <div className="space-y-10 text-slate-900 animate-in fade-in duration-500">
@@ -180,7 +194,7 @@ export function PurchaseOrderClient() {
                         />
                     </div>
                 </div>
-                {!isAdmin && (
+                {!isAdmin && canCreatePurchaseOrders && (
                     <CreatePurchaseOrderDialog trigger={<Button size="lg" className="h-16 px-10 rounded-[2rem] font-black text-lg shadow-2xl active:scale-95 transition-all bg-primary text-white"><PlusCircle className="mr-2 h-6 w-6" /> New Requisition</Button>} />
                 )}
             </div>
@@ -223,7 +237,7 @@ export function PurchaseOrderClient() {
                                         <CardTitle className="text-2xl font-black uppercase tracking-tight text-slate-900">Procurement Requisition</CardTitle>
                                         <CardDescription className="font-medium text-base text-slate-600">Initiate a formal demand against your authorized branch budget heads.</CardDescription>
                                     </div>
-                                    {!isAdmin && <CreatePurchaseOrderDialog />}
+                                    {!isAdmin && canCreatePurchaseOrders && <CreatePurchaseOrderDialog />}
                                 </div>
                             </CardHeader>
                             <CardContent className="p-10">
@@ -253,7 +267,7 @@ export function PurchaseOrderClient() {
                                                             <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest mb-1 opacity-50">Current Capacity</p>
                                                             <p className="font-black text-2xl tracking-tighter text-primary font-mono">{currencyFormatter.format(item.amount)}</p>
                                                         </div>
-                                                        {!isAdmin && (
+                                                        {!isAdmin && canCreatePurchaseOrders && (
                                                             <CreatePurchaseOrderDialog 
                                                                 trigger={<Button variant="outline" size="lg" className="rounded-2xl font-black uppercase text-[10px] tracking-widest border-primary/20 text-primary hover:bg-primary/5 h-12 px-8 shadow-sm">Initialize PO</Button>} 
                                                                 preselectedBudgetHeadId={item.id} 
@@ -285,7 +299,7 @@ export function PurchaseOrderClient() {
                                     <CardTitle className="text-2xl font-black uppercase tracking-tight">Status Journal</CardTitle>
                                     <CardDescription className="font-medium text-base text-slate-600">Track requisition cycles from internal draft to final disbursement.</CardDescription>
                                 </div>
-                                {!isAdmin && <CreatePurchaseOrderDialog />}
+                                {!isAdmin && canCreatePurchaseOrders && <CreatePurchaseOrderDialog />}
                             </CardHeader>
                             <CardContent className="p-0">
                                 <PartiesTable columns={poColumns} data={myCreatedPOs} isLoading={isLoading} noResultsMessage="No active requisitions identified." onRowClick={handleRowClick} selectedRowId={selectedPOId || undefined} hideSearch={true} />

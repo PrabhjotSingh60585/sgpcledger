@@ -36,8 +36,10 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 
 
+import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
+
 export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
-  const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, employeeGroups, deleteAllDraftSalaries, submitAllDraftsForApproval, currentUserProfile, getUserName, updateAllDraftsToReview } = useData();
+  const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, employeeGroups, deleteAllDraftSalaries, submitAllDraftsForApproval, currentUserProfile, getUserName, updateAllDraftsToReview, allUsers } = useData();
   const { toast } = useToast();
   const [groupFilter, setGroupFilter] = React.useState('all');
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -105,6 +107,37 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   const selectedGroup = React.useMemo(() => employeeGroups.find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
 
   const actions = isAdmin ? ['edit', 'delete'] : ['edit', 'submit', 'delete'];
+
+  const handleMoveAllToAudit = async () => {
+    try {
+      if (!userSalaries.length) return;
+      const month = userSalaries[0].month;
+      const year = userSalaries[0].year;
+      const totalRecords = userSalaries.length;
+      const totalNetSalary = userSalaries.reduce((sum, s) => sum + (s.netSalary || 0), 0);
+
+      await updateAllDraftsToReview();
+      toast({ title: 'Submitted', description: 'All drafts sent for audit.' });
+
+      const branchManager = allUsers.find(u => u.role === 'branch' && u.branchId === currentUserProfile?.branchId);
+      if (branchManager?.email) {
+        dispatchSalaryStatusUpdateEmailAction({
+          recipientEmail: branchManager.email,
+          month,
+          year,
+          totalRecords,
+          totalNetSalary,
+          branchName: currentUserProfile?.branchName,
+          statusText: 'Submitted for Audit Review',
+          actionRequired: 'Please review and authorize the salary batch from the Salary Desk.',
+          senderName: currentUserProfile?.displayName || 'HR Officer',
+          recipientName: branchManager.displayName || 'Branch Manager',
+        }).catch(err => console.error("Email dispatch failed:", err));
+      }
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Error', description: e.message || 'Action failed.' });
+    }
+  };
 
   return (
     <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden text-slate-900">
@@ -197,7 +230,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                     </AccordionTrigger>
                     {userSalaries.length > 0 && !isAdmin && (
                         <div className='flex items-center gap-3 mr-8 text-slate-900'>
-                            <Button size="sm" variant="outline" onClick={updateAllDraftsToReview} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-2 border-primary/20 text-primary"><Send className='h-3.5 w-3.5' /> Move All to Audit</Button>
+                            <Button size="sm" variant="outline" onClick={handleMoveAllToAudit} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-2 border-primary/20 text-primary"><Send className='h-3.5 w-3.5' /> Move All to Audit</Button>
                              <AlertDialog>
                                 <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-10 w-10 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
                                 <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">

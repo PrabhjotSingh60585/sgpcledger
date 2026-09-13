@@ -533,8 +533,10 @@ export const SalaryTable = ({
 };
 
 
+import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
+
 export default function FullReviewTab({ selectedUser, onEdit, onRowClick, selectedRowId }: { selectedUser: UserProfile | null; onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
-  const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, getUserName, employeeGroups, approveAllSalaries, currentBranchId } = useData();
+  const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, getUserName, employeeGroups, approveAllSalaries, currentBranchId, allUsers, currentUserProfile } = useData();
   const { toast } = useToast();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
@@ -620,13 +622,67 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         return;
     }
     try { 
+        if (!submittedSalaries.length) return;
+        const month = submittedSalaries[0].month;
+        const year = submittedSalaries[0].year;
+        const totalRecords = submittedSalaries.length;
+        const totalNetSalary = submittedSalaries.reduce((sum, s) => sum + (s.netSalary || 0), 0);
+        
         await approveAllSalaries(); 
         toast({ title: "Batch Approved", description: `Successfully processed ${submittedSalaries.length} records.` }); 
+
+        const branchManager = allUsers?.find(u => u.uid === submittedSalaries[0].branchId);
+        if (branchManager?.email) {
+          dispatchSalaryStatusUpdateEmailAction({
+            recipientEmail: branchManager.email,
+            month,
+            year,
+            totalRecords,
+            totalNetSalary,
+            branchName: 'Institutional Payroll Desk',
+            statusText: 'Approved by Administrator',
+            actionRequired: 'The salary batch has been officially authorized and disbursed. You can now download the PDF/Excel logs.',
+            senderName: currentUserProfile?.displayName || 'Administrator',
+            recipientName: branchManager.displayName || 'Branch Manager',
+          }).catch(err => console.error("Email dispatch failed:", err));
+        }
     } catch(e: any) { 
         toast({ variant: 'destructive', title: "Approval Error", description: e.message });
     } 
   };
   
+  const handleNotifyAdmin = async () => {
+    if (!isBranch) return;
+    try {
+        if (!submittedSalaries.length) return;
+        const month = submittedSalaries[0].month;
+        const year = submittedSalaries[0].year;
+        const totalRecords = submittedSalaries.length;
+        const totalNetSalary = submittedSalaries.reduce((sum, s) => sum + (s.netSalary || 0), 0);
+        
+        const adminUser = allUsers?.find(u => u.role === 'admin');
+        if (adminUser?.email) {
+          await dispatchSalaryStatusUpdateEmailAction({
+            recipientEmail: adminUser.email,
+            month,
+            year,
+            totalRecords,
+            totalNetSalary,
+            branchName: currentUserProfile?.branchName,
+            statusText: 'Branch Authorized, Waiting for Final Approval',
+            actionRequired: 'The branch manager has reviewed the salary batch. Please login to authorize the final disbursement.',
+            senderName: currentUserProfile?.displayName || 'Branch Manager',
+            recipientName: adminUser.displayName || 'Administrator',
+          });
+          toast({ title: 'Admin Notified', description: 'The administrator has been notified to approve the batch.' });
+        } else {
+          toast({ variant: 'destructive', title: 'Error', description: 'Could not find Admin email.' });
+        }
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
+    }
+  };
+
   const sortedGroups = React.useMemo(() => [...(employeeGroups || [])].sort((a,b) => (Number(a.srNo) || 999) - (Number(b.srNo) || 999)), [employeeGroups]);
   const selectedGroup = React.useMemo(() => (employeeGroups || []).find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
 
@@ -655,6 +711,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                     <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Audit Status Console</CardTitle>
                     <div className="flex items-center gap-3 text-slate-900">
                         {isAdmin && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-primary text-white" onClick={handleApproveAll}><ShieldCheck className="h-4 w-4 text-amber-400" /> Batch Approve All</Button>}
+                        {isBranch && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-blue-600 text-white" onClick={handleNotifyAdmin}><ShieldCheck className="h-4 w-4 text-amber-400" /> Forward to Admin</Button>}
                         {selectedGroup && <GroupEvidenceHub group={selectedGroup} />}
                     </div>
                 </div>

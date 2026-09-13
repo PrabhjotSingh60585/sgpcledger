@@ -37,6 +37,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Badge } from '@/components/ui/badge';
 import type { Cheque } from '@/lib/types';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { hasPermission } from '@/lib/permission-presets';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -220,12 +221,13 @@ function AddChequeDialog() {
 }
 
 export function ChequeRegisterClient() {
-    const { cheques, parties, getEntityName, deleteCheque, updateCheque, isLoading, currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers } = useData();
+    const { cheques, parties, getEntityName, deleteCheque, updateCheque, isLoading, currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, currentUserProfile } = useData();
     const [activeTab, setActiveTab] = React.useState('all');
     const [searchQuery, setSearchQuery] = React.useState('');
     const { toast } = useToast();
 
     const isAdmin = currentUserRole === 'admin';
+    const canManageCheques = isAdmin || hasPermission('canManageCheques', currentUserRole, currentUserProfile?.assignedDuties);
 
     const filteredCheques = React.useMemo(() => {
         let list = [...(cheques || [])];
@@ -291,7 +293,7 @@ export function ChequeRegisterClient() {
                         </div>
                     </div>
                     <div className="pl-2 border-l">
-                        {!isAdmin && <AddChequeDialog />}
+                        {!isAdmin && canManageCheques && <AddChequeDialog />}
                     </div>
                 </div>
             </div>
@@ -356,7 +358,7 @@ export function ChequeRegisterClient() {
                                             <TableCell><Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 text-primary">{getEntityName(cheque.partyId)}</Badge></TableCell>
                                             <TableCell className={cn("text-right font-black text-sm", cheque.type === 'Inbound' ? 'text-green-600' : 'text-red-600')}>{currencyFormatter.format(cheque.amount)}</TableCell>
                                             <TableCell className="text-center">
-                                                <Select value={cheque.status} onValueChange={(v: any) => handleStatusUpdate(cheque.id, v)} disabled={isAdmin}>
+                                                <Select value={cheque.status} onValueChange={(v: any) => handleStatusUpdate(cheque.id, v)} disabled={!canManageCheques}>
                                                     <SelectTrigger className="h-7 w-28 rounded-full border-none shadow-sm font-black text-[9px] uppercase mx-auto">
                                                         <SelectValue />
                                                     </SelectTrigger>
@@ -391,13 +393,15 @@ export function ChequeRegisterClient() {
                                                 ) : <span className="text-[8px] font-black uppercase opacity-20 italic">No Specimen</span>}
                                             </TableCell>
                                             <TableCell className="text-right pr-8">
-                                                <AlertDialog>
-                                                    <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10" disabled={isAdmin}><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
-                                                    <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
-                                                        <AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Instrument?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">This will permanently remove the record for cheque <b>{cheque.chequeNo}</b> from the branch hub.</AlertDialogDescription></AlertDialogHeader>
-                                                        <AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteCheque(cheque.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter>
-                                                    </AlertDialogContent>
-                                                </AlertDialog>
+                                                {canManageCheques && (
+                                                    <AlertDialog>
+                                                        <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10" disabled={isAdmin}><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger>
+                                                        <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">
+                                                            <AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Instrument?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">This will permanently remove the record for cheque <b>{cheque.chequeNo}</b> from the branch hub.</AlertDialogDescription></AlertDialogHeader>
+                                                            <AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteCheque(cheque.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter>
+                                                        </AlertDialogContent>
+                                                    </AlertDialog>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     )) : (

@@ -21,6 +21,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
+import { hasPermission } from '@/lib/permission-presets';
+
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
@@ -39,7 +41,7 @@ export function BillManagementClient() {
   const isBranch = currentUserRole === 'branch';
 
   // PERMISSION CHECK
-  const can = (perm: string) => isAdmin || isBranch || currentUserProfile?.assignedDuties?.[perm] === true;
+  const can = (perm: string) => isAdmin || isBranch || hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
   
   const canAccessPurchaseWorkflow = can('canAccessPurchaseWorkflow');
   const canAccessDirectExpense = can('canManageBills');
@@ -91,6 +93,10 @@ export function BillManagementClient() {
         const expense = row.original;
         if (isAdmin) return <div className="text-right"><Badge variant="outline" className="text-[9px] font-black uppercase border-primary/20 text-primary">Auditor View</Badge></div>;
         
+        if (!canAccessDirectExpense) {
+          return <div className="text-right"><Badge variant="outline" className="text-[9px] font-black uppercase border-slate-200 text-slate-400">View Only</Badge></div>;
+        }
+
         const handleDeleteExpense = async () => {
           try {
             await deleteExpense(expense.id, expense.userId);
@@ -122,7 +128,7 @@ export function BillManagementClient() {
         );
       },
     },
-  ], [getEntityName, deleteExpense, isAdmin]);
+  ], [getEntityName, deleteExpense, isAdmin, canAccessDirectExpense]);
 
   const billColumns = React.useMemo(() => [
       { id: 'bill', header: 'Bill', cell: ({ row }: any) => (

@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AddAdvanceRequestDialog } from '@/components/advances/add-advance-request-dialog';
+import { hasPermission } from '@/lib/permission-presets';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import MonthlySummaryReport from './summary-report';
@@ -60,6 +61,7 @@ export function AdvancesClient() {
     const manualAdvancesLoading = isLoading || !allAdvances;
 
     const isAdmin = currentUserRole === 'admin';
+    const canManageAdvances = isAdmin || hasPermission('canManageAdvances', currentUserRole, currentUserProfile?.assignedDuties);
     
     const budgetHeadsAndGrants = React.useMemo(() => {
         if (!parties || !currentBranchId) return [];
@@ -233,7 +235,7 @@ export function AdvancesClient() {
                             )}
                         </div>
                     )}
-                    {!isAdmin && <AddAdvanceRequestDialog trigger={<Button size="lg" className="rounded-2xl shadow-lg font-bold">New Request</Button>} />}
+                    {!isAdmin && canManageAdvances && <AddAdvanceRequestDialog trigger={<Button size="lg" className="rounded-2xl shadow-lg font-bold">New Request</Button>} />}
                 </div>
             </div>
              

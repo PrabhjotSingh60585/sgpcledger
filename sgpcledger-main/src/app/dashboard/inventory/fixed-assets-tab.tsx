@@ -65,6 +65,7 @@ import { format, differenceInDays, differenceInMonths, parseISO, isValid } from 
 import * as XLSX from 'xlsx';
 import { cn } from '@/lib/utils';
 import type { FixedAsset, AssetCategory, DepreciationMethod, AssetStatus, AssetMaintenanceRecord } from '@/lib/types';
+import { hasPermission } from '@/lib/permission-presets';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -216,6 +217,7 @@ export function FixedAssetsTab() {
   const { toast } = useToast();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
+  const canManageStock = isAdmin || hasPermission('canManageStock', currentUserRole, currentUserProfile?.assignedDuties);
 
   // State
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -572,13 +574,15 @@ export function FixedAssetsTab() {
             Export Register (.xlsx)
           </Button>
 
-          <Button
-            onClick={handleOpenAddDialog}
-            className="h-10 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all"
-          >
-            <PlusCircle className="h-4 w-4 mr-1.5" />
-            Register New Asset
-          </Button>
+          {canManageStock && (
+            <Button
+              onClick={handleOpenAddDialog}
+              className="h-10 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all"
+            >
+              <PlusCircle className="h-4 w-4 mr-1.5" />
+              Register New Asset
+            </Button>
+          )}
         </div>
       </div>
 
@@ -811,37 +815,41 @@ export function FixedAssetsTab() {
 
                       <TableCell className="py-4 pr-6 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-slate-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-xl"
-                            onClick={() => {
-                              setActiveMaintenanceDialog(asset);
-                            }}
-                            title="Log Maintenance Record"
-                          >
-                            <Wrench className="h-4 w-4" />
-                          </Button>
+                          {canManageStock && (
+                            <>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 text-slate-500 hover:text-amber-500 hover:bg-amber-500/10 rounded-xl"
+                                onClick={() => {
+                                  setActiveMaintenanceDialog(asset);
+                                }}
+                                title="Log Maintenance Record"
+                              >
+                                <Wrench className="h-4 w-4" />
+                              </Button>
 
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-slate-500 hover:text-primary hover:bg-primary/10 rounded-xl"
-                            onClick={() => handleOpenEditDialog(asset)}
-                            title="Edit Asset"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 text-slate-500 hover:text-primary hover:bg-primary/10 rounded-xl"
+                                onClick={() => handleOpenEditDialog(asset)}
+                                title="Edit Asset"
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
 
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-slate-500 hover:text-rose-600 hover:bg-rose-500/10 rounded-xl"
-                            onClick={() => handleDeleteAsset(asset.id, asset.name)}
-                            title="Delete Asset"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 text-slate-500 hover:text-rose-600 hover:bg-rose-500/10 rounded-xl"
+                                onClick={() => handleDeleteAsset(asset.id, asset.name)}
+                                title="Delete Asset"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

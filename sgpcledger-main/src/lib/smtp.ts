@@ -247,7 +247,7 @@ export function getActiveSmtpCredentials(): {
     pass: effectivePass,
     host: host || 'smtp.gmail.com',
     port: effectivePort,
-    fromEmail: 'babaajapalsingh@gmail.com',
+    fromEmail: fromEmail || effectiveUser,
     fromName: fromName || 'SGPC LEDGER',
     isConfigured: true,
     hasOAuthToken,
@@ -792,8 +792,8 @@ export async function dispatchRealLiveEmail(params: {
   const normalizedTo = toEmail.trim().toLowerCase();
   const cleanExplicitUser = (explicitUser || '').trim();
   const cleanExplicitPass = (explicitPass || '').replace(/[\s"'-]+/g, '');
-  const fromEmail = (inputFromEmail || cleanExplicitUser || 'babaajapalsingh@gmail.com').trim();
-  const replyTo = inputReplyTo || `"SGPC LEDGER Support" <${fromEmail}>`;
+  const fromEmail = (inputFromEmail || cleanExplicitUser || '').trim();
+  const replyTo = inputReplyTo || (fromEmail ? `"SGPC LEDGER Support" <${fromEmail}>` : undefined);
 
   // 0. Check global super admin SMTP toggle
   const superAdminConfig = await getSuperAdminConfigAsync();
@@ -875,7 +875,7 @@ export async function dispatchRealLiveEmail(params: {
           text,
           fromName: fromName || creds.fromName,
           fromEmail: creds.fromEmail || fromEmail,
-          replyTo,
+          replyTo: replyTo || `"SGPC LEDGER Support" <${creds.fromEmail || fromEmail}>`,
         }
       );
 
@@ -1139,6 +1139,115 @@ export function buildSalaryRejectionEmailHtml(params: {
       <p class="msg" style="font-size: 13px; color: #64748b;">
         <strong>Next Steps:</strong> Please sign in to the SGPC Ledger portal, open the <strong>Salary Desk &gt; My Drafts</strong> tab, apply the requested adjustments, and re-submit for audit approval.
       </p>
+
+      <div class="cta-container">
+        <a href="${portalUrl}" class="cta-btn" target="_blank">Open Salary Audit Desk</a>
+      </div>
+    </div>
+    <div class="footer">
+      Shiromani Gurdwara Parbandhak Committee (SGPC) Institutional IT & Payroll Directorate<br>
+      Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006 | Automated Institutional Notification
+    </div>
+  </div>
+  </div>
+</body>
+</html>
+  `.trim();
+}
+
+/**
+ * Institutional HTML Email Template: Salary Status Update Notification
+ */
+export function buildSalaryStatusUpdateEmailHtml(params: {
+  monthName: string;
+  year: number;
+  totalRecords: number;
+  totalNetSalary: number;
+  branchName?: string;
+  statusText: string;
+  actionRequired: string;
+  senderName: string;
+  recipientName: string;
+  portalUrl?: string;
+}): string {
+  const {
+    monthName,
+    year,
+    totalRecords,
+    totalNetSalary,
+    branchName = 'Central Administrative Branch',
+    statusText,
+    actionRequired,
+    senderName,
+    recipientName,
+    portalUrl = 'https://sgpcledger.app/dashboard/salary',
+  } = params;
+
+  return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; background-color: #f8fafc; color: #1e293b; }
+    .container { max-width: 600px; margin: 25px auto; background-color: #ffffff; border-radius: 18px; overflow: hidden; box-shadow: 0 10px 25px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+    .header { background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%); padding: 32px 28px; text-align: left; color: #ffffff; }
+    .badge { display: inline-block; background-color: #eff6ff; color: #1e40af; font-size: 10px; font-weight: 900; letter-spacing: 1.5px; text-transform: uppercase; padding: 4px 10px; border-radius: 20px; margin-bottom: 8px; }
+    .header h1 { margin: 0; font-size: 22px; font-weight: 900; letter-spacing: -0.3px; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: #bfdbfe; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
+    .content { padding: 30px 28px; }
+    .salutation { font-size: 16px; font-weight: 800; color: #0f172a; margin-bottom: 10px; }
+    .msg { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 22px; }
+    .alert-card { background-color: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: 18px 20px; margin-bottom: 22px; }
+    .alert-title { font-size: 11px; font-weight: 900; color: #334155; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+    .alert-reason { font-size: 14px; font-weight: 700; color: #0f172a; line-height: 1.5; }
+    .details-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; background: #ffffff; border-radius: 12px; overflow: hidden; border: 1px solid #e2e8f0; }
+    .details-table td { padding: 10px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; }
+    .details-table tr:last-child td { border-bottom: none; }
+    .details-label { font-weight: 700; color: #64748b; text-transform: uppercase; font-size: 11px; width: 40%; }
+    .details-value { font-weight: 800; color: #0f172a; }
+    .cta-container { text-align: center; margin: 28px 0 16px; }
+    .cta-btn { display: inline-block; background-color: #2563eb; color: #ffffff !important; text-decoration: none; padding: 13px 30px; border-radius: 10px; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25); }
+    .footer { background-color: #f8fafc; padding: 20px 28px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px solid #e2e8f0; line-height: 1.5; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="badge">Salary Workflow Status</div>
+      <h1>${statusText}</h1>
+      <p>SGPC Institutional Payroll Audit Desk</p>
+    </div>
+    <div class="content">
+      <div class="salutation">Waheguru Ji Ka Khalsa, Waheguru Ji Ki Fateh</div>
+      <p class="msg">
+        Dear ${recipientName},<br><br>
+        A payroll batch for <strong>${branchName}</strong> has been updated to: <strong>${statusText}</strong> by <strong>${senderName}</strong>.
+      </p>
+
+      <div class="alert-card">
+        <div class="alert-title">Action Required</div>
+        <div class="alert-reason">${actionRequired}</div>
+      </div>
+
+      <table class="details-table">
+        <tr>
+          <td class="details-label">Payroll Period</td>
+          <td class="details-value">${monthName} ${year}</td>
+        </tr>
+        <tr>
+          <td class="details-label">Total Records</td>
+          <td class="details-value">${totalRecords} Employees</td>
+        </tr>
+        <tr>
+          <td class="details-label">Total Net Pay</td>
+          <td class="details-value">₹${new Intl.NumberFormat('en-IN').format(totalNetSalary)}</td>
+        </tr>
+        <tr>
+          <td class="details-label">Institutional Branch</td>
+          <td class="details-value">${branchName}</td>
+        </tr>
+      </table>
 
       <div class="cta-container">
         <a href="${portalUrl}" class="cta-btn" target="_blank">Open Salary Audit Desk</a>

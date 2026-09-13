@@ -36,17 +36,21 @@ import { StaffDocumentPreviewDialog } from '@/components/staff-documents/staff-d
 import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-documents-dialog';
 import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
+import { BulkUpdateStaffDossierDialog } from '@/components/staff-documents/bulk-update-staff-dossier-dialog';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 import { ProfileUpdatesApprovalTab } from '@/components/staff-documents/profile-updates-approval-tab';
 import type { StaffDocument, StaffDocumentType } from '@/lib/types';
 import { format, parseISO, isValid } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 export function StaffDocumentsClient() {
+  const { toast } = useToast();
   const {
     staffDocuments,
     staffProfileUpdateRequests,
     employees,
+    verifyStaffDocument,
     currentUser,
     currentUserProfile,
     currentUserRole,
@@ -59,6 +63,7 @@ export function StaffDocumentsClient() {
   const [selectedDoc, setSelectedDoc] = React.useState<StaffDocument | null>(null);
   const [previewOpen, setPreviewOpen] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState('verification-desk');
+  const [isBulkVerifying, setIsBulkVerifying] = React.useState(false);
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
@@ -172,6 +177,7 @@ export function StaffDocumentsClient() {
               <span>Onboard Staff User</span>
             </Button>
           </Link>
+          <BulkUpdateStaffDossierDialog />
           <AddStaffDossierDialog />
           <UploadStaffDocumentDialog />
         </div>
@@ -321,7 +327,7 @@ export function StaffDocumentsClient() {
         {/* Tab 1: Verification Desk (Action Queue for Verifiers) */}
         {canVerify && (
           <TabsContent value="verification-desk" className="space-y-6 m-0">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
                 <h3 className="text-xl font-black tracking-tight text-foreground">
                   Pending Verification Queue
@@ -330,6 +336,39 @@ export function StaffDocumentsClient() {
                   Review submitted DMC transcripts, joining reports, and credential scans.
                 </p>
               </div>
+              {pendingDocs.length > 0 && (
+                <Button
+                  onClick={async () => {
+                    setIsBulkVerifying(true);
+                    let count = 0;
+                    for (const doc of pendingDocs) {
+                      try {
+                        await verifyStaffDocument(doc.id, 'Verified', 'Batch verified via Dossier Hub.');
+                        count++;
+                      } catch (_) {}
+                    }
+                    setIsBulkVerifying(false);
+                    toast({
+                      title: 'Batch Verification Completed',
+                      description: `Officially verified and sealed ${count} staff credential document(s).`,
+                    });
+                  }}
+                  disabled={isBulkVerifying}
+                  className="h-10 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-lg active:scale-95 transition-all"
+                >
+                  {isBulkVerifying ? (
+                    <>
+                      <Clock className="h-4 w-4 animate-spin" />
+                      <span>Verifying Queue...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>Bulk Verify All ({pendingDocs.length})</span>
+                    </>
+                  )}
+                </Button>
+              )}
             </div>
 
             {pendingDocs.length === 0 ? (

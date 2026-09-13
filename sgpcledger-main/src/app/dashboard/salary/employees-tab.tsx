@@ -81,6 +81,7 @@ import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-do
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { EightyNineDaySchedulerDialog } from '@/components/salary/eighty-nine-day-scheduler-dialog';
 import { calculate89DayEndDate, format89DayShortDate } from '@/lib/eighty-nine-days';
+import { hasPermission } from '@/lib/permission-presets';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -1159,11 +1160,13 @@ Identify any staff members with missing or invalid records and generate a struct
                     </SelectContent></Select>
             </div>
             <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Identity, scale, grade..." value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} className="pl-10 h-11 w-52 rounded-2xl bg-white border-none shadow-inner font-bold text-slate-900" /></div>
-            <div className="flex gap-3">
-              <ImportEmployeesDialog />
-              <AddStaffDossierDialog />
-              <AddEmployeeDialog nextSrNo={nextSrNo} employeeGroups={employeeGroups} salaryStructures={salaryStructures} shifts={shifts} parties={parties} roles={roles} />
-            </div>
+            {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
+              <div className="flex gap-3">
+                <ImportEmployeesDialog />
+                <AddStaffDossierDialog />
+                <AddEmployeeDialog nextSrNo={nextSrNo} employeeGroups={employeeGroups} salaryStructures={salaryStructures} shifts={shifts} parties={parties} roles={roles} />
+              </div>
+            )}
         </div>
       </CardHeader>
       <CardContent className="p-0 text-slate-900">
@@ -1263,17 +1266,23 @@ Identify any staff members with missing or invalid records and generate a struct
                           </Button>
                         )}
                         <StaffDossierDialog employee={employee} />
-                        <AddStaffDossierDialog
-                          employeeToEdit={employee}
-                          trigger={
-                            <Button variant="ghost" size="icon" title="Edit Full Staff Dossier" className="h-8 w-8 rounded-xl hover:bg-primary/10 text-primary">
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                          }
-                        />
-                        <AddIncrementDialog employee={employee} />
+                        {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
+                          <>
+                            <AddStaffDossierDialog
+                              employeeToEdit={employee}
+                              trigger={
+                                <Button variant="ghost" size="icon" title="Edit Full Staff Dossier" className="h-8 w-8 rounded-xl hover:bg-primary/10 text-primary">
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                              }
+                            />
+                            <AddIncrementDialog employee={employee} />
+                          </>
+                        )}
                         <IncrementHistoryDialog employee={employee} />
-                        <AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Staff Record?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm text-slate-600">This will permanently remove <b>{employee.name}</b> from the registry. All past salary records will remain in the archive.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteEmployee(employee.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+                        {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
+                            <AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Staff Record?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm text-slate-600">This will permanently remove <b>{employee.name}</b> from the registry. All past salary records will remain in the archive.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteEmployee(employee.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+                        )}
                     </div>
                   </TableCell>
                 </TableRow>

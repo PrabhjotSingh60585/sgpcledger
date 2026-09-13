@@ -61,6 +61,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import type { LeaveRequest, Employee } from '@/lib/types';
+import { hasPermission } from '@/lib/permission-presets';
 
 export function LeaveHubClient() {
     const { 
@@ -94,7 +95,7 @@ export function LeaveHubClient() {
                  currentUserProfile?.role === 'payroll_officer' || 
                  currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
                  currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
-    const canApprove = !currentUserProfile?.assignedDuties || currentUserProfile?.assignedDuties['canApproveLeaves'] !== false || isAdmin || isBranch;
+    const canApprove = isAdmin || hasPermission('canApproveLeaves', currentUserRole, currentUserProfile?.assignedDuties);
 
     // Default tab based on role
     const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-admin' : isHR ? 'stage1-hr' : 'my-requests';
