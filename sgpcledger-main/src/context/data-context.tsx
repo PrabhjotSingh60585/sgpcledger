@@ -28,6 +28,7 @@ interface DataContextType {
   currentUserProfile: UserProfile | null;
   currentUserRole: 'admin' | 'branch' | 'user';
   isSuperAdmin: boolean;
+  enabledFeatures: Record<string, boolean>;
   currentBranchId: string | null;
   allUsers: UserProfile[];
   safeUsers: UserProfile[];
@@ -260,6 +261,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   });
 
   const lastVerifiedTimeRef = React.useRef<{ [key: string]: number }>({});
+  const [enabledFeatures, setEnabledFeatures] = React.useState<Record<string, boolean>>({});
 
   // Real-time synchronization of Super Admin 2FA Policy Tree
   React.useEffect(() => {
@@ -272,6 +274,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
             ...defaultTwoFactorPolicyTree,
             ...data.twoFactorPolicies,
           });
+        }
+        if (data?.enabledFeatures) {
+          setEnabledFeatures(data.enabledFeatures);
         }
       }
     }, (err) => console.warn('2FA Policy subscription notice:', err));
@@ -1151,7 +1156,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const isLoading = isProfileLoading && !currentUserProfile;
 
   const contextValue: DataContextType = {
-    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, enabledFeatures, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     parties: parties || [], advances: advances || [], expenses: expenses || [], bills: bills || [], purchaseOrders: purchaseOrders || [], bankDetails: bankDetails || [], 
     salaries: salaries || [], employees: employees || [], salaryStructures: salaryStructures || [], employeeGroups: employeeGroups || [], shifts: shifts || [], 
     teamMembers: teamMembers || [], roles: roles || [], contractTypes: contractTypes || [], stockItems: stockItems || [], stockCategories: stockCategories || [], stockLedgerEntries: stockLedgerEntries || [], stores: stores || [], storeItems: storeItems || [], storeLedgerEntries: storeLedgerEntries || [], 

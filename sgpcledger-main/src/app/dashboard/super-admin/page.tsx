@@ -56,7 +56,7 @@ const defaultConfig: SuperAdminConfig = {
   auditLogRetentionDays: 365,
   logAllUserActions: true,
   logAuthenticationEvents: true,
-  enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true },
+  enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true, budgetBuilder: false, feeManagement: false },
   globalSmtpEnabled: true,
   twoFactorPolicies: defaultTwoFactorPolicyTree,
 };

@@ -13,10 +13,15 @@ import { format, startOfMonth, endOfMonth, subMonths, startOfQuarter, endOfQuart
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SuperAdminCommandCenter } from '@/components/super-admin/super-admin-command-center';
+import { BudgetsHub } from '@/components/budgets/budgets-hub';
+import { FeesHub } from '@/components/fees/fees-hub';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Wallet, GraduationCap } from 'lucide-react';
 
 export default function DashboardPage() {
-  const { currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin } = useData();
+  const { currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, enabledFeatures } = useData();
   const isAdmin = currentUserRole === 'admin';
+  const isBranch = currentUserRole === 'branch';
 
   const [startDate, setStartDate] = React.useState<string>('2026-04-01');
   const [endDate, setEndDate] = React.useState<string>(format(new Date(), 'yyyy-MM-dd'));
@@ -97,7 +102,26 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="space-y-6 md:space-y-10 animate-in fade-in duration-500">
+    <Tabs defaultValue="overview" className="w-full space-y-6 md:space-y-10 animate-in fade-in duration-500">
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <TabsList className="h-12 bg-white/40 dark:bg-slate-900/40 backdrop-blur-xl border shadow-sm rounded-2xl">
+            <TabsTrigger value="overview" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                <LayoutGrid className="h-4 w-4" /> Overview
+            </TabsTrigger>
+            {(isAdmin || isBranch) && enabledFeatures?.budgetBuilder && (
+                <TabsTrigger value="budgets" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                    <Wallet className="h-4 w-4" /> Budget Builder
+                </TabsTrigger>
+            )}
+            {(isAdmin || isBranch) && enabledFeatures?.feeManagement && (
+                <TabsTrigger value="fees" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                    <GraduationCap className="h-4 w-4" /> Fee Management
+                </TabsTrigger>
+            )}
+        </TabsList>
+      </div>
+
+      <TabsContent value="overview" className="space-y-6 md:space-y-10 mt-0">
       <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-6 md:gap-8">
         <div className="space-y-1">
             <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[8px] md:text-[10px]">
@@ -190,6 +214,19 @@ export default function DashboardPage() {
                 </AccordionContent>
             </AccordionItem>
         </Accordion>
-    </div>
+      </TabsContent>
+
+      {(isAdmin || isBranch) && enabledFeatures?.budgetBuilder && (
+          <TabsContent value="budgets" className="mt-0">
+              <BudgetsHub />
+          </TabsContent>
+      )}
+
+      {(isAdmin || isBranch) && enabledFeatures?.feeManagement && (
+          <TabsContent value="fees" className="mt-0">
+              <FeesHub />
+          </TabsContent>
+      )}
+    </Tabs>
   );
 }
