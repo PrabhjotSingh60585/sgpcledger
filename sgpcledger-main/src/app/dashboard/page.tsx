@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { SuperAdminCommandCenter } from '@/components/super-admin/super-admin-command-center';
 import { BudgetsHub } from '@/components/budgets/budgets-hub';
 import { FeesHub } from '@/components/fees/fees-hub';
+import { BranchApprovalDispatch } from '@/components/dashboard/branch-approval-dispatch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, GraduationCap } from 'lucide-react';
 
@@ -193,6 +194,9 @@ export default function DashboardPage() {
 
       {/* Operational Duties & Permissions Clearance Card */}
       <OperationalClearanceCard />
+
+      {/* Branch Approval Dispatch — only visible to branch users */}
+      {isBranch && <BranchApprovalDispatch />}
 
       <div className="relative pt-4">
         <div className="absolute -top-4 left-0 text-[10px] font-black uppercase text-muted-foreground tracking-widest px-4 py-1 bg-muted/30 rounded-t-xl flex items-center gap-2">

@@ -52,7 +52,7 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { 
     currentUserRole, currentUserProfile, currentUser, salaries, advances, leaveRequests, staffDocuments, 
-    isSuperAdmin, rolePermissions, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers 
+    isSuperAdmin, rolePermissions, userPermissionOverrides, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers 
   } = useData();
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
@@ -169,8 +169,17 @@ export function AppSidebar() {
     if (duty && !can(duty)) return null;
 
     if (featureId && !isSuperAdmin) {
-      if (roleType === 'admin' && rolePermissions?.admin?.[featureId] === false) return null;
-      if (roleType === 'branch' && rolePermissions?.branch?.[featureId] === false) return null;
+      const uid = currentUser?.uid || currentUserProfile?.uid;
+      // 1. Check per-user override (set by Super Admin per branch/admin)
+      if (uid && userPermissionOverrides[uid] !== undefined) {
+        const override = userPermissionOverrides[uid][featureId];
+        if (override === false) return null;
+        if (override === true) { /* explicitly allowed — skip global check */ }
+      } else {
+        // 2. Fall back to global role matrix
+        if (roleType === 'admin' && rolePermissions?.admin?.[featureId] === false) return null;
+        if (roleType === 'branch' && rolePermissions?.branch?.[featureId] === false) return null;
+      }
     }
 
     const isActive = (pathname.startsWith(href) && href !== '/dashboard') || pathname === href;

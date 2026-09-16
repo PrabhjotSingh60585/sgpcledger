@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
-import { Building2, Search, ShieldCheck, Lock, Unlock, Eye, Sliders, AlertTriangle, Users, Landmark, DollarSign, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { Building2, Search, ShieldCheck, Lock, Unlock, Eye, Sliders, AlertTriangle, Users, Landmark, DollarSign, CheckCircle2, ShieldAlert, ToggleLeft, ToggleRight } from 'lucide-react';
 
 export interface BranchPolicy {
   branchId: string;
@@ -30,7 +30,7 @@ export function BranchOverlordManager() {
   const db = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
-  const { allUsers, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin } = useData();
+  const { allUsers, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin, userPermissionOverrides, setUserPermissionOverride } = useData();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'suspended'>('all');
@@ -482,6 +482,63 @@ export function BranchOverlordManager() {
                 onCheckedChange={(val) => setPolicyForm({ ...policyForm, auditLock: val })}
               />
             </div>
+
+            {/* ── Per-Branch Feature Access ── */}
+            {selectedBranchForPolicy && (() => {
+              const bUid = selectedBranchForPolicy.uid;
+              const overrides = userPermissionOverrides[bUid] || {};
+              const FEATURES = [
+                { id: 'salary', label: 'Salary Desk' },
+                { id: 'advance', label: 'Advance Hub' },
+                { id: 'leave', label: 'Leave Hub' },
+                { id: 'procurement', label: 'Procurement Hub' },
+                { id: 'inventory', label: 'Store & Stock' },
+                { id: 'grant', label: 'Grant Portfolio' },
+                { id: 'brs', label: 'BRS Terminal' },
+                { id: 'cheque', label: 'Instrument Registry' },
+                { id: 'bank', label: 'Bank Registry' },
+                { id: 'report', label: 'Audit Reports' },
+                { id: 'budget', label: 'Budget Builder' },
+                { id: 'fee', label: 'Fee Management' },
+                { id: 'communication', label: 'Communication Hub' },
+                { id: 'staff_dossiers', label: 'Staff Dossier' },
+                { id: 'donations', label: 'Donations & Golak' },
+                { id: 'sarai', label: 'Sarai & Yatris' },
+                { id: 'fleet', label: 'Fleet & Transport' },
+                { id: 'workflows', label: 'Approval Workflows' },
+              ];
+              return (
+                <div className="space-y-2 pt-2 border-t border-slate-800">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-400 flex items-center gap-1.5">
+                    <ShieldCheck className="h-3 w-3" /> Feature Access Control (Per-Branch Override)
+                  </p>
+                  <p className="text-[10px] text-slate-500">Toggle individual modules for this branch. Overrides the global role matrix.</p>
+                  <div className="grid grid-cols-1 gap-1.5 max-h-48 overflow-y-auto pr-1">
+                    {FEATURES.map(f => {
+                      const val = overrides[f.id];
+                      const isOn = val !== false; // undefined or true = ON
+                      return (
+                        <div key={f.id} className="flex items-center justify-between py-1.5 px-2 rounded-lg bg-slate-900/80 hover:bg-slate-800/60 transition-colors">
+                          <span className="text-[11px] font-bold text-slate-200">{f.label}</span>
+                          <Switch
+                            checked={isOn}
+                            onCheckedChange={async (checked) => {
+                              try {
+                                await setUserPermissionOverride(bUid, f.id, checked ? null : false);
+                                toast({ title: checked ? `${f.label} Enabled` : `${f.label} Disabled`, description: `For ${selectedBranchForPolicy.displayName || 'this branch'}.` });
+                              } catch (err: any) {
+                                toast({ title: 'Update Failed', description: err.message, variant: 'destructive' });
+                              }
+                            }}
+                            className="scale-75 origin-right"
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
 
           <DialogFooter>

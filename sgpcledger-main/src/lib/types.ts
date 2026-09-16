@@ -1445,6 +1445,12 @@ export type ApprovalRequest = {
   updatedAt: string;
 };
 
-
-
+/**
+ * Per-user feature permission overrides.
+ * Stored in Firestore at system_settings/user_permission_overrides.
+ * Structure: { [userId]: { [featureId]: boolean } }
+ * Takes priority over global rolePermissions matrix.
+ * Only Super Admin can write to this document.
+ */
+export type UserPermissionOverrides = Record<string, Record<string, boolean>>;
 

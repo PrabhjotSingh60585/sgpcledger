@@ -1,19 +1,22 @@
 import { NextResponse } from 'next/server';
-import { dispatchRealLiveEmail } from '@/lib/smtp';
+import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp';
 import { firebaseConfig } from '@/firebase/config';
 
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
     const { action, recipientEmail, subject, content, senderName, senderEmail, senderGmailAccessToken } = body;
-    
+
+    // Resolve active SMTP credentials (survives server restarts)
+    const activeCreds = await getActiveSmtpCredentialsAsync();
+
     const cleanEmail = (recipientEmail || '').trim().toLowerCase();
 
     if (!cleanEmail || !cleanEmail.includes('@')) {
       return NextResponse.json({ success: false, error: 'Valid recipient email required.' }, { status: 400 });
     }
 
-    let officialSender = 'babaajapalsingh@gmail.com';
+    let officialSender = activeCreds.fromEmail || activeCreds.user;
     if (senderEmail && senderEmail.includes('@')) {
        officialSender = senderEmail;
     }
@@ -74,6 +77,10 @@ export async function POST(req: Request) {
       fromName: 'SGPC Ledger Hub',
       fromEmail: officialSender,
       accessToken: senderGmailAccessToken,
+      user: activeCreds.user,
+      pass: activeCreds.pass,
+      host: activeCreds.host,
+      port: activeCreds.port,
     });
 
     if (!liveDispatchResult.success) {

@@ -8,6 +8,7 @@ import {
   buildStaffSubmissionAlertEmailHtml,
   buildHRVerificationAlertEmailHtml,
   buildProfileUpdateStatusEmailHtml,
+  getActiveSmtpCredentialsAsync,
 } from '@/lib/smtp';
 
 export async function POST(req: Request) {
@@ -19,12 +20,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Missing action or params.' }, { status: 400 });
     }
 
+    // ── Resolve active SMTP credentials once at the start ──
+    // Ensures credentials from smtp-config.json / Firestore / .env.local are always
+    // used — even after a server restart that wiped in-memory runtime config.
+    const activeCreds = await getActiveSmtpCredentialsAsync();
+
     let subject = '';
     let html = '';
     let text = '';
     let toEmail = params.recipientEmail || params.employeeEmail || params.toEmail;
     const fromName = 'SGPC Ledger System';
-    const fromEmail = 'babaajapalsingh@gmail.com';
+    const fromEmail = activeCreds.fromEmail || activeCreds.user;
 
     if (!toEmail && action !== 'sendStaffSubmissionAlert' && action !== 'sendHRVerificationAlert') {
       return NextResponse.json({ success: false, error: 'No recipient email provided.' }, { status: 400 });
@@ -49,7 +55,7 @@ export async function POST(req: Request) {
         text = `SGPC Institutional Payroll Audit - Salary Record Rejection Notice. Staff Name: ${params.employeeName}. Payroll Period: ${monthName} ${params.year}. Audit Reason: ${params.reason}.`;
         break;
       }
-      
+
       case 'send89DayContractNotification': {
         const typeStr = params.type === 'break' ? 'Mandatory Break Commencing' : 'Re-Joining Alert';
         subject = `SGPC HR Alert: 89-Day Contract ${typeStr} - ${params.employeeName}`;
@@ -147,7 +153,7 @@ export async function POST(req: Request) {
         text = subject;
         break;
       }
-      
+
       case 'testEmailDispatch': {
         subject = 'SGPC Ledger: Email Configuration Test';
         html = `<div style="font-family:sans-serif;color:#333;"><h2>Test Successful</h2><p>Your SMTP configuration is working correctly.</p></div>`;
@@ -159,6 +165,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: `Unknown action: ${action}` }, { status: 400 });
     }
 
+    // Pass resolved credentials explicitly so delivery works even after a server restart
     const dispatchResult = await dispatchRealLiveEmail({
       toEmail,
       subject,
@@ -167,6 +174,10 @@ export async function POST(req: Request) {
       fromName,
       fromEmail,
       accessToken: params.senderGmailAccessToken,
+      user: activeCreds.user,
+      pass: activeCreds.pass,
+      host: activeCreds.host,
+      port: activeCreds.port,
     });
 
     return NextResponse.json(dispatchResult);

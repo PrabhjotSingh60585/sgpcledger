@@ -16,6 +16,7 @@ import { TwoFactorPolicyTree, defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
+import { saveServerSmtpConfigAction } from '@/app/actions';
 
 import { RootWorkflowEngine } from '@/components/super-admin/root-workflow-engine';
 import { ActivityLogStream } from '@/components/super-admin/activity-log-stream';
@@ -59,8 +60,8 @@ const defaultConfig: SuperAdminConfig = {
   logAuthenticationEvents: true,
   enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true, budgetBuilder: false, feeManagement: false, communicationHub: true },
   rolePermissions: {
-    admin: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true },
-    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true }
+    admin: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, donations: true, sarai: true, fleet: true, budgets: true, workflows: true },
+    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, donations: true, sarai: true, fleet: true, budgets: true, workflows: true }
   },
   globalSmtpEnabled: true,
   twoFactorPolicies: defaultTwoFactorPolicyTree,
@@ -74,6 +75,12 @@ export default function SuperAdminPage() {
   const [config, setConfig] = useState<SuperAdminConfig>(defaultConfig);
   const [isSaving, setIsSaving] = useState(false);
   const [test2FaOpen, setTest2FaOpen] = useState(false);
+
+  // SMTP credential state (separate from policy config)
+  const [smtpUser, setSmtpUser] = useState('');
+  const [smtpPass, setSmtpPass] = useState('');
+  const [smtpSaving, setSmtpSaving] = useState(false);
+  const [smtpStatus, setSmtpStatus] = useState<'idle' | 'saving' | 'ok' | 'error'>('idle');
 
   // Load existing config on mount
   useEffect(() => {
@@ -93,6 +100,11 @@ export default function SuperAdminPage() {
         }
       })
       .catch((err) => console.warn('Could not load super_admin_config:', err));
+
+    // Pre-load current SMTP user from Firestore email_gateway
+    getDoc(doc(db, 'otps', 'email_gateway'))
+      .then((snap) => { if (snap.exists()) setSmtpUser(snap.data().user || ''); })
+      .catch(() => {});
   }, [db]);
 
   useEffect(() => {
@@ -135,6 +147,35 @@ export default function SuperAdminPage() {
         } finally { setIsSaving(false); }
       }
     );
+  };
+
+  const saveSmtpCredentials = async () => {
+    if (!smtpUser || !smtpPass) {
+      toast({ variant: 'destructive', title: 'Missing credentials', description: 'Please provide both a Gmail address and an App Password.' });
+      return;
+    }
+    setSmtpSaving(true);
+    setSmtpStatus('saving');
+    try {
+      const res = await saveServerSmtpConfigAction({
+        gmailUser: smtpUser,
+        appPassword: smtpPass,
+        smtpHost: config.smtpHost || 'smtp.gmail.com',
+        smtpPort: config.smtpPort || 587,
+      });
+      if (res.success) {
+        setSmtpStatus('ok');
+        toast({ title: 'SMTP Activated 🟢', description: res.message || 'SMTP credentials saved and live across the entire application.' });
+      } else {
+        setSmtpStatus('error');
+        toast({ variant: 'destructive', title: 'SMTP Warning', description: res.error || res.message || 'Could not verify SMTP credentials.' });
+      }
+    } catch (err: any) {
+      setSmtpStatus('error');
+      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Failed to save SMTP config.' });
+    } finally {
+      setSmtpSaving(false);
+    }
   };
 
   const tabs: [string, string][] = [
@@ -324,21 +365,67 @@ export default function SuperAdminPage() {
             </div>
           </TabsContent>
 
-          {/* TAB 1: SMTP CONFIG */}
+          {/* TAB: SMTP CONFIG */}
           <TabsContent value="smtp" className="mt-0 space-y-5">
             <Heading icon={Mail} title="Institutional SMTP Gateway" />
             <Toggle label="Enable SMTP Globally Across Application" checked={config.globalSmtpEnabled !== false} onChange={(v) => updateConfig('globalSmtpEnabled', v)} />
-            <div className="grid gap-4 md:grid-cols-2">
-              <Field label="SMTP Host">
-                <Input value={config.smtpHost} onChange={(e) => updateConfig('smtpHost', e.target.value)} />
-              </Field>
-              <Field label="SMTP Port">
-                <Input type="number" value={config.smtpPort} onChange={(e) => updateConfig('smtpPort', Number(e.target.value))} />
-              </Field>
+
+            {/* ── Credential Management ── */}
+            <div className="rounded-2xl border bg-card p-5 space-y-4">
+              <div>
+                <p className="text-xs font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">Gmail Sender Credentials</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  Set the Gmail account and 16-character App Password used to send all institutional emails.
+                  Changes persist to Firestore and config file — survives server restarts.
+                </p>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="Gmail Address (Sender)">
+                  <Input
+                    type="email"
+                    placeholder="yourname@gmail.com"
+                    value={smtpUser}
+                    onChange={(e) => setSmtpUser(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                </Field>
+                <Field label="Google App Password (16 chars)">
+                  <Input
+                    type="password"
+                    placeholder="xxxx xxxx xxxx xxxx"
+                    value={smtpPass}
+                    onChange={(e) => setSmtpPass(e.target.value)}
+                    className="font-mono text-xs"
+                  />
+                </Field>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Field label="SMTP Host">
+                  <Input value={config.smtpHost} onChange={(e) => updateConfig('smtpHost', e.target.value)} />
+                </Field>
+                <Field label="SMTP Port">
+                  <Input type="number" value={config.smtpPort} onChange={(e) => updateConfig('smtpPort', Number(e.target.value))} />
+                </Field>
+              </div>
+              <div className="flex items-center gap-3">
+                <Button
+                  onClick={saveSmtpCredentials}
+                  disabled={smtpSaving || !smtpUser || !smtpPass}
+                  className="rounded-xl text-xs font-black gap-2 bg-emerald-600 hover:bg-emerald-500 text-white"
+                >
+                  {smtpSaving ? 'Saving...' : '💾 Save & Activate SMTP'}
+                </Button>
+                {smtpStatus === 'ok' && <span className="text-xs font-bold text-emerald-600">✅ Saved & Active</span>}
+                {smtpStatus === 'error' && <span className="text-xs font-bold text-red-500">❌ Failed — check credentials</span>}
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Get your App Password at{' '}
+                <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer" className="text-primary underline font-bold">
+                  myaccount.google.com/apppasswords
+                </a>
+                . Normal Gmail passwords are not accepted.
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Master gateway uses Google TLS Port 587 with verified App Password credentials for <span className="font-mono font-bold text-slate-800 dark:text-slate-200">babaajapalsingh@gmail.com</span>.
-            </p>
           </TabsContent>
 
           {/* TAB 2: UNIVERSAL DUAL 2FA SECURITY TREE */}

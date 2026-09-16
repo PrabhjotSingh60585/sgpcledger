@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, FiscalBudget, WorkflowDefinition, ApprovalRequest } from '@/lib/types';
+import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides } from '@/lib/types';
 import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
@@ -30,6 +30,8 @@ interface DataContextType {
   isSuperAdmin: boolean;
   enabledFeatures: Record<string, boolean>;
   rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
+  userPermissionOverrides: UserPermissionOverrides;
+  setUserPermissionOverride: (userId: string, featureId: string, value: boolean | null) => Promise<void>;
   currentBranchId: string | null;
   allUsers: UserProfile[];
   safeUsers: UserProfile[];
@@ -321,6 +323,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const [rolePermissions, setRolePermissions] = React.useState<Record<'admin' | 'branch', Record<string, boolean>>>({
     admin: {}, branch: {}
   });
+  const [userPermissionOverrides, setUserPermissionOverrides] = React.useState<UserPermissionOverrides>({});
 
   // Real-time synchronization of Super Admin 2FA Policy Tree
   React.useEffect(() => {
@@ -345,8 +348,20 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         }
       }
     }, (err) => console.warn('2FA Policy subscription notice:', err));
-    return () => unsub();
+
+    // Separate real-time listener for per-user permission overrides
+    const unsubOverrides = onSnapshot(doc(db, 'system_settings', 'user_permission_overrides'), (snap) => {
+      if (snap.exists()) {
+        setUserPermissionOverrides(snap.data() as UserPermissionOverrides);
+      } else {
+        setUserPermissionOverrides({});
+      }
+    }, (err) => console.warn('Permission overrides subscription notice:', err));
+
+    return () => { unsub(); unsubOverrides(); };
   }, [db]);
+
+
 
   const FISCAL_2026_START = React.useMemo(() => new Date('2026-04-01T00:00:00'), []);
 
@@ -1545,7 +1560,21 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     addFixedAsset, updateFixedAsset, deleteFixedAsset, addAssetMaintenanceLog, disposeFixedAsset,
     addCommunication, updateCommunication, deleteCommunication,
     authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA,
-    twoFactorPolicies, executeSecureAction
+    twoFactorPolicies, executeSecureAction,
+    userPermissionOverrides,
+    setUserPermissionOverride: async (userId: string, featureId: string, value: boolean | null) => {
+      if (!db) return;
+      const overridesRef = doc(db, 'system_settings', 'user_permission_overrides');
+      const snap = await getDoc(overridesRef);
+      const current = (snap.exists() ? snap.data() : {}) as UserPermissionOverrides;
+      const userOverrides = { ...(current[userId] || {}) };
+      if (value === null) {
+        delete userOverrides[featureId];
+      } else {
+        userOverrides[featureId] = value;
+      }
+      await setDoc(overridesRef, { ...current, [userId]: userOverrides }, { merge: true });
+    }
   };
 
   return (
