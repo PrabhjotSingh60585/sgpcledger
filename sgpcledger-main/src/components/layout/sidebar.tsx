@@ -41,6 +41,7 @@ import {
   Truck,
   PieChart,
   GitPullRequest,
+  Receipt,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -115,6 +116,7 @@ export function AppSidebar() {
         { href: '/dashboard/advances', label: isAdmin ? 'Advance Audit' : 'Advance Hub', icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/leaves', label: 'Leave Hub', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
         { href: '/dashboard/staff-documents', label: 'Staff Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },
+        { href: '/dashboard/fee-management', label: isAdmin ? 'Fee Audit' : 'Fee Management', icon: Receipt, featureId: 'fee' },
       ]
     },
     {
@@ -136,7 +138,7 @@ export function AppSidebar() {
     {
       label: 'FINANCE & GOVERNANCE',
       items: [
-        { href: '/dashboard/budgets', label: 'Budget vs Actuals', icon: PieChart, featureId: 'budgets' },
+        { href: '/dashboard/budgets', label: 'Budget Builder', icon: PieChart, featureId: 'budgets' },
         { href: '/dashboard/workflows', label: 'Approval Workflows', icon: GitPullRequest, featureId: 'workflows' },
         { href: '/dashboard/brs', label: 'BRS Terminal', icon: Scale, duty: 'canManageBRS', featureId: 'brs' },
         { href: '/dashboard/cheque-register', label: 'Instrument Registry', icon: FileCheck2, duty: 'canManageCheques', featureId: 'cheque' },
@@ -177,8 +179,16 @@ export function AppSidebar() {
         if (override === true) { /* explicitly allowed — skip global check */ }
       } else {
         // 2. Fall back to global role matrix
-        if (roleType === 'admin' && rolePermissions?.admin?.[featureId] === false) return null;
-        if (roleType === 'branch' && rolePermissions?.branch?.[featureId] === false) return null;
+        const checkRolePerm = (perms: Record<string, boolean> | undefined) => {
+          if (!perms) return true;
+          if (perms[featureId] === false) return false;
+          if (featureId === 'budgets' && perms['budget'] === false) return false;
+          if (featureId === 'fee' && perms['feeManagement'] === false) return false;
+          return true;
+        };
+        if (roleType === 'admin' && !checkRolePerm(rolePermissions?.admin)) return null;
+        if (roleType === 'branch' && !checkRolePerm(rolePermissions?.branch)) return null;
+        if (roleType === 'user' && !checkRolePerm((rolePermissions as any)?.user)) return null;
       }
     }
 

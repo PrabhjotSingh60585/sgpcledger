@@ -157,6 +157,9 @@ export function AddStudentDialog() {
         ...data,
         photoUrl: photoPreview || null,
         status: 'Active',
+        parentEmail: data.fatherEmail || data.email,
+        parentPhone: data.fatherPhone || data.phoneNumber,
+        onlinePaymentEnabled: true,
       });
       toast({ title: 'Admission Success', description: `Registry entry created for ${data.name}.` });
       setOpen(false);

@@ -43,7 +43,7 @@ type SuperAdminConfig = {
   logAllUserActions: boolean;
   logAuthenticationEvents: boolean;
   enabledFeatures: Record<string, boolean>;
-  rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
+  rolePermissions: Record<'admin' | 'branch' | 'user', Record<string, boolean>>;
   globalSmtpEnabled: boolean;
   twoFactorPolicies: TwoFactorPolicyTree;
 };
@@ -61,7 +61,8 @@ const defaultConfig: SuperAdminConfig = {
   enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true, budgetBuilder: false, feeManagement: false, communicationHub: true },
   rolePermissions: {
     admin: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, donations: true, sarai: true, fleet: true, budgets: true, workflows: true },
-    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, donations: true, sarai: true, fleet: true, budgets: true, workflows: true }
+    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, donations: true, sarai: true, fleet: true, budgets: true, workflows: true },
+    user: { salary: true, advance: true, leave: true, procurement: false, inventory: false, grant: false, brs: false, cheque: false, bank: false, report: false, budget: false, fee: true, communication: true, staff_dossiers: true, user_permissions: false, beneficiaries: false, configuration: true, knowledge_base: true, donations: false, sarai: false, fleet: false, budgets: false, workflows: false }
   },
   globalSmtpEnabled: true,
   twoFactorPolicies: defaultTwoFactorPolicyTree,
@@ -309,6 +310,7 @@ export default function SuperAdminPage() {
                     <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-muted-foreground">Slide / Module</th>
                     <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-center text-indigo-600">Institutional Admin</th>
                     <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-center text-teal-600">Branch Manager</th>
+                    <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-center text-emerald-600">Staff / User</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -323,7 +325,7 @@ export default function SuperAdminPage() {
                     { id: 'cheque', label: 'Instrument Registry' },
                     { id: 'bank', label: 'Bank Registry' },
                     { id: 'report', label: 'Audit Reports' },
-                    { id: 'budget', label: 'Budget Builder' },
+                    { id: 'budgets', label: 'Budget Builder' },
                     { id: 'fee', label: 'Fee Management' },
                     { id: 'communication', label: 'Communication Hub' },
                     { id: 'staff_dossiers', label: 'Staff Dossier' },
@@ -338,10 +340,12 @@ export default function SuperAdminPage() {
                         <input
                           type="checkbox"
                           className="h-5 w-5 accent-indigo-600 rounded border-slate-300 cursor-pointer"
-                          checked={config.rolePermissions?.admin?.[slide.id] !== false}
+                          checked={config.rolePermissions?.admin?.[slide.id] !== false && (slide.id !== 'budgets' || config.rolePermissions?.admin?.['budget'] !== false)}
                           onChange={(e) => {
                             const newAdminPerms = { ...(config.rolePermissions?.admin || {}) };
                             newAdminPerms[slide.id] = e.target.checked;
+                            if (slide.id === 'budgets') newAdminPerms['budget'] = e.target.checked;
+                            if (slide.id === 'fee') newAdminPerms['feeManagement'] = e.target.checked;
                             updateConfig('rolePermissions', { ...config.rolePermissions, admin: newAdminPerms });
                           }}
                         />
@@ -350,11 +354,27 @@ export default function SuperAdminPage() {
                         <input
                           type="checkbox"
                           className="h-5 w-5 accent-teal-600 rounded border-slate-300 cursor-pointer"
-                          checked={config.rolePermissions?.branch?.[slide.id] !== false}
+                          checked={config.rolePermissions?.branch?.[slide.id] !== false && (slide.id !== 'budgets' || config.rolePermissions?.branch?.['budget'] !== false)}
                           onChange={(e) => {
                             const newBranchPerms = { ...(config.rolePermissions?.branch || {}) };
                             newBranchPerms[slide.id] = e.target.checked;
+                            if (slide.id === 'budgets') newBranchPerms['budget'] = e.target.checked;
+                            if (slide.id === 'fee') newBranchPerms['feeManagement'] = e.target.checked;
                             updateConfig('rolePermissions', { ...config.rolePermissions, branch: newBranchPerms });
+                          }}
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          className="h-5 w-5 accent-emerald-600 rounded border-slate-300 cursor-pointer"
+                          checked={config.rolePermissions?.user?.[slide.id] !== false && (slide.id !== 'budgets' || config.rolePermissions?.user?.['budget'] !== false)}
+                          onChange={(e) => {
+                            const newUserPerms = { ...(config.rolePermissions?.user || {}) };
+                            newUserPerms[slide.id] = e.target.checked;
+                            if (slide.id === 'budgets') newUserPerms['budget'] = e.target.checked;
+                            if (slide.id === 'fee') newUserPerms['feeManagement'] = e.target.checked;
+                            updateConfig('rolePermissions', { ...config.rolePermissions, user: newUserPerms });
                           }}
                         />
                       </td>

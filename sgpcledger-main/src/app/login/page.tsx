@@ -804,29 +804,32 @@ export default function LoginPage() {
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <Button
-              onClick={() => handleOpenLogin('branch')}
-              className="h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
-            >
-              <Building2 className="h-3.5 w-3.5 mr-1.5" />
-              Branch Login
-            </Button>
-            <Button
-              onClick={() => handleOpenLogin('admin')}
-              variant="outline"
-              className="h-9 px-4 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-sky-400" />
-              Admin Login
-            </Button>
-            <Button
-              onClick={() => handleOpenLogin('staff')}
-              variant="outline"
-              className="h-9 px-4 rounded-xl border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
-            >
-              <Users className="h-3.5 w-3.5 mr-1.5 text-emerald-400" />
-              Staff Login
-            </Button>
+            <a href="/login/branch">
+              <Button
+                className="h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
+              >
+                <Building2 className="h-3.5 w-3.5 mr-1.5" />
+                Branch Login
+              </Button>
+            </a>
+            <a href="/login/admin">
+              <Button
+                variant="outline"
+                className="h-9 px-4 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-sky-400" />
+                Admin Login
+              </Button>
+            </a>
+            <a href="/login/staff">
+              <Button
+                variant="outline"
+                className="h-9 px-4 rounded-xl border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
+              >
+                <Users className="h-3.5 w-3.5 mr-1.5 text-emerald-400" />
+                Staff Login
+              </Button>
+            </a>
           </div>
         </div>
       </header>

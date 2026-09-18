@@ -38,6 +38,7 @@ import { format, isValid } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { v4 as uuidv4 } from 'uuid';
 import { Checkbox } from '@/components/ui/checkbox';
+import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -272,7 +273,10 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
                 <span className="text-orange-600">LEDGER</span>
             </div>
         </div>
-        <Button variant="ghost" size="icon" onClick={onBack} className="rounded-full h-10 w-10 p-0 hover:bg-slate-200 ml-auto"><X className="h-5 w-5" /></Button>
+        <div className="flex items-center gap-3 ml-auto">
+          {currentStudent && <StudentPaymentQrDialog student={currentStudent} />}
+          <Button variant="ghost" size="icon" onClick={onBack} className="rounded-full h-10 w-10 p-0 hover:bg-slate-200"><X className="h-5 w-5" /></Button>
+        </div>
       </div>
 
       <Card className="rounded-xl border shadow-sm bg-white overflow-hidden text-slate-900">
@@ -313,7 +317,16 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
             </div>
         </div>
         <div className="space-y-6">
-            <Card className="rounded-xl border shadow-lg overflow-hidden h-full flex flex-col"><CardHeader className="bg-orange-500 py-2.5 px-6 shrink-0"><CardTitle className="text-sm font-black text-white uppercase tracking-wider">Historical Audit Journal</CardTitle></CardHeader><CardContent className="p-0 bg-white flex-1 overflow-auto"><Table><TableBody>{userReceipts.length > 0 ? userReceipts.map((r) => (<TableRow key={r.id} className="border-b border-slate-100 hover:bg-orange-50/30 transition-all text-slate-900"><TableCell className="pl-6 py-3 font-mono text-[10px] font-black text-orange-600">{r.receiptNo}</TableCell><TableCell className="py-3 font-black text-[13px]">{currencyFormatter.format(r.amount)}</TableCell><TableCell className="py-3 text-[10px] font-bold text-slate-500">{format(new Date(r.receivedOn), 'dd/MM/yyyy')}</TableCell><TableCell className="pr-6 py-3 text-right"><div className="flex justify-end gap-2">{canManageReceipts && <EditReceiptDialog receipt={r} />}{canManageReceipts && (<AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 rounded-full border text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Receipt?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm text-slate-600">Permanently remove receipt <b>{r.receiptNo}</b>.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold h-12 px-8">Keep Record</AlertDialogCancel><AlertDialogAction onClick={() => deleteStudentReceipt(r.id)} className="rounded-2xl font-black bg-destructive text-white h-12 px-10 shadow-lg border-none">Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>)}<Button variant="ghost" size="icon" className="h-7 w-7 rounded-full border text-primary" onClick={() => handlePrintReceipt(r)}><Printer className="h-3.5 w-3.5" /></Button></div></TableCell></TableRow>)) : (<TableRow><TableCell colSpan={4} className="h-64 text-center opacity-20 uppercase font-black text-[10px]">No records found</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
+            <Card className="rounded-xl border shadow-lg overflow-hidden h-full flex flex-col"><CardHeader className="bg-orange-500 py-2.5 px-6 shrink-0"><CardTitle className="text-sm font-black text-white uppercase tracking-wider">Historical Audit Journal</CardTitle></CardHeader><CardContent className="p-0 bg-white flex-1 overflow-auto"><Table><TableBody>{userReceipts.length > 0 ? userReceipts.map((r) => (<TableRow key={r.id} className="border-b border-slate-100 hover:bg-orange-50/30 transition-all text-slate-900"><TableCell className="pl-6 py-3 font-mono text-[10px] font-black text-orange-600">
+  <div className="flex items-center gap-1.5">
+    <span>{r.receiptNo}</span>
+    {(r.mode === 'UPI' || (r as any).source === 'online_upi') && (
+      <Badge variant="outline" className="text-[8px] font-black px-1.5 py-0 h-4 border-emerald-500/30 text-emerald-600 bg-emerald-50">
+        UPI
+      </Badge>
+    )}
+  </div>
+</TableCell><TableCell className="py-3 font-black text-[13px]">{currencyFormatter.format(r.amount)}</TableCell><TableCell className="py-3 text-[10px] font-bold text-slate-500">{format(new Date(r.receivedOn), 'dd/MM/yyyy')}</TableCell><TableCell className="pr-6 py-3 text-right"><div className="flex justify-end gap-2">{canManageReceipts && <EditReceiptDialog receipt={r} />}{canManageReceipts && (<AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 rounded-full border text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Receipt?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm text-slate-600">Permanently remove receipt <b>{r.receiptNo}</b>.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold h-12 px-8">Keep Record</AlertDialogCancel><AlertDialogAction onClick={() => deleteStudentReceipt(r.id)} className="rounded-2xl font-black bg-destructive text-white h-12 px-10 shadow-lg border-none">Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>)}<Button variant="ghost" size="icon" className="h-7 w-7 rounded-full border text-primary" onClick={() => handlePrintReceipt(r)}><Printer className="h-3.5 w-3.5" /></Button></div></TableCell></TableRow>)) : (<TableRow><TableCell colSpan={4} className="h-64 text-center opacity-20 uppercase font-black text-[10px]">No records found</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
         </div>
       </div>
 

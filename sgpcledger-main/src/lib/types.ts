@@ -1091,6 +1091,11 @@ export type Student = {
     motherName?: string;
     aadharNumber?: string;
     contactNumber?: string;
+    // Online payment fields
+    parentEmail?: string;
+    parentPhone?: string;
+    onlinePaymentEnabled?: boolean;
+    paymentLinkSentAt?: string;
 };
 
 export type ClassFee = {
@@ -1148,6 +1153,32 @@ export type StudentReceipt = {
     chequeNo?: string;
     bankName?: string;
     chequeStatus?: string;
+    // Online payment portal fields
+    source?: 'cash_desk' | 'online_upi' | 'parent_portal';
+    utrNumber?: string;
+    onlinePaymentStatus?: 'pending_verification' | 'verified' | 'rejected';
+};
+
+export type OnlineFeePayment = {
+    id: string;
+    studentId: string;
+    studentName: string;
+    admissionNo: string;
+    branchId: string;
+    amount: number;
+    utrNumber: string;
+    payerName: string;
+    payerPhone: string;
+    paymentDate: string;
+    screenshotUrl?: string;
+    status: 'pending' | 'verified' | 'rejected';
+    verifiedBy?: string;
+    verifiedAt?: string;
+    rejectionReason?: string;
+    receiptId?: string;
+    createdAt: string;
+    period?: string;
+    narration?: string;
 };
 
 export type ShortcutModifier = 'cmd_ctrl' | 'alt';

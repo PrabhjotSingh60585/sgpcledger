@@ -23,7 +23,9 @@ import {
     CreditCard,
     LibraryBig,
     ShieldCheck,
-    ChevronRight
+    ChevronRight,
+    Smartphone,
+    QrCode
 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -38,6 +40,8 @@ import ManageDiscountsTab from './manage-discounts-tab';
 import { ReportsHub } from './reports-hub';
 import { EditStudentDialog } from './edit-student-dialog';
 import { StationeryCollectionHub } from './stationery-hub';
+import { OnlinePaymentPortal } from './online-payment-portal';
+import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -51,7 +55,9 @@ export function FeesHub() {
     const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
     const [searchQuery, setSearchQuery] = React.useState('');
 
-    const isAdmin = currentUserRole === 'admin';
+    // admin & superadmin = audit/read-only view
+    // branch & user (staff) = full operational controls
+    const isAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin' || (currentUserRole as string) === 'super-admin';
 
     const selectedStudent = React.useMemo(() => 
         students?.find(s => s.id === selectedStudentId) || null, 
@@ -169,6 +175,7 @@ export function FeesHub() {
                         {[
                             { id: 'dashboard', label: 'Recovery Matrix', icon: LayoutGrid },
                             { id: 'ledger', label: 'Student Ledger', icon: Calculator },
+                            { id: 'online_payments', label: 'Online Gateway', icon: Smartphone },
                             { id: 'stationery', label: 'Stationery Hub', icon: LibraryBig },
                             { id: 'master', label: 'Structure Master', icon: Settings2 },
                             { id: 'concessions', label: 'Waiver Rules', icon: IndianRupee },
@@ -243,6 +250,7 @@ export function FeesHub() {
                                                     </TableCell>
                                                     <TableCell className="text-right pr-10">
                                                         <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
+                                                            <StudentPaymentQrDialog student={student} />
                                                             <EditStudentDialog student={student} />
                                                             <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary"><ChevronRight className="h-4 w-4" /></Button>
                                                         </div>
@@ -264,6 +272,10 @@ export function FeesHub() {
                             <p className="text-xl font-black tracking-tight uppercase">Registry Selection Required</p>
                             <p className="text-sm">Please select a student from the matrix above to initialize the forensic ledger.</p>
                         </Card>
+                    </TabsContent>
+
+                    <TabsContent value="online_payments" className="m-0 focus-visible:ring-0">
+                        <OnlinePaymentPortal />
                     </TabsContent>
 
                     <TabsContent value="master" className="m-0 focus-visible:ring-0">
