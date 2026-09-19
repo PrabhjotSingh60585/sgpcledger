@@ -16,7 +16,8 @@ import ApprovalsTab from './approvals-tab';
 import DraftsTab from './drafts-tab';
 import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
-import { Filter, X, FileText, ExternalLink, Banknote, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send } from 'lucide-react';
+import Link from 'next/link';
+import { Filter, X, FileText, ExternalLink, Banknote, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -54,8 +55,8 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => !currentUserProfile?.assignedDuties || currentUserProfile?.assignedDuties[perm] !== false;
 
-    // babaajapalsingh@gmail.com and administrators have access to all operational and audit tabs
-    if (isAdmin || isBabaAjapalUser) {
+    // Only central administrators have access to Authorization Desk
+    if (isAdmin) {
       return [
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'config', label: 'Logic Config', icon: Settings2 },
@@ -69,11 +70,25 @@ export default function SalaryManagementPage() {
         { value: 'adv-reports', label: 'Analytics & Adv.', icon: BarChart3 },
         { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
       ];
-    } else if (isBranch) {
+    } else if (isBranch || isBabaAjapalUser) {
+      return [
+        { value: 'employees', label: 'Staff Data', icon: Users },
+        { value: 'config', label: 'Logic Config', icon: Settings2 },
+        { value: 'process', label: 'Calculator', icon: Calculator },
+        { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
+        { value: 'attendance', label: 'Attendance', icon: Clock },
+        { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'final-submit', label: 'Final Submit', icon: Send },
+        { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
+        { value: 'arrears', label: 'Arrears Ledger', icon: Banknote },
+        { value: 'adv-reports', label: 'Analytics & Reports', icon: BarChart3 },
+        { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
+      ];
+    } else {
       return [
         (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
         can('canManageSalaryConfig') && { value: 'config', label: 'Logic Config', icon: Settings2 },
-        { value: 'process', label: 'Calculator', icon: Calculator },
+        can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
@@ -82,20 +97,6 @@ export default function SalaryManagementPage() {
         can('canManageSalaryApprovals') && { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
         { value: 'arrears', label: 'Arrears Ledger', icon: Banknote },
         { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
-      ].filter(Boolean) as { value: string; label: string; icon: any }[];
-    } else {
-        return [
-            (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
-            can('canManageSalaryConfig') && { value: 'config', label: 'Logic Config', icon: Settings2 },
-            can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
-            can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
-            can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
-            can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
-            { value: 'final-submit', label: 'Final Submit', icon: Send },
-            can('canAccessSalaryReports') && { value: 'adv-reports', label: 'Reports', icon: BarChart3 },
-            can('canManageSalaryApprovals') && { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
-            { value: 'arrears', label: 'Arrears Ledger', icon: Banknote },
-            { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
   }, [isAdmin, isBranch, isBabaAjapalUser, currentUserProfile]);
@@ -147,6 +148,12 @@ export default function SalaryManagementPage() {
                     setActiveTab('drafts');
                 }}
             />
+            <Link href="/dashboard/salary/salary-bill">
+                <Button variant="outline" className="h-10 md:h-11 rounded-2xl border-emerald-300/60 bg-emerald-50/60 hover:bg-emerald-100/80 text-emerald-900 dark:text-emerald-300 font-bold text-xs flex items-center gap-2 shadow-sm">
+                    <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                    <span>Salary Bill (PDF / Excel)</span>
+                </Button>
+            </Link>
             {isAdmin && (
                 <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border shadow-sm group">
                     <div className="flex items-center gap-2 px-2">

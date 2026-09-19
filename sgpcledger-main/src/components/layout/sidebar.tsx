@@ -42,6 +42,7 @@ import {
   PieChart,
   GitPullRequest,
   Receipt,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -113,6 +114,7 @@ export function AppSidebar() {
       label: 'OPERATIONAL DESK',
       items: [
         { href: '/dashboard/salary', label: isAdmin ? 'Salary Audit' : 'Salary Desk', icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/salary/salary-bill', label: 'Salary Bill (PDF / XLS)', icon: FileSpreadsheet, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/advances', label: isAdmin ? 'Advance Audit' : 'Advance Hub', icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/leaves', label: 'Leave Hub', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
         { href: '/dashboard/staff-documents', label: 'Staff Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },

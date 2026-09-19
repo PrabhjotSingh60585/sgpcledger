@@ -112,7 +112,9 @@ export async function generateSecurePdf(
         timestamp,
         checksum,
         approvalStatus: options.approvalStatus || (options.isApproved ? 'Branch Approved' : 'Submitted'),
-        isApproved: options.isApproved ?? true,
+        isApproved: options.isApproved !== undefined 
+          ? options.isApproved 
+          : (options.approvalStatus === 'Approved' || options.approvalStatus === 'Admin Sanctioned' || options.approvalStatus === 'Branch Approved'),
         approvedBy: options.approvedBy || userId,
         approverName: options.approverName || options.creatorName || 'Branch In-Charge',
         approverRole: options.approverRole || 'Branch Manager / Accounts Incharge',

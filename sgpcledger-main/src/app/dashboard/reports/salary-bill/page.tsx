@@ -568,18 +568,27 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
     const [endMonth, setEndMonth] = React.useState<number>(today.getMonth() + 1); 
     const [year, setYear] = React.useState<number>(today.getFullYear());
     const [groupFilter, setGroupFilter] = React.useState('all');
+    const [statusFilter, setStatusFilter] = React.useState<string>('all');
     const [searchEmp, setSearchEmp] = React.useState('');
     const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
     const [isSavingAll, setIsSavingAll] = React.useState(false);
     
     const isAdmin = currentUserRole === 'admin';
+    const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
 
     const getEmployeeInfo = (id: string): Employee => {
         return employees.find(e => e.id === id) || { name: 'Unknown', designation: 'N/A', contractType: 'N/A', srNo: 9999, id } as any;
     };
 
     const employeesForFilter = React.useMemo(() => {
-        const userEmployees = employees.filter(e => isAdmin ? (selectedUserIdForAdmin === null || e.branchId === selectedUserIdForAdmin) : e.branchId === currentUserProfile?.branchId);
+        const userEmployees = employees.filter(e => {
+            if (isAdmin && !selectedUserIdForAdmin) return true;
+            if (isAdmin && selectedUserIdForAdmin) return e.branchId === selectedUserIdForAdmin || e.createdBy === selectedUserIdForAdmin;
+            if (isBabaAjapalUser) {
+                return e.branchId === 'babaajapalsingh@gmail.com' || e.branchId === currentUserProfile?.branchId || e.createdBy === currentUser?.uid || !e.branchId;
+            }
+            return e.branchId === currentUserProfile?.branchId || e.branchId === currentUser?.uid || e.createdBy === currentUser?.uid;
+        });
         let filtered = userEmployees;
         if (groupFilter !== 'all') filtered = groupFilter === 'unassigned' ? userEmployees.filter(e => !e.groupId) : userEmployees.filter(e => e.groupId === groupFilter);
         if (selectedEmployeeIds.length > 0) filtered = filtered.filter(e => selectedEmployeeIds.includes(e.id));
@@ -589,15 +598,32 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             if (srDiff !== 0) return srDiff;
             return (a.name || '').localeCompare(b.name || '');
         });
-    }, [employees, groupFilter, selectedUserIdForAdmin, isAdmin, currentUserProfile, searchEmp, selectedEmployeeIds]);
+    }, [employees, groupFilter, selectedUserIdForAdmin, isAdmin, currentUserProfile, currentUser, isBabaAjapalUser, searchEmp, selectedEmployeeIds]);
 
     const filteredSalaries = React.useMemo(() => {
-        let statusFilter = isReviewMode 
-            ? (isAdmin ? ['submitted', 'review', 'pending'] : ['draft', 'review', 'submitted', 'pending'])
-            : ['approved'];
+        let statusList: string[] = [];
+        if (statusFilter === 'all') {
+            statusList = ['draft', 'submitted', 'review', 'pending', 'approved', 'disbursed'];
+        } else if (statusFilter === 'draft') {
+            statusList = ['draft'];
+        } else if (statusFilter === 'submitted') {
+            statusList = ['submitted', 'review', 'pending'];
+        } else if (statusFilter === 'approved') {
+            statusList = ['approved', 'disbursed'];
+        } else {
+            statusList = ['draft', 'submitted', 'review', 'pending', 'approved', 'disbursed'];
+        }
 
-        let list = salaries.filter(s => statusFilter.includes(s.status) && s.month >= startMonth && s.month <= endMonth && s.year === year);
-        if (isAdmin && selectedUserIdForAdmin) list = list.filter(s => s.branchId === selectedUserIdForAdmin);
+        let list = salaries.filter(s => statusList.includes(s.status) && s.month >= startMonth && s.month <= endMonth && s.year === year);
+        if (isAdmin && selectedUserIdForAdmin) {
+            list = list.filter(s => s.branchId === selectedUserIdForAdmin || s.createdBy === selectedUserIdForAdmin);
+        } else if (!isAdmin) {
+            if (isBabaAjapalUser) {
+                list = list.filter(s => s.branchId === 'babaajapalsingh@gmail.com' || s.branchId === currentUserProfile?.branchId || s.createdBy === currentUser?.uid || !s.branchId);
+            } else {
+                list = list.filter(s => s.branchId === currentUserProfile?.branchId || s.branchId === currentUser?.uid || s.createdBy === currentUser?.uid);
+            }
+        }
         const employeeIdsInScope = new Set(employeesForFilter.map(e => e.id));
         list = list.filter(s => employeeIdsInScope.has(s.employeeId));
         return list.sort((a,b) => {
@@ -607,7 +633,22 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             if (srDiff !== 0) return srDiff;
             return (empA?.name || '').localeCompare(empB?.name || '');
         });
-    }, [salaries, startMonth, endMonth, year, employeesForFilter, isAdmin, selectedUserIdForAdmin, isReviewMode]);
+    }, [salaries, startMonth, endMonth, year, employeesForFilter, isAdmin, selectedUserIdForAdmin, statusFilter, isBabaAjapalUser, currentUserProfile, currentUser]);
+
+    const exportState = React.useMemo<'Draft' | 'Submitted' | 'Approved'>(() => {
+        if (statusFilter === 'draft') return 'Draft';
+        if (statusFilter === 'submitted') return 'Submitted';
+        if (statusFilter === 'approved') return 'Approved';
+        
+        if (filteredSalaries.length === 0) return 'Draft';
+        const allApproved = filteredSalaries.every(s => s.status === 'approved' || s.status === 'disbursed');
+        if (allApproved) return 'Approved';
+        const hasDraft = filteredSalaries.some(s => s.status === 'draft');
+        if (hasDraft) return 'Draft';
+        const hasSubmitted = filteredSalaries.some(s => s.status === 'submitted' || s.status === 'review' || s.status === 'pending');
+        if (hasSubmitted) return 'Submitted';
+        return 'Draft';
+    }, [statusFilter, filteredSalaries]);
 
     const reportTotals = React.useMemo(() => {
         return filteredSalaries.reduce((acc, s) => {
@@ -702,18 +743,39 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             toast({ title: "Batch Authorized", description: `Successfully processed ${filteredSalaries.length} records.` });
         } catch (e: any) { toast({ variant: 'destructive', title: "Error", description: e.message }); } finally { setIsSavingAll(false); }
     };
-
     const handleExportPdf = async () => {
         if (filteredSalaries.length === 0) return;
+        const docState = exportState; // 'Draft' | 'Submitted' | 'Approved'
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
         const pageWidth = doc.internal.pageSize.getWidth();
+        const pageHeight = doc.internal.pageSize.getHeight();
         const reportPeriod = currentReportPeriod;
 
         doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
-        doc.text((currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(), pageWidth / 2, 30, { align: 'center' });
+        doc.text((currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(), pageWidth / 2, 28, { align: 'center' });
+        
         doc.setFontSize(11);
-        doc.text(`CONSOLIDATED SALARY BILL FOR THE PERIOD: ${reportPeriod}`, pageWidth / 2, 45, { align: 'center' });
+        if (docState === 'Draft') {
+            doc.setTextColor(180, 83, 9);
+            doc.text('PRELIMINARY SALARY BILL (DRAFT ESTIMATE - NOT SANCTIONED)', pageWidth / 2, 43, { align: 'center' });
+            doc.setFontSize(8.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text(`BRANCH WORKING ESTIMATE  |  PERIOD: ${reportPeriod}  |  DOCUMENT STATUS: [DRAFT PREVIEW]`, pageWidth / 2, 55, { align: 'center' });
+        } else if (docState === 'Submitted') {
+            doc.setTextColor(29, 78, 216);
+            doc.text('SALARY BILL SUBMITTED FOR SANCTION (AWAITING ADMINISTRATIVE APPROVAL)', pageWidth / 2, 43, { align: 'center' });
+            doc.setFontSize(8.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text(`OFFICIALLY SUBMITTED TO CENTRAL AUDIT  |  PERIOD: ${reportPeriod}  |  DOCUMENT STATUS: [SUBMITTED]`, pageWidth / 2, 55, { align: 'center' });
+        } else {
+            doc.setTextColor(15, 23, 42);
+            doc.text(`CONSOLIDATED SALARY DISBURSEMENT BILL (SANCTIONED & APPROVED)`, pageWidth / 2, 43, { align: 'center' });
+            doc.setFontSize(8.5);
+            doc.setTextColor(100, 116, 139);
+            doc.text(`OFFICIAL DISBURSEMENT ORDER  |  PERIOD: ${reportPeriod}  |  DOCUMENT STATUS: [APPROVED]`, pageWidth / 2, 55, { align: 'center' });
+        }
+        doc.setTextColor(0, 0, 0);
 
         const headCol1: any[] = [
             { content: 'EMPLOYEE DETAILS', colSpan: 4, styles: { halign: 'center', fillColor: [220, 220, 220] } },
@@ -812,8 +874,12 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         body.push(totalRow);
 
+        const watermarkText = docState === 'Draft' 
+            ? 'DRAFT - PRELIMINARY PREVIEW ONLY' 
+            : (docState === 'Submitted' ? 'SUBMITTED FOR APPROVAL - PENDING SANCTION' : '');
+
         (doc as any).autoTable({
-            head, body, startY: 60, theme: 'grid',
+            head, body, startY: 65, theme: 'grid',
             styles: { 
                 fontSize: pdfSettings.fontSize, 
                 cellPadding: pdfSettings.cellPadding, 
@@ -824,9 +890,23 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 minCellHeight: pdfSettings.minCellHeight
             },
             headStyles: { fontStyle: pdfSettings.isHeaderBold ? 'bold' : 'normal', halign: 'center', textColor: [0, 0, 0] },
+            didDrawPage: () => {
+                if (watermarkText) {
+                    doc.saveGraphicsState();
+                    doc.setFontSize(36);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setTextColor(230, 230, 235);
+                    try {
+                        doc.text(watermarkText, pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 });
+                    } catch (e) {
+                        doc.text(watermarkText, pageWidth / 2, pageHeight / 2, { align: 'center' });
+                    }
+                    doc.restoreGraphicsState();
+                }
+            }
         });
 
-        const finalY = (doc as any).lastAutoTable.finalY + 30;
+        const finalY = (doc as any).lastAutoTable.finalY + 25;
         const adminCharge = Math.round(reportTotals.epf / 24);
         
         (doc as any).autoTable({
@@ -852,13 +932,30 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0] }
         });
 
-        // Draw Main Salary Bill Signatures on the Main Bill Page
+        // Draw Main Salary Bill Signatures on the Main Bill Page based on state
         const sigY = doc.internal.pageSize.getHeight() - 40;
         doc.setFontSize(9); doc.setFont('helvetica', 'bold');
         doc.setTextColor(0, 0, 0);
-        doc.text('Accountant', 60, sigY);
-        doc.text('Principal', pageWidth / 2 - 40, sigY);
-        doc.text('Secretary Education', pageWidth - 100, sigY, { align: 'right' });
+
+        if (docState === 'Draft') {
+            doc.text('Prepared By: (Branch Accountant)', 60, sigY);
+            doc.text('Checked By: (Office Suptd. / Bursar)', pageWidth / 2 - 60, sigY);
+            doc.text('Forwarded By: (Branch Head / Principal)', pageWidth - 100, sigY, { align: 'right' });
+            doc.setFontSize(7.5); doc.setFont('helvetica', 'italic'); doc.setTextColor(100, 100, 100);
+            doc.text('* Preliminary draft prepared by branch. Subject to Central SGPC review and formal disbursal sanction.', 60, sigY + 12);
+        } else if (docState === 'Submitted') {
+            doc.text('Submitted By: (Branch Accountant)', 60, sigY);
+            doc.text('Verified By: (Branch Head / Principal)', pageWidth / 2 - 60, sigY);
+            doc.text('Awaiting Sanction: (SGPC Directorate)', pageWidth - 100, sigY, { align: 'right' });
+            doc.setFontSize(7.5); doc.setFont('helvetica', 'italic'); doc.setTextColor(100, 100, 100);
+            doc.text('* Formally submitted by branch. Currently in audit queue awaiting Central Directorate administrative sanction.', 60, sigY + 12);
+        } else {
+            doc.text('Accountant', 60, sigY);
+            doc.text('Principal', pageWidth / 2 - 40, sigY);
+            doc.text('Secretary Education', pageWidth - 100, sigY, { align: 'right' });
+            doc.setFontSize(7.5); doc.setFont('helvetica', 'italic'); doc.setTextColor(100, 100, 100);
+            doc.text('* Officially audited and sanctioned for bank disbursal under SGPC Service Rules.', 60, sigY + 12);
+        }
 
         // Append Transport Fleet Schedule on next page if records exist
         buildFleetPdf(doc);
@@ -866,19 +963,32 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         await generateSecurePdf(
             db,
             doc,
-            `Consolidated Salary Bill - ${reportPeriod}`,
-            currentUserProfile?.uid || 'authorized-user',
-            currentUserProfile?.branchId || 'central',
+            `${docState === 'Draft' ? 'Draft Salary Bill' : docState === 'Submitted' ? 'Submitted Salary Bill' : 'Consolidated Salary Bill'} - ${reportPeriod}`,
+            currentUserProfile?.uid || currentUser?.uid || 'authorized-user',
+            currentUserProfile?.branchId || currentUserProfile?.email || 'central',
             {
                 creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
-                creatorEmail: currentUserProfile?.email || '',
+                creatorEmail: currentUserProfile?.email || currentUser?.email || '',
                 branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'SGPC Central Accounts',
                 institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
-                approvalStatus: 'Approved'
+                approvalStatus: docState,
+                isApproved: docState === 'Approved',
+                signatoryAuthority: docState === 'Approved' 
+                    ? 'Secretary Education / SGPC Directorate' 
+                    : (docState === 'Submitted' ? 'Branch In-Charge / Principal (Awaiting Central Sanction)' : 'Branch Preparation Desk (Draft Only)'),
+                approvalRemarks: docState === 'Approved'
+                    ? 'Certified authentic and registered in SGPC institutional ledger. Sanctioned for disbursal.'
+                    : (docState === 'Submitted'
+                        ? 'Submitted by branch. Registered in central audit queue awaiting final sanction.'
+                        : 'Preliminary draft bill for branch audit preview only. Not authorized for disbursal.')
             }
         );
 
-        doc.save(`SalaryBill_${reportPeriod.replace(/ /g, '_')}.pdf`);
+        doc.save(`SalaryBill_${docState}_${reportPeriod.replace(/ /g, '_')}.pdf`);
+        toast({
+            title: `Salary Bill PDF Exported (${docState})`,
+            description: `Salary bill downloaded with ${docState} watermark and security verification QR code.`
+        });
     };
 
     const buildFleetPdf = (existingDoc?: any) => {
@@ -1060,6 +1170,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
     };
 
     const handleExportFleetPdf = async () => {
+        const docState = exportState;
         const doc = buildFleetPdf();
         if (!doc) {
             toast({
@@ -1072,30 +1183,35 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         await generateSecurePdf(
             db,
             doc,
-            `Transport Fleet Schedule - ${currentReportPeriod}`,
-            currentUserProfile?.uid || 'authorized-user',
-            currentUserProfile?.branchId || 'central',
+            `Transport Fleet Schedule (${docState}) - ${currentReportPeriod}`,
+            currentUserProfile?.uid || currentUser?.uid || 'authorized-user',
+            currentUserProfile?.branchId || currentUserProfile?.email || 'central',
             {
                 creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Transport Incharge',
-                creatorEmail: currentUserProfile?.email || '',
+                creatorEmail: currentUserProfile?.email || currentUser?.email || '',
                 branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'SGPC Central Accounts',
                 institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
-                approvalStatus: 'Approved'
+                approvalStatus: docState,
+                isApproved: docState === 'Approved',
+                signatoryAuthority: docState === 'Approved' ? 'Principal / SGPC Directorate' : 'Transport Incharge (Draft Schedule)',
+                approvalRemarks: `Fleet Vehicle & TDS Disbursement Schedule registered in SGPC Ledger [${docState}].`
             }
         );
-        doc.save(`Transport_Fleet_Schedule_${currentReportPeriod.replace(/ /g, '_')}.pdf`);
+        doc.save(`Transport_Fleet_Schedule_${docState}_${currentReportPeriod.replace(/ /g, '_')}.pdf`);
         toast({
-            title: "Fleet Schedule Exported",
-            description: "Transport Fleet Vehicle & TDS Disbursement Schedule PDF downloaded successfully with Security QR Code."
+            title: `Fleet Schedule Exported (${docState})`,
+            description: `Transport Fleet Vehicle & TDS Disbursement Schedule [${docState}] downloaded successfully with Security QR Code.`
         });
     };
 
     const handleExportExcel = () => {
+        const docState = exportState;
         const headers = [
             'SR.', 'STAFF NAME', 'DESIGNATION', 'CONTRACT TYPE', 
             'BASIC SALARY', 'INCREMENT', 'REVISED BASIC', 'PAYABLE DAYS', 
             'PRORATED SALARY', 'EMPLOYER EPF', 'EMPLOYER ESI', 'GROSS SALARY', 
-            'EMPLOYEE EPF', 'EMPLOYEE ESI / TDS', 'TOTAL DEDUCTIONS', 'NET PAY'
+            'EMPLOYEE EPF', 'EMPLOYEE ESI / TDS', 'TOTAL DEDUCTIONS', 'NET PAY',
+            'STATUS'
         ];
         if (showRemarks) {
             headers.push('REMARKS');
@@ -1188,7 +1304,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 employeeEpfCell,
                 employeeEsiCell,
                 { t: 'n', f: `M${rowIndex}+N${rowIndex}`, v: totalDed },
-                { t: 'n', f: `L${rowIndex}-O${rowIndex}`, v: net }
+                { t: 'n', f: `L${rowIndex}-O${rowIndex}`, v: net },
+                (s.status || 'draft').toUpperCase()
             ];
 
             if (showRemarks) {
@@ -1212,7 +1329,8 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             { t: 'n', f: `SUM(M2:M${totalRowIdx - 1})`, v: Math.round(reportTotals.epf) },
             { t: 'n', f: `SUM(N2:N${totalRowIdx - 1})`, v: Math.round(reportTotals.esi + reportTotals.tds) },
             { t: 'n', f: `SUM(O2:O${totalRowIdx - 1})`, v: Math.round(reportTotals.ded) },
-            { t: 'n', f: `SUM(P2:P${totalRowIdx - 1})`, v: Math.round(reportTotals.net) }
+            { t: 'n', f: `SUM(P2:P${totalRowIdx - 1})`, v: Math.round(reportTotals.net) },
+            docState.toUpperCase()
         ];
         if (showRemarks) {
             totalRow.push('');
@@ -1267,6 +1385,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             { wch: 14 }, // DED ESI/TDS
             { wch: 15 }, // TOTAL DED
             { wch: 15 }, // NET PAY
+            { wch: 14 }, // STATUS
             ...(showRemarks ? [{ wch: 30 }] : [])
         ];
 
@@ -1386,7 +1505,11 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             XLSX.utils.book_append_sheet(wb, wsVan, "Van_Fleet_Salary_Sheet");
         }
 
-        XLSX.writeFile(wb, `SalaryBill_${startMonth}_to_${endMonth}_${year}.xlsx`);
+        XLSX.writeFile(wb, `SalaryBill_${docState}_${currentReportPeriod.replace(/ /g, '_')}.xlsx`);
+        toast({
+            title: `Salary Bill Excel Exported (${docState})`,
+            description: `Consolidated salary spreadsheet [${docState}] downloaded successfully with formulas.`
+        });
     };
 
     return (
@@ -1394,8 +1517,22 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             <Card className="no-print rounded-[2rem] border-none shadow-xl bg-white/50 backdrop-blur-sm overflow-hidden text-slate-900">
                 <CardHeader className="bg-primary/5 border-b py-8 flex-row items-center justify-between flex-wrap gap-6 px-10">
                     <div>
-                        <CardTitle className="text-3xl font-black tracking-tighter text-slate-900 uppercase">Live Audit Hub</CardTitle>
-                        <CardDescription className="font-medium text-slate-600">Precision rounded figures, dynamic row totals, EPF/12 admin charges, and live formula export.</CardDescription>
+                        <div className="flex items-center gap-3 mb-1">
+                            <CardTitle className="text-3xl font-black tracking-tighter text-slate-900 uppercase">Live Audit Hub</CardTitle>
+                            <Badge className={cn(
+                                "text-[10px] font-black uppercase px-3 py-1 rounded-xl shadow-sm border",
+                                exportState === 'Draft' && "bg-amber-100 text-amber-900 border-amber-300",
+                                exportState === 'Submitted' && "bg-blue-100 text-blue-900 border-blue-300",
+                                exportState === 'Approved' && "bg-emerald-100 text-emerald-900 border-emerald-300"
+                            )}>
+                                {exportState === 'Draft' && 'Draft Preview (Preliminary - Not Sanctioned)'}
+                                {exportState === 'Submitted' && 'Submitted for Sanction (Pending Central Approval)'}
+                                {exportState === 'Approved' && 'Officially Sanctioned & Disbursed'}
+                            </Badge>
+                        </div>
+                        <CardDescription className="font-medium text-slate-600">
+                            Consolidated Salary Disbursement Bill with multi-state QR verification and cryptographic ledger stamping.
+                        </CardDescription>
                     </div>
                     <div className="flex items-center flex-wrap gap-3">
                         <div className="flex items-center space-x-2 bg-white px-3 py-2 rounded-2xl shadow-inner border border-primary/10">
@@ -1404,18 +1541,18 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                 <MessageSquare className="h-3 w-3 text-primary" /> Remarks
                             </Label>
                         </div>
-                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={handleExportPdf} disabled={filteredSalaries.length === 0 || !hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
+                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={handleExportPdf} disabled={filteredSalaries.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
                         {hasVanContractors && (
                             <Button 
                                 variant="outline" 
                                 className="rounded-2xl font-bold h-12 border-indigo-200 text-indigo-700 bg-indigo-50/60 hover:bg-indigo-100 shadow-sm" 
                                 onClick={handleExportFleetPdf}
-                                disabled={!hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)}
+                                disabled={filteredSalaries.length === 0}
                             >
                                 <Bus className="mr-2 h-4 w-4 text-indigo-600" /> Fleet Schedule PDF
                             </Button>
                         )}
-                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-green-200 text-green-600 shadow-sm" onClick={handleExportExcel} disabled={filteredSalaries.length === 0 || !hasPermission('canManageSalaryApprovals', currentUserRole, currentUserProfile?.assignedDuties)}><FileSpreadsheet className="mr-2 h-4 w-4" /> Excel (With Formulas)</Button>
+                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-green-200 text-green-600 shadow-sm" onClick={handleExportExcel} disabled={filteredSalaries.length === 0}><FileSpreadsheet className="mr-2 h-4 w-4" /> Excel (With Formulas)</Button>
                         {isAdmin && isReviewMode && (
                             <Button className="rounded-2xl font-black h-12 px-10 shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleCommitAll} disabled={isSavingAll}>
                                 {isSavingAll ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ShieldCheck className="h-4 w-4 mr-2 text-amber-400" />}
@@ -1425,7 +1562,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                     </div>
                 </CardHeader>
                 <CardContent className="p-8 px-10 text-slate-900">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 text-slate-900">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-6 text-slate-900">
                         {isAdmin && (
                             <div className="grid gap-2 text-slate-900">
                                 <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Branch Scope</Label>
@@ -1458,6 +1595,20 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">{[2024, 2025, 2026].map(y => <SelectItem key={y} value={String(y)} className="font-bold">{y}</SelectItem>)}</SelectContent>
                                 </Select>
                             </div>
+                        </div>
+                        <div className="grid gap-2 text-slate-900">
+                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Salary Status</Label>
+                            <Select value={statusFilter} onValueChange={setStatusFilter}>
+                                <SelectTrigger className="h-12 rounded-2xl bg-white border-none font-bold shadow-inner text-slate-900">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
+                                    <SelectItem value="all" className="font-bold">All Records ({salaries.length})</SelectItem>
+                                    <SelectItem value="draft" className="font-bold text-amber-700">Draft (Preliminary Preview)</SelectItem>
+                                    <SelectItem value="submitted" className="font-bold text-blue-700">Submitted (Pending Sanction)</SelectItem>
+                                    <SelectItem value="approved" className="font-bold text-emerald-700">Approved (Sanctioned Bill)</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
                         <div className="grid gap-2 text-slate-900">
                             <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Staff Selection</Label>

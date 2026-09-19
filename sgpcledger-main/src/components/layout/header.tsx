@@ -30,7 +30,6 @@ import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 import { NetworkStatusIndicator } from '@/components/network/network-warning-banner';
 import { clearActiveOfflineSession } from '@/lib/offline-auth';
 
-import { UserSwitcher } from './user-switcher';
 
 export function Header() {
     const { currentUser, currentUserProfile, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin } = useData();
@@ -111,8 +110,7 @@ export function Header() {
                         <span className="text-[10px] font-black text-primary/40 uppercase tracking-widest ml-2">Audit Ready</span>
                     </div>
                 </ClientOnly>
-                
-                <UserSwitcher />
+
                 <NotificationCenter />
 
                 <DropdownMenu>
