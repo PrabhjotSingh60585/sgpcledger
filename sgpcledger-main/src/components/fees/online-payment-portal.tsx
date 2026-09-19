@@ -11,17 +11,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { 
   QrCode, Copy, CheckCircle2, XCircle, Clock, IndianRupee, 
   Settings2, ExternalLink, RefreshCw, Smartphone, Share2,
-  AlertTriangle, User, Calendar, Hash
+  AlertTriangle, User, Calendar, Hash, CreditCard, Sparkles,
+  ShieldCheck, Check, KeyRound, Eye, EyeOff
 } from 'lucide-react';
 import type { OnlineFeePayment, Student } from '@/lib/types';
 
 const INR = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(n);
 
-function generateQrUrl(upiLink: string, size = 200) {
+function generateQrUrl(upiLink: string, size = 180) {
   return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(upiLink)}&margin=2`;
 }
 
@@ -36,11 +38,20 @@ export function OnlinePaymentPortal() {
   const { currentUserProfile, students } = useData();
   const { toast } = useToast();
 
+  const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
+
+  // Razorpay config state
+  const [razorpayKeyId, setRazorpayKeyId] = useState('');
+  const [razorpayKeySecret, setRazorpayKeySecret] = useState('');
+  const [razorpayEnabled, setRazorpayEnabled] = useState(true);
+  const [isTestMode, setIsTestMode] = useState(true);
+  const [isSavingRazorpay, setIsSavingRazorpay] = useState(false);
+  const [showSecret, setShowSecret] = useState(false);
+
   // UPI config state
   const [upiVpa, setUpiVpa] = useState('');
   const [instituteName, setInstituteName] = useState('');
-  const [isSavingConfig, setIsSavingConfig] = useState(false);
-  const [configLoaded, setConfigLoaded] = useState(false);
+  const [isSavingUpi, setIsSavingUpi] = useState(false);
 
   // Payments state
   const [payments, setPayments] = useState<OnlineFeePayment[]>([]);
@@ -48,25 +59,52 @@ export function OnlinePaymentPortal() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
 
+  // Filter states
+  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'upi'>('all');
+  const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
+
   // Selected student for payment link
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
 
-  const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
+  // Load Razorpay config
+  const loadRazorpayConfig = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/razorpay/config?branchId=${branchId || ''}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          setRazorpayKeyId(data.keyId || '');
+          setRazorpayEnabled(data.enabled !== false);
+          setIsTestMode(data.testMode ?? (data.keyId ? data.keyId.startsWith('rzp_test_') : true));
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load Razorpay config:', e);
+    }
+  }, [branchId]);
 
-  React.useEffect(() => {
+  // Load UPI config
+  const loadUpiConfig = useCallback(async () => {
     if (!db || !branchId) return;
-    getDoc(doc(db, 'system_settings', 'upi_config')).then(snap => {
+    try {
+      const snap = await getDoc(doc(db, 'system_settings', 'upi_config'));
       if (snap.exists()) {
         const data = snap.data();
         setUpiVpa(data?.branches?.[branchId]?.vpa || data?.globalVpa || '');
         setInstituteName(data?.branches?.[branchId]?.name || data?.globalName || '');
       }
-      setConfigLoaded(true);
-    }).catch(() => setConfigLoaded(true));
+    } catch (e) {
+      console.warn('Could not load UPI config:', e);
+    }
   }, [db, branchId]);
 
-  const loadPayments = React.useCallback(async () => {
+  useEffect(() => {
+    loadRazorpayConfig();
+    loadUpiConfig();
+  }, [loadRazorpayConfig, loadUpiConfig]);
+
+  const loadPayments = useCallback(async () => {
     if (!db || !branchId) return;
     setIsLoadingPayments(true);
     try {
@@ -76,20 +114,56 @@ export function OnlinePaymentPortal() {
       list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       setPayments(list);
     } catch (e) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not load payments.' });
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not load payment transactions.' });
     } finally {
       setIsLoadingPayments(false);
     }
   }, [db, branchId, toast]);
 
-  React.useEffect(() => { loadPayments(); }, [loadPayments]);
+  useEffect(() => { 
+    loadPayments(); 
+  }, [loadPayments]);
 
-  const saveConfig = async () => {
-    if (!db || !branchId || !upiVpa.trim()) {
-      toast({ variant: 'destructive', title: 'UPI VPA required', description: 'Please enter your UPI VPA (e.g. institution@sbi).' });
+  const saveRazorpayConfig = async () => {
+    if (!razorpayKeyId.trim()) {
+      toast({ variant: 'destructive', title: 'Key ID Required', description: 'Please enter your Razorpay Key ID (e.g. rzp_test_... or rzp_live_...).' });
       return;
     }
-    setIsSavingConfig(true);
+    setIsSavingRazorpay(true);
+    try {
+      const res = await fetch('/api/razorpay/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          keyId: razorpayKeyId.trim(),
+          keySecret: razorpayKeySecret.trim() || undefined,
+          branchId,
+          enabled: razorpayEnabled,
+          testMode: razorpayKeyId.trim().startsWith('rzp_test_'),
+          instituteName: instituteName || 'SGPC Institution',
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        toast({ title: '✅ Razorpay Config Saved', description: 'Institutional gateway is now active for online checkout.' });
+        loadRazorpayConfig();
+      } else {
+        throw new Error(data.error || 'Failed to save config');
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save Razorpay settings.' });
+    } finally {
+      setIsSavingRazorpay(false);
+    }
+  };
+
+  const saveUpiConfig = async () => {
+    if (!db || !branchId || !upiVpa.trim()) {
+      toast({ variant: 'destructive', title: 'UPI VPA Required', description: 'Please enter your UPI handle (e.g. institute@sbi).' });
+      return;
+    }
+    setIsSavingUpi(true);
     try {
       const ref = doc(db, 'system_settings', 'upi_config');
       const snap = await getDoc(ref);
@@ -102,11 +176,11 @@ export function OnlinePaymentPortal() {
         },
         updatedAt: new Date().toISOString(),
       }, { merge: true });
-      toast({ title: '✅ UPI Config Saved', description: `Parents can now pay to ${upiVpa.trim()}` });
+      toast({ title: '✅ UPI Config Saved', description: `Parents can scan QR and transfer to ${upiVpa.trim()}` });
     } catch {
       toast({ variant: 'destructive', title: 'Save Failed', description: 'Could not save UPI configuration.' });
     } finally {
-      setIsSavingConfig(false);
+      setIsSavingUpi(false);
     }
   };
 
@@ -114,7 +188,7 @@ export function OnlinePaymentPortal() {
     if (!db) return;
     setUpdatingId(paymentId);
     try {
-      const verifier = currentUserProfile?.displayName || currentUserProfile?.email || 'Branch';
+      const verifier = currentUserProfile?.displayName || currentUserProfile?.email || 'Branch Officer';
       const now = new Date().toISOString();
 
       // 1. Update online_fee_payments document
@@ -124,7 +198,7 @@ export function OnlinePaymentPortal() {
         verifiedAt: now,
       });
 
-      // 2. Synchronize with student_receipts to automatically update student fee data by ID
+      // 2. Synchronize with student_receipts
       if (status === 'verified') {
         if (payment.receiptId) {
           await updateDoc(doc(db, 'student_receipts', payment.receiptId), {
@@ -170,7 +244,7 @@ export function OnlinePaymentPortal() {
       }
 
       toast({
-        title: status === 'verified' ? '✅ Payment Verified & Posted' : '❌ Payment Rejected',
+        title: status === 'verified' ? '✅ Payment Verified & Ledger Updated' : '❌ Payment Rejected',
         description: `${payment.studentName} — ${INR(payment.amount)} fee record updated.`,
       });
       await loadPayments();
@@ -185,11 +259,11 @@ export function OnlinePaymentPortal() {
   const copyLink = (text: string, id: string) => {
     navigator.clipboard.writeText(text);
     setCopied(id);
-    toast({ title: 'Link Copied!', description: 'Share this link with the parent.' });
+    toast({ title: '📋 Link Copied!', description: 'Share this link with the parent via SMS or WhatsApp.' });
     setTimeout(() => setCopied(null), 2500);
   };
 
-  const filteredStudents = React.useMemo(() => {
+  const filteredStudents = useMemo(() => {
     if (!searchQuery) return [];
     const q = searchQuery.toLowerCase();
     return (students || []).filter(s => s.name.toLowerCase().includes(q) || s.admissionNo.toLowerCase().includes(q)).slice(0, 6);
@@ -197,137 +271,283 @@ export function OnlinePaymentPortal() {
 
   const getPaymentLink = (student: Student) => `${typeof window !== 'undefined' ? window.location.origin : ''}/pay/${student.id}`;
 
-  const pendingCount = payments.filter(p => p.status === 'pending').length;
+  const filteredPayments = useMemo(() => {
+    return payments.filter(p => {
+      if (selectedGateway === 'razorpay' && p.gateway !== 'razorpay') return false;
+      if (selectedGateway === 'upi' && p.gateway === 'razorpay') return false;
+      if (selectedStatus !== 'all' && p.status !== selectedStatus) return false;
+      return true;
+    });
+  }, [payments, selectedGateway, selectedStatus]);
+
+  const stats = useMemo(() => {
+    const totalCollected = payments.filter(p => p.status === 'verified').reduce((sum, p) => sum + p.amount, 0);
+    const razorpayTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'razorpay').reduce((sum, p) => sum + p.amount, 0);
+    const upiTotal = payments.filter(p => p.status === 'verified' && p.gateway !== 'razorpay').reduce((sum, p) => sum + p.amount, 0);
+    const pendingCount = payments.filter(p => p.status === 'pending').length;
+    return { totalCollected, razorpayTotal, upiTotal, pendingCount };
+  }, [payments]);
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500">
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
         <div className="space-y-1">
-          <div className="flex items-center gap-2 text-amber-600 font-black uppercase tracking-[0.2em] text-[10px]">
-            <QrCode className="h-3 w-3" />Online Fee Gateway
+          <div className="flex items-center gap-2 text-orange-600 font-black uppercase tracking-[0.2em] text-[10px]">
+            <CreditCard className="h-3.5 w-3.5" />
+            Institutional Payment Hub
           </div>
-          <h2 className="text-3xl font-black tracking-tighter text-slate-900">
-            UPI Payment Portal
+          <h2 className="text-3xl font-black tracking-tight text-slate-900">
+            Payment Gateways & Online Ledger
           </h2>
-          <p className="text-muted-foreground font-medium">Free, instant UPI payments. Parents pay via QR, you verify in one click.</p>
+          <p className="text-slate-500 font-medium text-sm">
+            Manage Razorpay instant digital gateway, UPI QR channels, and parent payment links.
+          </p>
         </div>
+
         <div className="flex items-center gap-3">
-          {pendingCount > 0 && (
-            <Badge className="bg-amber-500 text-slate-950 font-black text-sm px-4 py-2 rounded-2xl animate-pulse">
-              {pendingCount} Pending Verification
+          {stats.pendingCount > 0 && (
+            <Badge className="bg-amber-500 text-slate-950 font-black text-xs px-3.5 py-1.5 rounded-xl animate-pulse">
+              {stats.pendingCount} Pending Verification
             </Badge>
           )}
-          <Button variant="outline" size="sm" onClick={loadPayments} disabled={isLoadingPayments} className="rounded-2xl h-10 gap-2 font-black uppercase text-[10px] tracking-widest">
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={loadPayments} 
+            disabled={isLoadingPayments} 
+            className="rounded-xl h-10 gap-2 font-black uppercase text-[10px] tracking-wider border-slate-200"
+          >
             <RefreshCw className={`h-3.5 w-3.5 ${isLoadingPayments ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
         </div>
       </div>
 
+      {/* Summary KPI Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
+          <CardContent className="p-5">
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Online Collected</p>
+            <p className="text-2xl font-black text-slate-900 tracking-tight mt-1">{INR(stats.totalCollected)}</p>
+            <p className="text-[10px] text-emerald-600 font-bold mt-1">Verified online receipts</p>
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
+          <CardContent className="p-5">
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <Sparkles className="h-3 w-3 text-orange-500" /> Razorpay Volume
+            </p>
+            <p className="text-2xl font-black text-orange-600 tracking-tight mt-1">{INR(stats.razorpayTotal)}</p>
+            <p className="text-[10px] text-slate-500 font-medium mt-1">100% automated instant clearance</p>
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
+          <CardContent className="p-5">
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+              <Smartphone className="h-3 w-3 text-blue-500" /> Direct UPI Volume
+            </p>
+            <p className="text-2xl font-black text-slate-800 tracking-tight mt-1">{INR(stats.upiTotal)}</p>
+            <p className="text-[10px] text-slate-500 font-medium mt-1">Manual QR submissions</p>
+          </CardContent>
+        </Card>
+        <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
+          <CardContent className="p-5">
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Active Gateways</p>
+            <div className="flex items-center gap-2 mt-2">
+              <Badge className={razorpayKeyId ? "bg-emerald-100 text-emerald-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-600 font-black text-[9px] uppercase border-none"}>
+                Razorpay {razorpayKeyId ? (isTestMode ? '(Test)' : '(Live)') : '(Not Set)'}
+              </Badge>
+              <Badge className={upiVpa ? "bg-blue-100 text-blue-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-600 font-black text-[9px] uppercase border-none"}>
+                UPI QR {upiVpa ? 'Active' : 'Off'}
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        {/* Left: Config + Link Generator */}
-        <div className="xl:col-span-1 space-y-5">
-          {/* UPI Config Card */}
-          <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden">
-            <CardHeader className="bg-gradient-to-br from-amber-50 to-orange-50 border-b pb-4">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-xl bg-amber-500 flex items-center justify-center">
-                  <Settings2 className="h-4 w-4 text-white" />
+        {/* Left Column: Configuration Panels & Link Generator */}
+        <div className="xl:col-span-1 space-y-6">
+          {/* Gateway Settings Accordion/Tabs */}
+          <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-orange-500 flex items-center justify-center text-white shadow-sm">
+                  <Settings2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-sm font-black">UPI Configuration</CardTitle>
-                  <CardDescription className="text-xs">Set your institution's UPI VPA</CardDescription>
+                  <CardTitle className="text-sm font-black text-slate-900">Gateway Configuration</CardTitle>
+                  <CardDescription className="text-xs">Setup Razorpay and Direct UPI credentials</CardDescription>
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="p-5 space-y-4">
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">UPI VPA / ID</Label>
-                <Input
-                  value={upiVpa}
-                  onChange={e => setUpiVpa(e.target.value)}
-                  placeholder="institution@sbi or 9876543210@upi"
-                  className="h-11 rounded-2xl font-mono font-bold text-sm"
-                />
-                <p className="text-[10px] text-muted-foreground">Your UPI handle from your bank app</p>
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Institution Name</Label>
-                <Input
-                  value={instituteName}
-                  onChange={e => setInstituteName(e.target.value)}
-                  placeholder="e.g. SGPC Senior Secondary School"
-                  className="h-11 rounded-2xl font-medium text-sm"
-                />
-              </div>
-              {upiVpa && (
-                <div className="flex justify-center p-4 bg-white rounded-3xl border-2 border-dashed border-orange-200">
-                  <img src={generateQrUrl(generateUpiLink(upiVpa, instituteName || 'Institution'), 160)} alt="Your UPI QR" width={160} height={160} className="rounded-2xl" />
-                </div>
-              )}
-              <Button onClick={saveConfig} disabled={isSavingConfig || !configLoaded} className="w-full h-11 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-black uppercase text-xs tracking-wider">
-                {isSavingConfig ? 'Saving...' : '💾 Save UPI Config'}
-              </Button>
+            <CardContent className="p-5">
+              <Tabs defaultValue="razorpay" className="w-full">
+                <TabsList className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-4">
+                  <TabsTrigger value="razorpay" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">
+                    Razorpay
+                  </TabsTrigger>
+                  <TabsTrigger value="upi" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">
+                    Direct UPI
+                  </TabsTrigger>
+                </TabsList>
+
+                {/* RAZORPAY CONFIG */}
+                <TabsContent value="razorpay" className="space-y-4 m-0 focus-visible:ring-0">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-orange-50/50 border border-orange-100 text-xs">
+                    <span className="font-bold text-slate-700">Gateway Status:</span>
+                    <Badge variant="outline" className={razorpayKeyId ? "border-emerald-500 text-emerald-700 bg-emerald-50 font-black text-[9px]" : "border-slate-300 text-slate-500 font-bold text-[9px]"}>
+                      {razorpayKeyId ? (isTestMode ? '🟢 Connected (Test Sandbox)' : '🟢 Connected (Live Production)') : '⚪ Not Configured'}
+                    </Badge>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Razorpay Key ID *</Label>
+                    <Input
+                      value={razorpayKeyId}
+                      onChange={e => setRazorpayKeyId(e.target.value)}
+                      placeholder="rzp_test_... or rzp_live_..."
+                      className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
+                    />
+                    <p className="text-[10px] text-slate-400">Available from Razorpay Dashboard → Settings → API Keys</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Razorpay Key Secret</Label>
+                    <div className="relative">
+                      <Input
+                        type={showSecret ? 'text' : 'password'}
+                        value={razorpayKeySecret}
+                        onChange={e => setRazorpayKeySecret(e.target.value)}
+                        placeholder="••••••••••••••••••••"
+                        className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200 pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowSecret(!showSecret)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-400">Required for automated signature verification</p>
+                  </div>
+
+                  <Button
+                    onClick={saveRazorpayConfig}
+                    disabled={isSavingRazorpay}
+                    className="w-full h-10 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-wider"
+                  >
+                    {isSavingRazorpay ? 'Saving...' : '💾 Save Razorpay Keys'}
+                  </Button>
+                </TabsContent>
+
+                {/* UPI CONFIG */}
+                <TabsContent value="upi" className="space-y-4 m-0 focus-visible:ring-0">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">UPI VPA / Handle *</Label>
+                    <Input
+                      value={upiVpa}
+                      onChange={e => setUpiVpa(e.target.value)}
+                      placeholder="institution@sbi or 9876543210@upi"
+                      className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Institution Display Name</Label>
+                    <Input
+                      value={instituteName}
+                      onChange={e => setInstituteName(e.target.value)}
+                      placeholder="e.g. SGPC Senior Secondary School"
+                      className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
+                    />
+                  </div>
+
+                  {upiVpa && (
+                    <div className="flex justify-center p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={generateQrUrl(generateUpiLink(upiVpa, instituteName || 'SGPC Institution'), 140)} alt="UPI QR" width={140} height={140} className="rounded-xl" />
+                    </div>
+                  )}
+
+                  <Button
+                    onClick={saveUpiConfig}
+                    disabled={isSavingUpi}
+                    className="w-full h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider"
+                  >
+                    {isSavingUpi ? 'Saving...' : '💾 Save UPI Config'}
+                  </Button>
+                </TabsContent>
+              </Tabs>
             </CardContent>
           </Card>
 
           {/* Payment Link Generator */}
-          <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden">
-            <CardHeader className="bg-gradient-to-br from-slate-50 to-blue-50 border-b pb-4">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 rounded-xl bg-slate-900 flex items-center justify-center">
-                  <Share2 className="h-4 w-4 text-white" />
+          <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50 border-b border-slate-100 pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="h-8 w-8 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-sm">
+                  <Share2 className="h-4 w-4" />
                 </div>
                 <div>
-                  <CardTitle className="text-sm font-black">Send Payment Link</CardTitle>
-                  <CardDescription className="text-xs">Search student → copy link → share with parent</CardDescription>
+                  <CardTitle className="text-sm font-black text-slate-900">Direct Payment Link</CardTitle>
+                  <CardDescription className="text-xs">Generate and share payment link with parents</CardDescription>
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="p-5 space-y-4">
+            <CardContent className="p-5 space-y-3">
               <Input
                 value={searchQuery}
                 onChange={e => { setSearchQuery(e.target.value); setSelectedStudent(null); }}
-                placeholder="Search by name or admission no..."
-                className="h-11 rounded-2xl text-sm"
+                placeholder="Find student by name or admission no..."
+                className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
               />
+
               {filteredStudents.length > 0 && !selectedStudent && (
-                <div className="bg-muted/30 rounded-2xl overflow-hidden divide-y">
+                <div className="bg-slate-50 rounded-xl overflow-hidden divide-y border border-slate-100">
                   {filteredStudents.map(s => (
-                    <button key={s.id} onClick={() => { setSelectedStudent(s); setSearchQuery(s.name); }} className="w-full flex items-center gap-3 px-4 py-3 hover:bg-white transition-colors text-left">
-                      <div className="h-8 w-8 rounded-xl bg-orange-100 flex items-center justify-center shrink-0">
-                        <User className="h-4 w-4 text-orange-600" />
+                    <button
+                      key={s.id}
+                      onClick={() => { setSelectedStudent(s); setSearchQuery(s.name); }}
+                      className="w-full flex items-center gap-3 px-3.5 py-2.5 hover:bg-orange-50/50 transition-colors text-left"
+                    >
+                      <div className="h-7 w-7 rounded-lg bg-orange-100 flex items-center justify-center shrink-0">
+                        <User className="h-3.5 w-3.5 text-orange-600" />
                       </div>
-                      <div>
-                        <p className="text-sm font-black text-slate-800">{s.name}</p>
-                        <p className="text-[10px] text-muted-foreground font-mono">{s.admissionNo}</p>
+                      <div className="min-w-0">
+                        <p className="text-xs font-black text-slate-800 truncate">{s.name}</p>
+                        <p className="text-[10px] text-slate-400 font-mono">{s.admissionNo}</p>
                       </div>
                     </button>
                   ))}
                 </div>
               )}
+
               {selectedStudent && (
-                <div className="space-y-3">
-                  <div className="bg-orange-50 border border-orange-100 rounded-2xl p-4 space-y-2">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="h-4 w-4 text-orange-600" />
-                      <span className="text-sm font-black text-slate-800">{selectedStudent.name}</span>
+                <div className="space-y-3 pt-1">
+                  <div className="bg-orange-50 border border-orange-100 rounded-xl p-3 flex items-center justify-between">
+                    <div>
+                      <p className="text-xs font-black text-slate-900">{selectedStudent.name}</p>
+                      <p className="text-[10px] text-slate-500 font-mono">Adm: {selectedStudent.admissionNo}</p>
                     </div>
-                    <p className="text-xs text-muted-foreground font-mono pl-6">{selectedStudent.admissionNo}</p>
+                    <CheckCircle2 className="h-4 w-4 text-orange-600" />
                   </div>
-                  <div className="bg-muted/50 rounded-2xl p-3 font-mono text-xs text-slate-600 break-all">
+
+                  <div className="bg-slate-100 rounded-xl p-2.5 font-mono text-[11px] text-slate-700 break-all select-all">
                     {getPaymentLink(selectedStudent)}
                   </div>
+
                   <div className="flex gap-2">
                     <Button
                       onClick={() => copyLink(getPaymentLink(selectedStudent), selectedStudent.id)}
-                      className="flex-1 h-10 rounded-2xl bg-orange-500 hover:bg-orange-400 text-white font-black text-xs uppercase tracking-wider"
+                      className="flex-1 h-9 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-wider"
                     >
-                      {copied === selectedStudent.id ? <><CheckCircle2 className="h-3.5 w-3.5 mr-1.5" /> Copied!</> : <><Copy className="h-3.5 w-3.5 mr-1.5" /> Copy Link</>}
+                      {copied === selectedStudent.id ? <><Check className="h-3.5 w-3.5 mr-1.5" /> Copied!</> : <><Copy className="h-3.5 w-3.5 mr-1.5" /> Copy Link</>}
                     </Button>
                     <a href={getPaymentLink(selectedStudent)} target="_blank" rel="noopener noreferrer">
-                      <Button variant="outline" size="icon" className="h-10 w-10 rounded-2xl">
+                      <Button variant="outline" size="icon" className="h-9 w-9 rounded-xl border-slate-200">
                         <ExternalLink className="h-3.5 w-3.5" />
                       </Button>
                     </a>
@@ -338,105 +558,150 @@ export function OnlinePaymentPortal() {
           </Card>
         </div>
 
-        {/* Right: Payments Table */}
+        {/* Right Column: Unified Transactions Table */}
         <div className="xl:col-span-2">
-          <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden h-full">
-            <CardHeader className="bg-muted/30 border-b py-6 px-8 flex flex-row items-center justify-between">
+          <Card className="rounded-3xl border-slate-200 bg-white shadow-sm overflow-hidden h-full flex flex-col">
+            <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <CardTitle className="text-lg font-black">Incoming Payments</CardTitle>
-                <CardDescription className="font-medium">Parent UPI submissions awaiting verification</CardDescription>
+                <CardTitle className="text-base font-black text-slate-900">Incoming Online Collections</CardTitle>
+                <CardDescription className="text-xs">Real-time ledger of Razorpay and UPI transactions</CardDescription>
               </div>
-              <div className="flex gap-2">
-                {[
-                  { label: 'Pending', count: payments.filter(p => p.status === 'pending').length, color: 'bg-amber-500' },
-                  { label: 'Verified', count: payments.filter(p => p.status === 'verified').length, color: 'bg-emerald-500' },
-                  { label: 'Rejected', count: payments.filter(p => p.status === 'rejected').length, color: 'bg-red-500' },
-                ].map(({ label, count, color }) => (
-                  <div key={label} className="text-center">
-                    <div className={`text-lg font-black text-white ${color} rounded-xl px-3 py-1`}>{count}</div>
-                    <p className="text-[9px] font-black uppercase tracking-wider text-muted-foreground mt-0.5">{label}</p>
-                  </div>
-                ))}
+
+              {/* Filters */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
+                  {(['all', 'razorpay', 'upi'] as const).map(gw => (
+                    <button
+                      key={gw}
+                      onClick={() => setSelectedGateway(gw)}
+                      className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase transition-all ${
+                        selectedGateway === gw ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {gw === 'all' ? 'All' : gw === 'razorpay' ? 'Razorpay' : 'UPI QR'}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
+                  {(['all', 'pending', 'verified', 'rejected'] as const).map(st => (
+                    <button
+                      key={st}
+                      onClick={() => setSelectedStatus(st)}
+                      className={`px-2 py-1 rounded-lg text-[10px] font-black uppercase transition-all ${
+                        selectedStatus === st ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
               </div>
             </CardHeader>
-            <CardContent className="p-0">
+
+            <CardContent className="p-0 flex-1 overflow-auto">
               {isLoadingPayments ? (
-                <div className="flex items-center justify-center h-64">
-                  <div className="flex flex-col items-center gap-3">
-                    <RefreshCw className="h-8 w-8 animate-spin text-muted-foreground/30" />
-                    <p className="text-sm text-muted-foreground">Loading payments...</p>
-                  </div>
+                <div className="flex flex-col items-center justify-center h-64 gap-3">
+                  <RefreshCw className="h-7 w-7 animate-spin text-slate-300" />
+                  <p className="text-xs text-slate-400">Loading transactions...</p>
                 </div>
-              ) : payments.length === 0 ? (
-                <div className="flex flex-col items-center justify-center h-64 text-center text-muted-foreground">
-                  <Smartphone className="h-16 w-16 opacity-10 mb-4" />
-                  <p className="font-black text-lg uppercase tracking-tight">No Payments Yet</p>
-                  <p className="text-sm mt-1">Share payment links with parents to get started.</p>
+              ) : filteredPayments.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-64 text-center text-slate-400 p-6">
+                  <CreditCard className="h-12 w-12 opacity-20 mb-3" />
+                  <p className="font-black text-sm uppercase text-slate-600">No Transactions Found</p>
+                  <p className="text-xs mt-1">Payments received via Razorpay or UPI will automatically appear here.</p>
                 </div>
               ) : (
                 <Table>
-                  <TableHeader className="bg-muted/50">
+                  <TableHeader className="bg-slate-50 border-b border-slate-100">
                     <TableRow className="border-none">
-                      <TableHead className="pl-8 py-4 text-[10px] font-black uppercase tracking-widest">Student</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase tracking-widest">Amount</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase tracking-widest">UTR / Ref</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase tracking-widest">Period</TableHead>
-                      <TableHead className="text-[10px] font-black uppercase tracking-widest">Status</TableHead>
-                      <TableHead className="pr-8 text-right text-[10px] font-black uppercase tracking-widest">Action</TableHead>
+                      <TableHead className="pl-6 py-3 text-[10px] font-black uppercase tracking-wider text-slate-500">Student</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Gateway</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Amount</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Reference / ID</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase tracking-wider text-slate-500">Status</TableHead>
+                      <TableHead className="pr-6 text-right text-[10px] font-black uppercase tracking-wider text-slate-500">Action</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {payments.map(payment => (
-                      <TableRow key={payment.id} className="border-muted/50 hover:bg-orange-50/20 transition-all">
-                        <TableCell className="pl-8 py-5">
-                          <div className="font-black text-sm uppercase tracking-tight text-slate-800">{payment.studentName}</div>
-                          <div className="text-[10px] font-mono text-muted-foreground">{payment.admissionNo}</div>
-                          <div className="text-[10px] text-muted-foreground">{payment.payerName} · {payment.payerPhone}</div>
+                    {filteredPayments.map(payment => (
+                      <TableRow key={payment.id} className="border-b border-slate-100 hover:bg-slate-50/70 transition-colors">
+                        <TableCell className="pl-6 py-3.5">
+                          <div className="font-black text-xs uppercase tracking-tight text-slate-900">{payment.studentName}</div>
+                          <div className="text-[10px] font-mono text-slate-400">{payment.admissionNo}</div>
+                          <div className="text-[10px] text-slate-500">{payment.payerName} {payment.payerPhone ? `· ${payment.payerPhone}` : ''}</div>
                         </TableCell>
                         <TableCell>
-                          <span className="text-base font-black text-emerald-600">{INR(payment.amount)}</span>
+                          {payment.gateway === 'razorpay' ? (
+                            <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
+                              <Sparkles className="h-2.5 w-2.5" /> Razorpay
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-blue-100 text-blue-800 border-blue-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
+                              <Smartphone className="h-2.5 w-2.5" /> UPI QR
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell>
+                          <span className="text-sm font-black text-slate-900">{INR(payment.amount)}</span>
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1.5">
-                            <code className="text-xs font-black bg-muted px-2 py-0.5 rounded-lg text-slate-700">{payment.utrNumber}</code>
-                            <button onClick={() => { navigator.clipboard.writeText(payment.utrNumber); toast({ title: 'UTR Copied' }); }} className="text-muted-foreground/40 hover:text-orange-500 transition-colors">
+                            <code className="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">
+                              {payment.gateway === 'razorpay' ? payment.razorpayPaymentId || payment.utrNumber : payment.utrNumber}
+                            </code>
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(payment.utrNumber);
+                                toast({ title: 'Copied' });
+                              }}
+                              className="text-slate-400 hover:text-slate-600"
+                            >
                               <Copy className="h-3 w-3" />
                             </button>
                           </div>
                         </TableCell>
                         <TableCell>
-                          <span className="text-xs font-bold text-muted-foreground">{payment.period || '—'}</span>
-                        </TableCell>
-                        <TableCell>
-                          {payment.status === 'pending' && <Badge className="bg-amber-100 text-amber-700 border-amber-200 font-black text-[10px] uppercase"><Clock className="h-3 w-3 mr-1" />Pending</Badge>}
-                          {payment.status === 'verified' && <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 font-black text-[10px] uppercase"><CheckCircle2 className="h-3 w-3 mr-1" />Verified</Badge>}
-                          {payment.status === 'rejected' && <Badge className="bg-red-100 text-red-700 border-red-200 font-black text-[10px] uppercase"><XCircle className="h-3 w-3 mr-1" />Rejected</Badge>}
-                        </TableCell>
-                        <TableCell className="pr-8 text-right">
                           {payment.status === 'pending' && (
-                            <div className="flex items-center justify-end gap-2">
+                            <Badge className="bg-amber-100 text-amber-800 border-amber-200 font-black text-[9px] uppercase">
+                              <Clock className="h-3 w-3 mr-1" /> Pending
+                            </Badge>
+                          )}
+                          {payment.status === 'verified' && (
+                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-black text-[9px] uppercase">
+                              <CheckCircle2 className="h-3 w-3 mr-1" /> Verified
+                            </Badge>
+                          )}
+                          {payment.status === 'rejected' && (
+                            <Badge className="bg-red-100 text-red-800 border-red-200 font-black text-[9px] uppercase">
+                              <XCircle className="h-3 w-3 mr-1" /> Rejected
+                            </Badge>
+                          )}
+                        </TableCell>
+                        <TableCell className="pr-6 text-right">
+                          {payment.status === 'pending' ? (
+                            <div className="flex items-center justify-end gap-1.5">
                               <Button
                                 size="sm"
                                 disabled={updatingId === payment.id}
                                 onClick={() => updatePaymentStatus(payment.id, 'verified', payment)}
-                                className="h-8 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-black text-[10px] uppercase tracking-wider px-3"
+                                className="h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-black text-[9px] uppercase tracking-wider px-2.5"
                               >
-                                {updatingId === payment.id ? <RefreshCw className="h-3 w-3 animate-spin" /> : <><CheckCircle2 className="h-3 w-3 mr-1" />Verify</>}
+                                {updatingId === payment.id ? <RefreshCw className="h-3 w-3 animate-spin" /> : <><CheckCircle2 className="h-3 w-3 mr-1" /> Verify</>}
                               </Button>
                               <Button
                                 size="sm"
                                 variant="outline"
                                 disabled={updatingId === payment.id}
                                 onClick={() => updatePaymentStatus(payment.id, 'rejected', payment)}
-                                className="h-8 rounded-xl border-red-200 text-red-500 hover:bg-red-50 font-black text-[10px] uppercase tracking-wider px-3"
+                                className="h-7 rounded-lg border-red-200 text-red-600 hover:bg-red-50 font-black text-[9px] uppercase tracking-wider px-2.5"
                               >
-                                <XCircle className="h-3 w-3 mr-1" />Reject
+                                Reject
                               </Button>
                             </div>
-                          )}
-                          {payment.status !== 'pending' && (
-                            <div className="text-[10px] text-muted-foreground text-right">
-                              <p className="font-bold">{payment.verifiedBy}</p>
+                          ) : (
+                            <div className="text-[10px] text-slate-400">
+                              <p className="font-bold text-slate-600">{payment.verifiedBy || 'System'}</p>
                               <p>{payment.verifiedAt ? new Date(payment.verifiedAt).toLocaleDateString('en-IN') : ''}</p>
                             </div>
                           )}

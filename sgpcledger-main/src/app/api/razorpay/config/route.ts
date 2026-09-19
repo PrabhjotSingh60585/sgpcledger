@@ -1,0 +1,79 @@
+import { NextResponse } from 'next/server';
+import { getRazorpayCredentials } from '@/lib/razorpay-server';
+import { getAdminDb } from '@/lib/firebase-admin';
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const branchId = searchParams.get('branchId') || undefined;
+    const creds = await getRazorpayCredentials(branchId);
+
+    return NextResponse.json({
+      success: true,
+      configured: Boolean(creds.keyId),
+      keyId: creds.keyId,
+      enabled: creds.enabled,
+      testMode: creds.testMode,
+      instituteName: creds.instituteName,
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { success: false, error: error?.message || 'Failed to fetch Razorpay config' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { keyId, keySecret, branchId, enabled = true, testMode, instituteName } = body;
+
+    const db = getAdminDb();
+    const docRef = db.collection('system_settings').doc('razorpay_config');
+    const snap = await docRef.get();
+    const existing = snap.exists ? snap.data() || {} : {};
+
+    const cleanKeyId = (keyId || '').trim();
+    const cleanKeySecret = (keySecret || '').trim();
+
+    if (branchId) {
+      const branches = existing.branches || {};
+      branches[branchId] = {
+        keyId: cleanKeyId,
+        ...(cleanKeySecret ? { keySecret: cleanKeySecret } : (branches[branchId]?.keySecret ? { keySecret: branches[branchId].keySecret } : {})),
+        enabled: Boolean(enabled),
+        testMode: testMode ?? cleanKeyId.startsWith('rzp_test_'),
+        instituteName: instituteName || existing.globalName || 'SGPC Institution',
+        updatedAt: new Date().toISOString(),
+      };
+
+      await docRef.set({
+        ...existing,
+        branches,
+        updatedAt: new Date().toISOString(),
+      }, { merge: true });
+    } else {
+      await docRef.set({
+        ...existing,
+        keyId: cleanKeyId,
+        ...(cleanKeySecret ? { keySecret: cleanKeySecret } : (existing.keySecret ? { keySecret: existing.keySecret } : {})),
+        enabled: Boolean(enabled),
+        testMode: testMode ?? cleanKeyId.startsWith('rzp_test_'),
+        globalName: instituteName || existing.globalName || 'SGPC Institution',
+        updatedAt: new Date().toISOString(),
+      }, { merge: true });
+    }
+
+    return NextResponse.json({
+      success: true,
+      message: 'Razorpay configuration saved successfully.',
+    });
+  } catch (error: any) {
+    console.error('Error saving Razorpay config:', error);
+    return NextResponse.json(
+      { success: false, error: error?.message || 'Failed to save Razorpay config' },
+      { status: 500 }
+    );
+  }
+}

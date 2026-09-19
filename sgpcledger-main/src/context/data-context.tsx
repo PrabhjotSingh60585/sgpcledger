@@ -405,28 +405,41 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     });
   }, [twoFactorPolicies, currentUserProfile, user]);
 
-  const isSuperAdmin = React.useMemo(
-    () => [
-      '8zH7VYp5CzOTFTowKJiwcPf9f023',
-      'qfNmMOdLBFcvGv5whZusePkRSpF2',
-      'prabhjotsinghmusic-superadmin'
-    ].includes(user?.uid || '') || 
-    currentUserProfile?.role === 'superadmin' ||
-    ['babaajapalsingh@gmail.com', 'prabhjotsinghmusic@gmail.com'].includes(user?.email?.toLowerCase() || '') ||
-    ['babaajapalsingh@gmail.com', 'prabhjotsinghmusic@gmail.com'].includes(currentUserProfile?.email?.toLowerCase() || ''),
-    [user, currentUserProfile]
-  );
+  const isSuperAdmin = React.useMemo(() => {
+    // If explicitly marked as branch or user in profile, definitely not super admin
+    if (currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'user') {
+      return false;
+    }
+    const cleanUserEmail = (user?.email || '').toLowerCase().trim();
+    const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
+    const cleanUid = user?.uid || currentUserProfile?.uid || '';
+
+    return (
+      [
+        '8zH7VYp5CzOTFTowKJiwcPf9f023',
+        'qfNmMOdLBFcvGv5whZusePkRSpF2',
+        'prabhjotsinghmusic-superadmin'
+      ].includes(cleanUid) ||
+      currentUserProfile?.role === 'superadmin' ||
+      currentUserProfile?.role === 'super-admin' ||
+      cleanUserEmail === 'prabhjotsinghmusic@gmail.com' ||
+      cleanProfileEmail === 'prabhjotsinghmusic@gmail.com'
+    );
+  }, [user, currentUserProfile]);
+
   const isAdmin = React.useMemo(() => currentUserProfile?.role === 'admin' || isSuperAdmin, [currentUserProfile, isSuperAdmin]);
-  const isBranch = React.useMemo(() => currentUserProfile?.role === 'branch', [currentUserProfile]);
-  const currentUserRole = React.useMemo((): 'admin' | 'branch' | 'user' => isAdmin ? 'admin' : isBranch ? 'branch' : 'user', [isAdmin, isBranch]);
+  const isBranch = React.useMemo(() => currentUserProfile?.role === 'branch' || (!isSuperAdmin && (user?.email?.toLowerCase() === 'babaajapalsingh@gmail.com' || currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com')), [currentUserProfile, isSuperAdmin, user]);
+  const currentUserRole = React.useMemo((): 'admin' | 'branch' | 'user' => isSuperAdmin ? 'admin' : isBranch ? 'branch' : currentUserProfile?.role === 'admin' ? 'admin' : 'user', [isSuperAdmin, isBranch, currentUserProfile]);
 
   const branchRootId = React.useMemo(() => {
     if (!user) return null; 
 
     let candidate: string | null = null;
+    const isBabaAjapalUser = (user?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
     if (isAdmin) {
       // Admin has institutional oversight; candidate is only set when scoping to a specific branch
-      candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || null;
+      // For babaajapalsingh@gmail.com, default candidate to branchId or own email if not scoped to another branch
+      candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || (isBabaAjapalUser ? 'babaajapalsingh@gmail.com' : null);
     } else if (isBranch) {
       candidate = currentUserProfile?.branchId || user.uid;
     } else {
@@ -1030,10 +1043,54 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const updateSalaryStatus = React.useCallback(async (id: string, s: any, u?: any) => { if (db) await updateDoc(doc(db, 'salaries', id), { ...u, status: s }); }, [db]);
   const lockSalary = React.useCallback(async (id: string) => { if (db) await updateDoc(doc(db, 'salaries', id), { isLocked: true }); }, [db]);
   const approveAllSalaries = React.useCallback(async () => { if (db && salaries) { const batch = writeBatch(db); salaries.filter(s => s.status === 'submitted').forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'approved' })); await batch.commit(); } }, [db, salaries]);
-  const submitAllDraftsForApproval = React.useCallback(async () => { if (db && salaries && user) { const batch = writeBatch(db); salaries.filter(s => s.status === 'draft' && s.createdBy === user.uid).forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'submitted' })); await batch.commit(); } }, [db, salaries, user]);
-  const deleteAllApprovedSalariesForAllUsers = React.useCallback(async () => { if (db && salaries) { const batch = writeBatch(db); salaries.filter(s => s.status === 'approved' && !s.isLocked).forEach(s => batch.delete(doc(db, 'salaries', s.id))); await batch.commit(); } }, [db, salaries]);
-  const updateAllDraftsToReview = React.useCallback(async () => { if (db && salaries && user) { const batch = writeBatch(db); salaries.filter(s => (s.status === 'draft' || s.status === 'review') && s.createdBy === user.uid).forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'submitted' })); await batch.commit(); } }, [db, salaries, user]);
-  const deleteAllDraftSalaries = React.useCallback(async (uid: string) => { if (db && salaries) { const batch = writeBatch(db); salaries.filter(s => s.status === 'draft' && s.createdBy === uid).forEach(s => batch.delete(doc(db, 'salaries', s.id))); await batch.commit(); } }, [db, salaries]);
+  const submitAllDraftsForApproval = React.useCallback(async () => {
+    if (db && salaries && user) {
+      const batch = writeBatch(db);
+      const targetBranch = branchRootId || currentUserProfile?.branchId || 'babaajapalsingh@gmail.com';
+      salaries.filter(s => s.status === 'draft' && (
+        s.createdBy === user.uid ||
+        s.branchId === targetBranch ||
+        s.branchId === 'babaajapalsingh@gmail.com' ||
+        user.email === 'babaajapalsingh@gmail.com'
+      )).forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'submitted' }));
+      await batch.commit();
+    }
+  }, [db, salaries, user, branchRootId, currentUserProfile]);
+
+  const deleteAllApprovedSalariesForAllUsers = React.useCallback(async () => {
+    if (db && salaries) {
+      const batch = writeBatch(db);
+      salaries.filter(s => s.status === 'approved' && !s.isLocked).forEach(s => batch.delete(doc(db, 'salaries', s.id)));
+      await batch.commit();
+    }
+  }, [db, salaries]);
+
+  const updateAllDraftsToReview = React.useCallback(async () => {
+    if (db && salaries && user) {
+      const batch = writeBatch(db);
+      const targetBranch = branchRootId || currentUserProfile?.branchId || 'babaajapalsingh@gmail.com';
+      salaries.filter(s => (s.status === 'draft' || s.status === 'review') && (
+        s.createdBy === user.uid ||
+        s.branchId === targetBranch ||
+        s.branchId === 'babaajapalsingh@gmail.com' ||
+        user.email === 'babaajapalsingh@gmail.com'
+      )).forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'submitted' }));
+      await batch.commit();
+    }
+  }, [db, salaries, user, branchRootId, currentUserProfile]);
+
+  const deleteAllDraftSalaries = React.useCallback(async (uid: string) => {
+    if (db && salaries) {
+      const batch = writeBatch(db);
+      salaries.filter(s => s.status === 'draft' && (
+        s.createdBy === uid ||
+        s.branchId === uid ||
+        s.branchId === branchRootId ||
+        s.branchId === 'babaajapalsingh@gmail.com'
+      )).forEach(s => batch.delete(doc(db, 'salaries', s.id)));
+      await batch.commit();
+    }
+  }, [db, salaries, branchRootId]);
 
   const saveBiometricAttendance = React.useCallback(async (eid: string, m: number, y: number, cl: number, ml: number, lwp: number, b: number) => { if (!user || !db || !branchRootId) return; const sid = salaries?.find(s => s.employeeId === eid && s.month === m && s.year === y)?.id; const data: any = { cl, ml, lwp, breakDays: b, status: 'draft', month: m, year: y, employeeId: eid, totalDays: new Date(y, m, 0).getDate(), createdBy: user.uid, branchId: branchRootId }; if (sid) await updateDoc(doc(db, 'salaries', sid), data); else { const id = uuidv4(); await setDoc(doc(db, 'salaries', id), { ...data, id }); } }, [user, db, branchRootId, salaries]);
   const clearBiometricData = React.useCallback(async () => { if (db && branchRootId) await deleteDoc(doc(db, 'biometricData', branchRootId)); }, [db, branchRootId]);

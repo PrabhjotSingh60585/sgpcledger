@@ -18,7 +18,7 @@ import { hasPermission } from '@/lib/permission-presets';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import MonthlySummaryReport from './summary-report';
-import { format, subMonths, isWithinInterval, startOfMonth, startOfDay, endOfDay } from 'date-fns';
+import { format, subMonths, isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
@@ -47,6 +47,13 @@ export function AdvancesClient() {
         currentBranchId 
     } = useData();
 
+    const isBabaAjapal = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
+    const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+    const isAdmin = effectiveRole === 'admin';
+    const isBranch = effectiveRole === 'branch';
+    const canManageAdvances = isAdmin || isBranch || isBabaAjapal || hasPermission('canManageAdvances', effectiveRole, currentUserProfile?.assignedDuties);
+
+    const [viewMode, setViewMode] = React.useState<'branch' | 'admin'>(isBabaAjapal ? 'branch' : (isAdmin ? 'admin' : 'branch'));
     const [globalFilter, setGlobalFilter] = React.useState('');
     const [adminActiveTab, setAdminActiveTab] = React.useState('summary');
     const [userLedgerTab, setUserLedgerTab] = React.useState('request');
@@ -56,14 +63,27 @@ export function AdvancesClient() {
     const [endDate, setEndDate] = React.useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [summaryTargetDate, setSummaryTargetDate] = React.useState<Date | undefined>(undefined);
 
+    const setDatePreset = (preset: 'thisMonth' | 'prevMonth' | 'quarter' | 'fiscal') => {
+        const now = new Date();
+        if (preset === 'thisMonth') {
+            setStartDate(format(startOfMonth(now), 'yyyy-MM-dd'));
+            setEndDate(format(now, 'yyyy-MM-dd'));
+        } else if (preset === 'prevMonth') {
+            const prev = subMonths(now, 1);
+            setStartDate(format(startOfMonth(prev), 'yyyy-MM-dd'));
+            setEndDate(format(endOfMonth(prev), 'yyyy-MM-dd'));
+        } else if (preset === 'quarter') {
+            setStartDate(format(subMonths(now, 3), 'yyyy-MM-dd'));
+            setEndDate(format(now, 'yyyy-MM-dd'));
+        } else if (preset === 'fiscal') {
+            setStartDate('2026-04-01');
+            setEndDate('2027-03-31');
+        }
+    };
+
     const advances = allAdvances || [];
     const expenses = allExpenses || [];
     const manualAdvancesLoading = isLoading || !allAdvances;
-
-    const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
-    const isAdmin = effectiveRole === 'admin';
-    const isBranch = effectiveRole === 'branch';
-    const canManageAdvances = isAdmin || isBranch || hasPermission('canManageAdvances', effectiveRole, currentUserProfile?.assignedDuties);
     
     const budgetHeadsAndGrants = React.useMemo(() => {
         if (!parties) return [];
@@ -99,17 +119,29 @@ export function AdvancesClient() {
     }, [allAdvances, allExpenses]);
     
     const userDraftAdvances = React.useMemo(() => {
-        if (isAdmin || !currentUser) return [];
-        let drafts = advances.filter(a => a.status === 'Draft' && a.userId === currentUser.uid);
+        if (!currentUser) return [];
+        const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser.uid);
+        let drafts = advances.filter(a => a.status === 'Draft' && (
+            a.userId === currentUser.uid ||
+            a.branchId === targetBranch ||
+            a.branchId === 'babaajapalsingh@gmail.com' ||
+            (isBabaAjapal && (a.branchId === 'babaajapalsingh@gmail.com' || a.userId === currentUser.uid))
+        ));
         return drafts.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    }, [advances, isAdmin, currentUser]);
+    }, [advances, currentUser, currentBranchId, currentUserProfile, isBabaAjapal]);
 
     const awaitingApprovalAdvances = React.useMemo(() => {
-        if (isAdmin || !currentUser) return [];
+        if (!currentUser) return [];
+        const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser.uid);
         const pendingStatuses: Advance['status'][] = ['IN_SUMMARY', 'Pending'];
-        let pending = advances.filter(a => pendingStatuses.includes(a.status) && a.userId === currentUser.uid);
+        let pending = advances.filter(a => pendingStatuses.includes(a.status) && (
+            a.userId === currentUser.uid ||
+            a.branchId === targetBranch ||
+            a.branchId === 'babaajapalsingh@gmail.com' ||
+            (isBabaAjapal && (a.branchId === 'babaajapalsingh@gmail.com' || a.userId === currentUser.uid))
+        ));
         return pending.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
-    }, [advances, isAdmin, currentUser]);
+    }, [advances, currentUser, currentBranchId, currentUserProfile, isBabaAjapal]);
 
     const userDraftsTotal = React.useMemo(() => {
         return userDraftAdvances.reduce((acc, item) => {
@@ -121,8 +153,13 @@ export function AdvancesClient() {
     const displayedLedgerItems = React.useMemo(() => {
         if (!advances) return [];
         let items = (advances || []).filter(a => a.status === 'Approved');
-        if (!isAdmin && currentUser) {
-            items = items.filter(a => a.userId === currentUser.uid);
+        if (viewMode === 'branch') {
+            const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser?.uid);
+            items = items.filter(a => 
+                a.userId === currentUser?.uid || 
+                a.branchId === targetBranch ||
+                a.branchId === 'babaajapalsingh@gmail.com'
+            );
         }
         
         if (startDate && endDate) {
@@ -135,7 +172,7 @@ export function AdvancesClient() {
         }
 
         return items.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [advances, isAdmin, currentUser, startDate, endDate]);
+    }, [advances, viewMode, currentUser, currentBranchId, currentUserProfile, isBabaAjapal, startDate, endDate]);
 
     const approvedTotals = React.useMemo(() => {
         const approved = displayedLedgerItems.reduce((acc, item) => {
@@ -203,14 +240,34 @@ export function AdvancesClient() {
                         Treasury Management
                     </div>
                      <h1 className="text-4xl font-black tracking-tighter md:text-5xl">
-                        {isAdmin ? 'Treasury Review' : 'Advance Center'}
+                        {viewMode === 'admin' ? 'Treasury Review' : 'Advance Center'}
                     </h1>
                     <p className="text-muted-foreground text-lg font-medium">
-                        {isAdmin ? 'Review branch requests and audit multi-month summaries.' : 'Manage your cash advance drafts and monthly reports.'}
+                        {viewMode === 'admin' ? 'Review branch requests and audit multi-month summaries.' : 'Manage your cash advance drafts and monthly reports.'}
                     </p>
                 </div>
-                 <div className="shrink-0 flex items-center gap-3">
+                 <div className="shrink-0 flex flex-wrap items-center gap-3">
                     {isAdmin && (
+                        <div className="flex bg-muted/60 p-1 rounded-2xl border shadow-inner">
+                            <Button 
+                                size="sm" 
+                                variant={viewMode === 'branch' ? 'default' : 'ghost'} 
+                                onClick={() => setViewMode('branch')} 
+                                className={cn("rounded-xl font-black text-xs px-4 h-9 shadow-none", viewMode === 'branch' && "shadow-md bg-primary text-white")}
+                            >
+                                Branch Operations Desk
+                            </Button>
+                            <Button 
+                                size="sm" 
+                                variant={viewMode === 'admin' ? 'default' : 'ghost'} 
+                                onClick={() => setViewMode('admin')} 
+                                className={cn("rounded-xl font-black text-xs px-4 h-9 shadow-none", viewMode === 'admin' && "shadow-md bg-primary text-white")}
+                            >
+                                Institutional Audit Desk
+                            </Button>
+                        </div>
+                    )}
+                    {isAdmin && viewMode === 'admin' && (
                         <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border shadow-sm group">
                             <div className="flex items-center gap-2 px-2">
                                 <Filter className="h-4 w-4 text-muted-foreground group-hover:text-primary transition-colors" />
@@ -237,7 +294,7 @@ export function AdvancesClient() {
                             )}
                         </div>
                     )}
-                    {!isAdmin && canManageAdvances && <AddAdvanceRequestDialog trigger={<Button size="lg" className="rounded-2xl shadow-lg font-bold">New Request</Button>} />}
+                    {canManageAdvances && <AddAdvanceRequestDialog trigger={<Button size="lg" className="rounded-2xl shadow-lg font-bold gap-2"><PlusCircle className="h-4 w-4" /> Request Advance</Button>} />}
                 </div>
             </div>
              
@@ -256,7 +313,15 @@ export function AdvancesClient() {
                         </div>
                     </div>
                     <div className="grid gap-1.5 px-2 border-l">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Audit window</Label>
+                        <div className="flex items-center justify-between gap-4">
+                            <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Audit window</Label>
+                            <div className="flex items-center gap-1">
+                                <button type="button" onClick={() => setDatePreset('thisMonth')} className="text-[9px] font-black uppercase px-2 py-0.5 rounded-lg bg-muted hover:bg-primary/10 hover:text-primary transition-colors">This Month</button>
+                                <button type="button" onClick={() => setDatePreset('prevMonth')} className="text-[9px] font-black uppercase px-2 py-0.5 rounded-lg bg-muted hover:bg-primary/10 hover:text-primary transition-colors">Last Month</button>
+                                <button type="button" onClick={() => setDatePreset('quarter')} className="text-[9px] font-black uppercase px-2 py-0.5 rounded-lg bg-muted hover:bg-primary/10 hover:text-primary transition-colors">Quarter</button>
+                                <button type="button" onClick={() => setDatePreset('fiscal')} className="text-[9px] font-black uppercase px-2 py-0.5 rounded-lg bg-muted hover:bg-primary/10 hover:text-primary transition-colors">FY 26-27</button>
+                            </div>
+                        </div>
                         <div className="flex items-center gap-2">
                             <CalendarDays className="h-4 w-4 text-primary" />
                             <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-32 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold shadow-inner" />
@@ -279,7 +344,7 @@ export function AdvancesClient() {
                  </div>
              </div>
             
-            {isAdmin ? (
+            {viewMode === 'admin' ? (
                 <Tabs value={adminActiveTab} onValueChange={setAdminActiveTab} className="space-y-6">
                     <div className="flex justify-center border-b">
                         <TabsList className="bg-transparent h-auto p-0 gap-10">

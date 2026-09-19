@@ -270,7 +270,17 @@ export function FleetClient() {
         doc,
         'Fleet & Transport Audit Log',
         currentUser?.uid || 'system',
-        currentBranchId || 'main'
+        currentBranchId || 'main',
+        {
+          creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Fleet Supervisor',
+          creatorEmail: currentUserProfile?.email || currentUser?.email || undefined,
+          creatorRole: currentUserProfile?.role || 'Branch User',
+          branchName: currentUserProfile?.branchName || currentBranchId || 'SGPC Fleet Logistics',
+          approvalStatus: 'Branch Approved',
+          isApproved: true,
+          approverName: currentUserProfile?.displayName || 'Transport Manager',
+          signatoryAuthority: 'SGPC Vehicle & Fleet Directorate',
+        }
       );
 
       doc.save(`SGPC_Fleet_Report_${new Date().toISOString().split('T')[0]}.pdf`);

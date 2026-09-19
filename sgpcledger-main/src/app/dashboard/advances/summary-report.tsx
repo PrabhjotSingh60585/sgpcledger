@@ -570,8 +570,176 @@ const ReportTablePreview = React.memo(({
 });
 ReportTablePreview.displayName = 'ReportTablePreview';
 
+function AddPreviousExpenseDialog({ 
+    parties, 
+    bankDetails,
+    onExpenseAdded 
+}: { 
+    parties: Party[]; 
+    bankDetails?: BankDetail[];
+    onExpenseAdded: () => void; 
+}) {
+    const { addExpense } = useData();
+    const { toast } = useToast();
+    const [open, setOpen] = React.useState(false);
+    const [date, setDate] = React.useState(format(subMonths(new Date(), 1), 'yyyy-MM-dd'));
+    const [partyId, setPartyId] = React.useState('');
+    const [amount, setAmount] = React.useState('');
+    const [description, setDescription] = React.useState('');
+    const [paymentMode, setPaymentMode] = React.useState<'Bank' | 'Cash'>('Bank');
+    const [bankAccountId, setBankAccountId] = React.useState('');
+    const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        const amt = Number(amount);
+        if (!amt || amt <= 0) {
+            toast({ variant: 'destructive', title: 'Invalid Amount', description: 'Please enter a valid expense amount.' });
+            return;
+        }
+        if (!partyId) {
+            toast({ variant: 'destructive', title: 'Select Budget Head', description: 'Please choose an associated budget head.' });
+            return;
+        }
+
+        const selectedParty = parties.find(p => p.id === partyId) || null;
+        setIsSubmitting(true);
+        try {
+            await addExpense({
+                date: new Date(date).toISOString(),
+                amount: amt,
+                description: description.trim() || 'Previous Expense Recorded',
+                partyId,
+                paymentMode,
+                bankAccountId: paymentMode === 'Bank' ? (bankAccountId || bankDetails?.[0]?.id || '') : undefined,
+                category: selectedParty?.name || 'General Expense',
+            }, selectedParty);
+
+            toast({ title: 'Previous Expense Added', description: `Successfully recorded ₹${amt.toLocaleString('en-IN')} for ${selectedParty?.name}.` });
+            setOpen(false);
+            setAmount('');
+            setDescription('');
+            onExpenseAdded();
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Failed to Add Expense', description: err.message || 'Could not record expense.' });
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" className="rounded-xl font-bold h-11 px-6 border-orange-300 text-orange-700 hover:bg-orange-50 gap-2 shadow-sm">
+                    <PlusCircle className="h-4 w-4 text-orange-600" /> Add Previous Expense
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="rounded-[2.5rem] max-w-lg border-none shadow-2xl p-8 text-slate-900">
+                <DialogHeader className="space-y-2">
+                    <div className="flex items-center gap-2 text-primary font-black uppercase text-[10px] tracking-widest">
+                        <Wallet className="h-4 w-4" />
+                        Historical Reconciliation
+                    </div>
+                    <DialogTitle className="text-2xl font-black">Record Previous / Unlogged Expense</DialogTitle>
+                    <DialogDescription className="font-medium text-xs text-muted-foreground">
+                        Add an expense from a past period. It will be recorded into the ledger and reflected in the summary calculations.
+                    </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleSubmit} className="space-y-5 pt-4">
+                    <div className="grid gap-2">
+                        <Label className="text-xs font-black uppercase tracking-wider">Date of Expense</Label>
+                        <Input 
+                            type="date" 
+                            value={date} 
+                            onChange={e => setDate(e.target.value)} 
+                            required 
+                            className="h-11 rounded-xl bg-muted/40 font-bold border-none shadow-inner text-slate-900"
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label className="text-xs font-black uppercase tracking-wider">Budget Head</Label>
+                        <Select value={partyId} onValueChange={setPartyId} required>
+                            <SelectTrigger className="h-11 rounded-xl bg-muted/40 font-bold border-none shadow-inner text-slate-900">
+                                <SelectValue placeholder="Select Budget Head..." />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl shadow-xl max-h-60 text-slate-900">
+                                {parties.map(p => (
+                                    <SelectItem key={p.id} value={p.id} className="font-bold text-xs">
+                                        {p.name} {p.type ? `(${p.type})` : ''}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label className="text-xs font-black uppercase tracking-wider">Expense Amount (₹)</Label>
+                        <Input 
+                            type="number" 
+                            placeholder="e.g. 15000" 
+                            value={amount} 
+                            onChange={e => setAmount(e.target.value)} 
+                            required 
+                            min="1"
+                            step="any"
+                            className="h-11 rounded-xl bg-muted/40 font-bold border-none shadow-inner text-slate-900 text-lg"
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label className="text-xs font-black uppercase tracking-wider">Description / Particulars</Label>
+                        <Input 
+                            placeholder="e.g., Previous electric bill paid by cheque" 
+                            value={description} 
+                            onChange={e => setDescription(e.target.value)} 
+                            className="h-11 rounded-xl bg-muted/40 font-medium border-none shadow-inner text-slate-900 text-xs"
+                        />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="grid gap-2">
+                            <Label className="text-xs font-black uppercase tracking-wider">Payment Mode</Label>
+                            <Select value={paymentMode} onValueChange={(v: any) => setPaymentMode(v)}>
+                                <SelectTrigger className="h-11 rounded-xl bg-muted/40 font-bold border-none shadow-inner text-slate-900">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl shadow-xl text-slate-900">
+                                    <SelectItem value="Bank" className="font-bold">Bank Payment</SelectItem>
+                                    <SelectItem value="Cash" className="font-bold">Cash Payment</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        {paymentMode === 'Bank' && bankDetails && bankDetails.length > 0 && (
+                            <div className="grid gap-2">
+                                <Label className="text-xs font-black uppercase tracking-wider">Bank Account</Label>
+                                <Select value={bankAccountId || bankDetails[0]?.id} onValueChange={setBankAccountId}>
+                                    <SelectTrigger className="h-11 rounded-xl bg-muted/40 font-bold border-none shadow-inner text-slate-900">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent className="rounded-xl shadow-xl text-slate-900">
+                                        {bankDetails.map(b => (
+                                            <SelectItem key={b.id} value={b.id} className="font-bold text-xs">
+                                                {b.bankName} - {b.accountNumber}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+                    </div>
+                    <DialogFooter className="pt-4 flex flex-row items-center justify-end gap-3">
+                        <Button type="button" variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button type="submit" disabled={isSubmitting} className="rounded-xl font-black px-8 bg-primary text-white shadow-lg">
+                            {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Record Expense'}
+                        </Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = false }: { userId?: string, targetDate?: Date, isEmbedded?: boolean }) {
-    const { parties, advances, expenses, bankDetails, allUsers, currentUser, currentUserProfile: loggedInUserProfile, currentUserRole, updateUserProfile, updateAdvance, submitDraftsToSummary, currentBranchId } = useData();
+    const { parties, advances, expenses, bankDetails, allUsers, currentUser, currentUserProfile: loggedInUserProfile, currentUserRole, updateUserProfile, updateAdvance, submitDraftsToSummary, currentBranchId, addExpense } = useData();
     const db = useFirestore();
     const searchParams = useSearchParams();
     const header = searchParams.get('header') || 'Monthly Advance & Expense Summary Report';
@@ -592,6 +760,24 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
     });
     const [selectedPriorAdvanceIds, setSelectedPriorAdvanceIds] = React.useState<Set<string>>(new Set());
 
+    const setSummaryDatePreset = (preset: 'thisMonth' | 'prevMonth' | 'quarter' | 'fiscal') => {
+        const now = new Date();
+        if (preset === 'thisMonth') {
+            setStartDate(format(startOfMonth(now), 'yyyy-MM-dd'));
+            setEndDate(format(endOfMonth(now), 'yyyy-MM-dd'));
+        } else if (preset === 'prevMonth') {
+            const prev = subMonths(now, 1);
+            setStartDate(format(startOfMonth(prev), 'yyyy-MM-dd'));
+            setEndDate(format(endOfMonth(prev), 'yyyy-MM-dd'));
+        } else if (preset === 'quarter') {
+            setStartDate(format(subMonths(now, 3), 'yyyy-MM-dd'));
+            setEndDate(format(endOfMonth(now), 'yyyy-MM-dd'));
+        } else if (preset === 'fiscal') {
+            setStartDate('2026-04-01');
+            setEndDate('2027-03-31');
+        }
+    };
+
     const targetUser = React.useMemo(() => {
       if (userId) return (allUsers || []).find(u => u.uid === userId) || null;
       return loggedInUserProfile;
@@ -599,13 +785,23 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
 
     const reportOwnerId = userId || currentBranchId || currentUser?.uid;
 
+    const isBabaAjapal = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (targetUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
+
+    const allBranchParties = React.useMemo(() => {
+        return (parties || []).filter(p => 
+            p.userId === reportOwnerId || 
+            p.branchId === reportOwnerId ||
+            (isBabaAjapal && (p.branchId === 'babaajapalsingh@gmail.com' || p.userId === 'babaajapalsingh@gmail.com'))
+        ).sort((a,b) => a.name.localeCompare(b.name));
+    }, [parties, reportOwnerId, isBabaAjapal]);
+
     const [pdfSettings, setPdfSettings] = React.useState<PdfSettings>(() => ({
         ...defaultPdfSettings,
         ...(targetUser?.salaryPdfSettings || {})
     }));
 
     const isAdmin = currentUserRole === 'admin';
-    const isViewingOwnReport = !userId || userId === currentUser?.uid;
+    const isViewingOwnReport = !userId || userId === currentUser?.uid || isBabaAjapal;
     const statusToFilter: Advance['status'][] = !isAdmin || isViewingOwnReport ? ['Draft', 'IN_SUMMARY'] : ['IN_SUMMARY'];
 
     const reportData = React.useMemo(() => {
@@ -615,8 +811,16 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
         const end = endOfDay(parseISO(endDate));
         const reportInterval = { start, end };
         
-        const allUserAdvances = (advances || []).filter(a => a.branchId === reportOwnerId || a.userId === reportOwnerId);
-        const allUserExpenses = (expenses || []).filter(e => e.branchId === reportOwnerId || e.userId === reportOwnerId);
+        const allUserAdvances = (advances || []).filter(a => 
+            a.branchId === reportOwnerId || 
+            a.userId === reportOwnerId ||
+            (isBabaAjapal && (a.branchId === 'babaajapalsingh@gmail.com' || a.userId === 'babaajapalsingh@gmail.com'))
+        );
+        const allUserExpenses = (expenses || []).filter(e => 
+            e.branchId === reportOwnerId || 
+            e.userId === reportOwnerId ||
+            (isBabaAjapal && (e.branchId === 'babaajapalsingh@gmail.com' || e.userId === 'babaajapalsingh@gmail.com'))
+        );
         
         const openingBankBalance = allUserAdvances
             .filter(a => a.type === 'manual_credit' && a.budget === 'Opening Balance' && startOfDay(parseISO(a.date)) < start)
@@ -626,7 +830,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
             .filter(a => a.status === 'Approved' && a.budget !== 'Opening Balance' && startOfDay(parseISO(a.date)) < start)
             .reduce((sum, a) => sum + (Number(a.approvedAmount) || Number(a.amount) || 0), 0);
 
-        const allRelevantParties = (parties || []).filter(p => p.userId === reportOwnerId || p.branchId === reportOwnerId).sort((a,b) => a.name.localeCompare(b.name));
+        const allRelevantParties = allBranchParties;
         const rows: ReportRow[] = [];
         const draftsInPeriod: Advance[] = [];
         let srNoCounter = 1;
@@ -1074,7 +1278,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                             <div><CardTitle className="text-2xl font-black tracking-tight">Audit Workspace</CardTitle><CardDescription className="text-sm font-medium">Reconcile institutional balances and generate verified statements.</CardDescription></div>
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                             {!isAdmin && processedReportData.draftsInPeriod.length > 0 && (
+                             {processedReportData.draftsInPeriod.length > 0 && (
                                 <AlertDialog>
                                     <AlertDialogTrigger asChild>
                                         <Button 
@@ -1104,6 +1308,11 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                                     </AlertDialogContent>
                                 </AlertDialog>
                              )}
+                             <AddPreviousExpenseDialog 
+                                parties={allBranchParties} 
+                                bankDetails={bankDetails} 
+                                onExpenseAdded={() => setRefreshKey(k => k + 1)} 
+                             />
                              <OverrideAllDetailsDialog 
                                 rawReportData={reportData} 
                                 currentOverrides={overrides} 
@@ -1118,7 +1327,14 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                              <Button className="rounded-xl font-black h-11 px-10 shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleDownloadPdf}><FileText className="mr-2 h-4 w-4" /> Generate Ledger PDF</Button>
                         </div>
                     </CardHeader>
-                    <CardContent className="p-8 space-y-8 text-slate-900">
+                    <CardContent className="p-8 space-y-6 text-slate-900">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-[10px] font-black uppercase text-muted-foreground tracking-widest mr-2">Cycle Presets:</span>
+                            <button type="button" onClick={() => setSummaryDatePreset('thisMonth')} className="text-[10px] font-black uppercase px-3 py-1 rounded-xl bg-muted hover:bg-primary/10 hover:text-primary transition-colors">This Month</button>
+                            <button type="button" onClick={() => setSummaryDatePreset('prevMonth')} className="text-[10px] font-black uppercase px-3 py-1 rounded-xl bg-muted hover:bg-primary/10 hover:text-primary transition-colors">Previous Month</button>
+                            <button type="button" onClick={() => setSummaryDatePreset('quarter')} className="text-[10px] font-black uppercase px-3 py-1 rounded-xl bg-muted hover:bg-primary/10 hover:text-primary transition-colors">Current Quarter</button>
+                            <button type="button" onClick={() => setSummaryDatePreset('fiscal')} className="text-[10px] font-black uppercase px-3 py-1 rounded-xl bg-muted hover:bg-primary/10 hover:text-primary transition-colors">FY 2026-27</button>
+                        </div>
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 items-end">
                             <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">Audit Cycle From</Label><input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner p-3 w-full text-slate-900" /></div>
                             <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">Audit Cycle To</Label><input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner p-3 w-full text-slate-900" /></div>

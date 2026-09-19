@@ -89,7 +89,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 
-type RolePortalType = 'branch' | 'admin' | 'staff';
+type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin';
 
 const ROLE_PORTAL_DETAILS: Record<
   RolePortalType,
@@ -99,7 +99,7 @@ const ROLE_PORTAL_DETAILS: Record<
     badge: string;
     badgeColor: string;
     description: string;
-    icon: typeof Building2 | typeof ShieldCheck | typeof Users;
+    icon: typeof Building2 | typeof ShieldCheck | typeof Users | typeof ShieldAlert;
     placeholder: string;
     scope: string;
     bgAccent: string;
@@ -137,6 +137,17 @@ const ROLE_PORTAL_DETAILS: Record<
     placeholder: 'staff@sgpc.org',
     scope: 'Counter & Operational Entry',
     bgAccent: 'from-emerald-500/10 via-emerald-500/5 to-transparent',
+  },
+  'super-admin': {
+    title: 'Super Admin Login',
+    portalName: 'Super Admin Portal',
+    badge: 'Supreme Authority',
+    badgeColor: 'bg-rose-600 text-white font-black',
+    description: 'Direct root access for Supreme System Architects, Branch Provisioning, Global SMTP, Universal 2FA Policy Tree, and Database Overlord governance.',
+    icon: ShieldAlert,
+    placeholder: 'prabhjotsinghmusic@gmail.com',
+    scope: 'Root Governance & Overlord Terminal',
+    bgAccent: 'from-rose-600/20 via-amber-500/10 to-transparent',
   },
 };
 
@@ -482,7 +493,7 @@ export default function LoginPage() {
         description: 'Welcome Prabhjot Singh. Master institutional governance clearance activated.',
       });
       setIsLoginModalOpen(false);
-      router.push('/dashboard');
+      router.push('/dashboard/super-admin');
       setIsSubmitting(false);
       return;
     }
@@ -589,7 +600,6 @@ export default function LoginPage() {
 
       // Check if user recently reset password via OTP or has verified credentials matching this password
       let verifiedProfile: UserProfile | null = null;
-      const cleanEmail = email.trim().toLowerCase();
 
       // Check 1: Local encrypted device cache
       try {
@@ -830,6 +840,15 @@ export default function LoginPage() {
                 Staff Login
               </Button>
             </a>
+            <a href="/login/super-admin">
+              <Button
+                variant="outline"
+                className="h-9 px-4 rounded-xl border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
+              >
+                <ShieldAlert className="h-3.5 w-3.5 mr-1.5 text-rose-400" />
+                Super Admin
+              </Button>
+            </a>
           </div>
         </div>
       </header>
@@ -884,6 +903,15 @@ export default function LoginPage() {
                 <Users className="h-4 w-4 mr-2 text-emerald-400" />
                 Staff Login
               </Button>
+              <Button
+                size="lg"
+                onClick={() => handleOpenLogin('super-admin')}
+                variant="outline"
+                className="h-12 px-6 rounded-2xl border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-black text-xs uppercase tracking-wider shadow-xl active:scale-95 transition-all"
+              >
+                <ShieldAlert className="h-4 w-4 mr-2 text-rose-400" />
+                Super Admin
+              </Button>
               <a
                 href="#contact"
                 className="inline-flex items-center h-12 px-5 rounded-2xl text-slate-300 hover:text-white hover:bg-white/10 font-bold text-xs uppercase tracking-wider transition-colors"
@@ -915,7 +943,7 @@ export default function LoginPage() {
           </div>
 
           {/* 3. PROMINENT FLOATING PORTAL CARDS */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 xl:gap-10 pt-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 pt-4">
             {/* Branch Login Card */}
             <div
               onClick={() => handleOpenLogin('branch')}
@@ -1019,6 +1047,42 @@ export default function LoginPage() {
                   className="h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white group-hover:gap-2 transition-all shadow-md"
                 >
                   <span>Staff Login</span>
+                  <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
+              </div>
+            </div>
+
+            {/* Super Admin Login Card */}
+            <div
+              onClick={() => handleOpenLogin('super-admin')}
+              className="p-7 rounded-[2.5rem] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl border border-white/20 hover:border-rose-500/50 hover:shadow-rose-500/10 transition-all duration-300 cursor-pointer flex flex-col justify-between group hover:-translate-y-1.5"
+            >
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="h-14 w-14 rounded-2xl bg-rose-500/15 border border-rose-500/25 flex items-center justify-center text-rose-600 dark:text-rose-400 group-hover:scale-110 transition-transform">
+                    <ShieldAlert className="h-7 w-7" />
+                  </div>
+                  <Badge className="bg-rose-600 text-white font-black text-[10px] uppercase px-3 py-1 rounded-full border-none">
+                    Supreme Authority
+                  </Badge>
+                </div>
+                <div>
+                  <h3 className="text-xl font-black uppercase text-slate-900 dark:text-white tracking-tight">
+                    Super Admin
+                  </h3>
+                  <p className="text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed mt-1.5">
+                    Direct root access for Supreme Architects, Branch Provisioning, 2FA Master Policy Tree, Database Overlord & Global Overrides.
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-6 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 mt-4">
+                <span className="text-[11px] font-bold text-slate-500">Root Governance</span>
+                <Button
+                  size="sm"
+                  className="h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-wider bg-rose-600 hover:bg-rose-500 text-white group-hover:gap-2 transition-all shadow-md"
+                >
+                  <span>Super Admin</span>
                   <ChevronRight className="h-4 w-4 ml-1" />
                 </Button>
               </div>
@@ -1387,27 +1451,34 @@ export default function LoginPage() {
               onValueChange={(val) => setSelectedRole(val as RolePortalType)}
               className="w-full pt-3"
             >
-              <TabsList className="w-full grid grid-cols-3 bg-slate-950/90 border border-white/10 p-1 rounded-2xl h-11">
+              <TabsList className="w-full grid grid-cols-4 bg-slate-950/90 border border-white/10 p-1 rounded-2xl h-11">
                 <TabsTrigger
                   value="branch"
-                  className="rounded-xl font-black text-[10px] sm:text-xs uppercase tracking-wider data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 transition-all flex items-center justify-center gap-1"
+                  className="rounded-xl font-black text-[9px] sm:text-[10px] uppercase tracking-wider data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 transition-all flex items-center justify-center gap-1 truncate"
                 >
-                  <Building2 className="h-3.5 w-3.5" />
-                  Branch Login
+                  <Building2 className="h-3 w-3 shrink-0" />
+                  Branch
                 </TabsTrigger>
                 <TabsTrigger
                   value="admin"
-                  className="rounded-xl font-black text-[10px] sm:text-xs uppercase tracking-wider data-[state=active]:bg-indigo-600 data-[state=active]:text-white transition-all flex items-center justify-center gap-1"
+                  className="rounded-xl font-black text-[9px] sm:text-[10px] uppercase tracking-wider data-[state=active]:bg-indigo-600 data-[state=active]:text-white transition-all flex items-center justify-center gap-1 truncate"
                 >
-                  <ShieldCheck className="h-3.5 w-3.5" />
-                  Admin Login
+                  <ShieldCheck className="h-3 w-3 shrink-0" />
+                  Admin
                 </TabsTrigger>
                 <TabsTrigger
                   value="staff"
-                  className="rounded-xl font-black text-[10px] sm:text-xs uppercase tracking-wider data-[state=active]:bg-emerald-500 data-[state=active]:text-white transition-all flex items-center justify-center gap-1"
+                  className="rounded-xl font-black text-[9px] sm:text-[10px] uppercase tracking-wider data-[state=active]:bg-emerald-500 data-[state=active]:text-white transition-all flex items-center justify-center gap-1 truncate"
                 >
-                  <Users className="h-3.5 w-3.5" />
-                  Staff Login
+                  <Users className="h-3 w-3 shrink-0" />
+                  Staff
+                </TabsTrigger>
+                <TabsTrigger
+                  value="super-admin"
+                  className="rounded-xl font-black text-[9px] sm:text-[10px] uppercase tracking-wider data-[state=active]:bg-rose-600 data-[state=active]:text-white transition-all flex items-center justify-center gap-1 truncate"
+                >
+                  <ShieldAlert className="h-3 w-3 shrink-0" />
+                  Super Admin
                 </TabsTrigger>
               </TabsList>
             </Tabs>
@@ -1591,6 +1662,16 @@ export default function LoginPage() {
                   </>
                 )}
               </Button>
+
+              <div className="pt-2 text-center border-t border-white/5">
+                <a
+                  href="/login/super-admin"
+                  className="text-[10px] font-bold text-amber-400 hover:text-amber-300 hover:underline inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <KeyRound className="h-3 w-3 text-rose-400" />
+                  <span>Switch to Dedicated Super Admin Terminal (`/login/super-admin`)</span>
+                </a>
+              </div>
             </form>
           </div>
         </DialogContent>

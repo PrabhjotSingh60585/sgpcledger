@@ -16,6 +16,7 @@ import { SuperAdminCommandCenter } from '@/components/super-admin/super-admin-co
 import { BudgetsHub } from '@/components/budgets/budgets-hub';
 import { FeesHub } from '@/components/fees/fees-hub';
 import { BranchApprovalDispatch } from '@/components/dashboard/branch-approval-dispatch';
+import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, GraduationCap } from 'lucide-react';
 
@@ -106,10 +107,17 @@ export default function DashboardPage() {
     </div>
   );
 
+  // 1. Super Admin: Command Center strictly isolated to Super Admin
   if (isSuperAdmin) {
     return <SuperAdminCommandCenter />;
   }
 
+  // 2. Staff / User: Dedicated Employee Self-Service Dashboard
+  if (roleType === 'user' && !isAdmin && !isBranch) {
+    return <StaffSelfServiceDashboard />;
+  }
+
+  // 3. Admin & Branch: Dedicated Respective Dashboards
   return (
     <Tabs defaultValue="overview" className="w-full space-y-6 md:space-y-10 animate-in fade-in duration-500">
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">

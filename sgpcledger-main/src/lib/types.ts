@@ -1172,6 +1172,10 @@ export type OnlineFeePayment = {
     paymentDate: string;
     screenshotUrl?: string;
     status: 'pending' | 'verified' | 'rejected';
+    gateway?: 'razorpay' | 'upi';
+    razorpayOrderId?: string;
+    razorpayPaymentId?: string;
+    razorpaySignature?: string;
     verifiedBy?: string;
     verifiedAt?: string;
     rejectionReason?: string;
@@ -1319,12 +1323,28 @@ export type GolakCount = {
 
 export type SecureDocumentLog = {
   id: string;
-  type: 'PDF' | 'Excel';
+  type: 'PDF' | 'Excel' | string;
   title: string;
-  generatedBy: string;
+  generatedBy: string; // userId or email of creator
+  creatorName?: string;
+  creatorEmail?: string;
+  creatorRole?: string;
   branchId: string;
+  branchName?: string;
   timestamp: string;
   checksum: string;
+  // Real-time branch & admin approval state
+  approvalStatus?: 'Draft' | 'Submitted' | 'Branch Approved' | 'Admin Sanctioned' | 'Rejected' | 'Approved';
+  isApproved?: boolean;
+  approvedBy?: string;
+  approverName?: string;
+  approverRole?: string;
+  approverEmail?: string;
+  approvedAt?: string;
+  signatoryAuthority?: string;
+  approvalRemarks?: string;
+  institutionName?: string;
+  metadata?: Record<string, any>;
 };
 
 export type Room = {

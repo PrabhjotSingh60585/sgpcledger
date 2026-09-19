@@ -14,8 +14,9 @@ import AdvanceSalaryManagementTab from './advance-salary-management-tab';
 import { UserProfile, Salary } from '@/lib/types';
 import ApprovalsTab from './approvals-tab';
 import DraftsTab from './drafts-tab';
+import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
-import { Filter, X, FileText, ExternalLink, Banknote, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck } from 'lucide-react';
+import { Filter, X, FileText, ExternalLink, Banknote, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -28,7 +29,7 @@ import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 export const dynamic = 'force-dynamic';
 
 export default function SalaryManagementPage() {
-  const { currentUserRole, allUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, currentUserProfile, salaries, getEntityName, getUserName, isLoading } = useData();
+  const { currentUserRole, allUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, currentUserProfile, salaries, getEntityName, getUserName, isLoading, currentUser } = useData();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
   const [activeTab, setActiveTab] = React.useState('employees');
@@ -48,16 +49,24 @@ export default function SalaryManagementPage() {
     return null;
   }, [isAdmin, selectedUserIdForAdmin, allUsers]);
 
+  const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
+
   const tabs = React.useMemo(() => {
     const can = (perm: string) => !currentUserProfile?.assignedDuties || currentUserProfile?.assignedDuties[perm] !== false;
 
-    if (isAdmin) {
+    // babaajapalsingh@gmail.com and administrators have access to all operational and audit tabs
+    if (isAdmin || isBabaAjapalUser) {
       return [
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'config', label: 'Logic Config', icon: Settings2 },
         { value: 'process', label: 'Calculator', icon: Calculator },
+        { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
+        { value: 'attendance', label: 'Attendance', icon: Clock },
+        { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'final-submit', label: 'Final Submit', icon: Send },
         { value: 'approvals', label: 'Authorization Desk', icon: ShieldCheck },
-        { value: 'adv-reports', label: 'Analytics', icon: BarChart3 },
+        { value: 'arrears', label: 'Arrears Ledger', icon: Banknote },
+        { value: 'adv-reports', label: 'Analytics & Adv.', icon: BarChart3 },
         { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
       ];
     } else if (isBranch) {
@@ -68,8 +77,10 @@ export default function SalaryManagementPage() {
         can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'final-submit', label: 'Final Submit', icon: Send },
         can('canAccessSalaryReports') && { value: 'adv-reports', label: 'Reports', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
+        { value: 'arrears', label: 'Arrears Ledger', icon: Banknote },
         { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     } else {
@@ -80,12 +91,14 @@ export default function SalaryManagementPage() {
             can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
             can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
             can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
+            { value: 'final-submit', label: 'Final Submit', icon: Send },
             can('canAccessSalaryReports') && { value: 'adv-reports', label: 'Reports', icon: BarChart3 },
             can('canManageSalaryApprovals') && { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
+            { value: 'arrears', label: 'Arrears Ledger', icon: Banknote },
             { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
-  }, [isAdmin, isBranch, currentUserProfile]);
+  }, [isAdmin, isBranch, isBabaAjapalUser, currentUserProfile]);
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -221,6 +234,9 @@ export default function SalaryManagementPage() {
             </TabsContent>
             <TabsContent value="attendance" className="m-0 focus-visible:ring-0">
                 <AttendanceTab />
+            </TabsContent>
+            <TabsContent value="final-submit" className="m-0 focus-visible:ring-0">
+                <FinalSubmitTab navigateToTab={setActiveTab} />
             </TabsContent>
             <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
                 <ApprovalsTab navigateToTab={setActiveTab} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>

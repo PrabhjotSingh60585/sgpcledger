@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useFirestore } from '@/firebase/provider';
+import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestore';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -25,11 +27,18 @@ import {
     ShieldCheck,
     ChevronRight,
     Smartphone,
-    QrCode
+    QrCode,
+    Sparkles,
+    Filter,
+    GraduationCap,
+    Clock,
+    PhoneCall,
+    BookOpen
 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { StudentFeeLedger } from './student-fee-ledger';
 import { AddStudentDialog } from './add-student-dialog';
@@ -44,20 +53,43 @@ import { OnlinePaymentPortal } from './online-payment-portal';
 import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'decimal',
+  style: 'currency',
+  currency: 'INR',
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 });
 
 export function FeesHub() {
-    const { students, studentReceipts, classFees, feeStructures, currentUserRole } = useData();
+    const db = useFirestore();
+    const { students, studentReceipts, classFees, feeStructures, currentUserRole, currentUserProfile } = useData();
     const [activeTab, setActiveTab] = React.useState('dashboard');
     const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
     const [searchQuery, setSearchQuery] = React.useState('');
+    const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
+    const [selectedStudentType, setSelectedStudentType] = React.useState<string>('all');
+    const [pendingOnlineCount, setPendingOnlineCount] = React.useState<number>(0);
+
+    const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
 
     // admin & superadmin = audit/read-only view
     // branch & user (staff) = full operational controls
     const isAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin' || (currentUserRole as string) === 'super-admin';
+
+    // Real-time pending online payments count
+    React.useEffect(() => {
+        if (!db || !branchId) return;
+        try {
+            const q = query(
+                collection(db, 'online_fee_payments'),
+                where('branchId', '==', branchId),
+                where('status', '==', 'pending')
+            );
+            const unsubscribe = onSnapshot(q, (snapshot) => {
+                setPendingOnlineCount(snapshot.size);
+            }, () => {});
+            return () => unsubscribe();
+        } catch (_) {}
+    }, [db, branchId]);
 
     const selectedStudent = React.useMemo(() => 
         students?.find(s => s.id === selectedStudentId) || null, 
@@ -66,9 +98,17 @@ export function FeesHub() {
     const stats = React.useMemo(() => {
         const receipts = studentReceipts || [];
         const totalCollected = receipts.reduce((sum, r) => sum + r.amount, 0);
-        const todayCollected = receipts.filter(r => new Date(r.transactionDate).toDateString() === new Date().toDateString()).reduce((sum, r) => sum + r.amount, 0);
+        const todayCollected = receipts
+            .filter(r => new Date(r.transactionDate).toDateString() === new Date().toDateString())
+            .reduce((sum, r) => sum + r.amount, 0);
+
+        const regularStudents = (students || []).filter(s => s.studentType !== 'New').length;
+        const newStudents = (students || []).filter(s => s.studentType === 'New').length;
+
         return {
             totalStudents: students?.length || 0,
+            regularStudents,
+            newStudents,
             totalCollected,
             todayCollected,
             activeStructures: feeStructures?.length || 0
@@ -77,16 +117,26 @@ export function FeesHub() {
 
     const filteredStudents = React.useMemo(() => {
         let list = [...(students || [])];
-        if (searchQuery) {
-            const q = searchQuery.toLowerCase();
+
+        if (selectedClassId !== 'all') {
+            list = list.filter(s => s.classId === selectedClassId);
+        }
+
+        if (selectedStudentType !== 'all') {
+            list = list.filter(s => s.studentType === selectedStudentType);
+        }
+
+        if (searchQuery.trim()) {
+            const q = searchQuery.toLowerCase().trim();
             list = list.filter(s => 
                 s.name.toLowerCase().includes(q) || 
                 s.admissionNo.toLowerCase().includes(q) ||
+                (s.fatherName && s.fatherName.toLowerCase().includes(q)) ||
                 (s.phoneNumber && s.phoneNumber.includes(q))
             );
         }
         return list.sort((a,b) => a.name.localeCompare(b.name));
-    }, [students, searchQuery]);
+    }, [students, searchQuery, selectedClassId, selectedStudentType]);
 
     if (selectedStudentId) {
         return <StudentFeeLedger student={selectedStudent} onBack={() => setSelectedStudentId(null)} />;
@@ -97,223 +147,383 @@ export function FeesHub() {
     }
 
     return (
-        <div className="space-y-10 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900">
-            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
-                <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-orange-600 font-black uppercase tracking-[0.2em] text-[10px]">
-                        <Landmark className="h-3 w-3" />
-                        Financial Registry
+        <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-16">
+            {/* Top Header */}
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 text-white p-8 rounded-3xl shadow-xl relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+                <div className="space-y-2 relative z-10">
+                    <div className="flex items-center gap-2 text-orange-400 font-black uppercase tracking-[0.2em] text-[11px]">
+                        <Landmark className="h-4 w-4" />
+                        SGPC Institutional Financial Registry
                     </div>
-                    <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
-                        Fees & Collections
+                    <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white">
+                        Fees & Collections Bureau
                     </h1>
-                    <p className="text-muted-foreground font-medium text-lg">Centralized recovery tracking and high-precision student ledger audit.</p>
+                    <p className="text-slate-300 text-sm max-w-2xl font-medium">
+                        Centralized fee recovery tracking, Razorpay & UPI digital gateway reconciliation, and automated student ledgers.
+                    </p>
                 </div>
-                
-                <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2.5rem] border shadow-xl">
-                    <div className="relative w-full lg:w-80">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input 
-                            placeholder="Find by name or ID..." 
-                            className="pl-10 h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"
-                            value={searchQuery}
-                            onChange={e => setSearchQuery(e.target.value)}
-                        />
+
+                {!isAdmin && (
+                    <div className="flex flex-wrap items-center gap-3 relative z-10">
+                        <ImportStudentsDialog />
+                        <AddStudentDialog />
                     </div>
-                    {!isAdmin && (
-                        <div className='flex gap-3'>
-                            <ImportStudentsDialog />
-                            <AddStudentDialog />
+                )}
+            </div>
+
+            {/* Financial Metrics Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {/* 1. Total Collections */}
+                <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden hover:shadow-md transition-shadow">
+                    <CardHeader className="pb-2 pt-5 px-6">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Collections</span>
+                            <div className="h-8 w-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                                <IndianRupee className="h-4 w-4" />
+                            </div>
                         </div>
-                    )}
-                </div>
+                    </CardHeader>
+                    <CardContent className="px-6 pb-5">
+                        <div className="text-2xl lg:text-3xl font-black tracking-tight text-slate-900 tabular-nums">
+                            {currencyFormatter.format(stats.totalCollected)}
+                        </div>
+                        <div className="flex items-center gap-1.5 mt-2 text-xs font-bold text-emerald-600">
+                            <TrendingUp className="h-3.5 w-3.5" />
+                            <span>Cumulative Cycle Realization</span>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* 2. Student Registry */}
+                <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden hover:shadow-md transition-shadow">
+                    <CardHeader className="pb-2 pt-5 px-6">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Active Students</span>
+                            <div className="h-8 w-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                                <Users className="h-4 w-4" />
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="px-6 pb-5">
+                        <div className="text-2xl lg:text-3xl font-black tracking-tight text-slate-900">
+                            {stats.totalStudents} <span className="text-base font-bold text-slate-400">Enrolled</span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-2">
+                            <Badge variant="outline" className="text-[9px] font-bold border-slate-200 text-slate-600 bg-slate-50">
+                                {stats.regularStudents} Regular
+                            </Badge>
+                            <Badge variant="outline" className="text-[9px] font-bold border-orange-200 text-orange-700 bg-orange-50">
+                                {stats.newStudents} New
+                            </Badge>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* 3. Today's Ingress */}
+                <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden hover:shadow-md transition-shadow">
+                    <CardHeader className="pb-2 pt-5 px-6">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Today's Ingress</span>
+                            <div className="h-8 w-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                                <Activity className="h-4 w-4" />
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="px-6 pb-5">
+                        <div className="text-2xl lg:text-3xl font-black tracking-tight text-slate-900 tabular-nums">
+                            {currencyFormatter.format(stats.todayCollected)}
+                        </div>
+                        <p className="text-[10px] font-bold text-slate-400 mt-2 uppercase tracking-wide">
+                            Daily counter & online settlement
+                        </p>
+                    </CardContent>
+                </Card>
+
+                {/* 4. Online Gateways */}
+                <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden hover:shadow-md transition-shadow">
+                    <CardHeader className="pb-2 pt-5 px-6">
+                        <div className="flex items-center justify-between">
+                            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Online Gateway</span>
+                            <div className="h-8 w-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                                <Sparkles className="h-4 w-4" />
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="px-6 pb-5">
+                        <div className="flex items-center gap-2">
+                            <span className="text-2xl font-black text-slate-900">Razorpay</span>
+                            <Badge className="bg-emerald-100 text-emerald-800 text-[9px] font-black uppercase border-none">Active</Badge>
+                        </div>
+                        <div className="mt-2 flex items-center justify-between">
+                            <span className="text-xs text-slate-500 font-medium">Pending Approvals:</span>
+                            {pendingOnlineCount > 0 ? (
+                                <Badge className="bg-amber-500 text-slate-950 font-black text-[10px] px-2 py-0.5 rounded-lg animate-pulse">
+                                    {pendingOnlineCount} Review
+                                </Badge>
+                            ) : (
+                                <span className="text-xs font-bold text-emerald-600">All cleared ✓</span>
+                            )}
+                        </div>
+                    </CardContent>
+                </Card>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <Card className="rounded-[2.5rem] border-none shadow-xl bg-orange-500 text-white overflow-hidden group">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/60">Total Collected (Cycle)</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter tabular-nums">{currencyFormatter.format(stats.totalCollected)}</div>
-                        <p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Net realization to date</p>
-                    </CardContent>
-                </Card>
-                <Card className="rounded-[2.5rem] border-none shadow-xl bg-slate-900 text-white overflow-hidden group">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/40">Student Registry</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter">{stats.totalStudents} Heads</div>
-                        <p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Active enrollments in HUB</p>
-                    </CardContent>
-                </Card>
-                <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-orange-600 flex items-center gap-2"><Activity className="h-3 w-3" /> Today's Ingress</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white tabular-nums">{currencyFormatter.format(stats.todayCollected)}</div>
-                        <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Daily branch settlement</p>
-                    </CardContent>
-                </Card>
-                <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Config Logic</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white">{stats.activeStructures} Units</div>
-                        <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Active fee structures</p>
-                    </CardContent>
-                </Card>
-            </div>
-
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-10">
-                <div className="relative">
-                    <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
-                    <TabsList className="bg-transparent h-auto w-full flex flex-wrap justify-between gap-4 p-0">
+            {/* Navigation Tabs */}
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
+                <div className="bg-white border border-slate-200/80 p-1.5 rounded-2xl shadow-sm overflow-x-auto">
+                    <TabsList className="bg-transparent h-auto w-full flex justify-start lg:justify-between gap-1 p-0">
                         {[
-                            { id: 'dashboard', label: 'Recovery Matrix', icon: LayoutGrid },
-                            { id: 'ledger', label: 'Student Ledger', icon: Calculator },
-                            { id: 'online_payments', label: 'Online Gateway', icon: Smartphone },
-                            { id: 'stationery', label: 'Stationery Hub', icon: LibraryBig },
-                            { id: 'master', label: 'Structure Master', icon: Settings2 },
-                            { id: 'concessions', label: 'Waiver Rules', icon: IndianRupee },
-                            { id: 'audit', label: 'Audit Reports', icon: ShieldCheck },
+                            { id: 'dashboard', label: 'Student Matrix', icon: LayoutGrid, count: null },
+                            { id: 'online_payments', label: 'Online Gateway', icon: CreditCard, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
+                            { id: 'stationery', label: 'Stationery Hub', icon: LibraryBig, count: null },
+                            { id: 'master', label: 'Fee Structures', icon: Settings2, count: null },
+                            { id: 'concessions', label: 'Waiver Rules', icon: IndianRupee, count: null },
+                            { id: 'audit', label: 'Audit Reports', icon: ShieldCheck, count: null },
                         ].map(tab => (
                             <TabsTrigger 
-                                key={tab.id} value={tab.id}
-                                className="flex-1 min-w-[140px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-orange-500 data-[state=active]:bg-orange-50 data-[state=active]:shadow-lg data-[state=active]:-translate-y-1.5 hover:border-orange-500/10 hover:bg-orange-50/50 hover:shadow-md hover:-translate-y-1"
+                                key={tab.id} 
+                                value={tab.id}
+                                className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-orange-500 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900"
                             >
-                                <div className={cn(
-                                    "h-10 w-10 rounded-xl flex items-center justify-center transition-all duration-300",
-                                    activeTab === tab.id ? "bg-orange-500 text-white scale-110 shadow-lg" : "bg-muted text-muted-foreground group-hover:bg-orange-500/20"
-                                )}>
-                                    <tab.icon className="h-5 w-5" />
-                                </div>
-                                <span className="text-xs font-black uppercase tracking-tight">{tab.label}</span>
+                                <tab.icon className="h-4 w-4" />
+                                <span>{tab.label}</span>
+                                {tab.count !== null && (
+                                    <span className="ml-1 bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded-full text-[9px] font-black">
+                                        {tab.count}
+                                    </span>
+                                )}
                             </TabsTrigger>
                         ))}
                     </TabsList>
                 </div>
 
-                <div className="pt-2">
-                    <TabsContent value="dashboard" className="m-0 focus-visible:ring-0">
-                        <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
-                            <CardHeader className="bg-muted/30 border-b py-8 px-10 flex flex-row items-center justify-between text-slate-900">
-                                <div>
-                                    <CardTitle className="text-xl font-black">Institutional Student Matrix</CardTitle>
-                                    <CardDescription className="text-sm font-medium">Click on a student to access the forensic fee ledger or update their profile.</CardDescription>
+                {/* TAB 1: STUDENT MATRIX */}
+                <TabsContent value="dashboard" className="m-0 focus-visible:ring-0 space-y-5">
+                    {/* Filters & Search Toolbar */}
+                    <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-4">
+                        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                            <div className="relative w-full md:w-96">
+                                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                                <Input 
+                                    placeholder="Search student by name, admission no, father..." 
+                                    className="pl-10 h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-medium text-slate-900 focus:border-orange-500"
+                                    value={searchQuery}
+                                    onChange={e => setSearchQuery(e.target.value)}
+                                />
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                                {/* Class Filter */}
+                                <div className="flex items-center gap-2">
+                                    <GraduationCap className="h-4 w-4 text-slate-400" />
+                                    <Select value={selectedClassId} onValueChange={setSelectedClassId}>
+                                        <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700 min-w-[150px]">
+                                            <SelectValue placeholder="All Classes" />
+                                        </SelectTrigger>
+                                        <SelectContent className="rounded-xl">
+                                            <SelectItem value="all">All Classes</SelectItem>
+                                            {(classFees || []).map(cf => (
+                                                <SelectItem key={cf.id} value={cf.id} className="font-medium text-xs">
+                                                    {cf.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
                                 </div>
+
+                                {/* Admission Type Filter */}
+                                <Select value={selectedStudentType} onValueChange={setSelectedStudentType}>
+                                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700 min-w-[130px]">
+                                        <SelectValue placeholder="All Types" />
+                                    </SelectTrigger>
+                                    <SelectContent className="rounded-xl">
+                                        <SelectItem value="all">All Enrollees</SelectItem>
+                                        <SelectItem value="Regular">Regular</SelectItem>
+                                        <SelectItem value="New">New Admission</SelectItem>
+                                    </SelectContent>
+                                </Select>
+
                                 {!isAdmin && <AddClassDialog />}
-                            </CardHeader>
-                            <CardContent className="p-0 text-slate-900">
-                                <Table>
-                                    <TableHeader className="bg-muted/50 border-none">
-                                        <TableRow className="border-none text-slate-900">
-                                            <TableHead className="pl-10 text-[10px] font-black uppercase tracking-widest py-4">ID / Adm No.</TableHead>
-                                            <TableHead className="text-[10px] font-black uppercase tracking-widest">Student Identity</TableHead>
-                                            <TableHead className="text-[10px] font-black uppercase tracking-widest">Class Context</TableHead>
-                                            <TableHead className="text-[10px] font-black uppercase tracking-widest text-center">Type</TableHead>
-                                            <TableHead className="text-[10px] font-black uppercase tracking-widest">Contact</TableHead>
-                                            <TableHead className="text-right pr-10 text-[10px] font-black uppercase tracking-widest">Action</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {filteredStudents.length > 0 ? (
-                                            filteredStudents.map(student => (
+                            </div>
+                        </div>
+                    </Card>
+
+                    {/* Students Table */}
+                    <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
+                        <CardHeader className="bg-slate-50/80 border-b border-slate-100 py-4 px-6 flex flex-row items-center justify-between">
+                            <div>
+                                <CardTitle className="text-base font-black text-slate-900">Institutional Student Roster</CardTitle>
+                                <CardDescription className="text-xs text-slate-500">
+                                    Showing {filteredStudents.length} of {students?.length || 0} registered students
+                                </CardDescription>
+                            </div>
+                        </CardHeader>
+
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader className="bg-slate-50 border-b border-slate-100">
+                                    <TableRow className="border-none text-slate-500">
+                                        <TableHead className="pl-6 text-[10px] font-black uppercase tracking-wider py-3.5">Adm No</TableHead>
+                                        <TableHead className="text-[10px] font-black uppercase tracking-wider">Student Profile</TableHead>
+                                        <TableHead className="text-[10px] font-black uppercase tracking-wider">Class Context</TableHead>
+                                        <TableHead className="text-[10px] font-black uppercase tracking-wider text-center">Admission</TableHead>
+                                        <TableHead className="text-[10px] font-black uppercase tracking-wider">Guardian Phone</TableHead>
+                                        <TableHead className="text-right pr-6 text-[10px] font-black uppercase tracking-wider">Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {filteredStudents.length > 0 ? (
+                                        filteredStudents.map(student => {
+                                            const studentClassName = classFees?.find(cf => cf.id === student.classId)?.name || 'N/A';
+                                            const initials = student.name
+                                                .split(' ')
+                                                .map(n => n[0])
+                                                .slice(0, 2)
+                                                .join('')
+                                                .toUpperCase();
+
+                                            return (
                                                 <TableRow 
                                                     key={student.id} 
-                                                    className="border-muted/50 hover:bg-orange-50/20 transition-all cursor-pointer group text-slate-900"
+                                                    className="border-b border-slate-100 hover:bg-orange-50/30 transition-colors cursor-pointer group text-slate-900"
                                                     onClick={() => setSelectedStudentId(student.id)}
                                                 >
-                                                    <TableCell className="pl-10 py-6 font-mono text-[11px] font-black text-orange-600">{student.admissionNo}</TableCell>
-                                                    <TableCell>
-                                                        <div className="font-black text-sm uppercase tracking-tight text-slate-700 group-hover:text-orange-600">{student.name}</div>
-                                                        <div className="text-[10px] font-bold text-muted-foreground uppercase opacity-60">S/O {student.fatherName}</div>
+                                                    <TableCell className="pl-6 py-4 font-mono text-xs font-black text-orange-600">
+                                                        {student.admissionNo}
                                                     </TableCell>
                                                     <TableCell>
-                                                        <Badge variant="outline" className="font-black text-[9px] uppercase border-primary/10 bg-white">
-                                                            {classFees?.find(cf => cf.id === student.classId)?.name || 'N/A'} - {student.section}
+                                                        <div className="flex items-center gap-3">
+                                                            <div className="h-9 w-9 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center font-black text-xs text-slate-700 shrink-0 group-hover:bg-orange-500 group-hover:text-white transition-colors">
+                                                                {initials}
+                                                            </div>
+                                                            <div>
+                                                                <div className="font-black text-xs uppercase tracking-tight text-slate-800 group-hover:text-orange-600 transition-colors">
+                                                                    {student.name}
+                                                                </div>
+                                                                <div className="text-[10px] text-slate-500 uppercase">
+                                                                    S/O {student.fatherName || 'Guardian'}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Badge variant="outline" className="font-bold text-[10px] border-slate-200 bg-slate-50 text-slate-700">
+                                                            {studentClassName} - {student.section || 'A'}
                                                         </Badge>
                                                     </TableCell>
                                                     <TableCell className="text-center">
-                                                        <Badge variant={student.studentType === 'New' ? 'default' : 'secondary'} className="text-[9px] font-black uppercase h-5">
-                                                            {student.studentType}
+                                                        <Badge 
+                                                            variant={student.studentType === 'New' ? 'default' : 'secondary'} 
+                                                            className={student.studentType === 'New' ? "text-[9px] font-black uppercase bg-orange-500 text-white" : "text-[9px] font-black uppercase bg-slate-100 text-slate-700"}
+                                                        >
+                                                            {student.studentType || 'Regular'}
                                                         </Badge>
                                                     </TableCell>
-                                                    <TableCell className="text-slate-900">
-                                                        <div className="text-xs font-bold">{student.phoneNumber}</div>
+                                                    <TableCell>
+                                                        <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                                                            <PhoneCall className="h-3 w-3 text-slate-400" />
+                                                            {student.phoneNumber || '—'}
+                                                        </div>
                                                         {student.privateVanMobile && (
-                                                            <div className="text-[9px] font-black uppercase text-blue-600">VAN: {student.privateVanMobile}</div>
+                                                            <div className="text-[9px] font-black uppercase text-blue-600 mt-0.5">
+                                                                VAN: {student.privateVanMobile}
+                                                            </div>
                                                         )}
                                                     </TableCell>
-                                                    <TableCell className="text-right pr-10">
-                                                        <div className="flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
+                                                    <TableCell className="text-right pr-6" onClick={e => e.stopPropagation()}>
+                                                        <div className="flex items-center justify-end gap-2">
                                                             <StudentPaymentQrDialog student={student} />
+                                                            <Button
+                                                                size="sm"
+                                                                onClick={() => setSelectedStudentId(student.id)}
+                                                                className="h-8 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-[10px] uppercase tracking-wider px-3 gap-1"
+                                                            >
+                                                                <Calculator className="h-3 w-3" /> Ledger
+                                                            </Button>
                                                             <EditStudentDialog student={student} />
-                                                            <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary"><ChevronRight className="h-4 w-4" /></Button>
                                                         </div>
                                                     </TableCell>
                                                 </TableRow>
-                                            ))
-                                        ) : (
-                                            <TableRow><TableCell colSpan={6} className="h-96 text-center text-muted-foreground italic">No students identified in this registry.</TableCell></TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
+                                            );
+                                        })
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={6} className="h-64 text-center text-slate-400 text-xs">
+                                                No students matched the selected filters.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
 
-                    <TabsContent value="ledger" className="m-0 focus-visible:ring-0">
-                        <Card className="rounded-[3rem] border-none shadow-2xl p-20 text-center text-muted-foreground italic bg-muted/10 border-2 border-dashed">
-                            <Calculator className="h-16 w-16 mx-auto opacity-10 mb-6" />
-                            <p className="text-xl font-black tracking-tight uppercase">Registry Selection Required</p>
-                            <p className="text-sm">Please select a student from the matrix above to initialize the forensic ledger.</p>
-                        </Card>
-                    </TabsContent>
+                {/* TAB 2: ONLINE GATEWAY */}
+                <TabsContent value="online_payments" className="m-0 focus-visible:ring-0">
+                    <OnlinePaymentPortal />
+                </TabsContent>
 
-                    <TabsContent value="online_payments" className="m-0 focus-visible:ring-0">
-                        <OnlinePaymentPortal />
-                    </TabsContent>
+                {/* TAB 3: STRUCTURE MASTER */}
+                <TabsContent value="master" className="m-0 focus-visible:ring-0">
+                    <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
+                        <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-row items-center justify-between">
+                            <div>
+                                <CardTitle className="text-base font-black text-slate-900">Fee Logic Repository</CardTitle>
+                                <CardDescription className="text-xs text-slate-500">Standardized templates for monthly billing logic and fee heads.</CardDescription>
+                            </div>
+                            <FeeStructureDialog />
+                        </CardHeader>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader className="bg-slate-50 border-b border-slate-100">
+                                    <TableRow className="border-none">
+                                        <TableHead className="pl-6 py-3.5 text-[10px] font-black uppercase text-slate-500">Category</TableHead>
+                                        <TableHead className="text-[10px] font-black uppercase text-slate-500">Grade Scope</TableHead>
+                                        <TableHead className="text-[10px] font-black uppercase text-slate-500">Admission Mode</TableHead>
+                                        <TableHead className="text-right pr-6 text-[10px] font-black uppercase text-slate-500">Action</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {feeStructures && feeStructures.length > 0 ? feeStructures.map(fs => (
+                                        <TableRow key={fs.id} className="border-b border-slate-100 hover:bg-orange-50/20 transition-colors">
+                                            <TableCell className="pl-6 py-4 font-black text-xs uppercase text-slate-800">{fs.studentCategory}</TableCell>
+                                            <TableCell>
+                                                <Badge variant="outline" className="font-bold text-[10px] border-slate-200 bg-slate-50">
+                                                    {classFees.find(c => c.id === fs.classId)?.name || 'N/A'} - {fs.section}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="font-bold text-xs text-slate-600">{fs.admissionType}</TableCell>
+                                            <TableCell className="text-right pr-6">
+                                                <Button variant="ghost" size="sm" className="h-8 rounded-xl font-bold uppercase text-[10px] text-orange-600 hover:bg-orange-50">
+                                                    Edit Template
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    )) : (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="h-48 text-center text-slate-400 text-xs">
+                                                No fee structures defined yet.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
 
-                    <TabsContent value="master" className="m-0 focus-visible:ring-0">
-                        <Card className="rounded-[3rem] border-none shadow-xl bg-white overflow-hidden text-slate-900">
-                            <CardHeader className="bg-muted/30 border-b py-8 px-10 flex flex-row items-center justify-between">
-                                <div><CardTitle className="text-xl font-black">Fee Logic Repository</CardTitle><CardDescription className="font-medium text-slate-900">Standardized templates for monthly billing logic.</CardDescription></div>
-                                <FeeStructureDialog />
-                            </CardHeader>
-                            <CardContent className="p-0">
-                                <Table>
-                                    <TableHeader className="bg-muted/50">
-                                        <TableRow className="border-none text-slate-900"><TableHead className="pl-10 py-4 text-[10px] font-black uppercase">Category</TableHead><TableHead className="text-[10px] font-black uppercase">Grade Scope</TableHead><TableHead className="text-[10px] font-black uppercase">Admission Mode</TableHead><TableHead className="text-right pr-10 text-[10px] font-black uppercase">Action</TableHead></TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {feeStructures.length > 0 ? feeStructures.map(fs => (
-                                            <TableRow key={fs.id} className="border-muted/50 hover:bg-orange-50/20 transition-all text-slate-900">
-                                                <TableCell className="pl-10 py-5 font-black text-sm uppercase text-slate-700">{fs.studentCategory}</TableCell>
-                                                <TableCell><Badge variant="outline" className="font-black text-[9px] uppercase">{classFees.find(c => c.id === fs.classId)?.name || 'N/A'} - {fs.section}</Badge></TableCell>
-                                                <TableCell className="font-bold text-xs">{fs.admissionType}</TableCell>
-                                                <TableCell className="text-right pr-10"><Button variant="ghost" size="sm" className="h-8 rounded-xl font-bold uppercase text-[10px]">Edit Template</Button></TableCell>
-                                            </TableRow>
-                                        )) : <TableRow><TableCell colSpan={4} className="h-64 text-center text-muted-foreground">No fee structures defined.</TableCell></TableRow>}
-                                    </TableBody>
-                                </Table>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
+                {/* TAB 4: CONCESSIONS */}
+                <TabsContent value="concessions" className="m-0 focus-visible:ring-0">
+                    <ManageDiscountsTab />
+                </TabsContent>
 
-                    <TabsContent value="concessions" className="m-0 focus-visible:ring-0">
-                        <ManageDiscountsTab />
-                    </TabsContent>
-
-                    <TabsContent value="audit" className="m-0 focus-visible:ring-0">
-                        <ReportsHub />
-                    </TabsContent>
-                </div>
+                {/* TAB 5: AUDIT REPORTS */}
+                <TabsContent value="audit" className="m-0 focus-visible:ring-0">
+                    <ReportsHub />
+                </TabsContent>
             </Tabs>
         </div>
     );
 }
-

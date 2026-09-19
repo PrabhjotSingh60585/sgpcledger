@@ -6,12 +6,16 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { QrCode, Copy, CheckCircle2, Share2, ExternalLink, IndianRupee, Smartphone, ShieldCheck } from 'lucide-react';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { 
+  QrCode, Copy, CheckCircle2, Share2, ExternalLink, IndianRupee, 
+  Smartphone, ShieldCheck, CreditCard, Sparkles, Loader2, Check 
+} from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase/provider';
 import { doc, getDoc } from 'firebase/firestore';
 import type { Student } from '@/lib/types';
-import Image from 'next/image';
+import { openRazorpayCheckout } from '@/lib/razorpay';
 
 interface StudentPaymentQrDialogProps {
   student: Student;
@@ -25,6 +29,8 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
   const [upiVpa, setUpiVpa] = React.useState('');
   const [instituteName, setInstituteName] = React.useState('SGPC Institution');
   const [customAmount, setCustomAmount] = React.useState<number>(defaultAmount);
+  const [isRazorpayProcessing, setIsRazorpayProcessing] = React.useState(false);
+  const [razorpayKeyId, setRazorpayKeyId] = React.useState('');
   const { toast } = useToast();
   const db = useFirestore();
 
@@ -33,6 +39,7 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
 
   React.useEffect(() => {
     if (!db || !open) return;
+    // Load UPI config
     getDoc(doc(db, 'system_settings', 'upi_config'))
       .then(snap => {
         if (snap.exists()) {
@@ -40,6 +47,16 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
           const branchConfig = data?.branches?.[student.branchId];
           setUpiVpa(branchConfig?.vpa || data?.globalVpa || '');
           setInstituteName(branchConfig?.name || data?.globalName || 'SGPC Institution');
+        }
+      })
+      .catch(() => {});
+
+    // Load Razorpay config
+    fetch(`/api/razorpay/config?branchId=${student.branchId}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.success && data.keyId) {
+          setRazorpayKeyId(data.keyId);
         }
       })
       .catch(() => {});
@@ -57,12 +74,12 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
     return `upi://pay?${params.toString()}`;
   }, [upiVpa, instituteName, student.admissionNo, customAmount]);
 
-  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=${encodeURIComponent(upiLink)}&margin=2`;
+  const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(upiLink)}&margin=2`;
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(paymentUrl);
     setCopied(true);
-    toast({ title: '📋 Payment Link Copied', description: 'Link copied to clipboard.' });
+    toast({ title: '📋 Payment Link Copied', description: 'Direct payment link copied to clipboard.' });
     setTimeout(() => setCopied(false), 2500);
   };
 
@@ -70,11 +87,91 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
     const parentPhone = student.fatherPhone || student.phoneNumber || student.parentPhone || '';
     const cleanPhone = parentPhone.replace(/\D/g, '');
     const phoneParam = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const amountText = customAmount > 0 ? ` of ₹${customAmount}` : '';
     const msg = encodeURIComponent(
-      `Dear Parent, please pay the fee for ${student.name} (Admission No: ${student.admissionNo}) using this secure online link:\n${paymentUrl}\n\nScan UPI QR or pay directly via Google Pay / PhonePe / Paytm.`
+      `Dear Parent, please complete the fee payment${amountText} for ${student.name} (Admission No: ${student.admissionNo}) using this secure portal:\n${paymentUrl}\n\nSupports instant online payment via Razorpay (Cards, GPay, PhonePe, Netbanking) or direct UPI QR transfer.`
     );
     const waUrl = phoneParam ? `https://wa.me/${phoneParam}?text=${msg}` : `https://wa.me/?text=${msg}`;
     window.open(waUrl, '_blank');
+  };
+
+  const handleInstantRazorpay = async () => {
+    if (!customAmount || customAmount <= 0) {
+      toast({ variant: 'destructive', title: 'Amount Required', description: 'Please enter a preset fee amount before launching checkout.' });
+      return;
+    }
+
+    setIsRazorpayProcessing(true);
+    try {
+      const orderRes = await fetch('/api/razorpay/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentId: student.id,
+          studentName: student.name,
+          admissionNo: student.admissionNo,
+          branchId: student.branchId,
+          amount: customAmount,
+          period: 'Counter Collection',
+        }),
+      });
+
+      const orderData = await orderRes.json();
+      if (!orderData.success) throw new Error(orderData.error || 'Failed to create order');
+
+      await openRazorpayCheckout({
+        key: orderData.keyId || razorpayKeyId,
+        amount: orderData.amount,
+        currency: orderData.currency || 'INR',
+        name: instituteName || 'SGPC Ledger',
+        description: `Fee Payment - ${student.name} (${student.admissionNo})`,
+        order_id: orderData.orderId,
+        prefill: {
+          name: student.fatherName || student.name,
+          contact: student.fatherPhone || student.phoneNumber,
+        },
+        notes: {
+          studentId: student.id,
+          admissionNo: student.admissionNo,
+        },
+        theme: { color: '#ea580c' },
+        handler: async (response) => {
+          const verifyRes = await fetch('/api/razorpay/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              orderId: response.razorpay_order_id,
+              paymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature,
+              studentId: student.id,
+              studentName: student.name,
+              admissionNo: student.admissionNo,
+              branchId: student.branchId,
+              amount: customAmount,
+              period: 'Counter Collection',
+              payerName: student.fatherName || student.name,
+              payerPhone: student.fatherPhone || student.phoneNumber,
+            }),
+          });
+
+          const verifyData = await verifyRes.json();
+          if (verifyData.success) {
+            toast({
+              title: '✅ Online Fee Realized',
+              description: `Receipt ${verifyData.receiptNo} created for ${student.name}.`,
+            });
+            setOpen(false);
+          }
+        },
+        modal: {
+          ondismiss: () => setIsRazorpayProcessing(false),
+        },
+      });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Payment Launch Failed', description: e.message });
+    } finally {
+      setIsRazorpayProcessing(false);
+    }
   };
 
   return (
@@ -82,96 +179,124 @@ export function StudentPaymentQrDialog({ student, trigger, defaultAmount = 0 }: 
       <DialogTrigger asChild>
         {trigger || (
           <Button variant="outline" size="sm" className="h-8 rounded-xl font-black text-xs gap-1.5 border-orange-500/20 text-orange-600 hover:bg-orange-50">
-            <QrCode className="h-3.5 w-3.5" />
-            <span>UPI Link</span>
+            <CreditCard className="h-3.5 w-3.5" />
+            <span>Collect Online</span>
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[480px] rounded-[2.5rem] border-none shadow-2xl p-0 overflow-hidden text-slate-900 bg-white">
-        <DialogHeader className="p-6 bg-gradient-to-r from-orange-500 to-amber-500 text-white shrink-0">
+      <DialogContent className="sm:max-w-[480px] rounded-3xl border-none shadow-2xl p-0 overflow-hidden text-slate-900 bg-white">
+        <DialogHeader className="p-5 bg-gradient-to-r from-orange-600 to-amber-600 text-white shrink-0">
           <div className="flex items-center justify-between">
-            <Badge className="bg-white/20 text-white border-none text-[10px] font-black uppercase tracking-wider">
-              Zero-Fee Real UPI Gateway
+            <Badge className="bg-white/20 text-white border-none text-[9px] font-black uppercase tracking-wider">
+              Razorpay & UPI Online Collection
             </Badge>
-            <span className="text-[10px] font-mono text-white/80">{student.admissionNo}</span>
+            <span className="text-[10px] font-mono text-white/90">{student.admissionNo}</span>
           </div>
           <DialogTitle className="text-xl font-black tracking-tight text-white mt-1">
             {student.name}
           </DialogTitle>
           <DialogDescription className="text-xs font-medium text-white/80">
-            {student.fatherName ? `S/D/O ${student.fatherName} • ` : ''}Instant parent payment portal
+            {student.fatherName ? `S/O ${student.fatherName} • ` : ''}Instant digital payment gateway
           </DialogDescription>
         </DialogHeader>
 
-        <div className="p-6 space-y-5">
-          {/* QR Code box */}
-          <div className="flex flex-col items-center justify-center p-4 bg-slate-50 rounded-3xl border-2 border-dashed border-slate-200">
-            <div className="bg-white p-3 rounded-2xl shadow-md border">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={qrUrl} alt="UPI QR Code" width={220} height={220} className="rounded-xl" />
-            </div>
-            <p className="text-[11px] font-bold text-slate-500 mt-2 flex items-center gap-1.5">
-              <Smartphone className="h-3.5 w-3.5 text-orange-500" />
-              Scan with GPay, PhonePe, Paytm, BHIM, or any UPI app
-            </p>
-            {upiVpa && (
-              <p className="text-[10px] font-mono text-slate-400 mt-0.5">
-                VPA: <span className="font-bold text-slate-700">{upiVpa}</span>
-              </p>
-            )}
-          </div>
-
-          {/* Amount input */}
-          <div className="space-y-1.5">
-            <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Preset Amount (Optional - ₹)</Label>
+        <div className="p-5 space-y-4">
+          {/* Preset Amount */}
+          <div className="space-y-1">
+            <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Collection Amount (₹)</Label>
             <div className="relative">
-              <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <IndianRupee className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-orange-600" />
               <Input
                 type="number"
-                placeholder="Parent can enter custom amount if empty"
-                className="pl-9 h-10 rounded-xl font-bold bg-slate-50 border-slate-200"
+                placeholder="Enter fee amount"
+                className="pl-9 h-10 rounded-xl font-black text-sm bg-slate-50 border-slate-200"
                 value={customAmount > 0 ? customAmount : ''}
                 onChange={e => setCustomAmount(parseFloat(e.target.value) || 0)}
               />
             </div>
           </div>
 
+          <Tabs defaultValue="razorpay" className="w-full">
+            <TabsList className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl">
+              <TabsTrigger value="razorpay" className="rounded-lg text-xs font-black uppercase tracking-wider gap-1.5 data-[state=active]:bg-white data-[state=active]:text-orange-600">
+                <Sparkles className="h-3.5 w-3.5" /> Razorpay
+              </TabsTrigger>
+              <TabsTrigger value="upi" className="rounded-lg text-xs font-black uppercase tracking-wider gap-1.5 data-[state=active]:bg-white data-[state=active]:text-orange-600">
+                <QrCode className="h-3.5 w-3.5" /> Direct UPI QR
+              </TabsTrigger>
+            </TabsList>
+
+            {/* TAB 1: RAZORPAY */}
+            <TabsContent value="razorpay" className="space-y-3 pt-2 m-0 focus-visible:ring-0">
+              <div className="p-4 bg-orange-50/70 border border-orange-100 rounded-2xl space-y-2">
+                <p className="text-xs font-black text-slate-800">Instant On-the-Spot Collection</p>
+                <p className="text-[11px] text-slate-500 leading-relaxed">
+                  Open Razorpay checkout directly on this terminal for card, netbanking or UPI payment by parent. Automatic receipt generated on success.
+                </p>
+                <Button
+                  onClick={handleInstantRazorpay}
+                  disabled={isRazorpayProcessing || !customAmount || customAmount <= 0}
+                  className="w-full h-11 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-black text-xs uppercase tracking-wider shadow-md gap-2"
+                >
+                  {isRazorpayProcessing ? (
+                    <><Loader2 className="h-4 w-4 animate-spin" /> Launching Gateway...</>
+                  ) : (
+                    <><Sparkles className="h-4 w-4" /> Collect ₹{customAmount || 0} via Razorpay</>
+                  )}
+                </Button>
+              </div>
+            </TabsContent>
+
+            {/* TAB 2: UPI QR */}
+            <TabsContent value="upi" className="space-y-3 pt-2 m-0 focus-visible:ring-0">
+              <div className="flex flex-col items-center justify-center p-3 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                <div className="bg-white p-2 rounded-xl shadow-sm border">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={qrUrl} alt="UPI QR Code" width={180} height={180} className="rounded-lg" />
+                </div>
+                <p className="text-[10px] text-slate-500 mt-2 font-mono">
+                  VPA: <span className="font-bold text-slate-700">{upiVpa || 'Configuring...'}</span>
+                </p>
+              </div>
+            </TabsContent>
+          </Tabs>
+
           {/* Payment Link URL */}
-          <div className="space-y-1.5">
-            <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Parent Direct Payment URL</Label>
+          <div className="space-y-1">
+            <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Parent Link</Label>
             <div className="flex gap-2">
               <Input
                 readOnly
                 value={paymentUrl}
-                className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200 truncate"
+                className="h-9 rounded-xl font-mono text-xs bg-slate-50 border-slate-200 truncate"
               />
               <Button
                 variant="outline"
                 size="icon"
                 onClick={handleCopyLink}
-                className="h-10 w-10 shrink-0 rounded-xl hover:bg-orange-50 hover:text-orange-600"
+                className="h-9 w-9 shrink-0 rounded-xl hover:bg-orange-50 hover:text-orange-600 border-slate-200"
               >
-                {copied ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+                {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
               </Button>
             </div>
           </div>
 
           {/* Action buttons */}
-          <div className="grid grid-cols-2 gap-3 pt-1">
+          <div className="grid grid-cols-2 gap-2 pt-1">
             <Button
               onClick={handleWhatsAppShare}
-              className="h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-md"
+              className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider gap-2 shadow-sm"
             >
-              <Share2 className="h-4 w-4" />
-              WhatsApp Parent
+              <Share2 className="h-3.5 w-3.5" />
+              WhatsApp Link
             </Button>
             <Button
               variant="outline"
               onClick={() => window.open(paymentUrl, '_blank')}
-              className="h-11 rounded-xl border-slate-200 font-black text-xs uppercase tracking-wider gap-2 hover:bg-slate-50"
+              className="h-10 rounded-xl border-slate-200 font-black text-xs uppercase tracking-wider gap-2 hover:bg-slate-50"
             >
-              <ExternalLink className="h-4 w-4" />
-              Open Gateway
+              <ExternalLink className="h-3.5 w-3.5" />
+              Open Portal
             </Button>
           </div>
         </div>

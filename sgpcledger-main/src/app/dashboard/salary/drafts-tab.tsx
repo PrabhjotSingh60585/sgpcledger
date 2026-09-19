@@ -106,7 +106,17 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   
   const selectedGroup = React.useMemo(() => employeeGroups.find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
 
-  const actions = isAdmin ? ['edit', 'delete'] : ['edit', 'submit', 'delete'];
+  const actions = ['edit', 'submit', 'delete'];
+
+  const handleSubmitAllForApproval = async () => {
+    try {
+      if (!userSalaries.length) return;
+      await submitAllDraftsForApproval();
+      toast({ title: 'Submitted to Admin', description: 'All draft salaries have been submitted to administrator for approval.' });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Error', description: e.message || 'Submission failed.' });
+    }
+  };
 
   const handleMoveAllToAudit = async () => {
     try {
@@ -228,9 +238,14 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                             <Badge variant="outline" className="ml-4 font-black h-6 border-slate-200 text-slate-900">{userSalaries.length}</Badge>
                         </div>
                     </AccordionTrigger>
-                    {userSalaries.length > 0 && !isAdmin && (
-                        <div className='flex items-center gap-3 mr-8 text-slate-900'>
-                            <Button size="sm" variant="outline" onClick={handleMoveAllToAudit} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-2 border-primary/20 text-primary"><Send className='h-3.5 w-3.5' /> Move All to Audit</Button>
+                    {userSalaries.length > 0 && (
+                        <div className='flex items-center gap-2 mr-8 text-slate-900'>
+                            <Button size="sm" variant="outline" onClick={handleMoveAllToAudit} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-2 border-primary/20 text-primary hover:bg-primary/5">
+                                <Send className='h-3.5 w-3.5' /> Move All to Audit
+                            </Button>
+                            <Button size="sm" onClick={handleSubmitAllForApproval} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-2 bg-primary text-white shadow-md hover:bg-primary/90">
+                                <Send className='h-3.5 w-3.5' /> Submit All to Admin
+                            </Button>
                              <AlertDialog>
                                 <AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-10 w-10 rounded-full text-destructive hover:bg-destructive/10"><Trash2 className="h-5 w-5" /></Button></AlertDialogTrigger>
                                 <AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900">

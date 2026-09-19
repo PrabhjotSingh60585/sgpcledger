@@ -11,28 +11,60 @@ export async function generateChecksum(text: string) {
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+export interface SecurePdfOptions {
+  verificationBaseUrl?: string;
+  creatorName?: string;
+  creatorEmail?: string;
+  creatorRole?: string;
+  branchName?: string;
+  approvalStatus?: 'Draft' | 'Submitted' | 'Branch Approved' | 'Admin Sanctioned' | 'Rejected' | 'Approved';
+  isApproved?: boolean;
+  approvedBy?: string;
+  approverName?: string;
+  approverRole?: string;
+  approverEmail?: string;
+  approvedAt?: string;
+  signatoryAuthority?: string;
+  approvalRemarks?: string;
+  institutionName?: string;
+  metadata?: Record<string, any>;
+}
+
 export async function generateSecurePdf(
   db: Firestore | null,
   docInstance: any, // jsPDF instance
   title: string,
   userId: string,
   branchId: string,
-  verificationBaseUrl: string = ''
+  optionsOrBaseUrl?: string | SecurePdfOptions
 ): Promise<any> {
   const docId = uuidv4();
   const timestamp = new Date().toISOString();
+
+  // Normalize options
+  const options: SecurePdfOptions =
+    typeof optionsOrBaseUrl === 'string'
+      ? { verificationBaseUrl: optionsOrBaseUrl }
+      : optionsOrBaseUrl || {};
   
   // Use a sensible default if baseUrl is empty
-  const baseUrl = verificationBaseUrl || (typeof window !== 'undefined' ? window.location.origin : 'https://ledger.sgpc.net');
+  const baseUrl = options.verificationBaseUrl || (typeof window !== 'undefined' ? window.location.origin : 'https://ledger.sgpc.net');
   
-  const checksumString = `${docId}|${title}|${timestamp}|${userId}`;
+  const checksumString = `${docId}|${title}|${timestamp}|${userId}|${branchId}`;
   const checksum = await generateChecksum(checksumString);
   
   const qrUrl = `${baseUrl}/verify?id=${docId}`;
   
   try {
-    // Generate QR Code Data URL
-    const qrDataUrl = await QRCode.toDataURL(qrUrl, { margin: 1, width: 100 });
+    // Generate QR Code Data URL with clean high-contrast presentation
+    const qrDataUrl = await QRCode.toDataURL(qrUrl, { 
+      margin: 1, 
+      width: 120,
+      color: {
+        dark: '#081b33',
+        light: '#ffffff'
+      }
+    });
     
     // Apply footer with QR code to all pages
     const pageCount = docInstance.getNumberOfPages();
@@ -42,31 +74,54 @@ export async function generateSecurePdf(
       const pageWidth = pageSize.width ? pageSize.width : pageSize.getWidth();
       const pageHeight = pageSize.height ? pageSize.height : pageSize.getHeight();
       
-      // Draw line
-      docInstance.setDrawColor(200, 200, 200);
-      docInstance.line(40, pageHeight - 60, pageWidth - 40, pageHeight - 60);
+      // Draw security rule
+      docInstance.setDrawColor(210, 215, 225);
+      docInstance.setLineWidth(0.75);
+      docInstance.line(30, pageHeight - 55, pageWidth - 30, pageHeight - 55);
       
-      // Add QR Code
-      docInstance.addImage(qrDataUrl, 'PNG', pageWidth - 90, pageHeight - 55, 40, 40);
+      // Embed high-clarity QR Code
+      docInstance.addImage(qrDataUrl, 'PNG', pageWidth - 80, pageHeight - 52, 45, 45);
       
-      // Add Security Text
-      docInstance.setFontSize(8);
-      docInstance.setTextColor(100, 100, 100);
-      docInstance.text(`Secure Document ID: ${docId}`, 40, pageHeight - 45);
-      docInstance.text(`Generated On: ${new Date(timestamp).toLocaleString()}`, 40, pageHeight - 35);
-      docInstance.text(`Scan QR code or visit ${baseUrl.replace('https://', '').replace('http://', '')}/verify to check authenticity`, 40, pageHeight - 25);
+      // Security Meta & Real-time Verification Text
+      docInstance.setFontSize(7.5);
+      docInstance.setTextColor(70, 80, 95);
+      
+      const creatorInfo = options.creatorName ? `${options.creatorName}${options.creatorRole ? ` (${options.creatorRole})` : ''}` : userId;
+      const branchDisplay = options.branchName ? options.branchName : branchId;
+      const approvalTag = options.approvalStatus || (options.isApproved ? 'Branch Approved' : 'Real-Time Tracked');
+      
+      docInstance.text(`SGPC SECURE DOC ID: ${docId}`, 30, pageHeight - 42);
+      docInstance.text(`ISSUED BY: ${creatorInfo}  |  BRANCH: ${branchDisplay}`, 30, pageHeight - 33);
+      docInstance.text(`STATUS: [${approvalTag}]  |  DATE: ${new Date(timestamp).toLocaleString('en-IN')}`, 30, pageHeight - 24);
+      docInstance.setTextColor(110, 120, 135);
+      docInstance.text(`Scan QR code or visit ${baseUrl.replace(/^https?:\/\//, '')}/verify?id=${docId} for live verification`, 30, pageHeight - 15);
     }
     
-    // Save log to Firestore
+    // Save log to Firestore collection 'secure_documents'
     if (db) {
       const logData: SecureDocumentLog = {
         id: docId,
         type: 'PDF',
         title,
         generatedBy: userId,
+        creatorName: options.creatorName || (typeof window !== 'undefined' ? (localStorage.getItem('rememberedEmail') || 'Branch Officer') : 'Branch Officer'),
+        creatorEmail: options.creatorEmail || (userId.includes('@') ? userId : undefined),
+        creatorRole: options.creatorRole || 'Branch User',
         branchId,
+        branchName: options.branchName || branchId,
         timestamp,
-        checksum
+        checksum,
+        approvalStatus: options.approvalStatus || (options.isApproved ? 'Branch Approved' : 'Submitted'),
+        isApproved: options.isApproved ?? true,
+        approvedBy: options.approvedBy || userId,
+        approverName: options.approverName || options.creatorName || 'Branch In-Charge',
+        approverRole: options.approverRole || 'Branch Manager / Accounts Incharge',
+        approverEmail: options.approverEmail,
+        approvedAt: options.approvedAt || timestamp,
+        signatoryAuthority: options.signatoryAuthority || 'SGPC Institutional Authority',
+        approvalRemarks: options.approvalRemarks || 'Certified authentic and registered in SGPC institutional ledger ledger stream.',
+        institutionName: options.institutionName || 'Shiromani Gurdwara Parbandhak Committee',
+        metadata: options.metadata || {},
       };
       await setDoc(doc(db, 'secure_documents', docId), logData);
     }
@@ -75,4 +130,31 @@ export async function generateSecurePdf(
   }
   
   return docInstance;
+}
+
+/**
+ * Updates an existing secure document's approval status in real time.
+ * Triggers instant real-time UI updates on any active /verify page listeners.
+ */
+export async function updateSecureDocumentApproval(
+  db: Firestore,
+  docId: string,
+  approvalDetails: {
+    approvalStatus: 'Draft' | 'Submitted' | 'Branch Approved' | 'Admin Sanctioned' | 'Rejected' | 'Approved';
+    isApproved: boolean;
+    approvedBy: string;
+    approverName?: string;
+    approverRole?: string;
+    approverEmail?: string;
+    approvedAt?: string;
+    signatoryAuthority?: string;
+    approvalRemarks?: string;
+  }
+): Promise<void> {
+  if (!db || !docId) return;
+  const docRef = doc(db, 'secure_documents', docId);
+  await setDoc(docRef, {
+    ...approvalDetails,
+    approvedAt: approvalDetails.approvedAt || new Date().toISOString(),
+  }, { merge: true });
 }

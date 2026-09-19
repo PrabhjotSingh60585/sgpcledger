@@ -208,7 +208,17 @@ export function WorkflowsClient() {
         doc,
         `Sanction Order - ${req.referenceTitle} - INR ${req.amount}`,
         currentUser?.uid || 'system',
-        currentBranchId || 'main'
+        currentBranchId || 'main',
+        {
+          creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Workflow Officer',
+          creatorEmail: currentUserProfile?.email || currentUser?.email || undefined,
+          creatorRole: currentUserProfile?.role || 'Admin',
+          branchName: currentUserProfile?.branchName || currentBranchId || 'SGPC Central Office',
+          approvalStatus: 'Admin Sanctioned',
+          isApproved: true,
+          approverName: currentUserProfile?.displayName || 'Chief Sanctioning Authority',
+          signatoryAuthority: 'SGPC Executive Committee / Finance Controller',
+        }
       );
 
       doc.save(`SGPC_Sanction_${req.referenceId}_${req.id.slice(0, 6)}.pdf`);

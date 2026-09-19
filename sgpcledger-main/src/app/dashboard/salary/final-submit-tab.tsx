@@ -232,17 +232,23 @@ const SalaryTable = ({
 );
 
 
-export default function ApprovalsTab({ navigateToTab }: { navigateToTab: (tab: string) => void; }) {
+export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab: string) => void; }) {
   const { salaries, employees, currentUser, currentUserProfile, currentUserRole, deleteSalary, updateSalaryStatus } = useData();
   const { toast } = useToast();
 
   const userSalaries = React.useMemo(() => {
     let relevantSalaries = salaries || [];
-    if (currentUserRole !== 'admin') {
-        relevantSalaries = relevantSalaries.filter(s => s.createdBy === currentUser?.uid);
+    const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
+    if (currentUserRole !== 'admin' || isBabaAjapalUser) {
+        relevantSalaries = relevantSalaries.filter(s => 
+            s.createdBy === currentUser?.uid || 
+            s.branchId === currentUserProfile?.branchId || 
+            s.branchId === 'babaajapalsingh@gmail.com' ||
+            (isBabaAjapalUser && (s.branchId === 'babaajapalsingh@gmail.com' || s.createdBy === currentUser?.uid))
+        );
     }
     return relevantSalaries.sort((a, b) => (employees.find(e => e.id === a.employeeId)?.srNo || 9999) - (employees.find(e => e.id === b.employeeId)?.srNo || 9999));
-  }, [salaries, currentUser, currentUserRole, employees]);
+  }, [salaries, currentUser, currentUserRole, currentUserProfile, employees]);
   
   const draftSalaries = React.useMemo(() => userSalaries.filter(s => s.status === 'draft'), [userSalaries]);
   const reviewSalaries = React.useMemo(() => userSalaries.filter(s => s.status === 'review'), [userSalaries]);
@@ -342,7 +348,7 @@ export default function ApprovalsTab({ navigateToTab }: { navigateToTab: (tab: s
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
-                    <SalaryTable salaries={draftSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['delete']} />
+                    <SalaryTable salaries={draftSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['submit', 'delete']} />
                 </AccordionContent>
             </AccordionItem>
             <AccordionItem value="pending-approval">

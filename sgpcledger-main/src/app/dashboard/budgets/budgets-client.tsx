@@ -222,7 +222,17 @@ export function BudgetsClient() {
         doc,
         `Fiscal Budget Audit Report - ${selectedFiscalYear}`,
         currentUser?.uid || 'system',
-        currentBranchId || 'main'
+        currentBranchId || 'main',
+        {
+          creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Budget Officer',
+          creatorEmail: currentUserProfile?.email || currentUser?.email || undefined,
+          creatorRole: currentUserProfile?.role || 'Admin',
+          branchName: currentUserProfile?.branchName || currentBranchId || 'SGPC Central Accounts',
+          approvalStatus: 'Admin Sanctioned',
+          isApproved: true,
+          approverName: currentUserProfile?.displayName || 'Finance Secretary',
+          signatoryAuthority: 'SGPC Institutional Budget & Finance Directorate',
+        }
       );
 
       doc.save(`SGPC_Budget_Audit_${selectedFiscalYear}.pdf`);

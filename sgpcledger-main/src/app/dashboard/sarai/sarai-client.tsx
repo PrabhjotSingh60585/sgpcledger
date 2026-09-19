@@ -250,7 +250,17 @@ export function SaraiClient() {
         doc,
         `Sarai Allotment Slip - Room ${room?.roomNumber || ''} - ${guest?.name || ''}`,
         currentUser?.uid || 'system',
-        currentBranchId || 'main'
+        currentBranchId || 'main',
+        {
+          creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Sarai Manager',
+          creatorEmail: currentUserProfile?.email || currentUser?.email || undefined,
+          creatorRole: currentUserProfile?.role || 'Branch User',
+          branchName: currentUserProfile?.branchName || currentBranchId || 'SGPC Sarai Desk',
+          approvalStatus: 'Branch Approved',
+          isApproved: true,
+          approverName: currentUserProfile?.displayName || 'Sarai Desk Officer',
+          signatoryAuthority: 'SGPC Sarai Administration',
+        }
       );
 
       doc.save(`Sarai_Slip_${room?.roomNumber || 'Booking'}_${booking.id.slice(0, 6)}.pdf`);
