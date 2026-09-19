@@ -169,7 +169,7 @@ export function WorkflowsClient() {
         ['Voucher / Reference', req.referenceId],
         ['Department / Category', req.module.toUpperCase()],
         ['Title / Purpose', req.referenceTitle],
-        ['Sanctioned Amount', `INR ${req.amount.toLocaleString()}`],
+        ['Sanctioned Amount', `INR ${Number(req.amount || 0).toLocaleString()}`],
         ['Initiated By', req.requestedByName],
         ['Current Governance Status', req.status.toUpperCase()],
         ['Initiation Date', format(new Date(req.createdAt), 'dd MMM yyyy, hh:mm a')]
@@ -490,7 +490,7 @@ export function WorkflowsClient() {
                         </div>
                         <div className="text-right">
                           <div className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-                            ₹{req.amount.toLocaleString()}
+                            ₹{Number(req.amount || 0).toLocaleString()}
                           </div>
                           <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[11px] gap-1">
                             <Clock className="w-3 h-3" /> Tier {currentStep} of {totalSteps}: {currentRole}
@@ -597,7 +597,7 @@ export function WorkflowsClient() {
                       {policy.title}
                     </CardTitle>
                     <CardDescription className="text-xs">
-                      Threshold: ₹{policy.minAmount.toLocaleString()} {policy.maxAmount ? `to ₹${policy.maxAmount.toLocaleString()}` : 'and above'}
+                      Threshold: ₹{Number(policy.minAmount || 0).toLocaleString()} {policy.maxAmount ? `to ₹${Number(policy.maxAmount || 0).toLocaleString()}` : 'and above'}
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-2 pt-1">
@@ -656,7 +656,7 @@ export function WorkflowsClient() {
                           <div className="text-[10px] text-muted-foreground font-mono">Ref: {req.referenceId}</div>
                         </TableCell>
                         <TableCell><Badge variant="outline">{req.module}</Badge></TableCell>
-                        <TableCell className="font-bold text-xs font-mono">₹{req.amount.toLocaleString()}</TableCell>
+                        <TableCell className="font-bold text-xs font-mono">₹{Number(req.amount || 0).toLocaleString()}</TableCell>
                         <TableCell className="text-xs text-muted-foreground">{req.requestedByName}</TableCell>
                         <TableCell>
                           <Badge

@@ -64,9 +64,9 @@ export default function StockItemsTab() {
                 </TableCell>
                 <TableCell className="text-center font-bold text-xs text-muted-foreground uppercase">{item.unit}</TableCell>
                 <TableCell className={cn("text-right font-black text-sm", isLow ? "text-red-600" : "text-slate-900")}>
-                    {item.quantity.toLocaleString()}
+                    {Number(item.quantity || 0).toLocaleString()}
                 </TableCell>
-                <TableCell className="text-right font-bold text-xs text-slate-400">{item.reorderLevel.toLocaleString()}</TableCell>
+                <TableCell className="text-right font-bold text-xs text-slate-400">{Number(item.reorderLevel || 0).toLocaleString()}</TableCell>
                 <TableCell className="text-right pr-8">
                     <div className='flex items-center justify-end gap-2'>
                         <StockAdjustmentDialog item={item} />

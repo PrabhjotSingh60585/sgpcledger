@@ -87,7 +87,7 @@ function EmployeeListContent() {
             `${emp.title ? `${emp.title} ` : ''}${emp.name}`,
             emp.designation,
             getExpiryLabel(emp),
-            emp.amount.toLocaleString('en-IN')
+            Number(emp.amount || 0).toLocaleString('en-IN')
         ]);
 
         (doc as any).autoTable({
@@ -178,7 +178,7 @@ function EmployeeListContent() {
                                         <TableCell>{emp.title ? `${emp.title} ` : ''}{emp.name}</TableCell>
                                         <TableCell>{emp.designation}</TableCell>
                                         <TableCell className="font-semibold">{getExpiryLabel(emp)}</TableCell>
-                                        <TableCell className='text-right'>{emp.amount.toLocaleString('en-IN')}</TableCell>
+                                        <TableCell className='text-right'>{Number(emp.amount || 0).toLocaleString('en-IN')}</TableCell>
                                     </TableRow>
                                 ))
                             ) : (

@@ -89,7 +89,7 @@ export function InventoryClient() {
 
         <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group border">
             <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-slate-500 flex items-center gap-2"><TrendingUp className="h-3 w-3 text-amber-500" /> Total Stock Volume</CardTitle></CardHeader>
-            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900 dark:text-white font-mono">{stats.totalVolume.toLocaleString()} Units</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Physical store units</p></CardContent>
+            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900 dark:text-white font-mono">{Number(stats.totalVolume || 0).toLocaleString()} Units</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Physical store units</p></CardContent>
         </Card>
       </div>
 

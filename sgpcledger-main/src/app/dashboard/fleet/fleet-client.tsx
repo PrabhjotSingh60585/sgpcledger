@@ -346,7 +346,7 @@ export function FleetClient() {
         v.makeModel,
         v.type,
         v.driverName || 'Unassigned',
-        `${v.currentOdometer.toLocaleString()} km`,
+        `${Number(v.currentOdometer || 0).toLocaleString()} km`,
         v.status
       ]);
 
@@ -989,14 +989,14 @@ export function FleetClient() {
                           <TableCell><Badge variant="outline">{log.fuelType}</Badge></TableCell>
                           <TableCell className="font-semibold text-xs">{log.quantityLiters} L</TableCell>
                           <TableCell className="text-xs">
-                            <div className="font-bold text-slate-900 dark:text-slate-100">₹{log.totalCost.toLocaleString()}</div>
+                            <div className="font-bold text-slate-900 dark:text-slate-100">₹{Number(log.totalCost || 0).toLocaleString()}</div>
                             <div className="text-[10px] text-muted-foreground">@ ₹{log.pricePerLiter}/L</div>
                           </TableCell>
                           <TableCell className="text-xs">
                             <div>{log.fuelStation}</div>
                             {log.receiptNumber && <div className="text-muted-foreground text-[10px]">Slip: {log.receiptNumber}</div>}
                           </TableCell>
-                          <TableCell className="text-right font-mono text-xs">{log.odometer.toLocaleString()} km</TableCell>
+                          <TableCell className="text-right font-mono text-xs">{Number(log.odometer || 0).toLocaleString()} km</TableCell>
                         </TableRow>
                       );
                     })
@@ -1046,7 +1046,7 @@ export function FleetClient() {
                           <TableCell className="text-xs font-medium">{m.garageName}</TableCell>
                           <TableCell className="text-xs text-muted-foreground">{m.details}</TableCell>
                           <TableCell className="text-right font-bold text-xs text-rose-700 dark:text-rose-400">
-                            ₹{m.cost.toLocaleString()}
+                            ₹{Number(m.cost || 0).toLocaleString()}
                           </TableCell>
                         </TableRow>
                       );

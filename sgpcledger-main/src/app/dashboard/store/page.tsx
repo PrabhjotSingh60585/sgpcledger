@@ -61,7 +61,7 @@ export default function StoreManagementPage() {
 
         <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group">
             <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-indigo-600 flex items-center gap-2"><TrendingUp className="h-3 w-3" /> Store Volume</CardTitle></CardHeader>
-            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900">{stats.totalVolume.toLocaleString()} Units</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Aggregated store inventory</p></CardContent>
+            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900">{Number(stats.totalVolume || 0).toLocaleString()} Units</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Aggregated store inventory</p></CardContent>
         </Card>
       </div>
 

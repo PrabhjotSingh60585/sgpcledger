@@ -216,8 +216,8 @@ export function SaraiClient() {
         ['Room Number & Type', `Room ${room?.roomNumber || 'N/A'} (${room?.type || 'Standard'})`],
         ['Check-In Date', format(new Date(booking.checkInDate), 'dd MMM yyyy')],
         ['Check-Out Date', format(new Date(booking.checkOutDate), 'dd MMM yyyy')],
-        ['Room Rent Paid', `INR ${booking.amountPaid.toLocaleString()}`],
-        ['Refundable Security Deposit', `INR ${booking.securityDeposit.toLocaleString()}`],
+        ['Room Rent Paid', `INR ${Number(booking.amountPaid || 0).toLocaleString()}`],
+        ['Refundable Security Deposit', `INR ${Number(booking.securityDeposit || 0).toLocaleString()}`],
         ['Payment Method', booking.paymentMode],
         ['Current Booking Status', booking.status.toUpperCase()],
       ];
@@ -585,7 +585,7 @@ export function SaraiClient() {
             <CreditCard className="w-5 h-5 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">₹{totalCollection.toLocaleString()}</div>
+            <div className="text-2xl font-bold text-blue-600">₹{Number(totalCollection || 0).toLocaleString()}</div>
             <p className="text-xs text-muted-foreground mt-1">Total revenue collected</p>
           </CardContent>
         </Card>

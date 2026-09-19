@@ -182,9 +182,9 @@ export function BudgetsClient() {
 
       const summaryTable = [
         ['Fiscal Year Period', selectedFiscalYear],
-        ['Total Sanctioned Outlay', `INR ${totalAllocated.toLocaleString()}`],
-        ['Total Actual Expenditure & Advances', `INR ${totalUtilizedAll.toLocaleString()}`],
-        ['Net Remaining Treasury Balance', `INR ${totalRemainingAll.toLocaleString()}`],
+        ['Total Sanctioned Outlay', `INR ${Number(totalAllocated || 0).toLocaleString()}`],
+        ['Total Actual Expenditure & Advances', `INR ${Number(totalUtilizedAll || 0).toLocaleString()}`],
+        ['Net Remaining Treasury Balance', `INR ${Number(totalRemainingAll || 0).toLocaleString()}`],
         ['Institutional Burn Rate', `${overallBurnRate}%`],
         ['Heads in Critical Threshold (>80%)', `${highRiskCount} heads`]
       ];
@@ -200,9 +200,9 @@ export function BudgetsClient() {
 
       const headsTable = budgetAnalytics.map(b => [
         b.budgetHeadName,
-        `INR ${b.effectiveCap.toLocaleString()}`,
-        `INR ${b.totalUtilized.toLocaleString()}`,
-        `INR ${b.remainingBalance.toLocaleString()}`,
+        `INR ${Number(b.effectiveCap || 0).toLocaleString()}`,
+        `INR ${Number(b.totalUtilized || 0).toLocaleString()}`,
+        `INR ${Number(b.remainingBalance || 0).toLocaleString()}`,
         `${b.percentageUsed}%`,
         b.isOverBudget ? 'OVERRUN' : b.isOverThreshold ? 'WARNING' : 'HEALTHY'
       ]);

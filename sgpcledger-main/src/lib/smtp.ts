@@ -2089,7 +2089,7 @@ export function buildPaymentConfirmationEmailHtml(params: {
 
       <div class="amount-display">
         <div class="amount-label">Amount Paid</div>
-        <div class="amount-value">₹${amount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+        <div class="amount-value">₹${Number(amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
       </div>
 
       <table class="details-table">
@@ -2189,7 +2189,7 @@ export function buildBudgetAllocationEmailHtml(params: {
       </p>
       <div class="amount-display">
         <div class="amount-label">Sanctioned Annual Allotment</div>
-        <div class="amount-value">₹${preapprovedAmount.toLocaleString('en-IN', { minimumFractionDigits: 0 })}</div>
+        <div class="amount-value">₹${Number(preapprovedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 0 })}</div>
       </div>
       <table class="details-table">
         <tr><td class="details-label">Budget Head Name</td><td class="details-value">${headName}</td></tr>
@@ -2274,7 +2274,7 @@ export function buildAdvanceSummarySanctionEmailHtml(params: {
       </p>
       <div class="amount-display">
         <div class="amount-label">Total Sanctioned Advances Corpus</div>
-        <div class="amount-value">₹${totalSanctionedAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+        <div class="amount-value">₹${Number(totalSanctionedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
       </div>
       <table class="details-table">
         <tr><td class="details-label">Reporting Period</td><td class="details-value">${periodName}</td></tr>
@@ -2363,12 +2363,12 @@ export function buildAdvanceSettlementEmailHtml(params: {
       </p>
       <div class="amount-display">
         <div class="amount-label">Settled / Adjusted Amount</div>
-        <div class="amount-value">₹${adjustedAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+        <div class="amount-value">₹${Number(adjustedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
       </div>
       <table class="details-table">
         <tr><td class="details-label">Advance Reference ID</td><td class="details-value">${advanceId}</td></tr>
         <tr><td class="details-label">Purpose / Budget Head</td><td class="details-value">${purpose}</td></tr>
-        <tr><td class="details-label">Remaining Balance</td><td class="details-value" style="color: #047857; font-weight: 900;">₹${remainingBalance.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>
+        <tr><td class="details-label">Remaining Balance</td><td class="details-value" style="color: #047857; font-weight: 900;">₹${Number(remainingBalance || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td></tr>
         <tr><td class="details-label">Settled By</td><td class="details-value">${settledBy}</td></tr>
       </table>
       <div class="cta-container">
@@ -2449,7 +2449,7 @@ export function buildPayrollBatchDisbursalEmailHtml(params: {
       </p>
       <div class="amount-display">
         <div class="amount-label">Net Disbursable Salary Corpus</div>
-        <div class="amount-value">₹${totalNetSalary.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+        <div class="amount-value">₹${Number(totalNetSalary || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
       </div>
       <table class="details-table">
         <tr><td class="details-label">Payroll Period</td><td class="details-value">${monthName} ${year}</td></tr>
@@ -2535,7 +2535,7 @@ export function buildPOIndentCreatedEmailHtml(params: {
       </p>
       <div class="amount-display">
         <div class="amount-label">Estimated Indent Total</div>
-        <div class="amount-value">₹${estimatedTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+        <div class="amount-value">₹${Number(estimatedTotal || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
       </div>
       <table class="details-table">
         <tr><td class="details-label">Purchase Order ID</td><td class="details-value">${poNumber}</td></tr>
@@ -2620,7 +2620,7 @@ export function buildPOBranchAuthorizedEmailHtml(params: {
       </p>
       <div class="amount-display">
         <div class="amount-label">Sanction Requested Amount</div>
-        <div class="amount-value">₹${totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+        <div class="amount-value">₹${Number(totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
       </div>
       <table class="details-table">
         <tr><td class="details-label">Purchase Order ID</td><td class="details-value">${poNumber}</td></tr>
@@ -2708,7 +2708,7 @@ export function buildPOFinalExecutiveSanctionEmailHtml(params: {
       </p>
       <div class="amount-display">
         <div class="amount-label">Sanctioned Order Value</div>
-        <div class="amount-value">₹${totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+        <div class="amount-value">₹${Number(totalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
       </div>
       <table class="details-table">
         <tr><td class="details-label">Purchase Order ID</td><td class="details-value">${poNumber}</td></tr>
@@ -2960,7 +2960,7 @@ export function buildGrantSanctionOrderEmailHtml(params: {
       </p>
       <div class="amount-display">
         <div class="amount-label">Sanctioned Grant Corpus</div>
-        <div class="amount-value">₹${sanctionedAmount.toLocaleString('en-IN', { minimumFractionDigits: 0 })}</div>
+        <div class="amount-value">₹${Number(sanctionedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 0 })}</div>
       </div>
       <table class="details-table">
         <tr><td class="details-label">Grant Scheme / Head</td><td class="details-value">${grantName}</td></tr>
@@ -3046,7 +3046,7 @@ export function buildGrantPurchasePermissionEmailHtml(params: {
       </p>
       <div class="amount-display">
         <div class="amount-label">Permitted Purchase Limit</div>
-        <div class="amount-value">₹${allowedAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
+        <div class="amount-value">₹${Number(allowedAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</div>
       </div>
       <table class="details-table">
         <tr><td class="details-label">Permission Reference</td><td class="details-value">${permissionId}</td></tr>

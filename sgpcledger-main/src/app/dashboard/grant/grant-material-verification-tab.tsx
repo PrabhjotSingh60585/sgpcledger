@@ -279,8 +279,8 @@ export function GrantMaterialVerificationTab() {
         p.materialName,
         p.vendorName,
         `${p.quantity} ${p.unit}`,
-        `INR ${p.rate.toLocaleString('en-IN')}`,
-        `INR ${p.totalAmount.toLocaleString('en-IN')}`,
+        `INR ${Number(p.rate || 0).toLocaleString('en-IN')}`,
+        `INR ${Number(p.totalAmount || 0).toLocaleString('en-IN')}`,
         p.status,
         p.verifiedBy || 'Pending Audit',
       ]);
@@ -571,10 +571,10 @@ export function GrantMaterialVerificationTab() {
                       <div className="text-[10px] text-muted-foreground font-mono">{p.grnNumber || 'No GRN'}</div>
                     </TableCell>
                     <TableCell className="text-right font-mono text-xs">
-                      {p.quantity} {p.unit} × ₹{p.rate.toLocaleString('en-IN')}
+                      {p.quantity} {p.unit} × ₹{Number(p.rate || 0).toLocaleString('en-IN')}
                     </TableCell>
                     <TableCell className="text-right font-mono font-black text-xs text-foreground">
-                      ₹{p.totalAmount.toLocaleString('en-IN')}
+                      ₹{Number(p.totalAmount || 0).toLocaleString('en-IN')}
                     </TableCell>
                     <TableCell className="text-center">
                       <Badge className={cn(

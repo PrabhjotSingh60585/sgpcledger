@@ -147,7 +147,7 @@ export function StaffSelfServiceDashboard() {
             <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Outstanding Advance</p>
               <h3 className="text-2xl font-black mt-1 text-slate-900 dark:text-white">
-                ₹{totalOutstandingAdvance.toLocaleString('en-IN')}
+                ₹{(Number(totalOutstandingAdvance || 0)).toLocaleString('en-IN')}
               </h3>
               <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-1">
                 {myAdvances.length} Total Advance Request(s)
