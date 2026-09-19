@@ -68,27 +68,27 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
     const corpus = (parties || []).filter(p => p.type === 'Budget Head' || p.type === 'Grant').reduce((sum, p) => sum + (p.preapprovedAmount || 0), 0);
 
     // 2. Net Vault
-    const appAdvances = (advances || []).filter(a => a.status === 'Approved' && isWithinInterval(new Date(a.date), interval));
-    const appExpenses = (expenses || []).filter(e => e.status === 'Approved' && isWithinInterval(new Date(e.date), interval));
-    const totalCredits = appAdvances.reduce((sum, a) => sum + (a.approvedAmount || a.amount || 0), 0);
-    const totalOutflow = appExpenses.reduce((sum, e) => sum + e.amount, 0);
+    const appAdvances = (advances || []).filter(a => a.status === 'Approved' && a.date && !isNaN(new Date(a.date).getTime()) && isWithinInterval(new Date(a.date), interval));
+    const appExpenses = (expenses || []).filter(e => e.status === 'Approved' && e.date && !isNaN(new Date(e.date).getTime()) && isWithinInterval(new Date(e.date), interval));
+    const totalCredits = appAdvances.reduce((sum, a) => sum + (Number(a.approvedAmount || a.amount) || 0), 0);
+    const totalOutflow = appExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
     // 3. Procurement Pipeline
     const poValue = (purchaseOrders || [])
         .filter(po => !['Paid', 'Closed', 'Rejected by Branch', 'Rejected by Admin'].includes(po.status))
-        .reduce((sum, po) => sum + (po.purchaseDetails?.items.reduce((s, i) => s + (i.quantity * i.rate), 0) || po.items.reduce((s, i) => s + i.estimatedAmount, 0)), 0);
+        .reduce((sum, po) => sum + (po.purchaseDetails?.items?.reduce((s, i) => s + ((Number(i.quantity) || 0) * (Number(i.rate) || 0)), 0) || (po.items || []).reduce((s, i) => s + (Number(i.estimatedAmount) || 0), 0)), 0);
 
     // 4. Payroll Bill
     const appSalaries = (salaries || []).filter(s => {
-        const d = new Date(s.year, s.month - 1);
-        return s.status === 'approved' && d >= startOfMonth(interval.start) && d <= endOfMonth(interval.end);
+        const d = new Date(s.year || 2026, (s.month || 1) - 1);
+        return s.status === 'approved' && !isNaN(d.getTime()) && d >= startOfMonth(interval.start) && d <= endOfMonth(interval.end);
     });
-    const payrollNet = appSalaries.reduce((sum, s) => sum + s.netSalary, 0);
+    const payrollNet = appSalaries.reduce((sum, s) => sum + (Number(s.netSalary || s.netPayable) || 0), 0);
 
     // 5. Outstanding Liabilities (Cash with Staff)
     const totalOutstanding = (advances || [])
-        .filter(a => a.status === 'Approved' && (a.approvedAmount || a.amount) - a.adjustedAmount > 0)
-        .reduce((sum, a) => sum + ((a.approvedAmount || a.amount) - a.adjustedAmount), 0);
+        .filter(a => a.status === 'Approved' && ((Number(a.approvedAmount || a.amount) || 0) - (Number(a.adjustedAmount) || 0) > 0))
+        .reduce((sum, a) => sum + ((Number(a.approvedAmount || a.amount) || 0) - (Number(a.adjustedAmount) || 0)), 0);
 
     return {
         corpus,

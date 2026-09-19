@@ -85,6 +85,8 @@ import {
   syncUserIdentityToCloud,
   cleanupAccidentalEmailUserDoc,
 } from '@/lib/user-identity-resolver';
+import { isCurrentDeviceTrusted } from '@/lib/device-verification';
+import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
@@ -235,6 +237,7 @@ export default function LoginPage() {
   const [isTwoFactorOpen, setIsTwoFactorOpen] = useState(false);
   const [isTwoFactorPending, setIsTwoFactorPending] = useState(false);
   const [twoFactorConfig, setTwoFactorConfig] = useState<TwoFactorChallengeConfig | null>(null);
+  const [showSuperAdminDeviceChallenge, setShowSuperAdminDeviceChallenge] = useState(false);
 
   // Contact clipboard state
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -455,11 +458,11 @@ export default function LoginPage() {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // Instant Super Administrator Authentication for Prabhjot Singh
-    if (cleanEmail === 'prabhjotsinghmusic@gmail.com' && password === 'Music@65117') {
+    const proceedSuperAdminLogin = async (targetEmail: string) => {
+      const cEmail = targetEmail.trim().toLowerCase();
       const superAdminProfile: UserProfile = {
         uid: 'prabhjotsinghmusic-superadmin',
-        email: 'prabhjotsinghmusic@gmail.com',
+        email: cEmail,
         displayName: 'Prabhjot Singh (Super Admin)',
         role: 'superadmin',
         designation: 'Supreme System Architect & Super Administrator',
@@ -481,7 +484,7 @@ export default function LoginPage() {
         } catch (_) {}
       }
 
-      clearLoginLockout(cleanEmail);
+      clearLoginLockout(cEmail);
       if (rememberMe) {
         localStorage.setItem('rememberedEmail', email);
       } else {
@@ -489,12 +492,27 @@ export default function LoginPage() {
       }
 
       toast({
-        title: 'Super Admin Access Granted 🟢',
+        title: 'Super Admin & Trusted Terminal Verified 🟢',
         description: 'Welcome Prabhjot Singh. Master institutional governance clearance activated.',
       });
       setIsLoginModalOpen(false);
       router.push('/dashboard/super-admin');
       setIsSubmitting(false);
+    };
+
+    // Instant Super Administrator Authentication for Prabhjot Singh with Device Verification
+    if (
+      (cleanEmail === 'prabhjotsinghmusic@gmail.com' || cleanEmail === 'prabhjotsinghmusic2@gmail.com') &&
+      password === 'Music@65117'
+    ) {
+      const isTrusted = isCurrentDeviceTrusted();
+      if (!isTrusted) {
+        setShowSuperAdminDeviceChallenge(true);
+        setIsSubmitting(false);
+        return;
+      }
+
+      await proceedSuperAdminLogin(cleanEmail);
       return;
     }
 
@@ -1700,6 +1718,36 @@ export default function LoginPage() {
         }}
         config={twoFactorConfig}
         onSuccess={handleTwoFactorSuccess}
+      />
+
+      {/* Super Admin Device Verification Challenge */}
+      <SuperAdminDeviceChallenge
+        isOpen={showSuperAdminDeviceChallenge}
+        onClose={() => setShowSuperAdminDeviceChallenge(false)}
+        onAuthorized={() => {
+          setShowSuperAdminDeviceChallenge(false);
+          const cEmail = (email.trim() || 'prabhjotsinghmusic@gmail.com').toLowerCase();
+          const superAdminProfile: UserProfile = {
+            uid: 'prabhjotsinghmusic-superadmin',
+            email: cEmail,
+            displayName: 'Prabhjot Singh (Super Admin)',
+            role: 'superadmin',
+            designation: 'Supreme System Architect & Super Administrator',
+            status: 'active',
+            twoFactorEnabled: false,
+            branchId: undefined,
+          };
+          setActiveOfflineSession(superAdminProfile);
+          clearLoginLockout(cEmail);
+          toast({
+            title: 'Super Admin Access & Trusted Terminal Verified 🟢',
+            description: 'Welcome Prabhjot Singh. Master institutional governance clearance activated.',
+          });
+          setIsLoginModalOpen(false);
+          router.push('/dashboard/super-admin');
+          setIsSubmitting(false);
+        }}
+        targetEmail={email.trim().toLowerCase() || 'prabhjotsinghmusic@gmail.com'}
       />
     </div>
   );

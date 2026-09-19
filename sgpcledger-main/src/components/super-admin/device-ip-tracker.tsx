@@ -8,16 +8,28 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import {
-  Search, ShieldAlert, Monitor, Smartphone, Globe, Clock, PowerOff, Filter, Laptop, ShieldCheck
+  Search, ShieldAlert, Monitor, Smartphone, Globe, Clock, PowerOff, Filter, Laptop, ShieldCheck, Cpu, KeyRound, CheckCircle2
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useData } from '@/context/data-context';
+import {
+  getClientDeviceInfo,
+  isCurrentDeviceTrusted,
+  revokeDeviceTrust,
+  getTrustedDevicesList,
+  type DeviceInfo,
+} from '@/lib/device-verification';
 
 export function DeviceIpTracker() {
   const { allUsers } = useData();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('all');
+  const [currentDevice, setCurrentDevice] = React.useState<DeviceInfo | null>(null);
+
+  React.useEffect(() => {
+    setCurrentDevice(getClientDeviceInfo());
+  }, []);
 
   // Simulated live sessions based on users for demo purposes, 
   // in production this would pull from a real 'user_sessions' collection
@@ -72,6 +84,73 @@ export function DeviceIpTracker() {
           <p className="text-xs text-white/70">
             Real-time tracking of active user sessions, IP geolocations, and browser/OS fingerprints.
           </p>
+        </div>
+      </div>
+
+      {/* Super Admin Verified Hardware Terminal Card */}
+      <div className="rounded-3xl border bg-card p-5 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b">
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
+              <Cpu className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-black uppercase tracking-wider text-muted-foreground">Current Hardware Terminal</span>
+                {currentDevice?.trusted ? (
+                  <Badge className="bg-emerald-500/15 text-emerald-600 border-emerald-500/30 text-[9px] font-black">
+                    VERIFIED & TRUSTED
+                  </Badge>
+                ) : (
+                  <Badge className="bg-rose-500/15 text-rose-600 border-rose-500/30 text-[9px] font-black">
+                    UNVERIFIED TERMINAL
+                  </Badge>
+                )}
+              </div>
+              <p className="text-sm font-black text-foreground font-mono">
+                {currentDevice?.deviceId || 'Loading terminal...'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {currentDevice?.trusted && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200 rounded-xl"
+                onClick={() => {
+                  revokeDeviceTrust();
+                  setCurrentDevice(getClientDeviceInfo());
+                  toast({
+                    title: 'Terminal Trust Revoked',
+                    description: 'This hardware terminal is no longer trusted. Next login will require root authorization.',
+                  });
+                }}
+              >
+                Revoke Device Trust
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
+          <div className="p-3 rounded-xl bg-muted/40 border">
+            <p className="text-[10px] text-muted-foreground uppercase font-sans font-bold">Platform / OS</p>
+            <p className="font-bold text-foreground truncate mt-0.5">{currentDevice?.os || 'Unknown'}</p>
+          </div>
+          <div className="p-3 rounded-xl bg-muted/40 border">
+            <p className="text-[10px] text-muted-foreground uppercase font-sans font-bold">Browser Client</p>
+            <p className="font-bold text-foreground truncate mt-0.5">{currentDevice?.browser || 'Browser'}</p>
+          </div>
+          <div className="p-3 rounded-xl bg-muted/40 border">
+            <p className="text-[10px] text-muted-foreground uppercase font-sans font-bold">Screen Display</p>
+            <p className="font-bold text-foreground truncate mt-0.5">{currentDevice?.screenResolution || 'Default'}</p>
+          </div>
+          <div className="p-3 rounded-xl bg-muted/40 border">
+            <p className="text-[10px] text-muted-foreground uppercase font-sans font-bold">Hardware Fingerprint</p>
+            <p className="font-bold text-amber-600 truncate mt-0.5">{currentDevice?.fingerprint || 'FP-...'}</p>
+          </div>
         </div>
       </div>
 

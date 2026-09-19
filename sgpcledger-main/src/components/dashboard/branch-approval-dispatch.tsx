@@ -90,8 +90,8 @@ export function BranchApprovalDispatch() {
         items.push({
           id: a.id,
           title: `Advance — ${a.description || a.budget || 'No description'}`,
-          description: `Party: ${a.partyId} • Budget: ${a.budget}`,
-          amount: a.amount,
+          description: `Party: ${a.partyId || '—'} • Budget: ${a.budget || '—'}`,
+          amount: Number(a.amount || 0),
           date: a.date,
           status: a.status,
           module: 'Advance',
@@ -105,8 +105,8 @@ export function BranchApprovalDispatch() {
         items.push({
           id: e.id,
           title: `Expenditure — ${e.description || 'No description'}`,
-          description: `Bill No: ${e.billNo || '—'} • Mode: ${e.paymentMode}`,
-          amount: e.amount,
+          description: `Bill No: ${e.billNo || '—'} • Mode: ${e.paymentMode || 'Cash'}`,
+          amount: Number(e.amount || 0),
           date: e.date,
           status: e.status,
           module: 'Expenditure',
@@ -117,11 +117,11 @@ export function BranchApprovalDispatch() {
     purchaseOrders
       ?.filter(p => ['Draft', 'Submitted', 'Approved by Branch'].includes(p.status))
       .forEach(p => {
-        const total = p.items.reduce((sum, i) => sum + i.estimatedAmount, 0);
+        const total = (p.items || []).reduce((sum, i) => sum + (Number(i.estimatedAmount) || 0), 0);
         items.push({
           id: p.id,
-          title: `Purchase Order — ${p.purpose}`,
-          description: `Items: ${p.items.length} • Status: ${p.status}`,
+          title: `Purchase Order — ${p.purpose || 'Institutional Requisition'}`,
+          description: `Items: ${p.items?.length || 0} • Status: ${p.status}`,
           amount: total,
           date: p.createdAt ? format(new Date(p.createdAt), 'yyyy-MM-dd') : undefined,
           status: p.status,
@@ -133,12 +133,17 @@ export function BranchApprovalDispatch() {
     salaries
       ?.filter(s => ['draft', 'review'].includes(s.status))
       .forEach(s => {
+        const net = Number(s.netSalary ?? s.netPayable ?? 0);
+        const gross = Number(s.grossSalary ?? 0);
+        const m = (s.month && s.month >= 1 && s.month <= 12) ? s.month : 1;
+        const y = s.year || new Date().getFullYear();
+        const monthName = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1];
         items.push({
           id: s.id,
-          title: `Salary — Employee ${s.employeeId} • ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][s.month - 1]} ${s.year}`,
-          description: `Net: ₹${s.netSalary.toLocaleString()} • Gross: ₹${s.grossSalary.toLocaleString()}`,
-          amount: s.netSalary,
-          date: `${s.year}-${String(s.month).padStart(2, '0')}-01`,
+          title: `Salary — Employee ${s.employeeId || 'Staff'} • ${monthName} ${y}`,
+          description: `Net: ₹${net.toLocaleString('en-IN')} • Gross: ₹${gross.toLocaleString('en-IN')}`,
+          amount: net,
+          date: `${y}-${String(m).padStart(2, '0')}-01`,
           status: s.status,
           module: 'Salary',
         });
@@ -335,7 +340,7 @@ export function BranchApprovalDispatch() {
                   <div className="flex flex-col items-end gap-1 flex-shrink-0">
                     {item.amount !== undefined && (
                       <span className="text-xs font-black text-slate-800 dark:text-slate-200">
-                        ₹{item.amount.toLocaleString()}
+                        ₹{Number(item.amount || 0).toLocaleString('en-IN')}
                       </span>
                     )}
                     <Badge
@@ -383,8 +388,8 @@ export function BranchApprovalDispatch() {
                     )}
                   </div>
                   <div className="flex flex-col items-end gap-1 flex-shrink-0">
-                    {req.amount > 0 && (
-                      <span className="text-xs font-black text-slate-800 dark:text-slate-200">₹{req.amount.toLocaleString()}</span>
+                    {Number(req.amount || 0) > 0 && (
+                      <span className="text-xs font-black text-slate-800 dark:text-slate-200">₹{Number(req.amount || 0).toLocaleString('en-IN')}</span>
                     )}
                     <Badge
                       variant="outline"
@@ -428,7 +433,7 @@ export function BranchApprovalDispatch() {
                 <p className="text-sm font-black text-slate-900 dark:text-slate-100 leading-snug">{selectedItem.title}</p>
                 <p className="text-xs text-muted-foreground">{selectedItem.description}</p>
                 {selectedItem.amount !== undefined && (
-                  <p className="text-lg font-black text-primary">₹{selectedItem.amount.toLocaleString()}</p>
+                  <p className="text-lg font-black text-primary">₹{Number(selectedItem.amount || 0).toLocaleString('en-IN')}</p>
                 )}
                 {selectedItem.date && (
                   <p className="text-[10px] text-muted-foreground">Date: {selectedItem.date}</p>

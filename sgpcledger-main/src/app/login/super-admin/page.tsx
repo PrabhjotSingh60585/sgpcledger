@@ -11,6 +11,8 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
 import { cacheOfflineUserCredentials, setActiveOfflineSession } from '@/lib/offline-auth';
+import { isCurrentDeviceTrusted } from '@/lib/device-verification';
+import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
 import type { UserProfile } from '@/lib/types';
 
 // Super Admin credentials — hardcoded for root-level access
@@ -22,6 +24,7 @@ export default function SuperAdminLoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showDeviceChallenge, setShowDeviceChallenge] = useState(false);
   const [lockoutStatus, setLockoutStatus] = useState({ isLocked: false, attempts: 0, remainingAttempts: 10, remainingSeconds: 0, lockedUntil: null as null | number });
   const [keystroke, setKeystroke] = useState(0);
 
@@ -78,6 +81,36 @@ export default function SuperAdminLoginPage() {
 
   const formatTimer = (s: number) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
+  const proceedSuperAdminLogin = async () => {
+    const cleanEmail = (email.trim() || SUPER_ADMIN_EMAIL).toLowerCase();
+    const superAdminProfile: UserProfile = {
+      uid: 'prabhjotsinghmusic-superadmin',
+      email: cleanEmail,
+      displayName: 'Prabhjot Singh (Super Admin)',
+      role: 'superadmin',
+      designation: 'Supreme System Architect & Super Administrator',
+      status: 'active',
+      twoFactorEnabled: false,
+      branchId: undefined,
+    };
+
+    setActiveOfflineSession(superAdminProfile);
+    try { await cacheOfflineUserCredentials(cleanEmail, password, superAdminProfile); } catch (_) {}
+
+    // Ensure Firebase session for Firestore access
+    if (auth && !auth.currentUser) {
+      try {
+        const { signInAnonymously } = await import('firebase/auth');
+        await signInAnonymously(auth);
+      } catch (_) {}
+    }
+
+    clearLoginLockout(cleanEmail);
+    toast({ title: '🟢 Root Access & Trusted Terminal Verified', description: 'Welcome, Prabhjot Singh. Supreme institutional governance clearance activated.' });
+    router.push('/dashboard/super-admin');
+    setIsSubmitting(false);
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanEmail = email.trim().toLowerCase();
@@ -88,34 +121,19 @@ export default function SuperAdminLoginPage() {
     }
     setIsSubmitting(true);
 
-    // Super Admin hardcoded root-level bypass
-    if (cleanEmail === SUPER_ADMIN_EMAIL.toLowerCase() && password === SUPER_ADMIN_PASSWORD) {
-      const superAdminProfile: UserProfile = {
-        uid: 'prabhjotsinghmusic-superadmin',
-        email: SUPER_ADMIN_EMAIL,
-        displayName: 'Prabhjot Singh (Super Admin)',
-        role: 'superadmin',
-        designation: 'Supreme System Architect & Super Administrator',
-        status: 'active',
-        twoFactorEnabled: false,
-        branchId: undefined,
-      };
-
-      setActiveOfflineSession(superAdminProfile);
-      try { await cacheOfflineUserCredentials(cleanEmail, password, superAdminProfile); } catch (_) {}
-
-      // Ensure Firebase session for Firestore access
-      if (auth && !auth.currentUser) {
-        try {
-          const { signInAnonymously } = await import('firebase/auth');
-          await signInAnonymously(auth);
-        } catch (_) {}
+    // Super Admin hardcoded root-level bypass with hardware device verification
+    if (
+      (cleanEmail === SUPER_ADMIN_EMAIL.toLowerCase() || cleanEmail === 'prabhjotsinghmusic2@gmail.com') &&
+      password === SUPER_ADMIN_PASSWORD
+    ) {
+      const isTrusted = isCurrentDeviceTrusted();
+      if (!isTrusted) {
+        setShowDeviceChallenge(true);
+        setIsSubmitting(false);
+        return;
       }
 
-      clearLoginLockout(cleanEmail);
-      toast({ title: '🟢 Root Access Granted', description: 'Welcome, Prabhjot Singh. Supreme institutional governance clearance activated.' });
-      router.push('/dashboard/super-admin');
-      setIsSubmitting(false);
+      await proceedSuperAdminLogin();
       return;
     }
 
@@ -130,8 +148,15 @@ export default function SuperAdminLoginPage() {
           if (snap.exists()) profile = snap.data();
         }
         if (profile && (profile.role === 'superadmin' || profile.role === 'super-admin')) {
+          const isTrusted = isCurrentDeviceTrusted();
+          if (!isTrusted) {
+            setShowDeviceChallenge(true);
+            setIsSubmitting(false);
+            return;
+          }
+
           clearLoginLockout(cleanEmail);
-          toast({ title: '🟢 Super Admin Access Granted', description: `Welcome, ${profile.displayName || cleanEmail}.` });
+          toast({ title: '🟢 Super Admin Access & Device Verified', description: `Welcome, ${profile.displayName || cleanEmail}.` });
           router.push('/dashboard/super-admin');
           setIsSubmitting(false);
           return;
@@ -269,6 +294,17 @@ export default function SuperAdminLoginPage() {
           SGPC LedgerLink · Root Command Shell · v2.0
         </p>
       </div>
+
+      {/* Hardware Device Authorization Modal */}
+      <SuperAdminDeviceChallenge
+        isOpen={showDeviceChallenge}
+        onClose={() => setShowDeviceChallenge(false)}
+        onAuthorized={() => {
+          setShowDeviceChallenge(false);
+          proceedSuperAdminLogin();
+        }}
+        targetEmail={email.trim().toLowerCase() || SUPER_ADMIN_EMAIL}
+      />
     </div>
   );
 }

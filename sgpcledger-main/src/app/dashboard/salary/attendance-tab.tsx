@@ -1109,7 +1109,7 @@ function BiometricUploadCard() {
                               {summary.payableDays} / {summary.totalDays}
                             </TableCell>
                             <TableCell className="text-right font-black text-slate-900">
-                              ₹{summary.proratedBasic.toLocaleString('en-IN')}
+                              ₹{Number(summary.proratedBasic || 0).toLocaleString('en-IN')}
                             </TableCell>
                             <TableCell className="text-center">
                               <Button
