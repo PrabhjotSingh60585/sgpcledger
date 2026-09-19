@@ -11,6 +11,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
 import {
@@ -28,7 +38,11 @@ import {
   ShieldCheck,
   Phone,
   Clock,
-  Coins
+  Coins,
+  Pencil,
+  Trash2,
+  Settings2,
+  FileText
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
@@ -58,13 +72,18 @@ export function FleetClient() {
   const [activeTab, setActiveTab] = React.useState('vehicles');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [vehicleTypeFilter, setVehicleTypeFilter] = React.useState<string>('All');
+  const [vehicleStatusFilter, setVehicleStatusFilter] = React.useState<string>('All');
 
   // Dialog States
   const [isAddVehicleOpen, setIsAddVehicleOpen] = React.useState(false);
+  const [isEditVehicleOpen, setIsEditVehicleOpen] = React.useState(false);
+  const [editingVehicle, setEditingVehicle] = React.useState<Vehicle | null>(null);
   const [isFuelLogOpen, setIsFuelLogOpen] = React.useState(false);
   const [isMaintenanceOpen, setIsMaintenanceOpen] = React.useState(false);
+  const [vehicleToDelete, setVehicleToDelete] = React.useState<Vehicle | null>(null);
+  const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
 
-  // New Vehicle Form
+  // New & Edit Vehicle Form
   const [registrationNumber, setRegistrationNumber] = React.useState('');
   const [makeModel, setMakeModel] = React.useState('');
   const [vehicleType, setVehicleType] = React.useState<'Bus' | 'Ambulance' | 'Seva Van' | 'Tractor' | 'Car' | 'Truck' | 'Other'>('Bus');
@@ -74,6 +93,9 @@ export function FleetClient() {
   const [initialOdometer, setInitialOdometer] = React.useState<number>(15000);
   const [insuranceExpiry, setInsuranceExpiry] = React.useState('');
   const [fitnessExpiry, setFitnessExpiry] = React.useState('');
+  const [pollutionExpiry, setPollutionExpiry] = React.useState('');
+  const [vehicleStatus, setVehicleStatus] = React.useState<'Active' | 'Under Maintenance' | 'Decommissioned'>('Active');
+  const [vehicleNotes, setVehicleNotes] = React.useState('');
 
   // Fuel Log Form
   const [selectedVehicleId, setSelectedVehicleId] = React.useState('');
@@ -99,6 +121,7 @@ export function FleetClient() {
   const totalVehicles = vehicles?.length || 0;
   const activeVehicles = vehicles?.filter(v => v.status === 'Active').length || 0;
   const underMaintenance = vehicles?.filter(v => v.status === 'Under Maintenance').length || 0;
+  const decommissionedVehicles = vehicles?.filter(v => v.status === 'Decommissioned').length || 0;
   const totalFuelCost = fuelLogs?.reduce((acc, f) => acc + (Number(f.totalCost) || 0), 0) || 0;
   const totalLiters = fuelLogs?.reduce((acc, f) => acc + (Number(f.quantityLiters) || 0), 0) || 0;
   const totalMaintenanceCost = vehicleMaintenances?.reduce((acc, m) => acc + (Number(m.cost) || 0), 0) || 0;
@@ -108,12 +131,13 @@ export function FleetClient() {
     if (!vehicles) return [];
     return vehicles.filter(v => {
       const matchesType = vehicleTypeFilter === 'All' || v.type === vehicleTypeFilter;
+      const matchesStatus = vehicleStatusFilter === 'All' || v.status === vehicleStatusFilter;
       const matchesSearch = v.registrationNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
         v.makeModel.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (v.driverName && v.driverName.toLowerCase().includes(searchQuery.toLowerCase()));
-      return matchesType && matchesSearch;
+      return matchesType && matchesStatus && matchesSearch;
     });
-  }, [vehicles, vehicleTypeFilter, searchQuery]);
+  }, [vehicles, vehicleTypeFilter, vehicleStatusFilter, searchQuery]);
 
   // Handle Add Vehicle
   const handleAddVehicle = async (e: React.FormEvent) => {
@@ -131,21 +155,92 @@ export function FleetClient() {
         capacity: Number(capacity) || 1,
         driverName: driverName || undefined,
         driverPhone: driverPhone || undefined,
-        status: 'Active',
+        status: vehicleStatus,
         currentOdometer: Number(initialOdometer) || 0,
         insuranceExpiry: insuranceExpiry || undefined,
-        fitnessExpiry: fitnessExpiry || undefined
+        fitnessExpiry: fitnessExpiry || undefined,
+        pollutionExpiry: pollutionExpiry || undefined,
+        notes: vehicleNotes || undefined,
       });
 
       toast({ title: 'Vehicle Registered', description: `${registrationNumber} added to fleet.` });
       setIsAddVehicleOpen(false);
-      setRegistrationNumber('');
-      setMakeModel('');
-      setDriverName('');
-      setDriverPhone('');
+      resetVehicleForm();
     } catch (err: any) {
       toast({ title: 'Error', description: err.message, variant: 'destructive' });
     }
+  };
+
+  const handleStartEdit = (veh: Vehicle) => {
+    setEditingVehicle(veh);
+    setRegistrationNumber(veh.registrationNumber);
+    setMakeModel(veh.makeModel);
+    setVehicleType(veh.type);
+    setCapacity(veh.capacity);
+    setDriverName(veh.driverName || '');
+    setDriverPhone(veh.driverPhone || '');
+    setInitialOdometer(veh.currentOdometer);
+    setInsuranceExpiry(veh.insuranceExpiry || '');
+    setFitnessExpiry(veh.fitnessExpiry || '');
+    setPollutionExpiry(veh.pollutionExpiry || '');
+    setVehicleStatus(veh.status);
+    setVehicleNotes(veh.notes || '');
+    setIsEditVehicleOpen(true);
+  };
+
+  const handleUpdateVehicle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingVehicle) return;
+    try {
+      await updateVehicle(editingVehicle.id, {
+        registrationNumber: registrationNumber.toUpperCase().trim(),
+        makeModel,
+        type: vehicleType,
+        capacity: Number(capacity) || 1,
+        driverName: driverName || undefined,
+        driverPhone: driverPhone || undefined,
+        status: vehicleStatus,
+        currentOdometer: Number(initialOdometer) || 0,
+        insuranceExpiry: insuranceExpiry || undefined,
+        fitnessExpiry: fitnessExpiry || undefined,
+        pollutionExpiry: pollutionExpiry || undefined,
+        notes: vehicleNotes || undefined,
+      });
+      toast({ title: 'Vehicle Updated', description: `Details for ${registrationNumber} saved.` });
+      setIsEditVehicleOpen(false);
+      setEditingVehicle(null);
+      resetVehicleForm();
+    } catch (err: any) {
+      toast({ title: 'Update Failed', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  const handleDeleteVehicle = async () => {
+    if (!vehicleToDelete) return;
+    try {
+      await deleteVehicle(vehicleToDelete.id);
+      toast({
+        title: 'Vehicle Removed 🗑️',
+        description: `Vehicle ${vehicleToDelete.registrationNumber} has been deleted from the institutional fleet register.`,
+      });
+      setIsDeleteAlertOpen(false);
+      setVehicleToDelete(null);
+    } catch (err: any) {
+      toast({ title: 'Delete Failed', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  const resetVehicleForm = () => {
+    setRegistrationNumber('');
+    setMakeModel('');
+    setDriverName('');
+    setDriverPhone('');
+    setInitialOdometer(15000);
+    setInsuranceExpiry('');
+    setFitnessExpiry('');
+    setPollutionExpiry('');
+    setVehicleNotes('');
+    setVehicleStatus('Active');
   };
 
   // Handle Add Fuel Log
@@ -574,14 +669,36 @@ export function FleetClient() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="insExp">Insurance Expiry Date</Label>
+                    <Label htmlFor="insExp">Insurance Expiry</Label>
                     <Input id="insExp" type="date" value={insuranceExpiry} onChange={(e) => setInsuranceExpiry(e.target.value)} />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="fitExp">Fitness Expiry Date</Label>
+                    <Label htmlFor="fitExp">Fitness Expiry</Label>
                     <Input id="fitExp" type="date" value={fitnessExpiry} onChange={(e) => setFitnessExpiry(e.target.value)} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="polExp">Pollution (PUC) Expiry</Label>
+                    <Input id="polExp" type="date" value={pollutionExpiry} onChange={(e) => setPollutionExpiry(e.target.value)} />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="vehStatus">Initial Status</Label>
+                    <Select value={vehicleStatus} onValueChange={(v: any) => setVehicleStatus(v)}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Active">Active Duty</SelectItem>
+                        <SelectItem value="Under Maintenance">In Garage</SelectItem>
+                        <SelectItem value="Decommissioned">Decommissioned</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="vNotes">Operational Notes</Label>
+                    <Input id="vNotes" placeholder="Chassis No, RC, Department..." value={vehicleNotes} onChange={(e) => setVehicleNotes(e.target.value)} />
                   </div>
                 </div>
 
@@ -658,70 +775,125 @@ export function FleetClient() {
 
         {/* Tab 1: Vehicles Roster */}
         <TabsContent value="vehicles" className="space-y-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-xs font-semibold text-muted-foreground uppercase">Filter Type:</span>
-              {(['All', 'Bus', 'Ambulance', 'Seva Van', 'Tractor', 'Car'] as const).map(f => (
-                <Button
-                  key={f}
-                  variant={vehicleTypeFilter === f ? 'default' : 'outline'}
-                  size="sm"
-                  onClick={() => setVehicleTypeFilter(f)}
-                  className="text-xs h-7"
-                >
-                  {f}
-                </Button>
-              ))}
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 flex-wrap">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Type:</span>
+                {(['All', 'Bus', 'Ambulance', 'Seva Van', 'Tractor', 'Car', 'Truck'] as const).map(f => (
+                  <Button
+                    key={f}
+                    variant={vehicleTypeFilter === f ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => setVehicleTypeFilter(f)}
+                    className="text-[11px] h-7 px-2.5 rounded-lg"
+                  >
+                    {f}
+                  </Button>
+                ))}
+              </div>
+
+              <div className="h-4 w-[1px] bg-border hidden sm:block" />
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Status:</span>
+                {(['All', 'Active', 'Under Maintenance', 'Decommissioned'] as const).map(s => (
+                  <Button
+                    key={s}
+                    variant={vehicleStatusFilter === s ? 'secondary' : 'ghost'}
+                    size="sm"
+                    onClick={() => setVehicleStatusFilter(s)}
+                    className={cn(
+                      'text-[11px] h-7 px-2.5 rounded-lg font-bold',
+                      vehicleStatusFilter === s ? 'bg-primary/10 text-primary border border-primary/20' : 'text-muted-foreground'
+                    )}
+                  >
+                    {s}
+                  </Button>
+                ))}
+              </div>
             </div>
 
-            <div className="relative w-full sm:w-64">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <div className="relative w-full md:w-64">
+              <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search registration or driver..."
+                placeholder="Search registration, model, driver..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 h-8 text-xs"
+                className="pl-9 h-8 text-xs rounded-xl"
               />
             </div>
           </div>
 
           {filteredVehicles.length === 0 ? (
-            <Card className="border-dashed">
+            <Card className="border-dashed rounded-2xl">
               <CardContent className="py-12 text-center text-muted-foreground">
                 <Truck className="w-12 h-12 mx-auto mb-3 opacity-20" />
-                <p>No vehicles registered in fleet yet.</p>
+                <p className="font-bold text-sm">No vehicles match the selected criteria.</p>
+                <p className="text-xs mt-1">Try resetting the filters or click "Add Vehicle" to register new transport assets.</p>
               </CardContent>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredVehicles.map(veh => {
                 const isUnderRepair = veh.status === 'Under Maintenance';
+                const isDecom = veh.status === 'Decommissioned';
 
                 return (
-                  <Card key={veh.id} className="hover:shadow-md transition-all border border-slate-200 dark:border-slate-800">
-                    <CardHeader className="pb-2 flex flex-row items-start justify-between">
+                  <Card key={veh.id} className="hover:shadow-md transition-all border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                    <CardHeader className="pb-2 pt-4 px-4 flex flex-row items-start justify-between bg-muted/20 border-b">
                       <div>
-                        <div className="text-xl font-extrabold tracking-wider font-mono text-brand-950 dark:text-brand-100">
+                        <div className="text-lg font-black tracking-wider font-mono text-brand-950 dark:text-brand-100 flex items-center gap-1.5">
+                          <Truck className="h-4 w-4 text-primary shrink-0" />
                           {veh.registrationNumber}
                         </div>
-                        <div className="text-xs text-muted-foreground">{veh.makeModel}</div>
+                        <div className="text-xs text-muted-foreground font-medium">{veh.makeModel}</div>
                       </div>
-                      <Badge className={isUnderRepair ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}>
-                        {veh.status}
-                      </Badge>
+                      <div className="flex items-center gap-1">
+                        <Badge className={cn(
+                          'text-[10px] font-black border-none',
+                          isDecom ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' :
+                          isUnderRepair ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300' :
+                          'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        )}>
+                          {veh.status}
+                        </Badge>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-muted-foreground hover:text-primary rounded-lg"
+                          title="Edit Vehicle Details"
+                          onClick={() => handleStartEdit(veh)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-muted-foreground hover:text-rose-600 rounded-lg"
+                          title="Remove Vehicle"
+                          onClick={() => {
+                            setVehicleToDelete(veh);
+                            setIsDeleteAlertOpen(true);
+                          }}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
                     </CardHeader>
-                    <CardContent className="space-y-3 pt-1 text-xs">
+                    <CardContent className="space-y-2.5 p-4 text-xs">
                       <div className="flex items-center justify-between text-muted-foreground">
                         <span>Category:</span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">{veh.type} ({veh.capacity} seats)</span>
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">{veh.type} ({veh.capacity} seats/tons)</span>
                       </div>
                       <div className="flex items-center justify-between text-muted-foreground">
-                        <span className="flex items-center gap-1"><Gauge className="w-3.5 h-3.5" /> Odometer:</span>
-                        <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{veh.currentOdometer.toLocaleString()} km</span>
+                        <span className="flex items-center gap-1"><Gauge className="w-3.5 h-3.5 text-primary" /> Odometer:</span>
+                        <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{Number(veh.currentOdometer || 0).toLocaleString('en-IN')} km</span>
                       </div>
                       <div className="flex items-center justify-between text-muted-foreground">
                         <span>Driver:</span>
-                        <span className="font-medium text-slate-800 dark:text-slate-200">{veh.driverName || 'None assigned'}</span>
+                        <span className="font-medium text-slate-800 dark:text-slate-200">
+                          {veh.driverName || 'None assigned'} {veh.driverPhone ? `(${veh.driverPhone})` : ''}
+                        </span>
                       </div>
                       {veh.insuranceExpiry && (
                         <div className="flex items-center justify-between text-muted-foreground">
@@ -731,12 +903,20 @@ export function FleetClient() {
                           </span>
                         </div>
                       )}
+                      {veh.fitnessExpiry && (
+                        <div className="flex items-center justify-between text-muted-foreground">
+                          <span>Fitness Cert Due:</span>
+                          <span className="text-[11px] font-medium text-sky-700 dark:text-sky-400">
+                            {format(new Date(veh.fitnessExpiry), 'dd MMM yyyy')}
+                          </span>
+                        </div>
+                      )}
 
                       <div className="pt-2 border-t flex items-center justify-between gap-2">
                         <Button
                           size="sm"
                           variant="outline"
-                          className="w-full text-[11px] h-7 gap-1"
+                          className="flex-1 text-[11px] h-7 gap-1 rounded-xl"
                           onClick={() => {
                             setSelectedVehicleId(veh.id);
                             setFuelOdometer(veh.currentOdometer);
@@ -749,13 +929,17 @@ export function FleetClient() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="text-[11px] h-7 text-muted-foreground"
+                          className="text-[11px] h-7 rounded-xl text-muted-foreground"
                           onClick={() => {
                             const next = veh.status === 'Active' ? 'Under Maintenance' : 'Active';
                             updateVehicle(veh.id, { status: next });
+                            toast({
+                              title: 'Status Updated',
+                              description: `${veh.registrationNumber} marked as ${next}.`,
+                            });
                           }}
                         >
-                          {veh.status === 'Active' ? 'Garage' : 'Release'}
+                          {veh.status === 'Active' ? 'Send Garage' : 'Mark Active'}
                         </Button>
                       </div>
                     </CardContent>
@@ -874,6 +1058,129 @@ export function FleetClient() {
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Edit Vehicle Dialog */}
+      <Dialog open={isEditVehicleOpen} onOpenChange={setIsEditVehicleOpen}>
+        <DialogContent className="max-w-lg rounded-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="h-5 w-5 text-primary" />
+              Edit Vehicle — {editingVehicle?.registrationNumber}
+            </DialogTitle>
+            <DialogDescription>Modify institutional vehicle details, operational status, and driver assignments.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={handleUpdateVehicle} className="space-y-4 pt-2">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-regNo" className="text-xs font-bold">Registration Number *</Label>
+                <Input id="edit-regNo" value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} required className="text-xs rounded-xl uppercase font-mono" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-model" className="text-xs font-bold">Make & Model *</Label>
+                <Input id="edit-model" value={makeModel} onChange={(e) => setMakeModel(e.target.value)} required className="text-xs rounded-xl" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-vType" className="text-xs font-bold">Category</Label>
+                <Select value={vehicleType} onValueChange={(v: any) => setVehicleType(v)}>
+                  <SelectTrigger className="text-xs rounded-xl"><SelectValue /></SelectTrigger>
+                  <SelectContent className="rounded-xl text-xs">
+                    <SelectItem value="Bus">Bus / Minibus</SelectItem>
+                    <SelectItem value="Ambulance">Ambulance</SelectItem>
+                    <SelectItem value="Seva Van">Seva Van / Utility</SelectItem>
+                    <SelectItem value="Tractor">Tractor / Agricultural</SelectItem>
+                    <SelectItem value="Car">Car / Inspection</SelectItem>
+                    <SelectItem value="Truck">Truck / Logistics</SelectItem>
+                    <SelectItem value="Other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-cap" className="text-xs font-bold">Capacity</Label>
+                <Input id="edit-cap" type="number" value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className="text-xs rounded-xl" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-status" className="text-xs font-bold">Status</Label>
+                <Select value={vehicleStatus} onValueChange={(v: any) => setVehicleStatus(v)}>
+                  <SelectTrigger className="text-xs rounded-xl"><SelectValue /></SelectTrigger>
+                  <SelectContent className="rounded-xl text-xs">
+                    <SelectItem value="Active">Active Duty</SelectItem>
+                    <SelectItem value="Under Maintenance">In Garage</SelectItem>
+                    <SelectItem value="Decommissioned">Decommissioned</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-driver" className="text-xs font-bold">Assigned Driver</Label>
+                <Input id="edit-driver" placeholder="Driver name" value={driverName} onChange={(e) => setDriverName(e.target.value)} className="text-xs rounded-xl" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-driverPh" className="text-xs font-bold">Driver Phone</Label>
+                <Input id="edit-driverPh" placeholder="Phone number" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} className="text-xs rounded-xl" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-odo" className="text-xs font-bold">Odometer (km)</Label>
+                <Input id="edit-odo" type="number" value={initialOdometer} onChange={(e) => setInitialOdometer(Number(e.target.value))} className="text-xs rounded-xl" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-insExp" className="text-xs font-bold">Insurance Expiry</Label>
+                <Input id="edit-insExp" type="date" value={insuranceExpiry} onChange={(e) => setInsuranceExpiry(e.target.value)} className="text-xs rounded-xl" />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="edit-fitExp" className="text-xs font-bold">Fitness Expiry</Label>
+                <Input id="edit-fitExp" type="date" value={fitnessExpiry} onChange={(e) => setFitnessExpiry(e.target.value)} className="text-xs rounded-xl" />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="edit-notes" className="text-xs font-bold">Vehicle Notes / Log</Label>
+              <Input id="edit-notes" placeholder="Chassis No, RC Notes, Department..." value={vehicleNotes} onChange={(e) => setVehicleNotes(e.target.value)} className="text-xs rounded-xl" />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsEditVehicleOpen(false)} className="rounded-xl text-xs">Cancel</Button>
+              <Button type="submit" className="rounded-xl text-xs font-bold">Save Changes</Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Vehicle Confirmation Dialog */}
+      <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
+        <AlertDialogContent className="rounded-2xl max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-rose-600">
+              <Trash2 className="h-5 w-5" />
+              Decommission & Remove Vehicle?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs space-y-2">
+              <span>
+                Are you sure you want to permanently remove vehicle <strong className="text-foreground">{vehicleToDelete?.registrationNumber}</strong> ({vehicleToDelete?.makeModel}) from the institutional fleet roster?
+              </span>
+              <span className="block text-muted-foreground text-[11px]">
+                Past fuel and maintenance expense logs will remain intact for audit purposes, but this vehicle will no longer be assigned to operations.
+              </span>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel className="rounded-xl text-xs">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteVehicle}
+              className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold"
+            >
+              Confirm Deletion
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -502,8 +502,6 @@ export function BranchOverlordManager() {
                 { id: 'fee', label: 'Fee Management' },
                 { id: 'communication', label: 'Communication Hub' },
                 { id: 'staff_dossiers', label: 'Staff Dossier' },
-                { id: 'donations', label: 'Donations & Golak' },
-                { id: 'sarai', label: 'Sarai & Yatris' },
                 { id: 'fleet', label: 'Fleet & Transport' },
                 { id: 'workflows', label: 'Approval Workflows' },
               ];

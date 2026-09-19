@@ -120,11 +120,9 @@ export function AppSidebar() {
       ]
     },
     {
-      label: 'SEVA & INSTITUTION',
+      label: 'TRANSPORT & LOGISTICS',
       items: [
-        { href: '/dashboard/donations', label: 'Donations & Golak', icon: Coins, featureId: 'donations' },
-        { href: '/dashboard/sarai', label: 'Sarai & Yatris', icon: BedDouble, featureId: 'sarai' },
-        { href: '/dashboard/fleet', label: 'Fleet & Transport', icon: Truck, featureId: 'fleet' },
+        { href: '/dashboard/fleet', label: 'Fleet & Transport Hub', icon: Truck, featureId: 'fleet' },
       ]
     },
     {

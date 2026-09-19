@@ -41,6 +41,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { GrantExpenseRegister } from './grant-expense-register';
 import PurchasePermissionsTab from './purchase-permissions-tab';
+import { GrantMaterialVerificationTab } from './grant-material-verification-tab';
+import { PackageCheck } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
@@ -353,6 +355,7 @@ export default function GrantManagementPage() {
                             { value: 'grants', label: 'Grant Portfolio', icon: Award },
                             { value: 'register', label: 'Detailed Register', icon: FileText },
                             { value: 'permissions', label: 'Purchase Authorizations', icon: ShieldCheck },
+                            { value: 'material-verification', label: 'Material & Bills Verification', icon: PackageCheck },
                         ].map(tab => (
                             <TabsTrigger 
                                 key={tab.value} value={tab.value}
@@ -414,6 +417,9 @@ export default function GrantManagementPage() {
                     </TabsContent>
                     <TabsContent value="permissions" className="m-0 focus-visible:ring-0">
                         <PurchasePermissionsTab />
+                    </TabsContent>
+                    <TabsContent value="material-verification" className="m-0 focus-visible:ring-0">
+                        <GrantMaterialVerificationTab />
                     </TabsContent>
                 </div>
             </Tabs>

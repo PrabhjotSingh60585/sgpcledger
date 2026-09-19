@@ -46,6 +46,8 @@ import { format, isSameDay, startOfMonth, endOfMonth, eachDayOfInterval, isValid
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { useFirestore } from '@/firebase/provider';
+import { generateSecurePdf } from '@/lib/secure-export';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -145,7 +147,8 @@ function TicketPercent(props: any) {
 }
 
 export function ReportsHub() {
-    const { studentReceipts, students, classFees, feeStructures, allUsers } = useData();
+    const { studentReceipts, students, classFees, feeStructures, allUsers, currentUser, currentBranchId, currentUserProfile } = useData();
+    const db = useFirestore();
     const [selectedReportId, setSelectedReportId] = React.useState<string | null>(null);
     
     // ERP Filters - Defaults to 'all' where possible
@@ -286,7 +289,7 @@ export function ReportsHub() {
         }
     }, [selectedReportId, studentReceipts, students, classFees, feeStructures, startDate, endDate, modeFilter, classFilter, getUserName]);
 
-    const handleExport = (format: 'pdf' | 'excel') => {
+    const handleExport = async (format: 'pdf' | 'excel') => {
         if (!selectedReport || reportData.length === 0) return;
         if (format === 'excel') {
             const ws = XLSX.utils.json_to_sheet(reportData);
@@ -303,6 +306,20 @@ export function ReportsHub() {
                 body: reportData.map(r => Object.values(r as any)),
                 startY: 70, theme: 'grid', styles: { fontSize: 8 }
             });
+            await generateSecurePdf(
+                db,
+                doc,
+                `SGPC Institutional Report - ${selectedReport.title}`,
+                currentUser?.uid || 'system',
+                currentBranchId || 'central',
+                {
+                    creatorName: currentUserProfile?.displayName || currentUser?.displayName || 'Auditor',
+                    creatorEmail: currentUser?.email || '',
+                    branchName: currentUserProfile?.branchName || 'SGPC Central Accounts',
+                    institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+                    approvalStatus: 'Approved'
+                }
+            );
             doc.save(`${selectedReport.title}.pdf`);
         }
     };

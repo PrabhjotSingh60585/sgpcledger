@@ -35,6 +35,7 @@ import {
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { generateSecurePdf } from '@/lib/secure-export';
 import { useSearchParams } from 'next/navigation';
 import { format, isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay, parseISO, isValid, subMonths, addMonths } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
@@ -1042,7 +1043,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
         } finally { setIsFinalizing(false); }
     };
 
-    const handleDownloadPdf = () => {
+    const handleDownloadPdf = async () => {
         if (!targetUser) return;
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
         const pageWidth = doc.internal.pageSize.getWidth();
@@ -1146,6 +1147,21 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
         doc.text('ACCOUNTANT', sigWidth * 0.5, footerY, { align: 'center' });
         doc.text('PRINCIPAL', sigWidth * 1.5, footerY, { align: 'center' });
         doc.text('SECRETARY EDUCATION', sigWidth * 2.5, footerY, { align: 'center' });
+
+        await generateSecurePdf(
+            db,
+            doc,
+            `Advance & Expense Audit Summary - ${header}`,
+            currentUser?.uid || targetUser?.uid || 'authorized-officer',
+            currentBranchId || targetUser?.branchId || 'central',
+            {
+                creatorName: targetUser?.displayName || loggedInUserProfile?.displayName || 'Branch Bursar',
+                creatorEmail: targetUser?.email || loggedInUserProfile?.email || '',
+                branchName: targetUser?.branchName || targetUser?.displayName || 'SGPC Central Accounts',
+                institutionName: (targetUser?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+                approvalStatus: 'Approved'
+            }
+        );
 
         doc.save(`AuditSummary_${targetUser.displayName}_${startDate}.pdf`);
     };

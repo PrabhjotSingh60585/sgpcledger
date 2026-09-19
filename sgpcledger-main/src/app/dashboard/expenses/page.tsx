@@ -21,6 +21,8 @@ import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { EditExpenseDialog } from '@/components/expenses/edit-expense-dialog';
+import { useFirestore } from '@/firebase/provider';
+import { generateSecurePdf } from '@/lib/secure-export';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -219,6 +221,8 @@ function ExpensesByPartyTab() {
 
 const BillGallery = ({ bills, title }: { bills: Bill[], title: string }) => {
     const { toast } = useToast();
+    const { currentUser, currentBranchId, currentBranch } = useData();
+    const db = useFirestore();
 
     const handleDownloadPdf = async () => {
         if (bills.length === 0) {
@@ -258,6 +262,21 @@ const BillGallery = ({ bills, title }: { bills: Bill[], title: string }) => {
             }
         }
         
+        await generateSecurePdf(
+            db,
+            doc,
+            `Expense Bills Portfolio - ${title}`,
+            currentUser?.uid || 'system',
+            currentBranchId || 'all',
+            {
+                creatorName: currentUser?.name || currentUser?.email || 'Authorized Officer',
+                creatorEmail: currentUser?.email || '',
+                branchName: currentBranch?.name || 'SGPC Central Accounts',
+                institutionName: 'Shiromani Gurdwara Parbandhak Committee',
+                approvalStatus: 'Approved'
+            }
+        );
+
         const fileName = `${title.toLowerCase().replace(/ /g, '-')}.pdf`;
         doc.save(fileName);
     };
@@ -314,7 +333,8 @@ function BillStatusTab() {
 }
 
 function PendingPaymentsTab() {
-    const { expenses, getEntityName, getUserName, currentUser } = useData();
+    const { expenses, getEntityName, getUserName, currentUser, currentBranchId, currentBranch } = useData();
+    const db = useFirestore();
     const { toast } = useToast();
     
     const pendingExpenses = React.useMemo(() => {
@@ -323,7 +343,7 @@ function PendingPaymentsTab() {
         return filtered.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     }, [expenses, currentUser]);
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (pendingExpenses.length === 0) {
             toast({ variant: 'destructive', title: 'No Data', description: 'There are no pending payments to report.' });
             return;
@@ -345,6 +365,22 @@ function PendingPaymentsTab() {
         ]);
 
         (doc as any).autoTable({ head, body, startY: 30, theme: 'grid' });
+
+        await generateSecurePdf(
+            db,
+            doc,
+            'Pending Payments Schedule Report',
+            currentUser?.uid || 'system',
+            currentBranchId || 'all',
+            {
+                creatorName: currentUser?.name || currentUser?.email || 'Authorized Officer',
+                creatorEmail: currentUser?.email || '',
+                branchName: currentBranch?.name || 'SGPC Central Accounts',
+                institutionName: 'Shiromani Gurdwara Parbandhak Committee',
+                approvalStatus: 'Draft'
+            }
+        );
+
         doc.save(`pending-payments-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
     };
 

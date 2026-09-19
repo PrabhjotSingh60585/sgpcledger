@@ -28,6 +28,7 @@ import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { generateSecurePdf } from '@/lib/secure-export';
 
 export const dynamic = 'force-dynamic';
 
@@ -702,7 +703,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         } catch (e: any) { toast({ variant: 'destructive', title: "Error", description: e.message }); } finally { setIsSavingAll(false); }
     };
 
-    const handleExportPdf = () => {
+    const handleExportPdf = async () => {
         if (filteredSalaries.length === 0) return;
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
         const pageWidth = doc.internal.pageSize.getWidth();
@@ -861,6 +862,21 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
 
         // Append Transport Fleet Schedule on next page if records exist
         buildFleetPdf(doc);
+
+        await generateSecurePdf(
+            db,
+            doc,
+            `Consolidated Salary Bill - ${reportPeriod}`,
+            currentUserProfile?.uid || 'authorized-user',
+            currentUserProfile?.branchId || 'central',
+            {
+                creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
+                creatorEmail: currentUserProfile?.email || '',
+                branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'SGPC Central Accounts',
+                institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+                approvalStatus: 'Approved'
+            }
+        );
 
         doc.save(`SalaryBill_${reportPeriod.replace(/ /g, '_')}.pdf`);
     };
@@ -1043,7 +1059,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         return doc;
     };
 
-    const handleExportFleetPdf = () => {
+    const handleExportFleetPdf = async () => {
         const doc = buildFleetPdf();
         if (!doc) {
             toast({
@@ -1053,10 +1069,24 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             });
             return;
         }
+        await generateSecurePdf(
+            db,
+            doc,
+            `Transport Fleet Schedule - ${currentReportPeriod}`,
+            currentUserProfile?.uid || 'authorized-user',
+            currentUserProfile?.branchId || 'central',
+            {
+                creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Transport Incharge',
+                creatorEmail: currentUserProfile?.email || '',
+                branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'SGPC Central Accounts',
+                institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+                approvalStatus: 'Approved'
+            }
+        );
         doc.save(`Transport_Fleet_Schedule_${currentReportPeriod.replace(/ /g, '_')}.pdf`);
         toast({
             title: "Fleet Schedule Exported",
-            description: "Transport Fleet Vehicle & TDS Disbursement Schedule PDF downloaded successfully."
+            description: "Transport Fleet Vehicle & TDS Disbursement Schedule PDF downloaded successfully with Security QR Code."
         });
     };
 

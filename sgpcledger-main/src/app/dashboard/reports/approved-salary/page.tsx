@@ -9,6 +9,8 @@ import { uploadApprovedSalaryToDriveAction, exportApprovedSalaryToGoogleSheetsAc
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
+import { useFirestore } from '@/firebase/provider';
+import { generateSecurePdf } from '@/lib/secure-export';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -49,6 +51,7 @@ const defaultPdfSettings: PdfSettings = {
 
 function ApprovedSalaryReportContent() {
     const { salaries, employees, currentUser, currentUserRole, allUsers, employeeGroups, getUserName, currentUserProfile, updateUserProfile, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin } = useData();
+    const db = useFirestore();
     const { toast } = useToast();
     const searchParams = useSearchParams();
     const router = useRouter();
@@ -174,6 +177,21 @@ function ApprovedSalaryReportContent() {
             doc.text('Principal', sigColWidth * 1.5, signatureY, { align: 'center' });
             doc.text('Secretary Education', sigColWidth * 2.5, signatureY, { align: 'center' });
 
+            await generateSecurePdf(
+                db,
+                doc,
+                `Approved Bank Disbursement Sheet - ${format(new Date(year, month - 1), 'MMMM yyyy')}`,
+                currentUserProfile?.uid || 'system',
+                currentUserProfile?.branchId || 'central',
+                {
+                    creatorName: currentUserProfile?.displayName || 'Finance Incharge',
+                    creatorEmail: currentUserProfile?.email || '',
+                    branchName: currentUserProfile?.branchName || headerFromParams || 'SGPC Central Accounts',
+                    institutionName: headerFromParams.toUpperCase(),
+                    approvalStatus: 'Approved'
+                }
+            );
+
             const pdfBase64 = doc.output('datauristring').split(',')[1];
             const fileName = `bank-sheet-${format(new Date(year, month - 1), 'yyyy-MM')}.pdf`;
 
@@ -235,7 +253,7 @@ function ApprovedSalaryReportContent() {
         }
     };
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (filteredSalaries.length === 0) {
             toast({ variant: 'destructive', title: 'No Data', description: 'No approved records found.' });
             return;
@@ -279,6 +297,21 @@ function ApprovedSalaryReportContent() {
         doc.text('Accountant', sigColWidth * 0.5, signatureY, { align: 'center' });
         doc.text('Principal', sigColWidth * 1.5, signatureY, { align: 'center' });
         doc.text('Secretary Education', sigColWidth * 2.5, signatureY, { align: 'center' });
+
+        await generateSecurePdf(
+            db,
+            doc,
+            `Approved Bank Disbursement Sheet - ${format(new Date(year, month - 1), 'MMMM yyyy')}`,
+            currentUserProfile?.uid || 'system',
+            currentUserProfile?.branchId || 'central',
+            {
+                creatorName: currentUserProfile?.displayName || 'Finance Incharge',
+                creatorEmail: currentUserProfile?.email || '',
+                branchName: currentUserProfile?.branchName || headerFromParams || 'SGPC Central Accounts',
+                institutionName: headerFromParams.toUpperCase(),
+                approvalStatus: 'Approved'
+            }
+        );
 
         doc.save(`bank-sheet-${headerFromParams.replace(/ /g, '_')}.pdf`);
     };
