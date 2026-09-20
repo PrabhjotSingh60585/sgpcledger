@@ -51,6 +51,7 @@ import { EditStudentDialog } from './edit-student-dialog';
 import { StationeryCollectionHub } from './stationery-hub';
 import { OnlinePaymentPortal } from './online-payment-portal';
 import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
+import { ReceiptDesigner } from './receipt-designer';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -62,7 +63,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 export function FeesHub() {
     const db = useFirestore();
     const { students, studentReceipts, classFees, feeStructures, currentUserRole, currentUserProfile } = useData();
-    const [activeTab, setActiveTab] = React.useState('dashboard');
+    const [activeTab, setActiveTab] = React.useState('overview');
     const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
     const [searchQuery, setSearchQuery] = React.useState('');
     const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
@@ -148,29 +149,61 @@ export function FeesHub() {
 
     return (
         <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-16">
-            {/* Top Header */}
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 text-white p-8 rounded-3xl shadow-xl relative overflow-hidden">
-                <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
-                <div className="space-y-2 relative z-10">
-                    <div className="flex items-center gap-2 text-orange-400 font-black uppercase tracking-[0.2em] text-[11px]">
-                        <Landmark className="h-4 w-4" />
-                        SGPC Institutional Financial Registry
-                    </div>
-                    <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white">
-                        Fees & Collections Bureau
-                    </h1>
-                    <p className="text-slate-300 text-sm max-w-2xl font-medium">
-                        Centralized fee recovery tracking, Razorpay & UPI digital gateway reconciliation, and automated student ledgers.
-                    </p>
+            {/* Navigation Tabs (Moved to top for Native feel) */}
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
+                <div className="bg-white border border-slate-200/80 p-2 rounded-3xl shadow-sm overflow-x-auto sticky top-4 z-50">
+                    <TabsList className="bg-transparent h-auto w-full flex justify-start lg:justify-between gap-1 p-0">
+                        {[
+                            { id: 'overview', label: 'Overview', icon: LayoutGrid, count: null },
+                            { id: 'dashboard', label: 'Student Matrix', icon: Users, count: null },
+                            { id: 'online_payments', label: 'Online Gateway', icon: CreditCard, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
+                            { id: 'stationery', label: 'Stationery Hub', icon: LibraryBig, count: null },
+                            { id: 'master', label: 'Fee Structures', icon: Settings2, count: null },
+                            { id: 'concessions', label: 'Waiver Rules', icon: IndianRupee, count: null },
+                            { id: 'receipt_designer', label: 'Receipt Designer', icon: FileText, count: null },
+                            { id: 'audit', label: 'Audit Reports', icon: ShieldCheck, count: null },
+                        ].map(tab => (
+                            <TabsTrigger 
+                                key={tab.id} 
+                                value={tab.id}
+                                className="flex items-center gap-2 px-5 py-3 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-orange-500 data-[state=active]:text-white data-[state=active]:shadow-lg hover:text-slate-900"
+                            >
+                                <tab.icon className="h-4 w-4" />
+                                <span>{tab.label}</span>
+                                {tab.count !== null && (
+                                    <span className="ml-1 bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full text-[10px] font-black">
+                                        {tab.count}
+                                    </span>
+                                )}
+                            </TabsTrigger>
+                        ))}
+                    </TabsList>
                 </div>
 
-                {!isAdmin && (
-                    <div className="flex flex-wrap items-center gap-3 relative z-10">
-                        <ImportStudentsDialog />
-                        <AddStudentDialog />
+                <TabsContent value="overview" className="m-0 focus-visible:ring-0 space-y-8 animate-in fade-in zoom-in-95 duration-500">
+                    {/* Top Header */}
+                    <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 text-white p-8 rounded-3xl shadow-xl relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
+                        <div className="space-y-2 relative z-10">
+                            <div className="flex items-center gap-2 text-orange-400 font-black uppercase tracking-[0.2em] text-[11px]">
+                                <Landmark className="h-4 w-4" />
+                                SGPC Institutional Financial Registry
+                            </div>
+                            <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white">
+                                Fees & Collections Bureau
+                            </h1>
+                            <p className="text-slate-300 text-sm max-w-2xl font-medium">
+                                Centralized fee recovery tracking, Razorpay & UPI digital gateway reconciliation, and automated student ledgers.
+                            </p>
+                        </div>
+
+                        {!isAdmin && (
+                            <div className="flex flex-wrap items-center gap-3 relative z-10">
+                                <ImportStudentsDialog />
+                                <AddStudentDialog />
+                            </div>
+                        )}
                     </div>
-                )}
-            </div>
 
             {/* Financial Metrics Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -268,37 +301,7 @@ export function FeesHub() {
                     </CardContent>
                 </Card>
             </div>
-
-            {/* Navigation Tabs */}
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
-                <div className="bg-white border border-slate-200/80 p-1.5 rounded-2xl shadow-sm overflow-x-auto">
-                    <TabsList className="bg-transparent h-auto w-full flex justify-start lg:justify-between gap-1 p-0">
-                        {[
-                            { id: 'dashboard', label: 'Student Matrix', icon: LayoutGrid, count: null },
-                            { id: 'online_payments', label: 'Online Gateway', icon: CreditCard, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
-                            { id: 'stationery', label: 'Stationery Hub', icon: LibraryBig, count: null },
-                            { id: 'master', label: 'Fee Structures', icon: Settings2, count: null },
-                            { id: 'concessions', label: 'Waiver Rules', icon: IndianRupee, count: null },
-                            { id: 'audit', label: 'Audit Reports', icon: ShieldCheck, count: null },
-                        ].map(tab => (
-                            <TabsTrigger 
-                                key={tab.id} 
-                                value={tab.id}
-                                className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-orange-500 data-[state=active]:text-white data-[state=active]:shadow-md hover:text-slate-900"
-                            >
-                                <tab.icon className="h-4 w-4" />
-                                <span>{tab.label}</span>
-                                {tab.count !== null && (
-                                    <span className="ml-1 bg-amber-400 text-slate-950 px-1.5 py-0.2 rounded-full text-[9px] font-black">
-                                        {tab.count}
-                                    </span>
-                                )}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </div>
-
-                {/* TAB 1: STUDENT MATRIX */}
+            </TabsContent>
                 <TabsContent value="dashboard" className="m-0 focus-visible:ring-0 space-y-5">
                     {/* Filters & Search Toolbar */}
                     <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-4">
@@ -520,8 +523,13 @@ export function FeesHub() {
                 </TabsContent>
 
                 {/* TAB 5: AUDIT REPORTS */}
-                <TabsContent value="audit" className="m-0 focus-visible:ring-0">
+                <TabsContent value="audit" className="m-0 focus-visible:ring-0 animate-in fade-in duration-500">
                     <ReportsHub />
+                </TabsContent>
+
+                {/* TAB 6: RECEIPT DESIGNER */}
+                <TabsContent value="receipt_designer" className="m-0 focus-visible:ring-0 animate-in fade-in duration-500">
+                    <ReceiptDesigner />
                 </TabsContent>
             </Tabs>
         </div>

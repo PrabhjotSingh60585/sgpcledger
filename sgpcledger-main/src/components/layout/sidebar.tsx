@@ -122,7 +122,7 @@ export function AppSidebar() {
     {
       label: 'PROCUREMENT & INVENTORY',
       items: [
-        { href: '/dashboard/bill-management', label: 'Procurement Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
+        { href: '/dashboard/bill-management', label: 'Purchase Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
         { href: '/dashboard/inventory', label: 'Store & Stock', icon: Warehouse, duty: 'canManageStock', featureId: 'inventory' },
       ]
     },
