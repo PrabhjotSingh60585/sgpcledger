@@ -82,6 +82,12 @@ export async function generateSecurePdf(
       // Embed high-clarity QR Code in the upper side corner
       docInstance.addImage(qrDataUrl, 'PNG', pageWidth - 60, 15, 45, 45);
       
+      // QR Details
+      docInstance.setFontSize(6);
+      docInstance.setTextColor(100, 116, 139);
+      docInstance.text('SCAN TO VERIFY', pageWidth - 37.5, 64, { align: 'center' });
+      docInstance.text(`ID: ${docId.substring(0, 8).toUpperCase()}`, pageWidth - 37.5, 68, { align: 'center' });
+      
       // Security Meta & Real-time Verification Text
       docInstance.setFontSize(7.5);
       docInstance.setTextColor(70, 80, 95);

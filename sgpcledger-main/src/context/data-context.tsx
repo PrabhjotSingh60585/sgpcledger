@@ -513,9 +513,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (currentUserRole === 'user') return null; // Standard employees don't need users lists
     if (isAdmin && !selectedUserIdForAdmin && user) {
       if (isSuperAdmin) return collection(db, 'users');
-      return query(collection(db, 'users'), where('adminId', '==', user.uid), limit(100));
+      return query(collection(db, 'users'), where('adminId', '==', user.uid));
     }
-    if (branchRootId) return query(collection(db, 'users'), where('branchId', '==', branchRootId), limit(100));
+    if (branchRootId) return query(collection(db, 'users'), where('branchId', '==', branchRootId));
     return null;
   }, [db, isAdmin, isSuperAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole, user]);
 

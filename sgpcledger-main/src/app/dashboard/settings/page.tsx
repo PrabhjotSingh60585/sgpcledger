@@ -260,7 +260,7 @@ function BranchExecutiveOverrideCard() {
         endDate: '2026-09-20',
         days: 5,
         reason: 'Family obligation (Test Simulation of Branch Override)',
-        branchName: currentUserProfile?.branchId || 'Sri Amritsar Main Branch',
+        branchName: currentUserProfile?.subheader || currentUserProfile?.branchName || currentUserProfile?.displayName || 'Sri Amritsar Main Branch',
         overriddenByName: currentUserProfile?.displayName || 'Principal Gurmeet Singh (Branch Executive)',
         overrideRemarks: 'HR Officer on leave/duty delegation. Authorized directly under Branch Executive Override Authority.',
       });

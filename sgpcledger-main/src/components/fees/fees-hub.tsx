@@ -48,7 +48,6 @@ import { FeeStructureDialog } from './fee-structure-dialog';
 import ManageDiscountsTab from './manage-discounts-tab';
 import { ReportsHub } from './reports-hub';
 import { EditStudentDialog } from './edit-student-dialog';
-import { StationeryCollectionHub } from './stationery-hub';
 import { OnlinePaymentPortal } from './online-payment-portal';
 import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
 import { ReceiptDesigner } from './receipt-designer';
@@ -63,7 +62,8 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 export function FeesHub() {
     const db = useFirestore();
     const { students, studentReceipts, classFees, feeStructures, currentUserRole, currentUserProfile } = useData();
-    const [activeTab, setActiveTab] = React.useState('overview');
+    const [activeTab, setActiveTab] = React.useState('fee_dashboard');
+    const [configTab, setConfigTab] = React.useState('online_gateway');
     const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
     const [searchQuery, setSearchQuery] = React.useState('');
     const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
@@ -143,10 +143,6 @@ export function FeesHub() {
         return <StudentFeeLedger student={selectedStudent} onBack={() => setSelectedStudentId(null)} />;
     }
 
-    if (activeTab === 'stationery') {
-        return <StationeryCollectionHub onBack={() => setActiveTab('dashboard')} />;
-    }
-
     return (
         <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-16">
             {/* Navigation Tabs (Moved to top for Native feel) */}
@@ -154,14 +150,11 @@ export function FeesHub() {
                 <div className="bg-white border border-slate-200/80 p-2 rounded-3xl shadow-sm overflow-x-auto sticky top-4 z-50">
                     <TabsList className="bg-transparent h-auto w-full flex justify-start lg:justify-between gap-1 p-0">
                         {[
-                            { id: 'overview', label: 'Overview', icon: LayoutGrid, count: null },
+                            { id: 'fee_dashboard', label: 'Fee Dashboard', icon: LayoutGrid, count: null },
                             { id: 'dashboard', label: 'Student Matrix', icon: Users, count: null },
-                            { id: 'online_payments', label: 'Online Gateway', icon: CreditCard, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
-                            { id: 'stationery', label: 'Stationery Hub', icon: LibraryBig, count: null },
-                            { id: 'master', label: 'Fee Structures', icon: Settings2, count: null },
                             { id: 'concessions', label: 'Waiver Rules', icon: IndianRupee, count: null },
-                            { id: 'receipt_designer', label: 'Receipt Designer', icon: FileText, count: null },
-                            { id: 'audit', label: 'Audit Reports', icon: ShieldCheck, count: null },
+                            { id: 'configuration', label: 'Fee Configuration', icon: Settings2, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
+                            { id: 'audit', label: 'Fee Reports', icon: ShieldCheck, count: null },
                         ].map(tab => (
                             <TabsTrigger 
                                 key={tab.id} 
@@ -180,7 +173,7 @@ export function FeesHub() {
                     </TabsList>
                 </div>
 
-                <TabsContent value="overview" className="m-0 focus-visible:ring-0 space-y-8 animate-in fade-in zoom-in-95 duration-500">
+                <TabsContent value="fee_dashboard" className="m-0 focus-visible:ring-0 space-y-8 animate-in fade-in zoom-in-95 duration-500">
                     {/* Top Header */}
                     <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 bg-gradient-to-r from-slate-900 via-[#0f2744] to-slate-900 text-white p-8 rounded-3xl shadow-xl relative overflow-hidden">
                         <div className="absolute top-0 right-0 w-96 h-96 bg-orange-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -463,60 +456,6 @@ export function FeesHub() {
                     </Card>
                 </TabsContent>
 
-                {/* TAB 2: ONLINE GATEWAY */}
-                <TabsContent value="online_payments" className="m-0 focus-visible:ring-0">
-                    <OnlinePaymentPortal />
-                </TabsContent>
-
-                {/* TAB 3: STRUCTURE MASTER */}
-                <TabsContent value="master" className="m-0 focus-visible:ring-0">
-                    <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
-                        <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-row items-center justify-between">
-                            <div>
-                                <CardTitle className="text-base font-black text-slate-900">Fee Logic Repository</CardTitle>
-                                <CardDescription className="text-xs text-slate-500">Standardized templates for monthly billing logic and fee heads.</CardDescription>
-                            </div>
-                            <FeeStructureDialog />
-                        </CardHeader>
-                        <CardContent className="p-0">
-                            <Table>
-                                <TableHeader className="bg-slate-50 border-b border-slate-100">
-                                    <TableRow className="border-none">
-                                        <TableHead className="pl-6 py-3.5 text-[10px] font-black uppercase text-slate-500">Category</TableHead>
-                                        <TableHead className="text-[10px] font-black uppercase text-slate-500">Grade Scope</TableHead>
-                                        <TableHead className="text-[10px] font-black uppercase text-slate-500">Admission Mode</TableHead>
-                                        <TableHead className="text-right pr-6 text-[10px] font-black uppercase text-slate-500">Action</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {feeStructures && feeStructures.length > 0 ? feeStructures.map(fs => (
-                                        <TableRow key={fs.id} className="border-b border-slate-100 hover:bg-orange-50/20 transition-colors">
-                                            <TableCell className="pl-6 py-4 font-black text-xs uppercase text-slate-800">{fs.studentCategory}</TableCell>
-                                            <TableCell>
-                                                <Badge variant="outline" className="font-bold text-[10px] border-slate-200 bg-slate-50">
-                                                    {classFees.find(c => c.id === fs.classId)?.name || 'N/A'} - {fs.section}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="font-bold text-xs text-slate-600">{fs.admissionType}</TableCell>
-                                            <TableCell className="text-right pr-6">
-                                                <Button variant="ghost" size="sm" className="h-8 rounded-xl font-bold uppercase text-[10px] text-orange-600 hover:bg-orange-50">
-                                                    Edit Template
-                                                </Button>
-                                            </TableCell>
-                                        </TableRow>
-                                    )) : (
-                                        <TableRow>
-                                            <TableCell colSpan={4} className="h-48 text-center text-slate-400 text-xs">
-                                                No fee structures defined yet.
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-                </TabsContent>
-
                 {/* TAB 4: CONCESSIONS */}
                 <TabsContent value="concessions" className="m-0 focus-visible:ring-0">
                     <ManageDiscountsTab />
@@ -527,9 +466,80 @@ export function FeesHub() {
                     <ReportsHub />
                 </TabsContent>
 
-                {/* TAB 6: RECEIPT DESIGNER */}
-                <TabsContent value="receipt_designer" className="m-0 focus-visible:ring-0 animate-in fade-in duration-500">
-                    <ReceiptDesigner />
+                {/* TAB 6: CONFIGURATION */}
+                <TabsContent value="configuration" className="m-0 focus-visible:ring-0 animate-in fade-in duration-500">
+                    <Tabs value={configTab} onValueChange={setConfigTab} className="w-full space-y-6">
+                        <div className="bg-white border border-slate-200/80 p-1.5 rounded-2xl shadow-sm inline-flex">
+                            <TabsList className="bg-transparent h-auto p-0 flex">
+                                <TabsTrigger value="online_gateway" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+                                    Online Gateway
+                                    {pendingOnlineCount > 0 && <span className="ml-2 bg-white text-orange-600 px-1.5 py-0.5 rounded-md">{pendingOnlineCount}</span>}
+                                </TabsTrigger>
+                                <TabsTrigger value="receipt_designer" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+                                    Receipt Designer
+                                </TabsTrigger>
+                                <TabsTrigger value="fee_structures" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+                                    Fee Structures
+                                </TabsTrigger>
+                            </TabsList>
+                        </div>
+                        
+                        <TabsContent value="online_gateway" className="m-0 focus-visible:ring-0">
+                            <OnlinePaymentPortal />
+                        </TabsContent>
+                        
+                        <TabsContent value="receipt_designer" className="m-0 focus-visible:ring-0">
+                            <ReceiptDesigner />
+                        </TabsContent>
+
+                        <TabsContent value="fee_structures" className="m-0 focus-visible:ring-0">
+                            <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
+                                <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-row items-center justify-between">
+                                    <div>
+                                        <CardTitle className="text-base font-black text-slate-900">Fee Logic Repository</CardTitle>
+                                        <CardDescription className="text-xs text-slate-500">Standardized templates for monthly billing logic and fee heads.</CardDescription>
+                                    </div>
+                                    <FeeStructureDialog />
+                                </CardHeader>
+                                <CardContent className="p-0">
+                                    <Table>
+                                        <TableHeader className="bg-slate-50 border-b border-slate-100">
+                                            <TableRow className="border-none">
+                                                <TableHead className="pl-6 py-3.5 text-[10px] font-black uppercase text-slate-500">Category</TableHead>
+                                                <TableHead className="text-[10px] font-black uppercase text-slate-500">Grade Scope</TableHead>
+                                                <TableHead className="text-[10px] font-black uppercase text-slate-500">Admission Mode</TableHead>
+                                                <TableHead className="text-right pr-6 text-[10px] font-black uppercase text-slate-500">Action</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {feeStructures && feeStructures.length > 0 ? feeStructures.map(fs => (
+                                                <TableRow key={fs.id} className="border-b border-slate-100 hover:bg-orange-50/20 transition-colors">
+                                                    <TableCell className="pl-6 py-4 font-black text-xs uppercase text-slate-800">{fs.studentCategory}</TableCell>
+                                                    <TableCell>
+                                                        <Badge variant="outline" className="font-bold text-[10px] border-slate-200 bg-slate-50">
+                                                            {classFees.find(c => c.id === fs.classId)?.name || 'N/A'} - {fs.section}
+                                                        </Badge>
+                                                    </TableCell>
+                                                    <TableCell className="font-bold text-xs text-slate-600">{fs.admissionType}</TableCell>
+                                                    <TableCell className="text-right pr-6">
+                                                        <Button variant="ghost" size="sm" className="h-8 rounded-xl font-bold uppercase text-[10px] text-orange-600 hover:bg-orange-50">
+                                                            Edit Template
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            )) : (
+                                                <TableRow>
+                                                    <TableCell colSpan={4} className="h-48 text-center text-slate-400 text-xs">
+                                                        No fee structures defined yet.
+                                                    </TableCell>
+                                                </TableRow>
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+                    </Tabs>
                 </TabsContent>
             </Tabs>
         </div>

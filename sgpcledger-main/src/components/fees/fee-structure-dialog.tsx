@@ -107,7 +107,7 @@ export function FeeStructureDialog() {
           <PlusCircle className="mr-2 h-4 w-4" /> Setup Fee Structure
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-[1200px] max-h-[95vh] overflow-y-auto rounded-[2rem] border-none shadow-2xl">
+      <DialogContent className="sm:max-w-[95vw] w-full max-h-[95vh] overflow-y-auto rounded-[2rem] border-none shadow-2xl">
         <DialogHeader>
           <DialogTitle className="text-2xl font-black">Fee Structure Master</DialogTitle>
           <DialogDescription>Define monthly fee expectations for specific student categories and classes.</DialogDescription>

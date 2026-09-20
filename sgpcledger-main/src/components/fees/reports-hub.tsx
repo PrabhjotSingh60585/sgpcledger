@@ -99,10 +99,7 @@ const reportDefs: ReportDefinition[] = [
 ];
 
 export function ReportsHub() {
-    const { studentReceipts, students, classFees, feeStructures, ,
-  currentUser,
-  currentUserProfile,
-} = useData();
+    const { studentReceipts, students, classFees, feeStructures, currentUser, currentUserProfile } = useData();
     const [selectedReportId, setSelectedReportId] = React.useState<string | null>(null);
     
     // Advanced Filters
@@ -393,56 +390,31 @@ export function ReportsHub() {
 
     return (
         <div className="space-y-10 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900">
-            <Tabs defaultValue="financial" className="w-full space-y-10">
-                <div className="flex justify-center border-b">
-                    <TabsList className="bg-transparent h-auto p-0 gap-10">
-                        {[
-                            { id: 'financial', label: 'Financial Audit', icon: Wallet },
-                            { id: 'student', label: 'Student Registry', icon: Users },
-                            { id: 'analytical', label: 'Logic Analytics', icon: BarChart3 },
-                            { id: 'special', label: 'Demographic Audit', icon: ShieldCheck },
-                        ].map(tab => (
-                            <TabsTrigger 
-                                key={tab.id} value={tab.id}
-                                className="rounded-none border-b-2 border-transparent data-[state=active]:border-orange-500 data-[state=active]:bg-transparent px-2 pb-4 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2"
-                            >
-                                <tab.icon className="h-3.5 w-3.5" />
-                                {tab.label}
-                            </TabsTrigger>
-                        ))}
-                    </TabsList>
-                </div>
-
-                {['financial', 'student', 'analytical', 'special'].map(cat => (
-                    <TabsContent key={cat} value={cat} className="m-0 focus-visible:ring-0">
-                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
-                            {reportDefs.filter(r => r.category === cat).map((report) => (
-                                <Card 
-                                    key={report.id} 
-                                    className="group cursor-pointer rounded-[2rem] border-2 transition-all duration-500 hover:shadow-2xl hover:-translate-y-2 bg-white dark:bg-slate-900 border-transparent hover:border-orange-500/50 hover:bg-orange-500/5"
-                                    onClick={() => setSelectedReportId(report.id)}
-                                >
-                                    <CardContent className="p-8 flex flex-col items-center justify-center space-y-4 text-center h-full text-slate-900">
-                                        <div className={cn(
-                                            "h-16 w-16 rounded-[1.5rem] bg-orange-50 dark:bg-orange-950/20 flex items-center justify-center text-orange-600 transition-all duration-500 group-hover:bg-orange-500 group-hover:text-white group-hover:shadow-lg group-hover:scale-110 group-hover:rotate-3 shadow-inner",
-                                        )}>
-                                            <report.icon className="h-8 w-8" />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <h3 className="text-[10px] font-black uppercase tracking-[0.1em] text-slate-900 dark:text-white group-hover:text-orange-600 transition-colors">
-                                                {report.title}
-                                            </h3>
-                                            <p className="text-[9px] text-muted-foreground font-black uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-all duration-500 transform translate-y-2 group-hover:translate-y-0">
-                                                Audit Flow
-                                            </p>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-                            ))}
-                        </div>
-                    </TabsContent>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-6">
+                {reportDefs.map((report) => (
+                    <Card 
+                        key={report.id} 
+                        className="group cursor-pointer rounded-[2rem] border-2 transition-all duration-500 hover:shadow-2xl hover:-translate-y-2 bg-white dark:bg-slate-900 border-transparent hover:border-orange-500/50 hover:bg-orange-500/5"
+                        onClick={() => setSelectedReportId(report.id)}
+                    >
+                        <CardContent className="p-8 flex flex-col items-center justify-center space-y-4 text-center h-full text-slate-900">
+                            <div className={cn(
+                                "h-16 w-16 rounded-[1.5rem] bg-orange-50 dark:bg-orange-950/20 flex items-center justify-center text-orange-600 transition-all duration-500 group-hover:bg-orange-500 group-hover:text-white group-hover:shadow-lg group-hover:scale-110 group-hover:rotate-3 shadow-inner",
+                            )}>
+                                <report.icon className="h-8 w-8" />
+                            </div>
+                            <div className="space-y-1">
+                                <h3 className="text-[10px] font-black uppercase tracking-[0.1em] text-slate-900 dark:text-white group-hover:text-orange-600 transition-colors">
+                                    {report.title}
+                                </h3>
+                                <p className="text-[9px] text-muted-foreground font-black uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-all duration-500 transform translate-y-2 group-hover:translate-y-0">
+                                    Audit Flow
+                                </p>
+                            </div>
+                        </CardContent>
+                    </Card>
                 ))}
-            </Tabs>
+            </div>
 
             <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-white">
                 <CardHeader className="py-12 text-center text-white">
