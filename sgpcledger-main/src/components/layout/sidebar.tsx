@@ -43,6 +43,7 @@ import {
   GitPullRequest,
   Receipt,
   FileSpreadsheet,
+  Send,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -151,6 +152,8 @@ export function AppSidebar() {
       items: [
         ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
         { href: '/dashboard/communication-hub', label: 'Communication Hub', icon: Inbox, featureId: 'communication' },
+        { href: '/dashboard/dispatch', label: 'Dispatch Registry', icon: Send, featureId: 'communication' },
+        { href: '/dashboard/dispatch-receipts', label: 'Dispatch Receipts', icon: Receipt, featureId: 'communication' },
         { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports', featureId: 'report' },
         { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/parties', label: 'Beneficiaries', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },
