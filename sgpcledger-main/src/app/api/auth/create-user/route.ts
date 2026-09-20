@@ -35,6 +35,7 @@ export async function POST(req: Request) {
       autoDispatchGmail = true,
       employeeId,
       phone,
+      productionId,
     } = body;
 
     if (!email || !email.includes('@')) {
@@ -47,15 +48,22 @@ export async function POST(req: Request) {
 
     const cleanEmail = email.toLowerCase().trim();
     const cleanName = (name || cleanEmail.split('@')[0]).trim();
-    const targetRole: 'admin' | 'branch' | 'user' = role === 'admin' ? 'admin' : role === 'branch' ? 'branch' : 'user';
-    if (requester.isBranch && targetRole !== 'user') {
-      return NextResponse.json({ success: false, error: 'Branch accounts can invite staff users only.' }, { status: 403 });
-    }
-    if (targetRole === 'admin' && !requester.isSuperAdmin) {
+    const targetRole: 'superadmin' | 'admin' | 'branch' | 'user' = role === 'superadmin' ? 'superadmin' : role === 'admin' ? 'admin' : role === 'branch' ? 'branch' : 'user';
+    
+    if (targetRole === 'superadmin') {
+      if (productionId !== 'PRODUCTION_ADMIN_SECRET') {
+        return NextResponse.json({ success: false, error: 'Invalid Production ID for creating Super Admin.' }, { status: 403 });
+      }
+    } else if (targetRole === 'admin' && !requester.isSuperAdmin) {
       return NextResponse.json({ success: false, error: 'Only Super Admin can create administrators.' }, { status: 403 });
+    } else if (targetRole === 'branch' && !requester.isAdmin && !requester.isSuperAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Administrators can create branch accounts.' }, { status: 403 });
+    } else if (targetRole === 'user' && !requester.isBranch && !requester.isAdmin && !requester.isSuperAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Branch Managers can invite staff users.' }, { status: 403 });
     }
+
     const effectiveAdminId = requester.isSuperAdmin
-      ? (targetRole === 'admin' ? undefined : adminId || undefined)
+      ? (targetRole === 'admin' || targetRole === 'superadmin' ? undefined : adminId || undefined)
       : requester.isBranch
         ? requester.profile.adminId || undefined
         : (targetRole === 'admin' ? undefined : requester.uid);

@@ -54,8 +54,9 @@ const PUNJABI_MAP: Record<string, string> = {
 
 export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorProps) {
   const { toast } = useToast();
-  const { dispatchLetters, currentUserProfile } = useData();
+  const { dispatchLetters, currentUserProfile, safeNonAdminUsers: branches } = useData();
   const [recipient, setRecipient] = React.useState('');
+  const [internalRecipientId, setInternalRecipientId] = React.useState('none');
   const [subject, setSubject] = React.useState('');
   const [content, setContent] = React.useState('');
   const [date, setDate] = React.useState(new Date().toISOString().split('T')[0]);
@@ -80,6 +81,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const [showLetterHead, setShowLetterHead] = React.useState(true);
+  const [customLetterheadImage, setCustomLetterheadImage] = React.useState<string>('');
   const [showSignatureLines, setShowSignatureLines] = React.useState(true);
   
   const [headerOrgName, setHeaderOrgName] = React.useState('SHIROMANI GURDWARA PARBANDHAK COMMITTEE');
@@ -164,7 +166,15 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
 
     // Draw Letterhead if enabled
     if (showLetterHead) {
-      doc.setFont('times', 'bold');
+      if (customLetterheadImage) {
+        // Draw the custom image
+        // We'll calculate a standard height or aspect ratio based on width
+        const imgWidth = 210 - (2 * side);
+        const imgHeight = 35; // Default height for letterhead
+        doc.addImage(customLetterheadImage, 'PNG', side, currentY, imgWidth, imgHeight);
+        currentY += imgHeight + 5;
+      } else {
+        doc.setFont('times', 'bold');
       doc.setFontSize(14);
       doc.setTextColor(184, 144, 28); // gold
       doc.text(headerOrgName, 105, currentY, { align: 'center' });
@@ -188,6 +198,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       doc.setLineWidth(0.5);
       doc.line(side, currentY, 210 - side, currentY);
       currentY += 6;
+    }
     }
 
     doc.setFont('helvetica', 'bold');
@@ -291,6 +302,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
   React.useEffect(() => {
     if (initialLetter) {
       setRecipient(initialLetter.recipient || '');
+      setInternalRecipientId(initialLetter.internalRecipientId || 'none');
       setSubject(initialLetter.subject || '');
       setDate(initialLetter.date ? initialLetter.date.split('T')[0] : new Date().toISOString().split('T')[0]);
       setDispatchNo(initialLetter.dispatchNo || '');
@@ -309,6 +321,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       setSubjectSpacing(initialLetter.subjectSpacing || '15');
       setBodySpacing(initialLetter.bodySpacing || '0');
       setShowLetterHead(initialLetter.showLetterHead !== false);
+      setCustomLetterheadImage(initialLetter.customLetterheadImage || '');
       setShowSignatureLines(initialLetter.showSignatureLines !== false);
       setHeaderOrgName(initialLetter.headerOrgName || 'SHIROMANI GURDWARA PARBANDHAK COMMITTEE');
       setHeaderBranchDetails(initialLetter.headerBranchDetails || 'OFFICE OF THE SECRETARY / BRANCH MANAGER');
@@ -384,6 +397,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
         date: new Date(date).toISOString(),
         dispatchNo,
         recipient,
+        internalRecipientId: internalRecipientId === 'none' ? undefined : internalRecipientId,
         subject,
         content: finalContent,
         language,
@@ -401,6 +415,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
         toLabel,
         subjectLabel,
         showLetterHead,
+        customLetterheadImage,
         showSignatureLines,
         headerOrgName,
         headerBranchDetails,
@@ -434,6 +449,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
               }
               body { font-family: ${fontFamily}; margin: 0; padding: 0; }
               .page { width: 210mm; height: 297mm; padding: ${topMargin}mm ${sideMargin}mm 25mm ${sideMargin}mm; box-sizing: border-box; position: relative; display: flex; flex-direction: column; }
+              .custom-letterhead { width: 100%; height: auto; max-height: 35mm; object-fit: contain; margin-bottom: 8mm; }
               .letterhead { text-align: center; margin-bottom: 8mm; border-bottom: 2px solid #D4AF37; padding-bottom: 4mm; display: flex; align-items: center; justify-content: center; gap: 6mm; }
               .letterhead-logo { height: 16mm; width: 16mm; fill: #D4AF37; }
               .letterhead-text { text-align: center; }
@@ -452,7 +468,10 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
           </head>
           <body>
             <div class="page">
-              ${showLetterHead ? `
+              ${showLetterHead ? (
+                customLetterheadImage ? `
+                <img src="${customLetterheadImage}" class="custom-letterhead" />
+                ` : `
               <div class="letterhead">
                 <svg class="letterhead-logo" viewBox="0 0 24 24">
                   <path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A1.5,1.5 0 0,1 13.5,5.5A1.5,1.5 0 0,1 12,7A1.5,1.5 0 0,1 10.5,5.5A1.5,1.5 0 0,1 12,4M12,18A1.5,1.5 0 0,1 10.5,16.5A1.5,1.5 0 0,1 12,15A1.5,1.5 0 0,1 13.5,16.5A1.5,1.5 0 0,1 12,18M17.5,13.5A1.5,1.5 0 0,1 16,12A1.5,1.5 0 0,1 17.5,10.5A1.5,1.5 0 0,1 19,12A1.5,1.5 0 0,1 17.5,13.5M6.5,13.5A1.5,1.5 0 0,1 5,12A1.5,1.5 0 0,1 6.5,10.5A1.5,1.5 0 0,1 8,12A1.5,1.5 0 0,1 6.5,13.5Z" />
@@ -464,7 +483,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
                   <p class="letterhead-contact">${headerContact}</p>
                 </div>
               </div>
-              ` : ''}
+              ` ) : ''}
               <div class="header">
                 <p>${dispatchLabel} ${dispatchNo}</p>
                 <p>${dateLabel} ${displayDate}</p>
@@ -548,7 +567,25 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
             <div className="grid gap-2">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2 ml-1">
                     <User className="h-3 w-3" />
-                    Target Recipient
+                    Internal Link (Optional)
+                </Label>
+                <Select value={internalRecipientId} onValueChange={setInternalRecipientId}>
+                    <SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none shadow-inner font-bold"><SelectValue placeholder="Select internal entity..." /></SelectTrigger>
+                    <SelectContent className="rounded-2xl">
+                        <SelectItem value="none">External / No Internal Link</SelectItem>
+                        <SelectItem value="HEAD_OFFICE">Head Office (Super Admin)</SelectItem>
+                        {branches?.map((b: any) => (
+                            <SelectItem key={b.uid || b.id} value={b.uid || b.id}>
+                                {b.displayName || b.name || b.email}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
+            <div className="grid gap-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2 ml-1">
+                    <User className="h-3 w-3" />
+                    Target Recipient (Printed on Letter)
                 </Label>
                 <Textarea 
                     value={recipient}
@@ -672,21 +709,54 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
             {showLetterHead && (
                 <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
                     <div className="grid gap-1">
-                        <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Organization Name</Label>
-                        <Input value={headerOrgName} onChange={e => setHeaderOrgName(e.target.value)} className="h-9 rounded-xl bg-muted/50 border-none font-bold text-xs" />
+                        <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Custom Letterhead Image (Optional)</Label>
+                        <Input 
+                            type="file" 
+                            accept="image/*"
+                            onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                    const reader = new FileReader();
+                                    reader.onload = (event) => setCustomLetterheadImage(event.target?.result as string);
+                                    reader.readAsDataURL(file);
+                                }
+                            }}
+                            className="h-9 rounded-xl bg-muted/50 border-none font-bold text-xs" 
+                        />
+                        {customLetterheadImage && (
+                            <div className="relative mt-2 p-2 rounded-xl border-2 border-dashed bg-muted/20">
+                                <img src={customLetterheadImage} alt="Custom Letterhead" className="w-full h-auto max-h-[100px] object-contain rounded" />
+                                <Button 
+                                    variant="destructive" 
+                                    size="icon" 
+                                    className="absolute -top-2 -right-2 h-6 w-6 rounded-full shadow-md"
+                                    onClick={() => setCustomLetterheadImage('')}
+                                >
+                                    <X className="h-3 w-3" />
+                                </Button>
+                            </div>
+                        )}
                     </div>
-                    <div className="grid gap-1">
-                        <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Branch / Office</Label>
-                        <Input value={headerBranchDetails} onChange={e => setHeaderBranchDetails(e.target.value)} className="h-9 rounded-xl bg-muted/50 border-none font-bold text-xs" />
-                    </div>
-                    <div className="grid gap-1">
-                        <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Physical Address</Label>
-                        <Input value={headerAddress} onChange={e => setHeaderAddress(e.target.value)} className="h-9 rounded-xl bg-muted/50 border-none font-bold text-xs" />
-                    </div>
-                    <div className="grid gap-1">
-                        <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Contact & Email</Label>
-                        <Input value={headerContact} onChange={e => setHeaderContact(e.target.value)} className="h-9 rounded-xl bg-muted/50 border-none font-bold text-xs" />
-                    </div>
+                    {!customLetterheadImage && (
+                      <>
+                        <div className="grid gap-1">
+                            <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Organization Name</Label>
+                            <Input value={headerOrgName} onChange={e => setHeaderOrgName(e.target.value)} className="h-9 rounded-xl bg-muted/50 border-none font-bold text-xs" />
+                        </div>
+                        <div className="grid gap-1">
+                            <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Branch / Office</Label>
+                            <Input value={headerBranchDetails} onChange={e => setHeaderBranchDetails(e.target.value)} className="h-9 rounded-xl bg-muted/50 border-none font-bold text-xs" />
+                        </div>
+                        <div className="grid gap-1">
+                            <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Physical Address</Label>
+                            <Input value={headerAddress} onChange={e => setHeaderAddress(e.target.value)} className="h-9 rounded-xl bg-muted/50 border-none font-bold text-xs" />
+                        </div>
+                        <div className="grid gap-1">
+                            <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Contact & Email</Label>
+                            <Input value={headerContact} onChange={e => setHeaderContact(e.target.value)} className="h-9 rounded-xl bg-muted/50 border-none font-bold text-xs" />
+                        </div>
+                      </>
+                    )}
                 </div>
             )}
             

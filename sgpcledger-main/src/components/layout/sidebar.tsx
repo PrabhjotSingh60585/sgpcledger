@@ -114,13 +114,13 @@ export function AppSidebar() {
     {
       label: 'OPERATIONAL DESK',
       items: [
-        { href: '/dashboard/salary', label: isAdmin ? 'Salary Audit' : 'Salary Desk', icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/salary/salary-bill', label: 'Salary Bill (PDF / XLS)', icon: FileSpreadsheet, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/salary', label: isAdmin ? 'Salary Audit' : 'Salary Hub', icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/advances', label: isAdmin ? 'Advance Audit' : 'Advance Hub', icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/leaves', label: 'Leave Hub', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
         { href: '/dashboard/staff-documents', label: 'Staff Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },
         { href: '/dashboard/fee-management', label: isAdmin ? 'Fee Audit' : 'Fee Management', icon: Receipt, featureId: 'fee' },
         { href: '/dashboard/bill-management', label: 'Procurement Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
+        { href: '/dashboard/transport', label: 'Transport Fleet', icon: Truck, duty: 'canManageStock', featureId: 'procurement' },
       ]
     },
     {
@@ -133,6 +133,7 @@ export function AppSidebar() {
       label: 'PROCUREMENT & ASSETS',
       items: [
         { href: '/dashboard/bill-management', label: 'Procurement Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
+        { href: '/dashboard/transport', label: 'Transport Fleet', icon: Truck, duty: 'canManageStock', featureId: 'procurement' },
         { href: '/dashboard/inventory', label: 'Store & Stock', icon: Warehouse, duty: 'canManageStock', featureId: 'inventory' },
         { href: '/dashboard/grant', label: 'Grant Portfolio', icon: Award, duty: 'canManageGrants', featureId: 'grant' },
       ]
@@ -151,9 +152,7 @@ export function AppSidebar() {
       label: 'SYSTEM ARCHIVE',
       items: [
         ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
-        { href: '/dashboard/communication-hub', label: 'Communication Hub', icon: Inbox, featureId: 'communication' },
-        { href: '/dashboard/dispatch', label: 'Dispatch Registry', icon: Send, featureId: 'communication' },
-        { href: '/dashboard/dispatch-receipts', label: 'Dispatch Receipts', icon: Receipt, featureId: 'communication' },
+        { href: '/dashboard/dispatch', label: 'Communication & Dispatch Hub', icon: Send, featureId: 'communication' },
         { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports', featureId: 'report' },
         { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/parties', label: 'Beneficiaries', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },

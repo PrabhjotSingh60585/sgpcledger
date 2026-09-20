@@ -101,8 +101,9 @@ const inviteFormSchema = z.object({
     message: 'Password must be at least 12 characters with uppercase, lowercase, numbers, and symbols.',
   }),
   designationId: z.string().min(1, 'Please select an institutional designation.'),
-  targetRole: z.enum(['branch', 'user']).default('user'),
+  targetRole: z.enum(['superadmin', 'admin', 'branch', 'user']).default('user'),
   targetBranchId: z.string().optional(),
+  productionId: z.string().optional(),
 });
 
 type InviteFormValues = z.infer<typeof inviteFormSchema>;
@@ -117,6 +118,7 @@ export function AddUserDialog() {
     roles,
     safeNonAdminUsers,
     allUsers,
+    isSuperAdmin,
   } = useData();
   const [open, setOpen] = React.useState(false);
   const { toast } = useToast();
@@ -161,6 +163,7 @@ export function AddUserDialog() {
       designationId: '',
       targetRole: isAdmin ? 'branch' : 'user',
       targetBranchId: '',
+      productionId: '',
     },
   });
 
@@ -199,6 +202,7 @@ export function AddUserDialog() {
       designationId: '',
       targetRole: isAdmin ? 'branch' : 'user',
       targetBranchId: '',
+      productionId: '',
     });
   };
 
@@ -208,7 +212,7 @@ export function AddUserDialog() {
       return;
     }
 
-    const profileRole: 'admin' | 'branch' | 'user' = isAdmin ? data.targetRole : 'user';
+    const profileRole: 'superadmin' | 'admin' | 'branch' | 'user' = (isAdmin || isSuperAdmin) ? (data.targetRole as any) : 'user';
 
     // Enforce target branch selection when an Admin creates a staff user
     if (isAdmin && profileRole === 'user' && !data.targetBranchId) {
@@ -261,6 +265,7 @@ export function AddUserDialog() {
         portalUrl: portalUrl,
         autoDispatchGmail: true,
         allUsers: allUsers,
+        productionId: data.productionId,
       });
 
       if (!result.success) {
@@ -739,8 +744,48 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                           <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">
                             Branch Authority & Scope*
                           </Label>
-                          <div className="grid grid-cols-2 gap-2">
-                            <button
+                            <div className={`grid gap-2 ${isSuperAdmin ? 'grid-cols-2 sm:grid-cols-2' : 'grid-cols-2'}`}>
+                              {isSuperAdmin && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      form.setValue('targetRole', 'superadmin');
+                                      form.setValue('targetBranchId', '');
+                                    }}
+                                    className={`p-2.5 rounded-2xl border text-left transition-all ${
+                                      form.watch('targetRole') === 'superadmin'
+                                        ? 'bg-primary/10 border-primary text-primary font-bold ring-2 ring-primary/20'
+                                        : 'bg-muted/40 hover:bg-muted/60 text-muted-foreground'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-1.5 text-xs font-black">
+                                      <ShieldAlert className="h-3.5 w-3.5" />
+                                      <span>Super Admin</span>
+                                    </div>
+                                    <p className="text-[9px] opacity-80 mt-0.5 leading-tight">System Root</p>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      form.setValue('targetRole', 'admin');
+                                      form.setValue('targetBranchId', '');
+                                    }}
+                                    className={`p-2.5 rounded-2xl border text-left transition-all ${
+                                      form.watch('targetRole') === 'admin'
+                                        ? 'bg-primary/10 border-primary text-primary font-bold ring-2 ring-primary/20'
+                                        : 'bg-muted/40 hover:bg-muted/60 text-muted-foreground'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-1.5 text-xs font-black">
+                                      <ShieldCheck className="h-3.5 w-3.5" />
+                                      <span>Admin Desk</span>
+                                    </div>
+                                    <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Institutional Admin</p>
+                                  </button>
+                                </>
+                              )}
+                              <button
                               type="button"
                               onClick={() => {
                                 form.setValue('targetRole', 'branch');
@@ -776,7 +821,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                               </div>
                               <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Assign under existing branch</p>
                             </button>
-                          </div>
+                            </div>
                         </div>
                       ) : (
                         <div className="space-y-1.5">
@@ -796,19 +841,22 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                       )}
                     </div>
 
-                    {isAdmin && form.watch('targetRole') === 'user' && (
+                    {isAdmin && (form.watch('targetRole') === 'user' || form.watch('targetRole') === 'branch') && (
                       <FormField
                         control={form.control}
                         name="targetBranchId"
                         render={({ field }) => (
-                          <FormItem className="p-3.5 rounded-2xl bg-muted/30 border">
+                          <FormItem>
                             <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">
-                              Assign to Registered Branch Desk / Branch ID*
+                              {form.watch('targetRole') === 'user' ? 'Assign To Branch*' : 'Parent Branch (Optional)'}
                             </FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value}>
+                            <Select onValueChange={field.onChange} defaultValue={field.value} value={field.value}>
                               <FormControl>
-                                <SelectTrigger className="h-11 rounded-2xl bg-background border font-bold shadow-sm text-foreground">
-                                  <SelectValue placeholder="Select target branch desk" />
+                                <SelectTrigger className="h-11 rounded-2xl bg-background/50 border-muted">
+                                  <div className="flex items-center gap-2 font-bold text-xs">
+                                    <Building2 className="h-4 w-4 text-muted-foreground" />
+                                    <SelectValue placeholder="Select branch desk..." />
+                                  </div>
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent className="rounded-2xl shadow-2xl text-foreground">
@@ -819,7 +867,26 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                                 ))}
                               </SelectContent>
                             </Select>
-                            <FormMessage />
+                            <FormMessage className="text-[10px]" />
+                          </FormItem>
+                        )}
+                      />
+                    )}
+
+                    {isSuperAdmin && form.watch('targetRole') === 'superadmin' && (
+                      <FormField
+                        control={form.control}
+                        name="productionId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Production ID Secret*</FormLabel>
+                            <FormControl>
+                              <div className="relative">
+                                <ShieldAlert className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input type="password" placeholder="Enter root secret" className="h-11 rounded-2xl pl-10 font-bold bg-background/50" {...field} />
+                              </div>
+                            </FormControl>
+                            <FormMessage className="text-[10px]" />
                           </FormItem>
                         )}
                       />

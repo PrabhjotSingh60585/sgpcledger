@@ -15,7 +15,7 @@ export const defaultShortcutConfig: ShortcutConfigItem[] = [
     { key: 'e', modifier: 'cmd_ctrl', path: '/dashboard/budgets', label: 'My Approved Budget' },
     { key: 'u', modifier: 'cmd_ctrl', path: '/dashboard/user-management', label: 'User Management' },
     { key: 'n', modifier: 'cmd_ctrl', path: '/dashboard/my-bank-details', label: 'My Bank Accounts' },
-    { key: 'l', modifier: 'cmd_ctrl', path: '/dashboard/dispatch-receipts', label: 'Dispatch & Receipts' },
+    { key: 'l', modifier: 'cmd_ctrl', path: '/dashboard/dispatch', label: 'Communication & Dispatch' },
     { key: 'j', modifier: 'cmd_ctrl', path: '/dashboard/brs', label: 'BRS Management' },
     { key: 'q', modifier: 'cmd_ctrl', path: '/dashboard/cheque-register', label: 'Cheque Register' },
 ];

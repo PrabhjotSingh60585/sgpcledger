@@ -9,7 +9,6 @@ import { useData } from '@/context/data-context';
 import FullReviewTab from './full-review-tab';
 import ApplyTab from './apply-tab';
 import AttendanceTab from './attendance-tab';
-import ArrearsTab from './arrears-tab';
 import AdvanceSalaryManagementTab from './advance-salary-management-tab';
 import { UserProfile, Salary } from '@/lib/types';
 import ApprovalsTab from './approvals-tab';
@@ -64,11 +63,9 @@ export default function SalaryManagementPage() {
         { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'final-submit', label: 'Final Submit', icon: Send },
         { value: 'approvals', label: 'Authorization Desk', icon: ShieldCheck },
-        { value: 'arrears', label: 'Arrears Ledger', icon: Banknote },
         { value: 'adv-reports', label: 'Analytics & Adv.', icon: BarChart3 },
-        { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
+        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
     } else if (isBranch || isBabaAjapalUser) {
       return [
@@ -78,11 +75,9 @@ export default function SalaryManagementPage() {
         { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'final-submit', label: 'Final Submit', icon: Send },
         { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
-        { value: 'arrears', label: 'Arrears Ledger', icon: Banknote },
         { value: 'adv-reports', label: 'Analytics & Reports', icon: BarChart3 },
-        { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
+        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
     } else {
       return [
@@ -92,11 +87,9 @@ export default function SalaryManagementPage() {
         can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'final-submit', label: 'Final Submit', icon: Send },
         can('canAccessSalaryReports') && { value: 'adv-reports', label: 'Reports', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
-        { value: 'arrears', label: 'Arrears Ledger', icon: Banknote },
-        { value: 'review', label: 'Review Hub', icon: ClipboardCheck },
+        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
   }, [isAdmin, isBranch, isBabaAjapalUser, currentUserProfile]);
@@ -242,20 +235,17 @@ export default function SalaryManagementPage() {
             <TabsContent value="attendance" className="m-0 focus-visible:ring-0">
                 <AttendanceTab />
             </TabsContent>
-            <TabsContent value="final-submit" className="m-0 focus-visible:ring-0">
-                <FinalSubmitTab navigateToTab={setActiveTab} />
-            </TabsContent>
             <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
                 <ApprovalsTab navigateToTab={setActiveTab} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
             </TabsContent>
             <TabsContent value="review" className="m-0 focus-visible:ring-0">
-                <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
+                <div className="flex flex-col gap-6">
+                  <FinalSubmitTab navigateToTab={setActiveTab} />
+                  <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
+                </div>
             </TabsContent>
             <TabsContent value="adv-reports" className="m-0 focus-visible:ring-0">
                 <AdvanceSalaryManagementTab />
-            </TabsContent>
-            <TabsContent value="arrears" className="m-0 focus-visible:ring-0">
-                <ArrearsTab />
             </TabsContent>
         </div>
       </Tabs>

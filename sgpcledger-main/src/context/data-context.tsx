@@ -432,15 +432,28 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     );
   }, [user, currentUserProfile]);
 
-  const isAdmin = React.useMemo(() => currentUserProfile?.role === 'admin' || isSuperAdmin, [currentUserProfile, isSuperAdmin]);
-  const isBranch = React.useMemo(() => currentUserProfile?.role === 'branch' || (!isSuperAdmin && (user?.email?.toLowerCase() === 'babaajapalsingh@gmail.com' || currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com')), [currentUserProfile, isSuperAdmin, user]);
-  const currentUserRole = React.useMemo((): 'admin' | 'branch' | 'user' => isSuperAdmin ? 'admin' : isBranch ? 'branch' : currentUserProfile?.role === 'admin' ? 'admin' : 'user', [isSuperAdmin, isBranch, currentUserProfile]);
+  const isAdmin = React.useMemo(() => {
+    const cleanUserEmail = (user?.email || '').toLowerCase().trim();
+    const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
+    return currentUserProfile?.role === 'admin' || isSuperAdmin || cleanUserEmail === 'iadesgpc@gmail.com' || cleanProfileEmail === 'iadesgpc@gmail.com';
+  }, [currentUserProfile, isSuperAdmin, user]);
+  
+  const isBranch = React.useMemo(() => {
+    const cleanUserEmail = (user?.email || '').toLowerCase().trim();
+    const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
+    const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
+    return currentUserProfile?.role === 'branch' || (!isSuperAdmin && !isAdmin && isBabaAjapalUser);
+  }, [currentUserProfile, isSuperAdmin, isAdmin, user]);
+  
+  const currentUserRole = React.useMemo((): 'admin' | 'branch' | 'user' => isSuperAdmin || isAdmin ? 'admin' : isBranch ? 'branch' : currentUserProfile?.role === 'admin' ? 'admin' : 'user', [isSuperAdmin, isAdmin, isBranch, currentUserProfile]);
 
   const branchRootId = React.useMemo(() => {
     if (!user) return null; 
 
     let candidate: string | null = null;
-    const isBabaAjapalUser = (user?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
+    const cleanUserEmail = (user?.email || '').toLowerCase().trim();
+    const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
+    const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
     if (isAdmin) {
       // Admin has institutional oversight; candidate is only set when scoping to a specific branch
       // For babaajapalsingh@gmail.com, default candidate to branchId or own email if not scoped to another branch

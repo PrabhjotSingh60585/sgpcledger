@@ -138,20 +138,38 @@ export function DispatchClient() {
     }
   };
 
-  const isAdmin = currentUserRole === 'admin';
+  const isAdmin = currentUserRole === 'admin' || currentUserRole === 'super-admin';
+  const myEntityId = isAdmin ? 'HEAD_OFFICE' : currentUserProfile?.branchId;
 
-  const filteredLetters = React.useMemo(() => {
-    let list = [...(dispatchLetters || [])];
+  const inboxLetters = React.useMemo(() => {
+    if (!myEntityId) return [];
+    let list = (dispatchLetters || []).filter(l => l.internalRecipientId === myEntityId);
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       list = list.filter(l => 
         l.dispatchNo.toLowerCase().includes(q) || 
-        l.recipient.toLowerCase().includes(q) || 
-        l.subject.toLowerCase().includes(q)
+        (l.recipient || '').toLowerCase().includes(q) || 
+        (l.subject || '').toLowerCase().includes(q)
       );
     }
     return list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [dispatchLetters, searchQuery]);
+  }, [dispatchLetters, searchQuery, myEntityId]);
+
+  const filteredLetters = React.useMemo(() => {
+    let list = [...(dispatchLetters || [])];
+    if (!isAdmin) {
+      list = list.filter(l => l.branchId === currentUserProfile?.branchId || l.createdBy === currentUserProfile?.uid);
+    }
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(l => 
+        l.dispatchNo.toLowerCase().includes(q) || 
+        (l.recipient || '').toLowerCase().includes(q) || 
+        (l.subject || '').toLowerCase().includes(q)
+      );
+    }
+    return list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [dispatchLetters, searchQuery, isAdmin, currentUserProfile]);
 
   const handleCreateNew = () => {
     setSelectedLetter(null);
@@ -396,21 +414,74 @@ export function DispatchClient() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-10">
         <div className="relative">
             <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
-            <TabsList className="bg-transparent h-auto w-full flex justify-center gap-6 p-0">
-                <TabsTrigger value="register" className="flex-1 max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
-                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'register' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><LayoutGrid className="h-5 w-5" /></div>
-                    <span className="text-[10px] font-black uppercase tracking-widest">Dispatch Journal</span>
+            <TabsList className="bg-transparent h-auto w-full flex flex-wrap justify-center gap-6 p-0">
+                <TabsTrigger value="inbox" className="flex-1 min-w-[150px] max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
+                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'inbox' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
+                        <div className="relative">
+                            <Inbox className="h-5 w-5" />
+                            {inboxLetters.length > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-destructive rounded-full flex items-center justify-center text-[8px] font-bold text-white">{inboxLetters.length}</span>}
+                        </div>
+                    </div>
+                    <span className="text-[10px] font-black uppercase tracking-widest">Internal Inbox</span>
                 </TabsTrigger>
-                <TabsTrigger value="editor" className="flex-1 max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
+                <TabsTrigger value="register" className="flex-1 min-w-[150px] max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
+                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'register' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><Send className="h-5 w-5" /></div>
+                    <span className="text-[10px] font-black uppercase tracking-widest">Outbox / Journal</span>
+                </TabsTrigger>
+                <TabsTrigger value="editor" className="flex-1 min-w-[150px] max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
                     <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'editor' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><FileText className="h-5 w-5" /></div>
                     <span className="text-[10px] font-black uppercase tracking-widest">{selectedLetter ? 'Modify Record' : 'Letter Wizard'}</span>
                 </TabsTrigger>
-                <TabsTrigger value="google-hub" className="flex-1 max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
+                <TabsTrigger value="google-hub" className="flex-1 min-w-[150px] max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
                     <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'google-hub' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><Cloud className="h-5 w-5" /></div>
                     <span className="text-[10px] font-black uppercase tracking-widest">Google Hub</span>
                 </TabsTrigger>
             </TabsList>
         </div>
+
+        <TabsContent value="inbox" className="m-0 focus-visible:ring-0">
+            <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden">
+                <CardHeader className="bg-muted/30 border-b py-6 flex-row items-center justify-between">
+                    <div>
+                        <CardTitle className="text-xl font-black">Internal Inbox</CardTitle>
+                        <CardDescription className="text-sm font-medium">Letters and communications dispatched internally to your office.</CardDescription>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                    <Table>
+                        <TableHeader className="bg-muted/50 border-none">
+                            <TableRow className="border-none">
+                                <TableHead className="pl-8 text-[10px] font-black uppercase tracking-widest">Ref. No.</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest text-center">Date</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">From Branch</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Subject</TableHead>
+                                <TableHead className="text-right pr-8 text-[10px] font-black uppercase tracking-widest">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {inboxLetters.length > 0 ? (
+                                inboxLetters.map(letter => (
+                                    <TableRow key={letter.id} className="border-muted/50 hover:bg-muted/20 transition-all">
+                                        <TableCell className="pl-8 font-mono text-[10px] font-black text-primary uppercase">{letter.dispatchNo}</TableCell>
+                                        <TableCell className="text-center font-bold text-xs">{format(new Date(letter.date), 'dd/MM/yyyy')}</TableCell>
+                                        <TableCell className="max-w-[200px] truncate font-black text-xs uppercase tracking-tight">{getUserName(letter.branchId)}</TableCell>
+                                        <TableCell className="max-w-[300px] truncate text-muted-foreground text-[11px] font-medium">{letter.subject}</TableCell>
+                                        <TableCell className="text-right pr-8">
+                                            <div className="flex items-center justify-end gap-2">
+                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary" onClick={() => handlePrint(letter)} title="View/Print"><Printer className="h-4 w-4" /></Button>
+                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary" onClick={() => handleDownloadPdf(letter)} title="Download PDF"><Download className="h-4 w-4" /></Button>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow><TableCell colSpan={5} className="h-64 text-center text-muted-foreground italic">No letters in your inbox.</TableCell></TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        </TabsContent>
 
         <TabsContent value="register" className="m-0 focus-visible:ring-0">
             <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden">

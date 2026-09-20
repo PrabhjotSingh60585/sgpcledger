@@ -921,6 +921,8 @@ export type DispatchLetter = {
   signeeLeft?: string;
   signeeCenter?: string;
   signeeRight?: string;
+  internalRecipientId?: string;
+  customLetterheadImage?: string;
 };
 
 export type ReceiptLetter = {
