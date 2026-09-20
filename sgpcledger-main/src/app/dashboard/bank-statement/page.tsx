@@ -54,7 +54,7 @@ export default function BankStatementPage() {
 function BankStatementContent() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id') as string; // bankDetailId
-  const { bankDetails, advances, expenses, ,
+  const { bankDetails, advances, expenses,
   currentUser,
   currentUserProfile,
 } = useData();

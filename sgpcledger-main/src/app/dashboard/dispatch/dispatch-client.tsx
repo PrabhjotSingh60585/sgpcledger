@@ -25,7 +25,7 @@ import { firestore } from '@/firebase/firebase';
 import { cn } from '@/lib/utils';
 
 export function DispatchClient() {
-  const { currentUserProfile, dispatchLetters, addDispatchLetter, deleteDispatchLetter, isLoading, getUserName, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin, ,
+  const { currentUserProfile, dispatchLetters, addDispatchLetter, deleteDispatchLetter, isLoading, getUserName, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin,
   currentUser,
 } = useData();
   const [activeTab, setActiveTab] = React.useState('register');

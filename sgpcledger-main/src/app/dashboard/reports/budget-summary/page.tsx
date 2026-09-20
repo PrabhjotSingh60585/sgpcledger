@@ -33,7 +33,7 @@ interface BudgetSummary {
 }
 
 function BudgetSummaryContent() {
-    const { parties, ,
+    const { parties,
   currentUser,
   currentUserProfile,
 } = useData();

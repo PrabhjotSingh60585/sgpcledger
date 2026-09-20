@@ -71,7 +71,7 @@ const getActualAmount = (s: Salary, name: string, isEarning: boolean) => {
 
 function SalaryAuditContent() {
     const router = useRouter();
-    const { salaries, employees, currentUserRole, allUsers, currentUserProfile, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, employeeGroups, ,
+    const { salaries, employees, currentUserRole, allUsers, currentUserProfile, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, employeeGroups,
   currentUser,
 } = useData();
     const { toast } = useToast();

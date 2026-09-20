@@ -50,7 +50,6 @@ export function SaraiClient() {
     addBooking,
     updateBooking,
     currentUser,
-    ,
   currentUserProfile,
 } = useData();
 

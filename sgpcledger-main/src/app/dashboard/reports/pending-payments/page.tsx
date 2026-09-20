@@ -24,7 +24,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 function PendingPaymentsContent() {
-    const { expenses, getEntityName, getUserName, ,
+    const { expenses, getEntityName, getUserName,
   currentUser,
   currentUserProfile,
 } = useData();

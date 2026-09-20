@@ -25,7 +25,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 function OutstandingAdvancesContent() {
-    const { advances, getUserName, currentUser, ,
+    const { advances, getUserName, currentUser,
   currentUserProfile,
 } = useData();
     const { toast } = useToast();

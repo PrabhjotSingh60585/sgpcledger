@@ -37,7 +37,7 @@ interface OpeningBalanceItem {
 }
 
 function OpeningBalancesContent() {
-    const { advances, currentUser, deleteManualCredit, getEntityName, ,
+    const { advances, currentUser, deleteManualCredit, getEntityName,
   currentUserProfile,
 } = useData();
     const { toast } = useToast();

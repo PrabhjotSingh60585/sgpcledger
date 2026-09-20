@@ -19,7 +19,7 @@ import { Suspense } from 'react';
 export const dynamic = 'force-dynamic';
 
 function BillsReportContent() {
-    const { bills, ,
+    const { bills,
   currentUser,
   currentUserProfile,
 } = useData();

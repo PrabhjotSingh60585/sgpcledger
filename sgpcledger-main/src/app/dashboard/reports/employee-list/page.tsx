@@ -20,7 +20,7 @@ import { Suspense } from 'react';
 export const dynamic = 'force-dynamic';
 
 function EmployeeListContent() {
-    const { employees, employeeGroups, ,
+    const { employees, employeeGroups,
   currentUser,
   currentUserProfile,
 } = useData();

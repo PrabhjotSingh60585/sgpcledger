@@ -45,7 +45,6 @@ export function BudgetsClient() {
     advances,
     expenses,
     currentUser,
-    ,
   currentUserProfile,
 } = useData();
 

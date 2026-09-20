@@ -54,9 +54,7 @@ const PUNJABI_MAP: Record<string, string> = {
 
 export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorProps) {
   const { toast } = useToast();
-  const { dispatchLetters, currentUserProfile, safeNonAdminUsers: ,
-  currentUser,
-} = useData();
+  const { dispatchLetters, currentUserProfile, safeNonAdminUsers, currentUser } = useData();
   const [recipient, setRecipient] = React.useState('');
   const [internalRecipientId, setInternalRecipientId] = React.useState('none');
   const [subject, setSubject] = React.useState('');

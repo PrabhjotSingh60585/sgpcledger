@@ -25,7 +25,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 function AdvanceSummaryContent() {
-    const { parties, ,
+    const { parties,
   currentUser,
   currentUserProfile,
 } = useData();

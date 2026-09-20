@@ -20,7 +20,7 @@ import { useToast } from '@/hooks/use-toast';
 
 
 export default function StoreLedgerTab() {
-  const { storeLedgerEntries, storeItems, stores, ,
+  const { storeLedgerEntries, storeItems, stores,
   currentUser,
   currentUserProfile,
 } = useData();
