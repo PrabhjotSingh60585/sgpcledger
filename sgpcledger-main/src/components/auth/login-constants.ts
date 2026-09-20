@@ -64,28 +64,28 @@ export const ROLE_PORTAL_DETAILS: Record<
 
 export const INSTITUTION_CATEGORIES = [
   {
-    icon: Building2,
-    title: 'SGPC Gurdwaras',
-    desc: 'Golden Temple & Regional Affiliates',
-    color: 'bg-amber-500/15 text-amber-500 border-amber-500/30',
-  },
-  {
     icon: GraduationCap,
-    title: 'SGPC Colleges & Schools',
-    desc: 'Higher Education & Public Academies',
+    title: 'K-12 Schools',
+    desc: 'Primary & Secondary Education Academies',
     color: 'bg-sky-500/15 text-sky-500 border-sky-500/30',
   },
   {
-    icon: HeartPulse,
-    title: 'Charitable Hospitals',
-    desc: 'Medical Institutes & Health Trusts',
-    color: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30',
+    icon: Building2,
+    title: 'Colleges & Higher Ed',
+    desc: 'Universities & Technical Institutes',
+    color: 'bg-indigo-500/15 text-indigo-500 border-indigo-500/30',
+  },
+  {
+    icon: Users,
+    title: 'Staff & Faculty Management',
+    desc: 'Comprehensive HR & Salary Payroll',
+    color: 'bg-amber-500/15 text-amber-500 border-amber-500/30',
   },
   {
     icon: FolderLock,
-    title: 'Institutional Records',
-    desc: 'Audit Logs, BRS & Balance Sheets',
-    color: 'bg-indigo-500/15 text-indigo-500 border-indigo-500/30',
+    title: 'Institutional Audits',
+    desc: 'Secure Financial Ledgers & BRS',
+    color: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30',
   },
 ];
 
@@ -94,40 +94,48 @@ export const EXTENDED_FEATURES = [
     icon: Layers,
     title: 'Double-Entry Ledgers & Cash Book',
     desc: 'Audit-ready financial day books, real-time trial balance, voucher postings, opening balances, and automated bank reconciliation (BRS).',
+    isAdvanced: false,
+  },
+  {
+    icon: GraduationCap,
+    title: 'Student Fee Management',
+    desc: 'Tuition fee structures, installment tracking, concessions/discounts, fine management, and official thermal/digital student fee receipts.',
+    isAdvanced: false,
   },
   {
     icon: UserCheck,
     title: 'Staff Faculty Dossier & HR Registry',
     desc: 'Centralized personnel dossiers with verified photographs, qualifications, subject assignments, biometric machine IDs, and service histories.',
-  },
-  {
-    icon: CalendarCheck,
-    title: 'Automated Salary & 89-Day Break Cycles',
-    desc: 'Comprehensive payroll calculations with EPF (12% / admin charges), ESI (3.25% Employer, 4% Employee), leave accounting, and 89-day contractual break alerts.',
-  },
-  {
-    icon: Clock,
-    title: 'Biometric Attendance & Leave Hub',
-    desc: 'Biometric machine attendance sync, customizable shifts, and multi-tier leave request & approval workflows with automated email alerts.',
+    isAdvanced: false,
   },
   {
     icon: Package,
     title: 'Procurement Requisitions & Store GRN',
     desc: 'Storekeeper requisition workflows, purchase orders, budget allocations, goods receipt notes (GRN), and vendor invoice verification.',
+    isAdvanced: false,
   },
   {
-    icon: GraduationCap,
-    title: 'Student Fee & Educational Accounts',
-    desc: 'Tuition fee structures, installment tracking, concessions/discounts, fine management, and official thermal/digital student fee receipts.',
+    icon: CalendarCheck,
+    title: 'Automated Salary & 89-Day Break Cycles',
+    desc: 'Comprehensive payroll calculations with EPF (12% / admin charges), ESI (3.25% Employer, 4% Employee), leave accounting, and 89-day contractual break alerts.',
+    isAdvanced: true,
+  },
+  {
+    icon: Clock,
+    title: 'Biometric Attendance & Leave Hub',
+    desc: 'Biometric machine attendance sync, customizable shifts, and multi-tier leave request & approval workflows with automated email alerts.',
+    isAdvanced: true,
   },
   {
     icon: ShieldCheck,
     title: '2FA OTP & 15-Min Lockout Defense',
     desc: 'Institutional Gmail OTP verification, 5-minute inactivity session defense, and automated 15-minute brute-force lockout after 5 failed attempts.',
+    isAdvanced: true,
   },
   {
-    icon: Building2,
+    icon: ShieldAlert,
     title: 'Multi-Branch & Super Admin Governance',
     desc: 'Granular role isolation across branches (Super Admin, Branch Admin, Staff), branch switching, activity audit logs, and global SMTP controls.',
+    isAdvanced: true,
   },
 ];

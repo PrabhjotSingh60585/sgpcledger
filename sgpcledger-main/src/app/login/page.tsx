@@ -17,7 +17,9 @@ import {
   CalendarCheck, 
   Clock, 
   Package, 
-  Sparkles 
+  Sparkles,
+  ArrowRight,
+  PhoneCall
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -29,81 +31,85 @@ export default function LoginLandingPage() {
 
   return (
     <main className="min-h-screen bg-[#020813] selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden flex flex-col relative">
-      {/* Dynamic Background */}
+      {/* Dynamic Live Background */}
       <div className="fixed inset-0 z-0 flex items-center justify-center pointer-events-none overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#1e293b_0%,#020813_70%)] opacity-40" />
-        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-amber-600/10 blur-[120px] rounded-full mix-blend-screen" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-indigo-600/10 blur-[120px] rounded-full mix-blend-screen" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff08_1px,transparent_1px),linear-gradient(to_bottom,#ffffff08_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none opacity-60" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#1e293b_0%,#020813_70%)] opacity-60" />
+        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] bg-blue-600/10 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '8s' }} />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-emerald-600/10 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '10s' }} />
+        
+        {/* Animated Grid lines */}
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:64px_64px] pointer-events-none opacity-60" />
+
+        {/* Floating Abstract Icons for "Live Background" Feel */}
+        <GraduationCap className="absolute top-[15%] right-[15%] w-32 h-32 text-white/5 -rotate-12 animate-[bounce_10s_ease-in-out_infinite]" />
+        <Layers className="absolute bottom-[20%] left-[10%] w-40 h-40 text-white/5 rotate-12 animate-[bounce_12s_ease-in-out_infinite]" />
+        <Users className="absolute top-[40%] left-[5%] w-24 h-24 text-white/5 -rotate-6 animate-[bounce_8s_ease-in-out_infinite]" />
       </div>
 
-      <section id="hero" className="relative pt-24 pb-20 lg:pt-32 lg:pb-32 flex flex-col justify-center min-h-[90vh]">
+      <section id="hero" className="relative pt-24 pb-20 lg:pt-32 lg:pb-32 flex flex-col justify-center min-h-[85vh]">
         <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-20 relative z-10 space-y-12">
           {/* Main Hero Header */}
           <div className="max-w-4xl xl:max-w-5xl space-y-6">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-md text-[11px] font-black uppercase tracking-wider text-amber-300 shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-              <span>Shiromani Gurdwara Parbandhak Committee, Sri Amritsar Sahib</span>
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 backdrop-blur-md text-[11px] font-black uppercase tracking-wider text-sky-400 shadow-sm">
+              <Sparkles className="h-3.5 w-3.5 text-sky-400" />
+              <span>Exclusive for Schools & Educational Institutes</span>
             </div>
 
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl xl:text-7xl font-black tracking-tight text-white leading-[1.08] uppercase">
-              Digital accounting solution for our institutions with <span className="text-amber-400">high-end verification and security to more unique.</span>
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-black tracking-tight text-white leading-[1.08] uppercase">
+              The Ultimate <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-500">School Management</span> & Accounting ERP
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg xl:text-xl text-slate-200 font-medium leading-relaxed max-w-3xl">
-              SGPC LedgerLink ERP provides an audit-compliant double-entry accounting platform for institutional ledgers, instant donation receipts, and cryptographic multi-factor security across all SGPC branches.
+              LedgerLink empowers schools with audit-ready double-entry accounting, automated staff payroll, student fee tracking, biometric sync, and high-end security—all tailored for educational excellence.
             </p>
 
-            {/* High-End Verification & Security Highlights Bar */}
+            {/* Verification & Security Highlights */}
             <div className="flex flex-wrap items-center gap-2.5 pt-3 text-[11px] sm:text-xs font-bold text-slate-300">
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-400" />
-                <span>Institutional 2-Step Verification (Gmail OTP)</span>
+                <span>Multi-Tier Security & OTP</span>
               </div>
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm">
-                <Mail className="h-3.5 w-3.5 text-amber-400" />
-                <span>Gmail OTP & Instant Devotee Receipts</span>
+                <FolderLock className="h-3.5 w-3.5 text-amber-400" />
+                <span>Automated BRS & Ledgers</span>
               </div>
               <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm">
-                <Lock className="h-3.5 w-3.5 text-sky-400" />
-                <span>15-Min Brute-Force Lockout Defense (5 Attempts)</span>
-              </div>
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-sm">
-                <WifiOff className="h-3.5 w-3.5 text-indigo-400" />
-                <span>Encrypted Offline Cache Resilience</span>
+                <GraduationCap className="h-3.5 w-3.5 text-sky-400" />
+                <span>Student & Staff Management</span>
               </div>
             </div>
           </div>
 
-          {/* 3. PROMINENT FLOATING PORTAL CARDS */}
+          {/* PROMINENT FLOATING PORTAL CARDS */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pt-4">
             {visibleRoles.map((roleKey) => {
               const portal = ROLE_PORTAL_DETAILS[roleKey];
               const Icon = portal.icon;
               return (
                 <Link key={roleKey} href={`/login/${roleKey}`}>
-                  <div className="h-full p-7 rounded-[2.5rem] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl border border-white/20 hover:border-amber-500/50 hover:shadow-amber-500/10 transition-all duration-300 cursor-pointer flex flex-col justify-between group hover:-translate-y-1.5">
-                    <div className="space-y-4">
+                  <div className="h-full p-7 rounded-[2.5rem] bg-white/5 backdrop-blur-md text-white shadow-2xl border border-white/10 hover:bg-white/10 hover:border-sky-500/50 hover:shadow-sky-500/10 transition-all duration-300 cursor-pointer flex flex-col justify-between group hover:-translate-y-1.5 relative overflow-hidden">
+                    <div className="absolute inset-0 bg-gradient-to-br opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none -z-10" style={{ backgroundImage: `linear-gradient(to bottom right, var(--tw-gradient-stops))` }} />
+                    <div className="space-y-4 relative z-10">
                       <div className="flex items-center justify-between">
                         <div className={cn("h-14 w-14 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform", portal.bgAccent)}>
-                          <Icon className="h-7 w-7" />
+                          <Icon className="h-7 w-7 text-white" />
                         </div>
                         <Badge className={cn("font-black text-[10px] uppercase px-3 py-1 rounded-full border-none", portal.badgeColor)}>
                           {portal.badge}
                         </Badge>
                       </div>
                       <div>
-                        <h3 className="text-xl font-black uppercase text-slate-900 dark:text-white tracking-tight">
+                        <h3 className="text-xl font-black uppercase text-white tracking-tight">
                           {portal.portalName}
                         </h3>
-                        <p className="text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed mt-1.5">
+                        <p className="text-xs sm:text-sm text-slate-300 font-medium leading-relaxed mt-1.5">
                           {portal.description}
                         </p>
                       </div>
                     </div>
 
-                    <div className="pt-6 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 mt-4">
-                      <span className="text-[11px] font-bold text-slate-500">{portal.scope}</span>
+                    <div className="pt-6 flex items-center justify-between border-t border-white/10 mt-4 relative z-10">
+                      <span className="text-[11px] font-bold text-slate-400">{portal.scope}</span>
                       <Button
                         size="sm"
                         className={cn("h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-wider group-hover:gap-2 transition-all shadow-md", portal.badgeColor)}
@@ -120,29 +126,41 @@ export default function LoginLandingPage() {
         </div>
       </section>
 
-      {/* 4. INSTITUTIONAL VERTICALS MARQUEE / GRID */}
-      <section className="relative py-24 bg-slate-950/50 border-y border-white/10 z-10 backdrop-blur-xl">
+      {/* Basic & Advanced Features Showcase */}
+      <section className="relative py-24 bg-slate-900/80 border-y border-white/10 z-10 backdrop-blur-2xl">
         <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-20">
-          <div className="text-center max-w-3xl mx-auto space-y-4 mb-16">
-            <h2 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-tight">
-              Unified Digital Governance across <span className="text-amber-500">all Institutional Verticals</span>
-            </h2>
-            <p className="text-slate-400 font-medium">One centralized LedgerLink core securing multiple operational domains.</p>
+          <div className="flex flex-col md:flex-row items-center justify-between mb-16 gap-6">
+            <div className="max-w-3xl space-y-4">
+              <h2 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-tight">
+                Designed for <span className="text-sky-400">Educational Excellence</span>
+              </h2>
+              <p className="text-slate-400 font-medium text-lg">Everything a school needs to operate transparently, securely, and efficiently.</p>
+            </div>
+            <Link href="/features">
+              <Button size="lg" className="rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-black h-12 px-8 uppercase tracking-widest gap-2 shadow-xl shadow-sky-500/20">
+                View All Features <ArrowRight className="h-4 w-4" />
+              </Button>
+            </Link>
           </div>
           
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {INSTITUTION_CATEGORIES.map((cat, idx) => {
-              const Icon = cat.icon;
+            {EXTENDED_FEATURES.map((feat, idx) => {
+              const Icon = feat.icon;
               return (
-                <div key={idx} className="group relative p-6 rounded-3xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
-                  <div className="flex items-start gap-4">
-                    <div className={cn("h-14 w-14 rounded-2xl border flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner", cat.color)}>
-                      <Icon className="h-6 w-6" />
+                <div key={idx} className="group relative p-6 rounded-3xl bg-slate-800/50 border border-white/5 hover:bg-slate-800 transition-colors flex flex-col h-full">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="h-12 w-12 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner">
+                      <Icon className="h-5 w-5 text-sky-400" />
                     </div>
-                    <div>
-                      <h4 className="text-lg font-black text-white uppercase">{cat.title}</h4>
-                      <p className="text-xs text-slate-400 font-medium mt-1">{cat.desc}</p>
-                    </div>
+                    {feat.isAdvanced ? (
+                      <Badge variant="outline" className="border-indigo-500/30 text-indigo-400 bg-indigo-500/10 text-[9px] font-black uppercase">Advanced</Badge>
+                    ) : (
+                      <Badge variant="outline" className="border-emerald-500/30 text-emerald-400 bg-emerald-500/10 text-[9px] font-black uppercase">Basic Core</Badge>
+                    )}
+                  </div>
+                  <div className="flex-1">
+                    <h4 className="text-sm font-black text-white uppercase tracking-tight leading-snug mb-2">{feat.title}</h4>
+                    <p className="text-xs text-slate-400 font-medium leading-relaxed">{feat.desc}</p>
                   </div>
                 </div>
               );
@@ -150,6 +168,32 @@ export default function LoginLandingPage() {
           </div>
         </div>
       </section>
+
+      {/* Developer Contact Footer */}
+      <footer className="relative bg-[#020813] border-t border-white/5 z-10 py-12">
+         <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-20 flex flex-col md:flex-row items-center justify-between gap-6">
+            <div className="flex items-center gap-4">
+              <div className="h-12 w-12 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center">
+                <Code2 className="h-5 w-5 text-slate-400" />
+              </div>
+              <div>
+                <p className="text-xs text-slate-500 font-bold uppercase tracking-widest mb-0.5">Designed & Developed By</p>
+                <p className="text-sm text-slate-200 font-black tracking-tight">Prabhjot Singh</p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-4">
+               <a href="mailto:prabhjotsinghmusic@gmail.com" className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 transition-colors text-xs font-bold text-slate-300">
+                  <Mail className="h-3.5 w-3.5" />
+                  prabhjotsinghmusic@gmail.com
+               </a>
+               <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 transition-colors text-xs font-bold text-slate-300 cursor-default">
+                  <PhoneCall className="h-3.5 w-3.5" />
+                  Technical Support
+               </div>
+            </div>
+         </div>
+      </footer>
     </main>
   );
 }

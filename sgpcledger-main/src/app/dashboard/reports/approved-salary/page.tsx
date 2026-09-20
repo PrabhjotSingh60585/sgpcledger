@@ -130,6 +130,7 @@ function ApprovedSalaryReportContent() {
     const [isSavingToDrive, setIsSavingToDrive] = React.useState(false);
     const [isExportingToSheets, setIsExportingToSheets] = React.useState(false);
     const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
+    const [isFullscreen, setIsFullscreen] = React.useState(false);
 
     const handleSaveToDrive = async () => {
         const accessToken = currentUserProfile?.gmailAccessToken;
@@ -468,11 +469,27 @@ function ApprovedSalaryReportContent() {
                 </CardContent>
              </Card>
 
-            <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if(!o) setPdfPreviewUrl(null); }}>
-                <DialogContent className="max-w-6xl w-full h-[90vh] p-0 overflow-hidden flex flex-col">
-                    <DialogHeader className="p-4 border-b bg-white dark:bg-slate-900 shrink-0">
-                        <DialogTitle>Document Preview</DialogTitle>
-                        <DialogDescription>Preview the generated PDF securely inside the application.</DialogDescription>
+            <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if(!o) { setPdfPreviewUrl(null); setIsFullscreen(false); } }}>
+                <DialogContent className={cn(
+                    "p-0 overflow-hidden flex flex-col transition-all duration-200 ease-in-out",
+                    isFullscreen 
+                        ? "max-w-none w-screen h-screen m-0 rounded-none border-none" 
+                        : "max-w-7xl w-full h-[92vh] rounded-3xl border-none shadow-2xl"
+                )}>
+                    <DialogHeader className="p-4 border-b bg-white dark:bg-slate-900 shrink-0 flex flex-row items-center justify-between pr-12">
+                        <div className="flex flex-col text-left space-y-1.5">
+                            <DialogTitle>Document Preview</DialogTitle>
+                            <DialogDescription>Preview the generated PDF securely inside the application.</DialogDescription>
+                        </div>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setIsFullscreen(!isFullscreen)}
+                            className="rounded-xl font-bold text-xs gap-1.5 shadow-sm hidden md:flex h-8"
+                        >
+                            <Maximize2 className="h-3.5 w-3.5" />
+                            <span>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+                        </Button>
                     </DialogHeader>
                     <div className="w-full h-full flex-1 bg-slate-100 dark:bg-slate-800">
                         {pdfPreviewUrl && <iframe src={pdfPreviewUrl} className="w-full h-full border-0" title="PDF Preview" />}

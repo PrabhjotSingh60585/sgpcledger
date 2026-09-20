@@ -31,7 +31,8 @@ import {
   AlertTriangle,
   FileCheck,
   Sparkles,
-  Loader2
+  Loader2,
+  Maximize2
 } from 'lucide-react';
 import {
   AlertDialog,
@@ -72,6 +73,8 @@ export function StaffDocumentPreviewDialog({
   const [isProcessing, setIsProcessing] = React.useState(false);
   const [showVerifyModal, setShowVerifyModal] = React.useState(false);
   const [showRejectModal, setShowRejectModal] = React.useState(false);
+  const [isFullscreen, setIsFullscreen] = React.useState(false);
+
   const [verificationRemarks, setVerificationRemarks] = React.useState('Approved and verified against institutional records.');
   const [rejectionReason, setRejectionReason] = React.useState('');
 
@@ -211,7 +214,12 @@ export function StaffDocumentPreviewDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-5xl max-h-[95vh] h-[90vh] flex flex-col p-0 overflow-hidden rounded-3xl border-none shadow-2xl">
+        <DialogContent className={cn(
+          "flex flex-col p-0 overflow-hidden border-none shadow-2xl transition-all duration-200 ease-in-out",
+          isFullscreen 
+            ? "max-w-none w-screen h-screen rounded-none" 
+            : "max-w-7xl max-h-[95vh] h-[92vh] rounded-3xl"
+        )}>
           {/* Header */}
           <div className="p-6 pb-4 border-b flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-card shrink-0">
             <div className="space-y-1 min-w-0 flex-1">
@@ -250,8 +258,17 @@ export function StaffDocumentPreviewDialog({
               </DialogDescription>
             </div>
 
-            {/* Quick action toolbar */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0 pr-8">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsFullscreen(!isFullscreen)}
+                className="rounded-xl font-bold text-xs gap-1.5 shadow-sm hidden md:flex"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</span>
+              </Button>
+
               <Button
                 variant="outline"
                 size="sm"
