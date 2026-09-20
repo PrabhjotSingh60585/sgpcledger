@@ -45,6 +45,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
 import { EditReceiptDialog } from './edit-receipt-dialog';
+import { PrintReceiptDialog } from './print-receipt-dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
@@ -94,6 +95,7 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
   const [collectionDate, setSelectedDate] = React.useState(new Date().toISOString().split('T')[0]);
   const [isSearchOpen, setIsSearchOpen] = React.useState(false);
   const [isProcessing, setIsProcessing] = React.useState(false);
+  const [printReceipt, setPrintReceipt] = React.useState<StudentReceipt | null>(null);
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
@@ -295,13 +297,7 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
 
   const handlePrintReceipt = (receipt: StudentReceipt) => {
     if (!currentStudent) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    const itemsHtml = receipt.items?.filter(i => i.paidAmount > 0).map((it, idx) => `<tr><td style="border: 1px solid #e2e8f0; padding: 4px; text-align: center;">${idx + 1}</td><td style="border: 1px solid #e2e8f0; padding: 4px;">${it.headName}</td><td style="border: 1px solid #e2e8f0; padding: 4px; text-align: center;">${receipt.period.split('to')[1]?.trim() || ''}</td><td style="border: 1px solid #e2e8f0; padding: 4px; text-align: right;">${it.paidAmount.toFixed(0)}</td></tr>`).join('') || '';
-    const emptyRows = Array.from({ length: Math.max(0, 8 - (receipt.items?.filter(i => i.paidAmount > 0).length || 0)) }).map(() => `<tr><td style="border: 1px solid #e2e8f0; padding: 4px;">&nbsp;</td><td style="border: 1px solid #e2e8f0; padding: 4px;">&nbsp;</td><td style="border: 10px solid #e2e8f0; padding: 4px;">&nbsp;</td><td style="border: 1px solid #e2e8f0; padding: 4px;">&nbsp;</td></tr>`).join('');
-    const receiptHtml = `<div style="display: flex; gap: 40px; padding: 20px; font-family: sans-serif; font-size: 10pt; color: #1e293b;">${['SCHOOL\'S COPY', "STUDENT'S COPY"].map(copyType => `<div style="flex: 1; border: 1px solid #e2e8f0; padding: 15px; position: relative; min-width: 400px; box-sizing: border-box;"><div style="background: #334155; color: white; text-align: center; font-weight: bold; padding: 4px; margin-bottom: 10px; font-size: 9pt; border-radius: 4px;">${copyType}</div><div style="text-align: center; margin-bottom: 15px;"><h2 style="margin: 0; font-size: 14pt; font-weight: 900; color: #0f172a;">Baba Ajapal Singh Khalsa Public</h2><h2 style="margin: 0; font-size: 14pt; font-weight: 900; color: #0f172a;">School, Nabha</h2><p style="margin: 5px 0 0; font-size: 8pt;">Alhoran Gate, Nabha</p><p style="margin: 2px 0 0; font-size: 8pt;">Contact: 6239760585</p></div><div style="display: flex; justify-content: space-between; font-size: 8pt; margin-bottom: 10px; border-bottom: 1px solid #f1f5f9; padding-bottom: 5px;"><div><p style="margin: 2px 0;"><b>Rec No:</b> ${receipt.receiptNo}</p><p style="margin: 2px 0;"><b>Student:</b> ${currentStudent.name}</p><p style="margin: 2px 0;"><b>Class:</b> ${studentClass?.name || 'N/A'}</p></div><div style="text-align: right;"><p style="margin: 2px 0;"><b>Date:</b> ${format(new Date(receipt.receivedOn), 'dd/MM/yyyy')}</p><p style="margin: 2px 0;"><b>Adm No:</b> ${currentStudent.admissionNo}</p></div></div><table style="width: 100%; border-collapse: collapse; font-size: 8pt; margin-bottom: 10px;"><thead><tr style="background: #f8fafc;"><th style="text-align: left; padding: 5px; border: 1px solid #e2e8f0;">#</th><th style="text-align: left; padding: 5px; border: 1px solid #e2e8f0;">Fee Head</th><th style="text-align: center; padding: 5px; border: 1px solid #e2e8f0;">Period</th><th style="text-align: right; padding: 5px; border: 1px solid #e2e8f0;">Amount</th></tr></thead><tbody>${itemsHtml}${emptyRows}</tbody><tfoot><tr style="font-weight: bold;"><td colspan="2" style="padding: 5px; border: 1px solid #e2e8f0; text-align: right;">Total</td><td colspan="2" style="text-align: right; padding: 5px; border: 1px solid #e2e8f0;">${currencyFormatter.format(receipt.amount)}</td></tr></tfoot></table><div style="font-size: 8pt; margin-top: 5px;"><p style="margin: 2px 0;"><b>In Words:</b> ${numberToWords(receipt.amount)}</p></div><div style="margin-top: 25px; display: flex; justify-content: flex-end;"><div style="text-align: center; border-top: 1px solid #000; width: 120px; padding-top: 5px; font-size: 7pt; font-weight: bold;">Authorised Signatory</div></div></div>`).join('')}</div>`;
-    printWindow.document.write(`<html><head><title>Receipt - ${receipt.receiptNo}</title><style>@page { size: landscape; margin: 0; } body { margin: 0; background: white; }</style></head><body>${receiptHtml}<script>window.onload = () => { setTimeout(() => { window.print(); window.close(); }, 500); };</script></body></html>`);
-    printWindow.document.close();
+    setPrintReceipt(receipt);
   };
 
   return (
@@ -450,6 +446,13 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
           </div>
       </div>
       {showCamera && (<div className='fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 backdrop-blur-sm'><div className='bg-background p-6 rounded-[2.5rem] space-y-4 w-full max-w-lg shadow-2xl'><div className="flex justify-between items-center"><h3 className="text-xl font-black text-slate-900">Lens Capture</h3><Button variant="ghost" size="icon" onClick={stopCamera} className="rounded-full"><X className="h-5 w-5" /></Button></div><video ref={videoRef} className="w-full aspect-video rounded-2xl bg-black" autoPlay muted playsInline /><div className='flex gap-3 pt-2'><Button className="flex-1 h-12 rounded-2xl font-bold" onClick={handleCapture}>Take Snap</Button><Button className="flex-1 h-12 rounded-2xl font-bold" variant="outline" onClick={stopCamera}>Cancel</Button></div></div></div>)}
+      <PrintReceiptDialog
+          open={!!printReceipt}
+          onOpenChange={(open) => !open && setPrintReceipt(null)}
+          receipt={printReceipt}
+          student={currentStudent}
+          studentClass={studentClass || null}
+      />
     </div>
   );
 }
