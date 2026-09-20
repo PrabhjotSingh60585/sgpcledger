@@ -79,8 +79,8 @@ export async function generateSecurePdf(
       docInstance.setLineWidth(0.75);
       docInstance.line(30, pageHeight - 55, pageWidth - 30, pageHeight - 55);
       
-      // Embed high-clarity QR Code
-      docInstance.addImage(qrDataUrl, 'PNG', pageWidth - 80, pageHeight - 52, 45, 45);
+      // Embed high-clarity QR Code in the upper side corner
+      docInstance.addImage(qrDataUrl, 'PNG', pageWidth - 60, 15, 45, 45);
       
       // Security Meta & Real-time Verification Text
       docInstance.setFontSize(7.5);
@@ -93,8 +93,6 @@ export async function generateSecurePdf(
       docInstance.text(`SGPC SECURE DOC ID: ${docId}`, 30, pageHeight - 42);
       docInstance.text(`ISSUED BY: ${creatorInfo}  |  BRANCH: ${branchDisplay}`, 30, pageHeight - 33);
       docInstance.text(`STATUS: [${approvalTag}]  |  DATE: ${new Date(timestamp).toLocaleString('en-IN')}`, 30, pageHeight - 24);
-      docInstance.setTextColor(110, 120, 135);
-      docInstance.text(`Scan QR code or visit ${baseUrl.replace(/^https?:\/\//, '')}/verify?id=${docId} for live verification`, 30, pageHeight - 15);
     }
     
     // Save log to Firestore collection 'secure_documents'
