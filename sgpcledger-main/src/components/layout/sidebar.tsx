@@ -115,7 +115,6 @@ export function AppSidebar() {
       label: 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isAdmin ? 'Salary Audit' : 'Salary Hub', icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/advances', label: isAdmin ? 'Advance Audit' : 'Advance Hub', icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/leaves', label: 'Leave Hub', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
         { href: '/dashboard/staff-documents', label: 'Staff Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },
       ]
@@ -125,12 +124,13 @@ export function AppSidebar() {
       items: [
         { href: '/dashboard/bill-management', label: 'Procurement Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
         { href: '/dashboard/inventory', label: 'Store & Stock', icon: Warehouse, duty: 'canManageStock', featureId: 'inventory' },
-        { href: '/dashboard/fleet', label: 'Fleet & Transport', icon: Truck, featureId: 'fleet' },
       ]
     },
     {
       label: 'FINANCE & ACCOUNTS',
       items: [
+        { href: '/dashboard/advances', label: isAdmin ? 'Advance Audit' : 'Advance Hub', icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
+        { href: '/dashboard/fleet', label: 'Fleet & Transport', icon: Truck, featureId: 'fleet' },
         { href: '/dashboard/fee-management', label: isAdmin ? 'Fee Audit' : 'Fee Management', icon: Receipt, featureId: 'fee' },
         { href: '/dashboard/budgets', label: 'Budget Builder', icon: PieChart, featureId: 'budgets' },
         { href: '/dashboard/grant', label: 'Grant Portfolio', icon: Award, duty: 'canManageGrants', featureId: 'grant' },
