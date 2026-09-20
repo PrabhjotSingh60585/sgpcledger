@@ -25,7 +25,9 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 function ClassFeeSummaryContent() {
-  const { classFees, currentUser, studentReceipts, students } = useData();
+  const { classFees, currentUser, studentReceipts, ,
+  currentUserProfile,
+} = useData();
   const { toast } = useToast();
   const searchParams = useSearchParams();
   const header = searchParams.get('header') || 'Class-wise Fee Summary Report';

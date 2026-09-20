@@ -143,7 +143,10 @@ const GuideSectionComponent = ({ title, icon: Icon, content }: GuideSection) => 
 
 
 export default function HelpPage() {
-    const { currentUserRole } = useData();
+    const { ,
+  currentUser,
+  currentUserProfile,
+} = useData();
     const { toast } = useToast();
     const [search, setSearch] = React.useState('');
     const [feedbackText, setFeedbackText] = React.useState('');

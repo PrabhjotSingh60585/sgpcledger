@@ -25,7 +25,9 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 function OutstandingAdvancesContent() {
-    const { advances, getUserName, currentUser, parties } = useData();
+    const { advances, getUserName, currentUser, ,
+  currentUserProfile,
+} = useData();
     const { toast } = useToast();
     const searchParams = useSearchParams();
     const header = searchParams.get('header') || 'Outstanding Advances Report';

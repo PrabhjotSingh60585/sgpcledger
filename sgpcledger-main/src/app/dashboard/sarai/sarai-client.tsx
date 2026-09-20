@@ -50,8 +50,9 @@ export function SaraiClient() {
     addBooking,
     updateBooking,
     currentUser,
-    currentBranchId
-  } = useData();
+    ,
+  currentUserProfile,
+} = useData();
 
   const db = useFirestore();
   const { toast } = useToast();

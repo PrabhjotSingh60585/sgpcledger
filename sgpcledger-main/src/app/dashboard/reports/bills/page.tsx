@@ -19,7 +19,10 @@ import { Suspense } from 'react';
 export const dynamic = 'force-dynamic';
 
 function BillsReportContent() {
-    const { bills, expenses } = useData();
+    const { bills, ,
+  currentUser,
+  currentUserProfile,
+} = useData();
     const { toast } = useToast();
 
     const getExpenseDescription = (expenseId: string) => {

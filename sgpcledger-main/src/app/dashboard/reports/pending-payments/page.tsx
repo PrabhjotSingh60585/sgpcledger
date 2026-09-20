@@ -24,7 +24,10 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 function PendingPaymentsContent() {
-    const { expenses, getEntityName, getUserName, currentUser } = useData();
+    const { expenses, getEntityName, getUserName, ,
+  currentUser,
+  currentUserProfile,
+} = useData();
     const { toast } = useToast();
     const searchParams = useSearchParams();
     const header = searchParams.get('header') || 'Pending Payments Report';

@@ -99,7 +99,10 @@ const reportDefs: ReportDefinition[] = [
 ];
 
 export function ReportsHub() {
-    const { studentReceipts, students, classFees, feeStructures, allUsers } = useData();
+    const { studentReceipts, students, classFees, feeStructures, ,
+  currentUser,
+  currentUserProfile,
+} = useData();
     const [selectedReportId, setSelectedReportId] = React.useState<string | null>(null);
     
     // Advanced Filters

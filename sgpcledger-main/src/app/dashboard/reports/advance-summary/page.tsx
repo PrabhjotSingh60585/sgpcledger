@@ -25,7 +25,10 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 function AdvanceSummaryContent() {
-    const { parties, currentUser } = useData();
+    const { parties, ,
+  currentUser,
+  currentUserProfile,
+} = useData();
     const { toast } = useToast();
     const searchParams = useSearchParams();
     const header = searchParams.get('header') || 'Budget & Grant Summary';

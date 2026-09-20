@@ -88,8 +88,10 @@ function IncrementReportContent() {
     getEntityName,
     getGroupName,
     deleteEmployeeIncrement,
-    approveEmployeeIncrement
-  } = useData();
+    ,
+  currentUser,
+  currentUserProfile,
+} = useData();
   const { toast } = useToast();
   const router = useRouter();
 

@@ -54,7 +54,10 @@ export default function BankStatementPage() {
 function BankStatementContent() {
   const searchParams = useSearchParams();
   const id = searchParams.get('id') as string; // bankDetailId
-  const { bankDetails, advances, expenses, getEntityName } = useData();
+  const { bankDetails, advances, expenses, ,
+  currentUser,
+  currentUserProfile,
+} = useData();
   const { toast } = useToast();
 
   const [startDate, setStartDate] = React.useState(format(startOfMonth(new Date()), 'yyyy-MM-dd'));

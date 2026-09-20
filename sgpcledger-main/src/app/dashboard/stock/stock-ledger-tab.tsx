@@ -21,7 +21,10 @@ import { useToast } from '@/hooks/use-toast';
 
 
 export default function StockLedgerTab() {
-  const { stockLedgerEntries, stockItems, stockCategories, isLoading } = useData();
+  const { stockLedgerEntries, stockItems, stockCategories, ,
+  currentUser,
+  currentUserProfile,
+} = useData();
   const [categoryFilter, setCategoryFilter] = React.useState('all');
   const { toast } = useToast();
 

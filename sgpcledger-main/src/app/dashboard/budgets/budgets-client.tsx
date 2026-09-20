@@ -45,8 +45,9 @@ export function BudgetsClient() {
     advances,
     expenses,
     currentUser,
-    currentBranchId
-  } = useData();
+    ,
+  currentUserProfile,
+} = useData();
 
   const db = useFirestore();
   const { toast } = useToast();

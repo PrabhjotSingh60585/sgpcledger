@@ -37,7 +37,9 @@ interface OpeningBalanceItem {
 }
 
 function OpeningBalancesContent() {
-    const { advances, currentUser, deleteManualCredit, getEntityName, bankDetails } = useData();
+    const { advances, currentUser, deleteManualCredit, getEntityName, ,
+  currentUserProfile,
+} = useData();
     const { toast } = useToast();
     const searchParams = useSearchParams();
     const header = searchParams.get('header') || 'Opening Balances Report';

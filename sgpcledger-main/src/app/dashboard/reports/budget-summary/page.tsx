@@ -33,7 +33,10 @@ interface BudgetSummary {
 }
 
 function BudgetSummaryContent() {
-    const { parties, currentUser } = useData();
+    const { parties, ,
+  currentUser,
+  currentUserProfile,
+} = useData();
     const { toast } = useToast();
     const searchParams = useSearchParams();
     const header = searchParams.get('header') || 'Budget & Grant Summary';
