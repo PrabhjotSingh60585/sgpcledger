@@ -192,6 +192,13 @@ export function FeesHub() {
 
                         {!isAdmin && (
                             <div className="flex flex-wrap items-center gap-3 relative z-10">
+                                <Button 
+                                    onClick={() => setActiveTab('dashboard')}
+                                    className="bg-orange-500 hover:bg-orange-600 text-white shadow-xl shadow-orange-500/20 font-black rounded-xl h-10 px-5 gap-2"
+                                >
+                                    <IndianRupee className="h-4 w-4" />
+                                    Collect Fee
+                                </Button>
                                 <ImportStudentsDialog />
                                 <AddStudentDialog />
                             </div>
