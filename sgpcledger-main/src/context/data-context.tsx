@@ -435,8 +435,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const isAdmin = React.useMemo(() => {
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-    return currentUserProfile?.role === 'admin' || isSuperAdmin || cleanUserEmail === 'iadesgpc@gmail.com' || cleanProfileEmail === 'iadesgpc@gmail.com';
-  }, [currentUserProfile, isSuperAdmin, user]);
+    return currentUserProfile?.role === 'admin' || cleanUserEmail === 'iadesgpc@gmail.com' || cleanProfileEmail === 'iadesgpc@gmail.com';
+  }, [currentUserProfile, user]);
   
   const isBranch = React.useMemo(() => {
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
@@ -445,7 +445,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     return currentUserProfile?.role === 'branch' || (!isSuperAdmin && !isAdmin && isBabaAjapalUser);
   }, [currentUserProfile, isSuperAdmin, isAdmin, user]);
   
-  const currentUserRole = React.useMemo((): 'admin' | 'branch' | 'user' => isSuperAdmin || isAdmin ? 'admin' : isBranch ? 'branch' : currentUserProfile?.role === 'admin' ? 'admin' : 'user', [isSuperAdmin, isAdmin, isBranch, currentUserProfile]);
+  const currentUserRole = React.useMemo((): 'admin' | 'branch' | 'user' => isAdmin ? 'admin' : isBranch ? 'branch' : 'user', [isAdmin, isBranch]);
 
   const branchRootId = React.useMemo(() => {
     if (!user) return null; 

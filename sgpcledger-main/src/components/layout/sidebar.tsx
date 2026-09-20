@@ -59,7 +59,7 @@ export function AppSidebar() {
   } = useData();
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
-  const isAdmin = effectiveRole === 'admin' || isSuperAdmin;
+  const isAdmin = effectiveRole === 'admin';
   const isBranch = effectiveRole === 'branch';
   const roleType = (isSuperAdmin ? 'superadmin' : effectiveRole) as 'superadmin' | 'admin' | 'branch' | 'user';
 
