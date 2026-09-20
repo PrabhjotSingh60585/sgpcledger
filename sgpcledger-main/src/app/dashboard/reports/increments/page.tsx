@@ -330,7 +330,7 @@ function IncrementReportContent() {
   };
 
   // Export to PDF
-  const handleExportPdf = () => {
+  const handleExportPdf = async () => {
     if (filteredData.length === 0) return;
     const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
     const pageWidth = doc.internal.pageSize.getWidth();

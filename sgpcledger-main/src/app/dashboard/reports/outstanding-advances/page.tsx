@@ -47,7 +47,7 @@ function OutstandingAdvancesContent() {
         return (head.preapprovedAmount || 0) - (head.utilizedAmount || 0);
     }
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (outstandingAdvances.length === 0) {
             toast({ variant: 'destructive', title: 'No Data', description: 'There are no outstanding advances to report.' });
             return;

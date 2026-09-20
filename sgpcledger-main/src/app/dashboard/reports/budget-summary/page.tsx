@@ -53,7 +53,7 @@ function BudgetSummaryContent() {
             .sort((a,b) => a.name.localeCompare(b.name));
     }, [parties, currentUser]);
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (budgetSummaries.length === 0) {
             toast({ variant: 'destructive', title: 'No Data', description: 'No budgets or grants available to generate a summary.' });
             return;

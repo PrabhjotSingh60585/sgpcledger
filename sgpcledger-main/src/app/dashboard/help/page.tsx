@@ -76,7 +76,7 @@ const institutionalGuides: GuideSection[] = [
   ];
 
 const GuideSectionComponent = ({ title, icon: Icon, content }: GuideSection) => {
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     const doc = new jsPDF();
     let yPos = 20;
     doc.setFontSize(18); doc.setFont('helvetica', 'bold');

@@ -211,7 +211,7 @@ export function ReportsHub() {
         }
     }, [selectedReportId, studentReceipts, students, classFees, feeStructures, startDate, endDate, modeFilter, classFilter, studentTypeFilter, dueThreshold, getUserName]);
 
-    const handleExport = (format: 'pdf' | 'excel') => {
+    const handleExport = async (format: 'pdf' | 'excel') => {
         if (!selectedReport || reportData.length === 0) return;
         if (format === 'excel') {
             const ws = XLSX.utils.json_to_sheet(reportData);

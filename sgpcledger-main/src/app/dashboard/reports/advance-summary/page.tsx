@@ -54,7 +54,7 @@ function AdvanceSummaryContent() {
         }, { totalBudget: 0, utilizedBudget: 0, balance: 0 });
     }, [budgetSummaries]);
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (budgetSummaries.length === 0) {
             toast({ variant: 'destructive', title: 'No Data', description: 'No budgets or grants available to generate a summary.' });
             return;

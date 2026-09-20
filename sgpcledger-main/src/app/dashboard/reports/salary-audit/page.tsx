@@ -270,7 +270,7 @@ function SalaryAuditContent() {
         toast({ title: "Excel Exported Successfully" });
     };
 
-    const handleExportPdf = () => {
+    const handleExportPdf = async () => {
         if (auditDataList.length === 0) return;
 
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });

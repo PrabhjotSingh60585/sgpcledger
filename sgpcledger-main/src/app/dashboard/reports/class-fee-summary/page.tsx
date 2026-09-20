@@ -48,7 +48,7 @@ function ClassFeeSummaryContent() {
     }, { totalStudents: 0, totalAnnualFee: 0, totalCollected: 0, totalBalance: 0});
   }, [userClassFees, studentReceipts, students]);
 
-   const handleDownload = () => {
+   const handleDownload = async () => {
     if (userClassFees.length === 0) {
       toast({ variant: 'destructive', title: 'No Data', description: 'No classes available to generate a report.' });
       return;

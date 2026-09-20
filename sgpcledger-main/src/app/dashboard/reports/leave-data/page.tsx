@@ -93,7 +93,7 @@ function LeaveDataContent() {
     }
 
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (leaveData.length === 0) {
             toast({ variant: 'destructive', title: 'No Data', description: 'No leave data available for the selected period.' });
             return;

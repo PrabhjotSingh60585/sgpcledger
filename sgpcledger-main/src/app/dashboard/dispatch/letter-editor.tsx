@@ -151,7 +151,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
     setReminderDescription(`Action follow-up for letter regarding: ${subject || 'No Subject'}`);
   }, [dispatchNo, subject]);
 
-  const generateCurrentPdfBase64 = (): string => {
+  const generateCurrentPdfBase64 = async (): Promise<string> => {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const top = parseInt(topMargin || '25');
     const side = parseInt(sideMargin || '25');
@@ -237,7 +237,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
     }
     setIsUploadingToDrive(true);
     try {
-      const fileBase64 = generateCurrentPdfBase64();
+      const fileBase64 = await generateCurrentPdfBase64();
       const fileName = `Letter_${dispatchNo.replace(/\//g, '_')}.pdf`;
       const { success, fileId, error } = await uploadApprovedSalaryToDriveAction({
         accessToken: currentUserProfile.gmailAccessToken || '',

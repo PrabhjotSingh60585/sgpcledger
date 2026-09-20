@@ -94,7 +94,7 @@ function OpeningBalancesContent() {
         await deleteManualCredit(item.id);
     }
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (combinedOpeningBalances.length === 0) {
             toast({ variant: 'destructive', title: 'No Data', description: 'No opening balances to report.' });
             return;

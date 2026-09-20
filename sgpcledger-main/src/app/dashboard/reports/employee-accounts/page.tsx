@@ -44,7 +44,7 @@ function EmployeeAccountsContent() {
         return filteredEmployees.sort((a, b) => (a.srNo || 9999) - (b.srNo || 9999));
     }, [employees, currentUser, groupFilter, isAdmin, currentUserProfile]);
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (userEmployees.length === 0) {
             toast({ variant: 'destructive', title: 'No Data', description: 'No employees with account details found.' });
             return;

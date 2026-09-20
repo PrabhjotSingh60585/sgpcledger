@@ -35,7 +35,7 @@ function PendingPaymentsContent() {
         return filtered.sort((a, b) => new Date(a.date).getTime() - new Date(a.date).getTime());
     }, [expenses, currentUser]);
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (pendingExpenses.length === 0) {
             toast({ variant: 'destructive', title: 'No Data', description: 'There are no pending payments to report.' });
             return;

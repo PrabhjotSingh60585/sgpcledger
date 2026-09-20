@@ -132,7 +132,7 @@ function BankStatementContent() {
   }, [bankDetail, advances, expenses, getEntityName, id, startDate, endDate]);
 
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!bankDetail) return;
     const doc = new jsPDF();
     const pageWidth = doc.internal.pageSize.getWidth();

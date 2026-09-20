@@ -62,7 +62,7 @@ function EmployeeListContent() {
         return filtered.sort((a, b) => (a.srNo || 9999) - (b.srNo || 9999));
     }, [employees, designationFilter, contractTypeFilter, groupFilter]);
 
-    const handleDownload = () => {
+    const handleDownload = async () => {
         if (filteredEmployees.length === 0) {
             toast({ variant: 'destructive', title: 'No Data', description: 'No employees match the selected filters.' });
             return;
