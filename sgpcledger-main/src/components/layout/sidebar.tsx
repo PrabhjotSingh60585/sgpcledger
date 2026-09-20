@@ -112,55 +112,52 @@ export function AppSidebar() {
 
   const navGroups = [
     {
-      label: 'OPERATIONAL DESK',
+      label: 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isAdmin ? 'Salary Audit' : 'Salary Hub', icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/advances', label: isAdmin ? 'Advance Audit' : 'Advance Hub', icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/leaves', label: 'Leave Hub', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
         { href: '/dashboard/staff-documents', label: 'Staff Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },
-        { href: '/dashboard/fee-management', label: isAdmin ? 'Fee Audit' : 'Fee Management', icon: Receipt, featureId: 'fee' },
-        { href: '/dashboard/bill-management', label: 'Procurement Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
-        { href: '/dashboard/transport', label: 'Transport Fleet', icon: Truck, duty: 'canManageStock', featureId: 'procurement' },
       ]
     },
     {
-      label: 'TRANSPORT & LOGISTICS',
-      items: [
-        { href: '/dashboard/fleet', label: 'Fleet & Transport Hub', icon: Truck, featureId: 'fleet' },
-      ]
-    },
-    {
-      label: 'PROCUREMENT & ASSETS',
+      label: 'PROCUREMENT & INVENTORY',
       items: [
         { href: '/dashboard/bill-management', label: 'Procurement Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
-        { href: '/dashboard/transport', label: 'Transport Fleet', icon: Truck, duty: 'canManageStock', featureId: 'procurement' },
         { href: '/dashboard/inventory', label: 'Store & Stock', icon: Warehouse, duty: 'canManageStock', featureId: 'inventory' },
+        { href: '/dashboard/fleet', label: 'Fleet & Transport', icon: Truck, featureId: 'fleet' },
+      ]
+    },
+    {
+      label: 'FINANCE & ACCOUNTS',
+      items: [
+        { href: '/dashboard/fee-management', label: isAdmin ? 'Fee Audit' : 'Fee Management', icon: Receipt, featureId: 'fee' },
+        { href: '/dashboard/budgets', label: 'Budget Builder', icon: PieChart, featureId: 'budgets' },
         { href: '/dashboard/grant', label: 'Grant Portfolio', icon: Award, duty: 'canManageGrants', featureId: 'grant' },
       ]
     },
     {
-      label: 'FINANCE & GOVERNANCE',
+      label: 'BANKING & REGISTRY',
       items: [
-        { href: '/dashboard/budgets', label: 'Budget Builder', icon: PieChart, featureId: 'budgets' },
-        { href: '/dashboard/workflows', label: 'Approval Workflows', icon: GitPullRequest, featureId: 'workflows' },
         { href: '/dashboard/brs', label: 'BRS Terminal', icon: Scale, duty: 'canManageBRS', featureId: 'brs' },
         { href: '/dashboard/cheque-register', label: 'Instrument Registry', icon: FileCheck2, duty: 'canManageCheques', featureId: 'cheque' },
         { href: '/dashboard/my-bank-details', label: 'Bank Registry', icon: Landmark, duty: 'canManageBankDetails', featureId: 'bank' },
       ]
     },
     {
-      label: 'SYSTEM ARCHIVE',
+      label: 'ADMINISTRATION',
       items: [
-        ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
-        { href: '/dashboard/dispatch', label: 'Communication & Dispatch Hub', icon: Send, featureId: 'communication' },
-        { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports', featureId: 'report' },
-        { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'], featureId: 'user_permissions' },
+        { href: '/dashboard/dispatch', label: 'Dispatch Hub', icon: Send, featureId: 'communication' },
         { href: '/dashboard/parties', label: 'Beneficiaries', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },
+        { href: '/dashboard/workflows', label: 'Approval Workflows', icon: GitPullRequest, featureId: 'workflows' },
+        { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports', featureId: 'report' },
       ]
     },
     {
-      label: 'PREFERENCES',
+      label: 'SYSTEM & SECURITY',
       items: [
+        ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
+        { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/settings', label: 'Configuration', icon: Settings2, featureId: 'configuration' },
         { href: '/dashboard/help', label: 'Knowledge Base', icon: LifeBuoy, featureId: 'knowledge_base' },
       ]
