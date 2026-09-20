@@ -513,7 +513,7 @@ const LivePreviewTable = React.memo(({
 LivePreviewTable.displayName = 'LivePreviewTable';
 
 function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boolean }) {
-    const { employees, salaries, employeeGroups, currentUserRole, allUsers, currentUserProfile, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin, approveAllSalaries, updateUserProfile } = useData();
+    const { employees, salaries, employeeGroups, currentUserRole, allUsers, currentUserProfile, currentUser, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin, approveAllSalaries, updateUserProfile } = useData();
     const db = useFirestore();
     const { toast } = useToast();
 
