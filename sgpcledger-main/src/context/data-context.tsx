@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides } from '@/lib/types';
+import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides } from '@/lib/types';
 import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
@@ -106,6 +106,7 @@ interface DataContextType {
   vehicles: Vehicle[];
   fuelLogs: FuelLog[];
   vehicleMaintenances: VehicleMaintenance[];
+  transportRoutes: TransportRoute[];
   addVehicle: (vehicle: Omit<Vehicle, 'id' | 'branchId' | 'createdAt'>) => Promise<void>;
   updateVehicle: (id: string, updates: Partial<Vehicle>) => Promise<void>;
   deleteVehicle: (id: string) => Promise<void>;
@@ -114,6 +115,10 @@ interface DataContextType {
   addVehicleMaintenance: (m: Omit<VehicleMaintenance, 'id' | 'branchId' | 'createdBy' | 'createdAt'>) => Promise<void>;
   updateVehicleMaintenance: (id: string, updates: Partial<VehicleMaintenance>) => Promise<void>;
   deleteVehicleMaintenance: (id: string) => Promise<void>;
+  addTransportRoute: (route: Omit<TransportRoute, 'id' | 'branchId' | 'createdAt'>) => Promise<void>;
+  updateTransportRoute: (id: string, updates: Partial<TransportRoute>) => Promise<void>;
+  deleteTransportRoute: (id: string) => Promise<void>;
+  assignStudentTransport: (studentId: string, transportData: Partial<Student>) => Promise<void>;
   // Feature 4: Budget
   fiscalBudgets: FiscalBudget[];
   addFiscalBudget: (budget: Omit<FiscalBudget, 'id' | 'branchId' | 'updatedAt' | 'updatedBy'>) => Promise<void>;
@@ -248,7 +253,7 @@ interface DataContextType {
   addCheque: (data: Omit<Cheque, 'id' | 'userId' | 'branchId' | 'createdAt'>) => Promise<void>;
   updateCheque: (id: string, updates: Partial<Cheque>) => Promise<void>;
   deleteCheque: (id: string) => Promise<void>;
-  addLeaveRequest: (data: Omit<LeaveRequest, 'id' | 'branchId' | 'requestedBy' | 'createdAt'> & { status?: 'Pending' | 'HR_Verified' | 'Approved' | 'Rejected', stage?: 'HR_Review' | 'Admin_Review' | 'Approved' | 'Rejected', approvedBy?: string, approvedAt?: string }) => Promise<string | undefined>;
+  addLeaveRequest: (data: Omit<LeaveRequest, 'id' | 'branchId' | 'requestedBy' | 'createdAt'> & { status?: 'Pending' | 'HR_Verified' | 'Approved' | 'Rejected', stage?: 'HR_Review' | 'Branch_Review' | 'Approved' | 'Rejected', approvedBy?: string, approvedAt?: string }) => Promise<string | undefined>;
   updateLeaveRequest: (id: string, u: any) => Promise<void>;
   deleteLeaveRequest: (id: string) => Promise<void>;
   verifyLeaveRequestByHR: (id: string, hrRemarks: string, hrName: string) => Promise<void>;
@@ -570,6 +575,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: vehicles } = useCollection<Vehicle>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fleet_vehicles'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: fuelLogs } = useCollection<FuelLog>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fleet_fuel_logs'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: vehicleMaintenances } = useCollection<VehicleMaintenance>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fleet_maintenance'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: transportRoutes } = useCollection<TransportRoute>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'transport_routes'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: fiscalBudgets } = useCollection<FiscalBudget>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fiscal_budgets'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: workflowDefinitions } = useCollection<WorkflowDefinition>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'workflow_definitions'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: approvalRequests } = useCollection<ApprovalRequest>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'approval_requests'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
@@ -759,6 +765,25 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteVehicleMaintenance = React.useCallback(async (id: string) => {
     if (db) await deleteDoc(doc(db, 'fleet_maintenance', id));
   }, [db]);
+
+  const addTransportRoute = React.useCallback(async (route: Omit<TransportRoute, 'id' | 'branchId' | 'createdAt'>) => {
+    if (db && branchRootId) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'transport_routes', id), { ...sanitizeUpdate(route), id, branchId: branchRootId, createdAt: new Date().toISOString() });
+    }
+  }, [db, branchRootId, sanitizeUpdate]);
+
+  const updateTransportRoute = React.useCallback(async (id: string, updates: Partial<TransportRoute>) => {
+    if (db) await updateDoc(doc(db, 'transport_routes', id), sanitizeUpdate(updates));
+  }, [db, sanitizeUpdate]);
+
+  const deleteTransportRoute = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'transport_routes', id));
+  }, [db]);
+
+  const assignStudentTransport = React.useCallback(async (studentId: string, transportData: Partial<Student>) => {
+    if (db) await updateDoc(doc(db, 'students', studentId), sanitizeUpdate(transportData));
+  }, [db, sanitizeUpdate]);
 
   // Feature 4: Budget
   const addFiscalBudget = React.useCallback(async (budget: Omit<FiscalBudget, 'id' | 'branchId' | 'updatedAt' | 'updatedBy'>) => {
@@ -1331,22 +1356,20 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (!db) return;
     await updateDoc(doc(db, 'leave_requests', id), sanitizeUpdate({
       status: 'HR_Verified',
-      stage: 'Admin_Review',
+      stage: 'Branch_Review',
       hrVerifiedBy: hrName,
       hrVerifiedAt: new Date().toISOString(),
       hrRemarks: hrRemarks || undefined,
     }));
   }, [db, sanitizeUpdate]);
-  const approveLeaveRequestFinal = React.useCallback(async (id: string, adminRemarks: string, adminName: string) => {
+  const approveLeaveRequestFinal = React.useCallback(async (id: string, branchRemarks: string, branchAdminName: string) => {
     if (!db) return;
     await updateDoc(doc(db, 'leave_requests', id), sanitizeUpdate({
       status: 'Approved',
       stage: 'Approved',
-      finalApprovedBy: adminName,
-      finalApprovedAt: new Date().toISOString(),
-      approvedBy: adminName,
+      branchApprovedBy: branchAdminName,
+      branchRemarks: branchRemarks || undefined,
       approvedAt: new Date().toISOString(),
-      remarks: adminRemarks || undefined,
     }));
   }, [db, sanitizeUpdate]);
   const overrideLeaveRequestByBranch = React.useCallback(async (id: string, overrideRemarks: string, branchAdminName: string) => {
@@ -1399,13 +1422,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (!db) return;
     await updateDoc(doc(db, 'staff_profile_update_requests', id), sanitizeUpdate({
       status: 'HR_Verified',
-      stage: 'Admin_Review',
+      stage: 'Branch_Review',
       hrVerifiedBy: hrName,
       hrVerifiedAt: new Date().toISOString(),
       hrRemarks: hrRemarks || undefined,
     }));
   }, [db, sanitizeUpdate]);
-  const approveStaffProfileUpdateRequestFinal = React.useCallback(async (id: string, adminRemarks: string, adminName: string) => {
+  const approveStaffProfileUpdateRequestFinal = React.useCallback(async (id: string, branchRemarks: string, branchAdminName: string) => {
     if (!db) return;
     const reqRef = doc(db, 'staff_profile_update_requests', id);
     const reqDoc = await getDoc(reqRef);
@@ -1415,9 +1438,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     await updateDoc(reqRef, sanitizeUpdate({
       status: 'Approved',
       stage: 'Approved',
-      approvedBy: adminName,
+      branchApprovedBy: branchAdminName,
+      branchRemarks: branchRemarks || undefined,
       approvedAt: new Date().toISOString(),
-      adminRemarks: adminRemarks || undefined,
     }));
 
     if (reqData.employeeId && reqData.proposedChanges) {
@@ -1602,7 +1625,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     branches: branches || [], activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
     donations: donations || [], golakCounts: golakCounts || [], addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
     rooms: rooms || [], guests: guests || [], bookings: bookings || [], addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
-    vehicles: vehicles || [], fuelLogs: fuelLogs || [], vehicleMaintenances: vehicleMaintenances || [], addVehicle, updateVehicle, deleteVehicle, addFuelLog, deleteFuelLog, addVehicleMaintenance, updateVehicleMaintenance, deleteVehicleMaintenance,
+    vehicles: vehicles || [], fuelLogs: fuelLogs || [], vehicleMaintenances: vehicleMaintenances || [], transportRoutes: transportRoutes || [], addVehicle, updateVehicle, deleteVehicle, addFuelLog, deleteFuelLog, addVehicleMaintenance, updateVehicleMaintenance, deleteVehicleMaintenance, addTransportRoute, updateTransportRoute, deleteTransportRoute, assignStudentTransport,
     fiscalBudgets: fiscalBudgets || [], addFiscalBudget, updateFiscalBudget, deleteFiscalBudget,
     workflowDefinitions: workflowDefinitions || [], approvalRequests: approvalRequests || [], addWorkflowDefinition, updateWorkflowDefinition, deleteWorkflowDefinition, createApprovalRequest, processApprovalAction,
     parties: parties || [], advances: advances || [], expenses: expenses || [], bills: bills || [], purchaseOrders: purchaseOrders || [], bankDetails: bankDetails || [], 

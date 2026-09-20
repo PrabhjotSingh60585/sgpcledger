@@ -17,7 +17,7 @@ export interface SecurePdfOptions {
   creatorEmail?: string;
   creatorRole?: string;
   branchName?: string;
-  approvalStatus?: 'Draft' | 'Submitted' | 'Branch Approved' | 'Admin Sanctioned' | 'Rejected' | 'Approved';
+  approvalStatus?: 'Draft' | 'Submitted' | 'Branch Approved' | 'Admin Sanctioned' | 'Rejected' | 'Approved' | 'Revised' | 'Cancelled' | 'Archived' | 'Superseded';
   isApproved?: boolean;
   approvedBy?: string;
   approverName?: string;
@@ -142,7 +142,7 @@ export async function updateSecureDocumentApproval(
   db: Firestore,
   docId: string,
   approvalDetails: {
-    approvalStatus: 'Draft' | 'Submitted' | 'Branch Approved' | 'Admin Sanctioned' | 'Rejected' | 'Approved';
+    approvalStatus: 'Draft' | 'Submitted' | 'Branch Approved' | 'Admin Sanctioned' | 'Rejected' | 'Approved' | 'Revised' | 'Cancelled' | 'Archived' | 'Superseded';
     isApproved: boolean;
     approvedBy: string;
     approverName?: string;

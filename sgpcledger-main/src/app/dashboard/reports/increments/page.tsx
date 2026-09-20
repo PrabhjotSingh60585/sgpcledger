@@ -41,6 +41,8 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { useRouter } from 'next/navigation';
@@ -413,7 +415,8 @@ function IncrementReportContent() {
       }
     });
 
-    doc.save(`Increment_Audit_Report_${format(new Date(), 'yyyyMMdd')}.pdf`);
+    await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        doc.save(`Increment_Audit_Report_${format(new Date(), 'yyyyMMdd')}.pdf`);
     toast({ title: 'PDF Generated', description: 'Landscape audit report exported successfully.' });
   };
 

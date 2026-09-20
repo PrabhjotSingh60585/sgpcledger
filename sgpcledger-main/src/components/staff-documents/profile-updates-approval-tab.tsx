@@ -78,7 +78,7 @@ export function ProfileUpdatesApprovalTab() {
 
   // Stage 2: Pending Admin Review
   const stage2Pending = React.useMemo(() => {
-    return allReqs.filter(r => r.status === 'HR_Verified' || r.stage === 'Admin_Review');
+    return allReqs.filter(r => r.status === 'HR_Verified' || r.stage === 'Branch_Review');
   }, [allReqs]);
 
   // My submissions
@@ -226,7 +226,7 @@ export function ProfileUpdatesApprovalTab() {
             {isAdmin && (
               <TabsTrigger value="stage2-admin" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-blue-600" />
-                Stage 2: Admin Approval
+                Stage 2: Branch Approval
                 {stage2Pending.length > 0 && (
                   <Badge variant="destructive" className="ml-1 h-5 px-1.5 font-black text-[10px] bg-blue-600 text-white animate-pulse">
                     {stage2Pending.length}
@@ -257,7 +257,7 @@ export function ProfileUpdatesApprovalTab() {
                       Stage 1: HR &amp; Payroll Officer Verification Desk
                     </CardTitle>
                     <CardDescription className="font-medium text-amber-700">
-                      Audit proposed staff profile updates, verify supporting evidence, add remarks, and forward to Admin.
+                      Audit proposed staff profile updates, verify supporting evidence, add remarks, and forward to Branch.
                     </CardDescription>
                   </div>
                   <div className="text-xs font-black text-amber-800 uppercase tracking-widest bg-amber-100 px-3 py-1.5 rounded-xl">
@@ -279,15 +279,14 @@ export function ProfileUpdatesApprovalTab() {
             </TabsContent>
           )}
 
-          {/* Stage 2: Admin Approval */}
+          {/* Stage 2: Branch Approval */}
           {isAdmin && (
-            <TabsContent value="stage2-admin" className="m-0 focus-visible:ring-0">
+            <TabsContent value="stage2-branch" className="m-0 focus-visible:ring-0">
               <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                 <CardHeader className="bg-blue-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">
                   <div>
-                    <CardTitle className="text-xl font-black text-blue-900 flex items-center gap-2">
-                      <ShieldCheck className="h-5 w-5 text-blue-600" />
-                      Stage 2: Central Admin Final Approval Desk
+                    <CardTitle className="text-2xl font-black uppercase tracking-tighter text-blue-900 mb-1">
+                      Stage 2: Branch Final Approval Desk
                     </CardTitle>
                     <CardDescription className="font-medium text-blue-700">
                       Sanction verified staff profile changes to automatically apply updates directly to the employee database record.
@@ -382,7 +381,7 @@ function ProfileUpdatesTable({
   requests: StaffProfileUpdateRequest[];
   stageMode: 'hr' | 'admin' | 'my-submissions' | 'history';
   onHRVerify: (id: string, hrRemarks: string) => Promise<void>;
-  onFinalApprove: (id: string, adminRemarks: string) => Promise<void>;
+  onFinalApprove: (id: string, branchRemarks: string) => Promise<void>;
   onReject: (id: string, reason: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
   canApprove: boolean;
@@ -462,9 +461,9 @@ function ProfileUpdatesTable({
                 <Badge variant="destructive" className="font-black text-[9px] uppercase px-2 py-0.5">
                   ✕ Declined
                 </Badge>
-              ) : r.status === 'HR_Verified' || r.stage === 'Admin_Review' ? (
+              ) : r.status === 'HR_Verified' || r.stage === 'Branch_Review' ? (
                 <Badge className="bg-blue-600 text-white font-black text-[9px] uppercase px-2 py-0.5 animate-pulse">
-                  Stage 2: Pending Admin
+                  Stage 2: Pending Branch
                 </Badge>
               ) : (
                 <Badge className="bg-amber-500 text-white font-black text-[9px] uppercase px-2 py-0.5">
@@ -483,9 +482,9 @@ function ProfileUpdatesTable({
                 )}
 
                 {/* Stage 2 Actions */}
-                {(stageMode === 'admin' || (canApprove && (r.status === 'HR_Verified' || r.stage === 'Admin_Review'))) && (
+                {(stageMode === 'admin' || (canApprove && (r.status === 'HR_Verified' || r.stage === 'Branch_Review'))) && (
                   <>
-                    <AdminApproveProfileDialog request={r} onApprove={onFinalApprove} />
+                    <BranchApproveProfileDialog request={r} onApprove={onFinalApprove} />
                     <RejectProfileDialog request={r} onReject={onReject} />
                   </>
                 )}
@@ -569,7 +568,7 @@ function HRVerifyProfileDialog({
           <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>Cancel</Button>
           <Button className="rounded-xl font-black bg-amber-500 hover:bg-amber-600 text-white gap-2" onClick={handleConfirm} disabled={isSubmitting}>
             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            Verify &amp; Forward to Admin
+            Verify &amp; Forward to Branch
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -577,22 +576,22 @@ function HRVerifyProfileDialog({
   );
 }
 
-// Stage 2 Admin Approval Dialog for Profile Updates
-function AdminApproveProfileDialog({
+// Stage 2 Branch Approval Dialog for Profile Updates
+function BranchApproveProfileDialog({
   request,
   onApprove
 }: {
   request: StaffProfileUpdateRequest;
-  onApprove: (id: string, adminRemarks: string) => Promise<void>;
+  onApprove: (id: string, branchRemarks: string) => Promise<void>;
 }) {
   const [open, setOpen] = React.useState(false);
-  const [adminRemarks, setAdminRemarks] = React.useState('');
+  const [branchRemarks, setBranchRemarks] = React.useState('');
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const handleConfirm = async () => {
     setIsSubmitting(true);
     try {
-      await onApprove(request.id, adminRemarks);
+      await onApprove(request.id, branchRemarks);
       setOpen(false);
     } finally {
       setIsSubmitting(false);
@@ -625,11 +624,11 @@ function AdminApproveProfileDialog({
           )}
 
           <div className="space-y-1.5">
-            <Label className="text-xs font-black uppercase text-slate-500">Administration Approval Remarks (Optional)</Label>
+            <Label className="text-xs font-black uppercase text-slate-500">Branch Approval Remarks (Optional)</Label>
             <Textarea 
-              placeholder="e.g., Authorized by Principal. Updated in system." 
-              value={adminRemarks} 
-              onChange={e => setAdminRemarks(e.target.value)}
+              placeholder="e.g., Authorized by Branch. Updated in system." 
+              value={branchRemarks} 
+              onChange={e => setBranchRemarks(e.target.value)}
               className="min-h-[80px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
             />
           </div>

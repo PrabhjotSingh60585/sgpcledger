@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Download, Search, Printer, Loader2, Save, CheckCircle2, Calendar, FileSpreadsheet, FileText, ChevronRight, Filter, X, UserPlus, ChevronLeft, Type, LayoutGrid, MoveVertical, Settings2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -181,6 +183,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
         doc.text('Principal', sigColWidth * 1.5, finalY, { align: 'center' });
         doc.text('Secretary Education', sigColWidth * 2.5, finalY, { align: 'center' });
 
+        await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
         doc.save(`Attendance_${reportPeriod.replace(/ /g, '_')}.pdf`);
     };
 

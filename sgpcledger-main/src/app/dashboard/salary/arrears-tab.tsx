@@ -15,6 +15,8 @@ import { Loader2, Download, FileSpreadsheet, PlusCircle, Trash2 } from 'lucide-r
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter as SummaryFooter } from '@/components/ui/table';
 import { format, getYear, getMonth } from 'date-fns';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { useForm, useFieldArray, FormProvider } from 'react-hook-form';
@@ -282,7 +284,8 @@ export default function ArrearsTab() {
             doc.text('Salary Arrears Report', 14, 15);
             doc.text(`Employee: ${selectedEmployee?.name}`, 14, 22);
              (doc as any).autoTable({ head, body, foot, startY: 30, theme: 'grid' });
-             doc.save('arrears_report.pdf');
+             await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        doc.save('arrears_report.pdf');
         } else {
              const ws = XLSX.utils.aoa_to_sheet([...head, ...body, ...foot]);
             const wb = XLSX.utils.book_new();

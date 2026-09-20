@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { type Bill } from '@/lib/types';
@@ -64,6 +66,7 @@ function BillsReportContent() {
             }
         }
         
+        await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
         doc.save(`all-bills-report.pdf`);
     };
     

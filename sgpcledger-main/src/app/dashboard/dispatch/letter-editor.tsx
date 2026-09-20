@@ -18,6 +18,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import { uploadApprovedSalaryToDriveAction, createGoogleCalendarEventAction } from '@/app/actions';
 import { Cloud, Calendar, Check, AlertCircle } from 'lucide-react';
 
@@ -223,7 +225,8 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       doc.text(signeeRight, 210 - side - 15, sigY, { align: 'center' });
     }
 
-    const dataUri = doc.output('datauristring');
+    const dataUri = await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        doc.output('datauristring');
     return dataUri.split(',')[1];
   };
 

@@ -129,6 +129,8 @@ export default function VerifyClient() {
   }
 
   const isApproved = docLog?.isApproved ?? (docLog?.approvalStatus === 'Branch Approved' || docLog?.approvalStatus === 'Admin Sanctioned' || docLog?.approvalStatus === 'Approved');
+  const isWarningStatus = ['Draft', 'Cancelled', 'Revised', 'Superseded', 'Rejected'].includes(docLog?.approvalStatus || '');
+  const isDraft = docLog?.approvalStatus === 'Draft';
 
   return (
     <div className="w-full max-w-2xl py-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -145,31 +147,63 @@ export default function VerifyClient() {
         {docLog ? (
           <>
             {/* Authenticity Banner */}
-            <div className="p-6 md:p-8 bg-gradient-to-r from-emerald-600 via-teal-700 to-emerald-800 text-white relative overflow-hidden">
-              <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 opacity-10 pointer-events-none">
-                <ShieldCheck className="h-44 w-44" />
-              </div>
-              <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left relative z-10">
-                <div className="h-16 w-16 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-lg">
-                  <BadgeCheck className="h-10 w-10 text-white" />
+            {!isWarningStatus ? (
+              <div className="p-6 md:p-8 bg-gradient-to-r from-emerald-600 via-teal-700 to-emerald-800 text-white relative overflow-hidden">
+                <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 opacity-10 pointer-events-none">
+                  <ShieldCheck className="h-44 w-44" />
                 </div>
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                    <h2 className="text-2xl font-black uppercase tracking-tight">Authentic Document</h2>
-                    <Badge className="bg-white text-emerald-900 font-black text-[9px] uppercase px-2.5 py-0.5 rounded-full shadow-sm">
-                      Live Real-Time Verified
-                    </Badge>
+                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left relative z-10">
+                  <div className="h-16 w-16 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-lg">
+                    <BadgeCheck className="h-10 w-10 text-white" />
                   </div>
-                  <p className="text-emerald-100 text-xs sm:text-sm font-medium leading-relaxed max-w-lg">
-                    This document is cryptographically signed and registered in the SGPC Institutional Ledger. Verified free of tampering.
-                  </p>
-                  <div className="flex items-center justify-center sm:justify-start gap-2 pt-1 text-[10px] text-emerald-200 font-mono">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-ping" />
-                    <span>Real-time stream active (Synced {lastLiveSync.toLocaleTimeString()})</span>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                      <h2 className="text-2xl font-black uppercase tracking-tight">Authentic Document</h2>
+                      <Badge className="bg-white text-emerald-900 font-black text-[9px] uppercase px-2.5 py-0.5 rounded-full shadow-sm">
+                        Live Real-Time Verified
+                      </Badge>
+                    </div>
+                    <p className="text-emerald-100 text-xs sm:text-sm font-medium leading-relaxed max-w-lg">
+                      This document is cryptographically signed and registered in the SGPC Institutional Ledger. Verified free of tampering.
+                    </p>
+                    <div className="flex items-center justify-center sm:justify-start gap-2 pt-1 text-[10px] text-emerald-200 font-mono">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-ping" />
+                      <span>Real-time stream active (Synced {lastLiveSync.toLocaleTimeString()})</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              <div className="p-6 md:p-8 bg-gradient-to-r from-amber-600 via-orange-600 to-red-700 text-white relative overflow-hidden">
+                <div className="absolute right-0 top-0 translate-x-4 -translate-y-4 opacity-10 pointer-events-none">
+                  <AlertTriangle className="h-44 w-44" />
+                </div>
+                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left relative z-10">
+                  <div className="h-16 w-16 rounded-2xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0 shadow-lg">
+                    <AlertTriangle className="h-10 w-10 text-white" />
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                      <h2 className="text-2xl font-black uppercase tracking-tight">
+                        {isDraft ? 'Draft Document' : `${docLog?.approvalStatus} Document`}
+                      </h2>
+                      <Badge className="bg-white text-red-900 font-black text-[9px] uppercase px-2.5 py-0.5 rounded-full shadow-sm">
+                        {docLog?.approvalStatus}
+                      </Badge>
+                    </div>
+                    <p className="text-orange-100 text-xs sm:text-sm font-medium leading-relaxed max-w-lg">
+                      {isDraft 
+                        ? 'This document is a DRAFT and has not been officially submitted or approved. It must not be treated as an officially approved document.' 
+                        : `This document has been marked as ${docLog?.approvalStatus}. It may have been superseded or cancelled.`}
+                    </p>
+                    <div className="flex items-center justify-center sm:justify-start gap-2 pt-1 text-[10px] text-orange-200 font-mono">
+                      <span className="h-1.5 w-1.5 rounded-full bg-orange-300 animate-pulse" />
+                      <span>Real-time status updated</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <CardContent className="p-6 md:p-8 space-y-6">
               {/* Document Overview Strip */}
@@ -201,7 +235,9 @@ export default function VerifyClient() {
                       className={
                         isApproved
                           ? 'bg-emerald-500 text-white font-black text-[9px] uppercase px-2.5 py-0.5'
-                          : 'bg-amber-500 text-slate-950 font-black text-[9px] uppercase px-2.5 py-0.5'
+                          : isWarningStatus
+                            ? 'bg-red-500 text-white font-black text-[9px] uppercase px-2.5 py-0.5'
+                            : 'bg-amber-500 text-slate-950 font-black text-[9px] uppercase px-2.5 py-0.5'
                       }
                     >
                       {docLog.approvalStatus || (isApproved ? 'Branch Approved' : 'Submitted for Review')}

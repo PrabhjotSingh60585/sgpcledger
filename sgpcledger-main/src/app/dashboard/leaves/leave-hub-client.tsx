@@ -98,7 +98,7 @@ export function LeaveHubClient() {
     const canApprove = isAdmin || isBranch || hasPermission('canApproveLeaves', currentUserRole, currentUserProfile?.assignedDuties);
 
     // Default tab based on role
-    const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-admin' : isHR ? 'stage1-hr' : 'my-requests';
+    const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-branch' : isHR ? 'stage1-hr' : 'my-requests';
     const [activeTab, setActiveTab] = React.useState<string>(defaultInitialTab);
 
     // Advanced Filters
@@ -189,9 +189,9 @@ export function LeaveHubClient() {
         filteredRequests.filter(r => r.status === 'Pending' || r.stage === 'HR_Review'), 
     [filteredRequests]);
 
-    // Stage 2: Pending Branch Admin / Principal Approval
+    // Stage 2: Pending Branch Final Approval
     const stage2Pending = React.useMemo(() => 
-        filteredRequests.filter(r => r.status === 'HR_Verified' || r.stage === 'Admin_Review'), 
+        filteredRequests.filter(r => r.status === 'HR_Verified' || r.stage === 'Branch_Review'), 
     [filteredRequests]);
 
     // My Requests (submitted by me or for my employee profile)
@@ -296,14 +296,14 @@ export function LeaveHubClient() {
 
             await verifyLeaveRequestByHR(id, hrRemarks, hrName);
 
-            // Forward alert email to Branch Admin / Principal
-            const adminRecipients = (allUsers || [])
-                .filter(u => (u.role === 'admin' || u.role === 'branch') && u.email)
+            // Forward alert email to Branch
+            const branchRecipients = (allUsers || [])
+                .filter(u => u.role === 'branch' && u.email)
                 .map(u => u.email as string);
 
-            if (adminRecipients.length > 0) {
+            if (branchRecipients.length > 0) {
                 sendHRVerificationAlertAction({
-                    recipientEmails: adminRecipients,
+                    recipientEmails: branchRecipients,
                     staffName: emp?.name || 'Staff Member',
                     staffId: emp?.srNo ? `#${emp.srNo}` : emp?.id,
                     branchName: currentUserProfile?.branchName || 'Institution Branch',
@@ -322,15 +322,15 @@ export function LeaveHubClient() {
 
             toast({
                 title: 'Stage 1 Complete: HR Verified & Forwarded',
-                description: `Requisition for ${emp?.name || 'staff'} has been forwarded to the Branch Admin for final authorization.`
+                description: `Requisition for ${emp?.name || 'staff'} has been forwarded to the Branch for final authorization.`
             });
         } catch (e: any) {
             toast({ variant: 'destructive', title: 'Verification Failed', description: e.message });
         }
     };
 
-    // Handle Stage 2 Branch Admin Final Approval
-    const handleFinalApproval = async (id: string, adminRemarks: string) => {
+    // Handle Stage 2 Branch Final Approval
+    const handleFinalApproval = async (id: string, branchRemarks: string) => {
         try {
             const leave = (leaveRequests || []).find(l => l.id === id);
             const emp = leave ? (employees || []).find(e => e.id === leave.employeeId) : null;
@@ -340,9 +340,9 @@ export function LeaveHubClient() {
                 (emp?.name && u.name?.trim().toLowerCase() === emp.name?.trim().toLowerCase())
             );
             const targetEmail = emp?.officialEmail || emp?.personalEmail || emp?.email || linkedUser?.email;
-            const adminName = currentUserProfile?.displayName || currentUser?.displayName || 'Branch Administration';
+            const branchAdminName = currentUserProfile?.displayName || currentUser?.displayName || 'Branch Administration';
 
-            await approveLeaveRequestFinal(id, adminRemarks, adminName);
+            await approveLeaveRequestFinal(id, branchRemarks, branchAdminName);
 
             if (targetEmail && leave && emp) {
                 try {
@@ -354,8 +354,8 @@ export function LeaveHubClient() {
                         endDate: leave.endDate ? format(new Date(leave.endDate), 'dd MMM yyyy') : 'N/A',
                         totalDays: leave.daysCount || leave.leaveCount || 1,
                         status: leave.type === 'LWP' ? 'Warning' : 'Approved',
-                        remarks: adminRemarks || leave.reason || 'Authorized by institutional administration.',
-                        approverName: adminName,
+                        remarks: branchRemarks || leave.reason || 'Authorized by branch administration.',
+                        approverName: branchAdminName,
                         branchName: currentUserProfile?.branchName || 'Institutional Branch',
                     });
                 } catch (emailErr) {
@@ -674,7 +674,7 @@ export function LeaveHubClient() {
                         Leave Management Hub
                     </h1>
                     <p className="text-muted-foreground font-medium text-base md:text-lg">
-                        Multi-tier workflow: Staff Requisition &rarr; HR/Payroll Verification (Stage 1) &rarr; Branch Admin Final Authorization (Stage 2).
+                        Multi-tier workflow: Staff Requisition &rarr; HR/Payroll Verification (Stage 1) &rarr; Branch Final Authorization (Stage 2).
                     </p>
                 </div>
                 
@@ -728,7 +728,7 @@ export function LeaveHubClient() {
 
                 <Card className="rounded-[2rem] border-none shadow-xl bg-blue-600 text-white overflow-hidden">
                     <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 2: Admin Approval</CardTitle>
+                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 2: Branch Approval</CardTitle>
                     </CardHeader>
                     <CardContent>
                         <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage2Pending.length}</div>
@@ -920,9 +920,9 @@ export function LeaveHubClient() {
                             </TabsTrigger>
                         )}
                         {(isAdmin || isBranch) && (
-                            <TabsTrigger value="stage2-admin" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
+                            <TabsTrigger value="stage2-branch" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
                                 <ShieldCheck className="h-4 w-4 text-blue-600" />
-                                Stage 2: Admin Approval
+                                Stage 2: Branch Approval
                                 {stage2Pending.length > 0 && (
                                     <Badge variant="destructive" className="ml-1 h-5 px-1.5 font-black text-[10px] bg-blue-600 text-white animate-pulse">
                                         {stage2Pending.length}
@@ -986,9 +986,9 @@ export function LeaveHubClient() {
                         </TabsContent>
                     )}
 
-                    {/* Stage 2: Branch Admin Final Authorization Queue */}
+                    {/* Stage 2: Branch Final Authorization Queue */}
                     {(isAdmin || isBranch) && (
-                        <TabsContent value="stage2-admin" className="m-0 focus-visible:ring-0">
+                        <TabsContent value="stage2-branch" className="m-0 focus-visible:ring-0">
                             <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                                 <CardHeader className="bg-blue-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">
                                     <div>
@@ -1212,7 +1212,7 @@ function MultiTierLeaveTable({
     employees: Employee[], 
     stageMode: 'hr' | 'admin' | 'my-requests' | 'history',
     onHRVerify: (id: string, type: string, hrRemarks: string) => Promise<void>,
-    onFinalApprove: (id: string, adminRemarks: string) => Promise<void>,
+    onFinalApprove: (id: string, branchRemarks: string) => Promise<void>,
     onBranchOverride?: (id: string, reason: string) => Promise<void>,
     onReject: (id: string, reason: string) => Promise<void>,
     deleteRequest: (id: string) => Promise<void>, 
@@ -1397,9 +1397,9 @@ function MultiTierLeaveTable({
                                     <Badge variant="destructive" className="font-black text-[9px] uppercase px-2 py-0.5">
                                         ✕ Declined
                                     </Badge>
-                                ) : r.status === 'HR_Verified' || r.stage === 'Admin_Review' ? (
+                                ) : r.status === 'HR_Verified' || r.stage === 'Branch_Review' ? (
                                     <Badge className="bg-blue-600 text-white font-black text-[9px] uppercase px-2 py-0.5 animate-pulse">
-                                        Stage 2: Pending Admin
+                                        Stage 2: Pending Branch
                                     </Badge>
                                 ) : (
                                     <Badge className="bg-amber-500 text-white font-black text-[9px] uppercase px-2 py-0.5">
@@ -1421,9 +1421,9 @@ function MultiTierLeaveTable({
                                     )}
 
                                     {/* Stage 2 Actions */}
-                                    {(stageMode === 'admin' || (canApprove && (r.status === 'HR_Verified' || r.stage === 'Admin_Review'))) && (
+                                    {(stageMode === 'admin' || (canApprove && (r.status === 'HR_Verified' || r.stage === 'Branch_Review'))) && (
                                         <>
-                                            <AdminApproveDialog leave={r} emp={emp} onApprove={onFinalApprove} />
+                                            <BranchApproveDialog leave={r} emp={emp} onApprove={onFinalApprove} />
                                             <RejectDialog leave={r} emp={emp} onReject={onReject} />
                                         </>
                                     )}
@@ -1531,7 +1531,7 @@ function HRVerifyDialog({
                     <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>Cancel</Button>
                     <Button className="rounded-xl font-black bg-amber-500 hover:bg-amber-600 text-white gap-2" onClick={handleConfirm} disabled={isSubmitting}>
                         {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                        Verify &amp; Forward to Admin
+                        Verify &amp; Forward to Branch
                     </Button>
                 </DialogFooter>
             </DialogContent>
@@ -1637,24 +1637,24 @@ function BranchOverrideDialog({
     );
 }
 
-// Stage 2 Branch Admin Final Approval Dialog
-function AdminApproveDialog({ 
+// Stage 2 Branch Final Approval Dialog
+function BranchApproveDialog({ 
     leave, 
     emp, 
     onApprove 
 }: { 
     leave: LeaveRequest; 
     emp?: Employee; 
-    onApprove: (id: string, adminRemarks: string) => Promise<void>; 
+    onApprove: (id: string, branchRemarks: string) => Promise<void>; 
 }) {
     const [open, setOpen] = React.useState(false);
-    const [adminRemarks, setAdminRemarks] = React.useState('');
+    const [branchRemarks, setBranchRemarks] = React.useState('');
     const [isSubmitting, setIsSubmitting] = React.useState(false);
 
     const handleConfirm = async () => {
         setIsSubmitting(true);
         try {
-            await onApprove(leave.id, adminRemarks);
+            await onApprove(leave.id, branchRemarks);
             setOpen(false);
         } finally {
             setIsSubmitting(false);
@@ -1687,11 +1687,11 @@ function AdminApproveDialog({
                     )}
 
                     <div className="space-y-1.5">
-                        <Label className="text-xs font-black uppercase text-slate-500">Administration Approval Remarks (Optional)</Label>
+                        <Label className="text-xs font-black uppercase text-slate-500">Branch Approval Remarks (Optional)</Label>
                         <Textarea 
-                            placeholder="e.g., Authorized by Principal / Management." 
-                            value={adminRemarks} 
-                            onChange={e => setAdminRemarks(e.target.value)}
+                            placeholder="e.g., Authorized by Branch / Management." 
+                            value={branchRemarks} 
+                            onChange={e => setBranchRemarks(e.target.value)}
                             className="min-h-[80px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
                         />
                     </div>

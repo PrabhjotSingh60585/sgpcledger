@@ -9,6 +9,8 @@ import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Download, Edit, Trash2, Loader2 } from 'lucide-react';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import { useToast } from '@/hooks/use-toast';
 import { useSearchParams } from 'next/navigation';
@@ -134,6 +136,7 @@ function OpeningBalancesContent() {
             }
         });
 
+        await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
         doc.save(`opening-balances-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
     };
 

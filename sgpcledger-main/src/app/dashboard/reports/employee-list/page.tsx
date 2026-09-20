@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Download, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import { format } from 'date-fns';
 import { getExpiryLabel } from '@/lib/utils';
@@ -97,6 +99,7 @@ function EmployeeListContent() {
             theme: 'grid',
         });
 
+        await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
         doc.save(`employee-list-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
     };
 

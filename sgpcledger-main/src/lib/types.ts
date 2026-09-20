@@ -611,7 +611,7 @@ export type LeaveRequest = {
   type: 'CL' | 'ML' | 'LWP' | 'OD' | 'Unassigned';
   reason: string;
   status: 'Pending' | 'HR_Verified' | 'Approved' | 'Rejected';
-  stage?: 'HR_Review' | 'Admin_Review' | 'Admin_Approval' | 'Approved' | 'Completed' | 'Rejected';
+  stage?: 'HR_Review' | 'Branch_Review' | 'Branch_Approval' | 'Approved' | 'Completed' | 'Rejected';
   requestedBy: string;
   hrVerifiedBy?: string;
   hrVerifiedAt?: string;
@@ -646,7 +646,7 @@ export type StaffProfileUpdateRequest = {
   previousValues?: Partial<Employee>;
   reason?: string;
   status: 'Pending' | 'HR_Verified' | 'Approved' | 'Rejected';
-  stage?: 'HR_Review' | 'Admin_Review' | 'Admin_Approval' | 'Approved' | 'Completed' | 'Rejected';
+  stage?: 'HR_Review' | 'Branch_Review' | 'Branch_Approval' | 'Approved' | 'Completed' | 'Rejected';
   hrVerifiedBy?: string;
   hrVerifiedAt?: string;
   hrRemarks?: string;
@@ -1096,6 +1096,16 @@ export type Student = {
     parentPhone?: string;
     onlinePaymentEnabled?: boolean;
     paymentLinkSentAt?: string;
+    // Transport & Fleet Allocation fields
+    transportEnrolled?: boolean;
+    transportRouteId?: string;
+    transportRouteName?: string;
+    transportVehicleId?: string;
+    transportVehicleNo?: string;
+    transportTripType?: 'One Side' | 'Both Sides';
+    transportFare?: number;
+    transportPickupPoint?: string;
+    transportDriverContact?: string;
 };
 
 export type ClassFee = {
@@ -1334,7 +1344,7 @@ export type SecureDocumentLog = {
   timestamp: string;
   checksum: string;
   // Real-time branch & admin approval state
-  approvalStatus?: 'Draft' | 'Submitted' | 'Branch Approved' | 'Admin Sanctioned' | 'Rejected' | 'Approved';
+  approvalStatus?: 'Draft' | 'Submitted' | 'Branch Approved' | 'Admin Sanctioned' | 'Rejected' | 'Approved' | 'Revised' | 'Cancelled' | 'Archived' | 'Superseded';
   isApproved?: boolean;
   approvedBy?: string;
   approverName?: string;
@@ -1384,6 +1394,26 @@ export type Booking = {
   createdAt: string;
 };
 
+export type TransportRoute = {
+  id: string;
+  branchId: string;
+  routeName: string;
+  source: string;
+  destination: string;
+  stops?: string[];
+  vehicleId?: string;
+  vehicleRegistration?: string;
+  driverName?: string;
+  driverPhone?: string;
+  ownershipType: 'Institutional' | 'Private Van';
+  fareOneSide: number;
+  fareTwoSide: number;
+  monthlyFare?: number;
+  status: 'Active' | 'Inactive';
+  notes?: string;
+  createdAt?: string;
+};
+
 export type Vehicle = {
   id: string;
   branchId: string;
@@ -1393,6 +1423,10 @@ export type Vehicle = {
   capacity: number;
   driverName?: string;
   driverPhone?: string;
+  driverAadhar?: string;
+  ownershipType?: 'Institutional' | 'Private Van';
+  routeAssigned?: string;
+  monthlyContractAmount?: number;
   status: 'Active' | 'Under Maintenance' | 'Decommissioned';
   insuranceExpiry?: string;
   fitnessExpiry?: string;

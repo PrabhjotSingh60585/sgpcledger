@@ -13,6 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { Download } from 'lucide-react';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import { useToast } from '@/hooks/use-toast';
 
@@ -80,7 +82,8 @@ export default function StoreLedgerTab() {
       theme: 'grid'
     });
 
-    doc.save(`store-ledger-${storeName?.replace(/ /g, '_')}-${format(new Date(), 'yyyyMMdd')}.pdf`);
+    await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        doc.save(`store-ledger-${storeName?.replace(/ /g, '_')}-${format(new Date(), 'yyyyMMdd')}.pdf`);
   };
 
   return (

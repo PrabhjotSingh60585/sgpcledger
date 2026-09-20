@@ -42,19 +42,41 @@ import {
   Pencil,
   Trash2,
   Settings2,
-  FileText
+  FileText,
+  Route,
+  Navigation,
+  Users,
+  MapPin,
+  Check,
+  FileSpreadsheet,
+  ArrowRightLeft,
+  Sparkles,
+  Bus,
+  RefreshCw
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
+import * as XLSX from 'xlsx';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { useToast } from '@/hooks/use-toast';
-import { Vehicle, FuelLog, VehicleMaintenance } from '@/lib/types';
+import { cn } from '@/lib/utils';
+import { Vehicle, FuelLog, VehicleMaintenance, TransportRoute, Student } from '@/lib/types';
+
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
 
 export function FleetClient() {
   const {
     vehicles,
     fuelLogs,
     vehicleMaintenances,
+    transportRoutes,
+    students,
+    classFees,
     addVehicle,
     updateVehicle,
     deleteVehicle,
@@ -62,7 +84,12 @@ export function FleetClient() {
     deleteFuelLog,
     addVehicleMaintenance,
     updateVehicleMaintenance,
+    addTransportRoute,
+    updateTransportRoute,
+    deleteTransportRoute,
+    assignStudentTransport,
     currentUser,
+    currentUserProfile,
     currentBranchId
   } = useData();
 
@@ -73,23 +100,25 @@ export function FleetClient() {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [vehicleTypeFilter, setVehicleTypeFilter] = React.useState<string>('All');
   const [vehicleStatusFilter, setVehicleStatusFilter] = React.useState<string>('All');
+  const [ownershipFilter, setOwnershipFilter] = React.useState<'All' | 'Institutional' | 'Private Van'>('All');
 
-  // Dialog States
+  // Dialog States - Vehicle
   const [isAddVehicleOpen, setIsAddVehicleOpen] = React.useState(false);
   const [isEditVehicleOpen, setIsEditVehicleOpen] = React.useState(false);
   const [editingVehicle, setEditingVehicle] = React.useState<Vehicle | null>(null);
-  const [isFuelLogOpen, setIsFuelLogOpen] = React.useState(false);
-  const [isMaintenanceOpen, setIsMaintenanceOpen] = React.useState(false);
   const [vehicleToDelete, setVehicleToDelete] = React.useState<Vehicle | null>(null);
   const [isDeleteAlertOpen, setIsDeleteAlertOpen] = React.useState(false);
 
-  // New & Edit Vehicle Form
+  // Vehicle Form State
   const [registrationNumber, setRegistrationNumber] = React.useState('');
   const [makeModel, setMakeModel] = React.useState('');
   const [vehicleType, setVehicleType] = React.useState<'Bus' | 'Ambulance' | 'Seva Van' | 'Tractor' | 'Car' | 'Truck' | 'Other'>('Bus');
   const [capacity, setCapacity] = React.useState<number>(32);
   const [driverName, setDriverName] = React.useState('');
   const [driverPhone, setDriverPhone] = React.useState('');
+  const [driverAadhar, setDriverAadhar] = React.useState('');
+  const [vehicleOwnership, setVehicleOwnership] = React.useState<'Institutional' | 'Private Van'>('Institutional');
+  const [monthlyContractAmount, setMonthlyContractAmount] = React.useState<number>(0);
   const [initialOdometer, setInitialOdometer] = React.useState<number>(15000);
   const [insuranceExpiry, setInsuranceExpiry] = React.useState('');
   const [fitnessExpiry, setFitnessExpiry] = React.useState('');
@@ -97,7 +126,40 @@ export function FleetClient() {
   const [vehicleStatus, setVehicleStatus] = React.useState<'Active' | 'Under Maintenance' | 'Decommissioned'>('Active');
   const [vehicleNotes, setVehicleNotes] = React.useState('');
 
-  // Fuel Log Form
+  // Dialog States - Routes
+  const [isAddRouteOpen, setIsAddRouteOpen] = React.useState(false);
+  const [isEditRouteOpen, setIsEditRouteOpen] = React.useState(false);
+  const [editingRoute, setEditingRoute] = React.useState<TransportRoute | null>(null);
+  const [routeToDelete, setRouteToDelete] = React.useState<TransportRoute | null>(null);
+  const [isDeleteRouteAlertOpen, setIsDeleteRouteAlertOpen] = React.useState(false);
+
+  // Route Form State
+  const [routeName, setRouteName] = React.useState('');
+  const [routeSource, setRouteSource] = React.useState('');
+  const [routeDestination, setRouteDestination] = React.useState('');
+  const [routeStopsRaw, setRouteStopsRaw] = React.useState('');
+  const [routeVehicleId, setRouteVehicleId] = React.useState('');
+  const [routeDriverName, setRouteDriverName] = React.useState('');
+  const [routeDriverPhone, setRouteDriverPhone] = React.useState('');
+  const [routeOwnership, setRouteOwnership] = React.useState<'Institutional' | 'Private Van'>('Institutional');
+  const [fareOneSide, setFareOneSide] = React.useState<number>(600);
+  const [fareTwoSide, setFareTwoSide] = React.useState<number>(1000);
+  const [routeStatus, setRouteStatus] = React.useState<'Active' | 'Inactive'>('Active');
+  const [routeNotes, setRouteNotes] = React.useState('');
+
+  // Dialog States - Student Transport Allocation
+  const [isAllocateOpen, setIsAllocateOpen] = React.useState(false);
+  const [allocatingStudent, setAllocatingStudent] = React.useState<Student | null>(null);
+  const [allocRouteId, setAllocRouteId] = React.useState('');
+  const [allocTripType, setAllocTripType] = React.useState<'One Side' | 'Both Sides'>('Both Sides');
+  const [allocFare, setAllocFare] = React.useState<number>(1000);
+  const [allocPickupPoint, setAllocPickupPoint] = React.useState('');
+  const [allocSearch, setAllocSearch] = React.useState('');
+  const [allocClassFilter, setAllocClassFilter] = React.useState('all');
+  const [allocStatusFilter, setAllocStatusFilter] = React.useState<'all' | 'enrolled' | 'not_enrolled'>('all');
+
+  // Fuel Log Dialog
+  const [isFuelLogOpen, setIsFuelLogOpen] = React.useState(false);
   const [selectedVehicleId, setSelectedVehicleId] = React.useState('');
   const [fuelDate, setFuelDate] = React.useState(new Date().toISOString().split('T')[0]);
   const [fuelOdometer, setFuelOdometer] = React.useState<number>(0);
@@ -108,7 +170,8 @@ export function FleetClient() {
   const [receiptNumber, setReceiptNumber] = React.useState('');
   const [fuelDriver, setFuelDriver] = React.useState('');
 
-  // Maintenance Form
+  // Maintenance Dialog
+  const [isMaintenanceOpen, setIsMaintenanceOpen] = React.useState(false);
   const [maintVehicleId, setMaintVehicleId] = React.useState('');
   const [serviceDate, setServiceDate] = React.useState(new Date().toISOString().split('T')[0]);
   const [serviceType, setServiceType] = React.useState<'Scheduled Service' | 'Repair' | 'Tire Replacement' | 'Insurance Renewal' | 'Other'>('Scheduled Service');
@@ -119,27 +182,82 @@ export function FleetClient() {
 
   // Fleet Statistics
   const totalVehicles = vehicles?.length || 0;
+  const institutionalVehicles = vehicles?.filter(v => (v.ownershipType || 'Institutional') === 'Institutional').length || 0;
+  const privateVans = vehicles?.filter(v => v.ownershipType === 'Private Van').length || 0;
   const activeVehicles = vehicles?.filter(v => v.status === 'Active').length || 0;
   const underMaintenance = vehicles?.filter(v => v.status === 'Under Maintenance').length || 0;
-  const decommissionedVehicles = vehicles?.filter(v => v.status === 'Decommissioned').length || 0;
+  const totalRoutes = transportRoutes?.length || 0;
+  const activeRoutes = transportRoutes?.filter(r => r.status === 'Active').length || 0;
   const totalFuelCost = fuelLogs?.reduce((acc, f) => acc + (Number(f.totalCost) || 0), 0) || 0;
   const totalLiters = fuelLogs?.reduce((acc, f) => acc + (Number(f.quantityLiters) || 0), 0) || 0;
   const totalMaintenanceCost = vehicleMaintenances?.reduce((acc, m) => acc + (Number(m.cost) || 0), 0) || 0;
+
+  // Student transport stats
+  const enrolledStudents = React.useMemo(() => {
+    return (students || []).filter(s => s.transportEnrolled || (s.transportFare && s.transportFare > 0) || s.transportRouteId);
+  }, [students]);
+
+  const totalMonthlyTransportDemand = React.useMemo(() => {
+    return enrolledStudents.reduce((sum, s) => sum + (Number(s.transportFare) || 0), 0);
+  }, [enrolledStudents]);
 
   // Filtered Vehicles
   const filteredVehicles = React.useMemo(() => {
     if (!vehicles) return [];
     return vehicles.filter(v => {
+      const vOwnership = v.ownershipType || 'Institutional';
+      const matchesOwnership = ownershipFilter === 'All' || vOwnership === ownershipFilter;
       const matchesType = vehicleTypeFilter === 'All' || v.type === vehicleTypeFilter;
       const matchesStatus = vehicleStatusFilter === 'All' || v.status === vehicleStatusFilter;
       const matchesSearch = v.registrationNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
         v.makeModel.toLowerCase().includes(searchQuery.toLowerCase()) ||
         (v.driverName && v.driverName.toLowerCase().includes(searchQuery.toLowerCase()));
-      return matchesType && matchesStatus && matchesSearch;
+      return matchesOwnership && matchesType && matchesStatus && matchesSearch;
     });
-  }, [vehicles, vehicleTypeFilter, vehicleStatusFilter, searchQuery]);
+  }, [vehicles, ownershipFilter, vehicleTypeFilter, vehicleStatusFilter, searchQuery]);
 
-  // Handle Add Vehicle
+  // Filtered Private Vans
+  const privateVanRoster = React.useMemo(() => {
+    return (vehicles || []).filter(v => v.ownershipType === 'Private Van');
+  }, [vehicles]);
+
+  // Filtered Students for Transport Allocator
+  const filteredStudentsForAlloc = React.useMemo(() => {
+    return (students || []).filter(s => {
+      const isEnrolled = s.transportEnrolled || (s.transportFare && s.transportFare > 0) || Boolean(s.transportRouteId);
+      if (allocStatusFilter === 'enrolled' && !isEnrolled) return false;
+      if (allocStatusFilter === 'not_enrolled' && isEnrolled) return false;
+      if (allocClassFilter !== 'all' && s.classId !== allocClassFilter) return false;
+      if (allocSearch.trim()) {
+        const q = allocSearch.toLowerCase();
+        const matchName = s.name.toLowerCase().includes(q);
+        const matchAdm = s.admissionNo.toLowerCase().includes(q);
+        const matchRoute = (s.transportRouteName || '').toLowerCase().includes(q);
+        const matchFather = (s.fatherName || '').toLowerCase().includes(q);
+        if (!matchName && !matchAdm && !matchRoute && !matchFather) return false;
+      }
+      return true;
+    });
+  }, [students, allocStatusFilter, allocClassFilter, allocSearch]);
+
+  // Reset Vehicle Form
+  const resetVehicleForm = () => {
+    setRegistrationNumber('');
+    setMakeModel('');
+    setDriverName('');
+    setDriverPhone('');
+    setDriverAadhar('');
+    setVehicleOwnership('Institutional');
+    setMonthlyContractAmount(0);
+    setInitialOdometer(15000);
+    setInsuranceExpiry('');
+    setFitnessExpiry('');
+    setPollutionExpiry('');
+    setVehicleNotes('');
+    setVehicleStatus('Active');
+  };
+
+  // Add Vehicle Handler
   const handleAddVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!registrationNumber || !makeModel) {
@@ -155,6 +273,9 @@ export function FleetClient() {
         capacity: Number(capacity) || 1,
         driverName: driverName || undefined,
         driverPhone: driverPhone || undefined,
+        driverAadhar: driverAadhar || undefined,
+        ownershipType: vehicleOwnership,
+        monthlyContractAmount: Number(monthlyContractAmount) || 0,
         status: vehicleStatus,
         currentOdometer: Number(initialOdometer) || 0,
         insuranceExpiry: insuranceExpiry || undefined,
@@ -163,7 +284,7 @@ export function FleetClient() {
         notes: vehicleNotes || undefined,
       });
 
-      toast({ title: 'Vehicle Registered', description: `${registrationNumber} added to fleet.` });
+      toast({ title: 'Vehicle Registered', description: `${registrationNumber} (${vehicleOwnership}) added to fleet.` });
       setIsAddVehicleOpen(false);
       resetVehicleForm();
     } catch (err: any) {
@@ -179,6 +300,9 @@ export function FleetClient() {
     setCapacity(veh.capacity);
     setDriverName(veh.driverName || '');
     setDriverPhone(veh.driverPhone || '');
+    setDriverAadhar(veh.driverAadhar || '');
+    setVehicleOwnership(veh.ownershipType || 'Institutional');
+    setMonthlyContractAmount(veh.monthlyContractAmount || 0);
     setInitialOdometer(veh.currentOdometer);
     setInsuranceExpiry(veh.insuranceExpiry || '');
     setFitnessExpiry(veh.fitnessExpiry || '');
@@ -199,6 +323,9 @@ export function FleetClient() {
         capacity: Number(capacity) || 1,
         driverName: driverName || undefined,
         driverPhone: driverPhone || undefined,
+        driverAadhar: driverAadhar || undefined,
+        ownershipType: vehicleOwnership,
+        monthlyContractAmount: Number(monthlyContractAmount) || 0,
         status: vehicleStatus,
         currentOdometer: Number(initialOdometer) || 0,
         insuranceExpiry: insuranceExpiry || undefined,
@@ -221,7 +348,7 @@ export function FleetClient() {
       await deleteVehicle(vehicleToDelete.id);
       toast({
         title: 'Vehicle Removed 🗑️',
-        description: `Vehicle ${vehicleToDelete.registrationNumber} has been deleted from the institutional fleet register.`,
+        description: `Vehicle ${vehicleToDelete.registrationNumber} deleted.`,
       });
       setIsDeleteAlertOpen(false);
       setVehicleToDelete(null);
@@ -230,17 +357,202 @@ export function FleetClient() {
     }
   };
 
-  const resetVehicleForm = () => {
-    setRegistrationNumber('');
-    setMakeModel('');
-    setDriverName('');
-    setDriverPhone('');
-    setInitialOdometer(15000);
-    setInsuranceExpiry('');
-    setFitnessExpiry('');
-    setPollutionExpiry('');
-    setVehicleNotes('');
-    setVehicleStatus('Active');
+  // Route Form Reset
+  const resetRouteForm = () => {
+    setRouteName('');
+    setRouteSource('');
+    setRouteDestination('');
+    setRouteStopsRaw('');
+    setRouteVehicleId('');
+    setRouteDriverName('');
+    setRouteDriverPhone('');
+    setRouteOwnership('Institutional');
+    setFareOneSide(600);
+    setFareTwoSide(1000);
+    setRouteStatus('Active');
+    setRouteNotes('');
+  };
+
+  // Add Route Handler
+  const handleAddRoute = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!routeName || !routeSource || !routeDestination) {
+      toast({ title: 'Validation Error', description: 'Route Name, Source, and Destination are required.', variant: 'destructive' });
+      return;
+    }
+
+    try {
+      const stops = routeStopsRaw
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const assignedVeh = vehicles?.find(v => v.id === routeVehicleId);
+
+      await addTransportRoute({
+        routeName: routeName.trim(),
+        source: routeSource.trim(),
+        destination: routeDestination.trim(),
+        stops,
+        vehicleId: routeVehicleId || undefined,
+        vehicleRegistration: assignedVeh?.registrationNumber || undefined,
+        driverName: routeDriverName || assignedVeh?.driverName || undefined,
+        driverPhone: routeDriverPhone || assignedVeh?.driverPhone || undefined,
+        ownershipType: routeOwnership,
+        fareOneSide: Number(fareOneSide) || 0,
+        fareTwoSide: Number(fareTwoSide) || 0,
+        monthlyFare: Number(fareTwoSide) || 0,
+        status: routeStatus,
+        notes: routeNotes || undefined,
+      });
+
+      toast({ title: 'Route Added', description: `Route "${routeName}" created with ₹${fareOneSide} (1-side) / ₹${fareTwoSide} (2-side).` });
+      setIsAddRouteOpen(false);
+      resetRouteForm();
+    } catch (err: any) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  const handleStartEditRoute = (r: TransportRoute) => {
+    setEditingRoute(r);
+    setRouteName(r.routeName);
+    setRouteSource(r.source);
+    setRouteDestination(r.destination);
+    setRouteStopsRaw((r.stops || []).join(', '));
+    setRouteVehicleId(r.vehicleId || '');
+    setRouteDriverName(r.driverName || '');
+    setRouteDriverPhone(r.driverPhone || '');
+    setRouteOwnership(r.ownershipType || 'Institutional');
+    setFareOneSide(r.fareOneSide || 0);
+    setFareTwoSide(r.fareTwoSide || 0);
+    setRouteStatus(r.status);
+    setRouteNotes(r.notes || '');
+    setIsEditRouteOpen(true);
+  };
+
+  const handleUpdateRoute = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingRoute) return;
+    try {
+      const stops = routeStopsRaw
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean);
+
+      const assignedVeh = vehicles?.find(v => v.id === routeVehicleId);
+
+      await updateTransportRoute(editingRoute.id, {
+        routeName: routeName.trim(),
+        source: routeSource.trim(),
+        destination: routeDestination.trim(),
+        stops,
+        vehicleId: routeVehicleId || undefined,
+        vehicleRegistration: assignedVeh?.registrationNumber || undefined,
+        driverName: routeDriverName || assignedVeh?.driverName || undefined,
+        driverPhone: routeDriverPhone || assignedVeh?.driverPhone || undefined,
+        ownershipType: routeOwnership,
+        fareOneSide: Number(fareOneSide) || 0,
+        fareTwoSide: Number(fareTwoSide) || 0,
+        monthlyFare: Number(fareTwoSide) || 0,
+        status: routeStatus,
+        notes: routeNotes || undefined,
+      });
+
+      toast({ title: 'Route Updated', description: `Route "${routeName}" updated.` });
+      setIsEditRouteOpen(false);
+      setEditingRoute(null);
+      resetRouteForm();
+    } catch (err: any) {
+      toast({ title: 'Update Failed', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  const handleDeleteRoute = async () => {
+    if (!routeToDelete) return;
+    try {
+      await deleteTransportRoute(routeToDelete.id);
+      toast({ title: 'Route Removed', description: `Route "${routeToDelete.routeName}" deleted.` });
+      setIsDeleteRouteAlertOpen(false);
+      setRouteToDelete(null);
+    } catch (err: any) {
+      toast({ title: 'Delete Failed', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  // Handle Student Allocation Dialog Start
+  const handleOpenAllocation = (student: Student) => {
+    setAllocatingStudent(student);
+    const existingRoute = transportRoutes?.find(r => r.id === student.transportRouteId);
+    setAllocRouteId(student.transportRouteId || (transportRoutes?.[0]?.id || ''));
+    const tType = student.transportTripType || 'Both Sides';
+    setAllocTripType(tType);
+    if (student.transportFare) {
+      setAllocFare(student.transportFare);
+    } else if (existingRoute) {
+      setAllocFare(tType === 'One Side' ? existingRoute.fareOneSide : existingRoute.fareTwoSide);
+    } else if (transportRoutes?.[0]) {
+      setAllocFare(tType === 'One Side' ? transportRoutes[0].fareOneSide : transportRoutes[0].fareTwoSide);
+    }
+    setAllocPickupPoint(student.transportPickupPoint || '');
+    setIsAllocateOpen(true);
+  };
+
+  // Save Allocation and Sync to Student Fee Ledger
+  const handleSaveAllocation = async () => {
+    if (!allocatingStudent) return;
+    try {
+      const selectedR = transportRoutes?.find(r => r.id === allocRouteId);
+      if (!selectedR) {
+        toast({ title: 'Select Route', description: 'Please choose an active route.', variant: 'destructive' });
+        return;
+      }
+
+      await assignStudentTransport(allocatingStudent.id, {
+        transportEnrolled: true,
+        transportRouteId: selectedR.id,
+        transportRouteName: selectedR.routeName,
+        transportVehicleId: selectedR.vehicleId,
+        transportVehicleNo: selectedR.vehicleRegistration,
+        transportTripType: allocTripType,
+        transportFare: Number(allocFare) || 0,
+        transportPickupPoint: allocPickupPoint.trim() || undefined,
+        transportDriverContact: selectedR.driverPhone,
+      });
+
+      toast({
+        title: 'Transport Allocated & Synced! 🚌',
+        description: `${allocatingStudent.name} assigned to ${selectedR.routeName} (${allocTripType} @ ₹${allocFare}/mo). Student fee dues updated.`,
+      });
+
+      setIsAllocateOpen(false);
+      setAllocatingStudent(null);
+    } catch (err: any) {
+      toast({ title: 'Allocation Failed', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  // Remove Transport Allocation
+  const handleRemoveAllocation = async (student: Student) => {
+    try {
+      await assignStudentTransport(student.id, {
+        transportEnrolled: false,
+        transportRouteId: undefined,
+        transportRouteName: undefined,
+        transportVehicleId: undefined,
+        transportVehicleNo: undefined,
+        transportTripType: undefined,
+        transportFare: 0,
+        transportPickupPoint: undefined,
+        transportDriverContact: undefined,
+      });
+      toast({
+        title: 'Transport Removed',
+        description: `${student.name} is no longer enrolled in transport. Ledger updated.`,
+      });
+    } catch (err: any) {
+      toast({ title: 'Removal Failed', description: err.message, variant: 'destructive' });
+    }
   };
 
   // Handle Add Fuel Log
@@ -304,6 +616,29 @@ export function FleetClient() {
     }
   };
 
+  // Export Manifest in Excel
+  const handleExportManifestExcel = () => {
+    const data = enrolledStudents.map((s, idx) => ({
+      'Sr No': idx + 1,
+      'Student Name': s.name,
+      'Admission No': s.admissionNo,
+      'Class': classFees?.find(c => c.id === s.classId)?.name || 'N/A',
+      'Route Name': s.transportRouteName || 'Unassigned',
+      'Trip Type': s.transportTripType || 'Both Sides',
+      'Monthly Fare (INR)': s.transportFare || 0,
+      'Pickup Point': s.transportPickupPoint || 'Default Stop',
+      'Vehicle No': s.transportVehicleNo || 'N/A',
+      'Driver Contact': s.transportDriverContact || 'N/A',
+      'Parent Phone': s.phoneNumber || s.fatherPhone || 'N/A',
+    }));
+
+    const ws = XLSX.utils.json_to_sheet(data);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'TransportManifest');
+    XLSX.writeFile(wb, `SGPC_Student_Transport_Manifest_${new Date().toISOString().split('T')[0]}.xlsx`);
+    toast({ title: 'Manifest Exported', description: 'Excel transport roster downloaded.' });
+  };
+
   // Download Secure Fleet Audit Report
   const handleDownloadFleetReport = async () => {
     try {
@@ -315,20 +650,20 @@ export function FleetClient() {
 
       doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
-      doc.text('Official Fleet Asset Inventory & Fuel Expenditure Summary', 105, 32, { align: 'center' });
+      doc.text('Official Fleet Asset Inventory, Route Allocations & Fuel Summary', 105, 32, { align: 'center' });
 
       doc.setDrawColor(226, 232, 240);
       doc.setLineWidth(0.5);
       doc.line(20, 38, 190, 38);
 
       const fleetSummary = [
-        ['Total Institutional Vehicles', `${totalVehicles} units`],
+        ['Total Fleet Units', `${totalVehicles} units (${institutionalVehicles} Institutional, ${privateVans} Private Vans)`],
         ['Active Vehicles on Road', `${activeVehicles} units`],
-        ['Vehicles in Maintenance', `${underMaintenance} units`],
-        ['Total Fuel Dispensed', `${totalLiters.toFixed(1)} Liters`],
-        ['Cumulative Fuel Cost', `INR ${totalFuelCost.toLocaleString()}`],
+        ['Active Transport Routes', `${activeRoutes} operational routes`],
+        ['Enrolled Students (Transport)', `${enrolledStudents.length} students`],
+        ['Monthly Transport Revenue Demand', `INR ${totalMonthlyTransportDemand.toLocaleString()}`],
+        ['Total Fuel Dispensed', `${totalLiters.toFixed(1)} Liters (INR ${totalFuelCost.toLocaleString()})`],
         ['Cumulative Maintenance Cost', `INR ${totalMaintenanceCost.toLocaleString()}`],
-        ['Total Fleet Operational Outlay', `INR ${(totalFuelCost + totalMaintenanceCost).toLocaleString()}`],
       ];
 
       (doc as any).autoTable({
@@ -340,26 +675,25 @@ export function FleetClient() {
         styles: { fontSize: 9, cellPadding: 4 }
       });
 
-      // Second table: Vehicle roster
       const vehicleRoster = (vehicles || []).map(v => [
         v.registrationNumber,
         v.makeModel,
-        v.type,
+        v.ownershipType || 'Institutional',
         v.driverName || 'Unassigned',
-        `${Number(v.currentOdometer || 0).toLocaleString()} km`,
+        v.driverPhone || '-',
+        `${v.currentOdometer} km`,
         v.status
       ]);
 
       (doc as any).autoTable({
         startY: (doc as any).lastAutoTable.finalY + 10,
-        head: [['Registration', 'Model', 'Category', 'Driver', 'Odometer', 'Status']],
+        head: [['Registration', 'Model', 'Ownership', 'Driver', 'Phone', 'Odometer', 'Status']],
         body: vehicleRoster,
         theme: 'grid',
         headStyles: { fillColor: [51, 65, 85], textColor: 255 },
         styles: { fontSize: 8, cellPadding: 3 }
       });
 
-      // Stamp with QR Code
       await generateSecurePdf(
         db,
         doc,
@@ -386,200 +720,118 @@ export function FleetClient() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 text-slate-900 dark:text-slate-100">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <h2 className="text-3xl font-bold tracking-tight text-brand-900 dark:text-brand-100">
-              Fleet & Transport Logistics
-            </h2>
-            <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
-              Fleet Tracker
-            </Badge>
+          <div className="flex items-center gap-2.5">
+            <div className="h-10 w-10 rounded-2xl bg-orange-500 text-white flex items-center justify-center shadow-md shadow-orange-500/20">
+              <Truck className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-2xl lg:text-3xl font-black tracking-tight text-slate-950 dark:text-white">
+                Fleet & Transport Logistics
+              </h2>
+              <p className="text-muted-foreground text-xs sm:text-sm mt-0.5">
+                Manage institutional buses, private van drivers, dual-fare routes (One-Side vs. Both Sides), and student fee ledger sync.
+              </p>
+            </div>
           </div>
-          <p className="text-muted-foreground mt-1 text-sm sm:text-base">
-            Track institutional vehicles (Buses, Ambulances, Seva Vans, Tractors), fuel dispensing, mileage logs, and maintenance.
-          </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <Button variant="outline" className="gap-2 text-xs" onClick={handleDownloadFleetReport}>
-            <FileDown className="w-4 h-4" /> Audit Slip
+          <Button variant="outline" className="gap-2 text-xs font-bold rounded-xl" onClick={handleDownloadFleetReport}>
+            <FileDown className="w-4 h-4 text-orange-600" /> Audit Slip
           </Button>
 
-          <Dialog open={isFuelLogOpen} onOpenChange={setIsFuelLogOpen}>
+          <Button variant="outline" className="gap-2 text-xs font-bold rounded-xl" onClick={handleExportManifestExcel}>
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" /> Passenger Manifest
+          </Button>
+
+          <Dialog open={isAddRouteOpen} onOpenChange={setIsAddRouteOpen}>
             <DialogTrigger asChild>
-              <Button variant="outline" className="gap-2 text-xs">
-                <Fuel className="w-4 h-4 text-amber-600" /> Log Fuel
+              <Button variant="outline" className="gap-2 text-xs font-bold rounded-xl border-orange-200 text-orange-700 hover:bg-orange-50 dark:border-orange-900/40">
+                <Route className="w-4 h-4 text-orange-600" /> Add Route
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-w-xl rounded-2xl">
               <DialogHeader>
-                <DialogTitle>Log Fuel Fill-Up</DialogTitle>
-                <DialogDescription>Record petrol/diesel purchase and odometer reading.</DialogDescription>
+                <DialogTitle className="flex items-center gap-2 text-lg font-black">
+                  <Route className="w-5 h-5 text-orange-600" /> Create Transport Route
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Configure route path, intermediate pickup stops, and dual pricing for One-Side and Both-Sides fares.
+                </DialogDescription>
               </DialogHeader>
-              <form onSubmit={handleAddFuel} className="space-y-4">
+              <form onSubmit={handleAddRoute} className="space-y-4 pt-2">
                 <div className="space-y-2">
-                  <Label htmlFor="fuelVehicle">Select Vehicle *</Label>
-                  <Select value={selectedVehicleId} onValueChange={(val) => {
-                    setSelectedVehicleId(val);
-                    const v = vehicles?.find(veh => veh.id === val);
-                    if (v) {
-                      setFuelOdometer(v.currentOdometer);
-                      if (v.driverName) setFuelDriver(v.driverName);
-                    }
-                  }}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Choose vehicle..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {vehicles?.map(v => (
-                        <SelectItem key={v.id} value={v.id}>
-                          {v.registrationNumber} - {v.makeModel} ({v.type})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="rName" className="text-xs font-bold">Route Name *</Label>
+                  <Input id="rName" placeholder="e.g. Route 1 - City Center / Bus Stand" value={routeName} onChange={e => setRouteName(e.target.value)} required className="rounded-xl text-xs" />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="fuelDate">Date</Label>
-                    <Input
-                      id="fuelDate"
-                      type="date"
-                      value={fuelDate}
-                      onChange={(e) => setFuelDate(e.target.value)}
-                    />
+                    <Label htmlFor="rSource" className="text-xs font-bold">Starting Point *</Label>
+                    <Input id="rSource" placeholder="e.g. Campus / Main Gate" value={routeSource} onChange={e => setRouteSource(e.target.value)} required className="rounded-xl text-xs" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="fuelOdometer">Odometer Reading (km)</Label>
-                    <Input
-                      id="fuelOdometer"
-                      type="number"
-                      value={fuelOdometer}
-                      onChange={(e) => setFuelOdometer(Number(e.target.value))}
-                    />
+                    <Label htmlFor="rDest" className="text-xs font-bold">Destination *</Label>
+                    <Input id="rDest" placeholder="e.g. Sector 14 / Bus Stand" value={routeDestination} onChange={e => setRouteDestination(e.target.value)} required className="rounded-xl text-xs" />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="rStops" className="text-xs font-bold">Intermediate Pickup Stops (Comma-separated)</Label>
+                  <Input id="rStops" placeholder="Clock Tower, Railway Chowk, Model Town, Civil Hospital" value={routeStopsRaw} onChange={e => setRouteStopsRaw(e.target.value)} className="rounded-xl text-xs" />
+                  <p className="text-[10px] text-muted-foreground">Each comma creates an individual pickup stop tag available for student allocation.</p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4 p-3.5 bg-orange-50/70 dark:bg-orange-950/20 border border-orange-200/60 dark:border-orange-800/40 rounded-2xl">
                   <div className="space-y-2">
-                    <Label htmlFor="fuelType">Fuel Type</Label>
-                    <Select value={fuelType} onValueChange={(v: any) => setFuelType(v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Diesel">Diesel</SelectItem>
-                        <SelectItem value="Petrol">Petrol</SelectItem>
-                        <SelectItem value="CNG">CNG</SelectItem>
-                        <SelectItem value="Electric">Electric Charge</SelectItem>
+                    <Label htmlFor="fare1" className="text-xs font-black text-orange-900 dark:text-orange-200 flex items-center gap-1.5">
+                      <ArrowRightLeft className="w-3.5 h-3.5" /> One-Side Fare (₹/month) *
+                    </Label>
+                    <Input id="fare1" type="number" min="0" value={fareOneSide} onChange={e => setFareOneSide(Number(e.target.value))} required className="bg-white dark:bg-slate-900 rounded-xl text-xs font-black text-orange-700" />
+                    <p className="text-[10px] text-orange-700/80">Applied when student chooses morning-only or drop-only.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="fare2" className="text-xs font-black text-orange-900 dark:text-orange-200 flex items-center gap-1.5">
+                      <ArrowRightLeft className="w-3.5 h-3.5" /> Two-Side Fare (₹/month) *
+                    </Label>
+                    <Input id="fare2" type="number" min="0" value={fareTwoSide} onChange={e => setFareTwoSide(Number(e.target.value))} required className="bg-white dark:bg-slate-900 rounded-xl text-xs font-black text-orange-700" />
+                    <p className="text-[10px] text-orange-700/80">Full return round-trip monthly billing.</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="rOwnership" className="text-xs font-bold">Fleet Ownership</Label>
+                    <Select value={routeOwnership} onValueChange={(v: any) => setRouteOwnership(v)}>
+                      <SelectTrigger className="rounded-xl text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl text-xs">
+                        <SelectItem value="Institutional">Institutional Fleet (School Bus/Van)</SelectItem>
+                        <SelectItem value="Private Van">Private Contracted Van</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="quantity">Quantity (Ltrs)</Label>
-                    <Input
-                      id="quantity"
-                      type="number"
-                      step="0.1"
-                      value={quantityLiters}
-                      onChange={(e) => setQuantityLiters(Number(e.target.value))}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="rate">Rate/Ltr (₹)</Label>
-                    <Input
-                      id="rate"
-                      type="number"
-                      step="0.1"
-                      value={pricePerLiter}
-                      onChange={(e) => setPricePerLiter(Number(e.target.value))}
-                    />
-                  </div>
-                </div>
 
-                <div className="p-2 bg-slate-50 dark:bg-slate-900 rounded text-xs flex justify-between font-medium">
-                  <span>Calculated Amount:</span>
-                  <span className="font-bold text-brand-900 dark:text-brand-100">
-                    ₹{(Number(quantityLiters) * Number(pricePerLiter)).toLocaleString()}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="station">Petrol Pump / Station</Label>
-                    <Input
-                      id="station"
-                      placeholder="Indian Oil, HP, etc."
-                      value={fuelStation}
-                      onChange={(e) => setFuelStation(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="receipt">Receipt / Slip #</Label>
-                    <Input
-                      id="receipt"
-                      placeholder="Slip #12345"
-                      value={receiptNumber}
-                      onChange={(e) => setReceiptNumber(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setIsFuelLogOpen(false)}>Cancel</Button>
-                  <Button type="submit">Record Fuel</Button>
-                </DialogFooter>
-              </form>
-            </DialogContent>
-          </Dialog>
-
-          <Dialog open={isMaintenanceOpen} onOpenChange={setIsMaintenanceOpen}>
-            <DialogTrigger asChild>
-              <Button variant="outline" className="gap-2 text-xs">
-                <Wrench className="w-4 h-4 text-rose-600" /> Service Log
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Record Vehicle Maintenance</DialogTitle>
-                <DialogDescription>Log repairs, periodic service, or tire replacement.</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleAddMaintenance} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="maintVehicle">Vehicle *</Label>
-                  <Select value={maintVehicleId} onValueChange={(val) => {
-                    setMaintVehicleId(val);
-                    const v = vehicles?.find(veh => veh.id === val);
-                    if (v) setMaintOdometer(v.currentOdometer);
-                  }}>
-                    <SelectTrigger><SelectValue placeholder="Choose vehicle..." /></SelectTrigger>
-                    <SelectContent>
-                      {vehicles?.map(v => (
-                        <SelectItem key={v.id} value={v.id}>
-                          {v.registrationNumber} - {v.makeModel}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="serviceDate">Service Date</Label>
-                    <Input id="serviceDate" type="date" value={serviceDate} onChange={(e) => setServiceDate(e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="serviceType">Service Category</Label>
-                    <Select value={serviceType} onValueChange={(v: any) => setServiceType(v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="Scheduled Service">Periodic Maintenance / Oil Change</SelectItem>
-                        <SelectItem value="Repair">Mechanical / Engine Repair</SelectItem>
-                        <SelectItem value="Tire Replacement">Tires / Alignment</SelectItem>
-                        <SelectItem value="Insurance Renewal">Insurance / RTO Fitness</SelectItem>
-                        <SelectItem value="Other">Other Miscellaneous</SelectItem>
+                    <Label htmlFor="rVehicle" className="text-xs font-bold">Assigned Vehicle</Label>
+                    <Select value={routeVehicleId} onValueChange={(v) => {
+                      setRouteVehicleId(v);
+                      const veh = vehicles?.find(x => x.id === v);
+                      if (veh) {
+                        if (veh.driverName) setRouteDriverName(veh.driverName);
+                        if (veh.driverPhone) setRouteDriverPhone(veh.driverPhone);
+                      }
+                    }}>
+                      <SelectTrigger className="rounded-xl text-xs"><SelectValue placeholder="Select vehicle..." /></SelectTrigger>
+                      <SelectContent className="rounded-xl text-xs">
+                        {vehicles?.map(v => (
+                          <SelectItem key={v.id} value={v.id}>
+                            {v.registrationNumber} - {v.makeModel} ({v.ownershipType || 'Institutional'})
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                   </div>
@@ -587,23 +839,18 @@ export function FleetClient() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="garageName">Garage / Service Center *</Label>
-                    <Input id="garageName" placeholder="Authorized Workshop" value={garageName} onChange={(e) => setGarageName(e.target.value)} required />
+                    <Label htmlFor="rDriver" className="text-xs font-bold">Driver Name</Label>
+                    <Input id="rDriver" placeholder="Driver name" value={routeDriverName} onChange={e => setRouteDriverName(e.target.value)} className="rounded-xl text-xs" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="serviceCost">Total Bill Amount (₹)</Label>
-                    <Input id="serviceCost" type="number" value={serviceCost} onChange={(e) => setServiceCost(Number(e.target.value))} />
+                    <Label htmlFor="rPhone" className="text-xs font-bold">Driver Phone</Label>
+                    <Input id="rPhone" placeholder="Mobile number" value={routeDriverPhone} onChange={e => setRouteDriverPhone(e.target.value)} className="rounded-xl text-xs" />
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="details">Repair Details / Parts Replaced</Label>
-                  <Input id="details" placeholder="Oil filter, brake pads, coolant top up" value={serviceDetails} onChange={(e) => setServiceDetails(e.target.value)} />
-                </div>
-
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setIsMaintenanceOpen(false)}>Cancel</Button>
-                  <Button type="submit">Save Service Log</Button>
+                <DialogFooter className="pt-2">
+                  <Button type="button" variant="outline" onClick={() => setIsAddRouteOpen(false)} className="rounded-xl text-xs">Cancel</Button>
+                  <Button type="submit" className="rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white">Save Route</Button>
                 </DialogFooter>
               </form>
             </DialogContent>
@@ -611,100 +858,118 @@ export function FleetClient() {
 
           <Dialog open={isAddVehicleOpen} onOpenChange={setIsAddVehicleOpen}>
             <DialogTrigger asChild>
-              <Button className="gap-2 bg-brand-600 hover:bg-brand-700 text-white text-xs">
-                <Plus className="w-4 h-4" /> Add Vehicle
+              <Button className="gap-2 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-sm">
+                <Plus className="w-4 h-4" /> Add Vehicle / Van
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-w-xl rounded-2xl">
               <DialogHeader>
-                <DialogTitle>Register New Vehicle</DialogTitle>
-                <DialogDescription>Add institutional vehicle to the official transport register.</DialogDescription>
+                <DialogTitle className="flex items-center gap-2 text-lg font-black">
+                  <Truck className="w-5 h-5 text-orange-600" /> Register Vehicle / Private Van
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Register institutional fleet (Buses, Ambulances) or private contracted van operators.
+                </DialogDescription>
               </DialogHeader>
-              <form onSubmit={handleAddVehicle} className="space-y-4">
+              <form onSubmit={handleAddVehicle} className="space-y-4 pt-2">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="regNo">Registration Number *</Label>
-                    <Input id="regNo" placeholder="PB 02 AB 1234" value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} required />
+                    <Label htmlFor="regNo" className="text-xs font-bold">Registration Number *</Label>
+                    <Input id="regNo" placeholder="PB 02 AB 1234" value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} required className="rounded-xl text-xs font-mono font-bold uppercase" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="model">Make & Model *</Label>
-                    <Input id="model" placeholder="Tata Marcopolo / Mahindra Bolero" value={makeModel} onChange={(e) => setMakeModel(e.target.value)} required />
+                    <Label htmlFor="model" className="text-xs font-bold">Make & Model *</Label>
+                    <Input id="model" placeholder="Tata Winger / Force Traveller / Bolero" value={makeModel} onChange={(e) => setMakeModel(e.target.value)} required className="rounded-xl text-xs" />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="vType">Category</Label>
+                    <Label htmlFor="vOwnership" className="text-xs font-bold">Ownership</Label>
+                    <Select value={vehicleOwnership} onValueChange={(v: any) => setVehicleOwnership(v)}>
+                      <SelectTrigger className="rounded-xl text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl text-xs">
+                        <SelectItem value="Institutional">Institutional</SelectItem>
+                        <SelectItem value="Private Van">Private Van (Contract)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="vType" className="text-xs font-bold">Category</Label>
                     <Select value={vehicleType} onValueChange={(v: any) => setVehicleType(v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
+                      <SelectTrigger className="rounded-xl text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl text-xs">
                         <SelectItem value="Bus">Bus / Minibus</SelectItem>
+                        <SelectItem value="Seva Van">Seva Van / Van</SelectItem>
                         <SelectItem value="Ambulance">Ambulance</SelectItem>
-                        <SelectItem value="Seva Van">Seva Van / Utility</SelectItem>
-                        <SelectItem value="Tractor">Tractor / Agricultural</SelectItem>
                         <SelectItem value="Car">Car / Inspection</SelectItem>
                         <SelectItem value="Truck">Truck / Logistics</SelectItem>
+                        <SelectItem value="Tractor">Tractor</SelectItem>
                         <SelectItem value="Other">Other</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="cap">Capacity</Label>
-                    <Input id="cap" type="number" value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="odo">Current Odo (km)</Label>
-                    <Input id="odo" type="number" value={initialOdometer} onChange={(e) => setInitialOdometer(Number(e.target.value))} />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="driver">Assigned Driver</Label>
-                    <Input id="driver" placeholder="Sardar Gurdeep Singh" value={driverName} onChange={(e) => setDriverName(e.target.value)} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="driverPh">Driver Phone</Label>
-                    <Input id="driverPh" placeholder="9812345678" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} />
+                    <Label htmlFor="cap" className="text-xs font-bold">Seating Capacity</Label>
+                    <Input id="cap" type="number" min="1" value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className="rounded-xl text-xs" />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="insExp">Insurance Expiry</Label>
-                    <Input id="insExp" type="date" value={insuranceExpiry} onChange={(e) => setInsuranceExpiry(e.target.value)} />
+                    <Label htmlFor="driver" className="text-xs font-bold">Driver Name</Label>
+                    <Input id="driver" placeholder="Driver name" value={driverName} onChange={(e) => setDriverName(e.target.value)} className="rounded-xl text-xs" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="fitExp">Fitness Expiry</Label>
-                    <Input id="fitExp" type="date" value={fitnessExpiry} onChange={(e) => setFitnessExpiry(e.target.value)} />
+                    <Label htmlFor="driverPh" className="text-xs font-bold">Driver Phone</Label>
+                    <Input id="driverPh" placeholder="Mobile number" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} className="rounded-xl text-xs" />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="polExp">Pollution (PUC) Expiry</Label>
-                    <Input id="polExp" type="date" value={pollutionExpiry} onChange={(e) => setPollutionExpiry(e.target.value)} />
+                    <Label htmlFor="driverAad" className="text-xs font-bold">Aadhaar / License</Label>
+                    <Input id="driverAad" placeholder="Aadhaar / DL No" value={driverAadhar} onChange={(e) => setDriverAadhar(e.target.value)} className="rounded-xl text-xs" />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                {vehicleOwnership === 'Private Van' && (
+                  <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 rounded-xl space-y-1.5">
+                    <Label htmlFor="contractAmt" className="text-xs font-black text-amber-900 dark:text-amber-200">
+                      Monthly Contract Payout (₹/mo)
+                    </Label>
+                    <Input id="contractAmt" type="number" min="0" value={monthlyContractAmount} onChange={e => setMonthlyContractAmount(Number(e.target.value))} className="bg-white dark:bg-slate-900 rounded-xl text-xs font-bold" />
+                    <p className="text-[10px] text-amber-800/80">Monthly fixed contract remuneration payable to the private van operator.</p>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-2">
-                    <Label htmlFor="vehStatus">Initial Status</Label>
+                    <Label htmlFor="odo" className="text-xs font-bold">Current Odometer (km)</Label>
+                    <Input id="odo" type="number" value={initialOdometer} onChange={(e) => setInitialOdometer(Number(e.target.value))} className="rounded-xl text-xs" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="insExp" className="text-xs font-bold">Insurance Expiry</Label>
+                    <Input id="insExp" type="date" value={insuranceExpiry} onChange={(e) => setInsuranceExpiry(e.target.value)} className="rounded-xl text-xs" />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="vehStatus" className="text-xs font-bold">Status</Label>
                     <Select value={vehicleStatus} onValueChange={(v: any) => setVehicleStatus(v)}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
+                      <SelectTrigger className="rounded-xl text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent className="rounded-xl text-xs">
                         <SelectItem value="Active">Active Duty</SelectItem>
                         <SelectItem value="Under Maintenance">In Garage</SelectItem>
                         <SelectItem value="Decommissioned">Decommissioned</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="vNotes">Operational Notes</Label>
-                    <Input id="vNotes" placeholder="Chassis No, RC, Department..." value={vehicleNotes} onChange={(e) => setVehicleNotes(e.target.value)} />
-                  </div>
                 </div>
 
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setIsAddVehicleOpen(false)}>Cancel</Button>
-                  <Button type="submit">Register Vehicle</Button>
+                <div className="space-y-2">
+                  <Label htmlFor="vNotes" className="text-xs font-bold">Operational Notes</Label>
+                  <Input id="vNotes" placeholder="Chassis No, RC, Area of Operation..." value={vehicleNotes} onChange={(e) => setVehicleNotes(e.target.value)} className="rounded-xl text-xs" />
+                </div>
+
+                <DialogFooter className="pt-2">
+                  <Button type="button" variant="outline" onClick={() => setIsAddVehicleOpen(false)} className="rounded-xl text-xs">Cancel</Button>
+                  <Button type="submit" className="rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white">Register</Button>
                 </DialogFooter>
               </form>
             </DialogContent>
@@ -713,81 +978,133 @@ export function FleetClient() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-brand-100 dark:border-brand-800 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Fleet</CardTitle>
-            <Truck className="w-5 h-5 text-brand-600" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <Card className="rounded-3xl border-slate-200/80 bg-white dark:bg-slate-900 shadow-sm overflow-hidden hover:shadow-md transition-all">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 pt-5 px-6">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Fleet</span>
+            <div className="h-8 w-8 rounded-xl bg-orange-50 dark:bg-orange-950/30 text-orange-600 flex items-center justify-center">
+              <Truck className="w-4 h-4" />
+            </div>
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalVehicles} Vehicles</div>
-            <p className="text-xs text-muted-foreground mt-1">{activeVehicles} on active duty • {underMaintenance} in garage</p>
+          <CardContent className="px-6 pb-5">
+            <div className="text-2xl lg:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+              {totalVehicles} <span className="text-sm font-bold text-slate-400">Units</span>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1 font-medium">
+              {institutionalVehicles} Institutional • {privateVans} Private Vans
+            </p>
           </CardContent>
         </Card>
 
-        <Card className="border-brand-100 dark:border-brand-800 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Fuel Dispensed</CardTitle>
-            <Fuel className="w-5 h-5 text-amber-600" />
+        <Card className="rounded-3xl border-slate-200/80 bg-white dark:bg-slate-900 shadow-sm overflow-hidden hover:shadow-md transition-all">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 pt-5 px-6">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Routes & Fares</span>
+            <div className="h-8 w-8 rounded-xl bg-blue-50 dark:bg-blue-950/30 text-blue-600 flex items-center justify-center">
+              <Route className="w-4 h-4" />
+            </div>
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-amber-600">{totalLiters.toFixed(1)} Ltrs</div>
-            <p className="text-xs text-muted-foreground mt-1">₹{totalFuelCost.toLocaleString()} fuel cost</p>
+          <CardContent className="px-6 pb-5">
+            <div className="text-2xl lg:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+              {activeRoutes} <span className="text-sm font-bold text-slate-400">Active</span>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1 font-medium">
+              Dual pricing (1-Side vs. 2-Side)
+            </p>
           </CardContent>
         </Card>
 
-        <Card className="border-brand-100 dark:border-brand-800 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Maintenance Cost</CardTitle>
-            <Wrench className="w-5 h-5 text-rose-600" />
+        <Card className="rounded-3xl border-slate-200/80 bg-white dark:bg-slate-900 shadow-sm overflow-hidden hover:shadow-md transition-all">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 pt-5 px-6">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Transport Enrollees</span>
+            <div className="h-8 w-8 rounded-xl bg-purple-50 dark:bg-purple-950/30 text-purple-600 flex items-center justify-center">
+              <Users className="w-4 h-4" />
+            </div>
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-rose-600">₹{totalMaintenanceCost.toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground mt-1">Across repairs & periodic services</p>
+          <CardContent className="px-6 pb-5">
+            <div className="text-2xl lg:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
+              {enrolledStudents.length} <span className="text-sm font-bold text-slate-400">Students</span>
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1 font-medium">
+              Synced directly to fee dues
+            </p>
           </CardContent>
         </Card>
 
-        <Card className="border-brand-100 dark:border-brand-800 shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">Total Operational Spend</CardTitle>
-            <Coins className="w-5 h-5 text-blue-600" />
+        <Card className="rounded-3xl border-slate-200/80 bg-white dark:bg-slate-900 shadow-sm overflow-hidden hover:shadow-md transition-all">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 pt-5 px-6">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Monthly Run-Rate</span>
+            <div className="h-8 w-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 flex items-center justify-center">
+              <Coins className="w-4 h-4" />
+            </div>
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-600">₹{(totalFuelCost + totalMaintenanceCost).toLocaleString()}</div>
-            <p className="text-xs text-muted-foreground mt-1">Combined fleet expenditure</p>
+          <CardContent className="px-6 pb-5">
+            <div className="text-2xl lg:text-3xl font-black tracking-tight text-emerald-600 tabular-nums">
+              {currencyFormatter.format(totalMonthlyTransportDemand)}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1 font-medium">
+              Monthly transport fee billing
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-3xl border-slate-200/80 bg-white dark:bg-slate-900 shadow-sm overflow-hidden hover:shadow-md transition-all">
+          <CardHeader className="flex flex-row items-center justify-between pb-2 pt-5 px-6">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Fleet Outlay</span>
+            <div className="h-8 w-8 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 flex items-center justify-center">
+              <Wrench className="w-4 h-4" />
+            </div>
+          </CardHeader>
+          <CardContent className="px-6 pb-5">
+            <div className="text-2xl lg:text-3xl font-black tracking-tight text-slate-900 dark:text-white tabular-nums">
+              {currencyFormatter.format(totalFuelCost + totalMaintenanceCost)}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1 font-medium">
+              Fuel + repair maintenance
+            </p>
           </CardContent>
         </Card>
       </div>
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="bg-brand-50/60 dark:bg-brand-900/20 p-1 border border-brand-100/50">
-          <TabsTrigger value="vehicles" className="gap-2">
-            <Truck className="w-4 h-4" /> Vehicle Fleet Roster
-          </TabsTrigger>
-          <TabsTrigger value="fuel" className="gap-2">
-            <Fuel className="w-4 h-4" /> Fuel & Mileage Logs
-          </TabsTrigger>
-          <TabsTrigger value="maintenance" className="gap-2">
-            <Wrench className="w-4 h-4" /> Service & Maintenance
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-1.5 rounded-2xl shadow-sm overflow-x-auto">
+          <TabsList className="bg-transparent h-auto w-full flex justify-start gap-1 p-0">
+            <TabsTrigger value="vehicles" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+              <Truck className="w-4 h-4" /> Vehicle Fleet Roster ({totalVehicles})
+            </TabsTrigger>
+            <TabsTrigger value="routes" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+              <Route className="w-4 h-4" /> Transport Routes & Fares ({totalRoutes})
+            </TabsTrigger>
+            <TabsTrigger value="private_vans" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+              <Bus className="w-4 h-4" /> Private Van Drivers ({privateVans})
+            </TabsTrigger>
+            <TabsTrigger value="allocator" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+              <Users className="w-4 h-4" /> Student Transport Allocator ({enrolledStudents.length})
+            </TabsTrigger>
+            <TabsTrigger value="fuel" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+              <Fuel className="w-4 h-4" /> Fuel & Mileage Logs
+            </TabsTrigger>
+            <TabsTrigger value="maintenance" className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+              <Wrench className="w-4 h-4" /> Service & Maintenance
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
-        {/* Tab 1: Vehicles Roster */}
-        <TabsContent value="vehicles" className="space-y-4">
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+        {/* TAB 1: VEHICLE FLEET ROSTER */}
+        <TabsContent value="vehicles" className="space-y-4 m-0">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 flex-wrap">
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Type:</span>
-                {(['All', 'Bus', 'Ambulance', 'Seva Van', 'Tractor', 'Car', 'Truck'] as const).map(f => (
+                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Ownership:</span>
+                {(['All', 'Institutional', 'Private Van'] as const).map(o => (
                   <Button
-                    key={f}
-                    variant={vehicleTypeFilter === f ? 'default' : 'outline'}
+                    key={o}
+                    variant={ownershipFilter === o ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => setVehicleTypeFilter(f)}
-                    className="text-[11px] h-7 px-2.5 rounded-lg"
+                    onClick={() => setOwnershipFilter(o)}
+                    className={cn('text-[11px] h-7 px-2.5 rounded-lg font-bold', ownershipFilter === o && 'bg-orange-500 hover:bg-orange-600 text-white border-orange-500')}
                   >
-                    {f}
+                    {o}
                   </Button>
                 ))}
               </div>
@@ -795,19 +1112,16 @@ export function FleetClient() {
               <div className="h-4 w-[1px] bg-border hidden sm:block" />
 
               <div className="flex items-center gap-1.5 flex-wrap">
-                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Status:</span>
-                {(['All', 'Active', 'Under Maintenance', 'Decommissioned'] as const).map(s => (
+                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Type:</span>
+                {(['All', 'Bus', 'Seva Van', 'Ambulance', 'Car', 'Truck'] as const).map(f => (
                   <Button
-                    key={s}
-                    variant={vehicleStatusFilter === s ? 'secondary' : 'ghost'}
+                    key={f}
+                    variant={vehicleTypeFilter === f ? 'default' : 'outline'}
                     size="sm"
-                    onClick={() => setVehicleStatusFilter(s)}
-                    className={cn(
-                      'text-[11px] h-7 px-2.5 rounded-lg font-bold',
-                      vehicleStatusFilter === s ? 'bg-primary/10 text-primary border border-primary/20' : 'text-muted-foreground'
-                    )}
+                    onClick={() => setVehicleTypeFilter(f)}
+                    className="text-[11px] h-7 px-2.5 rounded-lg font-bold"
                   >
-                    {s}
+                    {f}
                   </Button>
                 ))}
               </div>
@@ -825,121 +1139,84 @@ export function FleetClient() {
           </div>
 
           {filteredVehicles.length === 0 ? (
-            <Card className="border-dashed rounded-2xl">
-              <CardContent className="py-12 text-center text-muted-foreground">
+            <Card className="border-dashed rounded-3xl">
+              <CardContent className="py-14 text-center text-muted-foreground">
                 <Truck className="w-12 h-12 mx-auto mb-3 opacity-20" />
                 <p className="font-bold text-sm">No vehicles match the selected criteria.</p>
-                <p className="text-xs mt-1">Try resetting the filters or click "Add Vehicle" to register new transport assets.</p>
+                <p className="text-xs mt-1">Try resetting the filters or click "Add Vehicle / Van" above.</p>
               </CardContent>
             </Card>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredVehicles.map(veh => {
                 const isUnderRepair = veh.status === 'Under Maintenance';
-                const isDecom = veh.status === 'Decommissioned';
+                const isPrivate = veh.ownershipType === 'Private Van';
 
                 return (
-                  <Card key={veh.id} className="hover:shadow-md transition-all border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-                    <CardHeader className="pb-2 pt-4 px-4 flex flex-row items-start justify-between bg-muted/20 border-b">
+                  <Card key={veh.id} className="hover:shadow-md transition-all border border-slate-200/80 dark:border-slate-800 rounded-3xl overflow-hidden bg-white dark:bg-slate-900">
+                    <CardHeader className="pb-2.5 pt-4 px-5 flex flex-row items-start justify-between bg-muted/20 border-b">
                       <div>
-                        <div className="text-lg font-black tracking-wider font-mono text-brand-950 dark:text-brand-100 flex items-center gap-1.5">
-                          <Truck className="h-4 w-4 text-primary shrink-0" />
-                          {veh.registrationNumber}
-                        </div>
-                        <div className="text-xs text-muted-foreground font-medium">{veh.makeModel}</div>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Badge className={cn(
-                          'text-[10px] font-black border-none',
-                          isDecom ? 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300' :
-                          isUnderRepair ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300' :
-                          'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300'
-                        )}>
-                          {veh.status}
-                        </Badge>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7 text-muted-foreground hover:text-primary rounded-lg"
-                          title="Edit Vehicle Details"
-                          onClick={() => handleStartEdit(veh)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="h-7 w-7 text-muted-foreground hover:text-rose-600 rounded-lg"
-                          title="Remove Vehicle"
-                          onClick={() => {
-                            setVehicleToDelete(veh);
-                            setIsDeleteAlertOpen(true);
-                          }}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="space-y-2.5 p-4 text-xs">
-                      <div className="flex items-center justify-between text-muted-foreground">
-                        <span>Category:</span>
-                        <span className="font-semibold text-slate-800 dark:text-slate-200">{veh.type} ({veh.capacity} seats/tons)</span>
-                      </div>
-                      <div className="flex items-center justify-between text-muted-foreground">
-                        <span className="flex items-center gap-1"><Gauge className="w-3.5 h-3.5 text-primary" /> Odometer:</span>
-                        <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{Number(veh.currentOdometer || 0).toLocaleString('en-IN')} km</span>
-                      </div>
-                      <div className="flex items-center justify-between text-muted-foreground">
-                        <span>Driver:</span>
-                        <span className="font-medium text-slate-800 dark:text-slate-200">
-                          {veh.driverName || 'None assigned'} {veh.driverPhone ? `(${veh.driverPhone})` : ''}
-                        </span>
-                      </div>
-                      {veh.insuranceExpiry && (
-                        <div className="flex items-center justify-between text-muted-foreground">
-                          <span>Insurance Due:</span>
-                          <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
-                            {format(new Date(veh.insuranceExpiry), 'dd MMM yyyy')}
+                        <div className="flex items-center gap-2">
+                          <span className="text-base font-black tracking-wider font-mono text-slate-950 dark:text-white">
+                            {veh.registrationNumber}
                           </span>
+                          <Badge variant="outline" className={cn(
+                            'text-[9px] font-black uppercase px-2 py-0.5 rounded-md',
+                            isPrivate ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+                          )}>
+                            {isPrivate ? 'Private Van' : 'Institutional'}
+                          </Badge>
                         </div>
-                      )}
-                      {veh.fitnessExpiry && (
-                        <div className="flex items-center justify-between text-muted-foreground">
-                          <span>Fitness Cert Due:</span>
-                          <span className="text-[11px] font-medium text-sky-700 dark:text-sky-400">
-                            {format(new Date(veh.fitnessExpiry), 'dd MMM yyyy')}
-                          </span>
-                        </div>
-                      )}
+                        <div className="text-xs text-muted-foreground font-medium mt-0.5">{veh.makeModel} ({veh.type})</div>
+                      </div>
 
-                      <div className="pt-2 border-t flex items-center justify-between gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="flex-1 text-[11px] h-7 gap-1 rounded-xl"
-                          onClick={() => {
-                            setSelectedVehicleId(veh.id);
-                            setFuelOdometer(veh.currentOdometer);
-                            if (veh.driverName) setFuelDriver(veh.driverName);
-                            setIsFuelLogOpen(true);
-                          }}
-                        >
-                          <Fuel className="w-3 h-3 text-amber-600" /> Log Fuel
+                      <Badge variant="outline" className={cn(
+                        'text-[10px] font-bold',
+                        veh.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                        isUnderRepair ? 'bg-amber-50 text-amber-700 border-amber-200' :
+                        'bg-rose-50 text-rose-700 border-rose-200'
+                      )}>
+                        {veh.status}
+                      </Badge>
+                    </CardHeader>
+
+                    <CardContent className="p-5 space-y-3">
+                      <div className="grid grid-cols-2 gap-2 text-xs">
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                          <span className="text-[10px] font-bold text-muted-foreground uppercase block">Capacity</span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200">{veh.capacity} Seats</span>
+                        </div>
+                        <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                          <span className="text-[10px] font-bold text-muted-foreground uppercase block">Odometer</span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200">{veh.currentOdometer.toLocaleString()} km</span>
+                        </div>
+                      </div>
+
+                      <div className="space-y-1 text-xs">
+                        <div className="flex items-center justify-between text-muted-foreground">
+                          <span className="flex items-center gap-1.5"><Users className="w-3.5 h-3.5" /> Driver:</span>
+                          <span className="font-bold text-foreground">{veh.driverName || 'Not Assigned'}</span>
+                        </div>
+                        {veh.driverPhone && (
+                          <div className="flex items-center justify-between text-muted-foreground">
+                            <span className="flex items-center gap-1.5"><Phone className="w-3.5 h-3.5" /> Contact:</span>
+                            <span className="font-bold text-foreground font-mono">{veh.driverPhone}</span>
+                          </div>
+                        )}
+                        {isPrivate && veh.monthlyContractAmount ? (
+                          <div className="flex items-center justify-between text-muted-foreground pt-1 border-t border-dashed">
+                            <span className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-300">Contract Rate:</span>
+                            <span className="font-black text-amber-700 dark:text-amber-300 tabular-nums">₹{veh.monthlyContractAmount.toLocaleString()}/mo</span>
+                          </div>
+                        ) : null}
+                      </div>
+
+                      <div className="pt-2 flex items-center justify-end gap-2 border-t">
+                        <Button variant="ghost" size="sm" onClick={() => handleStartEdit(veh)} className="h-8 px-2.5 text-xs font-bold rounded-xl text-slate-600 hover:text-slate-900">
+                          <Pencil className="w-3.5 h-3.5 mr-1" /> Edit
                         </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="text-[11px] h-7 rounded-xl text-muted-foreground"
-                          onClick={() => {
-                            const next = veh.status === 'Active' ? 'Under Maintenance' : 'Active';
-                            updateVehicle(veh.id, { status: next });
-                            toast({
-                              title: 'Status Updated',
-                              description: `${veh.registrationNumber} marked as ${next}.`,
-                            });
-                          }}
-                        >
-                          {veh.status === 'Active' ? 'Send Garage' : 'Mark Active'}
+                        <Button variant="ghost" size="sm" onClick={() => { setVehicleToDelete(veh); setIsDeleteAlertOpen(true); }} className="h-8 px-2.5 text-xs font-bold rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50">
+                          <Trash2 className="w-3.5 h-3.5 mr-1" /> Remove
                         </Button>
                       </div>
                     </CardContent>
@@ -950,233 +1227,937 @@ export function FleetClient() {
           )}
         </TabsContent>
 
-        {/* Tab 2: Fuel Logs */}
-        <TabsContent value="fuel" className="space-y-4">
-          <Card className="border-brand-100/60 dark:border-brand-800/60 shadow-md">
-            <CardHeader className="bg-gradient-to-r from-brand-50/50 to-transparent dark:from-brand-900/20">
-              <CardTitle>Fuel Dispensing Register</CardTitle>
-              <CardDescription>Audited fuel purchases, volume in liters, and mileage tracking.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
-              <Table>
-                <TableHeader className="bg-brand-50/30 dark:bg-brand-900/10">
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Vehicle Registration</TableHead>
-                    <TableHead>Fuel Type</TableHead>
-                    <TableHead>Volume (Ltrs)</TableHead>
-                    <TableHead>Rate / Total</TableHead>
-                    <TableHead>Station / Slip</TableHead>
-                    <TableHead className="text-right">Odometer</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {fuelLogs?.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-12 text-muted-foreground">
-                        No fuel logs recorded yet.
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    fuelLogs?.map(log => {
-                      const veh = vehicles?.find(v => v.id === log.vehicleId);
-                      return (
-                        <TableRow key={log.id}>
-                          <TableCell className="text-xs">{format(new Date(log.date), 'dd MMM yyyy')}</TableCell>
-                          <TableCell className="font-mono font-semibold text-xs text-brand-900 dark:text-brand-300">
-                            {veh?.registrationNumber || 'Vehicle'}
-                          </TableCell>
-                          <TableCell><Badge variant="outline">{log.fuelType}</Badge></TableCell>
-                          <TableCell className="font-semibold text-xs">{log.quantityLiters} L</TableCell>
-                          <TableCell className="text-xs">
-                            <div className="font-bold text-slate-900 dark:text-slate-100">₹{Number(log.totalCost || 0).toLocaleString()}</div>
-                            <div className="text-[10px] text-muted-foreground">@ ₹{log.pricePerLiter}/L</div>
-                          </TableCell>
-                          <TableCell className="text-xs">
-                            <div>{log.fuelStation}</div>
-                            {log.receiptNumber && <div className="text-muted-foreground text-[10px]">Slip: {log.receiptNumber}</div>}
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-xs">{Number(log.odometer || 0).toLocaleString()} km</TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
+        {/* TAB 2: TRANSPORT ROUTES & DUAL FARES */}
+        <TabsContent value="routes" className="space-y-4 m-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div>
+              <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                Configured Transport Routes & Dual Fares
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Set individual pricing for One-Side (single way) vs. Two-Side (both ways) trips.
+              </p>
+            </div>
+            <Button onClick={() => setIsAddRouteOpen(true)} className="gap-2 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow-sm">
+              <Plus className="w-4 h-4" /> Add Route
+            </Button>
+          </div>
+
+          {(transportRoutes || []).length === 0 ? (
+            <Card className="border-dashed rounded-3xl">
+              <CardContent className="py-14 text-center text-muted-foreground">
+                <Route className="w-12 h-12 mx-auto mb-3 opacity-20 text-orange-600" />
+                <p className="font-bold text-sm">No transport routes defined yet.</p>
+                <p className="text-xs mt-1">Create your first route to set up one-side and two-side fares for student billing.</p>
+                <Button onClick={() => setIsAddRouteOpen(true)} className="mt-4 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl">
+                  Add First Route
+                </Button>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {transportRoutes?.map(route => {
+                const enrolleesCount = (students || []).filter(s => s.transportRouteId === route.id || s.transportRouteName === route.routeName).length;
+
+                return (
+                  <Card key={route.id} className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm hover:shadow-md transition-all overflow-hidden">
+                    <CardHeader className="pb-3 pt-4 px-6 bg-orange-50/40 dark:bg-orange-950/10 border-b flex flex-row items-start justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Route className="w-4 h-4 text-orange-600" />
+                          <h4 className="text-base font-black text-slate-950 dark:text-white">{route.routeName}</h4>
+                          <Badge variant="outline" className={cn(
+                            'text-[9px] font-black uppercase px-2 py-0.5 rounded-md',
+                            route.ownershipType === 'Private Van' ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-blue-50 text-blue-700 border-blue-200'
+                          )}>
+                            {route.ownershipType || 'Institutional'}
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-muted-foreground font-medium mt-1 flex items-center gap-1.5">
+                          <Navigation className="w-3.5 h-3.5 text-orange-600" />
+                          <span className="font-bold text-foreground">{route.source}</span> ➔ <span className="font-bold text-foreground">{route.destination}</span>
+                        </p>
+                      </div>
+
+                      <Badge variant="outline" className={cn(
+                        'text-[10px] font-bold',
+                        route.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600'
+                      )}>
+                        {route.status}
+                      </Badge>
+                    </CardHeader>
+
+                    <CardContent className="p-6 space-y-4">
+                      {/* Dual Fare Highlight */}
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="p-3.5 rounded-2xl bg-orange-50/70 dark:bg-orange-950/30 border border-orange-200/60 dark:border-orange-800/40">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-orange-900 dark:text-orange-300 block">
+                            One-Side Fare
+                          </span>
+                          <span className="text-xl font-black text-orange-700 dark:text-orange-400 tabular-nums">
+                            {currencyFormatter.format(route.fareOneSide || 0)}
+                          </span>
+                          <span className="text-[10px] text-orange-800/70 block mt-0.5 font-medium">Per month (Single Trip)</span>
+                        </div>
+
+                        <div className="p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/60 dark:border-emerald-800/40">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-emerald-900 dark:text-emerald-300 block">
+                            Two-Side / Return Fare
+                          </span>
+                          <span className="text-xl font-black text-emerald-700 dark:text-emerald-400 tabular-nums">
+                            {currencyFormatter.format(route.fareTwoSide || 0)}
+                          </span>
+                          <span className="text-[10px] text-emerald-800/70 block mt-0.5 font-medium">Per month (Round Trip)</span>
+                        </div>
+                      </div>
+
+                      {/* Stops */}
+                      {route.stops && route.stops.length > 0 && (
+                        <div>
+                          <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block mb-1.5">
+                            Pickup Stops ({route.stops.length}):
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {route.stops.map((stop, sIdx) => (
+                              <Badge key={sIdx} variant="secondary" className="text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-lg">
+                                <MapPin className="w-2.5 h-2.5 mr-1 text-orange-500" /> {stop}
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Vehicle & Driver info */}
+                      <div className="pt-2 border-t text-xs space-y-1.5 text-muted-foreground">
+                        <div className="flex items-center justify-between">
+                          <span>Vehicle:</span>
+                          <span className="font-bold text-foreground font-mono">{route.vehicleRegistration || 'Not assigned'}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span>Driver / Contact:</span>
+                          <span className="font-bold text-foreground">{route.driverName || 'N/A'} {route.driverPhone ? `(${route.driverPhone})` : ''}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span>Active Enrollees:</span>
+                          <Badge className="bg-orange-500 text-white font-black text-[10px] px-2 py-0.2 rounded-lg">
+                            {enrolleesCount} Students
+                          </Badge>
+                        </div>
+                      </div>
+
+                      <div className="pt-2 flex items-center justify-end gap-2 border-t">
+                        <Button variant="ghost" size="sm" onClick={() => handleStartEditRoute(route)} className="h-8 px-2.5 text-xs font-bold rounded-xl text-slate-600 hover:text-slate-900">
+                          <Pencil className="w-3.5 h-3.5 mr-1" /> Edit Route
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => { setRouteToDelete(route); setIsDeleteRouteAlertOpen(true); }} className="h-8 px-2.5 text-xs font-bold rounded-xl text-rose-600 hover:text-rose-700 hover:bg-rose-50">
+                          <Trash2 className="w-3.5 h-3.5 mr-1" /> Delete
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
         </TabsContent>
 
-        {/* Tab 3: Maintenance */}
-        <TabsContent value="maintenance" className="space-y-4">
-          <Card className="border-brand-100/60 dark:border-brand-800/60 shadow-md">
-            <CardHeader className="bg-gradient-to-r from-brand-50/50 to-transparent dark:from-brand-900/20">
-              <CardTitle>Maintenance & Overhaul Log</CardTitle>
-              <CardDescription>Workshop repair bills, routine maintenance, and inspection logs.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-0">
+        {/* TAB 3: PRIVATE VAN DRIVERS REGISTRY */}
+        <TabsContent value="private_vans" className="space-y-4 m-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div>
+              <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                Private Contracted Van & Auto Drivers Registry
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Directory of outsourced / private operators serving institutional student transport under contract.
+              </p>
+            </div>
+            <Button onClick={() => { resetVehicleForm(); setVehicleOwnership('Private Van'); setIsAddVehicleOpen(true); }} className="gap-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl shadow-sm">
+              <Plus className="w-4 h-4" /> Register Private Van Driver
+            </Button>
+          </div>
+
+          {privateVanRoster.length === 0 ? (
+            <Card className="border-dashed rounded-3xl">
+              <CardContent className="py-14 text-center text-muted-foreground">
+                <Bus className="w-12 h-12 mx-auto mb-3 opacity-20 text-purple-600" />
+                <p className="font-bold text-sm">No private contracted van drivers registered yet.</p>
+                <p className="text-xs mt-1">Register outsourced operators with vehicle details, driver phone, and monthly contract amount.</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
               <Table>
-                <TableHeader className="bg-brand-50/30 dark:bg-brand-900/10">
+                <TableHeader className="bg-slate-50 dark:bg-slate-800/50">
                   <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Vehicle</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Workshop / Garage</TableHead>
-                    <TableHead>Details</TableHead>
-                    <TableHead className="text-right">Cost (₹)</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Vehicle No.</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Make & Model</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Contracted Driver</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Driver Phone</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Aadhaar / License</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-center">Capacity</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-right">Contract Rate</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-center">Status</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {vehicleMaintenances?.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={6} className="text-center py-12 text-muted-foreground">
-                        No maintenance records logged.
+                  {privateVanRoster.map(van => (
+                    <TableRow key={van.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                      <TableCell className="font-mono font-black text-xs text-purple-700 dark:text-purple-400">
+                        {van.registrationNumber}
+                      </TableCell>
+                      <TableCell className="font-bold text-xs">{van.makeModel}</TableCell>
+                      <TableCell className="font-bold text-xs">{van.driverName || 'Unassigned'}</TableCell>
+                      <TableCell className="font-mono text-xs">{van.driverPhone || '-'}</TableCell>
+                      <TableCell className="font-mono text-xs">{van.driverAadhar || '-'}</TableCell>
+                      <TableCell className="text-center font-bold text-xs">{van.capacity} seats</TableCell>
+                      <TableCell className="text-right font-black text-xs text-amber-600 tabular-nums">
+                        {van.monthlyContractAmount ? `₹${van.monthlyContractAmount.toLocaleString()}/mo` : '-'}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="outline" className={cn('text-[9px] font-bold', van.status === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600')}>
+                          {van.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="sm" onClick={() => handleStartEdit(van)} className="h-7 w-7 p-0 rounded-lg">
+                            <Pencil className="w-3.5 h-3.5 text-slate-600" />
+                          </Button>
+                          <Button variant="ghost" size="sm" onClick={() => { setVehicleToDelete(van); setIsDeleteAlertOpen(true); }} className="h-7 w-7 p-0 rounded-lg hover:bg-rose-50">
+                            <Trash2 className="w-3.5 h-3.5 text-rose-600" />
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
-                  ) : (
-                    vehicleMaintenances?.map(m => {
-                      const veh = vehicles?.find(v => v.id === m.vehicleId);
-                      return (
-                        <TableRow key={m.id}>
-                          <TableCell className="text-xs">{format(new Date(m.serviceDate), 'dd MMM yyyy')}</TableCell>
-                          <TableCell className="font-mono font-semibold text-xs">
-                            {veh?.registrationNumber || 'Vehicle'}
-                          </TableCell>
-                          <TableCell><Badge variant="outline">{m.serviceType}</Badge></TableCell>
-                          <TableCell className="text-xs font-medium">{m.garageName}</TableCell>
-                          <TableCell className="text-xs text-muted-foreground">{m.details}</TableCell>
-                          <TableCell className="text-right font-bold text-xs text-rose-700 dark:text-rose-400">
-                            ₹{Number(m.cost || 0).toLocaleString()}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  )}
+                  ))}
                 </TableBody>
               </Table>
-            </CardContent>
+            </Card>
+          )}
+        </TabsContent>
+
+        {/* TAB 4: STUDENT TRANSPORT ALLOCATOR */}
+        <TabsContent value="allocator" className="space-y-4 m-0">
+          <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-4">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="relative w-full md:w-80">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Input
+                  placeholder="Search student, admission no, route..."
+                  value={allocSearch}
+                  onChange={e => setAllocSearch(e.target.value)}
+                  className="pl-10 h-10 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs font-medium"
+                />
+              </div>
+
+              <div className="flex items-center gap-3 flex-wrap w-full md:w-auto">
+                <Select value={allocStatusFilter} onValueChange={(v: any) => setAllocStatusFilter(v)}>
+                  <SelectTrigger className="h-10 rounded-xl text-xs font-bold min-w-[140px]"><SelectValue /></SelectTrigger>
+                  <SelectContent className="rounded-xl text-xs">
+                    <SelectItem value="all">All Students ({students?.length || 0})</SelectItem>
+                    <SelectItem value="enrolled">Enrolled Only ({enrolledStudents.length})</SelectItem>
+                    <SelectItem value="not_enrolled">Not Enrolled ({((students?.length || 0) - enrolledStudents.length)})</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Select value={allocClassFilter} onValueChange={setAllocClassFilter}>
+                  <SelectTrigger className="h-10 rounded-xl text-xs font-bold min-w-[130px]"><SelectValue placeholder="All Classes" /></SelectTrigger>
+                  <SelectContent className="rounded-xl text-xs">
+                    <SelectItem value="all">All Grades</SelectItem>
+                    {classFees?.map(cf => (
+                      <SelectItem key={cf.id} value={cf.id}>{cf.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                <Button variant="outline" onClick={handleExportManifestExcel} className="h-10 text-xs font-bold rounded-xl gap-2 text-emerald-700 border-emerald-200 hover:bg-emerald-50">
+                  <FileSpreadsheet className="w-4 h-4" /> Export Manifest
+                </Button>
+              </div>
+            </div>
           </Card>
+
+          <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+            <Table>
+              <TableHeader className="bg-slate-50 dark:bg-slate-800/50">
+                <TableRow>
+                  <TableHead className="text-[10px] font-black uppercase">Admission No</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase">Student Name</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase">Grade</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase text-center">Status</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase">Assigned Route</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase text-center">Trip Type</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase text-right">Fare (₹/mo)</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase">Pickup Point</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase">Driver Contact</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredStudentsForAlloc.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={10} className="h-32 text-center text-muted-foreground text-xs font-medium">
+                      No students match the selected filter criteria.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredStudentsForAlloc.map(student => {
+                    const isEnrolled = student.transportEnrolled || (student.transportFare && student.transportFare > 0) || Boolean(student.transportRouteId);
+                    const gradeName = classFees?.find(c => c.id === student.classId)?.name || student.classId;
+
+                    return (
+                      <TableRow key={student.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                        <TableCell className="font-mono font-bold text-xs text-orange-600 dark:text-orange-400">
+                          {student.admissionNo}
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-black text-xs text-slate-900 dark:text-white">{student.name}</div>
+                          <div className="text-[10px] text-muted-foreground">Father: {student.fatherName || 'N/A'}</div>
+                        </TableCell>
+                        <TableCell className="font-bold text-xs">{gradeName}</TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="outline" className={cn(
+                            'text-[9px] font-black uppercase px-2 py-0.5 rounded-md',
+                            isEnrolled ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500'
+                          )}>
+                            {isEnrolled ? 'Enrolled ✓' : 'No Transport'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="font-bold text-xs">
+                          {student.transportRouteName ? (
+                            <span className="flex items-center gap-1.5 text-slate-900 dark:text-white">
+                              <Route className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+                              {student.transportRouteName}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground text-xs italic">-</span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          {student.transportTripType ? (
+                            <Badge className={cn(
+                              'text-[9px] font-bold px-2 py-0.5 rounded-lg border-none',
+                              student.transportTripType === 'One Side' ? 'bg-amber-100 text-amber-800' : 'bg-blue-100 text-blue-800'
+                            )}>
+                              {student.transportTripType}
+                            </Badge>
+                          ) : '-'}
+                        </TableCell>
+                        <TableCell className="text-right font-black text-xs text-orange-600 tabular-nums">
+                          {student.transportFare ? `₹${student.transportFare.toLocaleString()}` : '-'}
+                        </TableCell>
+                        <TableCell className="text-xs">
+                          {student.transportPickupPoint ? (
+                            <span className="flex items-center gap-1 text-slate-700 dark:text-slate-300">
+                              <MapPin className="w-3 h-3 text-orange-500 shrink-0" /> {student.transportPickupPoint}
+                            </span>
+                          ) : '-'}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">
+                          {student.transportDriverContact || '-'}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleOpenAllocation(student)}
+                              className="h-7 px-2.5 text-[10px] font-bold rounded-lg border-orange-200 text-orange-700 hover:bg-orange-50"
+                            >
+                              <Route className="w-3 h-3 mr-1" />
+                              {isEnrolled ? 'Edit Route' : 'Allocate'}
+                            </Button>
+
+                            {isEnrolled && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => handleRemoveAllocation(student)}
+                                className="h-7 px-2 text-[10px] font-bold rounded-lg text-rose-600 hover:bg-rose-50"
+                                title="Remove Transport Enrollment"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </Card>
+
+          {/* Allocation Dialog */}
+          <Dialog open={isAllocateOpen} onOpenChange={setIsAllocateOpen}>
+            <DialogContent className="max-w-md rounded-2xl">
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2 text-lg font-black">
+                  <Route className="w-5 h-5 text-orange-600" /> Allocate Transport Route
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Assign student to an active route, choose trip type (One Side vs. Both Sides), and automatically update fee ledger.
+                </DialogDescription>
+              </DialogHeader>
+
+              {allocatingStudent && (
+                <div className="space-y-4 pt-2">
+                  <div className="p-3 bg-muted/40 rounded-xl space-y-1">
+                    <div className="text-xs font-black text-slate-900 dark:text-white">{allocatingStudent.name}</div>
+                    <div className="text-[11px] text-muted-foreground">
+                      Admission No: {allocatingStudent.admissionNo} • Father: {allocatingStudent.fatherName || 'N/A'}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs font-bold">Select Transport Route *</Label>
+                    <Select value={allocRouteId} onValueChange={(val) => {
+                      setAllocRouteId(val);
+                      const r = transportRoutes?.find(x => x.id === val);
+                      if (r) {
+                        setAllocFare(allocTripType === 'One Side' ? r.fareOneSide : r.fareTwoSide);
+                        if (r.stops && r.stops.length > 0 && !allocPickupPoint) {
+                          setAllocPickupPoint(r.stops[0]);
+                        }
+                      }
+                    }}>
+                      <SelectTrigger className="rounded-xl text-xs"><SelectValue placeholder="Choose Route..." /></SelectTrigger>
+                      <SelectContent className="rounded-xl text-xs">
+                        {transportRoutes?.map(r => (
+                          <SelectItem key={r.id} value={r.id}>
+                            {r.routeName} (1-Side: ₹{r.fareOneSide} | 2-Side: ₹{r.fareTwoSide})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs font-bold">Trip Type (One Side vs. Both Sides) *</Label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <Button
+                        type="button"
+                        variant={allocTripType === 'One Side' ? 'default' : 'outline'}
+                        onClick={() => {
+                          setAllocTripType('One Side');
+                          const r = transportRoutes?.find(x => x.id === allocRouteId);
+                          if (r) setAllocFare(r.fareOneSide);
+                        }}
+                        className={cn(
+                          'h-11 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5',
+                          allocTripType === 'One Side' && 'bg-orange-500 hover:bg-orange-600 text-white'
+                        )}
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5" /> One Side (1 Way)
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant={allocTripType === 'Both Sides' ? 'default' : 'outline'}
+                        onClick={() => {
+                          setAllocTripType('Both Sides');
+                          const r = transportRoutes?.find(x => x.id === allocRouteId);
+                          if (r) setAllocFare(r.fareTwoSide);
+                        }}
+                        className={cn(
+                          'h-11 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5',
+                          allocTripType === 'Both Sides' && 'bg-orange-500 hover:bg-orange-600 text-white'
+                        )}
+                      >
+                        <ArrowRightLeft className="w-3.5 h-3.5" /> Both Sides (Return)
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs font-bold">Computed Monthly Transport Fee (₹/month) *</Label>
+                    <Input
+                      type="number"
+                      min="0"
+                      value={allocFare}
+                      onChange={e => setAllocFare(Number(e.target.value))}
+                      className="h-10 rounded-xl text-xs font-black text-orange-600"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Auto-populated based on selected route & trip type. Can be adjusted for sibling/special waivers.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-xs font-bold">Pickup Point / Stop Name</Label>
+                    <Input
+                      placeholder="e.g. Model Town Chowk"
+                      value={allocPickupPoint}
+                      onChange={e => setAllocPickupPoint(e.target.value)}
+                      className="h-10 rounded-xl text-xs"
+                    />
+                  </div>
+
+                  <DialogFooter className="pt-2">
+                    <Button type="button" variant="outline" onClick={() => setIsAllocateOpen(false)} className="rounded-xl text-xs">
+                      Cancel
+                    </Button>
+                    <Button
+                      type="button"
+                      onClick={handleSaveAllocation}
+                      className="rounded-xl text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white flex items-center gap-1.5"
+                    >
+                      <Check className="w-3.5 h-3.5" /> Save & Sync to Ledger
+                    </Button>
+                  </DialogFooter>
+                </div>
+              )}
+            </DialogContent>
+          </Dialog>
+        </TabsContent>
+
+        {/* TAB 5: FUEL & MILEAGE LOGS */}
+        <TabsContent value="fuel" className="space-y-4 m-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div>
+              <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                Fleet Fuel Dispensing & Mileage Logs
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Track diesel/petrol consumption, odometer increments, and fuel expenditure across the institutional fleet.
+              </p>
+            </div>
+
+            <Dialog open={isFuelLogOpen} onOpenChange={setIsFuelLogOpen}>
+              <DialogTrigger asChild>
+                <Button className="gap-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl shadow-sm">
+                  <Fuel className="w-4 h-4" /> Log Fuel Fill-Up
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-md rounded-2xl">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-lg font-black">
+                    <Fuel className="w-5 h-5 text-amber-600" /> Record Fuel Purchase
+                  </DialogTitle>
+                  <DialogDescription className="text-xs">
+                    Log fuel litres, price per litre, and current odometer reading.
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleAddFuel} className="space-y-4 pt-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="fuelVeh" className="text-xs font-bold">Select Vehicle *</Label>
+                    <Select value={selectedVehicleId} onValueChange={(val) => {
+                      setSelectedVehicleId(val);
+                      const v = vehicles?.find(veh => veh.id === val);
+                      if (v) {
+                        setFuelOdometer(v.currentOdometer);
+                        if (v.driverName) setFuelDriver(v.driverName);
+                      }
+                    }}>
+                      <SelectTrigger className="rounded-xl text-xs"><SelectValue placeholder="Choose vehicle..." /></SelectTrigger>
+                      <SelectContent className="rounded-xl text-xs">
+                        {vehicles?.map(v => (
+                          <SelectItem key={v.id} value={v.id}>
+                            {v.registrationNumber} - {v.makeModel} ({v.type})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="fDate" className="text-xs font-bold">Fill Date</Label>
+                      <Input id="fDate" type="date" value={fuelDate} onChange={e => setFuelDate(e.target.value)} className="rounded-xl text-xs" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="fType" className="text-xs font-bold">Fuel Type</Label>
+                      <Select value={fuelType} onValueChange={(val: any) => setFuelType(val)}>
+                        <SelectTrigger className="rounded-xl text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent className="rounded-xl text-xs">
+                          <SelectItem value="Diesel">Diesel</SelectItem>
+                          <SelectItem value="Petrol">Petrol</SelectItem>
+                          <SelectItem value="CNG">CNG</SelectItem>
+                          <SelectItem value="Electric">Electric (kWh)</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="fQty" className="text-xs font-bold">Quantity (Litres) *</Label>
+                      <Input id="fQty" type="number" step="0.1" value={quantityLiters} onChange={e => setQuantityLiters(Number(e.target.value))} required className="rounded-xl text-xs" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="fPrice" className="text-xs font-bold">Price / Litre (₹) *</Label>
+                      <Input id="fPrice" type="number" step="0.1" value={pricePerLiter} onChange={e => setPricePerLiter(Number(e.target.value))} required className="rounded-xl text-xs" />
+                    </div>
+                  </div>
+
+                  <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 rounded-xl flex items-center justify-between text-xs">
+                    <span className="font-bold text-amber-900 dark:text-amber-200">Total Fuel Cost:</span>
+                    <span className="font-black text-amber-700 dark:text-amber-300 text-sm tabular-nums">
+                      {currencyFormatter.format((Number(quantityLiters) || 0) * (Number(pricePerLiter) || 0))}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="fOdo" className="text-xs font-bold">Odometer Reading (km)</Label>
+                      <Input id="fOdo" type="number" value={fuelOdometer} onChange={e => setFuelOdometer(Number(e.target.value))} className="rounded-xl text-xs" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="fReceipt" className="text-xs font-bold">Receipt / Bill No</Label>
+                      <Input id="fReceipt" placeholder="Fuel bill no" value={receiptNumber} onChange={e => setReceiptNumber(e.target.value)} className="rounded-xl text-xs" />
+                    </div>
+                  </div>
+
+                  <DialogFooter className="pt-2">
+                    <Button type="button" variant="outline" onClick={() => setIsFuelLogOpen(false)} className="rounded-xl text-xs">Cancel</Button>
+                    <Button type="submit" className="rounded-xl text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white">Save Fuel Log</Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+
+          {(fuelLogs || []).length === 0 ? (
+            <Card className="border-dashed rounded-3xl">
+              <CardContent className="py-14 text-center text-muted-foreground">
+                <Fuel className="w-12 h-12 mx-auto mb-3 opacity-20 text-amber-600" />
+                <p className="font-bold text-sm">No fuel logs recorded yet.</p>
+                <p className="text-xs mt-1">Record petrol/diesel purchases to track vehicle mileage and efficiency.</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+              <Table>
+                <TableHeader className="bg-slate-50 dark:bg-slate-800/50">
+                  <TableRow>
+                    <TableHead className="text-[10px] font-black uppercase">Date</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Vehicle</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Type</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-right">Quantity</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-right">Rate</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-right">Total Cost</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Odometer</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Receipt No</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-right">Action</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {fuelLogs?.map(f => {
+                    const veh = vehicles?.find(v => v.id === f.vehicleId);
+                    return (
+                      <TableRow key={f.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                        <TableCell className="font-bold text-xs">{f.date}</TableCell>
+                        <TableCell className="font-mono font-bold text-xs">
+                          {veh?.registrationNumber || f.vehicleId}
+                        </TableCell>
+                        <TableCell className="text-xs">{f.fuelType}</TableCell>
+                        <TableCell className="text-right font-bold text-xs">{f.quantityLiters} L</TableCell>
+                        <TableCell className="text-right text-xs">₹{f.pricePerLiter}/L</TableCell>
+                        <TableCell className="text-right font-black text-xs text-amber-600 tabular-nums">
+                          ₹{f.totalCost.toLocaleString()}
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{f.odometer.toLocaleString()} km</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{f.receiptNumber || '-'}</TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="sm" onClick={() => deleteFuelLog(f.id)} className="h-7 w-7 p-0 rounded-lg hover:bg-rose-50 text-rose-600">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </Card>
+          )}
+        </TabsContent>
+
+        {/* TAB 6: SERVICE & MAINTENANCE */}
+        <TabsContent value="maintenance" className="space-y-4 m-0">
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+            <div>
+              <h3 className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-white">
+                Vehicle Service, Repairs & Workshop Maintenance
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Document garage visits, periodic servicing, tire changes, and overhaul costs.
+              </p>
+            </div>
+
+            <Dialog open={isMaintenanceOpen} onOpenChange={setIsMaintenanceOpen}>
+              <DialogTrigger asChild>
+                <Button className="gap-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-sm">
+                  <Wrench className="w-4 h-4" /> Log Service / Repair
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-md rounded-2xl">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-lg font-black">
+                    <Wrench className="w-5 h-5 text-rose-600" /> Log Maintenance Record
+                  </DialogTitle>
+                  <DialogDescription className="text-xs">
+                    Record garage repairs, parts replaced, and maintenance invoices.
+                  </DialogDescription>
+                </DialogHeader>
+                <form onSubmit={handleAddMaintenance} className="space-y-4 pt-2">
+                  <div className="space-y-2">
+                    <Label htmlFor="mVeh" className="text-xs font-bold">Select Vehicle *</Label>
+                    <Select value={maintVehicleId} onValueChange={(val) => {
+                      setMaintVehicleId(val);
+                      const v = vehicles?.find(veh => veh.id === val);
+                      if (v) setMaintOdometer(v.currentOdometer);
+                    }}>
+                      <SelectTrigger className="rounded-xl text-xs"><SelectValue placeholder="Choose vehicle..." /></SelectTrigger>
+                      <SelectContent className="rounded-xl text-xs">
+                        {vehicles?.map(v => (
+                          <SelectItem key={v.id} value={v.id}>
+                            {v.registrationNumber} - {v.makeModel} ({v.type})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="mDate" className="text-xs font-bold">Service Date</Label>
+                      <Input id="mDate" type="date" value={serviceDate} onChange={e => setServiceDate(e.target.value)} className="rounded-xl text-xs" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="mType" className="text-xs font-bold">Service Type</Label>
+                      <Select value={serviceType} onValueChange={(val: any) => setServiceType(val)}>
+                        <SelectTrigger className="rounded-xl text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent className="rounded-xl text-xs">
+                          <SelectItem value="Scheduled Service">Scheduled Service</SelectItem>
+                          <SelectItem value="Repair">Emergency Repair</SelectItem>
+                          <SelectItem value="Tire Replacement">Tire Replacement</SelectItem>
+                          <SelectItem value="Insurance Renewal">Insurance Renewal</SelectItem>
+                          <SelectItem value="Other">Other / Overhaul</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="mCost" className="text-xs font-bold">Cost (₹) *</Label>
+                      <Input id="mCost" type="number" min="0" value={serviceCost} onChange={e => setServiceCost(Number(e.target.value))} required className="rounded-xl text-xs font-bold text-rose-600" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="mGarage" className="text-xs font-bold">Garage / Workshop *</Label>
+                      <Input id="mGarage" placeholder="Authorized Workshop" value={garageName} onChange={e => setGarageName(e.target.value)} required className="rounded-xl text-xs" />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="mDetails" className="text-xs font-bold">Work Done / Parts Replaced</Label>
+                    <Input id="mDetails" placeholder="Oil change, brake shoe replaced, alignment..." value={serviceDetails} onChange={e => setServiceDetails(e.target.value)} className="rounded-xl text-xs" />
+                  </div>
+
+                  <DialogFooter className="pt-2">
+                    <Button type="button" variant="outline" onClick={() => setIsMaintenanceOpen(false)} className="rounded-xl text-xs">Cancel</Button>
+                    <Button type="submit" className="rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white">Save Service</Button>
+                  </DialogFooter>
+                </form>
+              </DialogContent>
+            </Dialog>
+          </div>
+
+          {(vehicleMaintenances || []).length === 0 ? (
+            <Card className="border-dashed rounded-3xl">
+              <CardContent className="py-14 text-center text-muted-foreground">
+                <Wrench className="w-12 h-12 mx-auto mb-3 opacity-20 text-rose-600" />
+                <p className="font-bold text-sm">No service or maintenance logs registered yet.</p>
+                <p className="text-xs mt-1">Keep a digital record of workshop invoices and repair history.</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+              <Table>
+                <TableHeader className="bg-slate-50 dark:bg-slate-800/50">
+                  <TableRow>
+                    <TableHead className="text-[10px] font-black uppercase">Date</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Vehicle</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Category</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Workshop</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase">Work Done</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-right">Cost</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase text-center">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {vehicleMaintenances?.map(m => {
+                    const veh = vehicles?.find(v => v.id === m.vehicleId);
+                    return (
+                      <TableRow key={m.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30">
+                        <TableCell className="font-bold text-xs">{m.serviceDate}</TableCell>
+                        <TableCell className="font-mono font-bold text-xs">{veh?.registrationNumber || m.vehicleId}</TableCell>
+                        <TableCell className="text-xs font-medium">{m.serviceType}</TableCell>
+                        <TableCell className="text-xs">{m.garageName}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{m.details}</TableCell>
+                        <TableCell className="text-right font-black text-xs text-rose-600 tabular-nums">
+                          ₹{m.cost.toLocaleString()}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="outline" className="text-[9px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200">
+                            {m.status}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </Card>
+          )}
         </TabsContent>
       </Tabs>
 
       {/* Edit Vehicle Dialog */}
       <Dialog open={isEditVehicleOpen} onOpenChange={setIsEditVehicleOpen}>
-        <DialogContent className="max-w-lg rounded-2xl">
+        <DialogContent className="max-w-xl rounded-2xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Pencil className="h-5 w-5 text-primary" />
-              Edit Vehicle — {editingVehicle?.registrationNumber}
+            <DialogTitle className="flex items-center gap-2 text-lg font-black">
+              <Truck className="w-5 h-5 text-orange-600" /> Edit Vehicle Details
             </DialogTitle>
-            <DialogDescription>Modify institutional vehicle details, operational status, and driver assignments.</DialogDescription>
+            <DialogDescription className="text-xs">
+              Update vehicle specifications, ownership, driver assignment, or operating status.
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleUpdateVehicle} className="space-y-4 pt-2">
             <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-regNo" className="text-xs font-bold">Registration Number *</Label>
-                <Input id="edit-regNo" value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} required className="text-xs rounded-xl uppercase font-mono" />
+              <div className="space-y-2">
+                <Label className="text-xs font-bold">Registration Number *</Label>
+                <Input value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} required className="rounded-xl text-xs font-mono font-bold uppercase" />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-model" className="text-xs font-bold">Make & Model *</Label>
-                <Input id="edit-model" value={makeModel} onChange={(e) => setMakeModel(e.target.value)} required className="text-xs rounded-xl" />
+              <div className="space-y-2">
+                <Label className="text-xs font-bold">Make & Model *</Label>
+                <Input value={makeModel} onChange={(e) => setMakeModel(e.target.value)} required className="rounded-xl text-xs" />
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-vType" className="text-xs font-bold">Category</Label>
-                <Select value={vehicleType} onValueChange={(v: any) => setVehicleType(v)}>
-                  <SelectTrigger className="text-xs rounded-xl"><SelectValue /></SelectTrigger>
+              <div className="space-y-2">
+                <Label className="text-xs font-bold">Ownership</Label>
+                <Select value={vehicleOwnership} onValueChange={(v: any) => setVehicleOwnership(v)}>
+                  <SelectTrigger className="rounded-xl text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent className="rounded-xl text-xs">
-                    <SelectItem value="Bus">Bus / Minibus</SelectItem>
+                    <SelectItem value="Institutional">Institutional</SelectItem>
+                    <SelectItem value="Private Van">Private Van</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-bold">Category</Label>
+                <Select value={vehicleType} onValueChange={(v: any) => setVehicleType(v)}>
+                  <SelectTrigger className="rounded-xl text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent className="rounded-xl text-xs">
+                    <SelectItem value="Bus">Bus</SelectItem>
+                    <SelectItem value="Seva Van">Seva Van</SelectItem>
                     <SelectItem value="Ambulance">Ambulance</SelectItem>
-                    <SelectItem value="Seva Van">Seva Van / Utility</SelectItem>
-                    <SelectItem value="Tractor">Tractor / Agricultural</SelectItem>
-                    <SelectItem value="Car">Car / Inspection</SelectItem>
-                    <SelectItem value="Truck">Truck / Logistics</SelectItem>
+                    <SelectItem value="Car">Car</SelectItem>
+                    <SelectItem value="Truck">Truck</SelectItem>
+                    <SelectItem value="Tractor">Tractor</SelectItem>
                     <SelectItem value="Other">Other</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-cap" className="text-xs font-bold">Capacity</Label>
-                <Input id="edit-cap" type="number" value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className="text-xs rounded-xl" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-status" className="text-xs font-bold">Status</Label>
-                <Select value={vehicleStatus} onValueChange={(v: any) => setVehicleStatus(v)}>
-                  <SelectTrigger className="text-xs rounded-xl"><SelectValue /></SelectTrigger>
-                  <SelectContent className="rounded-xl text-xs">
-                    <SelectItem value="Active">Active Duty</SelectItem>
-                    <SelectItem value="Under Maintenance">In Garage</SelectItem>
-                    <SelectItem value="Decommissioned">Decommissioned</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-driver" className="text-xs font-bold">Assigned Driver</Label>
-                <Input id="edit-driver" placeholder="Driver name" value={driverName} onChange={(e) => setDriverName(e.target.value)} className="text-xs rounded-xl" />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-driverPh" className="text-xs font-bold">Driver Phone</Label>
-                <Input id="edit-driverPh" placeholder="Phone number" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} className="text-xs rounded-xl" />
+              <div className="space-y-2">
+                <Label className="text-xs font-bold">Capacity</Label>
+                <Input type="number" min="1" value={capacity} onChange={(e) => setCapacity(Number(e.target.value))} className="rounded-xl text-xs" />
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-odo" className="text-xs font-bold">Odometer (km)</Label>
-                <Input id="edit-odo" type="number" value={initialOdometer} onChange={(e) => setInitialOdometer(Number(e.target.value))} className="text-xs rounded-xl" />
+              <div className="space-y-2">
+                <Label className="text-xs font-bold">Driver Name</Label>
+                <Input value={driverName} onChange={(e) => setDriverName(e.target.value)} className="rounded-xl text-xs" />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-insExp" className="text-xs font-bold">Insurance Expiry</Label>
-                <Input id="edit-insExp" type="date" value={insuranceExpiry} onChange={(e) => setInsuranceExpiry(e.target.value)} className="text-xs rounded-xl" />
+              <div className="space-y-2">
+                <Label className="text-xs font-bold">Driver Phone</Label>
+                <Input value={driverPhone} onChange={(e) => setDriverPhone(e.target.value)} className="rounded-xl text-xs" />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-fitExp" className="text-xs font-bold">Fitness Expiry</Label>
-                <Input id="edit-fitExp" type="date" value={fitnessExpiry} onChange={(e) => setFitnessExpiry(e.target.value)} className="text-xs rounded-xl" />
+              <div className="space-y-2">
+                <Label className="text-xs font-bold">Aadhaar / License</Label>
+                <Input value={driverAadhar} onChange={(e) => setDriverAadhar(e.target.value)} className="rounded-xl text-xs" />
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-notes" className="text-xs font-bold">Vehicle Notes / Log</Label>
-              <Input id="edit-notes" placeholder="Chassis No, RC Notes, Department..." value={vehicleNotes} onChange={(e) => setVehicleNotes(e.target.value)} className="text-xs rounded-xl" />
+            {vehicleOwnership === 'Private Van' && (
+              <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 rounded-xl space-y-1.5">
+                <Label className="text-xs font-black text-amber-900 dark:text-amber-200">
+                  Monthly Contract Payout (₹/mo)
+                </Label>
+                <Input type="number" min="0" value={monthlyContractAmount} onChange={e => setMonthlyContractAmount(Number(e.target.value))} className="bg-white dark:bg-slate-900 rounded-xl text-xs font-bold" />
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-xs font-bold">Status</Label>
+                <Select value={vehicleStatus} onValueChange={(v: any) => setVehicleStatus(v)}>
+                  <SelectTrigger className="rounded-xl text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent className="rounded-xl text-xs">
+                    <SelectItem value="Active">Active Duty</SelectItem>
+                    <SelectItem value="Under Maintenance">Under Maintenance</SelectItem>
+                    <SelectItem value="Decommissioned">Decommissioned</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-bold">Current Odometer (km)</Label>
+                <Input type="number" value={initialOdometer} onChange={(e) => setInitialOdometer(Number(e.target.value))} className="rounded-xl text-xs" />
+              </div>
             </div>
 
             <DialogFooter className="pt-2">
               <Button type="button" variant="outline" onClick={() => setIsEditVehicleOpen(false)} className="rounded-xl text-xs">Cancel</Button>
-              <Button type="submit" className="rounded-xl text-xs font-bold">Save Changes</Button>
+              <Button type="submit" className="rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white">Save Changes</Button>
             </DialogFooter>
           </form>
         </DialogContent>
       </Dialog>
 
-      {/* Delete Vehicle Confirmation Dialog */}
+      {/* Delete Vehicle Confirmation */}
       <AlertDialog open={isDeleteAlertOpen} onOpenChange={setIsDeleteAlertOpen}>
         <AlertDialogContent className="rounded-2xl max-w-md">
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2 text-rose-600">
               <Trash2 className="h-5 w-5" />
-              Decommission & Remove Vehicle?
+              Delete Vehicle?
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-xs space-y-2">
-              <span>
-                Are you sure you want to permanently remove vehicle <strong className="text-foreground">{vehicleToDelete?.registrationNumber}</strong> ({vehicleToDelete?.makeModel}) from the institutional fleet roster?
-              </span>
-              <span className="block text-muted-foreground text-[11px]">
-                Past fuel and maintenance expense logs will remain intact for audit purposes, but this vehicle will no longer be assigned to operations.
-              </span>
+            <AlertDialogDescription className="text-xs">
+              Are you sure you want to delete vehicle <strong>{vehicleToDelete?.registrationNumber}</strong> from the fleet roster?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">
             <AlertDialogCancel className="rounded-xl text-xs">Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDeleteVehicle}
-              className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold"
-            >
-              Confirm Deletion
+            <AlertDialogAction onClick={handleDeleteVehicle} className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold">
+              Confirm Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Route Confirmation */}
+      <AlertDialog open={isDeleteRouteAlertOpen} onOpenChange={setIsDeleteRouteAlertOpen}>
+        <AlertDialogContent className="rounded-2xl max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-rose-600">
+              <Trash2 className="h-5 w-5" />
+              Delete Transport Route?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-xs">
+              Are you sure you want to delete route <strong>{routeToDelete?.routeName}</strong>? Enrolled students will need to be reallocated.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel className="rounded-xl text-xs">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteRoute} className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold">
+              Confirm Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

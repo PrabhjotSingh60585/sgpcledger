@@ -74,8 +74,11 @@ const studentFormSchema = z.object({
   medicalHistory: z.string().optional(),
   allergies: z.string().optional(),
   transportRoute: z.string().optional(),
+  transportTripType: z.enum(['One Side', 'Both Sides']).optional(),
+  transportFare: z.number().optional(),
   vehicleNo: z.string().optional(),
   pickUpPoint: z.string().optional(),
+  driverContact: z.string().optional(),
   aadharNumber: z.string().optional(),
   passportNo: z.string().optional(),
 });
@@ -83,7 +86,7 @@ const studentFormSchema = z.object({
 type FormValues = z.infer<typeof studentFormSchema>;
 
 export function AddStudentDialog() {
-  const { addStudent, classFees } = useData();
+  const { addStudent, classFees, transportRoutes } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -133,8 +136,11 @@ export function AddStudentDialog() {
       accountNumber: '',
       ifscCode: '',
       transportRoute: 'None',
+      transportTripType: 'Both Sides',
+      transportFare: 0,
       vehicleNo: '',
       pickUpPoint: '',
+      driverContact: '',
       passportNo: '',
     },
   });
@@ -153,6 +159,8 @@ export function AddStudentDialog() {
   const onSubmit = async (data: FormValues) => {
     setIsSubmitting(true);
     try {
+      const selectedR = transportRoutes?.find(r => r.id === data.transportRoute || r.routeName === data.transportRoute);
+      const isEnrolled = data.transportRoute !== 'None' && Boolean(data.transportRoute);
       await addStudent({
         ...data,
         photoUrl: photoPreview || null,
@@ -160,6 +168,15 @@ export function AddStudentDialog() {
         parentEmail: data.fatherEmail || data.email,
         parentPhone: data.fatherPhone || data.phoneNumber,
         onlinePaymentEnabled: true,
+        transportEnrolled: isEnrolled,
+        transportRouteId: selectedR?.id,
+        transportRouteName: selectedR?.routeName || (isEnrolled ? data.transportRoute : undefined),
+        transportTripType: isEnrolled ? (data.transportTripType || 'Both Sides') : undefined,
+        transportFare: isEnrolled ? (Number(data.transportFare) || (selectedR ? selectedR.fareTwoSide : 0)) : 0,
+        transportVehicleId: selectedR?.vehicleId,
+        transportVehicleNo: data.vehicleNo || selectedR?.vehicleRegistration,
+        transportPickupPoint: data.pickUpPoint,
+        transportDriverContact: data.driverContact || selectedR?.driverPhone,
       });
       toast({ title: 'Admission Success', description: `Registry entry created for ${data.name}.` });
       setOpen(false);
@@ -342,18 +359,97 @@ export function AddStudentDialog() {
                         </div>
                     </TabsContent>
 
-                    <TabsContent value="transport" className="m-0 space-y-8 animate-in fade-in duration-300">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <TabsContent value="transport" className="m-0 space-y-6 animate-in fade-in duration-300">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField control={form.control} name="transportRoute" render={({ field }) => (
-                                <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Fleet Route</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue /></SelectTrigger></FormControl>
-                                <SelectContent className="rounded-2xl shadow-2xl"><SelectItem value="None" className="font-bold">Private / No Transport</SelectItem><SelectItem value="Route 1" className="font-bold">Route 1 - City Center</SelectItem><SelectItem value="Route 2" className="font-bold">Route 2 - Outer Hub</SelectItem></SelectContent></Select></FormItem>
+                                <FormItem>
+                                  <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Fleet Route</FormLabel>
+                                  <Select
+                                    onValueChange={(val) => {
+                                      field.onChange(val);
+                                      const matched = transportRoutes?.find(r => r.id === val || r.routeName === val);
+                                      if (matched) {
+                                        const tType = form.getValues('transportTripType') || 'Both Sides';
+                                        form.setValue('transportFare', tType === 'One Side' ? matched.fareOneSide : matched.fareTwoSide);
+                                        if (matched.vehicleRegistration) form.setValue('vehicleNo', matched.vehicleRegistration);
+                                        if (matched.driverPhone) form.setValue('driverContact', matched.driverPhone);
+                                        if (matched.stops && matched.stops.length > 0 && !form.getValues('pickUpPoint')) {
+                                          form.setValue('pickUpPoint', matched.stops[0]);
+                                        }
+                                      } else {
+                                        form.setValue('transportFare', 0);
+                                      }
+                                    }}
+                                    value={field.value}
+                                  >
+                                    <FormControl>
+                                      <SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner">
+                                        <SelectValue placeholder="Select Route" />
+                                      </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent className="rounded-2xl shadow-2xl">
+                                      <SelectItem value="None" className="font-bold">Private / No Transport</SelectItem>
+                                      {transportRoutes?.map(r => (
+                                        <SelectItem key={r.id} value={r.id} className="font-bold">
+                                          {r.routeName} ({r.ownershipType})
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </FormItem>
                             )} />
+
+                            <FormField control={form.control} name="transportTripType" render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Trip Type</FormLabel>
+                                  <Select
+                                    onValueChange={(val: any) => {
+                                      field.onChange(val);
+                                      const routeId = form.getValues('transportRoute');
+                                      const matched = transportRoutes?.find(r => r.id === routeId || r.routeName === routeId);
+                                      if (matched) {
+                                        form.setValue('transportFare', val === 'One Side' ? matched.fareOneSide : matched.fareTwoSide);
+                                      }
+                                    }}
+                                    value={field.value}
+                                  >
+                                    <FormControl>
+                                      <SelectTrigger className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner">
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent className="rounded-2xl">
+                                      <SelectItem value="One Side" className="font-bold">One Side (Single Trip)</SelectItem>
+                                      <SelectItem value="Both Sides" className="font-bold">Both Sides (Round Trip)</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </FormItem>
+                            )} />
+
+                            <FormField control={form.control} name="transportFare" render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Monthly Transport Fare (₹)</FormLabel>
+                                  <FormControl>
+                                    <Input
+                                      type="number"
+                                      {...field}
+                                      onChange={e => field.onChange(Number(e.target.value))}
+                                      className="h-12 rounded-2xl bg-muted/50 border-none font-black text-orange-600 shadow-inner"
+                                    />
+                                  </FormControl>
+                                </FormItem>
+                            )} />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField control={form.control} name="vehicleNo" render={({ field }) => (
                                 <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Vehicle No.</FormLabel><FormControl><Input {...field} placeholder="e.g. PB-11-XXXX" className="h-12 rounded-2xl bg-muted/50 border-none font-black shadow-inner" /></FormControl></FormItem>
                             )} />
                             <FormField control={form.control} name="pickUpPoint" render={({ field }) => (
-                                <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Point of Ingress</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
+                                <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Point of Ingress / Stop</FormLabel><FormControl><Input {...field} placeholder="Pickup location" className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
+                            )} />
+                            <FormField control={form.control} name="driverContact" render={({ field }) => (
+                                <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Driver Phone / Contact</FormLabel><FormControl><Input {...field} placeholder="Driver mobile" className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner" /></FormControl></FormItem>
                             )} />
                         </div>
                     </TabsContent>

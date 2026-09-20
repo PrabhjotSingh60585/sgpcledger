@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Download, Banknote, HandCoins, CalendarDays, Search, ChevronLeft } from 'lucide-react';
 import { format, isWithinInterval, startOfDay, endOfDay, parseISO, startOfMonth } from 'date-fns';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
@@ -177,7 +179,8 @@ function BankStatementContent() {
         footStyles: { fontStyle: 'bold', fillColor: [240, 240, 240], textColor: [0,0,0] },
     });
 
-    doc.save(`Statement_${bankDetail.bankName.replace(/ /g, '_')}_${startDate}.pdf`);
+    await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        doc.save(`Statement_${bankDetail.bankName.replace(/ /g, '_')}_${startDate}.pdf`);
   };
 
 

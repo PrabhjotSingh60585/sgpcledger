@@ -219,8 +219,8 @@ export function StaffDocumentsClient() {
             <div className="text-3xl font-black tracking-tight text-amber-700 dark:text-amber-400">
               {pendingDocs.length}
             </div>
-            <p className="text-[11px] font-bold text-amber-600/80 dark:text-amber-400 mt-1">
-              Awaiting administrative verification
+            <p className="text-[10px] font-bold text-slate-500 mt-1 uppercase">
+              Awaiting branch verification
             </p>
           </CardContent>
         </Card>
@@ -650,8 +650,8 @@ export function StaffDocumentsClient() {
                           <XCircle className="h-3 w-3 mr-1" /> Re-upload Needed
                         </Badge>
                       ) : (
-                        <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[9px] font-black uppercase">
-                          <Clock className="h-3 w-3 mr-1" /> Pending Admin
+                        <Badge variant="outline" className="bg-blue-100 text-blue-700 font-bold border-blue-200">
+                          <Clock className="h-3 w-3 mr-1" /> Pending Branch
                         </Badge>
                       )}
                     </div>
@@ -666,9 +666,9 @@ export function StaffDocumentsClient() {
                   <CardContent className="p-5 pt-0 space-y-2.5">
                     {doc.rejectionReason && (
                       <div className="p-3 rounded-2xl bg-destructive/10 border border-destructive/20 text-xs font-bold text-destructive space-y-1">
-                        <div className="flex items-center gap-1.5">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          <span>Admin Feedback:</span>
+                        <div className="flex items-start gap-2 text-xs font-bold text-slate-500">
+                          <AlertCircle className="h-3.5 w-3.5 text-blue-500 mt-0.5" />
+                          <span>Branch Feedback:</span>
                         </div>
                         <p className="font-medium text-[11px]">{doc.rejectionReason}</p>
                       </div>

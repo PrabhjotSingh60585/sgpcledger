@@ -86,7 +86,7 @@ function numberToWords(num: number): string {
 }
 
 export function StudentFeeLedger({ student: initialStudent, onBack }: { student: Student | null; onBack: () => void }) {
-  const { classFees, studentReceipts, currentUserProfile, students, feeStructures, bankDetails, addStudentReceipt, feeDiscounts, deleteStudentReceipt, currentUserRole } = useData();
+  const { classFees, studentReceipts, currentUserProfile, students, feeStructures, bankDetails, addStudentReceipt, feeDiscounts, deleteStudentReceipt, currentUserRole, transportRoutes } = useData();
   const { toast } = useToast();
   
   const [currentStudent, setCurrentStudent] = React.useState<Student | null>(initialStudent);
@@ -189,6 +189,8 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
         monthsToCalculate.forEach(month => { totalDue += head.monthlyAmounts[month] || 0; });
         headMap.set(head.name, totalDue);
     });
+
+    // Reconcile paid receipts against standard heads
     userReceipts.forEach(receipt => {
         receipt.items?.forEach(item => {
             if (headMap.has(item.headName)) {
@@ -197,13 +199,52 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
             }
         });
     });
+
+    // Transport fee ingress calculation
+    const isTransport = Boolean(currentStudent.transportEnrolled || (currentStudent.transportFare && currentStudent.transportFare > 0) || currentStudent.transportRouteId);
+    let transportDue = 0;
+    let transportHeadName = 'Transport Fee';
+
+    if (isTransport) {
+      let monthlyRate = Number(currentStudent.transportFare) || 0;
+      if (!monthlyRate && currentStudent.transportRouteId && transportRoutes) {
+        const r = transportRoutes.find(x => x.id === currentStudent.transportRouteId);
+        if (r) {
+          monthlyRate = currentStudent.transportTripType === 'One Side' ? r.fareOneSide : r.fareTwoSide;
+        }
+      }
+
+      const totalTransportDemand = monthlyRate * monthsToCalculate.length;
+      let totalTransportPaid = 0;
+      userReceipts.forEach(receipt => {
+        receipt.items?.forEach(item => {
+          if (item.headId === 'transport-fee' || item.headName.toLowerCase().includes('transport') || item.headName.toLowerCase().includes('fleet')) {
+            totalTransportPaid += (item.paidAmount || 0);
+          }
+        });
+      });
+      transportDue = Math.max(0, totalTransportDemand - totalTransportPaid);
+      const tripLabel = currentStudent.transportTripType ? ` (${currentStudent.transportTripType})` : '';
+      const routeLabel = currentStudent.transportRouteName ? ` - ${currentStudent.transportRouteName}` : '';
+      transportHeadName = `Transport Fee${tripLabel}${routeLabel}`;
+    }
+
     const newRows: FeeHeadRow[] = [];
     newRows.push({ id: 'last-year-due', name: 'Last Year Dues', dueAmount: 0, paidAmount: 0, selected: false });
     headMap.forEach((due, name) => { if (due > 0) newRows.push({ id: name, name, dueAmount: due, paidAmount: due, selected: true }); });
+    if (transportDue > 0) {
+      newRows.push({
+        id: 'transport-fee',
+        name: transportHeadName,
+        dueAmount: transportDue,
+        paidAmount: transportDue,
+        selected: true
+      });
+    }
     newRows.push({ id: 'late-fine', name: 'Late Fine', dueAmount: 0, paidAmount: 0, selected: false });
     setFeeHeads(newRows);
-    toast({ title: 'Dues Calculated' });
-  }, [currentStudent, feeStructures, selectedMonth, userReceipts, toast]);
+    toast({ title: 'Dues Calculated', description: isTransport ? `Included Transport Fee (${transportHeadName}).` : undefined });
+  }, [currentStudent, feeStructures, selectedMonth, userReceipts, transportRoutes, toast]);
 
   const subtotal = React.useMemo(() => feeHeads.reduce((sum, h) => sum + (h.selected ? Number(h.paidAmount || 0) : 0), 0), [feeHeads]);
   const activeDiscount = React.useMemo(() => selectedDiscountId === 'none' ? null : feeDiscounts?.find(d => d.id === selectedDiscountId), [selectedDiscountId, feeDiscounts]);
@@ -309,7 +350,35 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
         <div className="space-y-6">
             <Card className="rounded-xl border shadow-lg overflow-hidden">
                 <CardHeader className="bg-orange-500 py-2.5 px-6"><CardTitle className="text-sm font-black text-white uppercase tracking-wider">Profile Abstract</CardTitle></CardHeader>
-                <CardContent className="p-0 bg-white"><div className="p-6 flex gap-8"><div className="flex-1 space-y-0.5">{[{ label: 'Name', value: currentStudent?.name }, { label: 'Class', value: studentClass?.name }, { label: 'ID', value: currentStudent?.admissionNo }, { label: 'Type', value: currentStudent?.studentType }].map((item, i) => (<div key={i} className="grid grid-cols-12 gap-2 text-[13px] border-b border-slate-100 py-1.5 last:border-0"><span className="col-span-4 font-bold text-slate-700">{item.label}</span><span className="col-span-1 text-center">:</span><span className="col-span-7 font-medium text-slate-600 truncate">{item.value || '-'}</span></div>)) }</div><div className="shrink-0"><div className="h-36 w-32 rounded-lg border-4 border-slate-50 overflow-hidden bg-slate-100 relative shadow-inner">{currentStudent?.photoUrl ? <Image src={currentStudent.photoUrl} alt="Student" fill className="object-cover" /> : <UserCircle2 className="h-full w-full text-slate-200" />}</div></div></div></CardContent>
+                <CardContent className="p-0 bg-white">
+                  <div className="p-6 flex gap-8">
+                    <div className="flex-1 space-y-0.5">
+                      {[
+                        { label: 'Name', value: currentStudent?.name },
+                        { label: 'Class', value: studentClass?.name },
+                        { label: 'ID', value: currentStudent?.admissionNo },
+                        { label: 'Type', value: currentStudent?.studentType },
+                        {
+                          label: 'Transport',
+                          value: currentStudent?.transportEnrolled
+                            ? `${currentStudent.transportTripType || 'Both Sides'} • ${currentStudent.transportRouteName || 'Enrolled'} (₹${currentStudent.transportFare || 0}/mo)`
+                            : 'None (Private)'
+                        }
+                      ].map((item, i) => (
+                        <div key={i} className="grid grid-cols-12 gap-2 text-[13px] border-b border-slate-100 py-1.5 last:border-0">
+                          <span className="col-span-4 font-bold text-slate-700">{item.label}</span>
+                          <span className="col-span-1 text-center">:</span>
+                          <span className="col-span-7 font-medium text-slate-600 truncate">{item.value || '-'}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="shrink-0">
+                      <div className="h-36 w-32 rounded-lg border-4 border-slate-50 overflow-hidden bg-slate-100 relative shadow-inner">
+                        {currentStudent?.photoUrl ? <Image src={currentStudent.photoUrl} alt="Student" fill className="object-cover" /> : <UserCircle2 className="h-full w-full text-slate-200" />}
+                      </div>
+                    </div>
+                  </div>
+                </CardContent>
             </Card>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <Card className="rounded-xl border shadow-md overflow-hidden bg-[#F5F7FA]"><CardHeader className="py-2.5 px-6 bg-slate-100 border-b"><CardTitle className="text-xs font-black uppercase text-slate-700 tracking-wider">Audit Logic</CardTitle></CardHeader><CardContent className="p-6 space-y-6"><div className="grid grid-cols-2 gap-4"><div className="space-y-1"><Label className="text-[10px] font-black uppercase text-muted-foreground">End Month</Label><Select value={selectedMonth} onValueChange={setSelectedMonth}><SelectTrigger className="h-9 bg-white border-slate-200"><SelectValue /></SelectTrigger><SelectContent className="rounded-xl">{MONTHS.map(m => <SelectItem key={m} value={m} className="font-bold">{m}</SelectItem>)}</SelectContent></Select></div><div className="space-y-1"><Label className="text-[10px] font-black uppercase text-muted-foreground">Receipt Date</Label><Input type="date" value={collectionDate} onChange={e => setSelectedDate(e.target.value)} className="h-9 bg-white border-slate-200 font-bold text-xs" /></div></div><Button className="w-full bg-orange-500 hover:bg-orange-600 font-black uppercase tracking-widest text-[10px] h-10 shadow-lg text-white" onClick={handleGetFee}><Calculator className="mr-2 h-4 w-4" /> COMPUTE DUES</Button></CardContent></Card>

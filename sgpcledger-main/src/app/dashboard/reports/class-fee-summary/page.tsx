@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Download, Loader2 } from 'lucide-react';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import { useSearchParams } from 'next/navigation';
 import { format } from 'date-fns';
@@ -80,7 +82,8 @@ function ClassFeeSummaryContent() {
         theme: 'grid',
     });
 
-    doc.save(`class-fee-summary-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+    await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        doc.save(`class-fee-summary-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
   };
 
   return (

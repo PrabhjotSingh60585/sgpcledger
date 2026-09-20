@@ -51,6 +51,8 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { format, isSameDay, startOfMonth, endOfMonth, eachDayOfInterval, isValid, isWithinInterval, subDays, startOfDay, endOfDay, differenceInCalendarMonths, parseISO } from 'date-fns';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -228,7 +230,8 @@ export function ReportsHub() {
                 body: reportData.map(r => Object.values(r as any)),
                 startY: 85, theme: 'grid', styles: { fontSize: 8 }
             });
-            doc.save(`${selectedReport.title}.pdf`);
+            await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        doc.save(`${selectedReport.title}.pdf`);
         }
     };
 

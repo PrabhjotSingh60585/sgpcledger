@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer';
 import fs from 'fs';
 import path from 'path';
 import { firebaseConfig } from '@/firebase/config';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 export interface SmtpConfig {
   host: string;
@@ -269,33 +270,25 @@ export function getActiveSmtpCredentials(): {
  */
 export async function fetchCloudSmtpConfig(): Promise<Partial<SmtpConfig> | null> {
   try {
-    const projectId = firebaseConfig.projectId;
-    const apiKey = firebaseConfig.apiKey;
-
-    // 1. Try otps/email_gateway first (accessible under open security rules)
-    let res = await fetch(
-      `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/email_gateway?key=${apiKey}`,
-      { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' }
-    ).catch(() => null);
+    const adminDb = getAdminDb();
+    
+    // 1. Try otps/email_gateway first
+    let docSnap = await adminDb.collection('otps').doc('email_gateway').get();
 
     // 2. Fallback to system_settings/email_gateway
-    if (!res || !res.ok) {
-      res = await fetch(
-        `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/system_settings/email_gateway?key=${apiKey}`,
-        { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' }
-      ).catch(() => null);
+    if (!docSnap.exists) {
+      docSnap = await adminDb.collection('system_settings').doc('email_gateway').get();
     }
 
-    if (res && res.ok) {
-      const data = await res.json();
-      const fields = data.fields;
-      if (fields) {
-        const user = fields.user?.stringValue || '';
-        const pass = fields.pass?.stringValue || '';
-        const host = fields.host?.stringValue || 'smtp.gmail.com';
-        const port = Number(fields.port?.integerValue) || 587;
-        const fromEmail = fields.fromEmail?.stringValue || user || 'babaajapalsingh@gmail.com';
-        const fromName = fields.fromName?.stringValue || 'SGPC LEDGER';
+    if (docSnap.exists) {
+      const data = docSnap.data();
+      if (data) {
+        const user = data.user || '';
+        const pass = data.pass || '';
+        const host = data.host || 'smtp.gmail.com';
+        const port = Number(data.port) || 587;
+        const fromEmail = data.fromEmail || user || 'babaajapalsingh@gmail.com';
+        const fromName = data.fromName || 'SGPC LEDGER';
 
         if (user && pass && pass.length >= 8) {
           const config: SmtpConfig = { user, pass, host, port, fromEmail, fromName };
@@ -881,7 +874,9 @@ export async function dispatchRealLiveEmail(params: {
 
   // 2. Active stored SMTP Credentials (with cloud Firestore auto-fallback)
   const creds = await getActiveSmtpCredentialsAsync();
+  console.log(`[EMAIL_DEBUG] Step 2 Active Credentials: isConfigured=${creds.isConfigured}, passLength=${creds.pass?.length}`);
   if (creds.isConfigured && creds.pass && creds.pass.length >= 8) {
+    console.log('[EMAIL_DEBUG] Entering Step 2 (SMTP Dispatch)');
     try {
       const smtpRes = await sendSmtpMail(
         {
@@ -933,7 +928,9 @@ export async function dispatchRealLiveEmail(params: {
 
   // 3. Resend API Key
   const resendKey = process.env.RESEND_API_KEY;
+  console.log(`[EMAIL_DEBUG] Step 3 Resend API: hasKey=${!!resendKey}`);
   if (resendKey) {
+    console.log('[EMAIL_DEBUG] Entering Step 3 (Resend API)');
     try {
       const res = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -976,7 +973,9 @@ export async function dispatchRealLiveEmail(params: {
     process.env.GOOGLE_ACCESS_TOKEN ||
     envFile.GMAIL_ACCESS_TOKEN;
 
+  console.log(`[EMAIL_DEBUG] Step 4 Gmail API: hasLiveToken=${!!liveToken}`);
   if (liveToken) {
+    console.log('[EMAIL_DEBUG] Entering Step 4 (Gmail API)');
     try {
       const boundary = `====_SGPC_LIVE_${Date.now()}_====`;
       const senderFromEmail = runtimeGmailOAuth?.email || fromEmail || envFile.APP_GMAIL_USER || 'babaajapalsingh@gmail.com';

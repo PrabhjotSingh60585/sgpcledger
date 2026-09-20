@@ -20,6 +20,8 @@ import { AuthorizeGmailDialog } from '../receipt/authorize-gmail-dialog';
 import { sendGmailEmailAction, listGoogleDriveFilesAction, uploadApprovedSalaryToDriveAction, createGoogleCalendarEventAction } from '@/app/actions';
 import type { DispatchLetter } from '@/lib/types';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import { cn } from '@/lib/utils';
 
 export function DispatchClient() {
@@ -249,7 +251,8 @@ export function DispatchClient() {
     const cleanText = letter.content.replace(/<[^>]*>/g, '\n').replace(/\n\s*\n/g, '\n');
     const bodyLines = doc.splitTextToSize(cleanText, 210 - (2 * sideMargin));
     doc.text(bodyLines, sideMargin, currentY, { lineHeightFactor: parseFloat(letter.lineHeight || '1.5') || 1.5, align: 'justify' });
-    doc.save(`Letter_${letter.dispatchNo.replace(/\//g, '_')}.pdf`);
+    await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        doc.save(`Letter_${letter.dispatchNo.replace(/\//g, '_')}.pdf`);
   };
 
   const generatePdfBase64 = (letter: DispatchLetter): string => {
@@ -284,7 +287,8 @@ export function DispatchClient() {
     const bodyLines = doc.splitTextToSize(cleanText, 210 - (2 * sideMargin));
     doc.text(bodyLines, sideMargin, currentY, { lineHeightFactor: parseFloat(letter.lineHeight || '1.5') || 1.5, align: 'justify' });
 
-    const dataUri = doc.output('datauristring');
+    const dataUri = await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        doc.output('datauristring');
     return dataUri.split(',')[1];
   };
 

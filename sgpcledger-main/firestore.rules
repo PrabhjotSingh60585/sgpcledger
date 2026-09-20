@@ -150,6 +150,13 @@ service cloud.firestore {
     }
 
     // --- Institutional Registries (Read-Optimized for Stability) ---
+    
+    match /secure_documents/{id} {
+      // Allow public read for external QR code verification. Log does not contain sensitive payload data.
+      allow read, list: if true;
+      allow create, update: if belongsToBranch(request.resource.data.branchId) || isSuperAdmin();
+      allow delete: if false; // Cryptographic logs are immutable
+    }
 
     match /leave_requests/{id} {
       allow read, list: if canAccessBranch(resource.data.branchId);
@@ -178,7 +185,13 @@ service cloud.firestore {
     match /salaries/{id} {
       allow read, list: if canAccessBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
-      allow create, update: if belongsToBranch(request.resource.data.branchId);
+      allow create: if belongsToBranch(request.resource.data.branchId) && 
+        request.resource.data.status != 'approved';
+      allow update: if belongsToBranch(request.resource.data.branchId) && (
+        request.resource.data.status != 'approved' ||
+        isSuperAdmin() || 
+        isAdmin()
+      );
     }
 
     match /dispatch_letters/{id} {

@@ -6,6 +6,8 @@ import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/
 import { Button } from '@/components/ui/button';
 import { Download, HelpCircle, CheckCircle2, ChevronRight, Search, User, MessageSquare, Phone, ShieldCheck, Mail, Zap, FileSearch, Scale, Loader2, Send } from 'lucide-react';
 import jsPDF from 'jspdf';
+import { generateSecurePdf } from '@/lib/secure-export';
+import { firestore } from '@/firebase/firebase';
 import 'jspdf-autotable';
 import { useData } from '@/context/data-context';
 import { Input } from '@/components/ui/input';
@@ -94,7 +96,8 @@ const GuideSectionComponent = ({ title, icon: Icon, content }: GuideSection) => 
       });
       yPos += 5;
     });
-    doc.save(`${title.toLowerCase().replace(/ /g, '_')}_guide.pdf`);
+    await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        doc.save(`${title.toLowerCase().replace(/ /g, '_')}_guide.pdf`);
   };
 
   return (
