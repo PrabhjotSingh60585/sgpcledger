@@ -48,7 +48,7 @@ export async function generateSecurePdf(
       : optionsOrBaseUrl || {};
   
   // Use a sensible default if baseUrl is empty
-  const baseUrl = options.verificationBaseUrl || (typeof window !== 'undefined' ? window.location.origin : 'https://ledger.sgpc.net');
+  const baseUrl = options.verificationBaseUrl || (typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org');
   
   const checksumString = `${docId}|${title}|${timestamp}|${userId}|${branchId}`;
   const checksum = await generateChecksum(checksumString);
@@ -96,9 +96,9 @@ export async function generateSecurePdf(
       const branchDisplay = options.branchName ? options.branchName : branchId;
       const approvalTag = options.approvalStatus || (options.isApproved ? 'Branch Approved' : 'Real-Time Tracked');
       
-      docInstance.text(`SGPC SECURE DOC ID: ${docId}`, 30, pageHeight - 42);
-      docInstance.text(`ISSUED BY: ${creatorInfo}  |  BRANCH: ${branchDisplay}`, 30, pageHeight - 33);
-      docInstance.text(`STATUS: [${approvalTag}]  |  DATE: ${new Date(timestamp).toLocaleString('en-IN')}`, 30, pageHeight - 24);
+      docInstance.text(`SGPC SECURE DOC ID: ${docId}`, 30, 20);
+      docInstance.text(`ISSUED BY: ${creatorInfo}  |  BRANCH: ${branchDisplay}`, 30, 29);
+      docInstance.text(`STATUS: [${approvalTag}]  |  DATE: ${new Date(timestamp).toLocaleString('en-IN')}`, 30, 38);
     }
     
     // Save log to Firestore collection 'secure_documents'

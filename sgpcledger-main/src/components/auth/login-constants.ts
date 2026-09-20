@@ -1,0 +1,133 @@
+import { Building2, ShieldCheck, Users, ShieldAlert, Layers, UserCheck, CalendarCheck, Clock, Package, GraduationCap, HeartPulse, FolderLock } from 'lucide-react';
+
+export type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin';
+
+export const ROLE_PORTAL_DETAILS: Record<
+  RolePortalType,
+  {
+    title: string;
+    portalName: string;
+    badge: string;
+    badgeColor: string;
+    description: string;
+    icon: typeof Building2 | typeof ShieldCheck | typeof Users | typeof ShieldAlert;
+    placeholder: string;
+    scope: string;
+    bgAccent: string;
+  }
+> = {
+  branch: {
+    title: 'Branch Login',
+    portalName: 'Branch Login',
+    badge: 'Branch Level',
+    badgeColor: 'bg-amber-500 text-slate-950 font-black',
+    description: 'Secure login for Branch Managers, Cashiers, and Local Accounts. Manage cash ledgers, bill verifications, and thermal receipts.',
+    icon: Building2,
+    placeholder: 'branch.manager@sgpc.org',
+    scope: 'Branch Operations & Ledgers',
+    bgAccent: 'from-amber-500/10 via-amber-500/5 to-transparent',
+  },
+  admin: {
+    title: 'Admin Login',
+    portalName: 'Admin Login',
+    badge: 'Admin Clearance',
+    badgeColor: 'bg-indigo-600 text-white font-black',
+    description: 'Central login for Head Office Administrators, Audit Controllers, and Global User Governance across all SGPC institutions.',
+    icon: ShieldCheck,
+    placeholder: 'admin@sgpcledger.org',
+    scope: 'Full System Administration',
+    bgAccent: 'from-indigo-600/10 via-indigo-600/5 to-transparent',
+  },
+  staff: {
+    title: 'Staff Login',
+    portalName: 'Staff Login',
+    badge: 'Staff Access',
+    badgeColor: 'bg-emerald-500 text-white font-black',
+    description: 'Fast counter donation receipts, voucher drafts, inventory logs, and daily sewa record keeping for counter clerks and staff.',
+    icon: Users,
+    placeholder: 'staff@sgpc.org',
+    scope: 'Counter & Operational Entry',
+    bgAccent: 'from-emerald-500/10 via-emerald-500/5 to-transparent',
+  },
+  'super-admin': {
+    title: 'Super Admin Login',
+    portalName: 'Super Admin Portal',
+    badge: 'Supreme Authority',
+    badgeColor: 'bg-rose-600 text-white font-black',
+    description: 'Direct root access for Supreme System Architects, Branch Provisioning, Global SMTP, Universal 2FA Policy Tree, and Database Overlord governance.',
+    icon: ShieldAlert,
+    placeholder: 'prabhjotsinghmusic@gmail.com',
+    scope: 'Root Governance & Overlord Terminal',
+    bgAccent: 'from-rose-600/20 via-amber-500/10 to-transparent',
+  },
+};
+
+export const INSTITUTION_CATEGORIES = [
+  {
+    icon: Building2,
+    title: 'SGPC Gurdwaras',
+    desc: 'Golden Temple & Regional Affiliates',
+    color: 'bg-amber-500/15 text-amber-500 border-amber-500/30',
+  },
+  {
+    icon: GraduationCap,
+    title: 'SGPC Colleges & Schools',
+    desc: 'Higher Education & Public Academies',
+    color: 'bg-sky-500/15 text-sky-500 border-sky-500/30',
+  },
+  {
+    icon: HeartPulse,
+    title: 'Charitable Hospitals',
+    desc: 'Medical Institutes & Health Trusts',
+    color: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30',
+  },
+  {
+    icon: FolderLock,
+    title: 'Institutional Records',
+    desc: 'Audit Logs, BRS & Balance Sheets',
+    color: 'bg-indigo-500/15 text-indigo-500 border-indigo-500/30',
+  },
+];
+
+export const EXTENDED_FEATURES = [
+  {
+    icon: Layers,
+    title: 'Double-Entry Ledgers & Cash Book',
+    desc: 'Audit-ready financial day books, real-time trial balance, voucher postings, opening balances, and automated bank reconciliation (BRS).',
+  },
+  {
+    icon: UserCheck,
+    title: 'Staff Faculty Dossier & HR Registry',
+    desc: 'Centralized personnel dossiers with verified photographs, qualifications, subject assignments, biometric machine IDs, and service histories.',
+  },
+  {
+    icon: CalendarCheck,
+    title: 'Automated Salary & 89-Day Break Cycles',
+    desc: 'Comprehensive payroll calculations with EPF (12% / admin charges), ESI (3.25% Employer, 4% Employee), leave accounting, and 89-day contractual break alerts.',
+  },
+  {
+    icon: Clock,
+    title: 'Biometric Attendance & Leave Hub',
+    desc: 'Biometric machine attendance sync, customizable shifts, and multi-tier leave request & approval workflows with automated email alerts.',
+  },
+  {
+    icon: Package,
+    title: 'Procurement Requisitions & Store GRN',
+    desc: 'Storekeeper requisition workflows, purchase orders, budget allocations, goods receipt notes (GRN), and vendor invoice verification.',
+  },
+  {
+    icon: GraduationCap,
+    title: 'Student Fee & Educational Accounts',
+    desc: 'Tuition fee structures, installment tracking, concessions/discounts, fine management, and official thermal/digital student fee receipts.',
+  },
+  {
+    icon: ShieldCheck,
+    title: '2FA OTP & 15-Min Lockout Defense',
+    desc: 'Institutional Gmail OTP verification, 5-minute inactivity session defense, and automated 15-minute brute-force lockout after 5 failed attempts.',
+  },
+  {
+    icon: Building2,
+    title: 'Multi-Branch & Super Admin Governance',
+    desc: 'Granular role isolation across branches (Super Admin, Branch Admin, Staff), branch switching, activity audit logs, and global SMTP controls.',
+  },
+];

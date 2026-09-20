@@ -16,18 +16,18 @@ import { Table, TableBody, TableCell, TableFooter as SummaryFooter, TableHead, T
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Suspense } from 'react';
-import { checkAndSend89DayRemindersAction } from '@/app/actions';
-import { hasPermission } from '@/lib/permission-presets';
 import { cn } from '@/lib/utils';
 import { doc, updateDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
-import { SalaryMismatchPopover } from '../../salary/full-review-tab';
+import { SalaryMismatchPopover } from '../full-review-tab';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { generateSecurePdf } from '@/lib/secure-export';
 
 export const dynamic = 'force-dynamic';
@@ -572,6 +572,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
     const [searchEmp, setSearchEmp] = React.useState('');
     const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
     const [isSavingAll, setIsSavingAll] = React.useState(false);
+    const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
     
     const isAdmin = currentUserRole === 'admin';
     const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
@@ -969,7 +970,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             {
                 creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
                 creatorEmail: currentUserProfile?.email || currentUser?.email || '',
-                branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'SGPC Central Accounts',
+                branchName: currentUserProfile?.displayName || 'SGPC Central Accounts',
                 institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
                 approvalStatus: docState,
                 isApproved: docState === 'Approved',
@@ -984,10 +985,11 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             }
         );
 
-        doc.save(`SalaryBill_${docState}_${reportPeriod.replace(/ /g, '_')}.pdf`);
+        const dataUri = doc.output('datauristring');
+        setPdfPreviewUrl(dataUri);
         toast({
             title: `Salary Bill PDF Exported (${docState})`,
-            description: `Salary bill downloaded with ${docState} watermark and security verification QR code.`
+            description: `Document generated and is now previewing.`
         });
     };
 
@@ -1189,7 +1191,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             {
                 creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Transport Incharge',
                 creatorEmail: currentUserProfile?.email || currentUser?.email || '',
-                branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'SGPC Central Accounts',
+                branchName: currentUserProfile?.displayName || 'SGPC Central Accounts',
                 institutionName: (currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(),
                 approvalStatus: docState,
                 isApproved: docState === 'Approved',
@@ -1197,13 +1199,13 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 approvalRemarks: `Fleet Vehicle & TDS Disbursement Schedule registered in SGPC Ledger [${docState}].`
             }
         );
-        doc.save(`Transport_Fleet_Schedule_${docState}_${currentReportPeriod.replace(/ /g, '_')}.pdf`);
+        const dataUri = doc.output('datauristring');
+        setPdfPreviewUrl(dataUri);
         toast({
-            title: `Fleet Schedule Exported (${docState})`,
-            description: `Transport Fleet Vehicle & TDS Disbursement Schedule [${docState}] downloaded successfully with Security QR Code.`
+            title: `Fleet Schedule PDF Exported (${docState})`,
+            description: `Fleet schedule generated and is now previewing.`
         });
     };
-
     const handleExportExcel = () => {
         const docState = exportState;
         const headers = [
@@ -1285,7 +1287,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             const employeeEsiCell = isVanContractor
                 ? { t: 'n', f: `ROUND(I${rowIndex}*0.01, 0)`, v: empEsi }
                 : (hasEmpEsi
-                    ? { t: 'n', f: `IF(I${rowIndex}<=21000, ROUND(I${rowIndex}*${empEsiRate}, 0), 0)`, v: empEsi }
+                    ? { t: 'n', f: `IF(I${rowIndex}<=21000, ROUND(I${rowIndex}*${empEsiRate}, 0)`, v: empEsi }
                     : 0);
 
             const row = [
@@ -1541,13 +1543,21 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                 <MessageSquare className="h-3 w-3 text-primary" /> Remarks
                             </Label>
                         </div>
+                        <ImportSalaryDialog
+                            buttonVariant="outline"
+                            className="rounded-2xl font-bold h-12 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 shadow-sm"
+                            onImportSuccess={(m, y) => {
+                                setStartMonth(m);
+                                setEndMonth(m);
+                                setYear(y);
+                            }}
+                        />
                         <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={handleExportPdf} disabled={filteredSalaries.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
                         {hasVanContractors && (
                             <Button 
                                 variant="outline" 
                                 className="rounded-2xl font-bold h-12 border-indigo-200 text-indigo-700 bg-indigo-50/60 hover:bg-indigo-100 shadow-sm" 
                                 onClick={handleExportFleetPdf}
-                                disabled={filteredSalaries.length === 0}
                             >
                                 <Bus className="mr-2 h-4 w-4 text-indigo-600" /> Fleet Schedule PDF
                             </Button>
@@ -1741,6 +1751,18 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 </CardContent>
                 <CardFooter className='bg-muted/5 p-6 border-t'><Button onClick={handleApplyPdfSettings} className="rounded-xl font-black h-11 px-8 shadow-md">Save Logic Preferences</Button></CardFooter>
             </Card>
+
+            <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if(!o) setPdfPreviewUrl(null); }}>
+                <DialogContent className="max-w-6xl w-full h-[90vh] p-0 overflow-hidden flex flex-col">
+                    <DialogHeader className="p-4 border-b bg-white dark:bg-slate-900 shrink-0">
+                        <DialogTitle>Document Preview</DialogTitle>
+                        <DialogDescription>Preview the generated PDF securely inside the application.</DialogDescription>
+                    </DialogHeader>
+                    <div className="w-full h-full flex-1 bg-slate-100 dark:bg-slate-800">
+                        {pdfPreviewUrl && <iframe src={pdfPreviewUrl} className="w-full h-full border-0" title="PDF Preview" />}
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

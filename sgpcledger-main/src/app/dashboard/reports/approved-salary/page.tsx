@@ -6,6 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Download, Filter, ChevronLeft, Type, MoveVertical, LayoutGrid, Printer, Loader2, HardDrive, FileSpreadsheet } from 'lucide-react';
 import { uploadApprovedSalaryToDriveAction, exportApprovedSalaryToGoogleSheetsAction } from '@/app/actions';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -128,6 +129,7 @@ function ApprovedSalaryReportContent() {
 
     const [isSavingToDrive, setIsSavingToDrive] = React.useState(false);
     const [isExportingToSheets, setIsExportingToSheets] = React.useState(false);
+    const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
 
     const handleSaveToDrive = async () => {
         const accessToken = currentUserProfile?.gmailAccessToken;
@@ -186,7 +188,7 @@ function ApprovedSalaryReportContent() {
                 {
                     creatorName: currentUserProfile?.displayName || 'Finance Incharge',
                     creatorEmail: currentUserProfile?.email || '',
-                    branchName: currentUserProfile?.branchName || headerFromParams || 'SGPC Central Accounts',
+                    branchName: currentUserProfile?.displayName || headerFromParams || 'SGPC Central Accounts',
                     institutionName: headerFromParams.toUpperCase(),
                     approvalStatus: 'Approved'
                 }
@@ -307,13 +309,17 @@ function ApprovedSalaryReportContent() {
             {
                 creatorName: currentUserProfile?.displayName || 'Finance Incharge',
                 creatorEmail: currentUserProfile?.email || '',
-                branchName: currentUserProfile?.branchName || headerFromParams || 'SGPC Central Accounts',
+                branchName: currentUserProfile?.displayName || headerFromParams || 'SGPC Central Accounts',
                 institutionName: headerFromParams.toUpperCase(),
                 approvalStatus: 'Approved'
             }
         );
-
-        doc.save(`bank-sheet-${headerFromParams.replace(/ /g, '_')}.pdf`);
+        const dataUri = doc.output('datauristring');
+        setPdfPreviewUrl(dataUri);
+        toast({
+            title: `Bank Sheet Exported`,
+            description: `Bank sheet generated and is now previewing.`
+        });
     };
 
     return (
@@ -461,6 +467,18 @@ function ApprovedSalaryReportContent() {
                     </div>
                 </CardContent>
              </Card>
+
+            <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if(!o) setPdfPreviewUrl(null); }}>
+                <DialogContent className="max-w-6xl w-full h-[90vh] p-0 overflow-hidden flex flex-col">
+                    <DialogHeader className="p-4 border-b bg-white dark:bg-slate-900 shrink-0">
+                        <DialogTitle>Document Preview</DialogTitle>
+                        <DialogDescription>Preview the generated PDF securely inside the application.</DialogDescription>
+                    </DialogHeader>
+                    <div className="w-full h-full flex-1 bg-slate-100 dark:bg-slate-800">
+                        {pdfPreviewUrl && <iframe src={pdfPreviewUrl} className="w-full h-full border-0" title="PDF Preview" />}
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

@@ -65,7 +65,7 @@ export default function VerifyClient() {
 
           // Generate scannable QR Code image for the verification URL
           try {
-            const currentUrl = typeof window !== 'undefined' ? window.location.href : `https://ledger.sgpc.net/verify?id=${docId}`;
+            const currentUrl = typeof window !== 'undefined' ? window.location.href : `https://www.sgpcledger.org/verify?id=${docId}`;
             const qr = await QRCode.toDataURL(currentUrl, {
               margin: 1,
               width: 160,
