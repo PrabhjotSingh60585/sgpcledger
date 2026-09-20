@@ -264,7 +264,7 @@ export default function ArrearsTab() {
         setIsCalculating(false);
     };
 
-    const handleDownload = (formatType: 'pdf' | 'excel') => {
+    const handleDownload = async (formatType: 'pdf' | 'excel') => {
         if (arrearsSummary.length === 0) {
             toast({ variant: 'destructive', title: 'Error', description: 'No data to download.' });
             return;

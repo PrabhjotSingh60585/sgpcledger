@@ -128,7 +128,7 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
         });
     }, [salaries, startMonth, endMonth, year, employeesForFilter, isAdmin, selectedUserIdForAdmin, isReviewMode]);
 
-    const handleExportPdf = () => {
+    const handleExportPdf = async () => {
         if (filteredSalaries.length === 0) return;
         const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
         const pageWidth = doc.internal.pageSize.getWidth();

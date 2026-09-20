@@ -45,7 +45,7 @@ export default function StoreLedgerTab() {
   }, [storeLedgerEntries, storeItems, storeFilter]);
 
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (filteredLedger.length === 0) {
       toast({
         variant: 'destructive',

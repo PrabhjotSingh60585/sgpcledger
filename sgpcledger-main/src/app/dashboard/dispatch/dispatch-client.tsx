@@ -220,7 +220,7 @@ export function DispatchClient() {
     }
   };
 
-  const handleDownloadPdf = (letter: DispatchLetter) => {
+  const handleDownloadPdf = async (letter: DispatchLetter) => {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const topMargin = parseInt(letter.topMargin || '25');
     const sideMargin = parseInt(letter.sideMargin || '25');
@@ -255,7 +255,7 @@ export function DispatchClient() {
         doc.save(`Letter_${letter.dispatchNo.replace(/\//g, '_')}.pdf`);
   };
 
-  const generatePdfBase64 = (letter: DispatchLetter): string => {
+  const generatePdfBase64 = async (letter: DispatchLetter): Promise<string> => {
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
     const topMargin = parseInt(letter.topMargin || '25');
     const sideMargin = parseInt(letter.sideMargin || '25');
@@ -306,7 +306,7 @@ export function DispatchClient() {
     
     setIsSendingMail(true);
     try {
-      const fileBase64 = generatePdfBase64(mailLetter);
+      const fileBase64 = await generatePdfBase64(mailLetter);
       const fileName = `Letter_${mailLetter.dispatchNo.replace(/\//g, '_')}.pdf`;
       
       const { success, error, transport } = await sendGmailEmailAction({
