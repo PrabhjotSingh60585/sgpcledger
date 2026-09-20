@@ -19,7 +19,8 @@ import {
   Package, 
   Sparkles,
   ArrowRight,
-  PhoneCall
+  PhoneCall,
+  Landmark
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -31,21 +32,20 @@ export default function LoginLandingPage() {
 
   return (
     <main className="min-h-screen bg-[#020813] selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden flex flex-col relative">
-      {/* Dynamic Love/Warm Multi-Color Background */}
+      {/* Dynamic Professional Live Background */}
       <div className="fixed inset-0 z-0 flex items-center justify-center pointer-events-none overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#4c0519_0%,#020813_80%)] opacity-80" />
-        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-pink-600/20 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '7s' }} />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-fuchsia-600/20 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '9s' }} />
-        <div className="absolute top-[40%] right-[20%] w-[40%] h-[40%] bg-orange-600/15 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '11s' }} />
-        <div className="absolute bottom-[20%] left-[20%] w-[40%] h-[40%] bg-rose-600/15 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '8s' }} />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#0f172a_0%,#020813_80%)] opacity-80" />
+        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-blue-600/15 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '8s' }} />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-emerald-600/15 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '10s' }} />
+        <div className="absolute top-[40%] right-[20%] w-[40%] h-[40%] bg-indigo-600/10 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '12s' }} />
         
         {/* Animated Grid lines */}
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff05_1px,transparent_1px),linear-gradient(to_bottom,#ffffff05_1px,transparent_1px)] bg-[size:64px_64px] pointer-events-none opacity-40" />
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:64px_64px] pointer-events-none opacity-50" />
 
         {/* Floating Abstract Icons for "Live Background" Feel */}
-        <GraduationCap className="absolute top-[15%] right-[15%] w-32 h-32 text-pink-500/10 -rotate-12 animate-[bounce_10s_ease-in-out_infinite]" />
-        <HeartPulse className="absolute bottom-[20%] left-[10%] w-40 h-40 text-rose-500/10 rotate-12 animate-[bounce_12s_ease-in-out_infinite]" />
-        <Users className="absolute top-[40%] left-[5%] w-24 h-24 text-fuchsia-500/10 -rotate-6 animate-[bounce_8s_ease-in-out_infinite]" />
+        <Landmark className="absolute top-[15%] right-[15%] w-32 h-32 text-blue-500/5 -rotate-12 animate-[bounce_10s_ease-in-out_infinite]" />
+        <Layers className="absolute bottom-[20%] left-[10%] w-40 h-40 text-emerald-500/5 rotate-12 animate-[bounce_12s_ease-in-out_infinite]" />
+        <ShieldCheck className="absolute top-[40%] left-[5%] w-24 h-24 text-indigo-500/5 -rotate-6 animate-[bounce_8s_ease-in-out_infinite]" />
       </div>
 
       <section id="hero" className="relative pt-24 pb-20 lg:pt-32 lg:pb-32 flex flex-col justify-center min-h-[85vh]">
@@ -53,21 +53,26 @@ export default function LoginLandingPage() {
           {/* Main Hero Header */}
           <div className="max-w-4xl xl:max-w-5xl space-y-6">
             <div className="flex flex-wrap items-center gap-3">
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 border border-white/20 backdrop-blur-md text-xs font-black uppercase tracking-widest text-pink-400 shadow-[0_0_15px_rgba(244,114,182,0.3)]">
-                <Sparkles className="h-4 w-4 text-pink-400" />
-                <span>SGPC Ledger</span>
+              <div className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-2xl bg-slate-900/50 border border-slate-700/50 backdrop-blur-xl shadow-2xl">
+                <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-inner">
+                  <Landmark className="h-4 w-4 text-white" />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 leading-none">Traditional Values</span>
+                  <span className="text-sm font-black uppercase tracking-wider text-slate-100 leading-tight">SGPC Ledger</span>
+                </div>
               </div>
-              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-orange-500/20 to-rose-500/20 border border-orange-500/30 backdrop-blur-md text-[11px] font-black uppercase tracking-wider text-orange-300">
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-gradient-to-r from-sky-500/10 to-indigo-500/10 border border-sky-500/20 backdrop-blur-md text-[11px] font-black uppercase tracking-wider text-sky-400">
                 <span>Mobile & Desktop App Coming Soon</span>
               </div>
             </div>
 
             <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-black tracking-tight text-white leading-[1.08] uppercase">
-              The Ultimate <span className="text-transparent bg-clip-text bg-gradient-to-r from-pink-400 via-rose-400 to-orange-400">School Management</span> & Accounting ERP
+              The Ultimate <span className="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-indigo-400">School Management</span> & Accounting ERP
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg xl:text-xl text-slate-200 font-medium leading-relaxed max-w-3xl">
-              Since 2025 LedgerLink empowers schools with audit-ready double-entry accounting, automated staff payroll, student fee tracking, biometric sync, and high-end security—all tailored for educational excellence.
+              Since 2025 SGPC Ledger empowers schools with audit-ready double-entry accounting, automated staff payroll, student fee tracking, biometric sync, and high-end security—all tailored for educational excellence.
             </p>
 
             {/* Verification & Security Highlights */}
@@ -144,7 +149,7 @@ export default function LoginLandingPage() {
               <p className="text-slate-400 font-medium text-lg">Everything a school needs to operate transparently, securely, and efficiently.</p>
             </div>
             <Link href="/features">
-              <Button size="lg" className="rounded-full bg-rose-500 hover:bg-rose-400 text-white font-black h-12 px-8 uppercase tracking-widest gap-2 shadow-xl shadow-rose-500/20">
+              <Button size="lg" className="rounded-full bg-sky-500 hover:bg-sky-400 text-slate-950 font-black h-12 px-8 uppercase tracking-widest gap-2 shadow-xl shadow-sky-500/20">
                 View All Features <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>
@@ -157,7 +162,7 @@ export default function LoginLandingPage() {
                 <div key={idx} className="group relative p-6 rounded-3xl bg-slate-800/50 border border-white/5 hover:bg-slate-800 transition-colors flex flex-col h-full">
                   <div className="flex items-center justify-between mb-4">
                     <div className="h-12 w-12 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner">
-                      <Icon className="h-5 w-5 text-rose-400" />
+                      <Icon className="h-5 w-5 text-sky-400" />
                     </div>
                     {feat.isAdvanced ? (
                       <Badge variant="outline" className="border-indigo-500/30 text-indigo-400 bg-indigo-500/10 text-[9px] font-black uppercase">Advanced</Badge>

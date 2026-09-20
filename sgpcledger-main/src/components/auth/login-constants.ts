@@ -138,22 +138,4 @@ export const EXTENDED_FEATURES = [
     desc: 'Granular role isolation across branches (Super Admin, Branch Admin, Staff), branch switching, activity audit logs, and global SMTP controls.',
     isAdvanced: true,
   },
-  {
-    icon: CalendarCheck,
-    title: 'Digital Result Cards & Examination',
-    desc: 'Customizable grading systems, automated transcript generation, subject-wise performance analytics, and one-click term report printing.',
-    isAdvanced: true,
-  },
-  {
-    icon: WifiOff,
-    title: 'Library & Asset Management',
-    desc: 'Barcode scanning for book issuance, penalty calculation, digital catalog search, and comprehensive school asset depreciation tracking.',
-    isAdvanced: true,
-  },
-  {
-    icon: Code2,
-    title: 'Transport & Fleet Operations',
-    desc: 'Vehicle maintenance logs, route fee mapping, driver allocation, and automated fuel efficiency metrics.',
-    isAdvanced: true,
-  }
 ];
