@@ -1,0 +1,173 @@
+'use client';
+
+import * as React from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { useData } from '@/context/data-context';
+import { addDoc, collection, getDocs, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '@/firebase/firebase';
+import { Copy, Key, Server, Webhook } from 'lucide-react';
+import type { ApiKey } from '@/lib/types';
+
+export default function ApiIntegrationPage() {
+    const { currentUser, currentBranch } = useData();
+    const { toast } = useToast();
+    const [apiKey, setApiKey] = React.useState<ApiKey | null>(null);
+    const [loading, setLoading] = React.useState(true);
+    const [isGenerating, setIsGenerating] = React.useState(false);
+    
+    // In production this URL would be dynamic based on the actual domain
+    const webhookUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/attendance/biometric/sync` : '';
+
+    React.useEffect(() => {
+        if (!currentBranch?.id) return;
+        
+        const fetchApiKey = async () => {
+            try {
+                const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranch.id), where('status', '==', 'active'));
+                const snapshot = await getDocs(q);
+                if (!snapshot.empty) {
+                    setApiKey({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as ApiKey);
+                }
+            } catch (error) {
+                console.error("Error fetching API key:", error);
+            } finally {
+                setLoading(false);
+            }
+        };
+
+        fetchApiKey();
+    }, [currentBranch]);
+
+    const generateApiKey = async () => {
+        if (!currentBranch?.id || !currentUser?.uid) return;
+        
+        setIsGenerating(true);
+        try {
+            // Revoke old keys
+            const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranch.id), where('status', '==', 'active'));
+            const snapshot = await getDocs(q);
+            
+            const batchPromises = snapshot.docs.map(d => updateDoc(doc(db, 'api_keys', d.id), { status: 'revoked' }));
+            await Promise.all(batchPromises);
+
+            // Generate new key (Random 32 char hex string)
+            const array = new Uint8Array(16);
+            crypto.getRandomValues(array);
+            const newKey = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+            
+            const newDocRef = await addDoc(collection(db, 'api_keys'), {
+                branchId: currentBranch.id,
+                key: newKey,
+                name: 'Biometric Default Key',
+                status: 'active',
+                createdAt: new Date().toISOString(),
+                createdBy: currentUser.uid,
+            });
+
+            setApiKey({
+                id: newDocRef.id,
+                branchId: currentBranch.id,
+                key: newKey,
+                name: 'Biometric Default Key',
+                status: 'active',
+                createdAt: new Date().toISOString(),
+                createdBy: currentUser.uid,
+            });
+
+            toast({ title: 'Success', description: 'New API Key generated successfully.' });
+        } catch (error) {
+            console.error("Error generating API key:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to generate API Key.' });
+        } finally {
+            setIsGenerating(false);
+        }
+    };
+
+    const copyToClipboard = (text: string) => {
+        navigator.clipboard.writeText(text);
+        toast({ title: 'Copied', description: 'Copied to clipboard.' });
+    };
+
+    if (loading) return <div className="p-8">Loading API configuration...</div>;
+
+    return (
+        <div className="space-y-8">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+                        API Integration
+                    </h1>
+                    <p className="text-muted-foreground">
+                        Configure Third-Party API settings for biometric devices.
+                    </p>
+                </div>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Key className="w-5 h-5 text-primary" /> Authentication Key</CardTitle>
+                        <CardDescription>
+                            Generate an API Key to authenticate your biometric software (Attendance.in).
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {apiKey ? (
+                            <div className="p-4 bg-muted rounded-md space-y-2">
+                                <p className="text-sm font-medium text-muted-foreground">Active Bearer Token</p>
+                                <div className="flex items-center justify-between bg-background p-2 border rounded">
+                                    <code className="text-sm font-mono break-all">{apiKey.key}</code>
+                                    <Button variant="ghost" size="icon" onClick={() => copyToClipboard(apiKey.key)}>
+                                        <Copy className="w-4 h-4" />
+                                    </Button>
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-2">
+                                    Created at: {new Date(apiKey.createdAt).toLocaleString()}
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-200 rounded-md text-sm">
+                                No active API key found. Generate one to connect your devices.
+                            </div>
+                        )}
+                        <Button onClick={generateApiKey} disabled={isGenerating}>
+                            {apiKey ? 'Regenerate Key' : 'Generate API Key'}
+                        </Button>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Webhook className="w-5 h-5 text-primary" /> Endpoint URL</CardTitle>
+                        <CardDescription>
+                            Configure this URL in your Attendance.in Third-party API Integration page.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                         <div className="p-4 bg-muted rounded-md space-y-2">
+                                <p className="text-sm font-medium text-muted-foreground">API URL (HTTP POST)</p>
+                                <div className="flex items-center justify-between bg-background p-2 border rounded">
+                                    <code className="text-sm font-mono text-primary break-all">{webhookUrl}</code>
+                                    <Button variant="ghost" size="icon" onClick={() => copyToClipboard(webhookUrl)}>
+                                        <Copy className="w-4 h-4" />
+                                    </Button>
+                                </div>
+                            </div>
+                            
+                            <div className="text-sm space-y-2 mt-4 text-muted-foreground">
+                                <p><strong>Instructions for Attendance.in:</strong></p>
+                                <ul className="list-disc pl-5 space-y-1">
+                                    <li>Set <strong>Request Method</strong> to POST.</li>
+                                    <li>Set <strong>Auth Type</strong> to Bearer token and paste the key.</li>
+                                    <li>Set <strong>Content-Type</strong> to application/json.</li>
+                                    <li>Enable <strong>Active Parallel Third-party API Transfer</strong>.</li>
+                                </ul>
+                            </div>
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+    );
+}

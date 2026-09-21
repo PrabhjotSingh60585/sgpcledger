@@ -1,0 +1,125 @@
+import { NextResponse } from 'next/server';
+import { getAdminDb } from '@/lib/firebase-admin';
+import type { AttendanceLog } from '@/lib/types';
+import crypto from 'crypto';
+
+export async function POST(req: Request) {
+  try {
+    // 1. Authenticate Request using API Key (Bearer Token)
+    const authorization = req.headers.get('authorization');
+    const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+
+    if (!token) {
+      return NextResponse.json({ error: 'Unauthorized: Missing API Key' }, { status: 401 });
+    }
+
+    const db = getAdminDb();
+    
+    // Find the branch associated with this API key
+    const apiKeysSnapshot = await db.collection('api_keys')
+      .where('key', '==', token)
+      .where('status', '==', 'active')
+      .limit(1)
+      .get();
+
+    if (apiKeysSnapshot.empty) {
+      return NextResponse.json({ error: 'Unauthorized: Invalid API Key' }, { status: 401 });
+    }
+
+    const apiKeyDoc = apiKeysSnapshot.docs[0];
+    const branchId = apiKeyDoc.data().branchId;
+    
+    // Update lastUsedAt in the background
+    apiKeyDoc.ref.update({ lastUsedAt: new Date().toISOString() }).catch(console.error);
+
+    // 2. Parse payload
+    const body = await req.json();
+    const records = Array.isArray(body) ? body : [body];
+
+    const results = { successful: 0, failed: 0, duplicates: 0, errors: [] as any[] };
+
+    for (const record of records) {
+      try {
+        const {
+          DevicesId = '',
+          DeviceName = '',
+          EmployeeCode = '',
+          PunchDateAndTime = '',
+          PunchMode = '',
+          SerialNo = ''
+        } = record;
+
+        if (!EmployeeCode || !PunchDateAndTime) {
+          results.failed++;
+          results.errors.push({ record, error: 'Missing EmployeeCode or PunchDateAndTime' });
+          continue;
+        }
+
+        // 3. Resolve Employee
+        const employeesSnapshot = await db.collection('employees')
+          .where('branchId', '==', branchId)
+          .where('biometricId', '==', EmployeeCode)
+          .limit(1)
+          .get();
+
+        let employeeId = undefined;
+        if (!employeesSnapshot.empty) {
+          employeeId = employeesSnapshot.docs[0].id;
+        } else {
+          const fallbackSnapshot = await db.collection('employees')
+            .where('branchId', '==', branchId)
+            .where('employeeId', '==', EmployeeCode)
+            .limit(1)
+            .get();
+          
+          if (!fallbackSnapshot.empty) {
+            employeeId = fallbackSnapshot.docs[0].id;
+          }
+        }
+
+        // 4. Generate Unique ID
+        const idempotencyKey = SerialNo 
+          ? `tx_${SerialNo}` 
+          : crypto.createHash('sha256').update(`${branchId}_${EmployeeCode}_${PunchDateAndTime}`).digest('hex');
+
+        const logRef = db.collection('attendance_logs').doc(idempotencyKey);
+        
+        const existingDoc = await logRef.get();
+        if (existingDoc.exists) {
+          results.duplicates++;
+          continue; // skip
+        }
+
+        // 5. Insert Log
+        const logData: AttendanceLog = {
+          id: idempotencyKey,
+          branchId,
+          employeeId,
+          biometricId: EmployeeCode,
+          deviceId: DevicesId,
+          deviceName: DeviceName,
+          punchTime: PunchDateAndTime,
+          punchType: PunchMode || 'IN',
+          syncStatus: 'success',
+          source: 'biometric_api',
+          createdAt: new Date().toISOString()
+        };
+
+        await logRef.set(logData);
+        results.successful++;
+      } catch (err: any) {
+        results.failed++;
+        results.errors.push({ record, error: err.message });
+      }
+    }
+
+    return NextResponse.json({
+      message: 'Batch processed',
+      ...results
+    }, { status: 200 });
+
+  } catch (error: any) {
+    console.error('Error in Biometric Sync API:', error);
+    return NextResponse.json({ error: 'Internal Server Error', details: error.message }, { status: 500 });
+  }
+}

@@ -1541,3 +1541,27 @@ export type ApprovalRequest = {
  */
 export type UserPermissionOverrides = Record<string, Record<string, boolean>>;
 
+export type ApiKey = {
+  id: string;
+  branchId: string;
+  key: string; 
+  name: string;
+  createdAt: string;
+  createdBy: string;
+  lastUsedAt?: string;
+  status: 'active' | 'revoked';
+};
+
+export type AttendanceLog = {
+  id: string;
+  branchId: string;
+  employeeId?: string;
+  biometricId: string;
+  deviceId: string;
+  deviceName?: string;
+  punchTime: string;
+  punchType: string;
+  syncStatus: 'success' | 'failed';
+  source: 'biometric_api' | 'manual';
+  createdAt: string;
+};

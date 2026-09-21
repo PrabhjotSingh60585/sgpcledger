@@ -182,6 +182,18 @@ service cloud.firestore {
       allow create, update: if belongsToBranch(request.resource.data.branchId);
     }
 
+    match /attendance_logs/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if false;
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /api_keys/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if false;
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
     match /salaries/{id} {
       allow read, list: if canAccessBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
