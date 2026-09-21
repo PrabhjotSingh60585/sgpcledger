@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import mysql from 'mysql2/promise';
 
 export type RawBiometricPunch = {
   biometricId: string;
@@ -10,23 +11,7 @@ export type RawBiometricPunch = {
   deviceName?: string;
 };
 
-// Node-ADODB only works on Windows
-const isWindows = process.platform === 'win32';
-let ADODB: any = null;
-if (isWindows) {
-  try {
-    ADODB = require('node-adodb');
-  } catch (e) {
-    console.warn("node-adodb not found or failed to load");
-  }
-}
-
 export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
-  if (!isWindows || !ADODB) {
-    console.error("MS Access integration is only supported on Windows with node-adodb installed.");
-    return [];
-  }
-
   try {
     const configPath = path.join(process.cwd(), 'biometric.config.json');
     if (!fs.existsSync(configPath)) {
@@ -35,29 +20,37 @@ export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
     }
 
     const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-    const mdbPath = config.msAccessDbPath;
+    const mysqlConfig = config.mysql;
 
-    if (!mdbPath || !fs.existsSync(mdbPath)) {
-      console.error(`MS Access DB not found at: ${mdbPath}`);
+    if (!mysqlConfig || !mysqlConfig.host || !mysqlConfig.database) {
+      console.error("MySQL configuration missing in biometric.config.json");
       return [];
     }
 
-    // Connect to MS Access Database
-    const connectionString = `Provider=Microsoft.Jet.OLEDB.4.0;Data Source=${mdbPath};`;
-    const connection = ADODB.open(connectionString);
+    // Connect to MySQL
+    const connection = await mysql.createConnection({
+      host: mysqlConfig.host,
+      user: mysqlConfig.user,
+      password: mysqlConfig.password || '',
+      database: mysqlConfig.database,
+      port: mysqlConfig.port || 3306,
+    });
     
     // Query the AttendanceLogs table (based on Realtime Desktop software standard)
-    const logs = await connection.query('SELECT * FROM AttendanceLogs');
+    const [rows]: any = await connection.execute('SELECT * FROM AttendanceLogs');
+
+    await connection.end();
 
     // Map the database rows to our standard format
-    const formattedPunches: RawBiometricPunch[] = logs.map((row: any) => {
+    const formattedPunches: RawBiometricPunch[] = rows.map((row: any) => {
       
-      // Handle Date formatting if LogDate is returned as a Date object by ADODB
+      // Handle Date formatting
       let formattedLogDate = '';
       if (row.LogDate instanceof Date) {
-        formattedLogDate = row.LogDate.toISOString().split('T')[0];
+        // Adjust for timezone offset to get the correct YYYY-MM-DD
+        const dateOffset = new Date(row.LogDate.getTime() - (row.LogDate.getTimezoneOffset() * 60000));
+        formattedLogDate = dateOffset.toISOString().split('T')[0];
       } else if (typeof row.LogDate === 'string') {
-        // e.g. "2026-09-21 00:00:00" -> "2026-09-21"
         formattedLogDate = row.LogDate.split(' ')[0];
       }
 
@@ -80,7 +73,7 @@ export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
 
     return formattedPunches.filter(p => p.biometricId && p.logDate);
   } catch (error) {
-    console.error('Failed to read from MS Access database:', error);
+    console.error('Failed to read from MySQL database:', error);
     return [];
   }
 }

@@ -1,5 +1,11 @@
 {
-  "msAccessDbPath": "C:\\Biometric\\AttendanceLogs.mdb",
+  "mysql": {
+    "host": "localhost",
+    "user": "root",
+    "password": "",
+    "database": "sgpc_biometric",
+    "port": 3306
+  },
   "allowedIPs": [
     "127.0.0.1",
     "192.168",
