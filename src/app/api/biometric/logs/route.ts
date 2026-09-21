@@ -15,7 +15,7 @@ export async function GET(req: Request) {
       }
     }
 
-    const rawPunches = getLocalPunches();
+    const rawPunches = await getLocalPunches();
 
     // Aggregate into daily BiometricRecords per employee
     // Key format: "employeeId_date"
