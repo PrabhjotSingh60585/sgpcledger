@@ -292,28 +292,34 @@ function BiometricUploadCard() {
     try {
       const startDate = format(new Date(year, month - 1, 1), 'yyyy-MM-dd');
       const endDate = format(new Date(year, month, 0), 'yyyy-MM-dd');
-      const serverEndpoint = "http://166.0.242.36:90/";
+      
+      const res = await fetch('/api/biometric/logs?raw=true');
+      const json = await res.json();
+      
+      if (!json.success) throw new Error(json.error || 'Failed to fetch logs');
+      const rawData = json.data || [];
+      
+      // Filter data by selected date range
+      const data = rawData.filter((log: any) => {
+        return log.logDate >= startDate && log.logDate <= endDate;
+      });
 
-      const { data, error } = await fetchBiometricLogsAction(serverEndpoint, startDate, endDate);
-
-      if (error) throw new Error(error);
       if (data && data.length > 0) {
         // Convert to synthetic JSON/CSV file and parse
         const lines = ["UserID\tDateTime\tVerifyMode\tInOutMode"];
         for (const log of data) {
-          const uid = log.UserID || log.uid || log.id;
-          const dt = `${log.Date || log.date} ${log.CheckIn || log.time || '09:00:00'}`;
-          lines.push(`${uid}\t${dt}\t1\t0`);
-          if (log.CheckOut && log.CheckOut !== log.CheckIn) {
-            lines.push(`${uid}\t${log.Date || log.date} ${log.CheckOut}\t1\t1`);
-          }
+          const uid = log.biometricId;
+          const dt = `${log.logDate} ${log.logTime}`;
+          // InOutMode: 0 = In, 1 = Out
+          const mode = (log.direction && log.direction.toLowerCase() === 'out') ? '1' : '0';
+          lines.push(`${uid}\t${dt}\t1\t${mode}`);
         }
         const blob = new Blob([lines.join("\n")], { type: 'text/plain' });
         const synthFile = new File([blob], "terminal_live_sync.log");
         await runUniversalParser(synthFile);
-        toast({ title: "Live Sync Active", description: `Captured ${data.length} records from terminal.` });
+        toast({ title: "Live Sync Active", description: `Captured ${data.length} records from terminal & DB.` });
       } else {
-        toast({ title: "No Data Found", description: "No punch logs returned for the period." });
+        toast({ title: "No Data Found", description: `No punch logs returned for ${startDate} to ${endDate}.` });
       }
     } catch (e: any) {
       toast({ variant: 'destructive', title: "Link Failure", description: e.message });

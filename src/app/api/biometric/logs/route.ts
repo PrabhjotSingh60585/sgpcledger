@@ -15,7 +15,17 @@ export async function GET(req: Request) {
       }
     }
 
+    const { searchParams } = new URL(req.url);
+    const raw = searchParams.get('raw') === 'true';
+
     const rawPunches = await getLocalPunches();
+
+    if (raw) {
+      return NextResponse.json({
+        success: true,
+        data: rawPunches
+      });
+    }
 
     // Aggregate into daily BiometricRecords per employee
     // Key format: "employeeId_date"
