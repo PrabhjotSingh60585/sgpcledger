@@ -1,0 +1,252 @@
+'use client';
+
+import * as React from 'react';
+import { OverviewCards } from '@/components/dashboard/overview-cards';
+import { RecentActivity } from '@/components/dashboard/recent-activity';
+import { OperationalClearanceCard } from '@/components/dashboard/operational-clearance-card';
+import { useData } from '@/context/data-context';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Filter, X, LayoutGrid, Clock, Zap, Loader2, RefreshCw } from 'lucide-react';
+import { format, startOfMonth, endOfMonth, subMonths, startOfQuarter, endOfQuarter, min, max, isValid, parseISO } from 'date-fns';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { SuperAdminCommandCenter } from '@/components/super-admin/super-admin-command-center';
+import { BudgetsHub } from '@/components/budgets/budgets-hub';
+import { FeesHub } from '@/components/fees/fees-hub';
+import { BranchApprovalDispatch } from '@/components/dashboard/branch-approval-dispatch';
+import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Wallet, GraduationCap } from 'lucide-react';
+
+export default function DashboardPage() {
+  const { currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
+  const isAdmin = currentUserRole === 'admin';
+  const isBranch = currentUserRole === 'branch';
+  const roleType = (isSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'branch' | 'user';
+
+  const canSeeSlide = (featureId: string) => {
+      if (isSuperAdmin) return true;
+      if (roleType === 'admin') return rolePermissions?.admin?.[featureId] !== false;
+      if (roleType === 'branch') return rolePermissions?.branch?.[featureId] !== false;
+      return false;
+  };
+
+  const [startDate, setStartDate] = React.useState<string>('2026-04-01');
+  const [endDate, setEndDate] = React.useState<string>(format(new Date(), 'yyyy-MM-dd'));
+  const [quickRange, setQuickRange] = React.useState<string>('all-time');
+
+  React.useEffect(() => {
+    if (isLoading || quickRange !== 'all-time') return;
+
+    const allDates: Date[] = [];
+    if (advances && advances.length > 0) {
+        advances.forEach(a => {
+            const d = parseISO(a.date);
+            if (isValid(d)) allDates.push(d);
+        });
+    }
+    if (expenses && expenses.length > 0) {
+        expenses.forEach(e => {
+            const d = parseISO(e.date);
+            if (isValid(d)) allDates.push(d);
+        });
+    }
+    if (salaries && salaries.length > 0) {
+        salaries.forEach(s => {
+            const d = new Date(s.year, s.month - 1);
+            if (isValid(d)) allDates.push(d);
+        });
+    }
+
+    if (allDates.length > 0) {
+        const earliestDate = '2026-04-01'; // Force start of fiscal year 2026-27
+        const latestDate = format(max(allDates), 'yyyy-MM-dd');
+        if (earliestDate !== startDate || latestDate !== endDate) {
+            setStartDate(earliestDate);
+            setEndDate(latestDate);
+        }
+    } else if (!startDate || !endDate) {
+        setStartDate('2026-04-01');
+        setEndDate(format(new Date(), 'yyyy-MM-dd'));
+    }
+  }, [advances, expenses, salaries, isLoading, quickRange, startDate, endDate]);
+
+  const handleQuickRangeChange = (value: string) => {
+    setQuickRange(value);
+    if (value === 'all-time') {
+        setStartDate('2026-04-01');
+        setEndDate(format(new Date(), 'yyyy-MM-dd'));
+        return;
+    }
+    const now = new Date();
+    let start: Date;
+    let end: Date = now;
+    switch (value) {
+      case 'today': start = now; end = now; break;
+      case 'this-month': start = startOfMonth(now); end = endOfMonth(now); break;
+      case 'last-month': start = startOfMonth(subMonths(now, 1)); end = endOfMonth(subMonths(now, 1)); break;
+      case 'this-quarter': start = startOfQuarter(now); end = endOfQuarter(now); break;
+      case 'this-year':
+        start = new Date(2026, 3, 1);
+        end = new Date(2027, 2, 31);
+        break;
+      default: return;
+    }
+    setStartDate(format(start, 'yyyy-MM-dd'));
+    setEndDate(format(end, 'yyyy-MM-dd'));
+  };
+
+  if (!startDate || !endDate || isLoading) return (
+    <div className="flex h-[60svh] w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-slate-900">
+            <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">Initializing Data Stream...</p>
+        </div>
+    </div>
+  );
+
+  // 1. Super Admin: Command Center strictly isolated to Super Admin
+  if (isSuperAdmin) {
+    return <SuperAdminCommandCenter />;
+  }
+
+  // 2. Staff / User: Dedicated Employee Self-Service Dashboard
+  if (roleType === 'user' && !isAdmin && !isBranch) {
+    return <StaffSelfServiceDashboard />;
+  }
+
+  // 3. Admin & Branch: Dedicated Respective Dashboards
+  return (
+    <Tabs defaultValue="overview" className="w-full space-y-6 md:space-y-10 animate-in fade-in duration-500">
+      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+        <TabsList className="h-12 bg-white/40 dark:bg-slate-900/40 backdrop-blur-xl border shadow-sm rounded-2xl">
+            <TabsTrigger value="overview" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                <LayoutGrid className="h-4 w-4" /> Overview
+            </TabsTrigger>
+            {(isAdmin || isBranch) && canSeeSlide('budget') && (
+                <TabsTrigger value="budgets" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                    <Wallet className="h-4 w-4" /> Budget Builder
+                </TabsTrigger>
+            )}
+            {(isAdmin || isBranch) && canSeeSlide('fee') && (
+                <TabsTrigger value="fees" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                    <GraduationCap className="h-4 w-4" /> Fee Management
+                </TabsTrigger>
+            )}
+        </TabsList>
+      </div>
+
+      <TabsContent value="overview" className="space-y-6 md:space-y-10 mt-0">
+      <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-6 md:gap-8">
+        <div className="space-y-1">
+            <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[8px] md:text-[10px]">
+                <LayoutGrid className="h-3 w-3" />
+                Institutional Command Center
+            </div>
+            <h1 className="text-3xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
+                {isAdmin ? 'Consolidated Hub' : 'Branch Overview'}
+            </h1>
+            <p className="text-muted-foreground font-medium text-base md:text-lg max-w-2xl">
+                Real-time financial performance and audit tracking for Fiscal 2026-27.
+            </p>
+        </div>
+        
+        <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-3 md:p-4 rounded-3xl md:rounded-[2.5rem] border shadow-xl text-slate-900">
+            <div className="grid gap-1.5 px-2">
+                <Label className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Quick Range</Label>
+                <Select value={quickRange} onValueChange={handleQuickRangeChange}>
+                    <SelectTrigger className="w-full sm:w-[160px] border-none bg-primary/5 rounded-xl h-10 text-xs font-black uppercase tracking-tighter text-slate-900">
+                        <Zap className="h-3 w-3 mr-2 text-primary" />
+                        <SelectValue placeholder="Period" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
+                        <SelectItem value="all-time" className="font-bold">2026-27 All-Time</SelectItem>
+                        <SelectItem value="today" className="font-bold">Today</SelectItem>
+                        <SelectItem value="this-month" className="font-bold">This Month</SelectItem>
+                        <SelectItem value="last-month" className="font-bold">Last Month</SelectItem>
+                        <SelectItem value="this-quarter" className="font-bold">This Quarter</SelectItem>
+                        <SelectItem value="this-year" className="font-bold">Financial Year</SelectItem>
+                        <SelectItem value="custom" className="font-bold">Custom Range</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+
+            <div className="grid gap-1.5 px-2 border-l">
+                <Label className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Date Range</Label>
+                <div className="flex items-center gap-2">
+                    <Input type="date" value={startDate} onChange={e => { setStartDate(e.target.value); setQuickRange('custom'); }} className="w-28 md:w-32 border-none bg-muted/50 rounded-xl h-10 text-[10px] md:text-xs font-bold text-slate-900" />
+                    <span className="text-muted-foreground text-[8px] md:text-[10px] font-black">TO</span>
+                    <Input type="date" value={endDate} onChange={e => { setEndDate(e.target.value); setQuickRange('custom'); }} className="w-28 md:w-32 border-none bg-muted/50 rounded-xl h-10 text-[10px] md:text-xs font-bold text-slate-900" />
+                </div>
+            </div>
+
+            {isAdmin && (
+                <div className="grid gap-1.5 px-2 border-l">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Branch Scope</Label>
+                    <div className="flex items-center gap-2">
+                        <Select value={selectedUserIdForAdmin || 'all-users'} onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}>
+                            <SelectTrigger id="user-filter" className="w-[200px] border-none shadow-none h-10 bg-muted/50 rounded-xl font-bold text-xs text-slate-900"><SelectValue placeholder="All Branches" /></SelectTrigger>
+                            <SelectContent className="rounded-xl shadow-2xl border-primary/10 text-slate-900">
+                                <SelectItem value="all-users" className="font-bold text-primary italic">Consolidated View (All)</SelectItem>
+                                {safeNonAdminUsers.map(user => (<SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>))}
+                            </SelectContent>
+                        </Select>
+                        {selectedUserIdForAdmin && (<Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl" onClick={() => setSelectedUserIdForAdmin(null)}><X className="h-4 w-4 text-destructive" /></Button>)}
+                    </div>
+                </div>
+            )}
+        </div>
+      </div>
+
+      {/* Operational Duties & Permissions Clearance Card */}
+      <OperationalClearanceCard />
+
+      {/* Branch Approval Dispatch — only visible to branch users */}
+      {isBranch && <BranchApprovalDispatch />}
+
+      <div className="relative pt-4">
+        <div className="absolute -top-4 left-0 text-[10px] font-black uppercase text-muted-foreground tracking-widest px-4 py-1 bg-muted/30 rounded-t-xl flex items-center gap-2">
+            <RefreshCw className="h-2.5 w-2.5 animate-spin" />
+            Live Audit Stream 2026-27
+        </div>
+        <OverviewCards startDate={startDate} endDate={endDate} />
+      </div>
+
+      <Accordion type="single" collapsible className="w-full border-none" defaultValue="recent-activity">
+            <AccordionItem value="recent-activity" className="border-none">
+                <AccordionTrigger className="bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm px-4 md:px-8 py-4 md:py-6 rounded-3xl md:rounded-[2.5rem] border shadow-xl hover:no-underline group">
+                    <div className='flex items-center gap-4 md:gap-6 text-left'>
+                        <div className="h-10 w-10 md:h-14 md:w-14 rounded-xl md:rounded-2xl bg-primary/10 flex items-center justify-center text-primary group-data-[state=open]:bg-primary group-data-[state=open]:text-white transition-all shadow-inner">
+                            <Clock className="h-5 w-5 md:h-7 md:w-7" />
+                        </div>
+                        <div>
+                            <h2 className="text-lg md:text-2xl font-black tracking-tight text-slate-900">Audit Journal: Performance Timeline</h2>
+                            <p className="text-[10px] md:text-sm text-muted-foreground font-medium">Historical audit trail for the active period selection.</p>
+                        </div>
+                    </div>
+                </AccordionTrigger>
+                <AccordionContent className="pt-6 md:pt-10 px-2 md:px-8">
+                     <div className="bg-white/30 dark:bg-slate-900/30 rounded-3xl md:rounded-[3rem] p-4 md:p-10 border-2 border-dashed border-muted">
+                        <RecentActivity startDate={startDate} endDate={endDate} />
+                     </div>
+                </AccordionContent>
+            </AccordionItem>
+        </Accordion>
+      </TabsContent>
+
+      {(isAdmin || isBranch) && canSeeSlide('budget') && (
+          <TabsContent value="budgets" className="mt-0">
+              <BudgetsHub />
+          </TabsContent>
+      )}
+
+      {(isAdmin || isBranch) && canSeeSlide('fee') && (
+          <TabsContent value="fees" className="mt-0">
+              <FeesHub />
+          </TabsContent>
+      )}
+    </Tabs>
+  );
+}
