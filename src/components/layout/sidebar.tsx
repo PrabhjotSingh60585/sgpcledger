@@ -44,6 +44,8 @@ import {
   Receipt,
   FileSpreadsheet,
   Send,
+  Fingerprint,
+  Webhook,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -111,6 +113,13 @@ export function AppSidebar() {
   }, [isAdmin, isBranch, staffDocuments, currentUserProfile, currentUser]);
 
   const navGroups = [
+    {
+      label: 'BIOMETRIC ATTENDANCE',
+      items: [
+        { href: '/dashboard/biometric-attendance/logs', label: 'Live Logs', icon: Fingerprint, featureId: 'biometric' },
+        { href: '/dashboard/biometric-attendance/api-integration', label: 'API Setup', icon: Webhook, featureId: 'biometric' },
+      ]
+    },
     {
       label: 'HUMAN RESOURCES',
       items: [
