@@ -11,7 +11,8 @@ import { Copy, Key, Server, Webhook } from 'lucide-react';
 import type { ApiKey } from '@/lib/types';
 
 export default function ApiIntegrationPage() {
-    const { currentUser, currentBranchId } = useData();
+    const { currentUser, currentBranchId, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin } = useData();
+    const isAdmin = currentUserRole === 'admin';
     const { toast } = useToast();
     const [apiKey, setApiKey] = React.useState<ApiKey | null>(null);
     const [loading, setLoading] = React.useState(true);
@@ -95,8 +96,7 @@ export default function ApiIntegrationPage() {
         toast({ title: 'Copied', description: 'Copied to clipboard.' });
     };
 
-    if (!currentBranchId) return <div className="p-8 text-center text-muted-foreground">Please select a specific branch to configure its API Key.</div>;
-    if (loading) return <div className="p-8 text-center text-muted-foreground">Loading API configuration...</div>;
+    if (loading && currentBranchId) return <div className="p-8 text-center text-muted-foreground">Loading API configuration...</div>;
 
     return (
         <div className="space-y-8">
@@ -109,8 +109,30 @@ export default function ApiIntegrationPage() {
                         Configure Third-Party API settings for biometric devices.
                     </p>
                 </div>
+                {isAdmin && (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-4 sm:mt-0">
+                        <span className="text-sm font-semibold text-muted-foreground">Select Branch:</span>
+                        <select
+                            className="p-2 border rounded-md bg-background text-sm"
+                            value={selectedUserIdForAdmin || 'all-users'}
+                            onChange={(e) => setSelectedUserIdForAdmin(e.target.value === 'all-users' ? null : e.target.value)}
+                        >
+                            <option value="all-users">Please Select a Branch...</option>
+                            {safeNonAdminUsers.map(user => (
+                                <option key={user.uid} value={user.uid}>
+                                    {user.displayName || user.email}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                )}
             </div>
 
+            {!currentBranchId ? (
+                <div className="p-8 text-center bg-muted/50 rounded-xl border border-dashed">
+                    <p className="text-muted-foreground font-medium">Please select a specific branch above to configure its API Key.</p>
+                </div>
+            ) : (
             <div className="grid gap-4 md:grid-cols-2">
                 <Card>
                     <CardHeader>
@@ -171,9 +193,10 @@ export default function ApiIntegrationPage() {
                                     <li>Enable <strong>Active Parallel Third-party API Transfer</strong>.</li>
                                 </ul>
                             </div>
-                    </CardContent>
-                </Card>
-            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
         </div>
     );
 }

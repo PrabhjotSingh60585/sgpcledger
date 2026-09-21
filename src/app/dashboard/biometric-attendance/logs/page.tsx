@@ -10,7 +10,8 @@ import { Fingerprint, CheckCircle2, XCircle } from 'lucide-react';
 import type { AttendanceLog } from '@/lib/types';
 
 export default function BiometricLogsPage() {
-    const { currentBranchId } = useData();
+    const { currentBranchId, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin } = useData();
+    const isAdmin = currentUserRole === 'admin';
     const [logs, setLogs] = React.useState<AttendanceLog[]>([]);
     const [loading, setLoading] = React.useState(true);
 
@@ -51,87 +52,110 @@ export default function BiometricLogsPage() {
                         Real-time attendance punches received from biometric devices.
                     </p>
                 </div>
+                {isAdmin && (
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 mt-4 sm:mt-0">
+                        <span className="text-sm font-semibold text-muted-foreground">Select Branch:</span>
+                        <select
+                            className="p-2 border rounded-md bg-background text-sm"
+                            value={selectedUserIdForAdmin || 'all-users'}
+                            onChange={(e) => setSelectedUserIdForAdmin(e.target.value === 'all-users' ? null : e.target.value)}
+                        >
+                            <option value="all-users">Please Select a Branch...</option>
+                            {safeNonAdminUsers.map(user => (
+                                <option key={user.uid} value={user.uid}>
+                                    {user.displayName || user.email}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                )}
             </div>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle>Recent Punches (Last 100)</CardTitle>
-                    <CardDescription>
-                        This table automatically updates as employees punch in/out.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="rounded-md border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Time</TableHead>
-                                    <TableHead>Biometric ID</TableHead>
-                                    <TableHead>Employee ID</TableHead>
-                                    <TableHead>Device</TableHead>
-                                    <TableHead>Punch Mode</TableHead>
-                                    <TableHead>Status</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {loading ? (
+            {!currentBranchId ? (
+                <div className="p-8 text-center bg-muted/50 rounded-xl border border-dashed">
+                    <p className="text-muted-foreground font-medium">Please select a specific branch above to view its live logs.</p>
+                </div>
+            ) : (
+                <Card className="border shadow-sm">
+                    <CardHeader>
+                        <CardTitle>Recent Punches (Last 100)</CardTitle>
+                        <CardDescription>
+                            This table automatically updates as employees punch in/out.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="rounded-md border">
+                            <Table>
+                                <TableHeader>
                                     <TableRow>
-                                        <TableCell colSpan={6} className="text-center py-8">Loading logs...</TableCell>
+                                        <TableHead>Time</TableHead>
+                                        <TableHead>Biometric ID</TableHead>
+                                        <TableHead>Employee ID</TableHead>
+                                        <TableHead>Device</TableHead>
+                                        <TableHead>Punch Mode</TableHead>
+                                        <TableHead>Status</TableHead>
                                     </TableRow>
-                                ) : logs.length === 0 ? (
-                                    <TableRow>
-                                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                                            No recent attendance logs found for this branch.
-                                        </TableCell>
-                                    </TableRow>
-                                ) : (
-                                    logs.map((log) => (
-                                        <TableRow key={log.id}>
-                                            <TableCell className="font-medium whitespace-nowrap">
-                                                {new Date(log.punchTime).toLocaleString()}
-                                            </TableCell>
-                                            <TableCell>{log.biometricId}</TableCell>
-                                            <TableCell>
-                                                {log.employeeId ? (
-                                                    <span className="text-green-600 dark:text-green-400 font-medium">{log.employeeId}</span>
-                                                ) : (
-                                                    <span className="text-amber-600 dark:text-amber-400 text-xs">Unmatched</span>
-                                                )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <div className="text-xs">
-                                                    <div>{log.deviceName || 'Unknown'}</div>
-                                                    <div className="text-muted-foreground">{log.deviceId}</div>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell>
-                                                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                                                    log.punchType?.toUpperCase().includes('IN') ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300'
-                                                }`}>
-                                                    {log.punchType || 'IN'}
-                                                </span>
-                                            </TableCell>
-                                            <TableCell>
-                                                {log.syncStatus === 'success' ? (
-                                                    <div className="flex items-center text-green-600 dark:text-green-400">
-                                                        <CheckCircle2 className="w-4 h-4 mr-1" />
-                                                        <span className="text-xs">Synced</span>
-                                                    </div>
-                                                ) : (
-                                                    <div className="flex items-center text-red-600 dark:text-red-400">
-                                                        <XCircle className="w-4 h-4 mr-1" />
-                                                        <span className="text-xs">Failed</span>
-                                                    </div>
-                                                )}
+                                </TableHeader>
+                                <TableBody>
+                                    {loading ? (
+                                        <TableRow>
+                                            <TableCell colSpan={6} className="text-center py-8">Loading logs...</TableCell>
+                                        </TableRow>
+                                    ) : logs.length === 0 ? (
+                                        <TableRow>
+                                            <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                                                No recent attendance logs found for this branch.
                                             </TableCell>
                                         </TableRow>
-                                    ))
-                                )}
-                            </TableBody>
-                        </Table>
-                    </div>
-                </CardContent>
-            </Card>
+                                    ) : (
+                                        logs.map((log) => (
+                                            <TableRow key={log.id}>
+                                                <TableCell className="font-medium whitespace-nowrap">
+                                                    {new Date(log.punchTime).toLocaleString()}
+                                                </TableCell>
+                                                <TableCell>{log.biometricId}</TableCell>
+                                                <TableCell>
+                                                    {log.employeeId ? (
+                                                        <span className="text-green-600 dark:text-green-400 font-medium">{log.employeeId}</span>
+                                                    ) : (
+                                                        <span className="text-amber-600 dark:text-amber-400 text-xs">Unmatched</span>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <div className="text-xs">
+                                                        <div>{log.deviceName || 'Unknown'}</div>
+                                                        <div className="text-muted-foreground">{log.deviceId}</div>
+                                                    </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                                                        log.punchType?.toUpperCase().includes('IN') ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-300' : 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300'
+                                                    }`}>
+                                                        {log.punchType || 'IN'}
+                                                    </span>
+                                                </TableCell>
+                                                <TableCell>
+                                                    {log.syncStatus === 'success' ? (
+                                                        <div className="flex items-center text-green-600 dark:text-green-400">
+                                                            <CheckCircle2 className="w-4 h-4 mr-1" />
+                                                            <span className="text-xs">Synced</span>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="flex items-center text-red-600 dark:text-red-400">
+                                                            <XCircle className="w-4 h-4 mr-1" />
+                                                            <span className="text-xs">Failed</span>
+                                                        </div>
+                                                    )}
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    </CardContent>
+                </Card>
+            )}
         </div>
     );
 }
