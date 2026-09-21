@@ -17,8 +17,11 @@ export default function ApiIntegrationPage() {
     const [loading, setLoading] = React.useState(true);
     const [isGenerating, setIsGenerating] = React.useState(false);
     
-    // In production this URL would be dynamic based on the actual domain
-    const webhookUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/attendance/biometric/sync` : '';
+    const [webhookUrl, setWebhookUrl] = React.useState('');
+
+    React.useEffect(() => {
+        setWebhookUrl(`${window.location.origin}/api/attendance/biometric/sync`);
+    }, []);
 
     React.useEffect(() => {
         if (!currentBranchId) return;
