@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import { addDoc, collection, getDocs, query, where, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { db } from '@/firebase/firebase';
+import { firestore as db } from '@/firebase/firebase';
 import { Copy, Key, Server, Webhook } from 'lucide-react';
 import type { ApiKey } from '@/lib/types';
 

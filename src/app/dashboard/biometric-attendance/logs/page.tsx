@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useData } from '@/context/data-context';
 import { collection, query, where, orderBy, limit, onSnapshot } from 'firebase/firestore';
-import { db } from '@/firebase/firebase';
+import { firestore as db } from '@/firebase/firebase';
 import { Fingerprint, CheckCircle2, XCircle } from 'lucide-react';
 import type { AttendanceLog } from '@/lib/types';
 
