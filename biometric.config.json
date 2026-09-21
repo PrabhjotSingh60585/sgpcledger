@@ -7,14 +7,15 @@
     "10."
   ],
   "machine": {
-    "ip": "192.168.1.201",
-    "port": 4370
+    "ip": "192.168.018.198",
+    "port": 5005
   },
   "mysql": {
-    "host": "localhost",
+    "host": "127.0.0.1",
     "user": "root",
     "password": "",
-    "database": "sgpc_biometric",
-    "port": 3306
+    "database": "sgpc ledger",
+    "port": 3306,
+    "table": "AttendanceLogs"
   }
 }

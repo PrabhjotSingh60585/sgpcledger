@@ -1,0 +1,24 @@
+{
+  "punches": [
+    {
+      "id": "33a6dc6a4d5ce5bf35485ec7293de274eab912a68aa3974a61ef29c624a017a5",
+      "biometricId": "EMP001",
+      "direction": "In",
+      "logDate": "2026-09-21",
+      "logTime": "09:00:00",
+      "deviceNo": "MainGate",
+      "receivedAt": "2026-09-21T06:50:49.163Z",
+      "source": "MYSQL_DB"
+    },
+    {
+      "id": "7309055d466e1d3842169c725061c76f54aaace56ab93870f5e982de3dbdf3d4",
+      "biometricId": "EMP002",
+      "direction": "In",
+      "logDate": "2026-09-21",
+      "logTime": "09:15:00",
+      "deviceNo": "MainGate",
+      "receivedAt": "2026-09-21T06:50:49.164Z",
+      "source": "MYSQL_DB"
+    }
+  ]
+}
