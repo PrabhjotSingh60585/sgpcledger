@@ -736,6 +736,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                         setValue('year', y);
                                     }}
                                 />
+                                <BiometricConfigDialog />
                                 <Select value={String(selectedMonth)} onValueChange={(v) => setValue('month', parseInt(v))}>
                                     <SelectTrigger className="h-9 flex-1 sm:w-32 rounded-xl bg-white border-none font-bold text-xs shadow-sm text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
@@ -855,7 +856,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                 <Button type="button" variant="outline" size="sm" onClick={handleSyncLeavesFromHub} className="h-7 md:h-8 rounded-lg md:rounded-xl font-black text-[8px] md:text-[9px] uppercase border-blue-200 text-blue-700 bg-blue-50/60 hover:bg-blue-100 shadow-sm" disabled={!selectedEmployee}>
                                     <Calendar className="h-3 md:h-3.5 w-3 md:w-3.5 mr-1.5 text-blue-600" /> Sync Leaves from Hub
                                 </Button>
-                                <BiometricConfigDialog />
                                 <Button type="button" variant="outline" size="sm" onClick={handleSyncMachineLogs} className="h-7 md:h-8 rounded-lg md:rounded-xl font-black text-[8px] md:text-[9px] uppercase border-primary/20 text-primary shadow-sm" disabled={!selectedEmployee || !biometricData}>
                                     <RefreshCw className="h-3 md:h-3.5 w-3 md:w-3.5 mr-1.5" /> Sync Machine Logs
                                 </Button>
