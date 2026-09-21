@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   output: process.env.NEXT_EXPORT ? 'export' : (process.env.VERCEL ? undefined : 'standalone'),
   compress: true,
   poweredByHeader: false,
-  serverExternalPackages: ['nodemailer', 'firebase-admin', 'firebase-admin/app', 'firebase-admin/auth', 'firebase-admin/firestore'],
+  serverExternalPackages: ['nodemailer', 'firebase-admin', 'firebase-admin/app', 'firebase-admin/auth', 'firebase-admin/firestore', 'mysql2', 'node-zklib'],
   experimental: {
     serverActions: {
       allowedOrigins: [
