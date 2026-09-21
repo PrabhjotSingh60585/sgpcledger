@@ -109,6 +109,39 @@
         "description": { "type": "string" },
         "branchId": { "type": "string" }
       }
+    },
+    "AttendanceLog": {
+      "title": "AttendanceLog",
+      "type": "object",
+      "description": "Log of raw biometric punches received from biometric devices.",
+      "properties": {
+        "id": { "type": "string" },
+        "branchId": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "biometricId": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "punchTime": { "type": "string" },
+        "punchType": { "type": "string" },
+        "syncStatus": { "type": "string", "enum": ["success", "failed"] },
+        "source": { "type": "string" },
+        "createdAt": { "type": "string" }
+      }
+    },
+    "ApiKey": {
+      "title": "ApiKey",
+      "type": "object",
+      "description": "API keys for integrating third-party biometric software.",
+      "properties": {
+        "id": { "type": "string" },
+        "branchId": { "type": "string" },
+        "key": { "type": "string" },
+        "name": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "createdBy": { "type": "string" },
+        "lastUsedAt": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "revoked"] }
+      }
     }
   },
   "auth": {
@@ -154,6 +187,14 @@
     "/salaries/{id}": {
       "schema": { "$ref": "#/entities/Salary" },
       "description": "Consolidated payroll logs."
+    },
+    "/attendance_logs/{id}": {
+      "schema": { "$ref": "#/entities/AttendanceLog" },
+      "description": "Raw biometric logs from API sync."
+    },
+    "/api_keys/{id}": {
+      "schema": { "$ref": "#/entities/ApiKey" },
+      "description": "API keys used for Biometric webhooks."
     }
   }
 }

@@ -81,7 +81,7 @@ export default function ApiIntegrationPage() {
             toast({ title: 'Success', description: 'New API Key generated successfully.' });
         } catch (error) {
             console.error("Error generating API key:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Failed to generate API Key.' });
+            toast({ variant: 'destructive', title: 'Error', description: `Failed to generate API Key: ${error instanceof Error ? error.message : String(error)}` });
         } finally {
             setIsGenerating(false);
         }
