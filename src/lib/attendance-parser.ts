@@ -76,6 +76,49 @@ export function normalizeName(name: string): string {
 }
 
 /**
+ * Calculates the Levenshtein distance between two strings for typo tolerance.
+ */
+export function getLevenshteinDistance(a: string, b: string): number {
+  const matrix = Array(b.length + 1).fill(null).map(() => Array(a.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) matrix[0][i] = i;
+  for (let j = 0; j <= b.length; j++) matrix[j][0] = j;
+  for (let j = 1; j <= b.length; j++) {
+    for (let i = 1; i <= a.length; i++) {
+      const indicator = a[i - 1] === b[j - 1] ? 0 : 1;
+      matrix[j][i] = Math.min(
+        matrix[j][i - 1] + 1,
+        matrix[j - 1][i] + 1,
+        matrix[j - 1][i - 1] + indicator
+      );
+    }
+  }
+  return matrix[b.length][a.length];
+}
+
+/**
+ * Determines if a biometric record name matches an employee name
+ * Uses exact match, substring match (for partial names), and typo tolerance.
+ */
+export function isNameMatch(recordName: string, empName: string): boolean {
+  const r = normalizeName(recordName);
+  const e = normalizeName(empName);
+  if (!r || !e) return false;
+  if (r === e) return true;
+  
+  // Substring match (e.g. "Nitu" matches "Nitu Goel")
+  if (r.length >= 4 && e.includes(r)) return true;
+  if (e.length >= 4 && r.includes(e)) return true;
+
+  // Typo tolerance (e.g. "Amirt" matches "Amrit")
+  if (Math.abs(r.length - e.length) <= 2) {
+    const distance = getLevenshteinDistance(r, e);
+    // Allow 1 typo for short names, 2 typos for long names
+    if (distance <= (Math.min(r.length, e.length) > 5 ? 2 : 1)) return true;
+  }
+  return false;
+}
+
+/**
  * Parses a time string into minutes from midnight.
  */
 export function timeStringToMinutes(timeStr?: string): number | null {
@@ -535,7 +578,7 @@ export function evaluateAttendanceRules(
     const rawId = String(r.employeeId).trim();
     // Find matching employee
     const matchedEmp = employees.find(
-      e => e.id === rawId || (e.biometricId && String(e.biometricId).trim() === rawId) || normalizeName(e.name) === normalizeName(r.name)
+      e => e.id === rawId || (e.biometricId && String(e.biometricId).trim() === rawId) || isNameMatch(r.name, e.name)
     );
 
     if (matchedEmp) {
