@@ -41,7 +41,14 @@ import {
   Edit3,
   PlusCircle,
   Building2,
-  Globe2
+  Globe2,
+  Fingerprint,
+  Webhook,
+  Link as LinkIcon,
+  Edit,
+  Lock,
+  Unlock,
+  Settings2
 } from 'lucide-react';
 import { format } from 'date-fns';
 import type { BiometricRecord, Salary, HolidayItem, HolidayCategory, AttendanceTimeLimits } from '@/lib/types';
@@ -62,13 +69,15 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogClose,
 } from '@/components/ui/dialog';
 import {
   parseUniversalAttendanceFile,
   type AttendanceParseResult,
   type EmployeeAttendanceSummary
 } from '@/lib/attendance-parser';
-import { writeBatch, doc, collection, query, where, getDocs } from 'firebase/firestore';
+import { writeBatch, doc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc } from 'firebase/firestore';
+import { isGenuineUid } from '@/lib/user-identity-resolver';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
@@ -88,6 +97,8 @@ function BiometricUploadCard() {
     getGroupName,
   } = useData();
   const firestore = useFirestore();
+  const db = firestore;
+  const currentBranchId = branchRootId;
   const { toast } = useToast();
 
   const [file, setFile] = React.useState<File | null>(null);
@@ -119,6 +130,12 @@ function BiometricUploadCard() {
   const [minHalfDayHours, setMinHalfDayHours] = React.useState<number>(4);
   const [showTimeLimitsSettings, setShowTimeLimitsSettings] = React.useState<boolean>(false);
 
+  // Biometric Webhook Settings State
+  const [biometricApiOpen, setBiometricApiOpen] = React.useState(false);
+  const [apiKey, setApiKey] = React.useState<any>(null);
+  const [isGeneratingKey, setIsGeneratingKey] = React.useState(false);
+  const [isTestingKey, setIsTestingKey] = React.useState(false);
+
   // Holiday Management & Calendar State
   const [holidayManagerOpen, setHolidayManagerOpen] = React.useState<boolean>(false);
   const [isSyncingGoogleHolidays, setIsSyncingGoogleHolidays] = React.useState<boolean>(false);
@@ -127,6 +144,80 @@ function BiometricUploadCard() {
   React.useEffect(() => {
     setCalendarMonth(new Date(year, month - 1, 1));
   }, [year, month]);
+
+  // Load API Key for Biometric Webhook
+  React.useEffect(() => {
+    if (!currentBranchId || !db || !biometricApiOpen) return;
+    const fetchApiKey = async () => {
+      try {
+        const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId));
+        const snapshot = await getDocs(q);
+        const activeDoc = snapshot.docs.find(d => d.data().status === 'active');
+        if (activeDoc) setApiKey({ id: activeDoc.id, ...activeDoc.data() });
+      } catch (error) {
+        console.error("Error fetching API key:", error);
+      }
+    };
+    fetchApiKey();
+  }, [currentBranchId, db, biometricApiOpen]);
+
+  const generateApiKey = async () => {
+    if (!currentBranchId || !currentUser?.uid || !db) return;
+    setIsGeneratingKey(true);
+    try {
+        const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId));
+        const snapshot = await getDocs(q);
+        const activeDocs = snapshot.docs.filter(d => d.data().status === 'active');
+        const batchPromises = activeDocs.map(d => updateDoc(doc(db, 'api_keys', d.id), { status: 'revoked' }));
+        await Promise.all(batchPromises);
+
+        const array = new Uint8Array(16);
+        crypto.getRandomValues(array);
+        const newKey = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+        
+        const newDocRef = await addDoc(collection(db, 'api_keys'), {
+            branchId: currentBranchId,
+            key: newKey,
+            name: 'Biometric Default Key',
+            status: 'active',
+            createdAt: new Date().toISOString(),
+            createdBy: currentUser.uid,
+        });
+
+        setApiKey({
+            id: newDocRef.id, branchId: currentBranchId, key: newKey,
+            name: 'Biometric Default Key', status: 'active',
+            createdAt: new Date().toISOString(), createdBy: currentUser.uid,
+        });
+        toast({ title: 'Success', description: 'New API Key generated successfully.' });
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Error', description: `Failed to generate API Key: ${error}` });
+    } finally {
+        setIsGeneratingKey(false);
+    }
+  };
+
+  const runLiveTest = async () => {
+    if (!apiKey || !currentBranchId) return;
+    setIsTestingKey(true);
+    try {
+        const res = await fetch('/api/biometric/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey.key}` },
+            body: JSON.stringify({ branchId: currentBranchId })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            toast({ title: 'Test Successful', description: 'API Endpoint successfully received and processed the test payload.' });
+        } else {
+            toast({ variant: 'destructive', title: 'Test Failed', description: data.error || 'The test request failed.' });
+        }
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Test Error', description: String(error) });
+    } finally {
+        setIsTestingKey(false);
+    }
+  };
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -950,10 +1041,10 @@ function BiometricUploadCard() {
           </div>
         </div>
 
-        {/* Action Blocks (Direct Server & Manual Archive) */}
-        <div className="flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-12 pt-6">
+        {/* Action Blocks (Direct Server, Biometric Webhook & Manual Archive) */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-6">
           {/* Direct Terminal Link */}
-          <div className="flex-1 w-full max-w-md flex flex-col items-center gap-4 p-8 rounded-3xl bg-slate-900 text-white shadow-xl group text-center">
+          <div className="w-full flex flex-col items-center gap-4 p-8 rounded-3xl bg-slate-900 text-white shadow-xl group text-center">
             <div className="text-[10px] font-black uppercase tracking-widest text-amber-400">Direct Terminal Link</div>
             <div className="h-20 w-20 rounded-2xl bg-white/10 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
               <Server className="w-8 h-8 text-amber-400" />
@@ -973,10 +1064,29 @@ function BiometricUploadCard() {
             </Button>
           </div>
 
-          <div className="text-xs font-black uppercase text-muted-foreground">OR</div>
+          {/* Cloud Biometric Webhook */}
+          <div className="w-full flex flex-col items-center gap-4 p-8 rounded-3xl bg-emerald-50 border-2 border-emerald-200 shadow-xl group text-center">
+            <div className="text-[10px] font-black uppercase tracking-widest text-emerald-700">Cloud Webhook</div>
+            <div className="h-20 w-20 rounded-2xl bg-emerald-100 flex items-center justify-center text-emerald-600 shadow-inner group-hover:scale-105 transition-transform">
+              <Webhook className="w-8 h-8 text-emerald-600" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-black text-sm text-emerald-950">Remote Devices (API)</p>
+              <p className="text-[11px] text-emerald-700/80">Configure cloud devices to push attendance via secure API.</p>
+            </div>
+            <Button
+              size="lg"
+              variant="outline"
+              className="w-full rounded-2xl h-11 font-black uppercase text-[10px] tracking-widest border-emerald-300 text-emerald-700 hover:bg-emerald-100 gap-2 mt-2 shadow-sm"
+              onClick={() => setBiometricApiOpen(true)}
+            >
+              <Settings2 className="h-4 w-4" />
+              Configure Webhook
+            </Button>
+          </div>
 
           {/* Universal Archive Upload (Machine logs, PDF, XLSX) */}
-          <div className="flex-1 w-full max-w-md flex flex-col items-center gap-4 p-8 rounded-3xl bg-indigo-50/70 border-2 border-dashed border-indigo-200 shadow-xl group text-center">
+          <div className="w-full flex flex-col items-center gap-4 p-8 rounded-3xl bg-indigo-50/70 border-2 border-dashed border-indigo-200 shadow-xl group text-center">
             <div className="text-[10px] font-black uppercase tracking-widest text-indigo-700">Universal File Upload</div>
             <div className="h-20 w-20 rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-600 shadow-inner group-hover:scale-105 transition-transform">
               <Upload className="w-8 h-8 text-indigo-600" />
@@ -1038,6 +1148,73 @@ function BiometricUploadCard() {
           </div>
         </div>
       </CardContent>
+
+      {/* Biometric Webhook Configuration Dialog */}
+      <Dialog open={biometricApiOpen} onOpenChange={setBiometricApiOpen}>
+        <DialogContent className="max-w-xl rounded-[2rem] p-0 border-none shadow-2xl overflow-hidden bg-white">
+          <DialogHeader className="p-8 bg-slate-900 text-white">
+            <div className="flex items-center gap-2 text-emerald-400 font-black uppercase tracking-widest text-[10px] mb-2">
+              <Webhook className="h-4 w-4" /> Cloud Biometric Webhook
+            </div>
+            <DialogTitle className="text-2xl font-black">API Integration</DialogTitle>
+            <DialogDescription className="text-slate-300">
+              Configure Third-Party API settings to allow remote biometric devices to push live attendance data.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="p-8 space-y-6">
+            <div className="space-y-3">
+              <Label className="text-xs font-black uppercase text-slate-500">Webhook URL</Label>
+              <div className="flex gap-2">
+                <Input 
+                  readOnly 
+                  value={typeof window !== 'undefined' ? `${window.location.origin}/api/attendance/biometric/sync` : ''} 
+                  className="font-mono text-xs h-10 bg-slate-50"
+                />
+                <Button variant="outline" className="h-10 px-3" onClick={() => {
+                  navigator.clipboard.writeText(`${window.location.origin}/api/attendance/biometric/sync`);
+                  toast({ title: 'Copied', description: 'Webhook URL copied to clipboard.' });
+                }}>
+                  Copy
+                </Button>
+              </div>
+              <p className="text-[10px] text-muted-foreground">Set this as the push URL in your biometric device settings.</p>
+            </div>
+
+            <div className="space-y-3">
+              <Label className="text-xs font-black uppercase text-slate-500">Secret API Key (Bearer Token)</Label>
+              {apiKey ? (
+                <div className="space-y-3">
+                  <div className="flex gap-2">
+                    <Input readOnly value={apiKey.key} className="font-mono text-xs h-10 bg-emerald-50 text-emerald-900 border-emerald-200" />
+                    <Button variant="outline" className="h-10 px-3" onClick={() => {
+                      navigator.clipboard.writeText(apiKey.key);
+                      toast({ title: 'Copied', description: 'API Key copied to clipboard.' });
+                    }}>
+                      Copy
+                    </Button>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <Button onClick={generateApiKey} disabled={isGeneratingKey} variant="outline" className="w-full">
+                      {isGeneratingKey ? 'Regenerating...' : 'Regenerate API Key'}
+                    </Button>
+                    <Button onClick={runLiveTest} disabled={isTestingKey} className="w-full bg-slate-900 text-white hover:bg-slate-800">
+                      {isTestingKey ? 'Sending Test...' : 'Test Connection'}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center p-6 bg-slate-50 rounded-2xl border border-dashed">
+                  <p className="text-sm font-bold text-slate-500 mb-4">No active API key found.</p>
+                  <Button onClick={generateApiKey} disabled={isGeneratingKey} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                    {isGeneratingKey ? 'Generating...' : 'Generate First API Key'}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Pre-Commit Audit Dialog */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
