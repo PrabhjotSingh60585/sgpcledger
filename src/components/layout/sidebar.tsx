@@ -114,16 +114,11 @@ export function AppSidebar() {
 
   const navGroups = [
     {
-      label: 'BIOMETRIC ATTENDANCE',
-      items: [
-        { href: '/dashboard/biometric-attendance/logs', label: 'Live Logs', icon: Fingerprint, featureId: 'biometric' },
-        { href: '/dashboard/biometric-attendance/api-integration', label: 'API Setup', icon: Webhook, featureId: 'biometric' },
-      ]
-    },
-    {
       label: 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isAdmin ? 'Salary Audit' : 'Salary Hub', icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/biometric-attendance/logs', label: 'Live Biometrics', icon: Fingerprint, featureId: 'biometric' },
+        { href: '/dashboard/biometric-attendance/api-integration', label: 'Biometric API', icon: Webhook, featureId: 'biometric' },
         { href: '/dashboard/leaves', label: 'Leave Hub', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
         { href: '/dashboard/staff-documents', label: 'Staff Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },
       ]
