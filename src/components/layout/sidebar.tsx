@@ -166,17 +166,7 @@ export function AppSidebar() {
     }
   ];
 
-  const visibleNavGroups = isSuperAdmin 
-    ? [
-        {
-          label: 'SUPER ADMIN',
-          items: [
-            { href: '/dashboard', label: 'Super Admin Dashboard', icon: LayoutDashboard },
-            { href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }
-          ]
-        }
-      ]
-    : navGroups;
+  const visibleNavGroups = navGroups;
 
   const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty, featureId }: any) => {
     if (roles && !roles.includes(effectiveRole)) return null;
