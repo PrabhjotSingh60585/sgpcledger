@@ -10,16 +10,16 @@ import { Fingerprint, CheckCircle2, XCircle } from 'lucide-react';
 import type { AttendanceLog } from '@/lib/types';
 
 export default function BiometricLogsPage() {
-    const { currentBranch } = useData();
+    const { currentBranchId } = useData();
     const [logs, setLogs] = React.useState<AttendanceLog[]>([]);
     const [loading, setLoading] = React.useState(true);
 
     React.useEffect(() => {
-        if (!currentBranch?.id) return;
+        if (!currentBranchId) return;
 
         const q = query(
             collection(db, 'attendance_logs'),
-            where('branchId', '==', currentBranch.id),
+            where('branchId', '==', currentBranchId),
             orderBy('punchTime', 'desc'),
             limit(100)
         );
@@ -37,7 +37,7 @@ export default function BiometricLogsPage() {
         });
 
         return () => unsubscribe();
-    }, [currentBranch]);
+    }, [currentBranchId]);
 
     return (
         <div className="space-y-8">

@@ -11,7 +11,7 @@ import { Copy, Key, Server, Webhook } from 'lucide-react';
 import type { ApiKey } from '@/lib/types';
 
 export default function ApiIntegrationPage() {
-    const { currentUser, currentBranch } = useData();
+    const { currentUser, currentBranchId } = useData();
     const { toast } = useToast();
     const [apiKey, setApiKey] = React.useState<ApiKey | null>(null);
     const [loading, setLoading] = React.useState(true);
@@ -21,11 +21,11 @@ export default function ApiIntegrationPage() {
     const webhookUrl = typeof window !== 'undefined' ? `${window.location.origin}/api/attendance/biometric/sync` : '';
 
     React.useEffect(() => {
-        if (!currentBranch?.id) return;
+        if (!currentBranchId) return;
         
         const fetchApiKey = async () => {
             try {
-                const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranch.id), where('status', '==', 'active'));
+                const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId), where('status', '==', 'active'));
                 const snapshot = await getDocs(q);
                 if (!snapshot.empty) {
                     setApiKey({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as ApiKey);
@@ -38,15 +38,15 @@ export default function ApiIntegrationPage() {
         };
 
         fetchApiKey();
-    }, [currentBranch]);
+    }, [currentBranchId]);
 
     const generateApiKey = async () => {
-        if (!currentBranch?.id || !currentUser?.uid) return;
+        if (!currentBranchId || !currentUser?.uid) return;
         
         setIsGenerating(true);
         try {
             // Revoke old keys
-            const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranch.id), where('status', '==', 'active'));
+            const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId), where('status', '==', 'active'));
             const snapshot = await getDocs(q);
             
             const batchPromises = snapshot.docs.map(d => updateDoc(doc(db, 'api_keys', d.id), { status: 'revoked' }));
@@ -58,7 +58,7 @@ export default function ApiIntegrationPage() {
             const newKey = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
             
             const newDocRef = await addDoc(collection(db, 'api_keys'), {
-                branchId: currentBranch.id,
+                branchId: currentBranchId,
                 key: newKey,
                 name: 'Biometric Default Key',
                 status: 'active',
@@ -68,7 +68,7 @@ export default function ApiIntegrationPage() {
 
             setApiKey({
                 id: newDocRef.id,
-                branchId: currentBranch.id,
+                branchId: currentBranchId,
                 key: newKey,
                 name: 'Biometric Default Key',
                 status: 'active',
@@ -90,7 +90,8 @@ export default function ApiIntegrationPage() {
         toast({ title: 'Copied', description: 'Copied to clipboard.' });
     };
 
-    if (loading) return <div className="p-8">Loading API configuration...</div>;
+    if (!currentBranchId) return <div className="p-8 text-center text-muted-foreground">Please select a specific branch to configure its API Key.</div>;
+    if (loading) return <div className="p-8 text-center text-muted-foreground">Loading API configuration...</div>;
 
     return (
         <div className="space-y-8">
