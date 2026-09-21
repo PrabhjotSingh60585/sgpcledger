@@ -40,7 +40,6 @@ import { format } from 'date-fns';
 import { useData } from '@/context/data-context';
 import { checkEmployeeIncrementEligibility } from '@/lib/salary-increment-policy';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
-import { BiometricConfigDialog } from '@/components/salary/biometric-config-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -736,7 +735,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                         setValue('year', y);
                                     }}
                                 />
-                                <BiometricConfigDialog />
                                 <Select value={String(selectedMonth)} onValueChange={(v) => setValue('month', parseInt(v))}>
                                     <SelectTrigger className="h-9 flex-1 sm:w-32 rounded-xl bg-white border-none font-bold text-xs shadow-sm text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
