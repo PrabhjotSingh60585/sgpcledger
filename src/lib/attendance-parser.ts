@@ -694,28 +694,39 @@ export async function parseUniversalAttendanceFile(
   let records: BiometricRecord[] = [];
   let fileType: AttendanceParseResult['fileType'] = 'unknown';
 
-  if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
-    fileType = 'spreadsheet';
+  if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls') || fileName.endsWith('.csv')) {
+    fileType = fileName.endsWith('.csv') ? 'csv' : 'spreadsheet';
     const buffer = await file.arrayBuffer();
     const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
     const rawData: any[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
 
+    // Normalize row keys to lowercase without spaces to support more export formats
+    const normalizedData = rawData.map(row => {
+      const normRow: any = {};
+      for (const [k, v] of Object.entries(row)) {
+        const normKey = String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+        normRow[normKey] = v;
+        normRow[k] = v; // Keep original just in case
+      }
+      return normRow;
+    });
+
     // Check if this is a transaction sheet or matrix sheet
-    const hasDaysColumns = rawData.some(row => 
-      Object.keys(row).some(k => k.match(/^(day\s*\d+|\d{1,2})$/i))
+    const hasDaysColumns = normalizedData.some(row => 
+      Object.keys(row).some(k => k.match(/^(day\d+|\d{1,2})$/i))
     );
 
     if (hasDaysColumns) {
       // Calendar matrix sheet (EmpID, Name, 1..31)
       const totalDays = new Date(options.year, options.month, 0).getDate();
-      for (const row of rawData) {
-        const empId = String(row.UserID || row.id || row.biometricId || row['Emp ID'] || row['Employee ID'] || '').trim();
-        const empName = String(row.Name || row.name || row['Staff Name'] || '').trim();
+      for (const row of normalizedData) {
+        const empId = String(row.userid || row.id || row.biometricid || row.empid || row.employeeid || row.employeecode || row.empcode || '').trim();
+        const empName = String(row.name || row.staffname || row.employeename || '').trim();
         if (!empId && !empName) continue;
 
         for (let d = 1; d <= totalDays; d++) {
-          const dayKey = Object.keys(row).find(k => k.trim() === String(d) || k.toLowerCase().replace(/\s+/g, '') === `day${d}`);
+          const dayKey = Object.keys(row).find(k => k === String(d) || k === `day${d}`);
           if (dayKey && row[dayKey] !== '') {
             const rawCode = String(row[dayKey]).trim().toUpperCase();
             const dateStr = `${options.year}-${options.month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
@@ -738,14 +749,14 @@ export async function parseUniversalAttendanceFile(
     } else {
       // Row by row transaction sheet
       const punches: { employeeId: string; date: string; time: string }[] = [];
-      for (const row of rawData) {
-        const empId = String(row.UserID || row.id || row.biometricId || row['Emp ID'] || row['Employee ID'] || '').trim();
-        const rawDate = row.Date || row.date || row.DateTime || row.datetime;
+      for (const row of normalizedData) {
+        const empId = String(row.userid || row.id || row.biometricid || row.empid || row.employeeid || row.employeecode || row.empcode || '').trim();
+        const rawDate = row.date || row.datetime || row.logdate || row.punchdate || row.attendancedate;
         const dStr = rawDate ? parseDateString(String(rawDate)) : null;
 
         if (empId && dStr) {
-          const inT = String(row.InTime || row.intime || row.CheckIn || row.time || '09:00');
-          const outT = String(row.OutTime || row.outtime || row.CheckOut || '');
+          const inT = String(row.intime || row.checkin || row.time || row.punchtime || row.timein || '09:00');
+          const outT = String(row.outtime || row.checkout || row.timeout || '');
 
           punches.push({ employeeId: empId, date: dStr, time: inT });
           if (outT && outT !== inT) {
@@ -763,8 +774,8 @@ export async function parseUniversalAttendanceFile(
     records = parsePdfTextToRecords(pdfText, options.employees, options);
 
   } else {
-    // Machine logs (.dat, .txt, .log, .tsv, .csv)
-    fileType = fileName.endsWith('.csv') ? 'csv' : 'machine_log';
+    // Machine logs (.dat, .txt, .log, .tsv)
+    fileType = 'machine_log';
     const text = await file.text();
     const punches = parseRawMachineLines(text, options.month, options.year);
     records = aggregatePunchesIntoRecords(punches, options.employees, options);
