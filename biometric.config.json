@@ -1,4 +1,11 @@
 {
+  "apiEnabled": true,
+  "apiKey": "SGPC_LOCAL_BIO_SECRET_2025",
+  "allowedIPs": [
+    "127.0.0.1",
+    "192.168.",
+    "10."
+  ],
   "machine": {
     "ip": "192.168.1.201",
     "port": 4370
