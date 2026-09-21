@@ -12,6 +12,11 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 export default function BiometricTab() {
   const [ip, setIp] = React.useState('');
   const [port, setPort] = React.useState(4370);
+  const [mysqlHost, setMysqlHost] = React.useState('');
+  const [mysqlUser, setMysqlUser] = React.useState('');
+  const [mysqlPassword, setMysqlPassword] = React.useState('');
+  const [mysqlDatabase, setMysqlDatabase] = React.useState('');
+  const [mysqlPort, setMysqlPort] = React.useState(3306);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isTesting, setIsTesting] = React.useState(false);
   const [isSyncing, setIsSyncing] = React.useState(false);
@@ -23,8 +28,13 @@ export default function BiometricTab() {
       .then(res => res.json())
       .then(json => {
         if (json.success && json.data) {
-          setIp(json.data.ip || '');
-          setPort(json.data.port || 4370);
+          setIp(json.data.machine?.ip || '');
+          setPort(json.data.machine?.port || 4370);
+          setMysqlHost(json.data.mysql?.host || '');
+          setMysqlUser(json.data.mysql?.user || '');
+          setMysqlPassword(json.data.mysql?.password || '');
+          setMysqlDatabase(json.data.mysql?.database || '');
+          setMysqlPort(json.data.mysql?.port || 3306);
         }
       })
       .catch(console.error);
@@ -39,7 +49,7 @@ export default function BiometricTab() {
       const res = await fetch('/api/biometric/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ip, port })
+        body: JSON.stringify({ ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort })
       });
       const json = await res.json();
       if (json.success) {
@@ -178,54 +188,68 @@ export default function BiometricTab() {
         </Card>
 
         {/* Configuration Panel */}
-        <Card className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none bg-white dark:bg-slate-900 rounded-3xl overflow-hidden">
-            <CardHeader className="bg-slate-50/50 dark:bg-slate-800/50 border-b pb-6">
-                <CardTitle className="flex items-center gap-2 text-xl font-black">
-                    <Settings2 className="h-5 w-5 text-primary" /> Direct IP Configuration
-                </CardTitle>
-                <CardDescription>Configure the fallback direct network connection to the machine.</CardDescription>
-            </CardHeader>
-            <CardContent className="p-6 space-y-6">
-                <Alert className="bg-blue-50 border-blue-200 text-blue-900 rounded-xl">
-                    <Fingerprint className="h-4 w-4 text-blue-600" />
-                    <AlertTitle className="text-xs font-bold uppercase tracking-widest text-blue-800">Why configure this?</AlertTitle>
-                    <AlertDescription className="text-xs font-medium mt-1">
-                        If the Realtime Software or MySQL database crashes, SGPC Ledger will automatically switch to this IP address and pull the punches directly from the machine.
-                    </AlertDescription>
-                </Alert>
-
-                <div className="space-y-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="ip" className="font-bold text-sm">Machine Local IP Address</Label>
-                        <Input
-                            id="ip"
-                            value={ip}
-                            onChange={(e) => setIp(e.target.value)}
-                            placeholder="e.g. 192.168.1.201"
-                            className="font-mono bg-slate-50 h-12 rounded-xl text-lg"
-                        />
+        <div className="space-y-6">
+            <Card className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none bg-white dark:bg-slate-900 rounded-3xl overflow-hidden">
+                <CardHeader className="bg-slate-50/50 dark:bg-slate-800/50 border-b pb-6">
+                    <CardTitle className="flex items-center gap-2 text-xl font-black">
+                        <Database className="h-5 w-5 text-primary" /> MySQL Database Configuration
+                    </CardTitle>
+                    <CardDescription>Configure the connection to your local XAMPP/Realtime MySQL database.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-6 space-y-4">
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="mysqlHost" className="font-bold text-xs text-slate-500 uppercase tracking-wider">Host (IP or Localhost)</Label>
+                            <Input id="mysqlHost" value={mysqlHost} onChange={(e) => setMysqlHost(e.target.value)} placeholder="e.g. 127.0.0.1 or localhost" className="font-mono bg-slate-50" />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="mysqlPort" className="font-bold text-xs text-slate-500 uppercase tracking-wider">MySQL Port</Label>
+                            <Input id="mysqlPort" type="number" value={mysqlPort} onChange={(e) => setMysqlPort(Number(e.target.value))} placeholder="3306" className="font-mono bg-slate-50" />
+                        </div>
                     </div>
                     <div className="space-y-2">
-                        <Label htmlFor="port" className="font-bold text-sm">TCP Port (Default: 4370)</Label>
-                        <Input
-                            id="port"
-                            type="number"
-                            value={port}
-                            onChange={(e) => setPort(Number(e.target.value))}
-                            placeholder="4370"
-                            className="font-mono bg-slate-50 h-12 rounded-xl text-lg"
-                        />
+                        <Label htmlFor="mysqlDatabase" className="font-bold text-xs text-slate-500 uppercase tracking-wider">Database Name</Label>
+                        <Input id="mysqlDatabase" value={mysqlDatabase} onChange={(e) => setMysqlDatabase(e.target.value)} placeholder="e.g. realtime_db" className="font-mono bg-slate-50" />
                     </div>
-                </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="mysqlUser" className="font-bold text-xs text-slate-500 uppercase tracking-wider">Username</Label>
+                            <Input id="mysqlUser" value={mysqlUser} onChange={(e) => setMysqlUser(e.target.value)} placeholder="e.g. root" className="font-mono bg-slate-50" />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="mysqlPassword" className="font-bold text-xs text-slate-500 uppercase tracking-wider">Password</Label>
+                            <Input id="mysqlPassword" type="password" value={mysqlPassword} onChange={(e) => setMysqlPassword(e.target.value)} placeholder="Leave empty if none" className="font-mono bg-slate-50" />
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
 
-                <div className="pt-4">
-                    <Button className="w-full rounded-xl font-bold" size="lg" onClick={handleSave} disabled={isLoading}>
-                        {isLoading ? <Loader2 className="h-5 w-5 mr-2 animate-spin" /> : <Settings2 className="h-5 w-5 mr-2" />}
-                        Save IP Configuration
-                    </Button>
-                </div>
-            </CardContent>
-        </Card>
+            <Card className="border-none shadow-xl shadow-slate-200/50 dark:shadow-none bg-white dark:bg-slate-900 rounded-3xl overflow-hidden">
+                <CardHeader className="bg-slate-50/50 dark:bg-slate-800/50 border-b pb-6">
+                    <CardTitle className="flex items-center gap-2 text-xl font-black">
+                        <Settings2 className="h-5 w-5 text-primary" /> Direct IP Configuration
+                    </CardTitle>
+                    <CardDescription>Configure the fallback direct network connection to the machine.</CardDescription>
+                </CardHeader>
+                <CardContent className="p-6 space-y-6">
+                    <div className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="ip" className="font-bold text-xs text-slate-500 uppercase tracking-wider">Machine Local IP Address</Label>
+                            <Input id="ip" value={ip} onChange={(e) => setIp(e.target.value)} placeholder="e.g. 192.168.1.201" className="font-mono bg-slate-50" />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="port" className="font-bold text-xs text-slate-500 uppercase tracking-wider">TCP Port (Default: 4370)</Label>
+                            <Input id="port" type="number" value={port} onChange={(e) => setPort(Number(e.target.value))} placeholder="4370" className="font-mono bg-slate-50" />
+                        </div>
+                    </div>
+                </CardContent>
+            </Card>
+            
+            <Button className="w-full rounded-xl font-bold h-12 shadow-md hover:shadow-lg transition-all" size="lg" onClick={handleSave} disabled={isLoading}>
+                {isLoading ? <Loader2 className="h-5 w-5 mr-2 animate-spin" /> : <Settings2 className="h-5 w-5 mr-2" />}
+                Save All Configurations
+            </Button>
+        </div>
       </div>
     </div>
   );
