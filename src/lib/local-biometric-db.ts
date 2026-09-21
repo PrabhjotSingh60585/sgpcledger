@@ -175,15 +175,33 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
       if (row.LogDate instanceof Date) {
         const dateOffset = new Date(row.LogDate.getTime() - (row.LogDate.getTimezoneOffset() * 60000));
         formattedLogDate = dateOffset.toISOString().split('T')[0];
-      } else if (typeof row.LogDate === 'string') {
+      } else if (typeof row.LogDate === 'string' && row.LogDate.trim() !== '') {
         formattedLogDate = row.LogDate.split(' ')[0];
+      } else if (row.LogDateTime) {
+        // Fallback to LogDateTime if LogDate is missing
+        if (row.LogDateTime instanceof Date) {
+            const dateOffset = new Date(row.LogDateTime.getTime() - (row.LogDateTime.getTimezoneOffset() * 60000));
+            formattedLogDate = dateOffset.toISOString().split('T')[0];
+        } else if (typeof row.LogDateTime === 'string') {
+            formattedLogDate = row.LogDateTime.split(' ')[0];
+        }
       }
 
       let formattedLogTime = '';
       if (row.LogTime instanceof Date) {
         formattedLogTime = row.LogTime.toISOString().split('T')[1].substring(0, 8);
-      } else if (typeof row.LogTime === 'string') {
+      } else if (typeof row.LogTime === 'string' && row.LogTime.trim() !== '') {
         formattedLogTime = row.LogTime;
+      } else if (row.LogDateTime) {
+        // Fallback to LogDateTime if LogTime is missing
+        if (row.LogDateTime instanceof Date) {
+            formattedLogTime = row.LogDateTime.toISOString().split('T')[1].substring(0, 8);
+        } else if (typeof row.LogDateTime === 'string') {
+            const parts = row.LogDateTime.split(' ');
+            if (parts.length > 1) {
+                formattedLogTime = parts[1];
+            }
+        }
       }
 
       const deviceNo = row.DeviceId || row.DeviceSerialNumber || 'MySQL';
