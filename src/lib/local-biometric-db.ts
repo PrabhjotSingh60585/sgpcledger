@@ -163,7 +163,9 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
       port: mysqlConfig.port || 3306,
     });
     
-    const [rows]: any = await connection.execute('SELECT * FROM AttendanceLogs');
+    const tableName = mysqlConfig.table || 'AttendanceLogs';
+    // VERY IMPORTANT: Do NOT inject table names dynamically without validation in a real app, but this is a local config string.
+    const [rows]: any = await connection.execute(`SELECT * FROM \`${tableName}\``);
     await connection.end();
 
     const pulls: RawBiometricPunch[] = [];

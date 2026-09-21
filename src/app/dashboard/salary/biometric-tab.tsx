@@ -16,6 +16,7 @@ export default function BiometricTab() {
   const [mysqlUser, setMysqlUser] = React.useState('');
   const [mysqlPassword, setMysqlPassword] = React.useState('');
   const [mysqlDatabase, setMysqlDatabase] = React.useState('');
+  const [mysqlTable, setMysqlTable] = React.useState('AttendanceLogs');
   const [mysqlPort, setMysqlPort] = React.useState(3306);
   const [isLoading, setIsLoading] = React.useState(false);
   const [isTesting, setIsTesting] = React.useState(false);
@@ -34,6 +35,7 @@ export default function BiometricTab() {
           setMysqlUser(json.data.mysql?.user || '');
           setMysqlPassword(json.data.mysql?.password || '');
           setMysqlDatabase(json.data.mysql?.database || '');
+          setMysqlTable(json.data.mysql?.table || 'AttendanceLogs');
           setMysqlPort(json.data.mysql?.port || 3306);
         }
       })
@@ -49,7 +51,7 @@ export default function BiometricTab() {
       const res = await fetch('/api/biometric/config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort })
+        body: JSON.stringify({ ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable })
       });
       const json = await res.json();
       if (json.success) {
@@ -207,9 +209,15 @@ export default function BiometricTab() {
                             <Input id="mysqlPort" type="number" value={mysqlPort} onChange={(e) => setMysqlPort(Number(e.target.value))} placeholder="3306" className="font-mono bg-slate-50" />
                         </div>
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="mysqlDatabase" className="font-bold text-xs text-slate-500 uppercase tracking-wider">Database Name</Label>
-                        <Input id="mysqlDatabase" value={mysqlDatabase} onChange={(e) => setMysqlDatabase(e.target.value)} placeholder="e.g. realtime_db" className="font-mono bg-slate-50" />
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="mysqlDatabase" className="font-bold text-xs text-slate-500 uppercase tracking-wider">Database Name</Label>
+                            <Input id="mysqlDatabase" value={mysqlDatabase} onChange={(e) => setMysqlDatabase(e.target.value)} placeholder="e.g. realtime_db" className="font-mono bg-slate-50" />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="mysqlTable" className="font-bold text-xs text-slate-500 uppercase tracking-wider">Attendance Table Name</Label>
+                            <Input id="mysqlTable" value={mysqlTable} onChange={(e) => setMysqlTable(e.target.value)} placeholder="e.g. AttendanceLogs or DeviceLogs" className="font-mono bg-slate-50" />
+                        </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">

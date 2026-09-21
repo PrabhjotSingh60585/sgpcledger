@@ -5,7 +5,7 @@ import path from 'path';
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    const { ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort } = body;
+    const { ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable } = body;
 
     const CONFIG_PATH = path.join(process.cwd(), 'biometric.config.json');
     
@@ -28,7 +28,8 @@ export async function POST(req: Request) {
         user: mysqlUser || existingConfig?.mysql?.user || '',
         password: mysqlPassword !== undefined ? mysqlPassword : (existingConfig?.mysql?.password || ''),
         database: mysqlDatabase || existingConfig?.mysql?.database || '',
-        port: mysqlPort || existingConfig?.mysql?.port || 3306
+        port: mysqlPort || existingConfig?.mysql?.port || 3306,
+        table: mysqlTable || existingConfig?.mysql?.table || 'AttendanceLogs'
       }
     };
 
@@ -48,7 +49,7 @@ export async function GET() {
       const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));
       return NextResponse.json({ success: true, data: config });
     }
-    return NextResponse.json({ success: true, data: { machine: { ip: '', port: 4370 }, mysql: { host: '', user: '', password: '', database: '', port: 3306 } } });
+    return NextResponse.json({ success: true, data: { machine: { ip: '', port: 4370 }, mysql: { host: '', user: '', password: '', database: '', port: 3306, table: 'AttendanceLogs' } } });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }

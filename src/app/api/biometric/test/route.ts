@@ -34,14 +34,15 @@ export async function GET() {
           connectTimeout: 3000,
         });
         
-        // Try to query AttendanceLogs
+        // Try to query the configured table
+        const tableName = config.mysql.table || 'AttendanceLogs';
         try {
-            await connection.execute('SELECT 1 FROM AttendanceLogs LIMIT 1');
+            await connection.execute(`SELECT 1 FROM \`${tableName}\` LIMIT 1`);
             mysqlStatus = 'Connected';
-            mysqlDetails = 'Successfully connected to MySQL and verified AttendanceLogs table.';
+            mysqlDetails = `Successfully connected to MySQL and verified ${tableName} table.`;
         } catch (e: any) {
             mysqlStatus = 'Table Missing';
-            mysqlDetails = `Connected to DB, but AttendanceLogs table is missing or inaccessible. (${e.message})`;
+            mysqlDetails = `Connected to DB, but ${tableName} table is missing or inaccessible. (${e.message})`;
         }
         
         await connection.end();
