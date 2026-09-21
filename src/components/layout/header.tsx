@@ -1,0 +1,185 @@
+'use client';
+
+import { SidebarTrigger } from '@/components/ui/sidebar';
+import { Clock } from './clock';
+import { ClientOnly } from '../client-only';
+import { useData } from '@/context/data-context';
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import Link from 'next/link';
+import { Settings, LogOut, Sun, Moon, Building2, ShieldCheck, Filter, X, Zap } from 'lucide-react';
+import { Button } from '../ui/button';
+import { useAuth } from '@/firebase';
+import * as React from 'react';
+import { useTheme } from 'next-themes';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuLabel,
+  DropdownMenuPortal,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Badge } from '../ui/badge';
+import { NotificationCenter } from './notification-center';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
+import { NetworkStatusIndicator } from '@/components/network/network-warning-banner';
+import { clearActiveOfflineSession } from '@/lib/offline-auth';
+
+
+export function Header() {
+    const { currentUser, currentUserProfile, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin } = useData();
+    const auth = useAuth();
+    const { setTheme } = useTheme();
+    const isAdmin = currentUserRole === 'admin';
+    const [isClearCacheOpen, setIsClearCacheOpen] = React.useState(false);
+
+    const handleLogout = () => {
+        clearActiveOfflineSession();
+        auth?.signOut();
+    };
+
+    const handleUserSelect = (value: string) => {
+        setSelectedUserIdForAdmin(value === 'all-users' ? null : value);
+    }
+    
+    if (!currentUser) {
+        return (
+            <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b bg-background/60 px-6 backdrop-blur-xl no-print">
+                <SidebarTrigger className="hover:bg-muted rounded-full" />
+            </header>
+        )
+    }
+
+    return (
+        <header className="sticky top-0 z-30 flex h-16 md:h-20 items-center gap-3 md:gap-6 border-b bg-background/80 px-4 md:px-8 backdrop-blur-xl no-print transition-all duration-300">
+            <SidebarTrigger className="hover:bg-primary/5 rounded-xl md:rounded-2xl p-2 h-10 w-10 md:h-11 md:w-11 transition-all active:scale-95 border border-transparent hover:border-primary/10" />
+            
+            <div className="flex flex-col min-w-0">
+                <div className="flex items-center gap-2 md:gap-3">
+                    <h2 className="font-black text-sm md:text-base tracking-tight truncate max-w-[120px] xs:max-w-[180px] md:max-w-md uppercase text-slate-900 dark:text-slate-100">
+                        {currentUserProfile?.displayName}
+                    </h2>
+                    <Badge variant="secondary" className="text-[8px] md:text-[10px] uppercase font-black tracking-widest px-1.5 md:px-2 h-4 md:h-5 bg-primary text-white border-none shadow-md">
+                        {currentUserProfile?.role}
+                    </Badge>
+                </div>
+                <div className="flex items-center gap-1 md:gap-2 text-[8px] md:text-[10px] text-muted-foreground uppercase font-black tracking-[0.05em] md:tracking-[0.1em] mt-0.5 opacity-60">
+                    <Building2 className="h-2.5 w-2.5 md:h-3 md:w-3 text-primary" />
+                    <span className="truncate">{currentUserProfile?.subheader || 'Institutional Branch Terminal'}</span>
+                </div>
+            </div>
+
+            <div className="flex-1" />
+
+            <div className="flex items-center gap-3 sm:gap-4 md:gap-6">
+                <NetworkStatusIndicator />
+
+                {isAdmin && (
+                    <div className="hidden lg:flex items-center gap-2 bg-card p-1 rounded-2xl border shadow-inner">
+                        <Select onValueChange={handleUserSelect} value={selectedUserIdForAdmin || 'all-users'}>
+                            <SelectTrigger className="w-[180px] h-8 border-none bg-transparent font-bold text-[10px] uppercase tracking-tighter text-foreground">
+                                <Filter className="h-3 w-3 mr-2 text-primary" />
+                                <SelectValue placeholder="All Branches" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl shadow-2xl">
+                                <SelectItem value="all-users" className="font-bold text-primary">Global Hub (All)</SelectItem>
+                                {safeNonAdminUsers.map(user => (
+                                    <SelectItem key={user.uid} value={user.uid}>
+                                        {user.displayName || user.email}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        {selectedUserIdForAdmin && (
+                            <Button variant="ghost" size="icon" className="h-6 w-6 rounded-lg text-destructive" onClick={() => setSelectedUserIdForAdmin(null)}>
+                                <X className="h-3 w-3" />
+                            </Button>
+                        )}
+                    </div>
+                )}
+
+                 <ClientOnly>
+                    <div className="hidden xl:flex items-center gap-3 px-6 py-2 rounded-2xl bg-card shadow-inner border-2 border-dashed border-primary/5">
+                        <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
+                        <Clock />
+                        <span className="text-[10px] font-black text-primary/40 uppercase tracking-widest ml-2">Audit Ready</span>
+                    </div>
+                </ClientOnly>
+
+                <NotificationCenter />
+
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="relative h-12 w-12 rounded-2xl ring-4 ring-transparent hover:ring-primary/5 transition-all p-0 overflow-hidden shadow-xl border-2 border-white dark:border-slate-800">
+                       <Avatar className="h-full w-full rounded-none">
+                          {currentUserProfile?.photoURL && <AvatarImage src={currentUserProfile.photoURL} alt={currentUser.displayName || 'User'} />}
+                          <AvatarFallback className="bg-primary text-white text-xs font-black">{currentUser.displayName?.charAt(0) || 'U'}</AvatarFallback>
+                      </Avatar>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-72 mt-4 rounded-3xl shadow-2xl border-none p-2" align="end" forceMount>
+                    <DropdownMenuLabel className="font-normal p-6 bg-primary/5 rounded-[1.5rem] mb-2">
+                      <div className="flex flex-col space-y-4">
+                        <div className="flex items-center gap-4">
+                            <div className="h-12 w-12 rounded-2xl bg-primary flex items-center justify-center text-white shadow-lg">
+                                <ShieldCheck className="h-6 w-6" />
+                            </div>
+                            <div className="flex flex-col min-w-0">
+                                <p className="text-sm font-black leading-none uppercase tracking-tight truncate">{currentUserProfile?.displayName || currentUser?.displayName}</p>
+                                <p className="text-[10px] font-bold leading-tight text-muted-foreground mt-1 truncate opacity-60">
+                                    {currentUser?.email}
+                                </p>
+                            </div>
+                        </div>
+                      </div>
+                    </DropdownMenuLabel>
+                    <DropdownMenuSeparator className="mx-2" />
+                    <DropdownMenuItem asChild className="cursor-pointer focus:bg-primary focus:text-white rounded-2xl mx-1 h-11 px-4 mb-1">
+                      <Link href="/dashboard/settings" className="flex items-center w-full">
+                        <Settings className="mr-3 h-4 w-4" />
+                        <span className="font-black uppercase text-[10px] tracking-widest">Dashboard Presets</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={(e) => {
+                        e.preventDefault();
+                        setIsClearCacheOpen(true);
+                      }}
+                      className="cursor-pointer focus:bg-amber-500 focus:text-slate-950 rounded-2xl mx-1 h-11 px-4 mb-1 text-amber-700 dark:text-amber-400 font-black"
+                    >
+                      <Zap className="mr-3 h-4 w-4 text-amber-500 fill-current" />
+                      <span className="font-black uppercase text-[10px] tracking-widest">Clear Cache & Boost</span>
+                    </DropdownMenuItem>
+                     <DropdownMenuSub>
+                        <DropdownMenuSubTrigger className="rounded-2xl mx-1 h-11 px-4 mb-1 focus:bg-primary focus:text-white">
+                            <Sun className="mr-3 h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+                            <Moon className="mr-3 h-4 w-4 absolute rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+                            <span className="font-black uppercase text-[10px] tracking-widest">Interface Skin</span>
+                        </DropdownMenuSubTrigger>
+                        <DropdownMenuPortal>
+                            <DropdownMenuSubContent className="shadow-2xl border-none rounded-2xl p-2 min-w-[160px]">
+                                <DropdownMenuItem onClick={() => setTheme('light')} className="font-black uppercase text-[9px] tracking-widest h-10 rounded-xl px-4">Standard Light</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setTheme('dark')} className="font-black uppercase text-[9px] tracking-widest h-10 rounded-xl px-4">Dark Audit</DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => setTheme('system')} className="font-black uppercase text-[9px] tracking-widest h-10 rounded-xl px-4">Registry Auto</DropdownMenuItem>
+                            </DropdownMenuSubContent>
+                        </DropdownMenuPortal>
+                    </DropdownMenuSub>
+                    <DropdownMenuSeparator className="mx-2" />
+                    <DropdownMenuItem onClick={handleLogout} className="text-destructive focus:bg-destructive focus:text-white cursor-pointer rounded-2xl mx-1 h-11 px-4 mt-1">
+                      <LogOut className="mr-3 h-4 w-4" />
+                      <span className="font-black uppercase text-[10px] tracking-widest">Terminate Session</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+
+            <ClearCacheDialog open={isClearCacheOpen} onOpenChange={setIsClearCacheOpen} />
+        </header>
+    )
+}
+
