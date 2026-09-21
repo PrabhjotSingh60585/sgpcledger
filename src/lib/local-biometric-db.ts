@@ -1,6 +1,8 @@
 import fs from 'fs';
 import path from 'path';
-import mysql from 'mysql2/promise';
+
+// @ts-ignore
+import ZKLib from 'node-zklib';
 
 export type RawBiometricPunch = {
   biometricId: string;
@@ -20,60 +22,63 @@ export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
     }
 
     const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-    const mysqlConfig = config.mysql;
+    const machineConfig = config.machine;
 
-    if (!mysqlConfig || !mysqlConfig.host || !mysqlConfig.database) {
-      console.error("MySQL configuration missing in biometric.config.json");
+    if (!machineConfig || !machineConfig.ip) {
+      console.error("Biometric Machine IP configuration missing in biometric.config.json");
       return [];
     }
 
-    // Connect to MySQL
-    const connection = await mysql.createConnection({
-      host: mysqlConfig.host,
-      user: mysqlConfig.user,
-      password: mysqlConfig.password || '',
-      database: mysqlConfig.database,
-      port: mysqlConfig.port || 3306,
+    // Connect directly to the Biometric Machine over the Local Network
+    const zkInstance = new ZKLib({
+        ip: machineConfig.ip,
+        port: machineConfig.port || 4370,
+        timeout: 10000,
+        inport: 5200 // Default UDP/TCP fallback port
     });
+
+    console.log(`Attempting to connect to Biometric Machine at ${machineConfig.ip}:${machineConfig.port || 4370}...`);
     
-    // Query the AttendanceLogs table (based on Realtime Desktop software standard)
-    const [rows]: any = await connection.execute('SELECT * FROM AttendanceLogs');
+    await zkInstance.createSocket();
+    
+    // Fetch all attendance logs currently stored in the machine
+    const logs = await zkInstance.getAttendances();
+    
+    // Format is typically: { data: [ { deviceUserId: '1', recordTime: '2023-01-01 08:00:00' } ] }
+    if (!logs || !logs.data) {
+        await zkInstance.disconnect();
+        return [];
+    }
 
-    await connection.end();
-
-    // Map the database rows to our standard format
-    const formattedPunches: RawBiometricPunch[] = rows.map((row: any) => {
-      
-      // Handle Date formatting
+    // Map the raw machine logs to our standard format
+    const formattedPunches: RawBiometricPunch[] = logs.data.map((record: any) => {
       let formattedLogDate = '';
-      if (row.LogDate instanceof Date) {
-        // Adjust for timezone offset to get the correct YYYY-MM-DD
-        const dateOffset = new Date(row.LogDate.getTime() - (row.LogDate.getTimezoneOffset() * 60000));
-        formattedLogDate = dateOffset.toISOString().split('T')[0];
-      } else if (typeof row.LogDate === 'string') {
-        formattedLogDate = row.LogDate.split(' ')[0];
-      }
-
-      // Handle Time formatting
       let formattedLogTime = '';
-      if (row.LogTime instanceof Date) {
-        formattedLogTime = row.LogTime.toISOString().split('T')[1].substring(0, 8);
-      } else if (typeof row.LogTime === 'string') {
-        formattedLogTime = row.LogTime;
+      
+      if (record.recordTime) {
+          // Typically looks like '2023-01-01 08:30:00' or JS Date object
+          const rt = new Date(record.recordTime);
+          
+          if (!isNaN(rt.getTime())) {
+              formattedLogDate = `${rt.getFullYear()}-${String(rt.getMonth() + 1).padStart(2, '0')}-${String(rt.getDate()).padStart(2, '0')}`;
+              formattedLogTime = `${String(rt.getHours()).padStart(2, '0')}:${String(rt.getMinutes()).padStart(2, '0')}:${String(rt.getSeconds()).padStart(2, '0')}`;
+          }
       }
 
       return {
-        biometricId: String(row.EmployeeCode || ''),
-        direction: row.Direction || 'In',
+        biometricId: String(record.deviceUserId || ''),
+        direction: 'In', // ZKLib raw logs sometimes don't specify direction cleanly, default to 'In' and let dashboard sort min/max time
         logDate: formattedLogDate,
         logTime: formattedLogTime,
-        deviceNo: row.DeviceId || row.DeviceSerialNumber || '',
+        deviceNo: machineConfig.ip,
       };
     });
 
+    await zkInstance.disconnect();
+
     return formattedPunches.filter(p => p.biometricId && p.logDate);
-  } catch (error) {
-    console.error('Failed to read from MySQL database:', error);
+  } catch (error: any) {
+    console.error('Failed to communicate with Biometric Machine over network:', error.message || error);
     return [];
   }
 }
