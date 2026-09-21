@@ -11,12 +11,13 @@ import { Copy, Key, Server, Webhook } from 'lucide-react';
 import type { ApiKey } from '@/lib/types';
 
 export default function ApiIntegrationPage() {
-    const { currentUser, currentBranchId, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin } = useData();
-    const isAdmin = currentUserRole === 'admin';
+    const { currentUser, currentBranchId, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, isSuperAdmin } = useData();
+    const isAdmin = currentUserRole === 'admin' || isSuperAdmin;
     const { toast } = useToast();
     const [apiKey, setApiKey] = React.useState<ApiKey | null>(null);
     const [loading, setLoading] = React.useState(true);
     const [isGenerating, setIsGenerating] = React.useState(false);
+    const [isTesting, setIsTesting] = React.useState(false);
     
     const [webhookUrl, setWebhookUrl] = React.useState('');
 
@@ -91,6 +92,31 @@ export default function ApiIntegrationPage() {
         }
     };
 
+    const runLiveTest = async () => {
+        if (!apiKey || !currentBranchId) return;
+        setIsTesting(true);
+        try {
+            const res = await fetch('/api/biometric/test', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey.key}`
+                },
+                body: JSON.stringify({ branchId: currentBranchId })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                toast({ title: 'Test Successful', description: 'API Endpoint successfully received and processed the test payload.' });
+            } else {
+                toast({ variant: 'destructive', title: 'Test Failed', description: data.error || 'The test request failed.' });
+            }
+        } catch (error) {
+            toast({ variant: 'destructive', title: 'Test Error', description: String(error) });
+        } finally {
+            setIsTesting(false);
+        }
+    };
+
     const copyToClipboard = (text: string) => {
         navigator.clipboard.writeText(text);
         toast({ title: 'Copied', description: 'Copied to clipboard.' });
@@ -160,9 +186,16 @@ export default function ApiIntegrationPage() {
                                 No active API key found. Generate one to connect your devices.
                             </div>
                         )}
-                        <Button onClick={generateApiKey} disabled={isGenerating}>
-                            {apiKey ? 'Regenerate Key' : 'Generate API Key'}
-                        </Button>
+                        <div className="flex gap-2">
+                            <Button onClick={generateApiKey} disabled={isGenerating}>
+                                {apiKey ? 'Regenerate Key' : 'Generate API Key'}
+                            </Button>
+                            {apiKey && (
+                                <Button variant="secondary" onClick={runLiveTest} disabled={isTesting}>
+                                    {isTesting ? 'Testing...' : 'Test Connection'}
+                                </Button>
+                            )}
+                        </div>
                     </CardContent>
                 </Card>
 

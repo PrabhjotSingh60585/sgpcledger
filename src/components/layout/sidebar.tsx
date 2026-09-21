@@ -119,7 +119,6 @@ export function AppSidebar() {
         { href: '/dashboard/salary', label: isAdmin ? 'Salary Audit' : 'Salary Hub', icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/leaves', label: 'Leave Hub', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
         { href: '/dashboard/staff-documents', label: 'Staff Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },
-        { href: '/dashboard/biometric-attendance/api-integration', label: 'Biometric Webhook', icon: Fingerprint },
       ]
     },
     {
@@ -173,8 +172,7 @@ export function AppSidebar() {
           label: 'SUPER ADMIN',
           items: [
             { href: '/dashboard', label: 'Super Admin Dashboard', icon: LayoutDashboard },
-            { href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck },
-            { href: '/dashboard/biometric-attendance/api-integration', label: 'Biometric Webhook', icon: Webhook }
+            { href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }
           ]
         }
       ]

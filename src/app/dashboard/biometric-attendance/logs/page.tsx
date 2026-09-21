@@ -10,8 +10,8 @@ import { Fingerprint, CheckCircle2, XCircle } from 'lucide-react';
 import type { AttendanceLog } from '@/lib/types';
 
 export default function BiometricLogsPage() {
-    const { currentBranchId, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin } = useData();
-    const isAdmin = currentUserRole === 'admin';
+    const { currentBranchId, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, isSuperAdmin } = useData();
+    const isAdmin = currentUserRole === 'admin' || isSuperAdmin;
     const [logs, setLogs] = React.useState<AttendanceLog[]>([]);
     const [loading, setLoading] = React.useState(true);
 
