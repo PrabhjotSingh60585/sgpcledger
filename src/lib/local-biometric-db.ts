@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import mysql from 'mysql2/promise';
 
 // @ts-ignore
 import ZKLib from 'node-zklib';
@@ -14,12 +15,11 @@ export type RawBiometricPunch = {
   deviceNo?: string;
   deviceName?: string;
   receivedAt: string; // ISO
-  source: 'API_PUSH' | 'DIRECT_PULL';
+  source: 'API_PUSH' | 'DIRECT_PULL' | 'MYSQL_DB';
 };
 
 const DB_FILE_PATH = path.join(process.cwd(), 'local_biometric_db.json');
 
-// Ensure the local JSON database file exists for API Webhook storage
 function initDb() {
   if (!fs.existsSync(DB_FILE_PATH)) {
     fs.writeFileSync(DB_FILE_PATH, JSON.stringify({ punches: [] }, null, 2), 'utf-8');
@@ -39,7 +39,6 @@ export function saveLocalPunches(newPunches: Omit<RawBiometricPunch, 'id' | 'rec
     let duplicates = 0;
 
     for (const punch of newPunches) {
-      // Deterministic Deduplication Key
       const rawString = `${punch.biometricId}_${punch.logDate}_${punch.logTime}_${punch.deviceNo || ''}`;
       const hashId = crypto.createHash('sha256').update(rawString).digest('hex');
 
@@ -142,7 +141,78 @@ async function fetchDirectMachinePunches(): Promise<RawBiometricPunch[]> {
 }
 
 // -------------------------------------------------------------
-// HYBRID DUAL-INTEGRATION AGGREGATOR
+// MYSQL DATABASE CONNECTION LOGIC (Parallel Database Export)
+// -------------------------------------------------------------
+async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
+  try {
+    const configPath = path.join(process.cwd(), 'biometric.config.json');
+    if (!fs.existsSync(configPath)) return [];
+    
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+    const mysqlConfig = config.mysql;
+
+    if (!mysqlConfig || !mysqlConfig.host || !mysqlConfig.database) return [];
+
+    console.log(`[MySQL] Attempting direct pull from local MySQL Database...`);
+    
+    const connection = await mysql.createConnection({
+      host: mysqlConfig.host,
+      user: mysqlConfig.user,
+      password: mysqlConfig.password || '',
+      database: mysqlConfig.database,
+      port: mysqlConfig.port || 3306,
+    });
+    
+    const [rows]: any = await connection.execute('SELECT * FROM AttendanceLogs');
+    await connection.end();
+
+    const pulls: RawBiometricPunch[] = [];
+
+    rows.forEach((row: any) => {
+      let formattedLogDate = '';
+      if (row.LogDate instanceof Date) {
+        const dateOffset = new Date(row.LogDate.getTime() - (row.LogDate.getTimezoneOffset() * 60000));
+        formattedLogDate = dateOffset.toISOString().split('T')[0];
+      } else if (typeof row.LogDate === 'string') {
+        formattedLogDate = row.LogDate.split(' ')[0];
+      }
+
+      let formattedLogTime = '';
+      if (row.LogTime instanceof Date) {
+        formattedLogTime = row.LogTime.toISOString().split('T')[1].substring(0, 8);
+      } else if (typeof row.LogTime === 'string') {
+        formattedLogTime = row.LogTime;
+      }
+
+      const deviceNo = row.DeviceId || row.DeviceSerialNumber || 'MySQL';
+      const biometricId = String(row.EmployeeCode || '');
+
+      if (biometricId && formattedLogDate && formattedLogTime) {
+          const rawString = `${biometricId}_${formattedLogDate}_${formattedLogTime}_${deviceNo}`;
+          const hashId = crypto.createHash('sha256').update(rawString).digest('hex');
+
+          pulls.push({
+            id: hashId,
+            biometricId: biometricId,
+            direction: row.Direction || 'In',
+            logDate: formattedLogDate,
+            logTime: formattedLogTime,
+            deviceNo: deviceNo,
+            receivedAt: new Date().toISOString(),
+            source: 'MYSQL_DB'
+          });
+      }
+    });
+
+    return pulls;
+  } catch (error: any) {
+    console.error('[MySQL] Failed to read from MySQL database:', error.message || error);
+    return [];
+  }
+}
+
+// -------------------------------------------------------------
+// 3-WAY HYBRID AGGREGATOR
 // -------------------------------------------------------------
 export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
   // 1. Get all pushed logs from the local JSON DB
@@ -150,11 +220,15 @@ export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
   const existingIds = new Set(pushedLogs.map(p => p.id));
 
   // 2. Try to pull directly from the machine (Silent fail if offline)
-  const pulledLogs = await fetchDirectMachinePunches();
+  const directLogs = await fetchDirectMachinePunches();
 
-  // 3. Merge seamlessly, rejecting duplicates
+  // 3. Try to pull directly from MySQL DB (Silent fail if offline/unconfigured)
+  const mysqlLogs = await fetchMysqlPunches();
+
   let newPullsToSave = 0;
-  for (const punch of pulledLogs) {
+
+  // Merge ZKLib Direct Logs
+  for (const punch of directLogs) {
     if (!existingIds.has(punch.id)) {
       pushedLogs.push(punch);
       existingIds.add(punch.id);
@@ -162,7 +236,16 @@ export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
     }
   }
 
-  // 4. Save newly discovered pulls back to the local DB to cache them forever
+  // Merge MySQL Logs
+  for (const punch of mysqlLogs) {
+    if (!existingIds.has(punch.id)) {
+      pushedLogs.push(punch);
+      existingIds.add(punch.id);
+      newPullsToSave++;
+    }
+  }
+
+  // Cache newly discovered pulls back to the local DB
   if (newPullsToSave > 0) {
     try {
       fs.writeFileSync(DB_FILE_PATH, JSON.stringify({ punches: pushedLogs }, null, 2), 'utf-8');

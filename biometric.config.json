@@ -9,5 +9,12 @@
   "machine": {
     "ip": "192.168.1.201",
     "port": 4370
+  },
+  "mysql": {
+    "host": "localhost",
+    "user": "root",
+    "password": "",
+    "database": "sgpc_biometric",
+    "port": 3306
   }
 }
