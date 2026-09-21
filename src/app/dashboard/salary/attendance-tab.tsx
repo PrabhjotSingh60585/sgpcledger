@@ -68,7 +68,7 @@ import {
   type AttendanceParseResult,
   type EmployeeAttendanceSummary
 } from '@/lib/attendance-parser';
-import { writeBatch, doc } from 'firebase/firestore';
+import { writeBatch, doc, collection, query, where, getDocs } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
@@ -288,20 +288,33 @@ function BiometricUploadCard() {
   }, [holidays, month, year]);
 
   const handleDirectSync = async () => {
+    if (!firestore || !branchRootId) {
+      toast({ variant: 'destructive', title: "Configuration Error", description: "Database or Branch context missing." });
+      return;
+    }
+    
     setIsSyncing(true);
     try {
       const startDate = format(new Date(year, month - 1, 1), 'yyyy-MM-dd');
       const endDate = format(new Date(year, month, 0), 'yyyy-MM-dd');
       
-      const res = await fetch('/api/biometric/logs?raw=true');
-      const json = await res.json();
+      // Fetch from Cloud Webhook Firestore Collection instead of local polling
+      const q = query(
+        collection(firestore, 'attendance_logs'),
+        where('branchId', '==', branchRootId)
+      );
       
-      if (!json.success) throw new Error(json.error || 'Failed to fetch logs');
-      const rawData = json.data || [];
+      const snapshot = await getDocs(q);
+      const rawData = snapshot.docs.map(doc => doc.data());
       
       // Filter data by selected date range
       const data = rawData.filter((log: any) => {
-        return log.logDate >= startDate && log.logDate <= endDate;
+        // Log punchTime is typically an ISO string e.g., "2023-10-05T09:30:00Z" or "2024-10-05 09:30:00"
+        if (!log.punchTime) return false;
+        // Handle ISO T delimiter or space delimiter
+        const normalizedTime = log.punchTime.replace('T', ' ');
+        const logDate = normalizedTime.substring(0, 10);
+        return logDate >= startDate && logDate <= endDate;
       });
 
       if (data && data.length > 0) {
@@ -309,20 +322,23 @@ function BiometricUploadCard() {
         const lines = ["UserID\tDateTime\tVerifyMode\tInOutMode"];
         for (const log of data) {
           const uid = log.biometricId;
-          const dt = `${log.logDate} ${log.logTime}`;
+          const normalizedTime = log.punchTime.replace('T', ' ');
+          const logDate = normalizedTime.substring(0, 10);
+          const logTime = normalizedTime.substring(11, 19);
+          const dt = `${logDate} ${logTime}`;
           // InOutMode: 0 = In, 1 = Out
-          const mode = (log.direction && log.direction.toLowerCase() === 'out') ? '1' : '0';
+          const mode = (log.punchType && log.punchType.toLowerCase() === 'out') ? '1' : '0';
           lines.push(`${uid}\t${dt}\t1\t${mode}`);
         }
         const blob = new Blob([lines.join("\n")], { type: 'text/plain' });
         const synthFile = new File([blob], "terminal_live_sync.log");
         await runUniversalParser(synthFile);
-        toast({ title: "Live Sync Active", description: `Captured ${data.length} records from terminal & DB.` });
+        toast({ title: "Cloud Sync Active", description: `Captured ${data.length} records from Cloud API.` });
       } else {
-        toast({ title: "No Data Found", description: `No punch logs returned for ${startDate} to ${endDate}.` });
+        toast({ title: "No Data Found", description: `No punch logs returned for ${startDate} to ${endDate}. Make sure the devices are pushing to Vercel.` });
       }
     } catch (e: any) {
-      toast({ variant: 'destructive', title: "Link Failure", description: e.message });
+      toast({ variant: 'destructive', title: "Sync Failure", description: e.message });
     } finally {
       setIsSyncing(false);
     }
