@@ -21,6 +21,8 @@ export function BiometricConfigDialog() {
   const [ip, setIp] = React.useState('');
   const [port, setPort] = React.useState(4370);
   const [isLoading, setIsLoading] = React.useState(false);
+  const [isTesting, setIsTesting] = React.useState(false);
+  const [testResults, setTestResults] = React.useState<any>(null);
   const { toast } = useToast();
 
   React.useEffect(() => {
@@ -56,6 +58,24 @@ export function BiometricConfigDialog() {
       toast({ title: "Error", description: e.message, variant: "destructive" });
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleTestConnection = async () => {
+    setIsTesting(true);
+    setTestResults(null);
+    try {
+      const res = await fetch('/api/biometric/test');
+      const json = await res.json();
+      if (json.success) {
+        setTestResults(json.data);
+      } else {
+        toast({ title: "Test Failed", description: json.error, variant: "destructive" });
+      }
+    } catch (e: any) {
+      toast({ title: "Error", description: e.message, variant: "destructive" });
+    } finally {
+      setIsTesting(false);
     }
   };
 
@@ -101,7 +121,27 @@ export function BiometricConfigDialog() {
             />
           </div>
         </div>
-        <DialogFooter>
+        
+        {testResults && (
+            <div className="bg-slate-50 dark:bg-slate-900 border rounded-xl p-3 text-xs space-y-2 mb-4 font-mono">
+                <div>
+                    <span className="font-bold">MySQL Database:</span>{' '}
+                    <span className={testResults.mysql.status === 'Connected' ? 'text-green-600 font-bold' : 'text-orange-600 font-bold'}>{testResults.mysql.status}</span>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">{testResults.mysql.details}</p>
+                </div>
+                <div>
+                    <span className="font-bold">Direct Machine IP:</span>{' '}
+                    <span className={testResults.zklib.status === 'Connected' ? 'text-green-600 font-bold' : 'text-orange-600 font-bold'}>{testResults.zklib.status}</span>
+                    <p className="text-[10px] text-muted-foreground mt-0.5">{testResults.zklib.details}</p>
+                </div>
+            </div>
+        )}
+
+        <DialogFooter className="flex justify-between items-center sm:justify-between">
+          <Button variant="outline" onClick={handleTestConnection} disabled={isTesting}>
+            {isTesting ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
+            Test Connections
+          </Button>
           <Button onClick={handleSave} disabled={isLoading || !ip}>
             {isLoading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : null}
             Save Configuration
