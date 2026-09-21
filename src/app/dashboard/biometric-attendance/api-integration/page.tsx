@@ -25,10 +25,11 @@ export default function ApiIntegrationPage() {
         
         const fetchApiKey = async () => {
             try {
-                const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId), where('status', '==', 'active'));
+                const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId));
                 const snapshot = await getDocs(q);
-                if (!snapshot.empty) {
-                    setApiKey({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as ApiKey);
+                const activeDoc = snapshot.docs.find(d => d.data().status === 'active');
+                if (activeDoc) {
+                    setApiKey({ id: activeDoc.id, ...activeDoc.data() } as ApiKey);
                 }
             } catch (error) {
                 console.error("Error fetching API key:", error);
@@ -46,10 +47,11 @@ export default function ApiIntegrationPage() {
         setIsGenerating(true);
         try {
             // Revoke old keys
-            const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId), where('status', '==', 'active'));
+            const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId));
             const snapshot = await getDocs(q);
             
-            const batchPromises = snapshot.docs.map(d => updateDoc(doc(db, 'api_keys', d.id), { status: 'revoked' }));
+            const activeDocs = snapshot.docs.filter(d => d.data().status === 'active');
+            const batchPromises = activeDocs.map(d => updateDoc(doc(db, 'api_keys', d.id), { status: 'revoked' }));
             await Promise.all(batchPromises);
 
             // Generate new key (Random 32 char hex string)
