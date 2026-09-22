@@ -53,6 +53,34 @@ export async function POST(req: Request) {
       }
     }
 
+    if (type === 'webhook') {
+      const authorization = req.headers.get('authorization');
+      const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
+
+      if (!token) {
+        return NextResponse.json({ success: false, error: 'Missing API Key in Authorization header.' }, { status: 401 });
+      }
+
+      try {
+        const { getAdminDb } = await import('@/lib/firebase-admin');
+        const db = getAdminDb();
+        
+        const apiKeysSnapshot = await db.collection('api_keys')
+          .where('key', '==', token)
+          .where('status', '==', 'active')
+          .limit(1)
+          .get();
+
+        if (apiKeysSnapshot.empty) {
+          return NextResponse.json({ success: false, error: 'Invalid API Key' }, { status: 401 });
+        }
+
+        return NextResponse.json({ success: true, message: 'API Key is valid and endpoint is ready!' });
+      } catch (err: any) {
+        return NextResponse.json({ success: false, error: `Validation failed: ${err.message}` }, { status: 400 });
+      }
+    }
+
     return NextResponse.json({ success: false, error: 'Invalid test type.' }, { status: 400 });
 
   } catch (error: any) {

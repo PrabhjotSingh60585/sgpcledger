@@ -288,7 +288,7 @@ function BiometricUploadCard() {
         const res = await fetch('/api/biometric/test', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey.key}` },
-            body: JSON.stringify({ branchId: currentBranchId })
+            body: JSON.stringify({ type: 'webhook', branchId: currentBranchId })
         });
         const data = await res.json();
         if (res.ok) {
