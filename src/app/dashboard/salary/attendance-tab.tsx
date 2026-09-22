@@ -389,44 +389,69 @@ function BiometricUploadCard() {
       const startDate = format(new Date(year, month - 1, 1), 'yyyy-MM-dd');
       const endDate = format(new Date(year, month, 0), 'yyyy-MM-dd');
       
-      // Fetch from Cloud Webhook Firestore Collection instead of local polling
+      // 1. Fetch from Cloud Webhook Firestore Collection
       const q = query(
         collection(firestore, 'attendance_logs'),
         where('branchId', '==', branchRootId)
       );
-      
       const snapshot = await getDocs(q);
-      const rawData = snapshot.docs.map(doc => doc.data());
+      const cloudData = snapshot.docs.map(doc => doc.data());
       
-      // Filter data by selected date range
-      const data = rawData.filter((log: any) => {
-        // Log punchTime is typically an ISO string e.g., "2023-10-05T09:30:00Z" or "2024-10-05 09:30:00"
+      // 2. Fetch from Local Network API (Machine Direct Pull)
+      let localData: any[] = [];
+      try {
+        const res = await fetch('/api/biometric/logs?raw=true');
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data)) {
+          localData = json.data;
+        }
+      } catch (err) {
+        console.warn("Local API fetch failed:", err);
+      }
+
+      const lines = ["UserID\tDateTime\tVerifyMode\tInOutMode"];
+      let totalRecords = 0;
+
+      // 3. Process Cloud Data
+      const cloudFiltered = cloudData.filter((log: any) => {
         if (!log.punchTime) return false;
-        // Handle ISO T delimiter or space delimiter
         const normalizedTime = log.punchTime.replace('T', ' ');
         const logDate = normalizedTime.substring(0, 10);
         return logDate >= startDate && logDate <= endDate;
       });
+      
+      for (const log of cloudFiltered) {
+        const uid = log.biometricId || log.employeeId;
+        const normalizedTime = log.punchTime.replace('T', ' ');
+        const logDate = normalizedTime.substring(0, 10);
+        const logTime = normalizedTime.substring(11, 19); // HH:mm:ss
+        const dt = `${logDate} ${logTime}`;
+        const mode = (log.punchType && log.punchType.toLowerCase() === 'out') ? '1' : '0';
+        lines.push(`${uid}\t${dt}\t1\t${mode}`);
+        totalRecords++;
+      }
 
-      if (data && data.length > 0) {
+      // 4. Process Local Data
+      const localFiltered = localData.filter((punch: any) => {
+        return punch.logDate >= startDate && punch.logDate <= endDate;
+      });
+      
+      for (const punch of localFiltered) {
+        const uid = punch.biometricId;
+        const dt = `${punch.logDate} ${punch.logTime}`;
+        const mode = (punch.direction && punch.direction.toUpperCase() === 'OUT') ? '1' : '0';
+        lines.push(`${uid}\t${dt}\t1\t${mode}`);
+        totalRecords++;
+      }
+
+      if (totalRecords > 0) {
         // Convert to synthetic JSON/CSV file and parse
-        const lines = ["UserID\tDateTime\tVerifyMode\tInOutMode"];
-        for (const log of data) {
-          const uid = log.biometricId;
-          const normalizedTime = log.punchTime.replace('T', ' ');
-          const logDate = normalizedTime.substring(0, 10);
-          const logTime = normalizedTime.substring(11, 19);
-          const dt = `${logDate} ${logTime}`;
-          // InOutMode: 0 = In, 1 = Out
-          const mode = (log.punchType && log.punchType.toLowerCase() === 'out') ? '1' : '0';
-          lines.push(`${uid}\t${dt}\t1\t${mode}`);
-        }
         const blob = new Blob([lines.join("\n")], { type: 'text/plain' });
         const synthFile = new File([blob], "terminal_live_sync.log");
         await runUniversalParser(synthFile);
-        toast({ title: "Cloud Sync Active", description: `Captured ${data.length} records from Cloud API.` });
+        toast({ title: "Sync Active", description: `Captured ${totalRecords} records from Cloud and Local API.` });
       } else {
-        toast({ title: "No Data Found", description: `No punch logs returned for ${startDate} to ${endDate}. Make sure the devices are pushing to Vercel.` });
+        toast({ title: "No Data Found", description: `No punch logs returned for ${startDate} to ${endDate} from any source.` });
       }
     } catch (e: any) {
       toast({ variant: 'destructive', title: "Sync Failure", description: e.message });
