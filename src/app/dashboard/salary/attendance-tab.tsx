@@ -158,22 +158,34 @@ function BiometricUploadCard() {
   React.useEffect(() => {
     if (!currentBranchId || !db || !biometricApiOpen) return;
     
+    let isMounted = true;
+    
     // Fetch API Key
-    const q = query(
-      collection(db, 'api_keys'),
-      where('branchId', '==', currentBranchId),
-      where('status', '==', 'active')
-    );
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      if (!snapshot.empty) {
-        setApiKey({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() });
-      } else {
-        setApiKey(null);
+    const fetchApiKey = async () => {
+      try {
+        const q = query(
+          collection(db, 'api_keys'),
+          where('branchId', '==', currentBranchId),
+          where('status', '==', 'active')
+        );
+        const snapshot = await getDocs(q);
+        if (!isMounted) return;
+        
+        if (!snapshot.empty) {
+          setApiKey({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() });
+        } else {
+          setApiKey(null);
+        }
+      } catch (err) {
+        console.warn("Failed to fetch API key", err);
       }
-    });
+    };
+    
+    fetchApiKey();
 
     // Fetch Local Config
     fetch('/api/biometric/config').then(r=>r.json()).then(res => {
+      if (!isMounted) return;
       if (res.success && res.data) {
         setLocalIp(res.data.machine?.ip || '');
         setLocalPort(res.data.machine?.port?.toString() || '4370');
@@ -184,7 +196,9 @@ function BiometricUploadCard() {
       }
     }).catch(console.error);
 
-    return () => unsubscribe();
+    return () => {
+      isMounted = false;
+    };
   }, [currentBranchId, db, biometricApiOpen]);
 
   const saveLocalConfig = async () => {
