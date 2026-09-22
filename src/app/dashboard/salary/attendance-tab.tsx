@@ -108,6 +108,11 @@ function BiometricUploadCard() {
   const [parseResult, setParseResult] = React.useState<AttendanceParseResult | null>(null);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [expandedEmployeeId, setExpandedEmployeeId] = React.useState<string | null>(null);
+  const [mappingOpen, setMappingOpen] = React.useState(false);
+  const [unmatchedProfiles, setUnmatchedProfiles] = React.useState<{id: string, name: string}[]>([]);
+  const [currentSyncFile, setCurrentSyncFile] = React.useState<File | null>(null);
+  const [localMapping, setLocalMapping] = React.useState<Record<string, string>>({});
+  const [isSavingMapping, setIsSavingMapping] = React.useState(false);
 
   // Target Period Configuration
   const today = new Date();
@@ -119,7 +124,6 @@ function BiometricUploadCard() {
   const [singlePunchPolicy, setSinglePunchPolicy] = React.useState<'half_day' | 'present' | 'absent'>('half_day');
   const [considerSundaysAsOff, setConsiderSundaysAsOff] = React.useState<boolean>(true);
   const [includeHolidays, setIncludeHolidays] = React.useState<boolean>(true);
-  const [autoUpdateDraftSalaries, setAutoUpdateDraftSalaries] = React.useState<boolean>(true);
 
   // Biometric Time Limits
   const [enforceTimeLimits, setEnforceTimeLimits] = React.useState<boolean>(false);
@@ -544,8 +548,9 @@ function BiometricUploadCard() {
     }
   };
 
-  const runUniversalParser = async (targetFile: File) => {
+  const runUniversalParser = async (targetFile: File, skipMapping = false) => {
     setIsProcessing(true);
+    setCurrentSyncFile(targetFile);
     try {
       const result = await parseUniversalAttendanceFile(targetFile, {
         month,
@@ -571,12 +576,25 @@ function BiometricUploadCard() {
         throw new Error("No employee attendance could be recognized. Please ensure the file contains valid Biometric IDs or staff names.");
       }
 
-      setParseResult(result);
-      setConfirmOpen(true);
-      toast({
-        title: "Attendance Processed",
-        description: `Recognized ${result.totalPunches} punch records across ${result.stats.matchedStaff} matched staff.`,
+      const unmatchedMap = new Map<string, string>();
+      result.unmatchedRecords.forEach(r => {
+        if (!unmatchedMap.has(r.employeeId)) {
+          unmatchedMap.set(r.employeeId, r.name || `Unknown ID: ${r.employeeId}`);
+        }
       });
+
+      if (!skipMapping && unmatchedMap.size > 0) {
+        setUnmatchedProfiles(Array.from(unmatchedMap.entries()).map(([id, name]) => ({ id, name })));
+        setLocalMapping({});
+        setMappingOpen(true);
+      } else {
+        setParseResult(result);
+        setConfirmOpen(true);
+        toast({
+          title: "Attendance Processed",
+          description: `Recognized ${result.totalPunches} punch records across ${result.stats.matchedStaff} matched staff.`,
+        });
+      }
     } catch (err: any) {
       toast({
         variant: 'destructive',
@@ -585,6 +603,40 @@ function BiometricUploadCard() {
       });
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  const handleSaveMapping = async () => {
+    if (!db) return;
+    setIsSavingMapping(true);
+    try {
+      const promises: Promise<void>[] = [];
+      Object.entries(localMapping).forEach(([biometricId, employeeId]) => {
+        if (employeeId) {
+          const empRef = doc(db, 'employees', employeeId);
+          promises.push(updateDoc(empRef, { biometricId }));
+          
+          // Optimistic update so immediate re-parse sees the change
+          const emp = employees?.find(e => e.id === employeeId);
+          if (emp) emp.biometricId = biometricId;
+        }
+      });
+      
+      await Promise.all(promises);
+      toast({ title: "Mappings Saved", description: "Biometric IDs updated successfully." });
+      setMappingOpen(false);
+      
+      // Small delay to allow react context updates, though optimistic update handles it too
+      setTimeout(() => {
+         if (currentSyncFile) {
+           runUniversalParser(currentSyncFile, true);
+         }
+         setIsSavingMapping(false);
+      }, 500);
+
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: "Mapping Failed", description: e.message });
+      setIsSavingMapping(false);
     }
   };
 
@@ -717,50 +769,9 @@ function BiometricUploadCard() {
       // 1. Save all biometric records to biometricData/{branchId}
       await saveBiometricData(parseResult.records);
 
-      // 2. Automatically update Draft Salaries if option enabled
-      if (autoUpdateDraftSalaries) {
-        const batch = writeBatch(firestore);
-        const totalDays = new Date(year, month, 0).getDate();
-
-        for (const summary of parseResult.summaries) {
-          const emp = summary.employee;
-          // Find existing salary record for employee for month & year
-          const existingSalary = (salaries || []).find(
-            s => s.employeeId === emp.id && s.month === month && s.year === year
-          );
-
-          const sid = existingSalary ? existingSalary.id : uuidv4();
-          const docRef = doc(firestore, 'salaries', sid);
-
-          const draftData: Partial<Salary> = {
-            id: sid,
-            employeeId: emp.id,
-            branchId,
-            month,
-            year,
-            totalDays,
-            cl: summary.casualLeaves,
-            ml: summary.medicalLeaves,
-            lwp: summary.lwp,
-            breakDays: summary.breakDays || 0,
-            payableDays: summary.payableDays,
-            baseAmount: Number(emp.amount) || 0,
-            basicSalary: summary.proratedBasic,
-            status: 'draft',
-            createdBy: existingSalary?.createdBy || currentUser.uid,
-            isLocked: false,
-            description: `Attendance Sync (${summary.presentDays}P, ${summary.halfDays}HD, ${summary.onDutyDays}OD, ${summary.lwp}LWP)`,
-          };
-
-          batch.set(docRef, draftData, { merge: true });
-        }
-
-        await batch.commit();
-      }
-
       toast({
         title: "Audit Sync Complete",
-        description: `Successfully updated attendance for ${parseResult.stats.matchedStaff} staff members and synchronized draft salaries.`,
+        description: `Successfully synchronized raw biometric attendance records for ${parseResult.stats.matchedStaff} staff members.`,
       });
 
       setConfirmOpen(false);
@@ -878,13 +889,6 @@ function BiometricUploadCard() {
             <Switch id="holidays-switch" checked={includeHolidays} onCheckedChange={setIncludeHolidays} />
             <Label htmlFor="holidays-switch" className="text-xs font-black cursor-pointer">
               Predefined Holidays (Paid)
-            </Label>
-          </div>
-
-          <div className="flex items-center space-x-3 p-3.5 rounded-2xl bg-white border shadow-sm">
-            <Switch id="draft-sync-switch" checked={autoUpdateDraftSalaries} onCheckedChange={setAutoUpdateDraftSalaries} />
-            <Label htmlFor="draft-sync-switch" className="text-xs font-black cursor-pointer">
-              Auto-Sync Draft Salaries
             </Label>
           </div>
         </div>
@@ -1590,12 +1594,215 @@ function BiometricUploadCard() {
         </DialogContent>
       </Dialog>
 
+      {/* Biometric Mapping Dialog */}
+      <Dialog open={mappingOpen} onOpenChange={(open) => {
+          if (!isSavingMapping) setMappingOpen(open);
+      }}>
+        <DialogContent className="max-w-2xl rounded-[2rem] p-0 border-none shadow-2xl overflow-hidden bg-white">
+          <DialogHeader className="p-8 bg-indigo-900 text-white pb-6">
+            <div className="flex items-center gap-2 text-indigo-300 font-black uppercase tracking-widest text-[10px] mb-2">
+              <LinkIcon className="h-4 w-4" /> Resolve Unknown IDs
+            </div>
+            <DialogTitle className="text-2xl font-black">Biometric Mapping Required</DialogTitle>
+            <DialogDescription className="text-indigo-100/80">
+              We found attendance punches for {unmatchedProfiles.length} Biometric IDs that are not assigned to any staff member. Map them below or skip to ignore them.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="p-6 overflow-y-auto max-h-[60vh]">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-1/3">Biometric ID / Name</TableHead>
+                  <TableHead>Map to Employee</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {unmatchedProfiles.map(profile => (
+                  <TableRow key={profile.id}>
+                    <TableCell>
+                      <div className="font-bold text-slate-900">{profile.name}</div>
+                      <Badge variant="outline" className="mt-1 font-mono">{profile.id}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Select 
+                        value={localMapping[profile.id] || ''} 
+                        onValueChange={(val) => setLocalMapping(prev => ({...prev, [profile.id]: val}))}
+                      >
+                        <SelectTrigger className="w-full h-10">
+                          <SelectValue placeholder="Select Employee..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(employees || []).map(emp => (
+                            <SelectItem key={emp.id} value={emp.id!}>{emp.name} {emp.biometricId ? `(Bio: ${emp.biometricId})` : ''}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <DialogFooter className="p-6 bg-slate-50 border-t flex flex-row items-center justify-between">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setMappingOpen(false);
+                if (currentSyncFile) runUniversalParser(currentSyncFile, true);
+              }}
+              disabled={isSavingMapping}
+            >
+              Skip & Ignore Unmapped
+            </Button>
+            <Button
+              onClick={handleSaveMapping}
+              disabled={isSavingMapping || Object.keys(localMapping).length === 0}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              {isSavingMapping ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+              Save Mappings & Process
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Holiday Manager Dialog (Add, Edit, Delete, Punjab Govt, SGPC, Google Calendar) */}
       <HolidayManagerDialog
         open={holidayManagerOpen}
         onOpenChange={setHolidayManagerOpen}
         defaultYear={year}
       />
+    </Card>
+  );
+}
+
+function LiveLogsTab() {
+  const { currentBranchId, employees } = useData();
+  const firestore = useFirestore();
+  const db = firestore;
+  const [logs, setLogs] = React.useState<AttendanceLog[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const { toast } = useToast();
+
+  React.useEffect(() => {
+    if (!currentBranchId || !db) return;
+    let isMounted = true;
+
+    const fetchLogs = async () => {
+      try {
+        const q = query(
+          collection(db, 'attendance_logs'),
+          where('branchId', '==', currentBranchId),
+          orderBy('punchTime', 'desc'),
+          limit(100)
+        );
+        const snapshot = await getDocs(q);
+        if (!isMounted) return;
+        
+        const fetchedLogs: AttendanceLog[] = [];
+        snapshot.forEach((doc) => {
+          fetchedLogs.push({ id: doc.id, ...doc.data() } as AttendanceLog);
+        });
+        setLogs(fetchedLogs);
+      } catch (err) {
+        console.error("Failed to fetch live logs", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchLogs();
+    return () => { isMounted = false; };
+  }, [currentBranchId, db]);
+
+  const handleMapBiometricId = async (logId: string, biometricId: string, employeeId: string) => {
+    if (!db || !employeeId) return;
+    try {
+      // 1. Update the Employee with the new biometric ID
+      const empRef = doc(db, 'employees', employeeId);
+      await updateDoc(empRef, { biometricId });
+
+      // 2. Update the specific log to show it mapped
+      const logRef = doc(db, 'attendance_logs', logId);
+      await updateDoc(logRef, { employeeId });
+
+      toast({ title: 'Mapped Successfully', description: `Assigned Biometric ID ${biometricId} to staff member.` });
+      
+      // Update local state to reflect mapping
+      setLogs(logs.map(l => l.id === logId ? { ...l, employeeId } : l));
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Mapping Failed', description: err.message });
+    }
+  };
+
+  return (
+    <Card className="border shadow-sm mt-6">
+      <CardHeader className="flex flex-row items-center justify-between pb-2 border-b">
+        <div>
+          <CardTitle className="text-lg font-black tracking-tighter">Live Biometric Logs</CardTitle>
+          <CardDescription>Recent punches received from devices. Unmapped IDs can be assigned below.</CardDescription>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Refresh Feed</Button>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
+                <TableHead className="font-bold text-xs uppercase tracking-wider h-10">Time</TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider h-10">Device ID</TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider h-10">Biometric ID</TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider h-10">Matched Staff</TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider h-10">Action / Mode</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow><TableCell colSpan={5} className="h-24 text-center"><Loader2 className="h-4 w-4 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
+              ) : logs.length === 0 ? (
+                <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground text-sm font-medium">No recent logs found.</TableCell></TableRow>
+              ) : logs.map(log => {
+                const isUnmapped = !log.employeeId;
+                const empInfo = isUnmapped ? null : employees?.find(e => e.id === log.employeeId || e.biometricId === log.biometricId);
+                
+                return (
+                  <TableRow key={log.id}>
+                    <TableCell className="font-medium whitespace-nowrap text-sm">{new Date(log.punchTime).toLocaleString()}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{log.deviceName || log.deviceId || 'Unknown'}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="font-mono bg-slate-50">{log.biometricId}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      {empInfo ? (
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                          <span className="font-bold text-sm">{empInfo.name}</span>
+                        </div>
+                      ) : (
+                        <Select onValueChange={(val) => handleMapBiometricId(log.id!, log.biometricId, val)}>
+                          <SelectTrigger className="h-8 w-[200px] border-amber-300 bg-amber-50">
+                            <SelectValue placeholder="Map to Staff..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {employees?.map(e => (
+                              <SelectItem key={e.id} value={e.id!}>{e.name} ({e.phoneNumber})</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={log.punchType?.toUpperCase().includes('IN') ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}>
+                        {log.punchType || 'IN'}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
     </Card>
   );
 }
@@ -1610,7 +1817,13 @@ export default function AttendanceManagementTab() {
               value="biometric-upload"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
             >
-              <Server className="mr-2 h-3.5 w-3.5" /> Machine Import & Holidays
+              <Server className="mr-2 h-3.5 w-3.5" /> Processor
+            </TabsTrigger>
+            <TabsTrigger
+              value="live-logs"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
+            >
+              <Fingerprint className="mr-2 h-3.5 w-3.5" /> Live Logs & Map
             </TabsTrigger>
             <TabsTrigger
               value="detailed-report"
@@ -1633,6 +1846,7 @@ export default function AttendanceManagementTab() {
           </TabsList>
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
+        <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
         <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
         <TabsContent value="individual"><IndividualAttendanceTab /></TabsContent>
         <TabsContent value="holidays"><HolidayCalendarTab /></TabsContent>

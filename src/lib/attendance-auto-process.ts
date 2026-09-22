@@ -62,54 +62,8 @@ export async function autoProcessAttendance(branchId: string, month: number, yea
   const records = aggregatePunchesIntoRecords(punches, employees, options);
   const { summaries } = evaluateAttendanceRules(records, options);
   
-  // 5. Update Salaries
-  const batch = db.batch();
-  const totalDays = new Date(year, month, 0).getDate();
-  
-  // Need to find existing salaries to update or create new ones
-  const salariesSnapshot = await db.collection('salaries')
-    .where('branchId', '==', branchId)
-    .where('month', '==', month)
-    .where('year', '==', year)
-    .get();
-    
-  const existingSalaries: Record<string, any> = {};
-  salariesSnapshot.forEach(doc => {
-    const data = doc.data();
-    existingSalaries[data.employeeId] = { id: doc.id, ...data };
-  });
-  
-  for (const summary of summaries) {
-    if (!summary.isMatched || !summary.employee?.id) continue;
-    
-    const empId = summary.employee.id;
-    const existing = existingSalaries[empId];
-    
-    const sid = existing ? existing.id : crypto.randomUUID();
-    const docRef = db.collection('salaries').doc(sid);
-    
-    const draftData = {
-      id: sid,
-      employeeId: empId,
-      branchId,
-      month,
-      year,
-      totalDays,
-      cl: summary.casualLeaves || 0,
-      ml: summary.medicalLeaves || 0,
-      lwp: summary.lwp || 0,
-      breakDays: summary.breakDays || 0,
-      payableDays: summary.payableDays || 0,
-      baseAmount: Number(summary.employee.amount) || 0,
-      basicSalary: summary.proratedBasic || 0,
-      status: existing?.status === 'approved' ? 'approved' : 'draft', // do not override approved
-      isLocked: existing?.isLocked || false,
-      description: `Auto Sync (${summary.presentDays}P, ${summary.halfDays}HD, ${summary.onDutyDays}OD, ${summary.lwp}LWP)`,
-      updatedAt: new Date().toISOString()
-    };
-    
-    batch.set(docRef, draftData, { merge: true });
-  }
-  
-  await batch.commit();
+  // 5. Removed Salary Updates as requested by user.
+  // Attendance sync only records to `attendance_logs` and does not auto-update draft salaries.
+  // return success
+  return;
 }

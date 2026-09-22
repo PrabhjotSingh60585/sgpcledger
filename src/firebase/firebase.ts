@@ -23,6 +23,12 @@ function getSafeFirestore(app: FirebaseApp): Firestore {
   if (typeof window === 'undefined') {
     return getFirestore(app);
   }
+  
+  // Disable persistence in development to prevent HMR assertion errors (ID: ca9)
+  if (process.env.NODE_ENV === 'development') {
+    return getFirestore(app);
+  }
+
   try {
     return initializeFirestore(app, {
       localCache: persistentLocalCache({

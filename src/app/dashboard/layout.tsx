@@ -235,12 +235,17 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 export default function DashboardLayout({ children }: { children: React.ReactNode; }) {
   const { user, loading } = useUser();
   const router = useRouter();
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (!loading && !user) router.push('/login');
-  }, [user, loading, router]);
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (mounted && !loading && !user) router.push('/login');
+  }, [user, loading, router, mounted]);
   
-  if (loading || !user) {
+  if (!mounted || loading || !user) {
     return (
         <div className="flex h-svh w-full items-center justify-center bg-background">
             <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />

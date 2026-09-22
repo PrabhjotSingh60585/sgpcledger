@@ -10,7 +10,6 @@ import FullReviewTab from './full-review-tab';
 import ApplyTab from './apply-tab';
 import AttendanceTab from './attendance-tab';
 import AdvanceSalaryManagementTab from './advance-salary-management-tab';
-import BiometricTab from './biometric-tab';
 import { UserProfile, Salary } from '@/lib/types';
 import ApprovalsTab from './approvals-tab';
 import DraftsTab from './drafts-tab';
@@ -63,7 +62,7 @@ export default function SalaryManagementPage() {
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         { value: 'attendance', label: 'Attendance', icon: Clock },
-        { value: 'biometric', label: 'Biometric Sys.', icon: Fingerprint },
+
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'approvals', label: 'Authorization Desk', icon: ShieldCheck },
         { value: 'adv-reports', label: 'Analytics & Adv.', icon: BarChart3 },
@@ -76,7 +75,7 @@ export default function SalaryManagementPage() {
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         { value: 'attendance', label: 'Attendance', icon: Clock },
-        { value: 'biometric', label: 'Biometric Sys.', icon: Fingerprint },
+
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
         { value: 'adv-reports', label: 'Analytics & Reports', icon: BarChart3 },
@@ -89,7 +88,7 @@ export default function SalaryManagementPage() {
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
-        can('canManageAttendance') && { value: 'biometric', label: 'Biometric Sys.', icon: Fingerprint },
+
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
         can('canAccessSalaryReports') && { value: 'adv-reports', label: 'Reports', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
@@ -238,9 +237,6 @@ export default function SalaryManagementPage() {
             </TabsContent>
             <TabsContent value="attendance" className="m-0 focus-visible:ring-0">
                 <AttendanceTab />
-            </TabsContent>
-            <TabsContent value="biometric" className="m-0 focus-visible:ring-0">
-                <BiometricTab />
             </TabsContent>
             <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
                 <ApprovalsTab navigateToTab={setActiveTab} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
