@@ -25,40 +25,54 @@ export function GlobalBroadcastBanner() {
   useEffect(() => {
     if (!db) return;
 
-    const unsub = onSnapshot(
-      doc(db, 'system_settings', 'global_broadcast'),
-      (snap) => {
-        if (snap.exists()) {
-          const data = snap.data() as GlobalBroadcast;
-          if (data.active) {
-            // Check expiry if set
-            if (data.expiresAt) {
-              const expTime = new Date(data.expiresAt).getTime();
-              if (Date.now() > expTime) {
-                setBroadcast(null);
-                return;
+    let unsub: (() => void) | undefined;
+    
+    try {
+      unsub = onSnapshot(
+        doc(db, 'system_settings', 'global_broadcast'),
+        (snap) => {
+          if (snap.exists()) {
+            const data = snap.data() as GlobalBroadcast;
+            if (data.active) {
+              // Check expiry if set
+              if (data.expiresAt) {
+                const expTime = new Date(data.expiresAt).getTime();
+                if (Date.now() > expTime) {
+                  setBroadcast(null);
+                  return;
+                }
               }
-            }
-            const dismissedKey = `dismissed_broadcast_global_broadcast_${data.issuedAt || 'v1'}`;
-            if (sessionStorage.getItem(dismissedKey)) {
-              setIsDismissed(true);
+              const dismissedKey = `dismissed_broadcast_global_broadcast_${data.issuedAt || 'v1'}`;
+              if (sessionStorage.getItem(dismissedKey)) {
+                setIsDismissed(true);
+              } else {
+                setIsDismissed(false);
+              }
+              setBroadcast(data);
             } else {
-              setIsDismissed(false);
+              setBroadcast(null);
             }
-            setBroadcast(data);
           } else {
             setBroadcast(null);
           }
-        } else {
-          setBroadcast(null);
+        },
+        (err) => {
+          console.warn('[GlobalBroadcastBanner] Error subscribing:', err);
         }
-      },
-      (err) => {
-        console.warn('[GlobalBroadcastBanner] Error subscribing:', err);
-      }
-    );
+      );
+    } catch (e) {
+      console.warn('[GlobalBroadcastBanner] Setup error:', e);
+    }
 
-    return () => unsub();
+    return () => {
+      if (unsub) {
+        try {
+          unsub();
+        } catch (e) {
+          console.warn('[GlobalBroadcastBanner] Unsubscribe error:', e);
+        }
+      }
+    };
   }, [db]);
 
   if (!broadcast || !broadcast.active || isDismissed) return null;
