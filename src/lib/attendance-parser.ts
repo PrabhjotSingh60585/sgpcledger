@@ -599,6 +599,13 @@ export function evaluateAttendanceRules(
   let totalLwp = 0;
   let totalPayable = 0;
 
+  let daysToEvaluate = totalDays;
+  const now = new Date();
+  if (year === now.getFullYear() && month === (now.getMonth() + 1)) {
+    // If evaluating the current month, only evaluate up to today to prevent marking future days as Absent/LWP
+    daysToEvaluate = Math.min(totalDays, now.getDate());
+  }
+
   for (const emp of employees) {
     const empRecords = recordsByEmpId[emp.id] || {};
 
@@ -613,7 +620,7 @@ export function evaluateAttendanceRules(
 
     const dailyStatus: Record<number, any> = {};
 
-    for (let day = 1; day <= totalDays; day++) {
+    for (let day = 1; day <= daysToEvaluate; day++) {
       const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
       const isSunday = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
       const isHoliday = holidaysList.includes(dateStr);
