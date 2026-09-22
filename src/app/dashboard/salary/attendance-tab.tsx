@@ -76,7 +76,7 @@ import {
   type AttendanceParseResult,
   type EmployeeAttendanceSummary
 } from '@/lib/attendance-parser';
-import { writeBatch, doc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc } from 'firebase/firestore';
+import { writeBatch, doc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc, onSnapshot } from 'firebase/firestore';
 import { isGenuineUid } from '@/lib/user-identity-resolver';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
