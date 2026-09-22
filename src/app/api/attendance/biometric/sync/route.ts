@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { AttendanceLog } from '@/lib/types';
+import { autoProcessAttendance } from '@/lib/attendance-auto-process';
 import crypto from 'crypto';
 
 export async function POST(req: Request) {
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
     const records = Array.isArray(body) ? body : [body];
 
     const results = { successful: 0, failed: 0, duplicates: 0, errors: [] as any[] };
+    const affectedPeriods = new Set<string>();
 
     for (const record of records) {
       try {
@@ -107,9 +109,26 @@ export async function POST(req: Request) {
 
         await logRef.set(logData);
         results.successful++;
+        
+        // Track the month and year for auto-processing
+        const normalizedTime = PunchDateAndTime.replace('T', ' ');
+        const yyyymm = normalizedTime.substring(0, 7);
+        if (yyyymm.match(/^\d{4}-\d{2}$/)) {
+          affectedPeriods.add(yyyymm);
+        }
       } catch (err: any) {
         results.failed++;
         results.errors.push({ record, error: err.message });
+      }
+    }
+
+    // 6. Auto-Process Attendance for the affected periods
+    if (results.successful > 0) {
+      for (const period of Array.from(affectedPeriods)) {
+        const [y, m] = period.split('-');
+        await autoProcessAttendance(branchId, parseInt(m, 10), parseInt(y, 10)).catch(err => {
+          console.error("Auto processing failed for", period, err);
+        });
       }
     }
 
