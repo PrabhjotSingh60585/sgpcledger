@@ -20,26 +20,9 @@ export const firebaseApp: FirebaseApp =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
 function getSafeFirestore(app: FirebaseApp): Firestore {
-  if (typeof window === 'undefined') {
-    return getFirestore(app);
-  }
-  
-  // Disable persistence in development to prevent HMR assertion errors (ID: ca9)
-  if (process.env.NODE_ENV === 'development') {
-    return getFirestore(app);
-  }
-
-  try {
-    return initializeFirestore(app, {
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
-        cacheSizeBytes: CACHE_SIZE_UNLIMITED,
-      }),
-    });
-  } catch {
-    // If initializeFirestore was already called on this FirebaseApp, reuse existing instance
-    return getFirestore(app);
-  }
+  // Completely disable persistentLocalCache to prevent all 'Unexpected state (ID: ca9)' assertion crashes
+  // These crashes are notoriously common in Firebase JS SDK v10/v11 with React/Next.js HMR and Strict Mode.
+  return getFirestore(app);
 }
 
 export const firestore: Firestore = getSafeFirestore(firebaseApp);

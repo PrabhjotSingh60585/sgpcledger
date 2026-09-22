@@ -35,21 +35,40 @@ export async function POST(req: Request) {
 
     // 2. Parse payload
     const body = await req.json();
-    const records = Array.isArray(body) ? body : [body];
+    
+    // Flatten nested arrays if the software wraps the payload in "Data", "data", "Logs", etc.
+    let records: any[] = [];
+    if (Array.isArray(body)) {
+      records = body;
+    } else if (body && typeof body === 'object') {
+      const possibleArrayKeys = ['Data', 'data', 'Logs', 'logs', 'Records', 'records'];
+      let foundArray = false;
+      for (const key of possibleArrayKeys) {
+        if (Array.isArray(body[key])) {
+          records = body[key];
+          foundArray = true;
+          break;
+        }
+      }
+      if (!foundArray) {
+        records = [body];
+      }
+    } else {
+      records = [body];
+    }
 
     const results = { successful: 0, failed: 0, duplicates: 0, errors: [] as any[] };
     const affectedPeriods = new Set<string>();
 
     for (const record of records) {
       try {
-        const {
-          DevicesId = '',
-          DeviceName = '',
-          EmployeeCode = '',
-          PunchDateAndTime = '',
-          PunchMode = '',
-          SerialNo = ''
-        } = record;
+        // Cast all potential fields to string to prevent Firestore type mismatches
+        const DevicesId = record.DevicesId ? String(record.DevicesId) : '';
+        const DeviceName = record.DeviceName ? String(record.DeviceName) : '';
+        const EmployeeCode = record.EmployeeCode ? String(record.EmployeeCode) : (record.empCode ? String(record.empCode) : '');
+        const PunchDateAndTime = record.PunchDateAndTime ? String(record.PunchDateAndTime) : (record.punchTime ? String(record.punchTime) : '');
+        const PunchMode = record.PunchMode ? String(record.PunchMode) : '';
+        const SerialNo = record.SerialNo ? String(record.SerialNo) : '';
 
         if (!EmployeeCode || !PunchDateAndTime) {
           results.failed++;
