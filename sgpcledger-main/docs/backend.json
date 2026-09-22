@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "type": "object",
+      "description": "Represents an individual user profile with role-based access control and branch affiliation.",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["admin", "branch", "user"] },
+        "designation": { "type": "string" },
+        "branchId": { "type": "string" },
+        "subheader": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "assignedDuties": { "type": "object" }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "type": "object",
+      "description": "Staff record containing personal, contractual, and bank details.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "designation": { "type": "string" },
+        "contractType": { "type": "string" },
+        "amount": { "type": "number" },
+        "calculationSource": { "type": "string" },
+        "branchId": { "type": "string" },
+        "biometricId": { "type": "string" }
+      }
+    },
+    "Salary": {
+      "title": "Salary",
+      "type": "object",
+      "description": "A monthly payroll record for an employee, including earnings, deductions, and status.",
+      "properties": {
+        "id": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "month": { "type": "number" },
+        "year": { "type": "number" },
+        "netSalary": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "review", "submitted", "approved", "pending"] },
+        "branchId": { "type": "string" }
+      }
+    },
+    "LeaveRequest": {
+      "title": "LeaveRequest",
+      "type": "object",
+      "description": "A formal request for time off submitted by or for a staff member.",
+      "properties": {
+        "id": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "branchId": { "type": "string" },
+        "startDate": { "type": "string", "format": "date" },
+        "endDate": { "type": "string", "format": "date" },
+        "type": { "type": "string", "enum": ["CL", "ML", "LWP"] },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected"] },
+        "requestedBy": { "type": "string" },
+        "approvedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      }
+    },
+    "Advance": {
+      "title": "Advance",
+      "type": "object",
+      "description": "Financial advance request or manual credit record.",
+      "properties": {
+        "id": { "type": "string" },
+        "amount": { "type": "number" },
+        "budget": { "type": "string" },
+        "status": { "type": "string" },
+        "branchId": { "type": "string" },
+        "type": { "type": "string" }
+      }
+    },
+    "Expense": {
+      "title": "Expense",
+      "type": "object",
+      "description": "Expense record booked against a party or budget head.",
+      "properties": {
+        "id": { "type": "string" },
+        "amount": { "type": "number" },
+        "description": { "type": "string" },
+        "partyId": { "type": "string" },
+        "branchId": { "type": "string" }
+      }
+    },
+    "StockItem": {
+      "title": "StockItem",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "quantity": { "type": "number" },
+        "branchId": { "type": "string" }
+      }
+    },
+    "Role": {
+      "title": "Role",
+      "type": "object",
+      "description": "Institutional designation used to group staff members.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "branchId": { "type": "string" }
+      }
+    }
+  },
+  "auth": {
+    "providers": ["password", "google.com"]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Root user profiles and global metadata."
+    },
+    "/leave_requests/{id}": {
+      "schema": { "$ref": "#/entities/LeaveRequest" },
+      "description": "Central collection for leave authorizations."
+    },
+    "/roles/{id}": {
+      "schema": { "$ref": "#/entities/Role" },
+      "description": "Global institutional designations."
+    },
+    "/users/{userId}/team_members/{id}": {
+      "schema": "TeamMember",
+      "description": "Branch sub-users and their assigned roles."
+    },
+    "/users/{userId}/parties/{id}": {
+      "schema": "Party",
+      "description": "Advance beneficiaries (Staff, Vendors, Budget Heads)."
+    },
+    "/users/{userId}/advances/{id}": {
+      "schema": { "$ref": "#/entities/Advance" },
+      "description": "Financial advances and manual credits."
+    },
+    "/users/{userId}/expenses/{id}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Direct and adjusted expense records."
+    },
+    "/users/{userId}/bank_details/{id}": {
+      "schema": "BankDetail",
+      "description": "Linked bank accounts for reconciliation."
+    },
+    "/employees/{id}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "Central staff database scoped by branchId."
+    },
+    "/salaries/{id}": {
+      "schema": { "$ref": "#/entities/Salary" },
+      "description": "Consolidated payroll logs."
+    }
+  }
+}

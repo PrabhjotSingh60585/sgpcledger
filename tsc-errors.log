@@ -1,0 +1,418 @@
+src/app/api/ai/route.ts(4,64): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/api/ai/route.ts(28,34): error TS7006: Parameter 'd' implicitly has an 'any' type.
+src/app/api/ai/route.ts(55,34): error TS7006: Parameter 'd' implicitly has an 'any' type.
+src/app/api/ai/route.ts(81,34): error TS7006: Parameter 'd' implicitly has an 'any' type.
+src/app/api/ai/route.ts(107,34): error TS7006: Parameter 'd' implicitly has an 'any' type.
+src/app/api/ai/route.ts(136,34): error TS7006: Parameter 'd' implicitly has an 'any' type.
+src/app/api/auth/create-user/route.ts(59,54): error TS2339: Property 'isAdmin' does not exist on type 'AdminRequestContext'.
+src/app/api/auth/create-user/route.ts(61,75): error TS2339: Property 'isAdmin' does not exist on type 'AdminRequestContext'.
+src/app/dashboard/advances/summary-report.tsx(64,33): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/dashboard/advances/summary-report.tsx(616,17): error TS2353: Object literal may only specify known properties, and 'category' does not exist in type 'Omit<Expense, "status" | "createdBy" | "branchId" | "userId" | "id" | "adjustments">'.
+src/app/dashboard/advances/summary-report.tsx(662,26): error TS2304: Cannot find name 'Select'.
+src/app/dashboard/advances/summary-report.tsx(663,30): error TS2304: Cannot find name 'SelectTrigger'.
+src/app/dashboard/advances/summary-report.tsx(664,34): error TS2304: Cannot find name 'SelectValue'.
+src/app/dashboard/advances/summary-report.tsx(665,31): error TS2304: Cannot find name 'SelectTrigger'.
+src/app/dashboard/advances/summary-report.tsx(666,30): error TS2304: Cannot find name 'SelectContent'.
+src/app/dashboard/advances/summary-report.tsx(668,38): error TS2304: Cannot find name 'SelectItem'.
+src/app/dashboard/advances/summary-report.tsx(670,39): error TS2304: Cannot find name 'SelectItem'.
+src/app/dashboard/advances/summary-report.tsx(672,31): error TS2304: Cannot find name 'SelectContent'.
+src/app/dashboard/advances/summary-report.tsx(673,27): error TS2304: Cannot find name 'Select'.
+src/app/dashboard/advances/summary-report.tsx(700,30): error TS2304: Cannot find name 'Select'.
+src/app/dashboard/advances/summary-report.tsx(701,34): error TS2304: Cannot find name 'SelectTrigger'.
+src/app/dashboard/advances/summary-report.tsx(702,38): error TS2304: Cannot find name 'SelectValue'.
+src/app/dashboard/advances/summary-report.tsx(703,35): error TS2304: Cannot find name 'SelectTrigger'.
+src/app/dashboard/advances/summary-report.tsx(704,34): error TS2304: Cannot find name 'SelectContent'.
+src/app/dashboard/advances/summary-report.tsx(705,38): error TS2304: Cannot find name 'SelectItem'.
+src/app/dashboard/advances/summary-report.tsx(705,98): error TS2304: Cannot find name 'SelectItem'.
+src/app/dashboard/advances/summary-report.tsx(706,38): error TS2304: Cannot find name 'SelectItem'.
+src/app/dashboard/advances/summary-report.tsx(706,98): error TS2304: Cannot find name 'SelectItem'.
+src/app/dashboard/advances/summary-report.tsx(707,35): error TS2304: Cannot find name 'SelectContent'.
+src/app/dashboard/advances/summary-report.tsx(708,31): error TS2304: Cannot find name 'Select'.
+src/app/dashboard/advances/summary-report.tsx(713,34): error TS2304: Cannot find name 'Select'.
+src/app/dashboard/advances/summary-report.tsx(714,38): error TS2304: Cannot find name 'SelectTrigger'.
+src/app/dashboard/advances/summary-report.tsx(715,42): error TS2304: Cannot find name 'SelectValue'.
+src/app/dashboard/advances/summary-report.tsx(716,39): error TS2304: Cannot find name 'SelectTrigger'.
+src/app/dashboard/advances/summary-report.tsx(717,38): error TS2304: Cannot find name 'SelectContent'.
+src/app/dashboard/advances/summary-report.tsx(719,46): error TS2304: Cannot find name 'SelectItem'.
+src/app/dashboard/advances/summary-report.tsx(721,47): error TS2304: Cannot find name 'SelectItem'.
+src/app/dashboard/advances/summary-report.tsx(723,39): error TS2304: Cannot find name 'SelectContent'.
+src/app/dashboard/advances/summary-report.tsx(724,35): error TS2304: Cannot find name 'Select'.
+src/app/dashboard/bank-statement/page.tsx(182,72): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/bank-statement/page.tsx(182,102): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/bank-statement/page.tsx(182,129): error TS2304: Cannot find name 'user'.
+src/app/dashboard/bank-statement/page.tsx(182,152): error TS2304: Cannot find name 'user'.
+src/app/dashboard/bank-statement/page.tsx(182,185): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/bank-statement/page.tsx(182,222): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/budgets/budgets-client.tsx(227,24): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/budgets/budgets-client.tsx(227,59): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/budgets/budgets-client.tsx(228,25): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/budgets/budgets-client.tsx(229,24): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/budgets/budgets-client.tsx(230,23): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/budgets/budgets-client.tsx(233,25): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/dispatch/dispatch-client.tsx(141,50): error TS2367: This comparison appears to be unintentional because the types '"user" | "branch"' and '"super-admin"' have no overlap.
+src/app/dashboard/dispatch/dispatch-client.tsx(272,72): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/dispatch/dispatch-client.tsx(272,102): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/dispatch/dispatch-client.tsx(272,129): error TS2304: Cannot find name 'user'.
+src/app/dashboard/dispatch/dispatch-client.tsx(272,152): error TS2304: Cannot find name 'user'.
+src/app/dashboard/dispatch/dispatch-client.tsx(272,178): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+src/app/dashboard/dispatch/dispatch-client.tsx(308,88): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/dispatch/dispatch-client.tsx(308,118): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/dispatch/dispatch-client.tsx(308,145): error TS2304: Cannot find name 'user'.
+src/app/dashboard/dispatch/dispatch-client.tsx(308,168): error TS2304: Cannot find name 'user'.
+src/app/dashboard/dispatch/dispatch-client.tsx(308,194): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+src/app/dashboard/dispatch/letter-editor.tsx(239,88): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/dispatch/letter-editor.tsx(239,118): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/dispatch/letter-editor.tsx(239,145): error TS2304: Cannot find name 'user'.
+src/app/dashboard/dispatch/letter-editor.tsx(239,168): error TS2304: Cannot find name 'user'.
+src/app/dashboard/dispatch/letter-editor.tsx(239,194): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+src/app/dashboard/expenses/page.tsx(224,43): error TS2339: Property 'currentBranch' does not exist on type 'DataContextType'.
+src/app/dashboard/expenses/page.tsx(336,81): error TS2339: Property 'currentBranch' does not exist on type 'DataContextType'.
+src/app/dashboard/help/page.tsx(99,72): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/help/page.tsx(99,102): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/help/page.tsx(99,129): error TS2304: Cannot find name 'user'.
+src/app/dashboard/help/page.tsx(99,152): error TS2304: Cannot find name 'user'.
+src/app/dashboard/help/page.tsx(99,185): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/help/page.tsx(99,222): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/layout.tsx(41,48): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/dashboard/layout.tsx(69,14): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/dashboard/receipt/authorize-gmail-dialog.tsx(17,73): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/dashboard/reports/advance-summary/page.tsx(93,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/advance-summary/page.tsx(93,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/advance-summary/page.tsx(93,189): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/advance-summary/page.tsx(93,226): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/attendance-sheet/page.tsx(186,76): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/attendance-sheet/page.tsx(186,106): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/attendance-sheet/page.tsx(186,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/attendance-sheet/page.tsx(186,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/attendance-sheet/page.tsx(186,182): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+src/app/dashboard/reports/bills/page.tsx(69,76): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/bills/page.tsx(69,106): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/bills/page.tsx(69,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/bills/page.tsx(69,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/bills/page.tsx(69,189): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/bills/page.tsx(69,226): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/budget-summary/page.tsx(85,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/budget-summary/page.tsx(85,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/budget-summary/page.tsx(85,189): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/budget-summary/page.tsx(85,226): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/class-fee-summary/page.tsx(85,129): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/class-fee-summary/page.tsx(85,152): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/class-fee-summary/page.tsx(85,185): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/class-fee-summary/page.tsx(85,222): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/employee-accounts/page.tsx(81,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/employee-accounts/page.tsx(81,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/employee-accounts/page.tsx(81,182): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+src/app/dashboard/reports/employee-list/page.tsx(102,76): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/employee-list/page.tsx(102,106): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/employee-list/page.tsx(102,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/employee-list/page.tsx(102,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/employee-list/page.tsx(102,189): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/employee-list/page.tsx(102,226): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/increments/page.tsx(418,72): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/increments/page.tsx(418,102): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/increments/page.tsx(418,129): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/increments/page.tsx(418,152): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/increments/page.tsx(418,185): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/increments/page.tsx(418,222): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/leave-data/page.tsx(128,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/leave-data/page.tsx(128,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/leave-data/page.tsx(128,182): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+src/app/dashboard/reports/opening-balances/page.tsx(139,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/opening-balances/page.tsx(139,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/opening-balances/page.tsx(139,189): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/opening-balances/page.tsx(139,226): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/outstanding-advances/page.tsx(92,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/outstanding-advances/page.tsx(92,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/outstanding-advances/page.tsx(92,189): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/outstanding-advances/page.tsx(92,226): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/pending-payments/page.tsx(69,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/pending-payments/page.tsx(69,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/pending-payments/page.tsx(69,189): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/pending-payments/page.tsx(69,226): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/reports/salary-audit/page.tsx(305,76): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-audit/page.tsx(305,106): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-audit/page.tsx(305,133): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/salary-audit/page.tsx(305,156): error TS2304: Cannot find name 'user'.
+src/app/dashboard/reports/salary-audit/page.tsx(305,182): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+src/app/dashboard/reports/salary-bill/page.tsx(22,32): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/dashboard/reports/salary-bill/page.tsx(577,31): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(588,133): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(590,82): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(590,118): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(601,86): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(622,150): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(624,103): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(624,139): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(636,152): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(644,84): error TS2367: This comparison appears to be unintentional because the types '"pending" | "draft" | "review" | "submitted"' and '"disbursed"' have no overlap.
+src/app/dashboard/reports/salary-bill/page.tsx(895,25): error TS2339: Property 'saveGraphicsState' does not exist on type 'jsPDF'.
+src/app/dashboard/reports/salary-bill/page.tsx(904,25): error TS2339: Property 'restoreGraphicsState' does not exist on type 'jsPDF'.
+src/app/dashboard/reports/salary-bill/page.tsx(967,40): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(971,60): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(1187,40): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/reports/salary-bill/page.tsx(1191,60): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/attendance-tab.tsx(71,33): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/dashboard/salary/edit-salary-dialog.tsx(41,32): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/dashboard/salary/individual-attendance-tab.tsx(25,33): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/dashboard/salary/salary-bill/page.tsx(20,32): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/dashboard/salary/salary-bill/page.tsx(576,31): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(587,133): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(589,82): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(589,118): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(600,86): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(621,150): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(623,103): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(623,139): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(635,152): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(643,84): error TS2367: This comparison appears to be unintentional because the types '"pending" | "draft" | "review" | "submitted"' and '"disbursed"' have no overlap.
+src/app/dashboard/salary/salary-bill/page.tsx(894,25): error TS2339: Property 'saveGraphicsState' does not exist on type 'jsPDF'.
+src/app/dashboard/salary/salary-bill/page.tsx(903,25): error TS2339: Property 'restoreGraphicsState' does not exist on type 'jsPDF'.
+src/app/dashboard/salary/salary-bill/page.tsx(966,40): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(970,60): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(1186,40): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-bill/page.tsx(1190,60): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/salary/salary-tab.tsx(5,40): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/dashboard/sarai/sarai-client.tsx(255,24): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/sarai/sarai-client.tsx(255,59): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/sarai/sarai-client.tsx(256,25): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/sarai/sarai-client.tsx(257,24): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/sarai/sarai-client.tsx(258,23): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/sarai/sarai-client.tsx(261,25): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/settings/page.tsx(36,8): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/dashboard/settings/page.tsx(40,48): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/dashboard/settings/page.tsx(193,69): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/app/dashboard/staff-documents/staff-documents-client.tsx(670,28): error TS2304: Cannot find name 'AlertCircle'.
+src/app/dashboard/stock/stock-ledger-tab.tsx(86,72): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/stock/stock-ledger-tab.tsx(86,102): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/stock/stock-ledger-tab.tsx(86,129): error TS2304: Cannot find name 'user'.
+src/app/dashboard/stock/stock-ledger-tab.tsx(86,152): error TS2304: Cannot find name 'user'.
+src/app/dashboard/stock/stock-ledger-tab.tsx(86,185): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/stock/stock-ledger-tab.tsx(86,222): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/store/store-ledger-tab.tsx(85,72): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/store/store-ledger-tab.tsx(85,102): error TS2304: Cannot find name 'currentUser'.
+src/app/dashboard/store/store-ledger-tab.tsx(85,129): error TS2304: Cannot find name 'user'.
+src/app/dashboard/store/store-ledger-tab.tsx(85,152): error TS2304: Cannot find name 'user'.
+src/app/dashboard/store/store-ledger-tab.tsx(85,185): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/store/store-ledger-tab.tsx(85,222): error TS2304: Cannot find name 'currentUserProfile'.
+src/app/dashboard/super-admin/page.tsx(6,37): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/dashboard/super-admin/page.tsx(83,14): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/app/dashboard/super-admin/page.tsx(96,15): error TS7006: Parameter 'err' implicitly has an 'any' type.
+src/app/dashboard/user-management/add-user-dialog.tsx(62,57): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/dashboard/user-management/add-user-dialog.tsx(63,42): error TS7016: Could not find a declaration file for module 'firebase/app'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/app/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/app';`
+src/app/dashboard/user-management/add-user-dialog.tsx(256,9): error TS2322: Type '"user" | "superadmin" | "admin" | "branch"' is not assignable to type '"user" | "admin" | "branch" | undefined'.
+  Type '"superadmin"' is not assignable to type '"user" | "admin" | "branch" | undefined'.
+src/app/login/admin/page.tsx(4,44): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/admin/page.tsx(6,29): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/login/admin/page.tsx(48,28): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/admin/page.tsx(110,22): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/admin/page.tsx(220,11): error TS2322: Type '{ open: boolean; onOpenChange: Dispatch<SetStateAction<boolean>>; config: TwoFactorChallengeConfig; onSuccess: () => void; onCancel: () => void; }' is not assignable to type 'IntrinsicAttributes & TwoFactorLoginDialogProps'.
+  Property 'onCancel' does not exist on type 'IntrinsicAttributes & TwoFactorLoginDialogProps'.
+src/app/login/branch/page.tsx(4,44): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/branch/page.tsx(6,64): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/login/branch/page.tsx(57,28): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/branch/page.tsx(125,22): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/branch/page.tsx(132,22): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/branch/page.tsx(307,11): error TS2322: Type '{ open: boolean; onOpenChange: Dispatch<SetStateAction<boolean>>; config: TwoFactorChallengeConfig; onSuccess: () => void; onCancel: () => void; }' is not assignable to type 'IntrinsicAttributes & TwoFactorLoginDialogProps'.
+  Property 'onCancel' does not exist on type 'IntrinsicAttributes & TwoFactorLoginDialogProps'.
+src/app/login/page.tsx(4,44): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/page.tsx(6,64): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/login/page.tsx(482,54): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/page.tsx(573,26): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/page.tsx(685,56): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/staff/page.tsx(4,44): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/staff/page.tsx(6,29): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/login/staff/page.tsx(49,28): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/staff/page.tsx(113,22): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/staff/page.tsx(223,11): error TS2322: Type '{ open: boolean; onOpenChange: Dispatch<SetStateAction<boolean>>; config: TwoFactorChallengeConfig; onSuccess: () => void; onCancel: () => void; }' is not assignable to type 'IntrinsicAttributes & TwoFactorLoginDialogProps'.
+  Property 'onCancel' does not exist on type 'IntrinsicAttributes & TwoFactorLoginDialogProps'.
+src/app/login/super-admin/page.tsx(5,29): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/login/super-admin/page.tsx(61,28): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/super-admin/page.tsx(103,52): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/super-admin/page.tsx(143,61): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/login/super-admin/page.tsx(165,22): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/app/pay/[studentId]/page.tsx(5,83): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/verify/verify-client.tsx(5,33): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/app/verify/verify-client.tsx(59,14): error TS7006: Parameter 'docSnap' implicitly has an 'any' type.
+src/app/verify/verify-client.tsx(87,8): error TS7006: Parameter 'err' implicitly has an 'any' type.
+src/components/advances/add-advance-dialog.tsx(40,41): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/advances/add-advance-request-dialog.tsx(40,33): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/auth/force-password-change-dialog.tsx(18,32): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/components/auth/otp-password-reset-dialog.tsx(16,64): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/bank/edit-manual-credit-dialog.tsx(32,37): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/bank/edit-manual-credit-dialog.tsx(93,48): error TS7006: Parameter 'transaction' implicitly has an 'any' type.
+src/components/dashboard/branch-approval-dispatch.tsx(136,45): error TS2339: Property 'netPayable' does not exist on type 'Salary'.
+src/components/dashboard/overview-cards.tsx(86,86): error TS2339: Property 'netPayable' does not exist on type 'Salary'.
+src/components/dashboard/staff-self-service-dashboard.tsx(132,55): error TS2339: Property 'netPayable' does not exist on type 'Salary'.
+src/components/dashboard/staff-self-service-dashboard.tsx(232,112): error TS2551: Property 'totalDeductions' does not exist on type 'Salary'. Did you mean 'deductions'?
+src/components/dashboard/staff-self-service-dashboard.tsx(238,37): error TS2339: Property 'netPayable' does not exist on type 'Salary'.
+src/components/dashboard/staff-self-service-dashboard.tsx(279,26): error TS2339: Property 'reason' does not exist on type 'Advance'.
+src/components/dashboard/staff-self-service-dashboard.tsx(282,54): error TS2339: Property 'repaymentMonths' does not exist on type 'Advance'.
+src/components/employees/import-employees-dialog.tsx(20,45): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/fees/fees-hub.tsx(6,63): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/fees/fees-hub.tsx(77,52): error TS2367: This comparison appears to be unintentional because the types '"branch" | "user"' and '"superadmin"' have no overlap.
+src/components/fees/fees-hub.tsx(88,48): error TS7006: Parameter 'snapshot' implicitly has an 'any' type.
+src/components/fees/online-payment-portal.tsx(7,94): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/fees/online-payment-portal.tsx(113,34): error TS7006: Parameter 'd' implicitly has an 'any' type.
+src/components/fees/online-payment-portal.tsx(114,18): error TS7006: Parameter 'a' implicitly has an 'any' type.
+src/components/fees/online-payment-portal.tsx(114,21): error TS7006: Parameter 'b' implicitly has an 'any' type.
+src/components/fees/reports-hub.tsx(233,80): error TS2304: Cannot find name 'currentUser'.
+src/components/fees/reports-hub.tsx(233,110): error TS2304: Cannot find name 'currentUser'.
+src/components/fees/reports-hub.tsx(233,137): error TS2552: Cannot find name 'user'. Did you mean 'Users'?
+src/components/fees/reports-hub.tsx(233,160): error TS2552: Cannot find name 'user'. Did you mean 'Users'?
+src/components/fees/reports-hub.tsx(233,193): error TS2304: Cannot find name 'currentUserProfile'.
+src/components/fees/reports-hub.tsx(233,230): error TS2304: Cannot find name 'currentUserProfile'.
+src/components/fees/student-fee-ledger.tsx(392,44): error TS2367: This comparison appears to be unintentional because the types '"Cash" | "Cheque" | "UPI" | "Card" | "NEFT"' and '"Razorpay"' have no overlap.
+src/components/fees/student-payment-qr-dialog.tsx(16,29): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/fees/student-payment-qr-dialog.tsx(44,13): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/components/layout/global-broadcast-banner.tsx(4,33): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/layout/global-broadcast-banner.tsx(30,8): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/components/layout/global-broadcast-banner.tsx(56,8): error TS7006: Parameter 'err' implicitly has an 'any' type.
+src/components/parties/import-parties-dialog.tsx(20,45): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/salary/edit-salary-dialog.tsx(39,32): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/salary/import-salary-dialog.tsx(23,45): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/salary/salary-preview-dialog.tsx(33,32): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/salary/salary-tab.tsx(5,40): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/staff-documents/bulk-create-staff-users-dialog.tsx(55,42): error TS7016: Could not find a declaration file for module 'firebase/app'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/app/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/app';`
+src/components/staff-documents/bulk-create-staff-users-dialog.tsx(56,57): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/components/super-admin/activity-log-stream.tsx(13,63): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/super-admin/activity-log-stream.tsx(78,42): error TS7006: Parameter 'snapshot' implicitly has an 'any' type.
+src/components/super-admin/activity-log-stream.tsx(80,27): error TS7006: Parameter 'doc' implicitly has an 'any' type.
+src/components/super-admin/activity-log-stream.tsx(97,11): error TS7006: Parameter 'err' implicitly has an 'any' type.
+src/components/super-admin/branch-overlord-manager.tsx(4,48): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/super-admin/branch-overlord-manager.tsx(57,14): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/components/super-admin/branch-overlord-manager.tsx(62,15): error TS7006: Parameter 'err' implicitly has an 'any' type.
+src/components/super-admin/firebase-database-manager.tsx(23,8): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/super-admin/firebase-database-manager.tsx(106,21): error TS7006: Parameter 'd' implicitly has an 'any' type.
+src/components/super-admin/global-broadcast-manager.tsx(4,37): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/super-admin/global-broadcast-manager.tsx(35,14): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/components/super-admin/global-broadcast-manager.tsx(45,15): error TS7006: Parameter 'err' implicitly has an 'any' type.
+src/components/super-admin/root-workflow-engine.tsx(13,37): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/components/super-admin/root-workflow-engine.tsx(121,14): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/components/super-admin/root-workflow-engine.tsx(134,15): error TS7006: Parameter 'err' implicitly has an 'any' type.
+src/components/super-admin/super-admin-command-center.tsx(7,37): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/context/data-context.tsx(7,27): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/context/data-context.tsx(9,158): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/context/data-context.tsx(336,81): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/context/data-context.tsx(355,9): error TS7006: Parameter 'err' implicitly has an 'any' type.
+src/context/data-context.tsx(358,97): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/context/data-context.tsx(364,9): error TS7006: Parameter 'err' implicitly has an 'any' type.
+src/context/data-context.tsx(1063,211): error TS7006: Parameter 't' implicitly has an 'any' type.
+src/context/data-context.tsx(1067,153): error TS7006: Parameter 't' implicitly has an 'any' type.
+src/context/data-context.tsx(1256,26): error TS7006: Parameter 'userDoc' implicitly has an 'any' type.
+src/firebase/errors.ts(2,36): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/firebase/errors.ts(54,52): error TS7006: Parameter 'acc' implicitly has an 'any' type.
+src/firebase/errors.ts(54,57): error TS7006: Parameter 'p' implicitly has an 'any' type.
+src/firebase/firebase.ts(4,66): error TS7016: Could not find a declaration file for module 'firebase/app'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/app/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/app';`
+src/firebase/firebase.ts(5,36): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/firebase/firebase.ts(13,8): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/firebase/firestore/use-collection.tsx(11,8): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/firebase/firestore/use-doc.tsx(10,8): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/firebase/non-blocking-login.tsx(8,8): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/firebase/non-blocking-updates.tsx(11,8): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/firebase/non-blocking-updates.tsx(20,39): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/firebase/non-blocking-updates.tsx(41,12): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/firebase/non-blocking-updates.tsx(61,12): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/firebase/non-blocking-updates.tsx(80,12): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/firebase/provider.tsx(4,29): error TS7016: Could not find a declaration file for module 'firebase/app'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/app/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/app';`
+src/firebase/provider.tsx(5,27): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/firebase/provider.tsx(6,48): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/firebase/provider.tsx(119,8): error TS7006: Parameter 'firebaseUser' implicitly has an 'any' type.
+src/firebase/provider.tsx(130,8): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/lib/audit-log.ts(6,8): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/lib/offline-auth.ts(4,27): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/lib/secure-export.ts(3,40): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/lib/user-identity-resolver.ts(3,94): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`
+src/lib/user-provisioning.ts(3,59): error TS7016: Could not find a declaration file for module 'firebase/app'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/app/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/app';`
+src/lib/user-provisioning.ts(4,72): error TS7016: Could not find a declaration file for module 'firebase/auth'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/auth/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/auth';`
+src/lib/user-provisioning.ts(5,43): error TS7016: Could not find a declaration file for module 'firebase/firestore'. 'C:/sgpcledger-main/sgpcledger-main/sgpcledger/sgpcledger-main/node_modules/firebase/firestore/dist/esm/index.esm.js' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/firebase` if it exists or add a new declaration (.d.ts) file containing `declare module 'firebase/firestore';`

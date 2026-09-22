@@ -1,0 +1,1061 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { OnboardUserTab } from './onboard-user-tab';
+import { userManagementColumns } from './columns';
+import { PartiesTable } from '@/components/parties/parties-table';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import RoleManagementTab from './role-management-tab';
+import PermissionsTab from './permissions-tab';
+import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, KeyRound, Copy, CheckCircle2, Send, RefreshCw, AlertCircle, Trash2, Lock, Unlock, Smartphone, Sparkles, Check, Activity, Settings, UserPlus } from 'lucide-react';
+import { SmtpQuickConfigDialog } from '@/components/system/smtp-quick-config-dialog';
+import { BackendAccountManagerDialog } from '@/components/system/backend-account-manager-dialog';
+import { BulkUploadUsersDialog } from './bulk-upload-users-dialog';
+import { useSearchParams } from 'next/navigation';
+import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { 
+    Select, 
+    SelectContent, 
+    SelectItem, 
+    SelectTrigger, 
+    SelectValue 
+} from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { sendEmailInvitationAction } from '@/app/actions';
+import { cn } from '@/lib/utils';
+
+function Bulk2FADialog({
+  activeCount,
+  totalCount,
+  onBulkUpdate,
+  isUpdating,
+}: {
+  activeCount: number;
+  totalCount: number;
+  onBulkUpdate: (enabled: boolean) => Promise<void>;
+  isUpdating: boolean;
+}) {
+  const [open, setOpen] = React.useState(false);
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          className="h-10 rounded-xl font-black text-xs border border-primary/30 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
+          title="Manage 2FA OTP for all accounts"
+        >
+          <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+          <span>2FA OTP Policy</span>
+          <Badge className="ml-1 h-5 px-1.5 text-[9px] font-black bg-primary/15 text-primary border-none">
+            {activeCount}/{totalCount} Active
+          </Badge>
+        </Button>
+      </AlertDialogTrigger>
+      <AlertDialogContent className="rounded-[2.5rem] border-none shadow-2xl p-6 max-w-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+        <AlertDialogHeader className="space-y-3">
+          <div className="h-12 w-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center mb-1">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <AlertDialogTitle className="text-xl font-black">Institutional 2FA OTP Policy Control</AlertDialogTitle>
+          <AlertDialogDescription className="text-xs text-muted-foreground font-medium leading-relaxed">
+            Manage Two-Factor Authentication (Gmail OTP) across all accounts on the ledger.
+            <div className="mt-3 p-3 bg-muted/40 rounded-xl space-y-1 text-slate-700 dark:text-slate-300">
+              <div className="flex justify-between font-bold text-[11px]">
+                <span>Current Status:</span>
+                <span className="text-primary font-black">{activeCount} of {totalCount} Accounts Protected</span>
+              </div>
+              <div className="text-[10px] text-muted-foreground">
+                Policy Notice: Newly provisioned accounts are disabled by default. You can bulk-enable or bulk-disable 2FA OTP anytime below.
+              </div>
+            </div>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+
+        <div className="flex flex-col gap-3 my-4">
+          <Button
+            type="button"
+            disabled={isUpdating}
+            onClick={async () => {
+              await onBulkUpdate(true);
+              setOpen(false);
+            }}
+            className="w-full h-12 rounded-2xl font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg gap-2 text-xs uppercase tracking-wider"
+          >
+            <ShieldCheck className="h-4 w-4" />
+            {isUpdating ? 'Updating Accounts...' : 'Enable 2FA OTP For All Users'}
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isUpdating}
+            onClick={async () => {
+              await onBulkUpdate(false);
+              setOpen(false);
+            }}
+            className="w-full h-12 rounded-2xl font-black border border-destructive/30 text-destructive hover:bg-destructive/10 shadow-sm gap-2 text-xs uppercase tracking-wider"
+          >
+            <ShieldAlert className="h-4 w-4" />
+            {isUpdating ? 'Updating Accounts...' : 'Disable 2FA OTP For All Users'}
+          </Button>
+        </div>
+
+        <AlertDialogFooter>
+          <AlertDialogCancel className="rounded-xl font-bold text-xs h-10 border-none">
+            Close
+          </AlertDialogCancel>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+export function UserManagementClient() {
+  const searchParams = useSearchParams();
+  const paramTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = React.useState<string>(paramTab || 'members');
+
+  React.useEffect(() => {
+    if (paramTab) {
+      setActiveTab(paramTab);
+    }
+  }, [paramTab]);
+
+  const { teamMembers, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction, isSuperAdmin } = useData();
+  const [filterRole, setFilterRole] = React.useState<string>('all');
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const { toast } = useToast();
+  const [copiedId, setCopiedId] = React.useState<string | null>(null);
+  const [isCleaningOrphans, setIsCleaningOrphans] = React.useState(false);
+  const [isBulkUpdating2FA, setIsBulkUpdating2FA] = React.useState(false);
+  const [isSmtpDialogOpen, setIsSmtpDialogOpen] = React.useState(false);
+
+  const isAdmin = currentUserRole === 'admin';
+  const isBranch = currentUserRole === 'branch';
+
+  const handleToggleSingle2FA = React.useCallback(async (memberId: string, enabled: boolean) => {
+    try {
+      await updateUserProfile({
+        twoFactorEnabled: enabled,
+        twoFactorMethod: enabled ? 'gmail_otp' : undefined,
+      }, memberId);
+      toast({
+        title: enabled ? '2FA OTP Enabled 🟢' : '2FA OTP Disabled',
+        description: enabled
+          ? 'This account now requires a Gmail OTP code on sign-in.'
+          : '2FA OTP has been turned off for this account.',
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Update Failed',
+        description: err?.message || 'Could not update user 2FA status.',
+      });
+    }
+  }, [updateUserProfile, toast]);
+
+  const handleBulk2FA = async (enabled: boolean) => {
+    setIsBulkUpdating2FA(true);
+    try {
+      const res = await bulkUpdate2FA(enabled);
+      if (res.success) {
+        toast({
+          title: enabled ? '2FA OTP Activated For All Users 🟢' : '2FA OTP Deactivated For All Users',
+          description: enabled
+            ? `Successfully activated 2FA OTP for all ${res.count} registered accounts. (New users remain disabled by default).`
+            : `Successfully turned off 2FA OTP for all ${res.count} registered accounts.`,
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Bulk Update Failed',
+          description: res.error || 'Could not complete 2FA bulk update.',
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Bulk Update Failed',
+        description: err?.message || 'Error occurred during bulk update.',
+      });
+    } finally {
+      setIsBulkUpdating2FA(false);
+    }
+  };
+
+  const handleCleanupOrphans = async () => {
+    setIsCleaningOrphans(true);
+    try {
+      const res = await cleanupOrphanedAuthUsers();
+      if (res.success) {
+        toast({
+          title: 'Backend Cleanup Complete 🟢',
+          description: res.message || `Processed orphaned accounts.`,
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Cleanup Notice',
+          description: res.error || 'Could not complete backend cleanup. Ensure server credentials are set.',
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Cleanup Failed',
+        description: err?.message || 'Error communicating with backend service.',
+      });
+    } finally {
+      setIsCleaningOrphans(false);
+    }
+  };
+
+  const handleDelete = async (memberId: string, email?: string) => {
+    try {
+      const targetUser = allUsers?.find(u => u.uid === memberId) || teamMembers?.find(tm => tm.id === memberId);
+      const targetEmail = email || targetUser?.email || 'user';
+      const targetName = (targetUser as any)?.displayName || targetUser?.name || targetEmail;
+      await executeSecureAction(
+        'userAccountDeletion',
+        {
+          title: 'User Deletion Security Clearance',
+          description: `Authorizing permanent removal of user account for ${targetName} (${targetEmail}).`,
+        },
+        async () => {
+          await deleteTeamMember(memberId, email);
+          toast({
+            title: 'User Deleted Successfully 🟢',
+            description: 'The staff account has been permanently removed.',
+          });
+        }
+      );
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Delete Failed',
+        description: err?.message || 'Could not delete staff user.',
+      });
+    }
+  };
+
+  const [twoFAFilterStatus, setTwoFAFilterStatus] = React.useState<'all' | 'active' | 'disabled'>('all');
+  const [twoFASearchQuery, setTwoFASearchQuery] = React.useState('');
+  const [togglingUserId, setTogglingUserId] = React.useState<string | null>(null);
+
+  const columns = React.useMemo(
+    () => userManagementColumns(handleDelete, (isAdmin || isBranch) ? handleToggleSingle2FA : undefined),
+    [handleDelete, handleToggleSingle2FA, isAdmin, isBranch]
+  );
+
+  const usersToDisplay = React.useMemo(() => {
+    let list = (allUsers || []).map(u => {
+      const isSuper =
+        (u.role as string) === 'superadmin' ||
+        (u.role as string) === 'super-admin' ||
+        u.uid === 'prabhjotsinghmusic-superadmin' ||
+        u.email === 'prabhjotsinghmusic@gmail.com' ||
+        u.email === 'babaajapalsingh@gmail.com';
+
+      return {
+        id: u.uid,
+        name: u.displayName || u.email || 'Unnamed User',
+        email: u.email || 'No email',
+        role: isSuper
+          ? 'Super Administrator (Root Authority)'
+          : u.designation || (u.role === 'branch' ? 'Branch Manager' : 'Staff'),
+        systemRole: isSuper ? 'superadmin' : u.role || 'user',
+        createdBy: u.createdBy || '',
+        assignedDuties: u.assignedDuties || {},
+        branchId: u.branchId,
+        mustChangePassword: u.mustChangePassword,
+        isTemporaryPassword: u.isTemporaryPassword,
+        temporaryPassword: u.temporaryPassword,
+        inviteStatus: u.inviteStatus,
+        invitedAt: u.invitedAt,
+        twoFactorEnabled: Boolean(u.twoFactorEnabled),
+      };
+    });
+
+    // Super Admin is transcendent and strictly hidden from branch accounts and regular admins
+    if (!isSuperAdmin) {
+      list = list.filter(u =>
+        u.systemRole !== 'superadmin' &&
+        u.email !== 'prabhjotsinghmusic@gmail.com' &&
+        u.email !== 'babaajapalsingh@gmail.com' &&
+        u.id !== 'prabhjotsinghmusic-superadmin'
+      );
+    }
+
+    if (!isAdmin) {
+      const branchContextId = currentUserProfile?.branchId || currentUser?.uid;
+      list = list.filter(u =>
+        u.systemRole !== 'admin' &&
+        u.systemRole !== 'superadmin' &&
+        u.id !== currentUser?.uid &&
+        (
+          (Boolean(u.branchId) && (u.branchId === branchContextId || u.branchId === currentUser?.uid)) ||
+          u.createdBy === currentUser?.uid
+        )
+      );
+    }
+
+    if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        list = list.filter(u => 
+            u.name.toLowerCase().includes(q) || 
+            u.email.toLowerCase().includes(q) || 
+            u.role.toLowerCase().includes(q)
+        );
+    }
+
+    if (filterRole !== 'all') {
+        list = list.filter(u => u.systemRole === filterRole);
+    }
+
+    return list.sort((a, b) => a.name.localeCompare(b.name));
+  }, [allUsers, isAdmin, currentUser, currentUserProfile, filterRole, searchQuery]);
+
+  const pendingInvites = React.useMemo(() => {
+    return usersToDisplay.filter(u => u.mustChangePassword || u.isTemporaryPassword || u.inviteStatus === 'pending');
+  }, [usersToDisplay]);
+
+  const active2FACount = React.useMemo(() => {
+    return (allUsers || []).filter(u => Boolean(u.twoFactorEnabled)).length;
+  }, [allUsers]);
+
+  const totalUsersCount = (allUsers || []).length;
+
+  const twoFAUsersList = React.useMemo(() => {
+    let list = usersToDisplay;
+    if (twoFAFilterStatus === 'active') {
+      list = list.filter(u => u.twoFactorEnabled);
+    } else if (twoFAFilterStatus === 'disabled') {
+      list = list.filter(u => !u.twoFactorEnabled);
+    }
+    if (twoFASearchQuery) {
+      const q = twoFASearchQuery.toLowerCase();
+      list = list.filter(u =>
+        u.name.toLowerCase().includes(q) ||
+        u.email.toLowerCase().includes(q) ||
+        u.role.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [usersToDisplay, twoFAFilterStatus, twoFASearchQuery]);
+
+  const [sendingGmailId, setSendingGmailId] = React.useState<string | null>(null);
+
+  const handleSendAppGmail = async (userItem: any) => {
+    setSendingGmailId(userItem.id);
+    try {
+      const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+      const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Hub';
+
+      const res = await sendEmailInvitationAction({
+        recipientEmail: userItem.email,
+        recipientName: userItem.name,
+        designation: userItem.role,
+        branchName: branchLabel,
+        role: userItem.systemRole || 'user',
+        temporaryPassword: userItem.temporaryPassword || 'SGPC-TEMP-KEY',
+        presetName: userItem.role,
+        inviterName: currentUserProfile?.displayName || 'Branch Administration',
+        portalUrl: portalUrl,
+        senderGmailAccessToken: currentUserProfile?.gmailAccessToken,
+        appGmailUser: currentUserProfile?.appGmailUser || currentUserProfile?.gmailEmail,
+      });
+
+      if (res.success && !res.simulated) {
+        toast({
+          title: 'Invitation Dispatched! 🟢',
+          description: `Credentials sent to ${userItem.email} from ${res.sender || 'Email Gateway'}.`,
+        });
+      } else if (res.success && res.simulated) {
+        toast({
+          title: 'Gmail SMTP Not Configured',
+          description: `To send live emails to ${userItem.email}, click "Gmail Gateway" in the toolbar to enter your 16-character Google App Password.`,
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Dispatch Notice',
+          description: res.error || `Could not deliver live email to ${userItem.email}.`,
+        });
+      }
+    } catch (e: any) {
+      let errMsg = e?.message || 'An error occurred during email dispatch.';
+      if (errMsg.includes('Server Components render') || errMsg.includes('digest property')) {
+        errMsg = 'Email gateway timed out. You can copy temporary login credentials below.';
+      }
+      toast({
+        variant: 'destructive',
+        title: 'Dispatch Notice',
+        description: errMsg,
+      });
+    } finally {
+      setSendingGmailId(null);
+    }
+  };
+
+  const [isSendingAllInvites, setIsSendingAllInvites] = React.useState(false);
+  const [sendAllProgress, setSendAllProgress] = React.useState('');
+
+  const handleSendAllInvites = async () => {
+    if (pendingInvites.length === 0) return;
+    setIsSendingAllInvites(true);
+    let sentCount = 0;
+    let failCount = 0;
+
+    const portalUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login';
+    const branchLabel = currentUserProfile?.subheader || currentUserProfile?.displayName || 'SGPC Branch Hub';
+
+    for (let i = 0; i < pendingInvites.length; i++) {
+      const u = pendingInvites[i];
+      setSendAllProgress(`Dispatching ${i + 1} of ${pendingInvites.length}: ${u.name}...`);
+
+      try {
+        const res = await sendEmailInvitationAction({
+          recipientEmail: u.email,
+          recipientName: u.name,
+          designation: u.role,
+          branchName: branchLabel,
+          role: u.systemRole || 'user',
+          temporaryPassword: u.temporaryPassword || 'SGPC-TEMP-KEY',
+          presetName: u.role,
+          inviterName: currentUserProfile?.displayName || 'Branch Administration',
+          portalUrl: portalUrl,
+          senderGmailAccessToken: currentUserProfile?.gmailAccessToken,
+          appGmailUser: currentUserProfile?.appGmailUser || currentUserProfile?.gmailEmail,
+        });
+
+        if (res.success) {
+          sentCount++;
+        } else {
+          failCount++;
+        }
+      } catch (_) {
+        failCount++;
+      }
+    }
+
+    setIsSendingAllInvites(false);
+    setSendAllProgress('');
+
+    toast({
+      title: '1-Click Invitation Dispatch Finished',
+      description: `Dispatched credentials to ${sentCount} user(s) via SMTP (${failCount} failed).`,
+    });
+  };
+
+  const handleCopyCredentials = (userItem: any) => {
+    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Institutional Portal';
+    const text = `Official Invitation: SGPC Institutional Ledger Workspace
+
+Dear ${userItem.name},
+
+You have been onboarded to the SGPC Institutional Financial Ledger as:
+• Designation: ${userItem.role}
+• Registered Email: ${userItem.email}
+
+Login Credentials:
+• Portal Link: ${loginUrl}
+• Temporary Password: ${userItem.temporaryPassword || '(Provided during onboarding)'}
+
+IMPORTANT SECURITY NOTICE:
+Upon your first sign-in, you will be prompted to set your permanent private password.
+
+Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
+
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(text);
+      setCopiedId(userItem.id);
+      toast({
+        title: 'Credentials Copied',
+        description: `Invitation instructions for ${userItem.name} copied to clipboard.`,
+      });
+      setTimeout(() => setCopiedId(null), 3000);
+    }
+  };
+
+  const handleSendMailto = (userItem: any) => {
+    const loginUrl = typeof window !== 'undefined' ? `${window.location.origin}/login` : 'Institutional Portal';
+    const subject = encodeURIComponent(`Invitation: SGPC Institutional Ledger - ${userItem.name}`);
+    const body = encodeURIComponent(`Dear ${userItem.name},\n\nYou have been onboarded to the SGPC Institutional Financial Ledger as ${userItem.role}.\n\nPortal: ${loginUrl}\nEmail: ${userItem.email}\nTemporary Password: ${userItem.temporaryPassword || '(Provided upon setup)'}\n\nPlease sign in to configure your permanent password.`);
+    window.open(`mailto:${userItem.email}?subject=${subject}&body=${body}`, '_blank');
+  };
+  
+  if (!isAdmin && !isBranch) {
+    return (
+        <Card className="rounded-[2rem] border-none shadow-xl">
+            <CardHeader>
+                <CardTitle>Access Restricted</CardTitle>
+                <CardDescription>You do not have administrative clearance to manage users.</CardDescription>
+            </CardHeader>
+        </Card>
+    )
+  }
+
+  return (
+    <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-10 animate-in fade-in duration-500">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+        <div className="relative">
+            <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
+            <TabsList className="bg-transparent h-auto p-0 gap-8">
+                <TabsTrigger value="members" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2">
+                    <Users className="h-3.5 w-3.5" />
+                    User Directory
+                </TabsTrigger>
+                <TabsTrigger value="onboard" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2 text-primary font-black">
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Onboard User
+                </TabsTrigger>
+                {(isAdmin || isBranch) && (
+                    <TabsTrigger value="permissions" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2">
+                        <ShieldCheck className="h-3.5 w-3.5" />
+                        User Permissions
+                    </TabsTrigger>
+                )}
+                <TabsTrigger value="invites" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2">
+                    <Mail className="h-3.5 w-3.5" />
+                    Pending Invites
+                    {pendingInvites.length > 0 && (
+                      <Badge className="h-4 min-w-[16px] px-1 bg-amber-500 text-slate-950 font-black text-[8px] rounded-full">
+                        {pendingInvites.length}
+                      </Badge>
+                    )}
+                </TabsTrigger>
+                <TabsTrigger value="security-2fa" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2">
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                    2FA OTP Security
+                    <Badge className="h-4 min-w-[16px] px-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-black text-[8px] rounded-full">
+                      {active2FACount}/{totalUsersCount}
+                    </Badge>
+                </TabsTrigger>
+                {(isAdmin || isBranch) && (
+                    <TabsTrigger value="roles" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2">
+                        <Briefcase className="h-3.5 w-3.5" />
+                        Designations
+                    </TabsTrigger>
+                )}
+            </TabsList>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2.5rem] border shadow-xl text-slate-900 dark:text-slate-100">
+            <div className="grid gap-1.5 px-2">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Role Filter</Label>
+                <div className="flex items-center gap-2">
+                    <Filter className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
+                    <Select value={filterRole} onValueChange={setFilterRole}>
+                        <SelectTrigger className="h-10 border-none bg-muted/50 rounded-xl font-bold text-xs w-40 shadow-inner focus:ring-0 text-foreground">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-2xl shadow-2xl text-foreground">
+                            <SelectItem value="all" className="font-bold">All Accounts</SelectItem>
+                            {isAdmin && <SelectItem value="admin" className="font-bold">Administrators</SelectItem>}
+                            {isAdmin && <SelectItem value="branch" className="font-bold">Branch Hubs</SelectItem>}
+                            <SelectItem value="user" className="font-bold">Staff Members</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+            <div className="grid gap-1.5 px-2 border-l">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Search Staff</Label>
+                <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                        placeholder="Name, email, or role..." 
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="h-10 pl-10 rounded-xl bg-muted/50 border-none font-bold text-xs w-48 shadow-inner"
+                    />
+                </div>
+            </div>
+            <div className="pl-2 border-l flex items-center gap-2">
+                {isAdmin && (
+                  <>
+                    <Bulk2FADialog
+                      activeCount={active2FACount}
+                      totalCount={totalUsersCount}
+                      onBulkUpdate={handleBulk2FA}
+                      isUpdating={isBulkUpdating2FA}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={handleCleanupOrphans}
+                      disabled={isCleaningOrphans}
+                      className="h-10 rounded-xl font-black text-xs border border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 gap-1.5 shadow-sm"
+                      title="Delete users from Firebase Auth backend who were already removed from the app"
+                    >
+                      <RefreshCw className={cn("h-3.5 w-3.5", isCleaningOrphans && "animate-spin")} />
+                      {isCleaningOrphans ? 'Purging Backend...' : 'Purge Orphaned Auth Users'}
+                    </Button>
+                  </>
+                )}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsSmtpDialogOpen(true)}
+                  className="h-10 rounded-xl font-black text-xs border border-primary/30 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
+                  title="Configure Gmail SMTP Gateway for automated live emails and invitations"
+                >
+                  <Settings className="h-3.5 w-3.5 text-primary" />
+                  <span>Gmail Gateway</span>
+                </Button>
+                <BackendAccountManagerDialog />
+                <BulkUploadUsersDialog />
+                <Button
+                  onClick={() => setActiveTab('onboard')}
+                  size="sm"
+                  className="h-10 rounded-xl font-black text-xs uppercase tracking-wider bg-primary text-white hover:bg-primary/90 shadow-md gap-1.5 px-4"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  <span>Onboard User</span>
+                </Button>
+            </div>
+        </div>
+      </div>
+
+      <TabsContent value="members" className="m-0 focus-visible:ring-0">
+        <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm text-foreground">
+          <CardHeader className="flex flex-row items-center justify-between pb-8 border-b py-8 px-10 bg-muted/20">
+            <div>
+              <CardTitle className="text-2xl font-black tracking-tight">{isAdmin ? 'Institutional User Matrix' : 'Branch Staff Directory'}</CardTitle>
+              <CardDescription className="font-medium text-sm text-muted-foreground">
+                {isAdmin
+                  ? 'Complete verified registry of every account currently active on the institutional ledger.'
+                  : 'Maintain records and system access for your local branch staff.'}
+              </CardDescription>
+            </div>
+            {isAdmin && <Badge variant="outline" className="h-6 font-black uppercase text-[10px] tracking-widest bg-primary text-white border-none shadow-md">Auditor Access</Badge>}
+          </CardHeader>
+          <CardContent className="p-8">
+            <PartiesTable columns={columns} data={usersToDisplay as any} isLoading={isLoading} noResultsMessage="No accounts identified in the selected scope." hideSearch={true} />
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      <TabsContent value="invites" className="m-0 focus-visible:ring-0">
+        <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm text-foreground">
+          <CardHeader className="flex flex-row items-center justify-between pb-8 border-b py-8 px-10 bg-muted/20">
+            <div>
+              <CardTitle className="text-2xl font-black tracking-tight flex items-center gap-3">
+                <Mail className="h-6 w-6 text-amber-500" />
+                Pending Onboarding & Temporary Keys
+              </CardTitle>
+              <CardDescription className="font-medium text-sm text-muted-foreground">
+                Users provisioned with temporary keys who must configure their permanent password on initial sign-in.
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-3">
+              {pendingInvites.length > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isSendingAllInvites}
+                  onClick={handleSendAllInvites}
+                  className="h-10 rounded-xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-lg active:scale-95 transition-all"
+                >
+                  {isSendingAllInvites ? (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      <span>{sendAllProgress || 'Sending Invites...'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Send className="h-3.5 w-3.5" />
+                      <span>Dispatch All ({pendingInvites.length}) via SMTP</span>
+                    </>
+                  )}
+                </Button>
+              )}
+              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 font-black text-xs uppercase px-3 py-1 border border-amber-500/30">
+                {pendingInvites.length} Pending Activation
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-8">
+            {pendingInvites.length === 0 ? (
+              <div className="text-center py-16 space-y-3">
+                <div className="h-16 w-16 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
+                  <CheckCircle2 className="h-8 w-8" />
+                </div>
+                <p className="font-black text-lg text-foreground">All User Accounts Fully Activated</p>
+                <p className="text-xs text-muted-foreground">There are no pending temporary password invites in your branch scope.</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                {pendingInvites.map((u) => (
+                  <div key={u.id} className="p-6 rounded-[2rem] bg-card border shadow-lg space-y-4 relative overflow-hidden group">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h4 className="font-black text-base text-foreground uppercase tracking-tight">{u.name}</h4>
+                        <p className="text-xs text-muted-foreground font-mono truncate">{u.email}</p>
+                      </div>
+                      <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 text-[8px] font-black uppercase border border-amber-500/30">
+                        {u.role}
+                      </Badge>
+                    </div>
+
+                    <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-1">
+                      <span className="text-[9px] font-black uppercase text-amber-700 dark:text-amber-400 block">
+                        Temporary Access Key
+                      </span>
+                      <p className="font-mono font-black text-sm text-amber-900 dark:text-amber-200">
+                        {u.temporaryPassword || 'SGPC-TEMP-KEY'}
+                      </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 pt-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={sendingGmailId === u.id}
+                        onClick={() => handleSendAppGmail(u)}
+                        className="h-10 rounded-xl font-black text-[9px] uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white gap-1 shadow-md active:scale-95"
+                      >
+                        {sendingGmailId === u.id ? (
+                          <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Send className="h-3.5 w-3.5" />
+                        )}
+                        {sendingGmailId === u.id ? 'Sending' : 'SMTP / Email'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleCopyCredentials(u)}
+                        className="h-10 rounded-xl font-black text-[9px] uppercase tracking-wider gap-1 border"
+                      >
+                        {copiedId === u.id ? (
+                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        {copiedId === u.id ? 'Copied' : 'Copy Key'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => handleSendMailto(u)}
+                        className="h-10 rounded-xl font-black text-[9px] uppercase tracking-wider shadow-sm gap-1 active:scale-95"
+                      >
+                        <Mail className="h-3.5 w-3.5" />
+                        Mailto
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => handleDelete(u.id)}
+                        className="h-10 rounded-xl font-black text-[9px] uppercase tracking-wider shadow-sm gap-1 active:scale-95"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      <TabsContent value="security-2fa" className="m-0 focus-visible:ring-0 space-y-6">
+        {/* Hero Card */}
+        <Card className="rounded-[2.5rem] border shadow-xl bg-gradient-to-br from-card via-card to-primary/5 overflow-hidden">
+          <CardHeader className="p-6 md:p-8 space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="h-14 w-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-inner">
+                  <ShieldCheck className="h-7 w-7" />
+                </div>
+                <div>
+                  <CardTitle className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
+                    2FA OTP Security Control Center
+                    <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[10px] font-black uppercase">
+                      Live
+                    </Badge>
+                  </CardTitle>
+                  <CardDescription className="text-xs text-muted-foreground font-medium mt-1">
+                    Manage Gmail OTP verification policies across all institutional accounts. When enabled, signing in requires a 6-digit one-time code sent directly to the user&apos;s registered Gmail.
+                  </CardDescription>
+                </div>
+              </div>
+
+              {isAdmin && (
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    type="button"
+                    disabled={isBulkUpdating2FA}
+                    onClick={() => handleBulk2FA(true)}
+                    className="h-11 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg gap-2 active:scale-95 transition-all"
+                  >
+                    {isBulkUpdating2FA ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
+                    Bulk Enable All
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isBulkUpdating2FA}
+                    onClick={() => handleBulk2FA(false)}
+                    className="h-11 rounded-2xl font-black text-xs uppercase tracking-wider border-destructive/30 text-destructive hover:bg-destructive/10 shadow-sm gap-2 active:scale-95 transition-all"
+                  >
+                    {isBulkUpdating2FA ? <RefreshCw className="h-4 w-4 animate-spin" /> : <ShieldAlert className="h-4 w-4" />}
+                    Bulk Disable All
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+              <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                    2FA Protected Accounts
+                  </span>
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                </div>
+                <p className="text-2xl font-black text-emerald-800 dark:text-emerald-200 mt-1">
+                  {active2FACount} <span className="text-xs font-bold text-muted-foreground">/ {totalUsersCount}</span>
+                </p>
+                <span className="text-[10px] text-muted-foreground font-medium">Enforcing Gmail OTP on Login</span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                    Standard Password Mode
+                  </span>
+                  <KeyRound className="h-4 w-4 text-amber-600" />
+                </div>
+                <p className="text-2xl font-black text-amber-800 dark:text-amber-300 mt-1">
+                  {Math.max(0, totalUsersCount - active2FACount)} <span className="text-xs font-bold text-muted-foreground">/ {totalUsersCount}</span>
+                </p>
+                <span className="text-[10px] text-muted-foreground font-medium">Single-Factor Password Login</span>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-primary/10 border border-primary/20">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-primary">
+                    Security Coverage
+                  </span>
+                  <Activity className="h-4 w-4 text-primary" />
+                </div>
+                <p className="text-2xl font-black text-primary mt-1">
+                  {totalUsersCount > 0 ? Math.round((active2FACount / totalUsersCount) * 100) : 0}%
+                </p>
+                <div className="w-full bg-primary/20 h-1.5 rounded-full mt-2 overflow-hidden">
+                  <div
+                    className="bg-primary h-full transition-all duration-500 rounded-full"
+                    style={{
+                      width: `${totalUsersCount > 0 ? Math.round((active2FACount / totalUsersCount) * 100) : 0}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+        </Card>
+
+        {/* 2FA User Security List Card */}
+        <Card className="rounded-[2.5rem] border shadow-xl bg-card">
+          <CardHeader className="p-6 md:p-8 border-b space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <CardTitle className="text-xl font-black">All User Accounts & 2FA Toggles</CardTitle>
+                <CardDescription className="text-xs text-muted-foreground font-medium mt-0.5">
+                  Toggle two-factor authentication ON or OFF for any user individually with instant real-time sync.
+                </CardDescription>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center p-1 rounded-2xl bg-muted/50 border">
+                  <button
+                    type="button"
+                    onClick={() => setTwoFAFilterStatus('all')}
+                    className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+                      twoFAFilterStatus === 'all'
+                        ? 'bg-background text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    All ({usersToDisplay.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTwoFAFilterStatus('active')}
+                    className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+                      twoFAFilterStatus === 'active'
+                        ? 'bg-emerald-500 text-white shadow-sm'
+                        : 'text-muted-foreground hover:text-emerald-600'
+                    }`}
+                  >
+                    2FA Active ({usersToDisplay.filter((u) => u.twoFactorEnabled).length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTwoFAFilterStatus('disabled')}
+                    className={`px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all ${
+                      twoFAFilterStatus === 'disabled'
+                        ? 'bg-amber-500 text-slate-950 shadow-sm'
+                        : 'text-muted-foreground hover:text-amber-600'
+                    }`}
+                  >
+                    2FA Disabled ({usersToDisplay.filter((u) => !u.twoFactorEnabled).length})
+                  </button>
+                </div>
+
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                  <Input
+                    placeholder="Search name or email..."
+                    value={twoFASearchQuery}
+                    onChange={(e) => setTwoFASearchQuery(e.target.value)}
+                    className="h-9 pl-9 rounded-xl bg-muted/40 border text-xs w-56 font-medium shadow-inner"
+                  />
+                </div>
+              </div>
+            </div>
+          </CardHeader>
+
+          <CardContent className="p-0">
+            {twoFAUsersList.length === 0 ? (
+              <div className="py-16 text-center space-y-3">
+                <ShieldCheck className="h-10 w-10 text-muted-foreground/40 mx-auto" />
+                <p className="font-bold text-sm text-foreground">No accounts match the selected filter.</p>
+                <p className="text-xs text-muted-foreground">Try adjusting your search query or 2FA status filter.</p>
+              </div>
+            ) : (
+              <div className="divide-y divide-border/60">
+                {twoFAUsersList.map((u) => {
+                  const isCurrent = currentUser?.uid === u.id;
+                  const isToggling = togglingUserId === u.id;
+                  const isEnabled = Boolean(u.twoFactorEnabled);
+
+                  return (
+                    <div
+                      key={u.id}
+                      className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-muted/20 transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <div
+                          className={`h-11 w-11 rounded-2xl flex items-center justify-center font-black text-sm shrink-0 border ${
+                            isEnabled
+                              ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-400'
+                              : 'bg-muted/60 border-border text-muted-foreground'
+                          }`}
+                        >
+                          {u.name ? u.name.charAt(0).toUpperCase() : '?'}
+                        </div>
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="font-black text-xs text-foreground uppercase tracking-tight truncate">
+                              {u.name}
+                            </span>
+                            {isCurrent && (
+                              <Badge className="bg-primary/15 text-primary border-none text-[8px] font-black uppercase px-1.5 py-0">
+                                You
+                              </Badge>
+                            )}
+                            <Badge
+                              variant="outline"
+                              className="text-[8px] font-bold uppercase tracking-wider text-muted-foreground border-border px-1.5 py-0"
+                            >
+                              {u.role || u.systemRole}
+                            </Badge>
+                          </div>
+                          <p className="text-[11px] font-mono text-muted-foreground truncate">{u.email}</p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between sm:justify-end gap-6 shrink-0 pl-14 sm:pl-0">
+                        <div className="flex items-center gap-2 text-xs">
+                          {isEnabled ? (
+                            <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase px-2.5 py-1 gap-1 shadow-none">
+                              <ShieldCheck className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                              2FA OTP Enforced
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="text-slate-500 dark:text-slate-400 border-slate-300 dark:border-slate-700 text-[9px] font-black uppercase px-2.5 py-1 gap-1 shadow-none"
+                            >
+                              <ShieldAlert className="h-3 w-3 text-slate-400" />
+                              2FA Disabled
+                            </Badge>
+                          )}
+                          <span className="text-[10px] text-muted-foreground hidden md:inline">
+                            via Gmail OTP
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {isToggling ? (
+                            <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+                          ) : (
+                            <Switch
+                              checked={isEnabled}
+                              onCheckedChange={async (checked) => {
+                                setTogglingUserId(u.id);
+                                await handleToggleSingle2FA(u.id, checked);
+                                setTogglingUserId(null);
+                              }}
+                              className="data-[state=checked]:bg-emerald-500"
+                              title={isEnabled ? 'Click to disable 2FA OTP for this user' : 'Click to enable 2FA OTP for this user'}
+                            />
+                          )}
+                          <span className="text-[10px] font-black uppercase text-muted-foreground w-12 text-right">
+                            {isEnabled ? 'ON' : 'OFF'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </TabsContent>
+
+      <TabsContent value="onboard" className="m-0 focus-visible:ring-0">
+        <OnboardUserTab onNavigateTab={(t) => setActiveTab(t)} onSuccess={() => {}} />
+      </TabsContent>
+
+      {(isAdmin || isBranch) && (
+        <>
+          <TabsContent value="roles" className="m-0 focus-visible:ring-0">
+            <RoleManagementTab />
+          </TabsContent>
+          <TabsContent value="permissions" className="m-0 focus-visible:ring-0">
+            <PermissionsTab />
+          </TabsContent>
+        </>
+      )}
+      <SmtpQuickConfigDialog open={isSmtpDialogOpen} onOpenChange={setIsSmtpDialogOpen} />
+    </Tabs>
+  );
+}
+
