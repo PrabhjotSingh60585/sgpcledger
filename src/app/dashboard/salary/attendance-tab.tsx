@@ -132,6 +132,15 @@ function BiometricUploadCard() {
 
   // Biometric Webhook Settings State
   const [biometricApiOpen, setBiometricApiOpen] = React.useState(false);
+  const [localIp, setLocalIp] = React.useState('');
+  const [localPort, setLocalPort] = React.useState('4370');
+  const [mysqlHost, setMysqlHost] = React.useState('');
+  const [mysqlUser, setMysqlUser] = React.useState('');
+  const [mysqlPassword, setMysqlPassword] = React.useState('');
+  const [mysqlDatabase, setMysqlDatabase] = React.useState('');
+  const [mysqlPort, setMysqlPort] = React.useState('3306');
+  const [isSavingLocal, setIsSavingLocal] = React.useState(false);
+  const [isTestingLocal, setIsTestingLocal] = React.useState(false);
   const [apiKey, setApiKey] = React.useState<any>(null);
   const [isGeneratingKey, setIsGeneratingKey] = React.useState(false);
   const [isTestingKey, setIsTestingKey] = React.useState(false);
@@ -148,18 +157,79 @@ function BiometricUploadCard() {
   // Load API Key for Biometric Webhook
   React.useEffect(() => {
     if (!currentBranchId || !db || !biometricApiOpen) return;
-    const fetchApiKey = async () => {
-      try {
-        const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId));
-        const snapshot = await getDocs(q);
-        const activeDoc = snapshot.docs.find(d => d.data().status === 'active');
-        if (activeDoc) setApiKey({ id: activeDoc.id, ...activeDoc.data() });
-      } catch (error) {
-        console.error("Error fetching API key:", error);
+    
+    // Fetch API Key
+    const q = query(
+      collection(db, 'api_keys'),
+      where('branchId', '==', currentBranchId),
+      where('status', '==', 'active')
+    );
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      if (!snapshot.empty) {
+        setApiKey({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() });
+      } else {
+        setApiKey(null);
       }
-    };
-    fetchApiKey();
+    });
+
+    // Fetch Local Config
+    fetch('/api/biometric/config').then(r=>r.json()).then(res => {
+      if (res.success && res.data) {
+        setLocalIp(res.data.machine?.ip || '');
+        setLocalPort(res.data.machine?.port?.toString() || '4370');
+        setMysqlHost(res.data.mysql?.host || '');
+        setMysqlUser(res.data.mysql?.user || '');
+        setMysqlDatabase(res.data.mysql?.database || '');
+        setMysqlPort(res.data.mysql?.port?.toString() || '3306');
+      }
+    }).catch(console.error);
+
+    return () => unsubscribe();
   }, [currentBranchId, db, biometricApiOpen]);
+
+  const saveLocalConfig = async () => {
+    setIsSavingLocal(true);
+    try {
+      await fetch('/api/biometric/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ip: localIp, port: parseInt(localPort),
+          mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort: parseInt(mysqlPort)
+        })
+      });
+      toast({ title: 'Saved', description: 'Hardware configuration saved successfully.' });
+    } catch(e:any) {
+      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } finally {
+      setIsSavingLocal(false);
+    }
+  };
+
+  const testLocalConnection = async (type: 'tcp'|'mysql') => {
+    setIsTestingLocal(true);
+    try {
+      const res = await fetch('/api/biometric/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type,
+          ip: localIp, port: parseInt(localPort),
+          mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort: parseInt(mysqlPort)
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast({ title: 'Connection Successful', description: data.message });
+      } else {
+        toast({ variant: 'destructive', title: 'Connection Failed', description: data.error });
+      }
+    } catch (e:any) {
+      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } finally {
+      setIsTestingLocal(false);
+    }
+  };
 
   const generateApiKey = async () => {
     if (!currentBranchId || !currentUser?.uid || !db) return;
@@ -1078,15 +1148,24 @@ function BiometricUploadCard() {
               <p className="font-black text-sm">Real-time Biometric Clock</p>
               <p className="text-[11px] text-slate-400">Sync directly from LAN biometric device / time server.</p>
             </div>
-            <Button
-              size="lg"
-              className="w-full rounded-2xl h-11 font-black uppercase text-[10px] tracking-widest shadow-lg bg-amber-500 hover:bg-amber-600 text-slate-950 gap-2 mt-2"
-              onClick={handleDirectSync}
-              disabled={isSyncing}
-            >
-              {isSyncing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}
-              Sync Terminal Logs
-            </Button>
+            <div className="flex flex-col gap-2 w-full mt-2">
+              <Button
+                size="lg"
+                className="w-full rounded-2xl h-11 font-black uppercase text-[10px] tracking-widest shadow-lg bg-amber-500 hover:bg-amber-600 text-slate-950 gap-2"
+                onClick={handleDirectSync}
+                disabled={isSyncing}
+              >
+                {isSyncing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}
+                Sync Terminal Logs
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full rounded-2xl h-9 font-black uppercase text-[9px] tracking-widest border-slate-700 text-slate-400 hover:bg-slate-800 hover:text-white"
+                onClick={() => setBiometricApiOpen(true)}
+              >
+                <Settings2 className="h-3 w-3 mr-1" /> Configure Hardware
+              </Button>
+            </div>
           </div>
 
           {/* Cloud Biometric Webhook */}
@@ -1174,70 +1253,149 @@ function BiometricUploadCard() {
         </div>
       </CardContent>
 
-      {/* Biometric Webhook Configuration Dialog */}
+      {/* Biometric Webhook & Hardware Configuration Dialog */}
       <Dialog open={biometricApiOpen} onOpenChange={setBiometricApiOpen}>
-        <DialogContent className="max-w-xl rounded-[2rem] p-0 border-none shadow-2xl overflow-hidden bg-white">
-          <DialogHeader className="p-8 bg-slate-900 text-white">
+        <DialogContent className="max-w-2xl rounded-[2rem] p-0 border-none shadow-2xl overflow-hidden bg-white">
+          <DialogHeader className="p-8 bg-slate-900 text-white pb-6">
             <div className="flex items-center gap-2 text-emerald-400 font-black uppercase tracking-widest text-[10px] mb-2">
-              <Webhook className="h-4 w-4" /> Cloud Biometric Webhook
+              <Settings2 className="h-4 w-4" /> Hardware & API Settings
             </div>
-            <DialogTitle className="text-2xl font-black">API Integration</DialogTitle>
+            <DialogTitle className="text-2xl font-black">Biometric Integration</DialogTitle>
             <DialogDescription className="text-slate-300">
-              Configure Third-Party API settings to allow remote biometric devices to push live attendance data.
+              Configure Webhook API for remote devices, TCP/IP for local devices, or MySQL for data handling.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-8 space-y-6">
-            <div className="space-y-3">
-              <Label className="text-xs font-black uppercase text-slate-500">Webhook URL</Label>
-              <div className="flex gap-2">
-                <Input 
-                  readOnly 
-                  value={typeof window !== 'undefined' ? `${window.location.origin}/api/attendance/biometric/sync` : ''} 
-                  className="font-mono text-xs h-10 bg-slate-50"
-                />
-                <Button variant="outline" className="h-10 px-3" onClick={() => {
-                  navigator.clipboard.writeText(`${window.location.origin}/api/attendance/biometric/sync`);
-                  toast({ title: 'Copied', description: 'Webhook URL copied to clipboard.' });
-                }}>
-                  Copy
-                </Button>
-              </div>
-              <p className="text-[10px] text-muted-foreground">Set this as the push URL in your biometric device settings.</p>
+          <Tabs defaultValue="webhook" className="w-full">
+            <div className="px-8 border-b border-slate-100 bg-slate-50/50 pt-2">
+              <TabsList className="bg-transparent p-0 gap-6 h-auto">
+                <TabsTrigger value="webhook" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
+                  Cloud Webhook
+                </TabsTrigger>
+                <TabsTrigger value="tcpip" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
+                  TCP/IP (ZKTeco)
+                </TabsTrigger>
+                <TabsTrigger value="mysql" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
+                  MySQL Server
+                </TabsTrigger>
+              </TabsList>
             </div>
 
-            <div className="space-y-3">
-              <Label className="text-xs font-black uppercase text-slate-500">Secret API Key (Bearer Token)</Label>
-              {apiKey ? (
+            <div className="p-8 max-h-[60vh] overflow-y-auto">
+              {/* Webhook Tab */}
+              <TabsContent value="webhook" className="space-y-6 mt-0">
                 <div className="space-y-3">
+                  <Label className="text-xs font-black uppercase text-slate-500">Webhook URL</Label>
                   <div className="flex gap-2">
-                    <Input readOnly value={apiKey.key} className="font-mono text-xs h-10 bg-emerald-50 text-emerald-900 border-emerald-200" />
+                    <Input 
+                      readOnly 
+                      value={typeof window !== 'undefined' ? `${window.location.origin}/api/attendance/biometric/sync` : ''} 
+                      className="font-mono text-xs h-10 bg-slate-50"
+                    />
                     <Button variant="outline" className="h-10 px-3" onClick={() => {
-                      navigator.clipboard.writeText(apiKey.key);
-                      toast({ title: 'Copied', description: 'API Key copied to clipboard.' });
+                      navigator.clipboard.writeText(`${window.location.origin}/api/attendance/biometric/sync`);
+                      toast({ title: 'Copied', description: 'Webhook URL copied to clipboard.' });
                     }}>
                       Copy
                     </Button>
                   </div>
-                  <div className="flex flex-col gap-2">
-                    <Button onClick={generateApiKey} disabled={isGeneratingKey} variant="outline" className="w-full">
-                      {isGeneratingKey ? 'Regenerating...' : 'Regenerate API Key'}
+                  <p className="text-[10px] text-muted-foreground">Set this as the push URL in your biometric device settings.</p>
+                </div>
+
+                <div className="space-y-3">
+                  <Label className="text-xs font-black uppercase text-slate-500">Secret API Key (Bearer Token)</Label>
+                  {apiKey ? (
+                    <div className="space-y-3">
+                      <div className="flex gap-2">
+                        <Input readOnly value={apiKey.key} className="font-mono text-xs h-10 bg-emerald-50 text-emerald-900 border-emerald-200" />
+                        <Button variant="outline" className="h-10 px-3" onClick={() => {
+                          navigator.clipboard.writeText(apiKey.key);
+                          toast({ title: 'Copied', description: 'API Key copied to clipboard.' });
+                        }}>
+                          Copy
+                        </Button>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <Button onClick={generateApiKey} disabled={isGeneratingKey} variant="outline" className="w-full">
+                          {isGeneratingKey ? 'Regenerating...' : 'Regenerate API Key'}
+                        </Button>
+                        <Button onClick={runLiveTest} disabled={isTestingKey} className="w-full bg-slate-900 text-white hover:bg-slate-800">
+                          {isTestingKey ? 'Sending Test...' : 'Test Connection'}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center p-6 bg-slate-50 rounded-2xl border border-dashed">
+                      <p className="text-sm font-bold text-slate-500 mb-4">No active API key found.</p>
+                      <Button onClick={generateApiKey} disabled={isGeneratingKey} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                        {isGeneratingKey ? 'Generating...' : 'Generate First API Key'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </TabsContent>
+
+              {/* TCP/IP Tab */}
+              <TabsContent value="tcpip" className="space-y-6 mt-0">
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Machine IP Address</Label>
+                    <Input value={localIp} onChange={e=>setLocalIp(e.target.value)} placeholder="e.g. 192.168.1.201" className="bg-slate-50 h-10" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Port (Default: 4370)</Label>
+                    <Input value={localPort} onChange={e=>setLocalPort(e.target.value)} placeholder="4370" className="bg-slate-50 h-10" />
+                  </div>
+                  <div className="flex gap-3 pt-4">
+                    <Button onClick={saveLocalConfig} disabled={isSavingLocal} className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 h-11 font-black">
+                      {isSavingLocal ? 'Saving...' : 'Save IP Settings'}
                     </Button>
-                    <Button onClick={runLiveTest} disabled={isTestingKey} className="w-full bg-slate-900 text-white hover:bg-slate-800">
-                      {isTestingKey ? 'Sending Test...' : 'Test Connection'}
+                    <Button onClick={() => testLocalConnection('tcp')} disabled={isTestingLocal} variant="outline" className="flex-1 h-11 font-black">
+                      {isTestingLocal ? 'Testing...' : 'Test IP Ping'}
                     </Button>
                   </div>
                 </div>
-              ) : (
-                <div className="text-center p-6 bg-slate-50 rounded-2xl border border-dashed">
-                  <p className="text-sm font-bold text-slate-500 mb-4">No active API key found.</p>
-                  <Button onClick={generateApiKey} disabled={isGeneratingKey} className="bg-emerald-600 hover:bg-emerald-700 text-white">
-                    {isGeneratingKey ? 'Generating...' : 'Generate First API Key'}
+              </TabsContent>
+
+              {/* MySQL Tab */}
+              <TabsContent value="mysql" className="space-y-6 mt-0">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">MySQL Host</Label>
+                    <Input value={mysqlHost} onChange={e=>setMysqlHost(e.target.value)} placeholder="localhost" className="bg-slate-50" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Port (Default: 3306)</Label>
+                    <Input value={mysqlPort} onChange={e=>setMysqlPort(e.target.value)} placeholder="3306" className="bg-slate-50" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Database Name</Label>
+                    <Input value={mysqlDatabase} onChange={e=>setMysqlDatabase(e.target.value)} placeholder="attendance_db" className="bg-slate-50" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Table Name</Label>
+                    <Input value="AttendanceLogs (Auto)" disabled className="bg-slate-100 text-slate-400" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Username</Label>
+                    <Input value={mysqlUser} onChange={e=>setMysqlUser(e.target.value)} placeholder="root" className="bg-slate-50" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Password</Label>
+                    <Input type="password" value={mysqlPassword} onChange={e=>setMysqlPassword(e.target.value)} placeholder="Leave blank if unchanged" className="bg-slate-50" />
+                  </div>
+                </div>
+                <div className="flex gap-3 pt-4">
+                  <Button onClick={saveLocalConfig} disabled={isSavingLocal} className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 h-11 font-black">
+                    {isSavingLocal ? 'Saving...' : 'Save Database'}
+                  </Button>
+                  <Button onClick={() => testLocalConnection('mysql')} disabled={isTestingLocal} variant="outline" className="flex-1 h-11 font-black">
+                    {isTestingLocal ? 'Testing...' : 'Test SQL Link'}
                   </Button>
                 </div>
-              )}
+              </TabsContent>
             </div>
-          </div>
+          </Tabs>
         </DialogContent>
       </Dialog>
 

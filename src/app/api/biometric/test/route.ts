@@ -1,87 +1,62 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
 import mysql from 'mysql2/promise';
-
 // @ts-ignore
 import ZKLib from 'node-zklib';
 
-export const dynamic = 'force-dynamic';
-
-export async function GET() {
+export async function POST(req: Request) {
   try {
-    const configPath = path.join(process.cwd(), 'biometric.config.json');
-    if (!fs.existsSync(configPath)) {
-      return NextResponse.json({ success: false, error: 'Configuration file not found.' });
-    }
-    
-    const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-    
-    let mysqlStatus = 'Not Configured';
-    let zklibStatus = 'Not Configured';
-    let mysqlDetails = '';
-    let zklibDetails = '';
+    const body = await req.json();
+    const { type, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort } = body;
 
-    // Test MySQL
-    if (config.mysql && config.mysql.host && config.mysql.database) {
+    if (type === 'tcp') {
+      if (!ip) {
+        return NextResponse.json({ success: false, error: 'IP Address is required for TCP test.' }, { status: 400 });
+      }
+      
+      const zkInstance = new ZKLib({
+          ip,
+          port: port || 4370,
+          timeout: 5000,
+          inport: 5200 
+      });
+      
+      try {
+        await zkInstance.createSocket();
+        // Just connecting and disconnecting to verify it's reachable
+        await zkInstance.disconnect();
+        return NextResponse.json({ success: true, message: 'Successfully connected to biometric machine.' });
+      } catch (err: any) {
+        return NextResponse.json({ success: false, error: `Connection failed: ${err.message || 'Machine unreachable'}` }, { status: 400 });
+      }
+    }
+
+    if (type === 'mysql') {
+      if (!mysqlHost || !mysqlUser || !mysqlDatabase) {
+        return NextResponse.json({ success: false, error: 'Host, User, and Database are required for MySQL test.' }, { status: 400 });
+      }
+      
       try {
         const connection = await mysql.createConnection({
-          host: config.mysql.host,
-          user: config.mysql.user,
-          password: config.mysql.password || '',
-          database: config.mysql.database,
-          port: config.mysql.port || 3306,
-          connectTimeout: 3000,
+          host: mysqlHost,
+          user: mysqlUser,
+          password: mysqlPassword || '',
+          database: mysqlDatabase,
+          port: mysqlPort || 3306,
+          connectTimeout: 5000
         });
         
-        // Try to query the configured table
-        const tableName = config.mysql.table || 'AttendanceLogs';
-        try {
-            await connection.execute(`SELECT 1 FROM \`${tableName}\` LIMIT 1`);
-            mysqlStatus = 'Connected';
-            mysqlDetails = `Successfully connected to MySQL and verified ${tableName} table.`;
-        } catch (e: any) {
-            mysqlStatus = 'Table Missing';
-            mysqlDetails = `Connected to DB, but ${tableName} table is missing or inaccessible. (${e.message})`;
-        }
-        
+        await connection.ping();
         await connection.end();
-      } catch (e: any) {
-        mysqlStatus = 'Connection Failed';
-        mysqlDetails = e.message || 'Could not connect to MySQL server.';
+        return NextResponse.json({ success: true, message: 'Successfully connected to MySQL database.' });
+      } catch (err: any) {
+        return NextResponse.json({ success: false, error: `Connection failed: ${err.message}` }, { status: 400 });
       }
     }
 
-    // Test ZKLib (Direct IP)
-    if (config.machine && config.machine.ip) {
-      try {
-        const zkInstance = new ZKLib({
-            ip: config.machine.ip,
-            port: config.machine.port || 4370,
-            timeout: 3000,
-            inport: 5200 
-        });
-        
-        await zkInstance.createSocket();
-        // Just checking if we can connect
-        zklibStatus = 'Connected';
-        zklibDetails = `Successfully connected to machine at ${config.machine.ip}`;
-        await zkInstance.disconnect();
-      } catch (e: any) {
-        zklibStatus = 'Connection Failed';
-        zklibDetails = `Could not connect to machine at ${config.machine.ip}. Ensure it is on the same network.`;
-      }
-    }
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        mysql: { status: mysqlStatus, details: mysqlDetails },
-        zklib: { status: zklibStatus, details: zklibDetails }
-      }
-    });
+    return NextResponse.json({ success: false, error: 'Invalid test type.' }, { status: 400 });
 
   } catch (error: any) {
+    console.error('API Test Error:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
   }
 }
