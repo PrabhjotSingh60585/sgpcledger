@@ -69,6 +69,12 @@ export async function POST(req: Request) {
         const PunchDateAndTime = record.PunchDateAndTime ? String(record.PunchDateAndTime) : (record.punchTime ? String(record.punchTime) : '');
         const PunchMode = record.PunchMode ? String(record.PunchMode) : '';
         const SerialNo = record.SerialNo ? String(record.SerialNo) : '';
+        
+        // Additional mapping fields often sent by biometric tools
+        const EnrollmentId = record.EnrollmentId ? String(record.EnrollmentId) : '';
+        const PunchDate = record.PunchDate ? String(record.PunchDate) : '';
+        const SystemDate = record.SystemDate ? String(record.SystemDate) : '';
+        const LastPunchDateAndTime = record.LastPunchDateAndTime ? String(record.LastPunchDateAndTime) : '';
 
         if (!EmployeeCode || !PunchDateAndTime) {
           results.failed++;
@@ -123,7 +129,14 @@ export async function POST(req: Request) {
           punchType: PunchMode || 'IN',
           syncStatus: 'success',
           source: 'biometric_api',
-          createdAt: new Date().toISOString()
+          createdAt: new Date().toISOString(),
+          metadata: {
+            EnrollmentId,
+            PunchDate,
+            SystemDate,
+            LastPunchDateAndTime,
+            SerialNo
+          }
         };
 
         await logRef.set(logData);
