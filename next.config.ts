@@ -1,6 +1,7 @@
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
+  reactStrictMode: false, // CRITICAL: Disables double-rendering in dev mode to prevent Firebase Firestore ID:ca9 HMR crashes
   output: process.env.NEXT_EXPORT ? 'export' : (process.env.VERCEL ? undefined : 'standalone'),
   compress: true,
   poweredByHeader: false,

@@ -179,7 +179,10 @@ export function useCollection<T = any>(
       }
     );
 
-    return () => unsubscribe();
+    return () => {
+      // Delay unsubscription slightly to avoid Firebase SDK HMR target ID (ca9/b815) races
+      setTimeout(() => unsubscribe(), 10);
+    };
   }, [memoizedTargetRefOrQuery]);
 
   if (memoizedTargetRefOrQuery && !memoizedTargetRefOrQuery.__memo) {
