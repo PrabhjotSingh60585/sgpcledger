@@ -2,7 +2,7 @@
   "user": "babaajapalsingh@gmail.com",
   "pass": "wnibrxpulzqwfbnw",
   "host": "smtp.gmail.com",
-  "port": 587,
+  "port": 465,
   "fromEmail": "babaajapalsingh@gmail.com",
   "fromName": "SGPC LEDGER",
   "isCloudConfigured": true

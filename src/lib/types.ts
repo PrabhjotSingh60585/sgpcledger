@@ -241,7 +241,7 @@ export type AdvanceProof = {
 
 export type Advance = {
   id: string;
-  type?: 'advance' | 'manual_credit' | 'arrears';
+  type?: 'advance' | 'manual_credit' | 'arrears' | 'salary_advance';
   requestId: string;
   partyId: string;
   date: string;

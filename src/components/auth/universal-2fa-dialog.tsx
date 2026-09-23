@@ -109,10 +109,30 @@ export function Universal2FADialog({
     setSmtpError(null);
 
     try {
-      const res = await sendTwoFactorGmailOtpAction({
-        email: targetEmail,
-        isTest: false,
-      });
+      let res: any = null;
+      try {
+        res = await sendTwoFactorGmailOtpAction({
+          email: targetEmail,
+          isTest: false,
+        });
+      } catch (_) {}
+
+      // Fallback: /api/auth/otp_fallback
+      if (!res || !res.success) {
+        try {
+          const apiRes = await fetch('/api/auth/otp_fallback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'send_2fa_otp',
+              email: targetEmail,
+            }),
+          });
+          if (apiRes.ok) {
+            res = await apiRes.json();
+          }
+        } catch (_) {}
+      }
 
       if (!res || !res.success) {
         throw new Error(res?.error || 'Could not send verification code via Google SMTP.');
@@ -155,13 +175,37 @@ export function Universal2FADialog({
         return;
       }
 
-      const res = await verifyTwoFactorGmailOtpAction({
-        email: targetEmail,
-        otp: clean,
-      });
+      let res: any = null;
+      try {
+        res = await verifyTwoFactorGmailOtpAction({
+          email: targetEmail,
+          otp: clean,
+        });
+      } catch (_) {}
 
-      if (!res.success || !res.verified) {
-        throw new Error(res.error || 'Invalid verification code. Please check your Gmail.');
+      // Fallback: /api/auth/otp_fallback
+      if (!res || !res.success || !res.verified) {
+        try {
+          const apiRes = await fetch('/api/auth/otp_fallback', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'verify_2fa_otp',
+              email: targetEmail,
+              otp: clean,
+            }),
+          });
+          if (apiRes.ok) {
+            const data = await apiRes.json();
+            if (data.success && data.verified) {
+              res = data;
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (!res || !res.success || !res.verified) {
+        throw new Error(res?.error || 'Invalid verification code. Please check your Gmail.');
       }
 
       toast({

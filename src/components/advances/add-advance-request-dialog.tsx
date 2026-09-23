@@ -204,6 +204,11 @@ export function AddAdvanceRequestDialog({ trigger, preselectedBudgetHeadId }: Ad
           const newAdvanceId = uuidv4();
           const advanceRef = doc(db, 'users', currentBranchId, 'advances', newAdvanceId);
           
+          const isSalary = item.budget.toLowerCase().includes('salary') || 
+                           item.budget.toLowerCase().includes('staff advance') ||
+                           item.description.toLowerCase().includes('salary') ||
+                           item.description.toLowerCase().includes('staff advance');
+
           const newAdvance: Omit<Advance, 'adjustedAmount'> = {
             id: newAdvanceId,
             requestId: requestId,
@@ -217,6 +222,7 @@ export function AddAdvanceRequestDialog({ trigger, preselectedBudgetHeadId }: Ad
             userId: currentUser.uid,
             branchId: currentBranchId,
             bankAccountId: data.bankAccountId,
+            type: isSalary ? 'salary_advance' : 'advance',
             underPrincipalApproval: item.underPrincipalApproval,
             underSgpcPermission: item.underSgpcPermission,
             proofs: item.proofs || [],

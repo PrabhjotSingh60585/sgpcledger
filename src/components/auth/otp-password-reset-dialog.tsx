@@ -125,7 +125,7 @@ export function OtpPasswordResetDialog({
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Dispatch OTP via dual-path (API route + Server Action fallback)
+  // Dispatch OTP via multi-path (Dedicated API route + standard route + Server Action fallback)
   const dispatchOtpRequest = async (targetEmail: string) => {
     // 1. Try dedicated API route first for rock-solid HTTP transport
     try {
@@ -141,12 +141,37 @@ export function OtpPasswordResetDialog({
 
       if (apiRes.ok) {
         const data = await apiRes.json();
-        return data; 
-      } else {
-        return { success: false, error: 'Could not contact verification server.' };
+        if (data && data.success) return data;
       }
+    } catch (_) {}
+
+    // 2. Secondary fallback: /api/auth/otp
+    try {
+      const apiRes = await fetch('/api/auth/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_reset_otp',
+          email: targetEmail,
+          workCategory: 'faculty_password_reset',
+        }),
+      });
+      if (apiRes.ok) {
+        const data = await apiRes.json();
+        if (data && data.success) return data;
+      }
+    } catch (_) {}
+
+    // 3. Third fallback: Server Action
+    try {
+      const { sendPasswordResetOtpAction } = await import('@/app/actions');
+      const res = await sendPasswordResetOtpAction({
+        email: targetEmail,
+        workCategory: 'faculty_password_reset',
+      });
+      return res;
     } catch (apiErr: any) {
-      return { success: false, error: apiErr?.message };
+      return { success: false, error: apiErr?.message || 'Could not contact verification server.' };
     }
   };
 
@@ -260,11 +285,38 @@ export function OtpPasswordResetDialog({
         });
         if (apiRes.ok) {
           result = await apiRes.json();
-        } else {
-          result = { success: false, error: 'Could not contact verification server.' };
         }
-      } catch (err: any) {
-        result = { success: false, error: err.message };
+      } catch (_) {}
+
+      // Fallback 1: /api/auth/otp
+      if (!result || !result.success) {
+        try {
+          const apiRes2 = await fetch('/api/auth/otp', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'reset_password',
+              email: cleanEmail,
+              otp: cleanOtp,
+              newPassword,
+            }),
+          });
+          if (apiRes2.ok) {
+            result = await apiRes2.json();
+          }
+        } catch (_) {}
+      }
+
+      // Fallback 2: Server Action
+      if (!result || !result.success) {
+        try {
+          const { resetPasswordWithOtpAction } = await import('@/app/actions');
+          result = await resetPasswordWithOtpAction({
+            email: cleanEmail,
+            otp: cleanOtp,
+            newPassword,
+          });
+        } catch (_) {}
       }
 
       if (!result || !result.success) {

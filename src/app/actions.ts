@@ -39,7 +39,7 @@ import {
   buildGrantPurchasePermissionEmailHtml,
 } from '@/lib/smtp';
 
-import { getAdminAuth } from '@/lib/firebase-admin';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 
 async function hashPasswordWithSaltServer(password: string, salt: string): Promise<string> {
   return crypto.createHash('sha256').update(password + salt).digest('hex');
@@ -47,10 +47,33 @@ async function hashPasswordWithSaltServer(password: string, salt: string): Promi
 
 export async function savePasswordHashToCloud(email: string, passwordHash: string, salt: string, profileData?: any) {
   try {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return;
+
+    // 1. Try Firebase Admin Firestore first (bypasses all security rules)
+    try {
+      const adminDb = getAdminDb();
+      if (adminDb) {
+        const docData: Record<string, any> = {
+          email: cleanEmail,
+          passwordHash,
+          salt,
+          updatedAt: Date.now(),
+        };
+        if (profileData) {
+          docData.profile = profileData;
+        }
+        await adminDb.collection('otps').doc(`pwd_${cleanEmail}`).set(docData, { merge: true });
+        return;
+      }
+    } catch (adminErr) {
+      console.warn('[Admin SDK savePasswordHash Notice]:', adminErr);
+    }
+
+    // 2. Best-effort fallback to Firestore REST API
     const projectId = firebaseConfig.projectId;
     const apiKey = firebaseConfig.apiKey;
     if (!projectId || !apiKey) return;
-    const cleanEmail = (email || '').trim().toLowerCase();
     const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/pwd_${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
     
     const fields: Record<string, any> = {
@@ -834,7 +857,7 @@ export async function sendEmailInvitationAction(params: SendEmailInvitationParam
             appGmailUser
         } = params;
 
-        const effectiveSender = appGmailUser;
+        const effectiveSender = appGmailUser || 'babaajapalsingh@gmail.com';
         const subject = `Official Invitation: SGPC Institutional Ledger Workspace - ${recipientName}`;
 
         const htmlBody = `
@@ -1024,9 +1047,32 @@ const otpStore = globalOtpHolder.__SGPC_SERVER_OTP_STORE__;
 
 async function saveOtpToCloud(email: string, entry: ServerOtpEntry) {
   try {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return;
+
+    // 1. Try Firebase Admin Firestore
+    try {
+      const adminDb = getAdminDb();
+      if (adminDb) {
+        await adminDb.collection('otps').doc(cleanEmail).set({
+          otp: entry.otp,
+          expiresAt: entry.expiresAt,
+          createdAt: entry.createdAt,
+          attempts: entry.attempts,
+          verified: entry.verified,
+          userName: entry.userName || '',
+          institutionName: entry.institutionName || '',
+        });
+        return;
+      }
+    } catch (adminErr) {
+      console.warn('[Admin SDK saveOtp Notice]:', adminErr);
+    }
+
+    // 2. Best-effort REST API fallback
     const projectId = firebaseConfig.projectId;
     const apiKey = firebaseConfig.apiKey;
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/${encodeURIComponent(email)}?key=${apiKey}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
     await fetch(url, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -1045,16 +1091,45 @@ async function saveOtpToCloud(email: string, entry: ServerOtpEntry) {
 
 async function getOtpFromCloud(email: string): Promise<ServerOtpEntry | null> {
   try {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return null;
+
+    // 1. Try Firebase Admin Firestore
+    try {
+      const adminDb = getAdminDb();
+      if (adminDb) {
+        const snap = await adminDb.collection('otps').doc(cleanEmail).get();
+        if (snap.exists) {
+          const d = snap.data();
+          if (d?.otp) {
+            return {
+              email: cleanEmail,
+              otp: String(d.otp),
+              expiresAt: Number(d.expiresAt) || 0,
+              createdAt: Number(d.createdAt) || 0,
+              attempts: Number(d.attempts) || 0,
+              verified: Boolean(d.verified),
+              userName: d.userName,
+              institutionName: d.institutionName,
+            };
+          }
+        }
+      }
+    } catch (adminErr) {
+      console.warn('[Admin SDK getOtp Notice]:', adminErr);
+    }
+
+    // 2. Best-effort REST API fallback
     const projectId = firebaseConfig.projectId;
     const apiKey = firebaseConfig.apiKey;
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/${encodeURIComponent(email)}?key=${apiKey}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
     const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       const fields = data.fields;
       if (fields?.otp?.stringValue) {
         return {
-          email,
+          email: cleanEmail,
           otp: fields.otp.stringValue,
           expiresAt: Number(fields.expiresAt?.integerValue) || 0,
           createdAt: Number(fields.createdAt?.integerValue) || 0,
@@ -1069,9 +1144,20 @@ async function getOtpFromCloud(email: string): Promise<ServerOtpEntry | null> {
 
 async function deleteOtpFromCloud(email: string) {
   try {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return;
+
+    try {
+      const adminDb = getAdminDb();
+      if (adminDb) {
+        await adminDb.collection('otps').doc(cleanEmail).delete();
+        return;
+      }
+    } catch (_) {}
+
     const projectId = firebaseConfig.projectId;
     const apiKey = firebaseConfig.apiKey;
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/${encodeURIComponent(email)}?key=${apiKey}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
     await fetch(url, { method: 'DELETE' });
   } catch (_) {}
 }
@@ -1781,36 +1867,7 @@ export async function getSmtpStatusAction(): Promise<{
 
 function getFirebaseAdminAuth() {
   try {
-    const adminAppModule = require('firebase-admin/app');
-    const adminAuthModule = require('firebase-admin/auth');
-
-    const apps = adminAppModule.getApps();
-    if (apps.length > 0) {
-      return adminAuthModule.getAuth(apps[0]);
-    }
-
-    const envFile = readEnvLocalFile();
-    const saRaw =
-      process.env.FIREBASE_SERVICE_ACCOUNT_KEY ||
-      envFile.FIREBASE_SERVICE_ACCOUNT_KEY ||
-      process.env.GOOGLE_SERVICE_ACCOUNT_KEY ||
-      envFile.GOOGLE_SERVICE_ACCOUNT_KEY;
-
-    if (saRaw) {
-      const sa = typeof saRaw === 'string' ? JSON.parse(saRaw) : saRaw;
-      const app = adminAppModule.initializeApp({
-        credential: adminAppModule.cert(sa),
-        projectId: firebaseConfig.projectId,
-      });
-      return adminAuthModule.getAuth(app);
-    }
-
-    try {
-      const app = adminAppModule.initializeApp({
-        projectId: firebaseConfig.projectId,
-      });
-      return adminAuthModule.getAuth(app);
-    } catch (_) {}
+    return getAdminAuth();
   } catch (e: any) {
     // Quiet notice if not available
   }
@@ -2057,9 +2114,30 @@ const twoFactorOtpStore = global2FaOtpHolder.__SGPC_2FA_OTP_STORE__;
 
 async function saveTwoFactorOtpToCloud(email: string, entry: ServerOtpEntry) {
   try {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return;
+
+    // 1. Try Firebase Admin Firestore
+    try {
+      const adminDb = getAdminDb();
+      if (adminDb) {
+        await adminDb.collection('two_factor_otps').doc(cleanEmail).set({
+          otp: entry.otp,
+          expiresAt: entry.expiresAt,
+          createdAt: entry.createdAt,
+          attempts: entry.attempts,
+          verified: entry.verified,
+        });
+        return;
+      }
+    } catch (adminErr) {
+      console.warn('[Admin SDK saveTwoFactorOtp Notice]:', adminErr);
+    }
+
+    // 2. Best-effort REST API fallback
     const projectId = firebaseConfig.projectId;
     const apiKey = firebaseConfig.apiKey;
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/two_factor_otps/${encodeURIComponent(email)}?key=${apiKey}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/two_factor_otps/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
     await fetch(url, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -2078,16 +2156,43 @@ async function saveTwoFactorOtpToCloud(email: string, entry: ServerOtpEntry) {
 
 async function getTwoFactorOtpFromCloud(email: string): Promise<ServerOtpEntry | null> {
   try {
+    const cleanEmail = (email || '').trim().toLowerCase();
+    if (!cleanEmail) return null;
+
+    // 1. Try Firebase Admin Firestore
+    try {
+      const adminDb = getAdminDb();
+      if (adminDb) {
+        const snap = await adminDb.collection('two_factor_otps').doc(cleanEmail).get();
+        if (snap.exists) {
+          const d = snap.data();
+          if (d?.otp) {
+            return {
+              email: cleanEmail,
+              otp: String(d.otp),
+              expiresAt: Number(d.expiresAt) || 0,
+              createdAt: Number(d.createdAt) || 0,
+              attempts: Number(d.attempts) || 0,
+              verified: Boolean(d.verified),
+            };
+          }
+        }
+      }
+    } catch (adminErr) {
+      console.warn('[Admin SDK getTwoFactorOtp Notice]:', adminErr);
+    }
+
+    // 2. Best-effort REST API fallback
     const projectId = firebaseConfig.projectId;
     const apiKey = firebaseConfig.apiKey;
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/two_factor_otps/${encodeURIComponent(email)}?key=${apiKey}`;
+    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/two_factor_otps/${encodeURIComponent(cleanEmail)}?key=${apiKey}`;
     const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       const fields = data.fields;
       if (fields?.otp?.stringValue) {
         return {
-          email,
+          email: cleanEmail,
           otp: fields.otp.stringValue,
           expiresAt: Number(fields.expiresAt?.integerValue) || 0,
           createdAt: Number(fields.createdAt?.integerValue) || 0,
@@ -2423,7 +2528,7 @@ Please log in to the SGPC Ledger portal to correct and re-submit the salary draf
     });
 
     return {
-      success: true,
+      success: Boolean(dispatchResult.isLiveEmailSent),
       messageId: dispatchResult.messageId,
       isLiveEmailSent: dispatchResult.isLiveEmailSent,
       error: dispatchResult.isLiveEmailSent ? null : dispatchResult.error,

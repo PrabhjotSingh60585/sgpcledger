@@ -1,9 +1,24 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs';
-import path from 'path';
+
+function isCloudEnvironment(): boolean {
+  return !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
+}
 
 export async function POST(req: Request) {
   try {
+    // In cloud mode, we cannot write to the filesystem
+    if (isCloudEnvironment()) {
+      return NextResponse.json({
+        success: false,
+        error: 'Configuration cannot be saved in cloud mode. Local machine/MySQL settings are only available in the desktop (host) application.',
+        mode: 'cloud'
+      }, { status: 400 });
+    }
+
+    // HOST MODE: Original local filesystem logic
+    const fs = require('fs');
+    const path = require('path');
+
     const body = await req.json();
     const { ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable } = body;
 
@@ -44,6 +59,23 @@ export async function POST(req: Request) {
 
 export async function GET() {
   try {
+    // In cloud mode, return a default config indicating cloud mode
+    if (isCloudEnvironment()) {
+      return NextResponse.json({
+        success: true,
+        mode: 'cloud',
+        message: 'Local machine configuration is not available in cloud mode. Use the Firestore-based API at /api/attendance/biometric/sync.',
+        data: {
+          machine: { ip: '', port: 4370 },
+          mysql: { host: '', user: '', password: '', database: '', port: 3306, table: 'AttendanceLogs' }
+        }
+      });
+    }
+
+    // HOST MODE: Original local filesystem logic
+    const fs = require('fs');
+    const path = require('path');
+
     const CONFIG_PATH = path.join(process.cwd(), 'biometric.config.json');
     if (fs.existsSync(CONFIG_PATH)) {
       const config = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'));

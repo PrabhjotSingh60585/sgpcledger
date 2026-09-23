@@ -10,6 +10,7 @@ import {
   dispatchRealLiveEmail,
 } from '@/lib/smtp';
 import { firebaseConfig } from '@/firebase/config';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 export async function GET() {
   try {
@@ -180,25 +181,40 @@ export async function POST(req: Request) {
 
     // Cloud synchronization to Firestore otps/email_gateway
     try {
-      const projectId = firebaseConfig.projectId;
-      const apiKey = firebaseConfig.apiKey;
-      const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/email_gateway?key=${apiKey}`;
-      await fetch(firestoreUrl, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          fields: {
-            user: { stringValue: cleanUser },
-            pass: { stringValue: cleanPass },
-            host: { stringValue: smtpHost },
-            port: { integerValue: String(portNum) },
-            fromEmail: { stringValue: cleanUser || 'babaajapalsingh@gmail.com' },
-            fromName: { stringValue: 'SGPC LEDGER' },
-            updatedAt: { stringValue: new Date().toISOString() },
-          },
-        }),
-      });
-    } catch (_) {}
+      const adminDb = getAdminDb();
+      if (adminDb) {
+        await adminDb.collection('otps').doc('email_gateway').set({
+          user: cleanUser,
+          pass: cleanPass,
+          host: smtpHost,
+          port: portNum,
+          fromEmail: cleanUser || 'babaajapalsingh@gmail.com',
+          fromName: 'SGPC LEDGER',
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
+      }
+    } catch (_) {
+      try {
+        const projectId = firebaseConfig.projectId;
+        const apiKey = firebaseConfig.apiKey;
+        const firestoreUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/email_gateway?key=${apiKey}`;
+        await fetch(firestoreUrl, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              user: { stringValue: cleanUser },
+              pass: { stringValue: cleanPass },
+              host: { stringValue: smtpHost },
+              port: { integerValue: String(portNum) },
+              fromEmail: { stringValue: cleanUser || 'babaajapalsingh@gmail.com' },
+              fromName: { stringValue: 'SGPC LEDGER' },
+              updatedAt: { stringValue: new Date().toISOString() },
+            },
+          }),
+        });
+      } catch (_) {}
+    }
 
     // Verify safely
     let verifyRes = { success: false, message: 'Settings saved.' };

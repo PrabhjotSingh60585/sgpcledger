@@ -1,10 +1,27 @@
 import { NextResponse } from 'next/server';
-import { saveLocalPunches } from '@/lib/local-biometric-db';
-import fs from 'fs';
-import path from 'path';
+
+function isCloudEnvironment(): boolean {
+  return !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
+}
 
 export async function POST(req: Request) {
   try {
+    // In cloud mode, this local-filesystem-based endpoint is not functional.
+    // Redirect users to the Firestore-based cloud endpoint.
+    if (isCloudEnvironment()) {
+      return NextResponse.json({
+        success: false,
+        error: 'This endpoint is for local/host mode only.',
+        message: 'For cloud deployments (Vercel), use the Firestore-based endpoint: /api/attendance/biometric/sync',
+        cloudEndpoint: '/api/attendance/biometric/sync'
+      }, { status: 400 });
+    }
+
+    // HOST MODE: Original local filesystem logic
+    const fs = require('fs');
+    const path = require('path');
+    const { saveLocalPunches } = require('@/lib/local-biometric-db');
+
     const url = new URL(req.url);
     const apiKey = url.searchParams.get('apiKey');
 
@@ -57,7 +74,7 @@ export async function POST(req: Request) {
             direction: record.Direction || record.direction || 'In',
             deviceNo: record.DeviceSerialNumber || record.DeviceipAddress || record.DeviceId || ''
         };
-    }).filter(p => p.biometricId && p.logDate && p.logTime);
+    }).filter((p: any) => p.biometricId && p.logDate && p.logTime);
 
     if (punchesToSave.length === 0) {
         return NextResponse.json({ success: true, message: 'No valid punches found in payload.', saved: 0 });

@@ -38,6 +38,7 @@ import * as XLSX from 'xlsx';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { useSearchParams } from 'next/navigation';
 import { format, isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay, parseISO, isValid, subMonths, addMonths } from 'date-fns';
+import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
 import { useToast } from '@/hooks/use-toast';
 import { sendAdvanceSummarySanctionNotificationAction } from '@/app/actions';
 import { Slider } from '@/components/ui/slider';
@@ -1025,19 +1026,50 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
         if (!db || !reportOwnerId) return;
         setIsFinalizing(true);
         try {
+            const auth = canApproveSalaryAdvance(currentUser, loggedInUserProfile);
+            const allDrafts = processedReportData.draftsInPeriod;
+            
+            // Check if there are salary advances in the batch
+            const salaryDrafts = allDrafts.filter(d => isSalaryAdvance(d, parties));
+            const approvedDrafts = auth.allowed 
+                ? allDrafts 
+                : allDrafts.filter(d => !isSalaryAdvance(d, parties));
+
+            if (salaryDrafts.length > 0 && !auth.allowed) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Salary Advance Restricted',
+                    description: `${salaryDrafts.length} Salary Advance(s) require direct Admin (${IADESGPC_ADMIN_EMAIL}) approval and were excluded from batch approval.`,
+                });
+            }
+
+            if (approvedDrafts.length === 0) {
+                if (salaryDrafts.length > 0) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Approval Stopped',
+                        description: `All requisitions in this batch are Salary Advances, which can strictly only be approved by Central Admin (${IADESGPC_ADMIN_EMAIL}).`,
+                    });
+                }
+                return;
+            }
+
             const batch = writeBatch(db);
-            processedReportData.draftsInPeriod.forEach(d => {
+            approvedDrafts.forEach(d => {
                 batch.update(doc(db, 'users', reportOwnerId, 'advances', d.id), { status: 'Approved', approvedAmount: d.amount });
             });
             await batch.commit();
-            const totalSanctioned = processedReportData.draftsInPeriod.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+            const totalSanctioned = approvedDrafts.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
             sendAdvanceSummarySanctionNotificationAction({
                 periodName: format(parseISO(startDate), 'MMMM yyyy'),
-                totalRequisitions: processedReportData.draftsInPeriod.length,
+                totalRequisitions: approvedDrafts.length,
                 totalSanctionedAmount: totalSanctioned,
                 sanctionedBy: (currentUser as any)?.displayName || currentUser?.email || 'Executive Administration',
             }).catch(err => console.warn('[Advance Summary Sanction Notice]:', err));
-            toast({ title: "Batch Approval Success", description: `Entire summary of ${processedReportData.draftsInPeriod.length} items approved.` });
+            toast({ 
+                title: "Batch Approval Success", 
+                description: `Summary of ${approvedDrafts.length} items approved.${salaryDrafts.length > 0 && !auth.allowed ? ` (${salaryDrafts.length} salary advances pending Admin)` : ''}` 
+            });
         } catch (e) {
             toast({ variant: 'destructive', title: "Approval Error" });
         } finally { setIsFinalizing(false); }

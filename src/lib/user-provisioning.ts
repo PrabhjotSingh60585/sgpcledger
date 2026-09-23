@@ -10,7 +10,7 @@ export interface ProvisionUserParams {
   name: string;
   email: string;
   temporaryPassword: string;
-  role?: 'admin' | 'branch' | 'user';
+  role?: 'admin' | 'branch' | 'user' | 'superadmin';
   designation?: string;
   branchId?: string;
   assignedPresetId?: string;

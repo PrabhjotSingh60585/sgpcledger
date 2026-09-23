@@ -160,6 +160,8 @@ export function AppSidebar() {
       items: [
         ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
         { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'], featureId: 'user_permissions' },
+        { href: '/dashboard/biometric-attendance/api-integration', label: 'Biometric API', icon: Webhook, roles: ['admin', 'branch'], featureId: 'configuration' },
+        { href: '/dashboard/biometric-attendance/logs', label: 'Biometric Logs', icon: Fingerprint, roles: ['admin', 'branch'], featureId: 'configuration' },
         { href: '/dashboard/settings', label: 'Configuration', icon: Settings2, featureId: 'configuration' },
         { href: '/dashboard/help', label: 'Knowledge Base', icon: LifeBuoy, featureId: 'knowledge_base' },
       ]

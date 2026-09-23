@@ -51,7 +51,7 @@ import {
   Settings2
 } from 'lucide-react';
 import { format } from 'date-fns';
-import type { BiometricRecord, Salary, HolidayItem, HolidayCategory, AttendanceTimeLimits } from '@/lib/types';
+import type { BiometricRecord, Salary, HolidayItem, HolidayCategory, AttendanceTimeLimits, AttendanceLog } from '@/lib/types';
 import HolidayCalendarTab from './holiday-calendar-tab';
 import DetailedAttendanceReport from './detailed-attendance-report';
 import { fetchBiometricLogsAction, syncGoogleCalendarHolidaysAction } from '@/app/actions';
@@ -76,11 +76,12 @@ import {
   type AttendanceParseResult,
   type EmployeeAttendanceSummary
 } from '@/lib/attendance-parser';
-import { writeBatch, doc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc, onSnapshot } from 'firebase/firestore';
+import { writeBatch, doc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc, onSnapshot, orderBy, limit } from 'firebase/firestore';
 import { isGenuineUid } from '@/lib/user-identity-resolver';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
+import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
 
 function BiometricUploadCard() {
   const {
@@ -153,6 +154,126 @@ function BiometricUploadCard() {
   const [holidayManagerOpen, setHolidayManagerOpen] = React.useState<boolean>(false);
   const [isSyncingGoogleHolidays, setIsSyncingGoogleHolidays] = React.useState<boolean>(false);
   const [calendarMonth, setCalendarMonth] = React.useState<Date>(new Date(today.getFullYear(), today.getMonth(), 1));
+  // Spreadsheet & Formula Dialog State
+  const [spreadsheetDialogOpen, setSpreadsheetDialogOpen] = React.useState<boolean>(false);
+
+  // Attendance Inline Correction Handlers for Audit
+  const handleToggleAuditDayStatus = (empId: string, day: number) => {
+    if (!parseResult) return;
+    const cycle: Record<string, 'P' | 'HD' | 'OD' | 'WO' | 'H' | 'A' | 'LWP'> = {
+      P: 'HD',
+      HD: 'OD',
+      OD: 'WO',
+      WO: 'H',
+      H: 'A',
+      A: 'LWP',
+      LWP: 'P',
+      CL: 'P',
+      ML: 'P',
+    };
+
+    const updatedSummaries = parseResult.summaries.map(s => {
+      if (s.employee.id !== empId) return s;
+      const currentStatus = s.dailyStatus[day]?.status || 'A';
+      const nextStatus = cycle[currentStatus] || 'P';
+
+      const newDailyStatus = {
+        ...s.dailyStatus,
+        [day]: {
+          ...s.dailyStatus[day],
+          date: `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`,
+          day,
+          status: nextStatus,
+          remarks: `Corrected to ${nextStatus}`,
+        }
+      };
+
+      // Recompute counts for this employee
+      let pCount = 0;
+      let hdCount = 0;
+      let odCount = 0;
+      let sunCount = 0;
+      let holCount = 0;
+      let absCount = 0;
+      let lwpCount = 0;
+
+      for (let d = 1; d <= s.totalDays; d++) {
+        const st = newDailyStatus[d]?.status || 'A';
+        if (st === 'P') pCount++;
+        else if (st === 'HD') hdCount++;
+        else if (st === 'OD') odCount++;
+        else if (st === 'WO') sunCount++;
+        else if (st === 'H') holCount++;
+        else if (st === 'LWP') lwpCount++;
+        else if (st === 'A') absCount++;
+      }
+
+      const netLwp = lwpCount + absCount;
+      const payable = Math.max(0, pCount + (hdCount * 0.5) + odCount + sunCount + holCount - (s.breakDays || 0) - netLwp);
+      const baseAmt = Number(s.employee.amount) || 0;
+      const prorated = s.employee.calculationSource === 'Daily Wage' 
+        ? Math.round(baseAmt * payable) 
+        : (s.totalDays > 0 ? Math.round((baseAmt / s.totalDays) * payable) : 0);
+
+      return {
+        ...s,
+        presentDays: pCount,
+        halfDays: hdCount,
+        onDutyDays: odCount,
+        sundaysOff: sunCount,
+        holidaysOff: holCount,
+        unexcusedAbsents: absCount,
+        lwp: netLwp,
+        payableDays: payable,
+        proratedBasic: prorated,
+        dailyStatus: newDailyStatus,
+      };
+    });
+
+    let totalP = 0, totalHD = 0, totalOD = 0, totalHol = 0, totalL = 0, totalPay = 0;
+    updatedSummaries.forEach(s => {
+      totalP += s.presentDays;
+      totalHD += s.halfDays;
+      totalOD += s.onDutyDays;
+      totalHol += (s.sundaysOff + s.holidaysOff);
+      totalL += s.lwp;
+      totalPay += s.payableDays;
+    });
+
+    setParseResult({
+      ...parseResult,
+      summaries: updatedSummaries,
+      stats: {
+        ...parseResult.stats,
+        totalPresentDays: totalP,
+        totalHalfDays: totalHD,
+        totalOnDutyDays: totalOD,
+        totalHolidaysAndOff: totalHol,
+        totalLwpDays: totalL,
+        totalPayableDays: totalPay,
+      }
+    });
+  };
+
+  const handleUpdateAuditBreakDays = (empId: string, val: number) => {
+    if (!parseResult) return;
+    const breakD = Math.max(0, val);
+    const updatedSummaries = parseResult.summaries.map(s => {
+      if (s.employee.id !== empId) return s;
+      const payable = Math.max(0, s.presentDays + (s.halfDays * 0.5) + s.onDutyDays + s.sundaysOff + s.holidaysOff - breakD - s.lwp);
+      const baseAmt = Number(s.employee.amount) || 0;
+      const prorated = s.employee.calculationSource === 'Daily Wage'
+        ? Math.round(baseAmt * payable)
+        : (s.totalDays > 0 ? Math.round((baseAmt / s.totalDays) * payable) : 0);
+      return {
+        ...s,
+        breakDays: breakD,
+        payableDays: payable,
+        proratedBasic: prorated,
+      };
+    });
+    setParseResult({ ...parseResult, summaries: updatedSummaries });
+  };
 
   React.useEffect(() => {
     setCalendarMonth(new Date(year, month - 1, 1));
@@ -1259,6 +1380,15 @@ function BiometricUploadCard() {
 
               <Button
                 type="button"
+                className="w-full h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg gap-2"
+                onClick={() => setSpreadsheetDialogOpen(true)}
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Open In-App Spreadsheet & Google Sheets
+              </Button>
+
+              <Button
+                type="button"
                 variant="outline"
                 className="w-full h-10 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-indigo-200 text-indigo-700 hover:bg-indigo-100/60 gap-1.5 shadow-sm"
                 onClick={handleDownloadAttendanceTemplate}
@@ -1528,9 +1658,22 @@ function BiometricUploadCard() {
                           {isExpanded && (
                             <TableRow className="bg-slate-50/80">
                               <TableCell colSpan={11} className="p-4">
-                                <div className="space-y-2">
-                                  <div className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">
-                                    Day-by-Day Attendance Matrix for {emp.name}:
+                                <div className="space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <div className="text-[10px] font-black uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
+                                      <span>Day-by-Day Attendance Matrix for {emp.name}:</span>
+                                      <span className="text-primary font-bold">(Click any cell to correct status: P ➔ HD ➔ OD ➔ WO ➔ H ➔ A ➔ LWP)</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <Label className="text-[10px] font-black uppercase text-slate-500">Break Days:</Label>
+                                      <Input
+                                        type="number"
+                                        min="0"
+                                        value={summary.breakDays || 0}
+                                        onChange={(e) => handleUpdateAuditBreakDays(emp.id, Number(e.target.value))}
+                                        className="h-7 w-16 text-center font-bold text-xs bg-white rounded-lg border-indigo-200"
+                                      />
+                                    </div>
                                   </div>
                                   <div className="flex flex-wrap gap-1.5">
                                     {Array.from({ length: summary.totalDays }, (_, i) => i + 1).map(d => {
@@ -1538,10 +1681,11 @@ function BiometricUploadCard() {
                                       return (
                                         <div
                                           key={d}
-                                          className="p-1.5 rounded-xl bg-white border shadow-xs flex flex-col items-center w-12 text-center"
-                                          title={st?.remarks || `Day ${d}`}
+                                          onClick={() => handleToggleAuditDayStatus(emp.id, d)}
+                                          className="p-1.5 rounded-xl bg-white border shadow-xs flex flex-col items-center w-12 text-center cursor-pointer hover:border-primary hover:shadow-md active:scale-95 transition-all select-none group"
+                                          title={`Day ${d} (${st?.status || 'A'}) - Click to cycle status (P -> HD -> OD -> WO -> H -> A -> LWP)`}
                                         >
-                                          <span className="text-[9px] font-bold text-muted-foreground">{d}</span>
+                                          <span className="text-[9px] font-bold text-muted-foreground group-hover:text-primary">{d}</span>
                                           <div className="my-0.5">{getStatusBadge(st?.status || 'A')}</div>
                                           <span className="text-[8px] font-medium text-slate-600 truncate max-w-full">
                                             {st?.inTime && st.inTime !== '00:00' ? st.inTime.substring(0, 5) : '--:--'}
@@ -1563,15 +1707,27 @@ function BiometricUploadCard() {
             </div>
           )}
 
-          <DialogFooter className="p-4 md:p-6 bg-slate-50 border-t shrink-0 flex flex-row items-center justify-between">
-            <Button
-              variant="ghost"
-              className="rounded-xl font-bold h-11 px-6"
-              onClick={() => setConfirmOpen(false)}
-              disabled={isCommitting}
-            >
-              Discard
-            </Button>
+          <DialogFooter className="p-4 md:p-6 bg-slate-50 border-t shrink-0 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-xl font-bold h-11 px-5 border-emerald-300 text-emerald-800 hover:bg-emerald-50 gap-2 shadow-xs"
+                onClick={() => setSpreadsheetDialogOpen(true)}
+              >
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                Open In-App Spreadsheet (Formulas & Google Sheets)
+              </Button>
+
+              <Button
+                variant="ghost"
+                className="rounded-xl font-bold h-11 px-6 text-slate-600 hover:bg-slate-200"
+                onClick={() => setConfirmOpen(false)}
+                disabled={isCommitting}
+              >
+                Discard
+              </Button>
+            </div>
 
             <Button
               className="rounded-xl font-black h-11 px-8 shadow-xl bg-primary hover:bg-primary/90 text-white gap-2"
@@ -1671,6 +1827,19 @@ function BiometricUploadCard() {
         open={holidayManagerOpen}
         onOpenChange={setHolidayManagerOpen}
         defaultYear={year}
+      />
+
+      {/* In-App Spreadsheet & Google Sheets Dialog */}
+      <AttendanceSpreadsheetDialog
+        open={spreadsheetDialogOpen}
+        onOpenChange={setSpreadsheetDialogOpen}
+        initialMonth={month}
+        initialYear={year}
+        initialRecords={parseResult?.records}
+        onSyncComplete={() => {
+          setConfirmOpen(false);
+          setParseResult(null);
+        }}
       />
     </Card>
   );
@@ -1826,6 +1995,12 @@ export default function AttendanceManagementTab() {
               <Fingerprint className="mr-2 h-3.5 w-3.5" /> Live Logs & Map
             </TabsTrigger>
             <TabsTrigger
+              value="spreadsheet"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-emerald-700 data-[state=active]:text-emerald-700"
+            >
+              <FileSpreadsheet className="mr-2 h-3.5 w-3.5" /> Interactive Spreadsheet & Google Sheets
+            </TabsTrigger>
+            <TabsTrigger
               value="detailed-report"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
             >
@@ -1847,6 +2022,7 @@ export default function AttendanceManagementTab() {
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
         <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
+        <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>
         <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
         <TabsContent value="individual"><IndividualAttendanceTab /></TabsContent>
         <TabsContent value="holidays"><HolidayCalendarTab /></TabsContent>

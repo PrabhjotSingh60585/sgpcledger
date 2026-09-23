@@ -1,11 +1,28 @@
 import { NextResponse } from 'next/server';
-import { getLocalPunches } from '@/lib/local-biometric-db';
 import type { BiometricRecord } from '@/lib/types';
-import fs from 'fs';
-import path from 'path';
+
+function isCloudEnvironment(): boolean {
+  return !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
+}
 
 export async function GET(req: Request) {
   try {
+    // In cloud mode, local biometric data is not available.
+    // The frontend reads from Firestore 'attendance_logs' collection directly.
+    if (isCloudEnvironment()) {
+      return NextResponse.json({
+        success: true,
+        mode: 'cloud',
+        message: 'Local biometric logs are not available in cloud mode. Attendance data is stored in Firestore and displayed in the Live Biometric Logs page.',
+        data: []
+      });
+    }
+
+    // HOST MODE: Original local filesystem logic
+    const fs = require('fs');
+    const path = require('path');
+    const { getLocalPunches } = require('@/lib/local-biometric-db');
+
     // Optional check to see if API is enabled
     const CONFIG_PATH = path.join(process.cwd(), 'biometric.config.json');
     if (fs.existsSync(CONFIG_PATH)) {
