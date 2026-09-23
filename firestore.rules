@@ -334,5 +334,16 @@ service cloud.firestore {
     match /{path=**}/stationery_sets/{id} { 
       allow read, write: if belongsToBranch(resource.data.branchId);
     }
+
+    // --- Cryptographic Secure Document Verification ---
+    match /secure_documents/{docId} {
+      // Anyone can verify authentic documents by ID (QR code scanning, public audit verification)
+      allow get: if true;
+      allow list: if isSuperAdmin() || isAdmin();
+      // Authenticated institutional users can register generated documents
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (isSuperAdmin() || isAdmin() || belongsToBranch(resource.data.branchId));
+      allow delete: if isSuperAdmin();
+    }
   }
 }
