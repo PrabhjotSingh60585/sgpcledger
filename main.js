@@ -90,16 +90,19 @@ function createWindow() {
   } else {
     // Production standalone Next.js server startup
     const standaloneDir = path.join(__dirname, '.next', 'standalone');
-    const serverPath = path.join(standaloneDir, 'server.js');
+    const directServer = path.join(standaloneDir, 'server.js');
+    const nestedServer = path.join(standaloneDir, 'sgpcledger', 'server.js');
+    const serverPath = fs.existsSync(directServer) ? directServer : nestedServer;
 
     process.env.PORT = String(port);
     process.env.HOSTNAME = '127.0.0.1';
     process.env.NODE_ENV = 'production';
 
-    // Switch current working directory to standalone to resolve .next internal assets
+    // Switch current working directory to standalone directory
     try {
-      if (fs.existsSync(standaloneDir)) {
-        process.chdir(standaloneDir);
+      const execDir = path.dirname(serverPath);
+      if (fs.existsSync(execDir)) {
+        process.chdir(execDir);
       }
     } catch (e) {
       console.error('Error setting working directory:', e);
