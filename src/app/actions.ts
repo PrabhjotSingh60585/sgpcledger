@@ -4686,3 +4686,63 @@ export async function testUniversalSmtpAction(params?: {
 
 
 
+export async function generateBiometricApiKeyAction(branchId: string, createdBy: string): Promise<{ success: boolean; key?: string; error?: string }> {
+  try {
+    const db = getAdminDb();
+    const newKey = crypto.randomBytes(16).toString('hex'); // 32 chars
+    const docRef = db.collection('api_keys').doc();
+    
+    await docRef.set({
+      id: docRef.id,
+      key: newKey,
+      branchId,
+      status: 'active',
+      createdAt: new Date().toISOString(),
+      createdBy,
+      lastUsedAt: null
+    });
+
+    return { success: true, key: newKey };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
+export async function revokeBiometricApiKeyAction(keyId: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    const db = getAdminDb();
+    await db.collection('api_keys').doc(keyId).update({
+      status: 'revoked',
+      revokedAt: new Date().toISOString()
+    });
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
+export async function getBiometricApiKeysAction(branchId: string): Promise<{ success: boolean; keys?: any[]; error?: string }> {
+  try {
+    const db = getAdminDb();
+    const snapshot = await db.collection('api_keys')
+      .where('branchId', '==', branchId)
+      .orderBy('createdAt', 'desc')
+      .get();
+      
+    const keys = snapshot.docs.map(doc => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        key: data.key.substring(0, 8) + '************************',
+        status: data.status,
+        createdAt: data.createdAt,
+        createdBy: data.createdBy,
+        lastUsedAt: data.lastUsedAt,
+        revokedAt: data.revokedAt
+      };
+    });
+    return { success: true, keys };
+  } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
