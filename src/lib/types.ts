@@ -1113,7 +1113,9 @@ export type Student = {
 export type ClassFee = {
     id: string;
     name: string;
+    className?: string;
     section: string;
+    feeStructureId?: string;
     numberOfStudents: number;
     srNo?: number;
     fees: { headId: string; headName: string; amount: number }[];
@@ -1123,6 +1125,7 @@ export type ClassFee = {
 
 export type FeeStructure = {
     id: string;
+    name?: string;
     branchId: string;
     classId: string;
     section: string;
@@ -1150,7 +1153,7 @@ export type StudentReceipt = {
     receiptNo: string;
     amount: number;
     balanceAmount: number;
-    mode: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT';
+    mode: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online' | string;
     receivedOn: string;
     transactionDate: string;
     period: string;
@@ -1165,10 +1168,11 @@ export type StudentReceipt = {
     chequeNo?: string;
     bankName?: string;
     chequeStatus?: string;
-    // Online payment portal fields
     source?: 'cash_desk' | 'online_upi' | 'parent_portal';
     utrNumber?: string;
     onlinePaymentStatus?: 'pending_verification' | 'verified' | 'rejected';
+    paymentMode?: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay';
+    status?: 'Paid' | 'Pending' | 'Cancelled' | 'Active';
 };
 
 export type OnlineFeePayment = {
@@ -1565,3 +1569,104 @@ export type AttendanceLog = {
   source: 'biometric_api' | 'manual';
   createdAt: string;
 };
+
+// ==========================================
+// INSTITUTIONAL ACCOUNTS & ERP MODULE TYPES
+// ==========================================
+
+export type AccountCategory = 'Asset' | 'Liability' | 'Income' | 'Expense' | 'Equity';
+
+export type AccountHead = {
+  id: string;
+  code: string;
+  name: string;
+  punjabiName?: string;
+  category: AccountCategory;
+  subCategory: string;
+  parentAccountId?: string | null;
+  openingBalance: number;
+  balanceType: 'Dr' | 'Cr';
+  currentBalance: number;
+  description?: string;
+  isActive: boolean;
+  branchId?: string;
+  createdAt: string;
+};
+
+export type JournalVoucherEntry = {
+  id: string;
+  accountId: string;
+  accountName: string;
+  accountCode: string;
+  debit: number;
+  credit: number;
+  particulars?: string;
+};
+
+export type JournalVoucher = {
+  id: string;
+  voucherNumber: string;
+  date: string;
+  referenceNumber?: string;
+  narration: string;
+  entries: JournalVoucherEntry[];
+  totalDebit: number;
+  totalCredit: number;
+  status: 'Draft' | 'Posted' | 'Approved';
+  preparedBy: string;
+  approvedBy?: string;
+  branchId?: string;
+  createdAt: string;
+};
+
+export type DayBookEntry = {
+  id: string;
+  date: string;
+  time?: string;
+  voucherNumber: string;
+  voucherType: 'Receipt' | 'Payment' | 'Contra' | 'Journal';
+  debitAccount: string;
+  creditAccount: string;
+  particulars: string;
+  paymentMode: 'Cash' | 'Bank' | 'Cheque' | 'Online' | 'Journal';
+  chequeOrRefNo?: string;
+  amount: number;
+  sourceType: 'voucher' | 'advance' | 'expense' | 'fee' | 'manual';
+  sourceId?: string;
+  branchId?: string;
+};
+
+export type ArchivedDayBookEntry = {
+  id: string;
+  financialYear: string;
+  date: string;
+  voucherNo: string;
+  voucherType: string;
+  accountHead: string;
+  particulars: string;
+  inflow: number;
+  outflow: number;
+  balance: number;
+  sourceFile?: string;
+};
+
+export type EventPlan = {
+  id: string;
+  title: string;
+  punjabiTitle?: string;
+  eventType: 'Gurpurab' | 'Annual Function' | 'Seminar / Conference' | 'Sports Meet' | 'Examination' | 'General Meeting' | 'Other';
+  startDate: string;
+  endDate: string;
+  venue: string;
+  allocatedBudget: number;
+  estimatedExpense: number;
+  actualExpense: number;
+  coordinatorName: string;
+  coordinatorContact?: string;
+  status: 'Upcoming' | 'In Progress' | 'Completed' | 'Postponed' | 'Cancelled';
+  description?: string;
+  notes?: string;
+  branchId?: string;
+  createdAt: string;
+};
+

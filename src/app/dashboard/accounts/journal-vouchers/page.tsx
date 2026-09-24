@@ -1,0 +1,640 @@
+'use client';
+
+import * as React from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogTrigger } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { 
+  FileCheck2, 
+  Search, 
+  Plus, 
+  Download, 
+  Printer, 
+  Trash2, 
+  CheckCircle2, 
+  AlertCircle, 
+  Eye, 
+  Scale, 
+  ShieldCheck, 
+  Calendar,
+  Building2,
+  FileSpreadsheet
+} from 'lucide-react';
+import { JournalVoucher, JournalVoucherEntry } from '@/lib/types';
+import { getStoredJournalVouchers, saveStoredJournalVouchers, getStoredAccounts } from '@/lib/accounts-store';
+
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+});
+
+export default function JournalVouchersPage() {
+  const { toast } = useToast();
+  const [vouchers, setVouchers] = useState<JournalVoucher[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [selectedVoucherForPrint, setSelectedVoucherForPrint] = useState<JournalVoucher | null>(null);
+
+  const accounts = useMemo(() => getStoredAccounts(), []);
+
+  // Form State for Multi-Line Journal Entry
+  const [formDate, setFormDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [formRef, setFormRef] = useState('');
+  const [formNarration, setFormNarration] = useState('');
+  const [lines, setLines] = useState<JournalVoucherEntry[]>([
+    { id: '1', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
+    { id: '2', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
+  ]);
+
+  useEffect(() => {
+    setVouchers(getStoredJournalVouchers());
+  }, []);
+
+  const handleSave = (updated: JournalVoucher[]) => {
+    setVouchers(updated);
+    saveStoredJournalVouchers(updated);
+  };
+
+  const totalDebit = useMemo(() => lines.reduce((sum, l) => sum + (Number(l.debit) || 0), 0), [lines]);
+  const totalCredit = useMemo(() => lines.reduce((sum, l) => sum + (Number(l.credit) || 0), 0), [lines]);
+  const isBalanced = totalDebit > 0 && totalDebit === totalCredit;
+
+  const handleAddLine = () => {
+    setLines([
+      ...lines,
+      { id: String(Date.now()), accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' }
+    ]);
+  };
+
+  const handleRemoveLine = (index: number) => {
+    if (lines.length <= 2) {
+      toast({ variant: 'destructive', title: 'Cannot Remove', description: 'A double-entry voucher requires at least 2 lines.' });
+      return;
+    }
+    setLines(lines.filter((_, idx) => idx !== index));
+  };
+
+  const handleLineAccountChange = (index: number, accountId: string) => {
+    const acc = accounts.find(a => a.id === accountId);
+    if (!acc) return;
+    const next = [...lines];
+    next[index] = {
+      ...next[index],
+      accountId: acc.id,
+      accountName: acc.name,
+      accountCode: acc.code,
+    };
+    setLines(next);
+  };
+
+  const handleLineDebitChange = (index: number, val: string) => {
+    const next = [...lines];
+    const num = parseFloat(val) || 0;
+    next[index] = { ...next[index], debit: num, credit: num > 0 ? 0 : next[index].credit };
+    setLines(next);
+  };
+
+  const handleLineCreditChange = (index: number, val: string) => {
+    const next = [...lines];
+    const num = parseFloat(val) || 0;
+    next[index] = { ...next[index], credit: num, debit: num > 0 ? 0 : next[index].debit };
+    setLines(next);
+  };
+
+  const handleLineParticularsChange = (index: number, val: string) => {
+    const next = [...lines];
+    next[index] = { ...next[index], particulars: val };
+    setLines(next);
+  };
+
+  const handleCreateVoucher = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isBalanced) {
+      toast({ 
+        variant: 'destructive', 
+        title: 'Unbalanced Voucher', 
+        description: `Total Debit (₹${totalDebit}) must equal Total Credit (₹${totalCredit}). Difference: ₹${Math.abs(totalDebit - totalCredit)}.` 
+      });
+      return;
+    }
+
+    if (!formNarration.trim()) {
+      toast({ variant: 'destructive', title: 'Narration Required', description: 'Please enter voucher narration / purpose.' });
+      return;
+    }
+
+    // Check all lines have accounts
+    if (lines.some(l => !l.accountName)) {
+      toast({ variant: 'destructive', title: 'Select Accounts', description: 'Every line item must have an Account Head selected.' });
+      return;
+    }
+
+    const nextVchNumber = `JV-${new Date().getFullYear()}-${String(vouchers.length + 1).padStart(4, '0')}`;
+
+    const newVoucher: JournalVoucher = {
+      id: `jv-${Date.now()}`,
+      voucherNumber: nextVchNumber,
+      date: formDate,
+      referenceNumber: formRef.trim() || undefined,
+      narration: formNarration.trim(),
+      entries: lines,
+      totalDebit,
+      totalCredit,
+      status: 'Posted',
+      preparedBy: 'Chief Accountant',
+      approvedBy: 'Internal Auditor, SGPC',
+      createdAt: new Date().toISOString(),
+    };
+
+    const updated = [newVoucher, ...vouchers];
+    handleSave(updated);
+    toast({ title: 'Voucher Posted', description: `${nextVchNumber} posted successfully in double-entry ledger.` });
+    setIsCreateOpen(false);
+
+    // Reset form
+    setFormDate(new Date().toISOString().split('T')[0]);
+    setFormRef('');
+    setFormNarration('');
+    setLines([
+      { id: '1', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
+      { id: '2', accountId: '', accountName: '', accountCode: '', debit: 0, credit: 0, particulars: '' },
+    ]);
+  };
+
+  const handleDelete = (id: string, vchNo: string) => {
+    if (confirm(`Are you sure you want to void / delete ${vchNo}?`)) {
+      const updated = vouchers.filter(v => v.id !== id);
+      handleSave(updated);
+      toast({ title: 'Voucher Deleted', description: `${vchNo} has been removed.` });
+    }
+  };
+
+  const filteredVouchers = useMemo(() => {
+    return vouchers.filter(v => {
+      const matchesStatus = statusFilter === 'ALL' || v.status.toUpperCase() === statusFilter;
+      const matchesSearch = 
+        v.voucherNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        v.narration.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (v.referenceNumber && v.referenceNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        v.entries.some(e => e.accountName.toLowerCase().includes(searchTerm.toLowerCase()));
+      return matchesStatus && matchesSearch;
+    });
+  }, [vouchers, statusFilter, searchTerm]);
+
+  return (
+    <div className="space-y-6 text-slate-900 pb-16">
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-2xl bg-amber-500/20 text-amber-600 flex items-center justify-center font-black shadow-inner">
+              ੴ
+            </div>
+            <div>
+              <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-slate-900">
+                Journal Vouchers (JVs)
+              </h1>
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
+                ਜਰਨਲ ਵਾਊਚਰ ਰਜਿਸਟਰ • Double-Entry Voucher Postings & Audited General Journal
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+            className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
+          >
+            <Printer className="h-3.5 w-3.5 mr-2" /> Print Register
+          </Button>
+
+          <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+            <DialogTrigger asChild>
+              <Button className="h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md">
+                <Plus className="h-4 w-4 mr-2" /> Create Journal Voucher
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-[850px] rounded-3xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle className="text-xl font-black uppercase">
+                  New Double-Entry Journal Voucher (JV)
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground font-medium">
+                  Enter multi-line ledger accounts. Total Debit must equal Total Credit.
+                </DialogDescription>
+              </DialogHeader>
+
+              <form onSubmit={handleCreateVoucher} className="space-y-4 pt-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Voucher Date *</Label>
+                    <Input 
+                      type="date"
+                      value={formDate} 
+                      onChange={e => setFormDate(e.target.value)}
+                      required
+                      className="h-10 rounded-xl font-bold"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Reference / Bill # (Optional)</Label>
+                    <Input 
+                      placeholder="e.g. BILL-9941 or SANCTION-SGPC" 
+                      value={formRef} 
+                      onChange={e => setFormRef(e.target.value)}
+                      className="h-10 rounded-xl"
+                    />
+                  </div>
+                </div>
+
+                {/* LINE ITEMS TABLE */}
+                <div className="rounded-2xl border border-slate-200 overflow-hidden">
+                  <Table>
+                    <TableHeader className="bg-slate-50">
+                      <TableRow>
+                        <TableHead className="text-[10px] font-black uppercase">Account Head</TableHead>
+                        <TableHead className="text-[10px] font-black uppercase">Line Particulars</TableHead>
+                        <TableHead className="w-[120px] text-[10px] font-black uppercase text-right">Debit (Dr) ₹</TableHead>
+                        <TableHead className="w-[120px] text-[10px] font-black uppercase text-right">Credit (Cr) ₹</TableHead>
+                        <TableHead className="w-[50px]"></TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {lines.map((line, idx) => (
+                        <TableRow key={line.id}>
+                          <TableCell className="p-2">
+                            <Select 
+                              value={line.accountId} 
+                              onValueChange={accId => handleLineAccountChange(idx, accId)}
+                            >
+                              <SelectTrigger className="h-9 rounded-xl font-bold text-xs">
+                                <SelectValue placeholder="Select Account" />
+                              </SelectTrigger>
+                              <SelectContent className="max-h-60">
+                                {accounts.map(a => (
+                                  <SelectItem key={a.id} value={a.id} className="text-xs">
+                                    {a.code} - {a.name} ({a.category})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+
+                          <TableCell className="p-2">
+                            <Input
+                              placeholder="Line item note..."
+                              value={line.particulars || ''}
+                              onChange={e => handleLineParticularsChange(idx, e.target.value)}
+                              className="h-9 rounded-xl text-xs"
+                            />
+                          </TableCell>
+
+                          <TableCell className="p-2 text-right">
+                            <Input
+                              type="number"
+                              placeholder="0"
+                              value={line.debit || ''}
+                              onChange={e => handleLineDebitChange(idx, e.target.value)}
+                              className="h-9 rounded-xl text-xs font-mono font-bold text-right"
+                            />
+                          </TableCell>
+
+                          <TableCell className="p-2 text-right">
+                            <Input
+                              type="number"
+                              placeholder="0"
+                              value={line.credit || ''}
+                              onChange={e => handleLineCreditChange(idx, e.target.value)}
+                              className="h-9 rounded-xl text-xs font-mono font-bold text-right"
+                            />
+                          </TableCell>
+
+                          <TableCell className="p-2 text-center">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveLine(idx)}
+                              className="h-8 w-8 text-rose-500 hover:text-rose-700"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddLine}
+                    className="rounded-xl font-bold text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-1.5" /> Add Entry Line
+                  </Button>
+
+                  {/* BALANCE AUDIT INDICATOR */}
+                  <div className="flex items-center gap-3">
+                    <div className="text-right">
+                      <div className="text-[11px] font-bold text-slate-600">
+                        Total Dr: <span className="font-mono font-black text-slate-900">{currencyFormatter.format(totalDebit)}</span> | 
+                        Total Cr: <span className="font-mono font-black text-slate-900">{currencyFormatter.format(totalCredit)}</span>
+                      </div>
+                      <div className="text-[10px] font-bold">
+                        {isBalanced ? (
+                          <span className="text-emerald-700 flex items-center justify-end gap-1">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Perfectly Balanced
+                          </span>
+                        ) : (
+                          <span className="text-rose-600 flex items-center justify-end gap-1">
+                            <AlertCircle className="h-3.5 w-3.5 text-rose-600" /> Difference: ₹{Math.abs(totalDebit - totalCredit)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Voucher Narration (ਵਿਸਤਾਰ) *</Label>
+                  <textarea
+                    rows={3}
+                    placeholder="Being invoice passed for ... / Being inter-account adjustment approved per committee resolution..."
+                    value={formNarration}
+                    onChange={e => setFormNarration(e.target.value)}
+                    required
+                    className="w-full rounded-2xl border border-slate-300 p-3 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  />
+                </div>
+
+                <DialogFooter className="pt-2">
+                  <Button type="button" variant="outline" onClick={() => setIsCreateOpen(false)} className="rounded-xl font-bold">
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={!isBalanced}
+                    className="rounded-xl font-bold bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-50"
+                  >
+                    Post Journal Voucher
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      {/* REGISTER CARD */}
+      <Card className="rounded-2xl shadow-sm border-slate-200">
+        <CardContent className="p-4 space-y-4">
+          <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+            <div className="relative w-full md:w-96">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search JV #, narration, accounts, or ref..."
+                value={searchTerm}
+                onChange={e => setSearchTerm(e.target.value)}
+                className="pl-9 h-10 rounded-xl font-medium border-slate-200"
+              />
+            </div>
+
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="h-10 rounded-xl font-bold text-xs w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Statuses</SelectItem>
+                <SelectItem value="POSTED">Posted</SelectItem>
+                <SelectItem value="APPROVED">Approved</SelectItem>
+                <SelectItem value="DRAFT">Draft</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="rounded-xl border overflow-hidden">
+            <Table>
+              <TableHeader className="bg-slate-50">
+                <TableRow>
+                  <TableHead className="w-[120px] text-[10px] font-black uppercase">Voucher #</TableHead>
+                  <TableHead className="w-[100px] text-[10px] font-black uppercase">Date</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase">Debit / Credit Split</TableHead>
+                  <TableHead className="text-[10px] font-black uppercase">Narration & Ref</TableHead>
+                  <TableHead className="w-[130px] text-[10px] font-black uppercase text-right">Voucher Amount</TableHead>
+                  <TableHead className="w-[100px] text-[10px] font-black uppercase text-center">Status</TableHead>
+                  <TableHead className="w-[110px] text-[10px] font-black uppercase text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredVouchers.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} className="h-32 text-center text-muted-foreground font-bold">
+                      No journal vouchers found. Click "Create Journal Voucher" to post.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredVouchers.map(jv => (
+                    <TableRow key={jv.id} className="hover:bg-slate-50/70 transition-colors">
+                      <TableCell className="font-mono font-black text-xs text-slate-800">
+                        {jv.voucherNumber}
+                      </TableCell>
+
+                      <TableCell className="font-mono text-xs text-slate-700">
+                        {jv.date}
+                      </TableCell>
+
+                      <TableCell>
+                        <div className="space-y-1">
+                          {jv.entries.map((entry, idx) => (
+                            <div key={idx} className="text-xs flex items-center justify-between gap-4 font-mono">
+                              <span className={entry.debit > 0 ? "font-bold text-slate-900" : "text-slate-500 pl-3"}>
+                                {entry.debit > 0 ? 'Dr:' : 'To'} {entry.accountName}
+                              </span>
+                              <span className="font-black text-slate-800">
+                                {currencyFormatter.format(entry.debit > 0 ? entry.debit : entry.credit)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </TableCell>
+
+                      <TableCell>
+                        <div className="flex flex-col max-w-md">
+                          <span className="text-xs font-medium text-slate-800 line-clamp-2">{jv.narration}</span>
+                          {jv.referenceNumber && (
+                            <span className="text-[10px] font-mono text-muted-foreground">Ref: {jv.referenceNumber}</span>
+                          )}
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="text-right font-mono font-black text-sm text-slate-900">
+                        {currencyFormatter.format(jv.totalDebit)}
+                      </TableCell>
+
+                      <TableCell className="text-center">
+                        <Badge variant="outline" className={`text-[9px] font-black uppercase px-2 py-0.5 rounded-md ${
+                          jv.status === 'Approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' :
+                          'bg-amber-50 text-amber-700 border-amber-300'
+                        }`}>
+                          {jv.status}
+                        </Badge>
+                      </TableCell>
+
+                      <TableCell className="text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-7 w-7 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+                            onClick={() => setSelectedVoucherForPrint(jv)}
+                            title="View & Print Official Voucher Slip"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </Button>
+
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            className="h-7 w-7 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                            onClick={() => handleDelete(jv.id, jv.voucherNumber)}
+                            title="Void Voucher"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* PRINTABLE OFFICIAL VOUCHER SLIP MODAL */}
+      {selectedVoucherForPrint && (
+        <Dialog open={!!selectedVoucherForPrint} onOpenChange={open => !open && setSelectedVoucherForPrint(null)}>
+          <DialogContent className="max-w-[700px] p-6 rounded-3xl print:p-0 print:border-none">
+            <div className="space-y-6 print:space-y-4">
+              {/* SLIP LETTERHEAD */}
+              <div className="border-b pb-4 text-center space-y-1">
+                <div className="text-2xl font-black tracking-wider text-amber-600">ੴ ਸ੍ਰੀ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫ਼ਤਹਿ</div>
+                <h2 className="text-lg font-black uppercase text-slate-900">
+                  SHIROMANI GURDWARA PARBANDHAK COMMITTEE
+                </h2>
+                <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
+                  OFFICIAL DOUBLE-ENTRY JOURNAL VOUCHER (ਜਰਨਲ ਵਾਊਚਰ)
+                </p>
+              </div>
+
+              {/* VOUCHER META */}
+              <div className="grid grid-cols-2 text-xs font-bold bg-slate-50 p-3 rounded-2xl border">
+                <div>
+                  <span className="text-muted-foreground">Voucher No: </span>
+                  <span className="font-mono font-black text-slate-900">{selectedVoucherForPrint.voucherNumber}</span>
+                </div>
+                <div className="text-right">
+                  <span className="text-muted-foreground">Date: </span>
+                  <span className="font-mono font-black text-slate-900">{selectedVoucherForPrint.date}</span>
+                </div>
+                {selectedVoucherForPrint.referenceNumber && (
+                  <div className="col-span-2 mt-1">
+                    <span className="text-muted-foreground">Reference / Sanction No: </span>
+                    <span className="font-mono text-slate-900">{selectedVoucherForPrint.referenceNumber}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* ENTRIES */}
+              <div className="border rounded-2xl overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-slate-100">
+                    <TableRow>
+                      <TableHead className="text-[10px] font-black uppercase">Particulars & Account Head</TableHead>
+                      <TableHead className="w-[130px] text-[10px] font-black uppercase text-right">Debit (Dr) ₹</TableHead>
+                      <TableHead className="w-[130px] text-[10px] font-black uppercase text-right">Credit (Cr) ₹</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {selectedVoucherForPrint.entries.map((entry, idx) => (
+                      <TableRow key={idx}>
+                        <TableCell className="text-xs font-bold text-slate-900">
+                          <div>
+                            <span>{entry.debit > 0 ? 'Dr:' : 'To'} {entry.accountName}</span>
+                            {entry.particulars && (
+                              <p className="text-[10px] text-muted-foreground font-normal">{entry.particulars}</p>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-black text-xs">
+                          {entry.debit > 0 ? currencyFormatter.format(entry.debit) : '-'}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-black text-xs">
+                          {entry.credit > 0 ? currencyFormatter.format(entry.credit) : '-'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    <TableRow className="bg-slate-50 font-black">
+                      <TableCell className="text-xs uppercase">Total</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{currencyFormatter.format(selectedVoucherForPrint.totalDebit)}</TableCell>
+                      <TableCell className="text-right font-mono text-xs">{currencyFormatter.format(selectedVoucherForPrint.totalCredit)}</TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* NARRATION */}
+              <div className="p-3 rounded-2xl bg-slate-50 border text-xs">
+                <span className="font-black uppercase text-[10px] text-muted-foreground block mb-1">Narration (ਵਿਸਤਾਰ)</span>
+                <p className="font-medium text-slate-800">{selectedVoucherForPrint.narration}</p>
+              </div>
+
+              {/* SIGNATURES */}
+              <div className="grid grid-cols-3 pt-12 text-center text-xs font-bold text-slate-800 border-t">
+                <div>
+                  <div className="border-t border-slate-400 w-36 mx-auto pt-2">Prepared By</div>
+                  <p className="text-[10px] font-normal text-muted-foreground">{selectedVoucherForPrint.preparedBy}</p>
+                </div>
+                <div>
+                  <div className="border-t border-slate-400 w-36 mx-auto pt-2">Checked By</div>
+                  <p className="text-[10px] font-normal text-muted-foreground">Chief Accountant</p>
+                </div>
+                <div>
+                  <div className="border-t border-slate-400 w-36 mx-auto pt-2">Sanctioned By</div>
+                  <p className="text-[10px] font-normal text-muted-foreground">{selectedVoucherForPrint.approvedBy || 'Internal Auditor'}</p>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-4 no-print border-t">
+                <Button variant="outline" onClick={() => setSelectedVoucherForPrint(null)} className="rounded-xl font-bold">
+                  Close
+                </Button>
+                <Button onClick={() => window.print()} className="rounded-xl font-bold bg-orange-600 hover:bg-orange-500 text-white">
+                  <Printer className="h-4 w-4 mr-2" /> Print Official Voucher
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
+    </div>
+  );
+}

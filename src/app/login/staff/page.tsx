@@ -162,7 +162,7 @@ export default function StaffLoginPage() {
 
         <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl">
           <div className="flex flex-col items-center gap-4 mb-8">
-            <Logo className="w-32" />
+            <Logo size="lg" />
             <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30">
               <Users className="h-3.5 w-3.5 text-emerald-400" />
               <span className="text-[11px] font-black uppercase tracking-widest text-emerald-400">Staff Login Portal</span>

@@ -437,7 +437,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const isAdmin = React.useMemo(() => {
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-    return currentUserProfile?.role === 'admin' || cleanUserEmail === 'iadesgpc@gmail.com' || cleanProfileEmail === 'iadesgpc@gmail.com';
+    const displayName = (currentUserProfile?.displayName || '').toUpperCase();
+    const designation = (currentUserProfile?.designation || '').toUpperCase();
+    
+    return currentUserProfile?.role === 'admin' || 
+           cleanUserEmail === 'iadesgpc@gmail.com' || 
+           cleanProfileEmail === 'iadesgpc@gmail.com' ||
+           displayName.includes('INTERNAL AUDITOR') ||
+           designation.includes('INTERNAL AUDITOR');
   }, [currentUserProfile, user]);
   
   const isBranch = React.useMemo(() => {

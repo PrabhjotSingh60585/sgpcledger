@@ -159,7 +159,7 @@ export default function AdminLoginPage() {
 
         <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl">
           <div className="flex flex-col items-center gap-4 mb-8">
-            <Logo className="w-32" />
+            <Logo size="lg" />
             <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-500/30">
               <ShieldCheck className="h-3.5 w-3.5 text-indigo-400" />
               <span className="text-[11px] font-black uppercase tracking-widest text-indigo-400">Admin Login Portal</span>

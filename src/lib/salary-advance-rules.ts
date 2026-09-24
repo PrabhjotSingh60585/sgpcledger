@@ -64,19 +64,21 @@ export function isSalaryAdvance(advance?: Partial<Advance> | any, parties?: Part
  */
 export function canApproveSalaryAdvance(
   user?: { email?: string | null; uid?: string } | null,
-  profile?: { email?: string | null; role?: string | null; uid?: string } | null
+  profile?: { email?: string | null; role?: string | null; uid?: string; displayName?: string | null; designation?: string | null } | null
 ): { allowed: boolean; isIadesgpc: boolean; reason?: string } {
   const userEmail = (user?.email || '').toLowerCase().trim();
   const profileEmail = (profile?.email || '').toLowerCase().trim();
   const role = (profile?.role || '').toLowerCase().trim();
   const uid = (user?.uid || profile?.uid || '').trim();
 
-  // Check 1: Explicit iadesgpc email or admin handle
+  // Check 1: Explicit iadesgpc email or admin handle or internal auditor designation
   const isIadesgpcEmail =
     userEmail === IADESGPC_ADMIN_EMAIL ||
     profileEmail === IADESGPC_ADMIN_EMAIL ||
     userEmail.includes('iadesgpc') ||
-    profileEmail.includes('iadesgpc');
+    profileEmail.includes('iadesgpc') ||
+    (profile?.displayName || '').toUpperCase().includes('INTERNAL AUDITOR') ||
+    (profile?.designation || '').toUpperCase().includes('INTERNAL AUDITOR');
 
   // Check 2: System Superadmin
   const isSuperAdmin =

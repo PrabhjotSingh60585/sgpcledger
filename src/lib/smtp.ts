@@ -358,14 +358,10 @@ export async function fetchCloudSmtpConfig(): Promise<Partial<SmtpConfig> | null
  * Async version of getActiveSmtpCredentials that automatically syncs from Firestore if missing
  */
 export async function getActiveSmtpCredentialsAsync() {
-  let creds = getActiveSmtpCredentials();
-  if (!creds.isConfigured || !creds.pass || creds.pass.length < 8) {
-    const cloud = await fetchCloudSmtpConfig();
-    if (cloud) {
-      creds = getActiveSmtpCredentials();
-    }
-  }
-  return creds;
+  // Always try to fetch from cloud first to ensure we have the most up-to-date credentials from Firestore,
+  // overriding any stale hardcoded fallbacks.
+  await fetchCloudSmtpConfig();
+  return getActiveSmtpCredentials();
 }
 
 /**
