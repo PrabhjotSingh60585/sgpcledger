@@ -40,7 +40,14 @@ import {
   Award,
   BookOpen,
   Menu,
-  X
+  X,
+  RefreshCw,
+  FolderSync,
+  Layers,
+  Landmark,
+  Activity,
+  Check,
+  Plus
 } from 'lucide-react';
 
 export default function HomePage() {
@@ -85,7 +92,7 @@ export default function HomePage() {
       )}
 
       {/* Global Navigation Bar */}
-      <header className="sticky top-0 z-40 w-full backdrop-blur-xl bg-[#00171f]/80 border-b border-amber-500/15">
+      <header className="sticky top-0 z-40 w-full backdrop-blur-xl bg-[#00171f]/85 border-b border-amber-500/15">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
           
           {/* Brand Logo with Protected Size and Glow */}
@@ -94,13 +101,16 @@ export default function HomePage() {
           </Link>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-8 text-xs font-bold uppercase tracking-wider text-slate-300">
+          <nav className="hidden lg:flex items-center gap-7 text-xs font-bold uppercase tracking-wider text-slate-300">
             <a href="#overview" className="hover:text-amber-400 transition-colors">Overview</a>
             <a href="#communication-hub" className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
               <span>DAK & Communication</span>
               <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-400/40 text-amber-300 bg-amber-500/10">Hub</Badge>
             </a>
-            <a href="#budget-norms" className="hover:text-amber-400 transition-colors">SGPC Norms</a>
+            <a href="#budget-norms" className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
+              <span>SGPC Norms</span>
+              <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-blue-400/40 text-blue-300 bg-blue-500/10">46 Heads</Badge>
+            </a>
             <a href="#modules" className="hover:text-amber-400 transition-colors">ERP Modules</a>
             <a href="#portals" className="hover:text-amber-400 transition-colors">Clearance Portals</a>
             <Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1 text-amber-300">
@@ -140,7 +150,7 @@ export default function HomePage() {
             <div className="flex flex-col gap-3 text-sm font-semibold uppercase tracking-wider text-slate-300">
               <a href="#overview" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Overview</a>
               <a href="#communication-hub" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">DAK & Communication Hub</a>
-              <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms</a>
+              <a href="#budget-norms" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">SGPC Standard Norms (46 Heads)</a>
               <a href="#modules" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">ERP Modules</a>
               <a href="#portals" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1">Clearance Portals</a>
               <Link href="/verify" onClick={() => setMobileMenuOpen(false)} className="hover:text-amber-400 py-1 text-amber-300 flex items-center gap-1.5">
@@ -165,7 +175,7 @@ export default function HomePage() {
         <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border border-amber-500/30 text-amber-300 shadow-xl backdrop-blur-md mb-8 animate-in fade-in slide-in-from-bottom-3 duration-700">
           <Building2 className="w-4 h-4 text-amber-400" />
           <span className="text-xs font-black uppercase tracking-[0.2em]">
-            ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ ਸਾਹਿਬ
+            ੴ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ · ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ ਸਾਹਿਬ
           </span>
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse" />
         </div>
@@ -180,7 +190,7 @@ export default function HomePage() {
 
         {/* Hero Subtitle */}
         <p className="mt-6 text-base sm:text-xl text-slate-300 max-w-3xl font-medium leading-relaxed">
-          The sovereign digital governance platform for SGPC Central Treasury, historic Gurdwaras, colleges, hospitals, and administrative directorates. Unifying double-entry ledgerLink accounting, biometric payroll, student fee terminals, standard SGPC 14-head budget compliance, and verifiable DAK correspondence.
+          The sovereign digital governance platform for SGPC Central Treasury, historic Gurdwaras, colleges, schools, and administrative directorates. Unifying double-entry ledgerLink accounting, biometric payroll, student fee terminals, standard SGPC 46-head budget compliance, and verifiable DAK correspondence.
         </p>
 
         {/* Hero Action CTAs */}
@@ -195,9 +205,14 @@ export default function HomePage() {
               <Send className="w-4 h-4 text-amber-400" /> Communication & DAK Hub
             </Button>
           </Link>
+          <Link href="/dashboard/budgets">
+            <Button size="lg" variant="outline" className="h-14 px-6 rounded-2xl border-blue-500/40 bg-blue-950/30 hover:bg-blue-900/40 text-blue-200 font-bold text-sm tracking-wide gap-2 backdrop-blur-md">
+              <FolderSync className="w-4 h-4 text-blue-400" /> Budget Auto-Sync (46 Heads)
+            </Button>
+          </Link>
           <Link href="/verify">
             <Button size="lg" variant="ghost" className="h-14 px-6 rounded-2xl text-slate-300 hover:text-white hover:bg-white/5 font-bold text-sm tracking-wide gap-2 border border-white/10">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" /> Verify Official Document
+              <ShieldCheck className="w-4 h-4 text-emerald-400" /> Verify Document
             </Button>
           </Link>
         </div>
@@ -205,21 +220,21 @@ export default function HomePage() {
         {/* Core Pillars Metrics Strip */}
         <div className="mt-16 w-full grid grid-cols-2 md:grid-cols-4 gap-4 max-w-5xl">
           <div className="p-4 rounded-2xl bg-slate-900/50 border border-amber-500/20 backdrop-blur-md text-left">
-            <div className="text-2xl sm:text-3xl font-black text-amber-400 tracking-tight">14 Heads</div>
+            <div className="text-2xl sm:text-3xl font-black text-amber-400 tracking-tight">46+ Heads</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">SGPC Standard Norms</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Automated Hard-Stop Cap</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Educational & Gurdwara Tiers</div>
           </div>
-          <div className="p-4 rounded-2xl bg-slate-900/50 border border-amber-500/20 backdrop-blur-md text-left">
-            <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">100% Audit</div>
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Double-Entry Ledger</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Bank Reconciliation & Daybook</div>
+          <div className="p-4 rounded-2xl bg-slate-900/50 border border-emerald-500/20 backdrop-blur-md text-left">
+            <div className="text-2xl sm:text-3xl font-black text-emerald-400 tracking-tight">₹1.37 Cr</div>
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Institutional Outlay</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Multi-Branch Auto-Sync</div>
           </div>
-          <div className="p-4 rounded-2xl bg-slate-900/50 border border-amber-500/20 backdrop-blur-md text-left">
+          <div className="p-4 rounded-2xl bg-slate-900/50 border border-orange-500/20 backdrop-blur-md text-left">
             <div className="text-2xl sm:text-3xl font-black text-orange-400 tracking-tight">DAK Hub</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Dispatch & Receipt</div>
-            <div className="text-[11px] text-slate-400 mt-0.5">Speed Post & Circular Tracking</div>
+            <div className="text-[11px] text-slate-400 mt-0.5">Speed Post & Diary Tracking</div>
           </div>
-          <div className="p-4 rounded-2xl bg-slate-900/50 border border-amber-500/20 backdrop-blur-md text-left">
+          <div className="p-4 rounded-2xl bg-slate-900/50 border border-sky-500/20 backdrop-blur-md text-left">
             <div className="text-2xl sm:text-3xl font-black text-sky-400 tracking-tight">Zero-Trust</div>
             <div className="text-xs font-bold uppercase tracking-wider text-slate-200 mt-1">Biometric 2FA Engine</div>
             <div className="text-[11px] text-slate-400 mt-0.5">Cryptographic QR Verification</div>
@@ -250,8 +265,8 @@ export default function HomePage() {
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white">Central Outgoing Dispatch (ਨਿਕਾਸੀ ਡਾਕ ਰਜਿਸਟਰ)</h3>
-                    <p className="text-xs text-slate-400 mt-0.5">Auto-generated institutional reference sequences, postal consignment barcode logging, and printable dispatch acknowledgment slips.</p>
+                    <span className="font-bold text-white text-sm">Outgoing Dispatch Registry (ਨਿਕਾਸੀ ਡਾਕ):</span>{' '}
+                    <span className="text-xs text-slate-300">Automated sequential dispatch numbers, Speed Post article barcodes, and recipient acknowledgements.</span>
                   </div>
                 </div>
 
@@ -260,39 +275,39 @@ export default function HomePage() {
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white">Incoming DAK & Diary Register (ਆਮਦ ਡਾਕ ਰਜਿਸਟਰ)</h3>
-                    <p className="text-xs text-slate-400 mt-0.5">Real-time inward diary numbers, sender ministry categorization, urgency marking (Urgent/Confidential), and cloud document archives.</p>
+                    <span className="font-bold text-white text-sm">Inward Diary Registry (ਆਮਦ ਡਾਕ):</span>{' '}
+                    <span className="text-xs text-slate-300">Instant registration of letters received from government departments, CBSE boards, and Sangat with urgency tagging.</span>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <div className="h-6 w-6 rounded-lg bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0 mt-0.5">
+                  <div className="h-6 w-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
                     <CheckCircle2 className="w-4 h-4" />
                   </div>
                   <div>
-                    <h3 className="text-sm font-bold text-white">Bilingual Letterhead & Raavi Typography Editor</h3>
-                    <p className="text-xs text-slate-400 mt-0.5">Formal SGPC letter drafting with authentic Punjabi font support, standard executive committee margins, digital signature stamps, and instant email dispatch.</p>
+                    <span className="font-bold text-white text-sm">Official Letterhead & Raavi Font Editor:</span>{' '}
+                    <span className="text-xs text-slate-300">Draft certified bilingual institutional letters with golden SGPC emblem and tamper-proof verification QR codes.</span>
                   </div>
                 </div>
               </div>
 
-              <div className="pt-4 flex items-center gap-4">
+              <div className="pt-4 flex items-center gap-3">
                 <Link href="/dashboard/dispatch">
-                  <Button className="h-11 px-6 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs gap-2 uppercase tracking-wider">
-                    <Send className="w-4 h-4" /> Open Communication Desk
+                  <Button className="h-11 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 text-slate-950 font-bold text-xs uppercase tracking-wider gap-2">
+                    Open Outgoing Dispatch <Send className="w-4 h-4" />
                   </Button>
                 </Link>
                 <Link href="/dashboard/receipt">
-                  <Button variant="outline" className="h-11 px-6 rounded-xl border-amber-500/30 text-amber-300 hover:bg-amber-500/10 text-xs font-semibold">
-                    <Inbox className="w-4 h-4 mr-1.5" /> Inward DAK Register
+                  <Button variant="outline" className="h-11 px-6 rounded-xl border-white/20 text-white hover:bg-white/5 text-xs font-bold gap-2">
+                    Open Inward Diary <Inbox className="w-4 h-4" />
                   </Button>
                 </Link>
               </div>
             </div>
 
-            {/* Interactive DAK Visual Terminal Card */}
-            <div className="w-full lg:max-w-xl">
-              <Card className="rounded-3xl border-amber-500/30 bg-slate-950/80 shadow-[0_20px_50px_rgba(0,0,0,0.6)] backdrop-blur-xl overflow-hidden border">
+            {/* DAK Visual Live Card */}
+            <div className="w-full lg:max-w-md">
+              <Card className="rounded-3xl border-amber-500/30 bg-slate-900/80 backdrop-blur-xl shadow-2xl overflow-hidden">
                 <CardHeader className="bg-gradient-to-r from-amber-500/10 to-orange-500/10 border-b border-white/10 p-5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -352,100 +367,136 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* FEATURE SPOTLIGHT: SGPC STANDARD BUDGET NORMS */}
+      {/* FEATURE SPOTLIGHT: SGPC STANDARD BUDGET NORMS (46 HEADS & AUTO-SYNC) */}
       <section id="budget-norms" className="relative z-10 py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
-          <Badge className="bg-amber-500/15 border-amber-500/30 text-amber-300 uppercase tracking-widest text-[10px] py-1 px-3">
-            Financial Governance & Statutory Control
-          </Badge>
+          <div className="flex items-center justify-center gap-2 flex-wrap">
+            <Badge className="bg-amber-500/15 border-amber-500/30 text-amber-300 uppercase tracking-widest text-[10px] py-1 px-3">
+              Financial Governance & Statutory Control
+            </Badge>
+            <Badge className="bg-blue-500/15 border-blue-500/30 text-blue-300 uppercase tracking-widest text-[10px] py-1 px-3">
+              46 Predefined SGPC Heads
+            </Badge>
+          </div>
           <h2 className="text-3xl sm:text-5xl font-black uppercase text-white tracking-tight">
-            SGPC Standard <span className="text-amber-400">Budget Heads & Hard-Stop Cap</span>
+            SGPC Standard <span className="text-amber-400">Budget Heads & Branch Auto-Sync</span>
           </h2>
           <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-            Eliminate expenditure leakages and unplanned deficits. Fully encoded with all 14 statutory SGPC chart of accounts, quarterly phasing distribution (Q1–Q4), and automated hard-stop locks on unauthorized spend vouchers.
+            Eliminate expenditure leakages and unplanned deficits. Fully encoded with all 46 statutory SGPC chart of accounts from official Budget Summary PDF & Report, quarterly phasing distribution (Q1–Q4), automated hard-stop locks, custom head creation, and 1-click branch synchronization.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          <Card className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md hover:border-amber-400/40 transition-all p-2">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Card 1: School Teaching Salaries */}
+          <Card className="rounded-3xl border-blue-500/30 bg-slate-900/60 backdrop-blur-md hover:border-blue-400/60 transition-all p-2">
             <CardHeader>
               <div className="flex items-center justify-between mb-2">
-                <Badge variant="outline" className="border-amber-500/40 text-amber-400 font-mono text-xs">SGPC-BUD-01</Badge>
-                <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">Soft Cap (Alert Only)</Badge>
+                <Badge variant="outline" className="border-blue-500/40 text-blue-400 font-mono text-xs">SGPC-SCH-01</Badge>
+                <Badge className="bg-blue-500/20 text-blue-300 text-[10px]">Educational Tier</Badge>
               </div>
-              <CardTitle className="text-lg font-bold text-white">ਗੁਰੂ ਕਾ ਲੰਗਰ ਰਸਦ ਅਤੇ ਦੁੱਧ</CardTitle>
-              <CardDescription className="text-xs text-slate-400">Guru Ka Langar Provisions, Flour, Pulses & Dairy</CardDescription>
+              <CardTitle className="text-lg font-bold text-white">ਤਨਖਾਹ ਟੀਚਿੰਗ ਸਟਾਫ (ਅਨਕਵਰਡ)</CardTitle>
+              <CardDescription className="text-xs text-slate-400">Teaching Faculty & Academic Educators Monthly Payroll</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-400">Standard Outlay:</span>
-                <span className="font-bold text-white">₹25,00,000</span>
+                <span className="text-slate-400">Approved Norm:</span>
+                <span className="font-bold text-white font-mono">₹45,50,000</span>
               </div>
               <div className="flex justify-between py-1 border-b border-white/5">
                 <span className="text-slate-400">Quarterly Limits:</span>
-                <span className="text-amber-300">25% · 25% · 25% · 25%</span>
+                <span className="text-blue-300">25% · 25% · 25% · 25%</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-400">Warning Threshold:</span>
-                <span className="text-emerald-400 font-bold">85% Capacity</span>
+                <span className="text-slate-400">Cap Enforcement:</span>
+                <span className="text-emerald-400 font-bold">Biometric Synced Payroll</span>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md hover:border-amber-400/40 transition-all p-2">
+          {/* Card 2: Student Bus Fleet & Transport */}
+          <Card className="rounded-3xl border-amber-500/30 bg-slate-900/60 backdrop-blur-md hover:border-amber-400/60 transition-all p-2">
             <CardHeader>
               <div className="flex items-center justify-between mb-2">
-                <Badge variant="outline" className="border-amber-500/40 text-amber-400 font-mono text-xs">SGPC-BUD-02</Badge>
+                <Badge variant="outline" className="border-amber-500/40 text-amber-400 font-mono text-xs">SGPC-SCH-03</Badge>
                 <Badge className="bg-rose-500/20 text-rose-300 text-[10px]">Hard Stop Cap (100%)</Badge>
               </div>
-              <CardTitle className="text-lg font-bold text-white">ਕਾਰ ਸੇਵਾ ਤੇ ਇਮਾਰਤੀ ਨਿਰਮਾਣ</CardTitle>
-              <CardDescription className="text-xs text-slate-400">Kar Seva, Civil Infrastructure & Marble Projects</CardDescription>
+              <CardTitle className="text-lg font-bold text-white">ਪ੍ਰਾਇਵੇਟ ਬੱਸਾਂ ਦਾ ਖਰਚਾ / ਠੇਕਾ</CardTitle>
+              <CardDescription className="text-xs text-slate-400">Dedicated School Bus Route Fleet Subcontracts & Commute</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-400">Standard Outlay:</span>
-                <span className="font-bold text-white">₹50,00,000</span>
+                <span className="text-slate-400">Approved Norm:</span>
+                <span className="font-bold text-white font-mono">₹35,00,000</span>
               </div>
               <div className="flex justify-between py-1 border-b border-white/5">
                 <span className="text-slate-400">Quarterly Limits:</span>
-                <span className="text-amber-300">15% · 40% · 30% · 15%</span>
+                <span className="text-amber-300">20% · 30% · 25% · 25%</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-400">Post-Monsoon Weight:</span>
-                <span className="text-amber-400 font-bold">Q2 Peak Civil Phase</span>
+                <span className="text-slate-400">Fuel & Diesel Add-on:</span>
+                <span className="text-amber-400 font-bold">₹2,00,000 Logbook Tracked</span>
               </div>
             </CardContent>
           </Card>
 
-          <Card className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md hover:border-amber-400/40 transition-all p-2">
+          {/* Card 3: Guru Ka Langar Provisions */}
+          <Card className="rounded-3xl border-emerald-500/30 bg-slate-900/60 backdrop-blur-md hover:border-emerald-400/60 transition-all p-2">
             <CardHeader>
               <div className="flex items-center justify-between mb-2">
-                <Badge variant="outline" className="border-amber-500/40 text-amber-400 font-mono text-xs">SGPC-BUD-04</Badge>
-                <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">Statutory Payroll</Badge>
+                <Badge variant="outline" className="border-emerald-500/40 text-emerald-400 font-mono text-xs">SGPC-BUD-01</Badge>
+                <Badge className="bg-emerald-500/20 text-emerald-300 text-[10px]">Gurdwara & Shrine Tier</Badge>
               </div>
-              <CardTitle className="text-lg font-bold text-white">ਮੁਲਾਜ਼ਮ ਤਨਖ਼ਾਹ ਤੇ ਸੇਵਾ ਭੱਤੇ</CardTitle>
-              <CardDescription className="text-xs text-slate-400">Staff Salaries, Gratuity, Allowances & Provident</CardDescription>
+              <CardTitle className="text-lg font-bold text-white">ਗੁਰੂ ਕਾ ਲੰਗਰ ਰਸਦ ਅਤੇ ਦੁੱਧ</CardTitle>
+              <CardDescription className="text-xs text-slate-400">Flour, Rice, Dairy & Uninterrupted Langar Maryada</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2 text-xs">
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-400">Standard Outlay:</span>
-                <span className="font-bold text-white">₹60,00,000</span>
+                <span className="text-slate-400">Approved Norm:</span>
+                <span className="font-bold text-white font-mono">₹25,00,000</span>
               </div>
               <div className="flex justify-between py-1 border-b border-white/5">
-                <span className="text-slate-400">Biometric Sync:</span>
-                <span className="text-emerald-400 font-bold">Integrated with Biometric 2FA</span>
+                <span className="text-slate-400">Quarterly Limits:</span>
+                <span className="text-emerald-300">25% · 25% · 25% · 25%</span>
               </div>
               <div className="flex justify-between py-1">
-                <span className="text-slate-400">Disbursement Cycle:</span>
-                <span className="text-slate-300">Monthly via Central Treasury</span>
+                <span className="text-slate-400">Reserve Corpus:</span>
+                <span className="text-emerald-400 font-bold">Uninterrupted Supply Outlay</span>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        <div className="mt-10 text-center">
+        {/* Feature Highlights Grid */}
+        <div className="mt-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-left">
+            <div className="flex items-center gap-2 text-blue-400 font-bold text-xs uppercase mb-1">
+              <Plus className="w-4 h-4" /> Option to Add Custom Heads
+            </div>
+            <p className="text-xs text-slate-300">
+              Easily configure, save, and persist new budget heads with custom Punjabi/English titles, warning limits, and Q1-Q4 percentages.
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-left">
+            <div className="flex items-center gap-2 text-amber-400 font-bold text-xs uppercase mb-1">
+              <FolderSync className="w-4 h-4" /> Auto-Sync to Branch Budgets
+            </div>
+            <p className="text-xs text-slate-300">
+              Central finance officers can broadcast all 46 predefined heads directly to registered branches or target schools in 1 click.
+            </p>
+          </div>
+          <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-left">
+            <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase mb-1">
+              <FileCheck2 className="w-4 h-4" /> Real-Time Burn Rate Audit
+            </div>
+            <p className="text-xs text-slate-300">
+              Track actual expense and advance vouchers against sanctioned limits with live variance audit PDF slips.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-10 text-center flex items-center justify-center gap-4 flex-wrap">
           <Link href="/dashboard/budgets">
-            <Button className="h-12 px-8 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs uppercase tracking-wider gap-2">
+            <Button className="h-12 px-8 rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs uppercase tracking-wider gap-2 shadow-lg">
               <PieChart className="w-4 h-4" /> Open Full SGPC Budget Directory & Variance Builder
             </Button>
           </Link>
@@ -578,7 +629,7 @@ export default function HomePage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           
           {/* Admin Portal Card */}
-          <div className="p-8 rounded-3xl bg-gradient-to-b from-indigo-950/40 to-slate-900 border border-indigo-500/30 hover:border-indigo-400 transition-all flex flex-col justify-between">
+          <div className="p-8 rounded-3xl bg-gradient-to-b from-indigo-950/40 to-slate-900 border border-indigo-500/30 hover:border-indigo-400 transition-all flex flex-col justify-between shadow-xl">
             <div className="space-y-4">
               <div className="h-12 w-12 rounded-2xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
                 <ShieldCheck className="w-6 h-6" />
@@ -592,14 +643,14 @@ export default function HomePage() {
               </p>
             </div>
             <Link href="/login/admin" className="mt-8">
-              <Button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2">
+              <Button className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
                 Access Admin Portal <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
 
           {/* Branch Portal Card */}
-          <div className="p-8 rounded-3xl bg-gradient-to-b from-amber-950/40 to-slate-900 border border-amber-500/30 hover:border-amber-400 transition-all flex flex-col justify-between">
+          <div className="p-8 rounded-3xl bg-gradient-to-b from-amber-950/40 to-slate-900 border border-amber-500/30 hover:border-amber-400 transition-all flex flex-col justify-between shadow-xl">
             <div className="space-y-4">
               <div className="h-12 w-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center">
                 <Building2 className="w-6 h-6" />
@@ -613,14 +664,14 @@ export default function HomePage() {
               </p>
             </div>
             <Link href="/login/branch" className="mt-8">
-              <Button className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs uppercase tracking-wider h-11 rounded-xl gap-2">
+              <Button className="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
                 Access Branch Portal <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
 
           {/* Staff Portal Card */}
-          <div className="p-8 rounded-3xl bg-gradient-to-b from-emerald-950/40 to-slate-900 border border-emerald-500/30 hover:border-emerald-400 transition-all flex flex-col justify-between">
+          <div className="p-8 rounded-3xl bg-gradient-to-b from-emerald-950/40 to-slate-900 border border-emerald-500/30 hover:border-emerald-400 transition-all flex flex-col justify-between shadow-xl">
             <div className="space-y-4">
               <div className="h-12 w-12 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center">
                 <Users className="w-6 h-6" />
@@ -634,7 +685,7 @@ export default function HomePage() {
               </p>
             </div>
             <Link href="/login/staff" className="mt-8">
-              <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2">
+              <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
                 Access Staff Portal <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
@@ -651,7 +702,7 @@ export default function HomePage() {
             <div className="space-y-4 md:col-span-2">
               <Logo size="md" subtitleText="ESTD. 1920 · SRI AMRITSAR SAHIB" />
               <p className="text-slate-400 text-xs leading-relaxed max-w-md mt-4">
-                Shiromani Gurdwara Parbandhak Committee (SGPC) LedgerLink ERP is the official statutory financial and administrative system deployed across Gurdwaras, colleges, hospitals, and charitable trusts.
+                Shiromani Gurdwara Parbandhak Committee (SGPC) LedgerLink ERP is the official statutory financial and administrative system deployed across Gurdwaras, colleges, schools, hospitals, and charitable trusts.
               </p>
               <div className="flex items-center gap-3 pt-2 text-[11px] text-amber-300/80">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -663,7 +714,8 @@ export default function HomePage() {
               <h4 className="text-sm font-bold text-white uppercase tracking-wider mb-4">Core Systems</h4>
               <ul className="space-y-2.5">
                 <li><a href="#communication-hub" className="hover:text-amber-400 transition-colors">DAK & Communication Hub</a></li>
-                <li><a href="#budget-norms" className="hover:text-amber-400 transition-colors">SGPC 14-Head Budget Norms</a></li>
+                <li><a href="#budget-norms" className="hover:text-amber-400 transition-colors">SGPC 46-Head Budget Norms</a></li>
+                <li><Link href="/dashboard/budgets" className="hover:text-amber-400 transition-colors">Multi-Branch Budget Sync</Link></li>
                 <li><a href="#modules" className="hover:text-amber-400 transition-colors">Double-Entry Accounting</a></li>
                 <li><Link href="/dashboard/salary" className="hover:text-amber-400 transition-colors">Biometric Payroll Engine</Link></li>
                 <li><Link href="/dashboard/fee-management" className="hover:text-amber-400 transition-colors">Student Fee Terminal</Link></li>
