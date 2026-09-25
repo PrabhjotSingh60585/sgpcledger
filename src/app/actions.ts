@@ -632,35 +632,7 @@ export async function sendGmailEmailAction(params: {
     }
 }
 
-/**
- * TEXT-TO-SPEECH TTS GENERATION ACTION
- */
-export async function generateSpeechAction(params: {
-    text: string;
-    language: 'English' | 'Punjabi';
-}): Promise<{ media: string | null; error: string | null }> {
-    try {
-        const { text, language } = params;
-        const langCode = language === 'Punjabi' ? 'pa' : 'en';
-        
-        const ttsText = text.slice(0, 180);
-        const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${langCode}&client=tw-ob&q=${encodeURIComponent(ttsText)}`;
-        
-        const res = await fetch(url);
-        if (!res.ok) {
-            throw new Error("Failed to fetch TTS audio");
-        }
-        
-        const buffer = await res.arrayBuffer();
-        const base64 = arrayBufferToBase64(buffer);
-        return { media: `data:audio/mp3;base64,${base64}`,
-            error: null
-        };
-    } catch (e: any) {
-        console.error("TTS error:", e);
-        return { media: null, error: e.message || 'Failed to generate speech' };
-    }
-}
+
 
 /**
  * GOOGLE DRIVE MULTIPART FILE UPLOAD ACTION

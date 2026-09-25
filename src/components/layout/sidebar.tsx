@@ -45,9 +45,9 @@ import {
   FileSpreadsheet,
   Send,
   Fingerprint,
-  Webhook,
   ExternalLink,
   IndianRupee,
+  ChevronDown,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -115,18 +115,11 @@ export function AppSidebar() {
     return staffDocuments.filter(d => (d.uploadedBy === currentUser?.uid || d.staffUserId === currentUser?.uid) && d.status === 'Rejected').length;
   }, [isAdmin, isBranch, staffDocuments, currentUserProfile, currentUser]);
 
-  const [openFlyoutKey, setOpenFlyoutKey] = React.useState<string | null>(null);
-  const flyoutTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+  const [expandedKeys, setExpandedKeys] = React.useState<Record<string, boolean>>({});
 
-  const handleMouseEnter = (key: string) => {
-    if (flyoutTimeoutRef.current) clearTimeout(flyoutTimeoutRef.current);
-    setOpenFlyoutKey(key);
-  };
-
-  const handleMouseLeave = () => {
-    flyoutTimeoutRef.current = setTimeout(() => {
-      setOpenFlyoutKey(null);
-    }, 250);
+  const toggleExpand = (key: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    setExpandedKeys(prev => ({ ...prev, [key]: !prev[key] }));
   };
 
   const navGroups = [
@@ -135,11 +128,10 @@ export function AppSidebar() {
       items: [
         { 
           href: '/dashboard/accounts', 
-          label: '34. ACCOUNTS MANAGEMENT', 
+          label: 'Accounts Management', 
           icon: IndianRupee, 
-          isErpModule: true,
           featureId: 'accounts_management',
-          flyoutItems: [
+          subItems: [
             { href: '/dashboard/accounts/chart-of-accounts', label: 'Chart of Accounts' },
             { href: '/dashboard/accounts/day-book', label: 'Day Book' },
             { href: '/dashboard/accounts/day-book-old', label: 'Day Book (Old)' },
@@ -150,9 +142,8 @@ export function AppSidebar() {
         },
         { 
           href: '/dashboard/inventory', 
-          label: '35. INVENTORY MANAGEMENT', 
-          icon: GraduationCap, 
-          isErpModule: true,
+          label: 'Inventory Management', 
+          icon: Warehouse, 
           featureId: 'inventory',
         },
       ]
@@ -255,98 +246,68 @@ export function AppSidebar() {
 
     const isActive = (pathname.startsWith(href) && href !== '/dashboard') || pathname === href;
 
-    if (flyoutItems) {
+    if (subItems) {
+      const isAnyChildActive = subItems.some((sub: any) => pathname === sub.href);
+      const isExpanded = expandedKeys[href] ?? isAnyChildActive;
+      const isParentActive = isActive || isAnyChildActive;
+
       return (
-        <SidebarMenuItem 
-          key={href} 
-          onMouseEnter={() => handleMouseEnter(href)} 
-          onMouseLeave={handleMouseLeave}
-          className="relative"
-        >
-          <Popover open={openFlyoutKey === href} onOpenChange={(open) => setOpenFlyoutKey(open ? href : null)}>
-            <PopoverTrigger asChild>
-              <Link href={href} className="w-full block">
-                <SidebarMenuButton
-                  isActive={isActive}
-                  tooltip={label}
-                  className={cn(
-                    "relative h-12 px-3 rounded-2xl transition-all duration-300 group cursor-pointer",
-                    isActive
-                      ? "bg-[#002833] text-white shadow-2xl scale-[1.02] border-l-4 border-l-[#f26522]"
-                      : "hover:bg-white/10 text-white/80 hover:text-white"
-                  )}
-                >
-                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-[#f26522] text-white mr-3 shrink-0 shadow-md group-hover:scale-105 transition-transform">
-                    <Icon className="h-4 w-4" />
-                  </div>
-
-                  <div className="flex flex-col min-w-0 flex-1">
-                    <span className="font-black text-[11px] uppercase tracking-wider whitespace-nowrap leading-none text-white">{label}</span>
-                  </div>
-
-                  <ExternalLink className="h-3.5 w-3.5 text-[#f26522] ml-1 shrink-0 opacity-80 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
-                </SidebarMenuButton>
-              </Link>
-            </PopoverTrigger>
-
-            <PopoverContent
-              side="right"
-              align="start"
-              sideOffset={14}
-              onMouseEnter={() => handleMouseEnter(href)}
-              onMouseLeave={handleMouseLeave}
-              className="z-50 w-72 p-2 rounded-2xl bg-[#002b36] border border-teal-700/60 shadow-2xl backdrop-blur-2xl text-white animate-in fade-in zoom-in-95 duration-200"
+        <SidebarMenuItem key={href} className="flex flex-col gap-1">
+          <div className="flex items-center w-full">
+            <Link href={href} className="flex-1">
+              <SidebarMenuButton
+                isActive={isParentActive}
+                tooltip={label}
+                className={cn(
+                  "relative h-11 px-4 rounded-xl transition-all duration-500 group",
+                  isParentActive
+                    ? "bg-accent text-accent-foreground shadow-2xl scale-[1.03] border-l-4 border-l-white/20"
+                    : "hover:bg-white/10 text-white/60 hover:text-white"
+                )}
+              >
+                <div className={cn(
+                  "flex items-center justify-center h-8 w-8 rounded-lg mr-3 shrink-0 transition-all duration-500 shadow-sm",
+                  isParentActive ? "bg-slate-900/40 rotate-6" : "bg-white/5 group-hover:bg-white/10"
+                )}>
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="flex flex-col min-w-0 flex-1">
+                  <span className="font-black text-[11px] uppercase tracking-wider whitespace-nowrap leading-none">{label}</span>
+                </div>
+              </SidebarMenuButton>
+            </Link>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={(e) => toggleExpand(href, e)}
+              className="h-8 w-8 shrink-0 ml-1 rounded-lg text-white/50 hover:bg-white/10 hover:text-white"
             >
-              <div className="flex flex-col gap-0.5">
-                {flyoutItems.map((sub: any) => {
-                  const isSubActive = pathname === sub.href;
-                  return (
-                    <Link
-                      key={sub.href}
-                      href={sub.href}
-                      onClick={() => setOpenFlyoutKey(null)}
+              <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", isExpanded ? "rotate-180" : "")} />
+            </Button>
+          </div>
+          
+          {isExpanded && (
+            <div className="flex flex-col gap-1 pl-12 pr-2 mt-1 animate-in slide-in-from-top-2 fade-in duration-200">
+              {subItems.map((sub: any) => {
+                const isSubActive = pathname === sub.href;
+                return (
+                  <Link key={sub.href} href={sub.href}>
+                    <SidebarMenuButton
+                      isActive={isSubActive}
                       className={cn(
-                        "flex items-center justify-between px-4 py-3 text-sm font-semibold rounded-xl transition-all group/sub",
+                        "h-9 px-3 rounded-xl transition-all",
                         isSubActive 
                           ? "bg-white/15 text-white font-bold" 
-                          : "text-white/90 hover:text-white hover:bg-white/10"
+                          : "text-white/60 hover:text-white hover:bg-white/10"
                       )}
                     >
-                      <span className="tracking-wide">{sub.label}</span>
-                      <ExternalLink className="h-4 w-4 text-[#f26522] group-hover/sub:scale-110 group-hover/sub:translate-x-0.5 transition-all shrink-0 ml-3" />
-                    </Link>
-                  );
-                })}
-              </div>
-            </PopoverContent>
-          </Popover>
-        </SidebarMenuItem>
-      );
-    }
-
-    if (isErpModule) {
-      return (
-        <SidebarMenuItem key={href}>
-          <Link href={href}>
-            <SidebarMenuButton
-              isActive={isActive}
-              tooltip={label}
-              className={cn(
-                "relative h-12 px-3 rounded-2xl transition-all duration-300 group",
-                isActive
-                  ? "bg-[#002833] text-white shadow-2xl scale-[1.02] border-l-4 border-l-[#f26522]"
-                  : "hover:bg-white/10 text-white/80 hover:text-white"
-              )}
-            >
-              <div className="flex items-center justify-center h-8 w-8 rounded-full bg-[#f26522] text-white mr-3 shrink-0 shadow-md group-hover:scale-105 transition-transform">
-                <Icon className="h-4 w-4" />
-              </div>
-
-              <div className="flex flex-col min-w-0 flex-1">
-                <span className="font-black text-[11px] uppercase tracking-wider whitespace-nowrap leading-none text-white">{label}</span>
-              </div>
-            </SidebarMenuButton>
-          </Link>
+                      <span className="font-semibold text-[10px] uppercase tracking-wider">{sub.label}</span>
+                    </SidebarMenuButton>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </SidebarMenuItem>
       );
     }

@@ -73,7 +73,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { doc, writeBatch, updateDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
