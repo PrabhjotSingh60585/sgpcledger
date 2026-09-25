@@ -1,6 +1,8 @@
 import type {NextConfig} from 'next';
+import path from 'path';
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: path.join(__dirname),
   reactStrictMode: false, // CRITICAL: Disables double-rendering in dev mode to prevent Firebase Firestore ID:ca9 HMR crashes
   output: process.env.NEXT_EXPORT ? 'export' : (process.env.VERCEL ? undefined : 'standalone'),
   compress: true,
