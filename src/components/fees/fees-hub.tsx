@@ -74,7 +74,7 @@ export function FeesHub() {
 
     // admin & superadmin = audit/read-only view
     // branch & user (staff) = full operational controls
-    const isAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin' || (currentUserRole as string) === 'super-admin';
+    const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin' || (currentUserRole as string) === 'super-admin';
 
     // Real-time pending online payments count
     React.useEffect(() => {
@@ -517,7 +517,7 @@ export function FeesHub() {
                                                 const structure = feeStructures?.find(fs => fs.id === cf.feeStructureId);
                                                 return (
                                                     <TableRow key={cf.id} className="group hover:bg-slate-50/50 transition-colors">
-                                                        <TableCell className="pl-6 font-bold text-sm text-slate-900">{cf.className}</TableCell>
+                                                        <TableCell className="pl-6 font-bold text-sm text-slate-900">{cf.className || cf.name}</TableCell>
                                                         <TableCell>
                                                             <Badge variant="outline" className="font-black text-xs text-slate-600 bg-slate-100 border-slate-200">
                                                                 {cf.section}

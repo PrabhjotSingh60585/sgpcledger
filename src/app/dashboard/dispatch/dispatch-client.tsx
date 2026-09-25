@@ -7,7 +7,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, isValid } from 'date-fns';
-import { FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, Inbox, Send, LayoutGrid, ClipboardCheck, ArrowRight, Mail, AlertTriangle, Loader2, Cloud, Calendar, AlertCircle, RefreshCw, Upload, CheckCircle2 } from 'lucide-react';
+import { FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, Inbox, Send, LayoutGrid, ClipboardCheck, ArrowRight, Mail, AlertTriangle, Loader2, Cloud, Calendar, AlertCircle, RefreshCw, Upload, CheckCircle2, Building2, MailOpen, QrCode, ExternalLink, Sparkles } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 import { LetterEditor } from './letter-editor';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -25,10 +26,29 @@ import { firestore } from '@/firebase/firebase';
 import { cn } from '@/lib/utils';
 
 export function DispatchClient() {
-  const { currentUserProfile, dispatchLetters, addDispatchLetter, deleteDispatchLetter, isLoading, getUserName, currentUserRole, safeNonAdminUsers, selectedUserIdForAdmin,
-  currentUser,
-} = useData();
-  const [activeTab, setActiveTab] = React.useState('register');
+  const { 
+    currentUserProfile, 
+    dispatchLetters, 
+    receiptLetters,
+    addDispatchLetter, 
+    deleteDispatchLetter, 
+    isLoading, 
+    getUserName, 
+    currentUserRole, 
+    safeNonAdminUsers, 
+    selectedUserIdForAdmin,
+    currentUser,
+  } = useData();
+
+  const searchParams = useSearchParams();
+  const tabParam = searchParams?.get('tab');
+  const [activeTab, setActiveTab] = React.useState(tabParam || 'register');
+
+  React.useEffect(() => {
+    if (tabParam) {
+      setActiveTab(tabParam);
+    }
+  }, [tabParam]);
   const [selectedLetter, setSelectedLetter] = React.useState<DispatchLetter | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
   const { toast } = useToast();
@@ -365,12 +385,14 @@ export function DispatchClient() {
         <div className="space-y-1">
             <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                 <Send className="h-3 w-3" />
-                Outgoing Correspondence
+                SGPC Institutional Communication & Official DAK Registry
             </div>
             <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
-                Dispatch Hub
+                Communication Hub
             </h1>
-            <p className="text-muted-foreground font-medium text-lg">Manage reference numbers and professional letter drafting.</p>
+            <p className="text-muted-foreground font-medium text-lg">
+                Official Correspondence, Outgoing Dispatch (DAK Out), Inward DAK Register, Executive Circulars & Speed Post Records.
+            </p>
         </div>
         
         <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2.5rem] border shadow-xl">
@@ -408,8 +430,16 @@ export function DispatchClient() {
             <CardContent><div className="text-3xl font-black tracking-tighter">{filteredLetters.filter(l => format(new Date(l.date), 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')).length} Records</div><p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Instant daily log</p></CardContent>
         </Card>
         <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group">
+            <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2"><MailOpen className="h-3 w-3 text-emerald-600" /> Inward DAK Log</CardTitle></CardHeader>
+            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900 dark:text-slate-100">{receiptLetters?.length || 0} Registered</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Incoming DAK Registry</p></CardContent>
+        </Card>
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group">
+            <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2"><Building2 className="h-3 w-3 text-amber-600" /> Circulars & Orders</CardTitle></CardHeader>
+            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900 dark:text-slate-100">4 Active</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Executive Resolutions</p></CardContent>
+        </Card>
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group">
             <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2"><ClipboardCheck className="h-3 w-3 text-primary" /> Format Standard</CardTitle></CardHeader>
-            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900">A4 ISO 216</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Institutional Template</p></CardContent>
+            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900 dark:text-slate-100">A4 ISO 216</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Raavi & Helvetia Typography</p></CardContent>
         </Card>
       </div>
 
@@ -417,7 +447,7 @@ export function DispatchClient() {
         <div className="relative">
             <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
             <TabsList className="bg-transparent h-auto w-full flex flex-wrap justify-center gap-6 p-0">
-                <TabsTrigger value="inbox" className="flex-1 min-w-[150px] max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
+                <TabsTrigger value="inbox" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
                     <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'inbox' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
                         <div className="relative">
                             <Inbox className="h-5 w-5" />
@@ -426,15 +456,28 @@ export function DispatchClient() {
                     </div>
                     <span className="text-[10px] font-black uppercase tracking-widest">Internal Inbox</span>
                 </TabsTrigger>
-                <TabsTrigger value="register" className="flex-1 min-w-[150px] max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
+                <TabsTrigger value="register" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
                     <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'register' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><Send className="h-5 w-5" /></div>
-                    <span className="text-[10px] font-black uppercase tracking-widest">Outbox / Journal</span>
+                    <span className="text-[10px] font-black uppercase tracking-widest">Outgoing Dispatch</span>
                 </TabsTrigger>
-                <TabsTrigger value="editor" className="flex-1 min-w-[150px] max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
+                <TabsTrigger value="incoming-dak" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
+                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'incoming-dak' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
+                        <div className="relative">
+                            <MailOpen className="h-5 w-5" />
+                            {receiptLetters && receiptLetters.length > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-emerald-600 rounded-full flex items-center justify-center text-[8px] font-bold text-white">{receiptLetters.length}</span>}
+                        </div>
+                    </div>
+                    <span className="text-[10px] font-black uppercase tracking-widest">Inward DAK</span>
+                </TabsTrigger>
+                <TabsTrigger value="resolutions" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
+                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'resolutions' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><Building2 className="h-5 w-5" /></div>
+                    <span className="text-[10px] font-black uppercase tracking-widest">Circulars / ਮਤੇ</span>
+                </TabsTrigger>
+                <TabsTrigger value="editor" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
                     <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'editor' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><FileText className="h-5 w-5" /></div>
                     <span className="text-[10px] font-black uppercase tracking-widest">{selectedLetter ? 'Modify Record' : 'Letter Wizard'}</span>
                 </TabsTrigger>
-                <TabsTrigger value="google-hub" className="flex-1 min-w-[150px] max-w-[220px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
+                <TabsTrigger value="google-hub" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
                     <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'google-hub' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><Cloud className="h-5 w-5" /></div>
                     <span className="text-[10px] font-black uppercase tracking-widest">Google Hub</span>
                 </TabsTrigger>
@@ -534,6 +577,134 @@ export function DispatchClient() {
                             ) : (
                                 <TableRow><TableCell colSpan={isAdmin ? 6 : 5} className="h-64 text-center text-muted-foreground italic">No dispatch records identified in this scope.</TableCell></TableRow>
                             )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        </TabsContent>
+
+        <TabsContent value="incoming-dak" className="m-0 focus-visible:ring-0">
+            <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden">
+                <CardHeader className="bg-muted/30 border-b py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div className="flex items-center gap-2">
+                          <CardTitle className="text-xl font-black">Inward DAK Registry</CardTitle>
+                          <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 text-[10px]">ਆਮਦ ਡਾਕ ਰਜਿਸਟਰ</Badge>
+                        </div>
+                        <CardDescription className="text-sm font-medium mt-1">Official incoming correspondence, ministerial notices, and diary records received by this office.</CardDescription>
+                    </div>
+                    <Button onClick={() => window.location.href = '/dashboard/receipt'} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shrink-0">
+                        <Inbox className="w-4 h-4" /> Open Inward DAK Desk & Scanner
+                    </Button>
+                </CardHeader>
+                <CardContent className="p-0">
+                    <Table>
+                        <TableHeader className="bg-muted/50 border-none">
+                            <TableRow className="border-none">
+                                <TableHead className="pl-8 text-[10px] font-black uppercase tracking-widest">Inward Diary No.</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest text-center">Received Date</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Sender Ministry / Organization</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Subject Matter</TableHead>
+                                <TableHead className="text-right pr-8 text-[10px] font-black uppercase tracking-widest">Status</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {(receiptLetters && receiptLetters.length > 0) ? (
+                                receiptLetters.map(rec => (
+                                    <TableRow key={rec.id} className="border-muted/50 hover:bg-muted/20 transition-all">
+                                        <TableCell className="pl-8 font-mono text-[10px] font-black text-emerald-600 uppercase">{rec.receiptNo}</TableCell>
+                                        <TableCell className="text-center font-bold text-xs">{format(new Date(rec.date), 'dd/MM/yyyy')}</TableCell>
+                                        <TableCell className="max-w-[200px] truncate font-black text-xs uppercase tracking-tight">{rec.sender}</TableCell>
+                                        <TableCell className="max-w-[320px] truncate text-muted-foreground text-[11px] font-medium">{rec.subject}</TableCell>
+                                        <TableCell className="text-right pr-8">
+                                            <Badge variant="outline" className="text-[9px] border-emerald-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40">Logged in Diary</Badge>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="h-64 text-center text-muted-foreground">
+                                        <MailOpen className="w-10 h-10 mx-auto mb-2 opacity-30 text-emerald-600" />
+                                        <p className="font-semibold text-sm">No incoming DAK logged yet.</p>
+                                        <Button variant="link" onClick={() => window.location.href = '/dashboard/receipt'} className="text-xs text-emerald-600 mt-1">
+                                          Log your first Inward DAK Record →
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        </TabsContent>
+
+        <TabsContent value="resolutions" className="m-0 focus-visible:ring-0">
+            <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden">
+                <CardHeader className="bg-muted/30 border-b py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div>
+                        <div className="flex items-center gap-2">
+                          <CardTitle className="text-xl font-black">Official Resolutions & Circulars</CardTitle>
+                          <Badge className="bg-amber-500/20 text-amber-800 dark:text-amber-300 border-amber-500/40 text-[10px]">ਦਫ਼ਤਰੀ ਹੁਕਮ ਤੇ ਮਤੇ</Badge>
+                        </div>
+                        <CardDescription className="text-sm font-medium mt-1">Institutional resolutions passed by the SGPC Executive Committee, General House, and Chief Secretary Directives.</CardDescription>
+                    </div>
+                </CardHeader>
+                <CardContent className="p-0">
+                    <Table>
+                        <TableHeader className="bg-muted/50 border-none">
+                            <TableRow className="border-none">
+                                <TableHead className="pl-8 text-[10px] font-black uppercase tracking-widest">Resolution No.</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest text-center">Enactment Date</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Category & Authority</TableHead>
+                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Official Subject & Directive</TableHead>
+                                <TableHead className="text-right pr-8 text-[10px] font-black uppercase tracking-widest">Legal Status</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            <TableRow className="border-muted/50 hover:bg-muted/20 transition-all">
+                                <TableCell className="pl-8 font-mono text-[10px] font-black text-amber-600 uppercase">SGPC/RES/2026/014</TableCell>
+                                <TableCell className="text-center font-bold text-xs">15/03/2026</TableCell>
+                                <TableCell className="font-bold text-xs">
+                                  <Badge variant="outline" className="text-[9px] border-amber-400 text-amber-800">Executive Committee</Badge>
+                                </TableCell>
+                                <TableCell className="max-w-[340px] text-xs font-medium">
+                                  <div className="font-bold text-slate-900 dark:text-slate-100">ਸਾਲਾਨਾ ਬਜਟ ਅਲਾਟਮੈਂਟ ਅਤੇ ਹਾਰਡ-ਸਟਾਪ ਲਿਮਿਟ ਸੰਬੰਧੀ ਕਾਰਜਕਾਰਨੀ ਮਤਾ</div>
+                                  <div className="text-[11px] text-muted-foreground mt-0.5">Approval of Institutional Annual Budget Outlay & Hard-Stop Ceiling for FY 2026-2027 across all 14 heads.</div>
+                                </TableCell>
+                                <TableCell className="text-right pr-8">
+                                    <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[9px]">ENACTED</Badge>
+                                </TableCell>
+                            </TableRow>
+
+                            <TableRow className="border-muted/50 hover:bg-muted/20 transition-all">
+                                <TableCell className="pl-8 font-mono text-[10px] font-black text-amber-600 uppercase">SGPC/CIR/2026/089</TableCell>
+                                <TableCell className="text-center font-bold text-xs">28/02/2026</TableCell>
+                                <TableCell className="font-bold text-xs">
+                                  <Badge variant="outline" className="text-[9px] border-blue-400 text-blue-800">Education Directorate</Badge>
+                                </TableCell>
+                                <TableCell className="max-w-[340px] text-xs font-medium">
+                                  <div className="font-bold text-slate-900 dark:text-slate-100">ਬਾਇਓਮੈਟ੍ਰਿਕ ਹਾਜ਼ਰੀ ਅਤੇ ਡਿਜੀਟਲ ਪੇਅਰੋਲ ਲਾਗੂ ਕਰਨ ਸੰਬੰਧੀ ਸਰਕੂਲਰ</div>
+                                  <div className="text-[11px] text-muted-foreground mt-0.5">Mandatory Implementation of Hardware Biometric Attendance & Multi-Factor Payroll Verification across all SGPC Colleges & Schools.</div>
+                                </TableCell>
+                                <TableCell className="text-right pr-8">
+                                    <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[9px]">ACTIVE</Badge>
+                                </TableCell>
+                            </TableRow>
+
+                            <TableRow className="border-muted/50 hover:bg-muted/20 transition-all">
+                                <TableCell className="pl-8 font-mono text-[10px] font-black text-amber-600 uppercase">SGPC/CIR/2026/055</TableCell>
+                                <TableCell className="text-center font-bold text-xs">20/01/2026</TableCell>
+                                <TableCell className="font-bold text-xs">
+                                  <Badge variant="outline" className="text-[9px] border-purple-400 text-purple-800">Treasury Controller</Badge>
+                                </TableCell>
+                                <TableCell className="max-w-[340px] text-xs font-medium">
+                                  <div className="font-bold text-slate-900 dark:text-slate-100">ਦਫ਼ਤਰੀ ਪੱਤਰ-ਵਿਹਾਰ, ਡਾਕ ਰਜਿਸਟਰ ਅਤੇ ਕਿਊ.ਆਰ. ਤਸਦੀਕੀ ਸਟੈਂਪ ਹਦਾਇਤਾਂ</div>
+                                  <div className="text-[11px] text-muted-foreground mt-0.5">Standardization of Centralized DAK Inward/Outward Reference Numbering & Cryptographic QR Anti-Counterfeit Verification.</div>
+                                </TableCell>
+                                <TableCell className="text-right pr-8">
+                                    <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[9px]">ENFORCED</Badge>
+                                </TableCell>
+                            </TableRow>
                         </TableBody>
                     </Table>
                 </CardContent>

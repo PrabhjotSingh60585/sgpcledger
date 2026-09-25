@@ -77,7 +77,6 @@ const institutionalGuides: GuideSection[] = [
 
 const GuideSectionComponent = ({ title, icon: Icon, content }: GuideSection) => {
   const { currentUser, currentUserProfile } = useData();
-  const firestore = useFirestore();
   const handleDownloadPdf = async () => {
     const doc = new jsPDF();
     let yPos = 20;

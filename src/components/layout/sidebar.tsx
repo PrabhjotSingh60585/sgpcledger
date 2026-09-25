@@ -46,12 +46,15 @@ import {
   Send,
   Fingerprint,
   Webhook,
+  ExternalLink,
+  IndianRupee,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -112,7 +115,48 @@ export function AppSidebar() {
     return staffDocuments.filter(d => (d.uploadedBy === currentUser?.uid || d.staffUserId === currentUser?.uid) && d.status === 'Rejected').length;
   }, [isAdmin, isBranch, staffDocuments, currentUserProfile, currentUser]);
 
+  const [openFlyoutKey, setOpenFlyoutKey] = React.useState<string | null>(null);
+  const flyoutTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  const handleMouseEnter = (key: string) => {
+    if (flyoutTimeoutRef.current) clearTimeout(flyoutTimeoutRef.current);
+    setOpenFlyoutKey(key);
+  };
+
+  const handleMouseLeave = () => {
+    flyoutTimeoutRef.current = setTimeout(() => {
+      setOpenFlyoutKey(null);
+    }, 250);
+  };
+
   const navGroups = [
+    {
+      label: 'INSTITUTIONAL ERP SUITE',
+      items: [
+        { 
+          href: '/dashboard/accounts', 
+          label: '34. ACCOUNTS MANAGEMENT', 
+          icon: IndianRupee, 
+          isErpModule: true,
+          featureId: 'accounts_management',
+          flyoutItems: [
+            { href: '/dashboard/accounts/chart-of-accounts', label: 'Chart of Accounts' },
+            { href: '/dashboard/accounts/day-book', label: 'Day Book' },
+            { href: '/dashboard/accounts/day-book-old', label: 'Day Book (Old)' },
+            { href: '/dashboard/accounts/journal-vouchers', label: 'Journal Vouchers' },
+            { href: '/dashboard/accounts/reports', label: 'Reports' },
+            { href: '/dashboard/accounts/tally-integration', label: 'Tally Integration' },
+          ],
+        },
+        { 
+          href: '/dashboard/inventory', 
+          label: '35. INVENTORY MANAGEMENT', 
+          icon: GraduationCap, 
+          isErpModule: true,
+          featureId: 'inventory',
+        },
+      ]
+    },
     {
       label: 'HUMAN RESOURCES',
       items: [
@@ -147,9 +191,22 @@ export function AppSidebar() {
       ]
     },
     {
-      label: 'ADMINISTRATION',
+      label: 'ADMINISTRATION & DAK',
       items: [
-        { href: '/dashboard/dispatch', label: 'Dispatch Hub', icon: Send, featureId: 'communication' },
+        { 
+          href: '/dashboard/dispatch', 
+          label: 'Communication Hub', 
+          icon: Send, 
+          featureId: 'communication',
+          flyoutItems: [
+            { href: '/dashboard/dispatch', label: 'Official Communication Hub' },
+            { href: '/dashboard/dispatch?tab=register', label: 'Outgoing Dispatch (DAK Out)' },
+            { href: '/dashboard/receipt', label: 'Incoming DAK Register (DAK In)' },
+            { href: '/dashboard/dispatch?tab=resolutions', label: 'Executive Circulars & Orders' },
+            { href: '/dashboard/dispatch?tab=editor', label: 'Official Letter & Raavi Editor' },
+          ]
+        },
+        { href: '/dashboard/receipt', label: 'Inward DAK Registry', icon: Inbox, featureId: 'communication' },
         { href: '/dashboard/parties', label: 'Beneficiaries', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },
         { href: '/dashboard/workflows', label: 'Approval Workflows', icon: GitPullRequest, featureId: 'workflows' },
         { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports', featureId: 'report' },
@@ -170,7 +227,7 @@ export function AppSidebar() {
 
   const visibleNavGroups = navGroups;
 
-  const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty, featureId }: any) => {
+  const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty, featureId, isErpModule, flyoutItems }: any) => {
     if (roles && !roles.includes(effectiveRole)) return null;
     if (duty && !can(duty)) return null;
 
@@ -197,6 +254,102 @@ export function AppSidebar() {
     }
 
     const isActive = (pathname.startsWith(href) && href !== '/dashboard') || pathname === href;
+
+    if (flyoutItems) {
+      return (
+        <SidebarMenuItem 
+          key={href} 
+          onMouseEnter={() => handleMouseEnter(href)} 
+          onMouseLeave={handleMouseLeave}
+          className="relative"
+        >
+          <Popover open={openFlyoutKey === href} onOpenChange={(open) => setOpenFlyoutKey(open ? href : null)}>
+            <PopoverTrigger asChild>
+              <Link href={href} className="w-full block">
+                <SidebarMenuButton
+                  isActive={isActive}
+                  tooltip={label}
+                  className={cn(
+                    "relative h-12 px-3 rounded-2xl transition-all duration-300 group cursor-pointer",
+                    isActive
+                      ? "bg-[#002833] text-white shadow-2xl scale-[1.02] border-l-4 border-l-[#f26522]"
+                      : "hover:bg-white/10 text-white/80 hover:text-white"
+                  )}
+                >
+                  <div className="flex items-center justify-center h-8 w-8 rounded-full bg-[#f26522] text-white mr-3 shrink-0 shadow-md group-hover:scale-105 transition-transform">
+                    <Icon className="h-4 w-4" />
+                  </div>
+
+                  <div className="flex flex-col min-w-0 flex-1">
+                    <span className="font-black text-[11px] uppercase tracking-wider whitespace-nowrap leading-none text-white">{label}</span>
+                  </div>
+
+                  <ExternalLink className="h-3.5 w-3.5 text-[#f26522] ml-1 shrink-0 opacity-80 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all" />
+                </SidebarMenuButton>
+              </Link>
+            </PopoverTrigger>
+
+            <PopoverContent
+              side="right"
+              align="start"
+              sideOffset={14}
+              onMouseEnter={() => handleMouseEnter(href)}
+              onMouseLeave={handleMouseLeave}
+              className="z-50 w-72 p-2 rounded-2xl bg-[#002b36] border border-teal-700/60 shadow-2xl backdrop-blur-2xl text-white animate-in fade-in zoom-in-95 duration-200"
+            >
+              <div className="flex flex-col gap-0.5">
+                {flyoutItems.map((sub: any) => {
+                  const isSubActive = pathname === sub.href;
+                  return (
+                    <Link
+                      key={sub.href}
+                      href={sub.href}
+                      onClick={() => setOpenFlyoutKey(null)}
+                      className={cn(
+                        "flex items-center justify-between px-4 py-3 text-sm font-semibold rounded-xl transition-all group/sub",
+                        isSubActive 
+                          ? "bg-white/15 text-white font-bold" 
+                          : "text-white/90 hover:text-white hover:bg-white/10"
+                      )}
+                    >
+                      <span className="tracking-wide">{sub.label}</span>
+                      <ExternalLink className="h-4 w-4 text-[#f26522] group-hover/sub:scale-110 group-hover/sub:translate-x-0.5 transition-all shrink-0 ml-3" />
+                    </Link>
+                  );
+                })}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </SidebarMenuItem>
+      );
+    }
+
+    if (isErpModule) {
+      return (
+        <SidebarMenuItem key={href}>
+          <Link href={href}>
+            <SidebarMenuButton
+              isActive={isActive}
+              tooltip={label}
+              className={cn(
+                "relative h-12 px-3 rounded-2xl transition-all duration-300 group",
+                isActive
+                  ? "bg-[#002833] text-white shadow-2xl scale-[1.02] border-l-4 border-l-[#f26522]"
+                  : "hover:bg-white/10 text-white/80 hover:text-white"
+              )}
+            >
+              <div className="flex items-center justify-center h-8 w-8 rounded-full bg-[#f26522] text-white mr-3 shrink-0 shadow-md group-hover:scale-105 transition-transform">
+                <Icon className="h-4 w-4" />
+              </div>
+
+              <div className="flex flex-col min-w-0 flex-1">
+                <span className="font-black text-[11px] uppercase tracking-wider whitespace-nowrap leading-none text-white">{label}</span>
+              </div>
+            </SidebarMenuButton>
+          </Link>
+        </SidebarMenuItem>
+      );
+    }
 
     return (
       <SidebarMenuItem key={href}>

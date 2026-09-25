@@ -152,12 +152,15 @@ export function ReceiptClient() {
         <div className="space-y-1">
             <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                 <Inbox className="h-3 w-3" />
-                Inbound Communications
+                SGPC Institutional Communication & Official DAK Registry
             </div>
-            <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
-                Receipt Matrix
-            </h1>
-            <p className="text-muted-foreground font-medium text-lg">Central registry for letters, official orders, and inbound mail.</p>
+            <div className="flex items-center gap-3">
+              <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
+                  Inward DAK Registry
+              </h1>
+              <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-xs font-bold">ਆਮਦ ਡਾਕ ਰਜਿਸਟਰ</Badge>
+            </div>
+            <p className="text-muted-foreground font-medium text-lg">Central diary for official incoming letters, ministerial orders, and inbound mail.</p>
         </div>
         
         <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2.5rem] border shadow-xl">
