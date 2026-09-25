@@ -54,6 +54,20 @@ copyFolderSync(path.join(rootDir, 'build'), path.join(stagingDir, 'build'));
 console.log('Copying Next.js standalone runtime...');
 copyFolderSync(standaloneDir, path.join(stagingDir, '.next', 'standalone'));
 
+// Copy environment and biometric configs directly to stagingDir
+const envLocalSrc = path.join(rootDir, '.env.local');
+if (fs.existsSync(envLocalSrc)) {
+  fs.copyFileSync(envLocalSrc, path.join(stagingDir, '.env.local'));
+}
+const bioConfigSrc = path.join(rootDir, 'biometric.config.json');
+if (fs.existsSync(bioConfigSrc)) {
+  fs.copyFileSync(bioConfigSrc, path.join(stagingDir, 'biometric.config.json'));
+}
+const bioDbSrc = path.join(rootDir, 'local_biometric_db.json');
+if (fs.existsSync(bioDbSrc)) {
+  fs.copyFileSync(bioDbSrc, path.join(stagingDir, 'local_biometric_db.json'));
+}
+
 // Write clean staging package.json
 const stagingPkg = {
   name: 'sgpc-ledger',

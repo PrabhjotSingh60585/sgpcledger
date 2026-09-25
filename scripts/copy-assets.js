@@ -56,6 +56,16 @@ targetDirs.forEach((dir) => {
   if (fs.existsSync(envFile)) {
     fs.copyFileSync(envFile, path.join(dir, '.env'));
   }
+
+  // 5. Copy biometric configurations and local database
+  const bioConfig = path.join(rootDir, 'biometric.config.json');
+  if (fs.existsSync(bioConfig)) {
+    fs.copyFileSync(bioConfig, path.join(dir, 'biometric.config.json'));
+  }
+  const bioDb = path.join(rootDir, 'local_biometric_db.json');
+  if (fs.existsSync(bioDb)) {
+    fs.copyFileSync(bioDb, path.join(dir, 'local_biometric_db.json'));
+  }
 });
 
 // Ensure server.js exists at both direct standaloneDir and nestedStandaloneDir

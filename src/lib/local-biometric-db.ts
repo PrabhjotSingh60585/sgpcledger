@@ -18,7 +18,39 @@ export type RawBiometricPunch = {
   source: 'API_PUSH' | 'DIRECT_PULL' | 'MYSQL_DB';
 };
 
-const DB_FILE_PATH = path.join(process.cwd(), 'local_biometric_db.json');
+function getBiometricDbPath(): string {
+  if (process.env.SGPC_USER_DATA_DIR) {
+    const userDir = process.env.SGPC_USER_DATA_DIR;
+    if (!fs.existsSync(userDir)) {
+      try { fs.mkdirSync(userDir, { recursive: true }); } catch (_) {}
+    }
+    return path.join(userDir, 'local_biometric_db.json');
+  }
+  const cwdPath = path.join(process.cwd(), 'local_biometric_db.json');
+  if (fs.existsSync(cwdPath)) return cwdPath;
+  if (process.env.APPDATA) {
+    const appDataDir = path.join(process.env.APPDATA, 'SGPC Ledger');
+    if (!fs.existsSync(appDataDir)) {
+      try { fs.mkdirSync(appDataDir, { recursive: true }); } catch (_) {}
+    }
+    return path.join(appDataDir, 'local_biometric_db.json');
+  }
+  return cwdPath;
+}
+
+function getBiometricConfigPath(): string {
+  if (process.env.SGPC_USER_DATA_DIR) {
+    const userPath = path.join(process.env.SGPC_USER_DATA_DIR, 'biometric.config.json');
+    if (fs.existsSync(userPath)) return userPath;
+  }
+  const cwdPath = path.join(process.cwd(), 'biometric.config.json');
+  if (fs.existsSync(cwdPath)) return cwdPath;
+  if (process.env.APPDATA) {
+    const appDataPath = path.join(process.env.APPDATA, 'SGPC Ledger', 'biometric.config.json');
+    if (fs.existsSync(appDataPath)) return appDataPath;
+  }
+  return cwdPath;
+}
 
 function isPrivateIp(ip: string): boolean {
   if (!ip) return false;
@@ -32,8 +64,11 @@ function isPrivateIp(ip: string): boolean {
 
 function initDb() {
   try {
-    if (!fs.existsSync(DB_FILE_PATH)) {
-      fs.writeFileSync(DB_FILE_PATH, JSON.stringify({ punches: [] }, null, 2), 'utf-8');
+    const targetPath = getBiometricDbPath();
+    if (!fs.existsSync(targetPath)) {
+      const dir = path.dirname(targetPath);
+      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(targetPath, JSON.stringify({ punches: [] }, null, 2), 'utf-8');
     }
   } catch (_) {
     // In read-only cloud filesystems (Vercel), ignore safely
@@ -74,7 +109,8 @@ export function saveLocalPunches(
 
     if (saved > 0) {
       try {
-        fs.writeFileSync(DB_FILE_PATH, JSON.stringify({ punches: existingPunches }, null, 2), 'utf-8');
+        const targetPath = getBiometricDbPath();
+        fs.writeFileSync(targetPath, JSON.stringify({ punches: existingPunches }, null, 2), 'utf-8');
       } catch (writeErr: any) {
         console.warn('[Local Biometric DB Safe Notice]: Read-only filesystem. Punches kept in memory.');
       }
@@ -90,8 +126,9 @@ export function saveLocalPunches(
 function getLocalJsonPunches(): RawBiometricPunch[] {
   try {
     initDb();
-    if (fs.existsSync(DB_FILE_PATH)) {
-      const data = fs.readFileSync(DB_FILE_PATH, 'utf-8');
+    const targetPath = getBiometricDbPath();
+    if (fs.existsSync(targetPath)) {
+      const data = fs.readFileSync(targetPath, 'utf-8');
       const parsed = JSON.parse(data);
       return parsed.punches || [];
     }
@@ -110,7 +147,7 @@ async function fetchDirectMachinePunches(): Promise<RawBiometricPunch[]> {
     let machinePort = Number(process.env.BIOMETRIC_DEVICE_PORT || process.env.BIOMETRIC_MACHINE_PORT) || 4370;
 
     if (!machineIp) {
-      const configPath = path.join(process.cwd(), 'biometric.config.json');
+      const configPath = getBiometricConfigPath();
       if (fs.existsSync(configPath)) {
         const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
         if (config.machine?.ip) machineIp = config.machine.ip;
@@ -187,7 +224,7 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
     let mysqlTable = process.env.BIOMETRIC_MYSQL_TABLE || process.env.MYSQL_TABLE || 'AttendanceLogs';
 
     if (!mysqlHost) {
-      const configPath = path.join(process.cwd(), 'biometric.config.json');
+      const configPath = getBiometricConfigPath();
       if (fs.existsSync(configPath)) {
         const config = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
         const mysqlConfig = config.mysql;
@@ -312,7 +349,8 @@ export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
 
   if (newPullsToSave > 0) {
     try {
-      fs.writeFileSync(DB_FILE_PATH, JSON.stringify({ punches: pushedLogs }, null, 2), 'utf-8');
+      const targetPath = getBiometricDbPath();
+      fs.writeFileSync(targetPath, JSON.stringify({ punches: pushedLogs }, null, 2), 'utf-8');
     } catch (_) {}
   }
 

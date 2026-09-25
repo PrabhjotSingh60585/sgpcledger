@@ -5,10 +5,24 @@ import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
+function getBiometricConfigPath(): string {
+  if (process.env.SGPC_USER_DATA_DIR) {
+    const userPath = path.join(process.env.SGPC_USER_DATA_DIR, 'biometric.config.json');
+    if (fs.existsSync(userPath)) return userPath;
+  }
+  const cwdPath = path.join(process.cwd(), 'biometric.config.json');
+  if (fs.existsSync(cwdPath)) return cwdPath;
+  if (process.env.APPDATA) {
+    const appDataPath = path.join(process.env.APPDATA, 'SGPC Ledger', 'biometric.config.json');
+    if (fs.existsSync(appDataPath)) return appDataPath;
+  }
+  return cwdPath;
+}
+
 function getResolvedConfig() {
   let diskConfig: any = {};
   try {
-    const configPath = path.join(process.cwd(), 'biometric.config.json');
+    const configPath = getBiometricConfigPath();
     if (fs.existsSync(configPath)) {
       diskConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
     }
@@ -177,7 +191,7 @@ export async function POST(req: Request) {
 
     // 2. Persist to local disk if filesystem is writable (desktop / local mode)
     try {
-      const configPath = path.join(process.cwd(), 'biometric.config.json');
+      const configPath = getBiometricConfigPath();
       fs.writeFileSync(configPath, JSON.stringify(updatedConfig, null, 2), 'utf-8');
     } catch (_) {
       // In cloud / read-only filesystem, file write is safely ignored

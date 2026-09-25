@@ -46,6 +46,109 @@ function saveDesktopConfig(newConfig) {
 const desktopConfig = loadDesktopConfig();
 
 /**
+ * Automatically loads .env.local and sets up working environment for Standalone Next.js
+ */
+function loadEnvironmentVariables() {
+  const userDataDir = app.getPath('userData');
+  process.env.SGPC_USER_DATA_DIR = userDataDir;
+
+  const possibleEnvFiles = [
+    path.join(__dirname, '.env.local'),
+    path.join(__dirname, '.env'),
+    path.join(__dirname, '.next', 'standalone', '.env.local'),
+    path.join(__dirname, '.next', 'standalone', 'sgpcledger', '.env.local'),
+    path.join(userDataDir, '.env.local'),
+  ];
+
+  for (const envFile of possibleEnvFiles) {
+    try {
+      if (fs.existsSync(envFile)) {
+        const content = fs.readFileSync(envFile, 'utf8');
+        content.split(/\r?\n/).forEach((line) => {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith('#')) return;
+          const eqIdx = trimmed.indexOf('=');
+          if (eqIdx > 0) {
+            const key = trimmed.substring(0, eqIdx).trim();
+            let val = trimmed.substring(eqIdx + 1).trim();
+            if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+              val = val.slice(1, -1);
+            }
+            if (val.includes('\\n')) {
+              val = val.replace(/\\n/g, '\n');
+            }
+            if (!process.env[key]) {
+              process.env[key] = val;
+            }
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  // Institutional fallbacks
+  if (!process.env.FIREBASE_PROJECT_ID) process.env.FIREBASE_PROJECT_ID = 'studio-2642813347-1f8c4';
+  if (!process.env.FIREBASE_CLIENT_EMAIL) process.env.FIREBASE_CLIENT_EMAIL = 'firebase-adminsdk-fbsvc@studio-2642813347-1f8c4.iam.gserviceaccount.com';
+  if (!process.env.GMAIL_USER) process.env.GMAIL_USER = 'babaajapalsingh@gmail.com';
+  if (!process.env.GMAIL_APP_PASSWORD) process.env.GMAIL_APP_PASSWORD = 'wnibrxpulzqwfbnw';
+  if (!process.env.SMTP_HOST) process.env.SMTP_HOST = 'smtp.gmail.com';
+  if (!process.env.SMTP_PORT) process.env.SMTP_PORT = '587';
+  if (!process.env.SGPC_NOREPLY_EMAIL) process.env.SGPC_NOREPLY_EMAIL = 'babaajapalsingh@gmail.com';
+  if (!process.env.SGPC_FROM_NAME) process.env.SGPC_FROM_NAME = 'SGPC LEDGER';
+  if (!process.env.NEXT_PUBLIC_APP_URL) process.env.NEXT_PUBLIC_APP_URL = 'https://sgpcledger.org';
+}
+
+/**
+ * Initializes and synchronizes biometric database & configuration
+ */
+function setupBiometricStorage() {
+  const userDataDir = app.getPath('userData');
+  const userBioConfig = path.join(userDataDir, 'biometric.config.json');
+  const userBioDb = path.join(userDataDir, 'local_biometric_db.json');
+
+  const bundledBioConfig = path.join(__dirname, 'biometric.config.json');
+  const bundledBioDb = path.join(__dirname, 'local_biometric_db.json');
+
+  // Copy bundled config to user AppData if missing
+  if (!fs.existsSync(userBioConfig)) {
+    if (fs.existsSync(bundledBioConfig)) {
+      try { fs.copyFileSync(bundledBioConfig, userBioConfig); } catch (_) {}
+    } else {
+      const defaultBio = {
+        apiEnabled: true,
+        apiKey: "SGPC_LOCAL_BIO_SECRET_2025",
+        allowedIPs: ["127.0.0.1", "192.168.", "10."],
+        machine: { ip: "192.168.018.198", port: 5005 },
+        mysql: { host: "127.0.0.1", user: "root", password: "", database: "sgpc ledger", port: 3306, table: "AttendanceLogs" }
+      };
+      try { fs.writeFileSync(userBioConfig, JSON.stringify(defaultBio, null, 2), 'utf8'); } catch (_) {}
+    }
+  }
+
+  // Copy bundled or create db in user AppData
+  if (!fs.existsSync(userBioDb)) {
+    if (fs.existsSync(bundledBioDb)) {
+      try { fs.copyFileSync(bundledBioDb, userBioDb); } catch (_) {}
+    } else {
+      try { fs.writeFileSync(userBioDb, JSON.stringify({ punches: [] }, null, 2), 'utf8'); } catch (_) {}
+    }
+  }
+
+  // Also ensure standalone directory has access to biometric configs
+  const standaloneDir = path.join(__dirname, '.next', 'standalone');
+  if (fs.existsSync(standaloneDir)) {
+    const standaloneBioConfig = path.join(standaloneDir, 'biometric.config.json');
+    const standaloneBioDb = path.join(standaloneDir, 'local_biometric_db.json');
+    if (!fs.existsSync(standaloneBioConfig) && fs.existsSync(userBioConfig)) {
+      try { fs.copyFileSync(userBioConfig, standaloneBioConfig); } catch (_) {}
+    }
+    if (!fs.existsSync(standaloneBioDb) && fs.existsSync(userBioDb)) {
+      try { fs.copyFileSync(userBioDb, standaloneBioDb); } catch (_) {}
+    }
+  }
+}
+
+/**
  * Configure automatic permissions acceptance so user is never prompted at install/runtime
  */
 function setupAutoPermissions() {
@@ -338,6 +441,38 @@ function buildApplicationMenu(currentUrl, mode) {
       ],
     },
     {
+      label: 'Biometrics & Storage',
+      submenu: [
+        {
+          label: '🕒 Open Biometric Attendance Matrix',
+          click: () => {
+            if (mainWindow) {
+              const base = activeEngineMode === 'local' ? `http://127.0.0.1:${process.env.PORT || 34567}` : (desktopConfig.cloudUrl || 'https://sgpcledger.org');
+              mainWindow.loadURL(`${base}/dashboard/salary`);
+            }
+          },
+        },
+        {
+          label: '📁 Open Biometric Database & AppData Folder',
+          click: () => {
+            const userDataDir = app.getPath('userData');
+            shell.openPath(userDataDir);
+          },
+        },
+        {
+          label: '⚙️ Open Local Biometric Config (biometric.config.json)',
+          click: () => {
+            const userBioConfig = path.join(app.getPath('userData'), 'biometric.config.json');
+            if (fs.existsSync(userBioConfig)) {
+              shell.openPath(userBioConfig);
+            } else {
+              shell.openPath(app.getPath('userData'));
+            }
+          },
+        },
+      ],
+    },
+    {
       label: 'View',
       submenu: [
         { role: 'reload', accelerator: 'F5' },
@@ -398,6 +533,8 @@ async function determineAndLoadTargetUrl(port) {
 function createWindow() {
   createSplashWindow();
   setupAutoPermissions();
+  loadEnvironmentVariables();
+  setupBiometricStorage();
 
   mainWindow = new BrowserWindow({
     width: 1366,
@@ -440,6 +577,9 @@ function createWindow() {
     // -------------------------------------------------------------
     // Production: Always start local Next.js standalone engine in background
     // -------------------------------------------------------------
+    loadEnvironmentVariables();
+    setupBiometricStorage();
+
     const standaloneDir = path.join(__dirname, '.next', 'standalone');
     const directServer = path.join(standaloneDir, 'server.js');
     const nestedServer = path.join(standaloneDir, 'sgpcledger', 'server.js');
@@ -495,7 +635,11 @@ function createWindow() {
   });
 }
 
-app.on('ready', createWindow);
+app.on('ready', () => {
+  loadEnvironmentVariables();
+  setupBiometricStorage();
+  createWindow();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
