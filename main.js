@@ -16,11 +16,16 @@ const configPath = path.join(app.getPath('userData'), 'desktop-config.json');
 function loadDesktopConfig() {
   try {
     if (fs.existsSync(configPath)) {
-      return JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+      if (parsed.cloudUrl && parsed.cloudUrl.includes('vercel.app')) {
+        parsed.cloudUrl = 'https://sgpcledger.org';
+        fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2), 'utf8');
+      }
+      return parsed;
     }
   } catch (_) {}
   return {
-    cloudUrl: 'https://sgpcledger.vercel.app',
+    cloudUrl: 'https://sgpcledger.org',
     mode: 'auto', // 'auto' (try cloud first with offline fallback), 'local' (force local server), 'cloud'
     autoUpdate: true,
   };
@@ -253,7 +258,7 @@ function buildApplicationMenu(currentUrl, mode) {
             activeEngineMode = 'cloud';
             saveDesktopConfig({ mode: 'cloud' });
             if (mainWindow) {
-              mainWindow.loadURL(desktopConfig.cloudUrl || 'https://sgpcledger.vercel.app');
+              mainWindow.loadURL(desktopConfig.cloudUrl || 'https://sgpcledger.org');
               updateWindowTitle('Live Cloud');
             }
           },
@@ -291,7 +296,7 @@ function buildApplicationMenu(currentUrl, mode) {
               .showMessageBox(mainWindow, {
                 type: 'question',
                 title: 'Cloud URL Configuration',
-                message: `Current Cloud Endpoint: ${desktopConfig.cloudUrl || 'https://sgpcledger.vercel.app'}`,
+                message: `Current Cloud Endpoint: ${desktopConfig.cloudUrl || 'https://sgpcledger.org'}`,
                 detail: 'To point to a different deployment, edit desktop-config.json in your user settings.',
                 buttons: ['Open Config Folder', 'OK'],
               })
@@ -361,7 +366,7 @@ function updateWindowTitle(statusSuffix) {
 
 async function determineAndLoadTargetUrl(port) {
   const localUrl = `http://127.0.0.1:${port}`;
-  const cloudUrl = desktopConfig.cloudUrl || 'https://sgpcledger.vercel.app';
+  const cloudUrl = desktopConfig.cloudUrl || 'https://sgpcledger.org';
 
   if (activeEngineMode === 'local') {
     mainWindow.loadURL(localUrl);
