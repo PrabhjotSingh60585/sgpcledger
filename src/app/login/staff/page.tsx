@@ -42,7 +42,6 @@ export default function StaffLoginPage() {
           if (!active) return;
           if (snap.exists()) {
             const role = snap.data()?.role;
-            // Staff are role='user' in the system
             if (role === 'user' || role === 'hr' || role === 'payroll_officer') {
               router.push('/dashboard');
             } else {
@@ -107,7 +106,6 @@ export default function StaffLoginPage() {
         const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
         if (snap.exists()) profile = snap.data();
       }
-
       const staffRoles = ['user', 'hr', 'payroll_officer'];
       if (!profile || !staffRoles.includes(profile.role)) {
         await import('firebase/auth').then(({ signOut }) => signOut(auth));
@@ -115,11 +113,9 @@ export default function StaffLoginPage() {
         setIsSubmitting(false);
         return;
       }
-
       try {
         await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role: profile.role, displayName: profile.displayName || profile.name, branchId: profile.branchId });
       } catch (_) {}
-
       if (profile.twoFactorEnabled) {
         setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
@@ -127,9 +123,8 @@ export default function StaffLoginPage() {
         setIsSubmitting(false);
         return;
       }
-
       clearLoginLockout(cleanEmail);
-      toast({ title: 'Staff Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Staff portal access granted.` });
+      toast({ title: 'Staff Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}.` });
       router.push('/dashboard');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
@@ -142,78 +137,185 @@ export default function StaffLoginPage() {
 
   if (loading && !isTwoFactorPending) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-[#07172c]">
+      <div className="flex min-h-screen w-full items-center justify-center" style={{ background: '#040f07' }}>
         <div className="flex flex-col items-center gap-4"><Logo /><p className="text-emerald-400 text-sm font-medium animate-pulse">Verifying staff credentials...</p></div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-[#071a0f] via-[#0a2015] to-[#050f08] flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff06_1px,transparent_1px),linear-gradient(to_bottom,#ffffff06_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
-      <div className="absolute top-[-10%] left-[20%] w-[500px] h-[500px] rounded-full bg-emerald-500/10 blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[10%] w-[400px] h-[400px] rounded-full bg-emerald-600/8 blur-[120px] pointer-events-none" />
+    <div className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden"
+      style={{ background: 'linear-gradient(135deg, #020c05 0%, #051209 30%, #091f10 60%, #030a05 100%)' }}>
 
-      <div className="relative z-10 w-full max-w-md">
-        <Link href="/login" className="inline-flex items-center gap-2 text-white/40 hover:text-emerald-400 text-xs font-bold uppercase tracking-widest mb-8 transition-colors group">
+      {/* Animated grid — emerald tinted */}
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#10b981_1px,transparent_1px),linear-gradient(to_bottom,#10b981_1px,transparent_1px)] bg-[size:60px_60px] opacity-[0.035] pointer-events-none" />
+
+      {/* Glowing orbs — STAFF = EMERALD/TEAL */}
+      <div className="absolute top-[-5%] left-[15%] w-[700px] h-[700px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.18) 0%, transparent 70%)' }} />
+      <div className="absolute bottom-[-10%] right-[8%] w-[500px] h-[500px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(20,184,166,0.15) 0%, transparent 70%)' }} />
+      <div className="absolute top-[45%] right-[30%] w-[350px] h-[350px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(5,150,105,0.1) 0%, transparent 70%)' }} />
+
+      {/* Floating dots */}
+      <div className="absolute top-[18%] left-[7%] w-2 h-2 rounded-full bg-emerald-400/40 animate-pulse" />
+      <div className="absolute top-[72%] left-[20%] w-1.5 h-1.5 rounded-full bg-teal-400/30 animate-pulse" style={{ animationDelay: '0.8s' }} />
+      <div className="absolute top-[28%] right-[9%] w-2 h-2 rounded-full bg-emerald-500/30 animate-pulse" style={{ animationDelay: '1.3s' }} />
+      <div className="absolute bottom-[18%] right-[22%] w-1 h-1 rounded-full bg-teal-300/50 animate-pulse" style={{ animationDelay: '0.3s' }} />
+
+      {/* Vertical accent lines */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-0 left-[28%] w-px h-full bg-gradient-to-b from-transparent via-emerald-500/10 to-transparent" />
+        <div className="absolute top-0 right-[28%] w-px h-full bg-gradient-to-b from-transparent via-teal-400/8 to-transparent" />
+      </div>
+
+      <div className="relative z-10 w-full max-w-[420px]">
+        {/* Back link */}
+        <Link href="/login" className="inline-flex items-center gap-2 text-emerald-500/50 hover:text-emerald-300 text-xs font-bold uppercase tracking-widest mb-8 transition-all group">
           <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
           All Portals
         </Link>
 
-        <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl">
-          <div className="flex flex-col items-center gap-4 mb-8">
-            <Logo className="w-32" />
-            <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30">
-              <Users className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="text-[11px] font-black uppercase tracking-widest text-emerald-400">Staff Login Portal</span>
-            </div>
-            <div className="text-center space-y-1">
-              <h1 className="text-2xl font-black text-white tracking-tight">Staff Access</h1>
-              <p className="text-white/40 text-sm font-medium">Counter Entry · Donations · Leaves · Fee Collection · Attendance</p>
-            </div>
+        {/* Role indicator strip */}
+        <div className="flex items-center gap-3 mb-5">
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent" />
+          <div className="flex items-center gap-2 px-4 py-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10">
+            <Users className="h-3 w-3 text-emerald-400" />
+            <span className="text-[10px] font-black uppercase tracking-[3px] text-emerald-400">Staff Portal</span>
           </div>
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent" />
+        </div>
 
-          {lockoutStatus.isLocked && (
-            <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-red-500/10 border border-red-500/20">
-              <Lock className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
-              <div>
-                <p className="text-xs font-black text-red-300 uppercase tracking-wider">Account Locked</p>
-                <p className="text-xs text-red-400/80 mt-0.5">Unlocks in <span className="font-black text-red-300">{formatTimer(lockoutStatus.remainingSeconds)}</span></p>
+        {/* Card */}
+        <div className="relative rounded-[28px] overflow-hidden shadow-2xl"
+          style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(24px)', border: '1px solid rgba(16,185,129,0.22)', boxShadow: '0 0 60px rgba(16,185,129,0.09), 0 32px 64px rgba(0,0,0,0.55)' }}>
+
+          {/* Top accent bar */}
+          <div className="h-1 w-full bg-gradient-to-r from-emerald-700 via-teal-400 to-emerald-500" />
+
+          <div className="p-8 pt-7">
+            {/* Header */}
+            <div className="flex flex-col items-center gap-5 mb-8">
+              {/* Icon badge */}
+              <div className="relative">
+                <div className="absolute inset-0 rounded-2xl blur-xl opacity-60"
+                  style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.7) 0%, transparent 70%)' }} />
+                <div className="relative w-16 h-16 rounded-2xl flex items-center justify-center"
+                  style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.3) 0%, rgba(20,184,166,0.2) 100%)', border: '1px solid rgba(16,185,129,0.45)' }}>
+                  <Users className="h-8 w-8 text-emerald-300" />
+                </div>
+              </div>
+
+              <div className="text-center space-y-1.5">
+                <Logo className="mx-auto w-28 mb-1" />
+                <h1 className="text-3xl font-black text-white tracking-tight">Staff Access</h1>
+                <p className="text-white/35 text-[11px] font-semibold leading-relaxed">
+                  Counter Entry · Donations · Leaves · Fee Collection
+                </p>
               </div>
             </div>
-          )}
 
-          <form onSubmit={handleLogin} className="space-y-5">
-            <div className="space-y-2">
-              <Label className="text-[11px] font-black uppercase tracking-widest text-white/50">Staff Email</Label>
-              <Input id="staff-email" type="email" placeholder="staff@sgpc.org" value={email} onChange={e => setEmail(e.target.value)} required disabled={isSubmitting || lockoutStatus.isLocked} className="h-12 rounded-2xl bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-emerald-500/50 font-medium" />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[11px] font-black uppercase tracking-widest text-white/50">Password</Label>
-              <div className="relative">
-                <Input id="staff-password" type={showPassword ? 'text' : 'password'} placeholder="••••••••••••" value={password} onChange={e => setPassword(e.target.value)} required disabled={isSubmitting || lockoutStatus.isLocked} className="h-12 rounded-2xl bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-emerald-500/50 font-medium pr-12" />
-                <button type="button" onClick={() => setShowPassword(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-emerald-400 transition-colors">
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            {/* Lockout warning */}
+            {lockoutStatus.isLocked && (
+              <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl"
+                style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)' }}>
+                <Lock className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-black text-red-300 uppercase tracking-wider">Account Locked</p>
+                  <p className="text-xs text-red-400/80 mt-0.5">Unlocks in <span className="font-black text-red-300">{formatTimer(lockoutStatus.remainingSeconds)}</span></p>
+                </div>
+              </div>
+            )}
+
+            {/* Form */}
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Email</Label>
+                <Input
+                  id="staff-email"
+                  type="email"
+                  placeholder="staff@sgpc.org"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                  disabled={isSubmitting || lockoutStatus.isLocked}
+                  className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
+                  style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Password</Label>
+                <div className="relative">
+                  <Input
+                    id="staff-password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="••••••••••••"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    required
+                    disabled={isSubmitting || lockoutStatus.isLocked}
+                    className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium pr-12"
+                    style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
+                  />
+                  <button type="button" onClick={() => setShowPassword(p => !p)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-emerald-400 transition-colors">
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  id="staff-login-btn"
+                  type="submit"
+                  disabled={isSubmitting || lockoutStatus.isLocked || !email || !password}
+                  className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
+                  style={{ background: 'linear-gradient(135deg, #059669 0%, #10b981 50%, #0d9488 100%)', boxShadow: '0 8px 32px rgba(16,185,129,0.35)' }}
+                >
+                  {isSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Verifying...
+                    </span>
+                  ) : 'Sign In to Staff Portal'}
+                </Button>
+              </div>
+
+              <div className="text-center">
+                <button type="button" onClick={() => setIsResetDialogOpen(true)}
+                  className="text-[11px] text-white/25 hover:text-emerald-400 font-bold uppercase tracking-wider transition-colors">
+                  Forgot Password? Reset via OTP
                 </button>
               </div>
-            </div>
-            <Button id="staff-login-btn" type="submit" disabled={isSubmitting || lockoutStatus.isLocked || !email || !password} className="w-full h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-emerald-600/20 active:scale-[0.98] transition-all">
-              {isSubmitting ? <span className="flex items-center gap-2"><span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Verifying...</span> : 'Sign In to Staff Portal'}
-            </Button>
-            <div className="text-center">
-              <button type="button" onClick={() => setIsResetDialogOpen(true)} className="text-xs text-white/30 hover:text-emerald-400 font-bold uppercase tracking-wider transition-colors">Forgot Password? Reset via OTP</button>
-            </div>
-          </form>
+            </form>
 
-          <div className="mt-8 pt-6 border-t border-white/8">
-            <p className="text-center text-[10px] font-black uppercase tracking-widest text-white/20 mb-3">Other Portals</p>
-            <div className="grid grid-cols-2 gap-2">
-              <Link href="/login/branch" className="flex items-center justify-center h-9 rounded-xl bg-white/5 hover:bg-amber-500/10 border border-white/8 hover:border-amber-500/20 text-white/40 hover:text-amber-300 text-[10px] font-black uppercase tracking-wider transition-all">Branch Portal</Link>
-              <Link href="/login/admin" className="flex items-center justify-center h-9 rounded-xl bg-white/5 hover:bg-indigo-500/10 border border-white/8 hover:border-indigo-500/20 text-white/40 hover:text-indigo-300 text-[10px] font-black uppercase tracking-wider transition-all">Admin Portal</Link>
+            {/* Divider + other portals */}
+            <div className="mt-7 pt-6 space-y-3" style={{ borderTop: '1px solid rgba(16,185,129,0.12)' }}>
+              <p className="text-center text-[9px] font-black uppercase tracking-[3px] text-white/20">Other Portals</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Link href="/login/branch"
+                  className="flex items-center justify-center h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
+                  style={{ background: 'rgba(217,119,6,0.08)', border: '1px solid rgba(217,119,6,0.15)', color: 'rgba(251,191,36,0.6)' }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217,119,6,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(251,191,36,1)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217,119,6,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(251,191,36,0.6)'; }}>
+                  Branch Portal
+                </Link>
+                <Link href="/login/admin"
+                  className="flex items-center justify-center h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
+                  style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)', color: 'rgba(165,180,252,0.6)' }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(165,180,252,1)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(165,180,252,0.6)'; }}>
+                  Admin Portal
+                </Link>
+              </div>
             </div>
           </div>
         </div>
-        <p className="text-center text-[10px] text-white/15 font-bold uppercase tracking-widest mt-6">SGPC LedgerLink ERP · Staff Operations</p>
+
+        <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
+          SGPC LedgerLink ERP · Staff Operations
+        </p>
       </div>
 
       <OtpPasswordResetDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen} />

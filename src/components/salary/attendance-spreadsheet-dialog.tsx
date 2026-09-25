@@ -886,23 +886,45 @@ export function AttendanceSpreadsheetDialog({
   };
 
   // Google Sheets Embed Processor
+  // ⚠️ KEY FIX: Use /pub?output=html instead of /htmlembed
+  // /htmlembed requires Google account sign-in.
+  // /pub?output=html works publicly as long as the sheet is:
+  //   1. Published to web (File → Share → Publish to web), OR
+  //   2. Shared as "Anyone with the link can view"
   const handleLoadGoogleSheet = () => {
     if (!googleSheetUrl) return;
 
     try {
       let embed = googleSheetUrl.trim();
-      // Handle standard Google Sheet edit link: https://docs.google.com/spreadsheets/d/{ID}/edit...
+
+      // Case 1: Already a /pub embed URL — use as-is
+      if (embed.includes('/pub')) {
+        setGoogleSheetEmbedUrl(embed);
+        setIsGoogleSheetLoaded(true);
+        toast({ title: 'Google Sheet Connected', description: 'Published sheet loaded — no sign-in required.' });
+        return;
+      }
+
+      // Case 2: Standard edit/view link — extract sheet ID and convert to /pub?output=html
       const match = embed.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
       if (match && match[1]) {
         const sheetId = match[1];
-        embed = `https://docs.google.com/spreadsheets/d/${sheetId}/htmlembed?widget=true&headers=false`;
+        // /pub?output=html loads WITHOUT requiring Google sign-in
+        // Requires: File → Share → "Anyone with the link" OR File → Publish to web
+        embed = `https://docs.google.com/spreadsheets/d/${sheetId}/pub?output=html&widget=true`;
+        setGoogleSheetEmbedUrl(embed);
+        setIsGoogleSheetLoaded(true);
+        toast({
+          title: 'Google Sheet Connected',
+          description: 'Sheet loading — make sure it is shared as "Anyone with the link can view".',
+        });
+        return;
       }
+
+      // Case 3: Unknown URL format — try loading as-is
       setGoogleSheetEmbedUrl(embed);
       setIsGoogleSheetLoaded(true);
-      toast({
-        title: 'Google Sheet Connected',
-        description: 'Google Sheet loaded inside the app.',
-      });
+      toast({ title: 'Sheet URL Loaded', description: 'Attempting to display the provided URL.' });
     } catch (e: any) {
       toast({
         variant: 'destructive',
@@ -1728,10 +1750,30 @@ export function AttendanceSpreadsheetDialog({
       ) : (
         /* Google Sheets Embedded Live Hub */
         <div className="flex-1 flex flex-col p-6 space-y-4 bg-slate-100 overflow-hidden">
+
+          {/* ✅ How-to notice — explains why sign-in was needed and how to fix it */}
+          <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200">
+            <div className="shrink-0 mt-0.5 h-5 w-5 rounded-full bg-amber-400 flex items-center justify-center">
+              <span className="text-white text-[10px] font-black">!</span>
+            </div>
+            <div>
+              <p className="text-[11px] font-black text-amber-800 uppercase tracking-wide">No Google Sign-In Required — One-time Sheet Setup</p>
+              <p className="text-[11px] text-amber-700 mt-0.5 leading-relaxed">
+                To embed your sheet without logging in, open your Google Sheet → <strong>Share</strong> → set to{' '}
+                <strong>&quot;Anyone with the link — Viewer&quot;</strong>. Then paste the link below.
+                The app auto-converts it to a public embed URL.
+              </p>
+              <p className="text-[10px] text-amber-600 mt-1">
+                💡 Tip: For salary/attendance, use <strong>Export Matrix (.xlsx)</strong> below to upload a pre-filled sheet to Google Sheets instantly.
+              </p>
+            </div>
+          </div>
+
           <div className="bg-white p-4 rounded-2xl shadow-xs border flex flex-wrap items-center justify-between gap-4">
             <div className="flex-1 min-w-[280px] space-y-1">
               <Label className="text-[10px] font-black uppercase text-slate-500">
-                Google Sheets Shareable Link or Embed URL
+                Google Sheets Link{' '}
+                <span className="text-emerald-600 normal-case font-semibold">(Paste edit/view link — no sign-in needed if shared publicly)</span>
               </Label>
               <div className="flex gap-2">
                 <Input
@@ -1744,12 +1786,12 @@ export function AttendanceSpreadsheetDialog({
                   onClick={handleLoadGoogleSheet}
                   className="h-10 px-5 rounded-xl font-black text-xs uppercase bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
                 >
-                  Open in App
+                  Load Sheet
                 </Button>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               {googleSheetUrl && (
                 <Button
                   variant="outline"
@@ -1757,7 +1799,7 @@ export function AttendanceSpreadsheetDialog({
                   className="h-10 rounded-xl font-bold text-xs gap-1.5 border-slate-200"
                 >
                   <ExternalLink className="h-4 w-4" />
-                  Open in Google Sheets (New Tab)
+                  Open in Google Sheets
                 </Button>
               )}
               <Button
@@ -1766,7 +1808,7 @@ export function AttendanceSpreadsheetDialog({
                 className="h-10 rounded-xl font-bold text-xs gap-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
               >
                 <Download className="h-4 w-4" />
-                Export Matrix for Google Sheets (.xlsx)
+                Export Matrix (.xlsx) for Google Sheets
               </Button>
               {!isEmbedded && (
                 <Button

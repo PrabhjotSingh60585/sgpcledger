@@ -5,7 +5,7 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useUser, useAuth, firestore } from '@/firebase';
 import { doc, getDoc, query, collection, where, getDocs } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Building2, Eye, EyeOff, Lock, ShieldAlert, Clock, AlertTriangle, WifiOff, ArrowLeft } from 'lucide-react';
+import { Building2, Eye, EyeOff, Lock, ArrowLeft, Landmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -40,7 +40,6 @@ export default function BranchLoginPage() {
     setLockoutStatus(getLoginLockoutStatus(e));
   }, []);
 
-  // If already logged in, verify role then redirect
   useEffect(() => {
     let active = true;
     const check = async () => {
@@ -53,7 +52,6 @@ export default function BranchLoginPage() {
             if (role === 'branch') {
               router.push('/dashboard');
             } else {
-              // Wrong role — sign out
               await import('firebase/auth').then(({ signOut }) => signOut(auth!));
               toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This account is not a Branch account. Please use the correct login portal.' });
             }
@@ -88,7 +86,6 @@ export default function BranchLoginPage() {
     setIsSubmitting(true);
     const cleanEmail = email.trim().toLowerCase();
 
-    // Offline mode
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       const offRes = await verifyOfflineCredentials(cleanEmail, password);
       if (offRes.success && offRes.profile) {
@@ -111,37 +108,26 @@ export default function BranchLoginPage() {
     try {
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
       const uid = cred.user.uid;
-
-      // Verify this is a branch account
       let profile: any = null;
       if (firestore) {
         const snap = await getDoc(doc(firestore, 'users', uid));
-        if (snap.exists()) {
-          profile = snap.data();
-        }
+        if (snap.exists()) profile = snap.data();
       }
-
       if (!profile) {
         await import('firebase/auth').then(({ signOut }) => signOut(auth));
         toast({ variant: 'destructive', title: 'Account Not Found', description: 'No branch profile found for this account.' });
         setIsSubmitting(false);
         return;
       }
-
       if (profile.role !== 'branch') {
         await import('firebase/auth').then(({ signOut }) => signOut(auth));
-        const portalMap: Record<string, string> = { admin: '/login/admin', user: '/login/staff', superadmin: '/login/super-admin' };
         toast({ variant: 'destructive', title: '🚫 Wrong Login Portal', description: `This account is registered as "${profile.role}". Please use the correct login page.` });
         setIsSubmitting(false);
         return;
       }
-
-      // Cache for offline
       try {
         await cacheOfflineUserCredentials(cleanEmail, password, { uid, email: cleanEmail, role: profile.role, displayName: profile.displayName || profile.name, branchId: profile.branchId });
       } catch (_) {}
-
-      // 2FA check
       if (profile.twoFactorEnabled) {
         setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
@@ -149,9 +135,8 @@ export default function BranchLoginPage() {
         setIsSubmitting(false);
         return;
       }
-
       clearLoginLockout(cleanEmail);
-      toast({ title: 'Branch Login Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}. Branch portal access granted.` });
+      toast({ title: 'Branch Login Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}.` });
       router.push('/dashboard');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
@@ -187,112 +172,176 @@ export default function BranchLoginPage() {
   }
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-[#0a1628] via-[#0d1f38] to-[#071020] flex items-center justify-center p-4 relative overflow-hidden">
-      {/* Background effects */}
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff06_1px,transparent_1px),linear-gradient(to_bottom,#ffffff06_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
-      <div className="absolute top-[-10%] left-[20%] w-[500px] h-[500px] rounded-full bg-amber-500/10 blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[10%] w-[400px] h-[400px] rounded-full bg-amber-600/8 blur-[120px] pointer-events-none" />
+    <div className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden"
+      style={{ background: 'linear-gradient(135deg, #020b18 0%, #071428 30%, #0a1f3e 60%, #071020 100%)' }}>
 
-      <div className="relative z-10 w-full max-w-md">
-        {/* Back */}
-        <Link href="/login" className="inline-flex items-center gap-2 text-white/40 hover:text-amber-400 text-xs font-bold uppercase tracking-widest mb-8 transition-colors group">
+      {/* Animated grid */}
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#d97706_1px,transparent_1px),linear-gradient(to_bottom,#d97706_1px,transparent_1px)] bg-[size:60px_60px] opacity-[0.04] pointer-events-none" />
+
+      {/* Glowing orbs — BRANCH = AMBER/GOLD */}
+      <div className="absolute top-[-5%] left-[10%] w-[700px] h-[700px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(217,119,6,0.18) 0%, transparent 70%)' }} />
+      <div className="absolute bottom-[-10%] right-[5%] w-[500px] h-[500px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(251,191,36,0.12) 0%, transparent 70%)' }} />
+      <div className="absolute top-[40%] right-[25%] w-[300px] h-[300px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(245,158,11,0.08) 0%, transparent 70%)' }} />
+
+      {/* Floating dots */}
+      <div className="absolute top-[15%] left-[8%] w-2 h-2 rounded-full bg-amber-500/40 animate-pulse" />
+      <div className="absolute top-[70%] left-[15%] w-1.5 h-1.5 rounded-full bg-amber-400/30 animate-pulse" style={{ animationDelay: '0.7s' }} />
+      <div className="absolute top-[30%] right-[8%] w-2 h-2 rounded-full bg-amber-600/30 animate-pulse" style={{ animationDelay: '1.2s' }} />
+      <div className="absolute bottom-[20%] right-[20%] w-1 h-1 rounded-full bg-yellow-400/50 animate-pulse" style={{ animationDelay: '0.4s' }} />
+
+      {/* Diagonal accent lines */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-0 left-[30%] w-px h-full bg-gradient-to-b from-transparent via-amber-500/10 to-transparent" />
+        <div className="absolute top-0 right-[30%] w-px h-full bg-gradient-to-b from-transparent via-amber-400/8 to-transparent" />
+      </div>
+
+      <div className="relative z-10 w-full max-w-[420px]">
+        {/* Back link */}
+        <Link href="/login" className="inline-flex items-center gap-2 text-amber-500/50 hover:text-amber-400 text-xs font-bold uppercase tracking-widest mb-8 transition-all group">
           <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
           All Portals
         </Link>
 
-        {/* Card */}
-        <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl">
-          {/* Header */}
-          <div className="flex flex-col items-center gap-4 mb-8">
-            <Logo className="w-32" />
-            <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/30">
-              <Building2 className="h-3.5 w-3.5 text-amber-400" />
-              <span className="text-[11px] font-black uppercase tracking-widest text-amber-400">Branch Login Portal</span>
-            </div>
-            <div className="text-center space-y-1">
-              <h1 className="text-2xl font-black text-white tracking-tight">Branch Access</h1>
-              <p className="text-white/40 text-sm font-medium">Salary · Attendance · Advances · Fee Management · Procurement</p>
-            </div>
+        {/* Role indicator strip */}
+        <div className="flex items-center gap-3 mb-5">
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/30 to-transparent" />
+          <div className="flex items-center gap-2 px-4 py-1.5 rounded-full border border-amber-500/30 bg-amber-500/10">
+            <Landmark className="h-3 w-3 text-amber-400" />
+            <span className="text-[10px] font-black uppercase tracking-[3px] text-amber-400">Branch Portal</span>
           </div>
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/30 to-transparent" />
+        </div>
 
-          {/* Lockout warning */}
-          {lockoutStatus.isLocked && (
-            <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-red-500/10 border border-red-500/20">
-              <Lock className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
-              <div>
-                <p className="text-xs font-black text-red-300 uppercase tracking-wider">Account Locked</p>
-                <p className="text-xs text-red-400/80 mt-0.5">Unlocks in <span className="font-black text-red-300">{formatTimer(lockoutStatus.remainingSeconds)}</span></p>
+        {/* Card */}
+        <div className="relative rounded-[28px] overflow-hidden shadow-2xl"
+          style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(24px)', border: '1px solid rgba(217,119,6,0.2)', boxShadow: '0 0 60px rgba(217,119,6,0.08), 0 32px 64px rgba(0,0,0,0.5)' }}>
+
+          {/* Top accent bar */}
+          <div className="h-1 w-full bg-gradient-to-r from-amber-600 via-yellow-400 to-amber-500" />
+
+          <div className="p-8 pt-7">
+            {/* Header */}
+            <div className="flex flex-col items-center gap-5 mb-8">
+              {/* Icon badge */}
+              <div className="relative">
+                <div className="absolute inset-0 rounded-2xl blur-xl opacity-60"
+                  style={{ background: 'radial-gradient(circle, rgba(217,119,6,0.6) 0%, transparent 70%)' }} />
+                <div className="relative w-16 h-16 rounded-2xl flex items-center justify-center"
+                  style={{ background: 'linear-gradient(135deg, rgba(217,119,6,0.3) 0%, rgba(251,191,36,0.15) 100%)', border: '1px solid rgba(217,119,6,0.4)' }}>
+                  <Building2 className="h-8 w-8 text-amber-400" />
+                </div>
+              </div>
+
+              <div className="text-center space-y-1.5">
+                <Logo className="mx-auto w-28 mb-1" />
+                <h1 className="text-3xl font-black text-white tracking-tight">Branch Access</h1>
+                <p className="text-white/35 text-[11px] font-semibold leading-relaxed">
+                  Salary · Attendance · Advances · Fee Management
+                </p>
               </div>
             </div>
-          )}
 
-          {/* Form */}
-          <form onSubmit={handleLogin} className="space-y-5">
-            <div className="space-y-2">
-              <Label className="text-[11px] font-black uppercase tracking-widest text-white/50">Branch Email</Label>
-              <Input
-                id="branch-email"
-                type="email"
-                placeholder="branch@sgpc.org"
-                value={email}
-                onChange={e => { setEmail(e.target.value); refreshLockout(e.target.value); }}
-                required
-                disabled={isSubmitting || lockoutStatus.isLocked}
-                className="h-12 rounded-2xl bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-amber-500/50 focus:ring-amber-500/20 font-medium"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[11px] font-black uppercase tracking-widest text-white/50">Password</Label>
-              <div className="relative">
+            {/* Lockout warning */}
+            {lockoutStatus.isLocked && (
+              <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl"
+                style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)' }}>
+                <Lock className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-black text-red-300 uppercase tracking-wider">Account Locked</p>
+                  <p className="text-xs text-red-400/80 mt-0.5">Unlocks in <span className="font-black text-red-300">{formatTimer(lockoutStatus.remainingSeconds)}</span></p>
+                </div>
+              </div>
+            )}
+
+            {/* Form */}
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Branch Email</Label>
                 <Input
-                  id="branch-password"
-                  type={showPassword ? 'text' : 'password'}
-                  placeholder="••••••••••••"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
+                  id="branch-email"
+                  type="email"
+                  placeholder="branch@sgpc.org"
+                  value={email}
+                  onChange={e => { setEmail(e.target.value); refreshLockout(e.target.value); }}
                   required
                   disabled={isSubmitting || lockoutStatus.isLocked}
-                  className="h-12 rounded-2xl bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-amber-500/50 focus:ring-amber-500/20 font-medium pr-12"
+                  className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
+                  style={{ background: 'rgba(217,119,6,0.06)', border: '1px solid rgba(217,119,6,0.2)', outline: 'none' }}
                 />
-                <button type="button" onClick={() => setShowPassword(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-amber-400 transition-colors">
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Password</Label>
+                <div className="relative">
+                  <Input
+                    id="branch-password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="••••••••••••"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    required
+                    disabled={isSubmitting || lockoutStatus.isLocked}
+                    className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium pr-12"
+                    style={{ background: 'rgba(217,119,6,0.06)', border: '1px solid rgba(217,119,6,0.2)' }}
+                  />
+                  <button type="button" onClick={() => setShowPassword(p => !p)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-amber-400 transition-colors">
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  id="branch-login-btn"
+                  type="submit"
+                  disabled={isSubmitting || lockoutStatus.isLocked || !email || !password}
+                  className="w-full h-12 rounded-xl font-black text-sm uppercase tracking-wider text-slate-950 transition-all active:scale-[0.98]"
+                  style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 50%, #b45309 100%)', boxShadow: '0 8px 32px rgba(217,119,6,0.35)' }}
+                >
+                  {isSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <span className="h-4 w-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
+                      Verifying...
+                    </span>
+                  ) : 'Sign In to Branch Portal'}
+                </Button>
+              </div>
+
+              <div className="text-center">
+                <button type="button" onClick={() => setIsResetDialogOpen(true)}
+                  className="text-[11px] text-white/25 hover:text-amber-400 font-bold uppercase tracking-wider transition-colors">
+                  Forgot Password? Reset via OTP
                 </button>
               </div>
-            </div>
+            </form>
 
-            <Button
-              id="branch-login-btn"
-              type="submit"
-              disabled={isSubmitting || lockoutStatus.isLocked || !email || !password}
-              className="w-full h-12 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm uppercase tracking-wider shadow-lg shadow-amber-500/20 active:scale-[0.98] transition-all"
-            >
-              {isSubmitting ? (
-                <span className="flex items-center gap-2"><span className="h-4 w-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" /> Verifying...</span>
-              ) : 'Sign In to Branch Portal'}
-            </Button>
-
-            <div className="text-center">
-              <button type="button" onClick={() => setIsResetDialogOpen(true)} className="text-xs text-white/30 hover:text-amber-400 font-bold uppercase tracking-wider transition-colors">
-                Forgot Password? Reset via OTP
-              </button>
-            </div>
-          </form>
-
-          {/* Divider + other portals */}
-          <div className="mt-8 pt-6 border-t border-white/8 space-y-2">
-            <p className="text-center text-[10px] font-black uppercase tracking-widest text-white/20 mb-3">Other Portals</p>
-            <div className="grid grid-cols-2 gap-2">
-              <Link href="/login/admin" className="flex items-center justify-center gap-1.5 h-9 rounded-xl bg-white/5 hover:bg-indigo-500/10 border border-white/8 hover:border-indigo-500/20 text-white/40 hover:text-indigo-300 text-[10px] font-black uppercase tracking-wider transition-all">
-                Admin Portal
-              </Link>
-              <Link href="/login/staff" className="flex items-center justify-center gap-1.5 h-9 rounded-xl bg-white/5 hover:bg-emerald-500/10 border border-white/8 hover:border-emerald-500/20 text-white/40 hover:text-emerald-300 text-[10px] font-black uppercase tracking-wider transition-all">
-                Staff Portal
-              </Link>
+            {/* Divider + other portals */}
+            <div className="mt-7 pt-6 space-y-3" style={{ borderTop: '1px solid rgba(217,119,6,0.12)' }}>
+              <p className="text-center text-[9px] font-black uppercase tracking-[3px] text-white/20">Other Portals</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Link href="/login/admin"
+                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
+                  style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)', color: 'rgba(165,180,252,0.6)' }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(165,180,252,1)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(165,180,252,0.6)'; }}>
+                  Admin Portal
+                </Link>
+                <Link href="/login/staff"
+                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
+                  style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.15)', color: 'rgba(110,231,183,0.6)' }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(110,231,183,1)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(110,231,183,0.6)'; }}>
+                  Staff Portal
+                </Link>
+              </div>
             </div>
           </div>
         </div>
 
-        <p className="text-center text-[10px] text-white/15 font-bold uppercase tracking-widest mt-6">
+        <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
           SGPC LedgerLink ERP · Branch Operations
         </p>
       </div>

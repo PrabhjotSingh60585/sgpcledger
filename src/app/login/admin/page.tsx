@@ -105,18 +105,15 @@ export default function AdminLoginPage() {
         const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
         if (snap.exists()) profile = snap.data();
       }
-
       if (!profile || profile.role !== 'admin') {
         await import('firebase/auth').then(({ signOut }) => signOut(auth));
         toast({ variant: 'destructive', title: '🚫 Wrong Login Portal', description: `This account role is "${profile?.role || 'unknown'}". Please use the correct portal.` });
         setIsSubmitting(false);
         return;
       }
-
       try {
         await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role: 'admin', displayName: profile.displayName || profile.name, branchId: profile.branchId });
       } catch (_) {}
-
       if (profile.twoFactorEnabled) {
         setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
@@ -124,7 +121,6 @@ export default function AdminLoginPage() {
         setIsSubmitting(false);
         return;
       }
-
       clearLoginLockout(cleanEmail);
       toast({ title: 'Admin Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Admin clearance granted.` });
       router.push('/dashboard');
@@ -139,78 +135,185 @@ export default function AdminLoginPage() {
 
   if (loading && !isTwoFactorPending) {
     return (
-      <div className="flex min-h-screen w-full items-center justify-center bg-[#07172c]">
+      <div className="flex min-h-screen w-full items-center justify-center" style={{ background: '#07091e' }}>
         <div className="flex flex-col items-center gap-4"><Logo /><p className="text-indigo-400 text-sm font-medium animate-pulse">Verifying admin credentials...</p></div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen w-full bg-gradient-to-br from-[#0a0f28] via-[#0d1435] to-[#07091a] flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff06_1px,transparent_1px),linear-gradient(to_bottom,#ffffff06_1px,transparent_1px)] bg-[size:40px_40px] pointer-events-none" />
-      <div className="absolute top-[-10%] left-[20%] w-[500px] h-[500px] rounded-full bg-indigo-500/12 blur-[140px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[10%] w-[400px] h-[400px] rounded-full bg-indigo-600/8 blur-[120px] pointer-events-none" />
+    <div className="min-h-screen w-full flex items-center justify-center p-4 relative overflow-hidden"
+      style={{ background: 'linear-gradient(135deg, #03040f 0%, #070b24 30%, #0d1240 60%, #060814 100%)' }}>
 
-      <div className="relative z-10 w-full max-w-md">
-        <Link href="/login" className="inline-flex items-center gap-2 text-white/40 hover:text-indigo-400 text-xs font-bold uppercase tracking-widest mb-8 transition-colors group">
+      {/* Animated grid — indigo tinted */}
+      <div className="absolute inset-0 bg-[linear-gradient(to_right,#6366f1_1px,transparent_1px),linear-gradient(to_bottom,#6366f1_1px,transparent_1px)] bg-[size:60px_60px] opacity-[0.04] pointer-events-none" />
+
+      {/* Glowing orbs — ADMIN = INDIGO/VIOLET */}
+      <div className="absolute top-[-5%] right-[10%] w-[700px] h-[700px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(99,102,241,0.2) 0%, transparent 70%)' }} />
+      <div className="absolute bottom-[-10%] left-[5%] w-[500px] h-[500px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(139,92,246,0.15) 0%, transparent 70%)' }} />
+      <div className="absolute top-[50%] left-[40%] w-[400px] h-[400px] rounded-full pointer-events-none"
+        style={{ background: 'radial-gradient(circle, rgba(79,70,229,0.1) 0%, transparent 70%)' }} />
+
+      {/* Floating dots */}
+      <div className="absolute top-[12%] right-[10%] w-2 h-2 rounded-full bg-indigo-400/40 animate-pulse" />
+      <div className="absolute top-[65%] right-[18%] w-1.5 h-1.5 rounded-full bg-violet-400/30 animate-pulse" style={{ animationDelay: '0.9s' }} />
+      <div className="absolute top-[35%] left-[8%] w-2 h-2 rounded-full bg-indigo-500/30 animate-pulse" style={{ animationDelay: '1.4s' }} />
+      <div className="absolute bottom-[22%] left-[25%] w-1 h-1 rounded-full bg-purple-400/50 animate-pulse" style={{ animationDelay: '0.5s' }} />
+
+      {/* Vertical accent lines */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-0 left-[25%] w-px h-full bg-gradient-to-b from-transparent via-indigo-500/12 to-transparent" />
+        <div className="absolute top-0 right-[25%] w-px h-full bg-gradient-to-b from-transparent via-violet-400/10 to-transparent" />
+      </div>
+
+      <div className="relative z-10 w-full max-w-[420px]">
+        {/* Back link */}
+        <Link href="/login" className="inline-flex items-center gap-2 text-indigo-400/50 hover:text-indigo-300 text-xs font-bold uppercase tracking-widest mb-8 transition-all group">
           <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
           All Portals
         </Link>
 
-        <div className="bg-white/5 backdrop-blur-xl border border-white/10 rounded-3xl p-8 shadow-2xl">
-          <div className="flex flex-col items-center gap-4 mb-8">
-            <Logo className="w-32" />
-            <div className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-indigo-500/15 border border-indigo-500/30">
-              <ShieldCheck className="h-3.5 w-3.5 text-indigo-400" />
-              <span className="text-[11px] font-black uppercase tracking-widest text-indigo-400">Admin Login Portal</span>
-            </div>
-            <div className="text-center space-y-1">
-              <h1 className="text-2xl font-black text-white tracking-tight">Admin Clearance</h1>
-              <p className="text-white/40 text-sm font-medium">Verify Branch Data · Manage Users · Audit All Modules</p>
-            </div>
+        {/* Role indicator strip */}
+        <div className="flex items-center gap-3 mb-5">
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-indigo-500/30 to-transparent" />
+          <div className="flex items-center gap-2 px-4 py-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10">
+            <ShieldCheck className="h-3 w-3 text-indigo-400" />
+            <span className="text-[10px] font-black uppercase tracking-[3px] text-indigo-400">Admin Portal</span>
           </div>
+          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-indigo-500/30 to-transparent" />
+        </div>
 
-          {lockoutStatus.isLocked && (
-            <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl bg-red-500/10 border border-red-500/20">
-              <Lock className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
-              <div>
-                <p className="text-xs font-black text-red-300 uppercase tracking-wider">Account Locked</p>
-                <p className="text-xs text-red-400/80 mt-0.5">Unlocks in <span className="font-black text-red-300">{formatTimer(lockoutStatus.remainingSeconds)}</span></p>
+        {/* Card */}
+        <div className="relative rounded-[28px] overflow-hidden shadow-2xl"
+          style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(24px)', border: '1px solid rgba(99,102,241,0.25)', boxShadow: '0 0 60px rgba(99,102,241,0.1), 0 32px 64px rgba(0,0,0,0.6)' }}>
+
+          {/* Top accent bar */}
+          <div className="h-1 w-full bg-gradient-to-r from-indigo-700 via-violet-500 to-indigo-600" />
+
+          <div className="p-8 pt-7">
+            {/* Header */}
+            <div className="flex flex-col items-center gap-5 mb-8">
+              {/* Icon badge */}
+              <div className="relative">
+                <div className="absolute inset-0 rounded-2xl blur-xl opacity-60"
+                  style={{ background: 'radial-gradient(circle, rgba(99,102,241,0.7) 0%, transparent 70%)' }} />
+                <div className="relative w-16 h-16 rounded-2xl flex items-center justify-center"
+                  style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.3) 0%, rgba(139,92,246,0.2) 100%)', border: '1px solid rgba(99,102,241,0.5)' }}>
+                  <ShieldCheck className="h-8 w-8 text-indigo-300" />
+                </div>
+              </div>
+
+              <div className="text-center space-y-1.5">
+                <Logo className="mx-auto w-28 mb-1" />
+                <h1 className="text-3xl font-black text-white tracking-tight">Admin Clearance</h1>
+                <p className="text-white/35 text-[11px] font-semibold leading-relaxed">
+                  Verify Branch Data · Manage Users · Audit All Modules
+                </p>
               </div>
             </div>
-          )}
 
-          <form onSubmit={handleLogin} className="space-y-5">
-            <div className="space-y-2">
-              <Label className="text-[11px] font-black uppercase tracking-widest text-white/50">Admin Email</Label>
-              <Input id="admin-email" type="email" placeholder="admin@sgpcledger.org" value={email} onChange={e => setEmail(e.target.value)} required disabled={isSubmitting || lockoutStatus.isLocked} className="h-12 rounded-2xl bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-indigo-500/50 font-medium" />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-[11px] font-black uppercase tracking-widest text-white/50">Password</Label>
-              <div className="relative">
-                <Input id="admin-password" type={showPassword ? 'text' : 'password'} placeholder="••••••••••••" value={password} onChange={e => setPassword(e.target.value)} required disabled={isSubmitting || lockoutStatus.isLocked} className="h-12 rounded-2xl bg-white/5 border-white/10 text-white placeholder:text-white/20 focus:border-indigo-500/50 font-medium pr-12" />
-                <button type="button" onClick={() => setShowPassword(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-indigo-400 transition-colors">
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            {/* Lockout warning */}
+            {lockoutStatus.isLocked && (
+              <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl"
+                style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)' }}>
+                <Lock className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
+                <div>
+                  <p className="text-xs font-black text-red-300 uppercase tracking-wider">Account Locked</p>
+                  <p className="text-xs text-red-400/80 mt-0.5">Unlocks in <span className="font-black text-red-300">{formatTimer(lockoutStatus.remainingSeconds)}</span></p>
+                </div>
+              </div>
+            )}
+
+            {/* Form */}
+            <form onSubmit={handleLogin} className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-indigo-400/70">Admin Email</Label>
+                <Input
+                  id="admin-email"
+                  type="email"
+                  placeholder="admin@sgpcledger.org"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                  disabled={isSubmitting || lockoutStatus.isLocked}
+                  className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
+                  style={{ background: 'rgba(99,102,241,0.07)', border: '1px solid rgba(99,102,241,0.22)' }}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-indigo-400/70">Password</Label>
+                <div className="relative">
+                  <Input
+                    id="admin-password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="••••••••••••"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    required
+                    disabled={isSubmitting || lockoutStatus.isLocked}
+                    className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium pr-12"
+                    style={{ background: 'rgba(99,102,241,0.07)', border: '1px solid rgba(99,102,241,0.22)' }}
+                  />
+                  <button type="button" onClick={() => setShowPassword(p => !p)}
+                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-indigo-400 transition-colors">
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  id="admin-login-btn"
+                  type="submit"
+                  disabled={isSubmitting || lockoutStatus.isLocked || !email || !password}
+                  className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
+                  style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #6366f1 50%, #7c3aed 100%)', boxShadow: '0 8px 32px rgba(99,102,241,0.4)' }}
+                >
+                  {isSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Verifying...
+                    </span>
+                  ) : 'Sign In to Admin Portal'}
+                </Button>
+              </div>
+
+              <div className="text-center">
+                <button type="button" onClick={() => setIsResetDialogOpen(true)}
+                  className="text-[11px] text-white/25 hover:text-indigo-400 font-bold uppercase tracking-wider transition-colors">
+                  Forgot Password? Reset via OTP
                 </button>
               </div>
-            </div>
-            <Button id="admin-login-btn" type="submit" disabled={isSubmitting || lockoutStatus.isLocked || !email || !password} className="w-full h-12 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-indigo-600/20 active:scale-[0.98] transition-all">
-              {isSubmitting ? <span className="flex items-center gap-2"><span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Verifying...</span> : 'Sign In to Admin Portal'}
-            </Button>
-            <div className="text-center">
-              <button type="button" onClick={() => setIsResetDialogOpen(true)} className="text-xs text-white/30 hover:text-indigo-400 font-bold uppercase tracking-wider transition-colors">Forgot Password? Reset via OTP</button>
-            </div>
-          </form>
+            </form>
 
-          <div className="mt-8 pt-6 border-t border-white/8 space-y-2">
-            <p className="text-center text-[10px] font-black uppercase tracking-widest text-white/20 mb-3">Other Portals</p>
-            <div className="grid grid-cols-2 gap-2">
-              <Link href="/login/branch" className="flex items-center justify-center h-9 rounded-xl bg-white/5 hover:bg-amber-500/10 border border-white/8 hover:border-amber-500/20 text-white/40 hover:text-amber-300 text-[10px] font-black uppercase tracking-wider transition-all">Branch Portal</Link>
-              <Link href="/login/staff" className="flex items-center justify-center h-9 rounded-xl bg-white/5 hover:bg-emerald-500/10 border border-white/8 hover:border-emerald-500/20 text-white/40 hover:text-emerald-300 text-[10px] font-black uppercase tracking-wider transition-all">Staff Portal</Link>
+            {/* Divider + other portals */}
+            <div className="mt-7 pt-6 space-y-3" style={{ borderTop: '1px solid rgba(99,102,241,0.12)' }}>
+              <p className="text-center text-[9px] font-black uppercase tracking-[3px] text-white/20">Other Portals</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Link href="/login/branch"
+                  className="flex items-center justify-center h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
+                  style={{ background: 'rgba(217,119,6,0.08)', border: '1px solid rgba(217,119,6,0.15)', color: 'rgba(251,191,36,0.6)' }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217,119,6,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(251,191,36,1)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217,119,6,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(251,191,36,0.6)'; }}>
+                  Branch Portal
+                </Link>
+                <Link href="/login/staff"
+                  className="flex items-center justify-center h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
+                  style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.15)', color: 'rgba(110,231,183,0.6)' }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(110,231,183,1)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(110,231,183,0.6)'; }}>
+                  Staff Portal
+                </Link>
+              </div>
             </div>
           </div>
         </div>
-        <p className="text-center text-[10px] text-white/15 font-bold uppercase tracking-widest mt-6">SGPC LedgerLink ERP · Admin Clearance</p>
+
+        <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
+          SGPC LedgerLink ERP · Admin Clearance
+        </p>
       </div>
 
       <OtpPasswordResetDialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen} />

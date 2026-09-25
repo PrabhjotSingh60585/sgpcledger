@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { 
   Building2, 
   ShieldCheck, 
@@ -54,15 +55,21 @@ export default function LoginLandingPage() {
           <div className="max-w-4xl xl:max-w-5xl space-y-6">
             <div className="flex flex-wrap items-center gap-3">
               <div className="flex items-center gap-4">
-                <div className="relative">
-                  <div className="absolute inset-0 bg-orange-500 blur-md opacity-30 rounded-xl" />
-                  <div className="relative h-12 w-12 rounded-xl bg-slate-900 border border-orange-500/30 flex items-center justify-center shadow-2xl">
-                    <Landmark className="h-6 w-6 text-orange-400" />
-                  </div>
+                {/* SGPC 3D Shield Badge — real logo */}
+                <div className="relative shrink-0">
+                  <div className="absolute inset-0 rounded-2xl blur-lg opacity-50" style={{ background: 'radial-gradient(circle, rgba(217,119,6,0.7) 0%, transparent 70%)' }} />
+                  <Image
+                    src="/sgpc-3d-logo.png"
+                    alt="SGPC Ledger"
+                    width={56}
+                    height={56}
+                    className="relative object-contain drop-shadow-[0_4px_16px_rgba(217,119,6,0.6)] transition-transform hover:scale-105"
+                    priority
+                  />
                 </div>
                 <div className="flex flex-col">
                   <span className="text-2xl font-black uppercase tracking-widest text-white leading-none">SGPC LEDGER</span>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-400 mt-1.5">Next-Gen Institution ERP</span>
+                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400 mt-1.5">Next-Gen Institution ERP</span>
                 </div>
               </div>
             </div>
