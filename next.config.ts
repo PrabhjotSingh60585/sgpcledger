@@ -25,6 +25,9 @@ const nextConfig: NextConfig = {
         '*.web.app',
         '*.vercel.app',
         '*.apphosting.dev',
+        'sgpcledger.org',
+        '*.sgpcledger.org',
+        'www.sgpcledger.org',
       ],
     },
     optimizePackageImports: [
