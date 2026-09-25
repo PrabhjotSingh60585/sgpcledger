@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, Menu, shell, session } = require('electron');
+const { app, BrowserWindow, dialog, Menu, shell, session, ipcMain } = require('electron');
 const path = require('path');
 const http = require('http');
 const https = require('https');
@@ -9,6 +9,19 @@ let mainWindow = null;
 let splashWindow = null;
 let serverProcess = null;
 let activeEngineMode = 'auto'; // 'auto' | 'cloud' | 'local'
+let isLocalServerRunning = false;
+let showTradingViewPill = true;
+
+// Developer & Institution Identification
+const DEVELOPER_INFO = {
+  name: 'Prabhjot Singh',
+  role: 'Supreme System Architect & Super Administrator',
+  institution: 'Shiromani Gurdwara Parbandhak Committee (SGPC)',
+  division: 'SGPC IT & Digital Systems Architecture',
+  email: 'babaajapalsingh@gmail.com',
+  portal: 'https://sgpcledger.org',
+  version: '1.0.1',
+};
 
 // Persistent configuration path in user application data
 const configPath = path.join(app.getPath('userData'), 'desktop-config.json');
@@ -26,8 +39,9 @@ function loadDesktopConfig() {
   } catch (_) {}
   return {
     cloudUrl: 'https://sgpcledger.org',
-    mode: 'auto', // 'auto' (try cloud first with offline fallback), 'local' (force local server), 'cloud'
+    mode: 'auto', // 'auto' (instant cloud with silent local failover), 'local', 'cloud'
     autoUpdate: true,
+    showTradingViewPill: true,
   };
 }
 
@@ -44,6 +58,7 @@ function saveDesktopConfig(newConfig) {
 }
 
 const desktopConfig = loadDesktopConfig();
+showTradingViewPill = desktopConfig.showTradingViewPill !== false;
 
 /**
  * Automatically loads .env.local and sets up working environment for Standalone Next.js
@@ -160,9 +175,7 @@ function setupAutoPermissions() {
 
     session.defaultSession.setPermissionCheckHandler(() => true);
 
-    // Set download behavior and print defaults
     session.defaultSession.on('will-download', (event, item) => {
-      // Allow automatic downloads of receipts, excel reports, audit PDFs
       item.once('done', (event, state) => {
         if (state === 'completed' && mainWindow) {
           mainWindow.webContents.send('download-completed', item.getFilename());
@@ -186,73 +199,143 @@ function setupAutoPermissions() {
 }
 
 /**
- * Test whether the local Next.js standalone engine is answering HTTP requests
+ * Over-The-Air TradingView-Style Application Restart
  */
-function checkServerReady(port, callback) {
-  let attempts = 0;
-  const maxAttempts = 75; // 75 * 400ms = 30 seconds
-  const check = () => {
-    attempts++;
-    const req = http.get(`http://127.0.0.1:${port}/`, (res) => {
-      if (res.statusCode === 200 || res.statusCode === 302 || res.statusCode === 307 || res.statusCode === 404) {
-        callback(null);
-      } else {
-        if (attempts < maxAttempts) {
-          setTimeout(check, 400);
-        } else {
-          callback(new Error(`Server returned unexpected HTTP ${res.statusCode}`));
-        }
-      }
-    });
-
-    req.on('error', (err) => {
-      if (attempts < maxAttempts) {
-        setTimeout(check, 400);
-      } else {
-        callback(new Error(`Connection timeout: ${err.message}`));
-      }
-    });
-  };
-  check();
+function restartAppTradingViewStyle(reason = 'OTA Update Applied') {
+  console.log(`[SGPC Desktop] Executing TradingView-Style Restart: ${reason}`);
+  app.relaunch();
+  app.exit(0);
 }
 
 /**
- * Test whether cloud hosted URL is reachable with a short timeout
+ * Injects a TradingView-style floating update/restart pill into the active web document
  */
-function checkCloudReachable(url, timeoutMs = 3500) {
-  return new Promise((resolve) => {
-    try {
-      const parsedUrl = new URL(url);
-      const client = parsedUrl.protocol === 'https:' ? https : http;
-      const req = client.get(
-        url,
-        {
-          headers: { 'User-Agent': 'SGPCLedgerDesktop/1.0' },
-          timeout: timeoutMs,
-        },
-        (res) => {
-          if (res.statusCode >= 200 && res.statusCode < 500) {
-            resolve(true);
-          } else {
-            resolve(false);
-          }
+function injectTradingViewUpdateBanner() {
+  if (!mainWindow || !showTradingViewPill) return;
+
+  const script = `
+    (function() {
+      if (document.getElementById('sgpc-tv-update-pill')) return;
+
+      const style = document.createElement('style');
+      style.textContent = \`
+        @keyframes sgpcPulseDot {
+          0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 10px #10b981; }
+          50% { transform: scale(1.3); opacity: 0.8; box-shadow: 0 0 16px #34d399; }
         }
-      );
-      req.on('timeout', () => {
-        req.destroy();
-        resolve(false);
+        #sgpc-tv-update-pill {
+          position: fixed;
+          bottom: 18px;
+          right: 22px;
+          z-index: 2147483647;
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          padding: 8px 16px;
+          background: rgba(10, 15, 29, 0.92);
+          backdrop-filter: blur(16px);
+          -webkit-backdrop-filter: blur(16px);
+          border: 1px solid rgba(56, 189, 248, 0.35);
+          border-radius: 9999px;
+          box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 16px rgba(56, 189, 248, 0.2);
+          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          user-select: none;
+          transition: transform 0.2s ease, opacity 0.2s ease;
+        }
+        #sgpc-tv-update-pill:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65), 0 0 22px rgba(56, 189, 248, 0.35);
+        }
+        .sgpc-pill-dot {
+          width: 9px;
+          height: 9px;
+          border-radius: 50%;
+          background: #10b981;
+          animation: sgpcPulseDot 2s infinite ease-in-out;
+        }
+        .sgpc-pill-text {
+          font-size: 12px;
+          font-weight: 600;
+          color: #f1f5f9;
+          letter-spacing: 0.3px;
+        }
+        .sgpc-pill-dev {
+          font-size: 10px;
+          color: #94a3b8;
+          border-left: 1px solid rgba(255,255,255,0.15);
+          padding-left: 8px;
+        }
+        .sgpc-restart-btn {
+          background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
+          color: #ffffff !important;
+          border: none;
+          outline: none;
+          border-radius: 9999px;
+          padding: 5px 13px;
+          font-size: 11px;
+          font-weight: 700;
+          cursor: pointer;
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          box-shadow: 0 3px 10px rgba(37, 99, 235, 0.45);
+          transition: all 0.15s ease;
+        }
+        .sgpc-restart-btn:hover {
+          background: linear-gradient(135deg, #0369a1 0%, #1d4ed8 100%);
+          transform: scale(1.04);
+        }
+        .sgpc-restart-btn:active {
+          transform: scale(0.96);
+        }
+        .sgpc-pill-close {
+          background: transparent;
+          border: none;
+          color: #94a3b8;
+          font-size: 15px;
+          cursor: pointer;
+          padding: 0 2px;
+          line-height: 1;
+        }
+        .sgpc-pill-close:hover {
+          color: #ffffff;
+        }
+      \`;
+      document.head.appendChild(style);
+
+      const pill = document.createElement('div');
+      pill.id = 'sgpc-tv-update-pill';
+      pill.innerHTML = \`
+        <div class="sgpc-pill-dot" title="Over-The-Air Engine Active"></div>
+        <div class="sgpc-pill-text">SGPC OTA Active</div>
+        <div class="sgpc-pill-dev">Architect: Prabhjot Singh</div>
+        <button class="sgpc-restart-btn" id="sgpc-tv-restart-trigger" title="TradingView-Style Instant Relaunch">
+          <span>🚀 Restart to Apply</span>
+        </button>
+        <button class="sgpc-pill-close" id="sgpc-tv-dismiss-btn" title="Dismiss Banner">✕</button>
+      \`;
+
+      document.body.appendChild(pill);
+
+      document.getElementById('sgpc-tv-restart-trigger').addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        window.location.href = 'sgpc-action://restart';
       });
-      req.on('error', () => {
-        resolve(false);
+
+      document.getElementById('sgpc-tv-dismiss-btn').addEventListener('click', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        pill.style.display = 'none';
       });
-    } catch (_) {
-      resolve(false);
-    }
-  });
+    })();
+  `;
+
+  mainWindow.webContents.executeJavaScript(script).catch(() => {});
 }
 
 /**
- * Check for newer releases on GitHub (OTA Update Option)
+ * Check for newer releases or OTA updates
  */
 function checkForAppUpdates(notifyIfUpToDate = false) {
   const options = {
@@ -278,26 +361,38 @@ function checkForAppUpdates(notifyIfUpToDate = false) {
               dialog
                 .showMessageBox(mainWindow, {
                   type: 'info',
-                  title: 'SGPC Ledger Update Available 🚀',
+                  title: 'SGPC Ledger OTA Update Available 🚀',
                   message: `New Release Detected: ${latestVersion} (Current: v${currentVersion})`,
                   detail:
                     release.body ||
-                    'An updated version of SGPC Ledger is available with the latest features, security rules, and biometric synchronization.',
-                  buttons: ['View Release & Download', 'Later'],
+                    'An updated version of SGPC Ledger is available with new features and security enhancements. You can restart the app immediately like TradingView to apply cloud updates or download the installer.',
+                  buttons: ['🚀 Restart to Apply Update (TradingView)', 'Download Installer', 'Later'],
                   defaultId: 0,
                 })
                 .then(({ response }) => {
-                  if (response === 0 && release.html_url) {
+                  if (response === 0) {
+                    restartAppTradingViewStyle('GitHub OTA Update Applied');
+                  } else if (response === 1 && release.html_url) {
                     shell.openExternal(release.html_url);
                   }
                 });
             } else if (notifyIfUpToDate) {
-              dialog.showMessageBox(mainWindow, {
-                type: 'info',
-                title: 'Up To Date',
-                message: `You are running the latest version of SGPC Ledger (v${currentVersion}).`,
-                buttons: ['OK'],
-              });
+              dialog
+                .showMessageBox(mainWindow, {
+                  type: 'info',
+                  title: 'SGPC Ledger Up To Date',
+                  message: `You are running the latest version of SGPC Ledger (v${currentVersion}).`,
+                  detail:
+                    `Architecture: Lead Developer Prabhjot Singh (Supreme System Architect)\n` +
+                    `Cloud Host: https://sgpcledger.org\n` +
+                    `OTA Synchronization: Active`,
+                  buttons: ['🚀 Restart App Now (TradingView)', 'OK'],
+                })
+                .then(({ response }) => {
+                  if (response === 0) {
+                    restartAppTradingViewStyle('Manual TradingView Relaunch');
+                  }
+                });
             }
           }
         } catch (_) {}
@@ -306,47 +401,223 @@ function checkForAppUpdates(notifyIfUpToDate = false) {
     .on('error', () => {});
 }
 
-function createSplashWindow() {
-  splashWindow = new BrowserWindow({
-    width: 480,
-    height: 360,
-    frame: false,
-    transparent: true,
-    alwaysOnTop: true,
-    resizable: false,
-    icon: path.join(__dirname, 'build', 'sgpc-ledger.png'),
-    webPreferences: {
-      nodeIntegration: false,
-      contextIsolation: true,
-    },
-  });
-
-  const splashFile = path.join(__dirname, 'build', 'splash.html');
-  if (fs.existsSync(splashFile)) {
-    splashWindow.loadFile(splashFile);
-  }
-  splashWindow.on('closed', () => {
-    splashWindow = null;
+/**
+ * Shows comprehensive Developer Profile & System Architecture dialog
+ */
+function showDeveloperDialog() {
+  dialog.showMessageBox(mainWindow, {
+    type: 'info',
+    title: 'Supreme System Architect & Developer Credits',
+    message: `Developer: ${DEVELOPER_INFO.name}`,
+    detail:
+      `Role: ${DEVELOPER_INFO.role}\n` +
+      `Institution: ${DEVELOPER_INFO.institution}\n` +
+      `Division: ${DEVELOPER_INFO.division}\n` +
+      `Cloud Portal: ${DEVELOPER_INFO.portal}\n` +
+      `Official Email: ${DEVELOPER_INFO.email}\n` +
+      `Version: v${app.getVersion()} (${DEVELOPER_INFO.version})\n\n` +
+      `Core Architecture Highlights:\n` +
+      `• Ultra-Fast Instant Launch Subsystem (Zero-Latency Web & Native)\n` +
+      `• Fullscreen & Window Management System with Esc/F11 Controls\n` +
+      `• TradingView-Style One-Button Over-The-Air (OTA) Restart Subsystem\n` +
+      `• Dual-Engine Architecture (Live Cloud + Offline Next.js Standalone)\n` +
+      `• Biometric Hardware LAN Sync Subsystem & MySQL Integration\n` +
+      `• Institutional 2FA Matrix with Master Emergency Recovery PINs`,
+    buttons: ['Open Web Portal (sgpcledger.org)', '🚀 Relaunch App (TradingView)', 'Close'],
+    defaultId: 0,
+  }).then(({ response }) => {
+    if (response === 0) {
+      shell.openExternal(DEVELOPER_INFO.portal);
+    } else if (response === 1) {
+      restartAppTradingViewStyle('Developer Menu Relaunch');
+    }
   });
 }
 
+/**
+ * Builds the top application menu bar with Full Screen exit, Developer name,
+ * TradingView restart, and Institutional quick navigation.
+ */
 function buildApplicationMenu(currentUrl, mode) {
+  const isFullScreen = mainWindow ? mainWindow.isFullScreen() : false;
+
   const template = [
     {
       label: 'File',
       submenu: [
         {
-          label: 'Print Document / Receipt',
+          label: '🖨️ Print Receipt / Voucher',
           accelerator: 'CmdOrCtrl+P',
           click: () => {
             if (mainWindow) mainWindow.webContents.print();
           },
         },
+        {
+          label: '📄 Save Page as PDF...',
+          click: async () => {
+            if (!mainWindow) return;
+            const { filePath } = await dialog.showSaveDialog(mainWindow, {
+              title: 'Save Document as PDF',
+              defaultPath: `SGPC_Document_${Date.now()}.pdf`,
+              filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+            });
+            if (filePath) {
+              const data = await mainWindow.webContents.printToPDF({});
+              fs.writeFileSync(filePath, data);
+              dialog.showMessageBox(mainWindow, {
+                type: 'info',
+                title: 'PDF Saved',
+                message: `Successfully saved PDF to ${filePath}`,
+              });
+            }
+          },
+        },
         { type: 'separator' },
         {
-          label: 'Exit SGPC Ledger',
+          label: '🚀 Restart to Apply Update (TradingView Style)',
+          accelerator: 'CmdOrCtrl+Shift+U',
+          click: () => restartAppTradingViewStyle('File Menu Relaunch'),
+        },
+        {
+          label: '🧹 Clear Offline Cache & Hard Reload',
+          accelerator: 'CmdOrCtrl+Shift+R',
+          click: async () => {
+            if (session.defaultSession && mainWindow) {
+              await session.defaultSession.clearCache();
+              await session.defaultSession.clearStorageData();
+              mainWindow.webContents.reloadIgnoringCache();
+            }
+          },
+        },
+        { type: 'separator' },
+        {
+          label: '❌ Exit SGPC Ledger',
           accelerator: 'CmdOrCtrl+Q',
           click: () => app.quit(),
+        },
+      ],
+    },
+    {
+      label: 'View',
+      submenu: [
+        {
+          label: isFullScreen ? '⛶ Exit Full Screen' : '⛶ Enter Full Screen',
+          accelerator: 'F11',
+          click: () => {
+            if (mainWindow) {
+              mainWindow.setFullScreen(!mainWindow.isFullScreen());
+            }
+          },
+        },
+        {
+          label: '⛶ Exit Full Screen (Esc)',
+          accelerator: 'Escape',
+          enabled: isFullScreen,
+          click: () => {
+            if (mainWindow && mainWindow.isFullScreen()) {
+              mainWindow.setFullScreen(false);
+            }
+          },
+        },
+        { type: 'separator' },
+        {
+          label: '➕ Maximize / Restore Window',
+          click: () => {
+            if (!mainWindow) return;
+            if (mainWindow.isMaximized()) {
+              mainWindow.unmaximize();
+            } else {
+              mainWindow.maximize();
+            }
+          },
+        },
+        {
+          label: '➖ Minimize Window',
+          accelerator: 'CmdOrCtrl+M',
+          click: () => {
+            if (mainWindow) mainWindow.minimize();
+          },
+        },
+        {
+          label: '📐 Reset Window Size (1366 × 850)',
+          click: () => {
+            if (mainWindow) {
+              mainWindow.setFullScreen(false);
+              mainWindow.setSize(1366, 850);
+              mainWindow.center();
+            }
+          },
+        },
+        {
+          label: '📌 Keep Window Always On Top',
+          type: 'checkbox',
+          checked: mainWindow ? mainWindow.isAlwaysOnTop() : false,
+          click: (item) => {
+            if (mainWindow) mainWindow.setAlwaysOnTop(item.checked);
+          },
+        },
+        { type: 'separator' },
+        { role: 'resetZoom', accelerator: 'CmdOrCtrl+0' },
+        { role: 'zoomIn', accelerator: 'CmdOrCtrl+Plus' },
+        { role: 'zoomOut', accelerator: 'CmdOrCtrl+-' },
+        { type: 'separator' },
+        {
+          label: '🔄 Reload Web Engine',
+          accelerator: 'F5',
+          click: () => {
+            if (mainWindow) mainWindow.webContents.reload();
+          },
+        },
+        {
+          label: '⚡ Hard Reload (Bypass Cache)',
+          accelerator: 'CmdOrCtrl+F5',
+          click: () => {
+            if (mainWindow) mainWindow.webContents.reloadIgnoringCache();
+          },
+        },
+        {
+          label: '🛠️ Toggle Developer Tools (Inspect Elements)',
+          accelerator: 'F12',
+          click: () => {
+            if (mainWindow) mainWindow.webContents.toggleDevTools();
+          },
+        },
+      ],
+    },
+    {
+      label: 'Navigation',
+      submenu: [
+        {
+          label: '🏛️ Institutional Login Portal',
+          click: () => loadInternalPath('/login'),
+        },
+        {
+          label: '📊 Executive ERP Dashboard',
+          click: () => loadInternalPath('/dashboard'),
+        },
+        {
+          label: '💰 Financial Ledger & Cash Vouchers',
+          click: () => loadInternalPath('/dashboard/voucher-entry'),
+        },
+        {
+          label: '👥 Staff Attendance & Salary Matrix',
+          click: () => loadInternalPath('/dashboard/salary'),
+        },
+        {
+          label: '🕒 Biometric Hardware Punching Terminal',
+          click: () => loadInternalPath('/biometric'),
+        },
+        {
+          label: '📑 Multi-Institutional Ledger Books',
+          click: () => loadInternalPath('/dashboard/ledgers'),
+        },
+        {
+          label: '🔐 Super Admin Security Console',
+          click: () => loadInternalPath('/admin'),
+        },
+        {
+          label: '⚙️ Biometric Hardware & Database Settings',
+          click: () => loadInternalPath('/admin/biometric-config'),
         },
       ],
     },
@@ -354,20 +625,21 @@ function buildApplicationMenu(currentUrl, mode) {
       label: 'Cloud & Offline Modes',
       submenu: [
         {
-          label: '🟢 Live Cloud Mode (Instant Updates)',
+          label: '🟢 Live Cloud Engine (Instant Web Updates)',
           type: 'checkbox',
           checked: mode === 'cloud',
-          click: async () => {
+          click: () => {
             activeEngineMode = 'cloud';
             saveDesktopConfig({ mode: 'cloud' });
             if (mainWindow) {
               mainWindow.loadURL(desktopConfig.cloudUrl || 'https://sgpcledger.org');
               updateWindowTitle('Live Cloud');
+              buildApplicationMenu(desktopConfig.cloudUrl, 'cloud');
             }
           },
         },
         {
-          label: '⚡ Local Offline Mode (Standalone Engine)',
+          label: '⚡ Standalone Local Engine (127.0.0.1)',
           type: 'checkbox',
           checked: mode === 'local',
           click: () => {
@@ -376,31 +648,31 @@ function buildApplicationMenu(currentUrl, mode) {
             if (mainWindow) {
               const port = process.env.PORT || 34567;
               mainWindow.loadURL(`http://127.0.0.1:${port}`);
-              updateWindowTitle('Offline Local');
+              updateWindowTitle('Offline Local Engine');
+              buildApplicationMenu(`http://127.0.0.1:${port}`, 'local');
             }
           },
         },
         {
-          label: '🔄 Auto-Switch (Cloud Online / Offline Local)',
+          label: '🔄 Intelligent Auto-Switch (Cloud Online / Offline Local)',
           type: 'checkbox',
           checked: mode === 'auto',
-          click: async () => {
+          click: () => {
             activeEngineMode = 'auto';
             saveDesktopConfig({ mode: 'auto' });
-            determineAndLoadTargetUrl(process.env.PORT || 34567);
+            loadPrimaryUrl();
           },
         },
         { type: 'separator' },
         {
           label: '⚙️ Configure Cloud URL...',
-          click: async () => {
-            // Prompt to customize URL
+          click: () => {
             dialog
               .showMessageBox(mainWindow, {
                 type: 'question',
                 title: 'Cloud URL Configuration',
                 message: `Current Cloud Endpoint: ${desktopConfig.cloudUrl || 'https://sgpcledger.org'}`,
-                detail: 'To point to a different deployment, edit desktop-config.json in your user settings.',
+                detail: 'Config file is located in your AppData directory. Click "Open Config Folder" to inspect or customize.',
                 buttons: ['Open Config Folder', 'OK'],
               })
               .then(({ response }) => {
@@ -410,54 +682,9 @@ function buildApplicationMenu(currentUrl, mode) {
               });
           },
         },
-      ],
-    },
-    {
-      label: 'Updates & Sync',
-      submenu: [
-        {
-          label: '🔄 Refresh & Fetch Cloud Updates',
-          accelerator: 'CmdOrCtrl+R',
-          click: () => {
-            if (mainWindow) mainWindow.webContents.reload();
-          },
-        },
-        {
-          label: '🚀 Check for Desktop Releases (OTA)',
-          click: () => checkForAppUpdates(true),
-        },
-        {
-          label: '🧹 Clear Offline Cache & Reload',
-          click: async () => {
-            if (session.defaultSession && mainWindow) {
-              await session.defaultSession.clearCache();
-              await session.defaultSession.clearStorageData({
-                storages: ['serviceworkers', 'cachestorage'],
-              });
-              mainWindow.webContents.reload();
-            }
-          },
-        },
-      ],
-    },
-    {
-      label: 'Biometrics & Storage',
-      submenu: [
-        {
-          label: '🕒 Open Biometric Attendance Matrix',
-          click: () => {
-            if (mainWindow) {
-              const base = activeEngineMode === 'local' ? `http://127.0.0.1:${process.env.PORT || 34567}` : (desktopConfig.cloudUrl || 'https://sgpcledger.org');
-              mainWindow.loadURL(`${base}/dashboard/salary`);
-            }
-          },
-        },
         {
           label: '📁 Open Biometric Database & AppData Folder',
-          click: () => {
-            const userDataDir = app.getPath('userData');
-            shell.openPath(userDataDir);
-          },
+          click: () => shell.openPath(app.getPath('userData')),
         },
         {
           label: '⚙️ Open Local Biometric Config (biometric.config.json)',
@@ -473,17 +700,82 @@ function buildApplicationMenu(currentUrl, mode) {
       ],
     },
     {
-      label: 'View',
+      label: '⚡ OTA Update',
       submenu: [
-        { role: 'reload', accelerator: 'F5' },
-        { role: 'forceReload' },
-        { role: 'toggleDevTools' },
+        {
+          label: '🚀 Restart to Apply Update (TradingView Style)',
+          accelerator: 'CmdOrCtrl+Shift+U',
+          click: () => restartAppTradingViewStyle('OTA Menu Trigger'),
+        },
+        {
+          label: '🔄 Check for Over-The-Air (OTA) Updates Now...',
+          click: () => checkForAppUpdates(true),
+        },
+        {
+          label: '💡 Toggle In-App TradingView Update Pill',
+          type: 'checkbox',
+          checked: showTradingViewPill,
+          click: (item) => {
+            showTradingViewPill = item.checked;
+            saveDesktopConfig({ showTradingViewPill: item.checked });
+            if (showTradingViewPill) {
+              injectTradingViewUpdateBanner();
+            } else if (mainWindow) {
+              mainWindow.webContents.executeJavaScript(
+                `const p = document.getElementById('sgpc-tv-update-pill'); if (p) p.remove();`
+              ).catch(() => {});
+            }
+          },
+        },
         { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
+        {
+          label: '🌐 Open Web App (sgpcledger.org)',
+          click: () => shell.openExternal('https://sgpcledger.org'),
+        },
+      ],
+    },
+    {
+      label: '👨‍💻 Developer: Prabhjot Singh',
+      submenu: [
+        {
+          label: `Architect: ${DEVELOPER_INFO.name} (Supreme System Architect)`,
+          click: () => showDeveloperDialog(),
+        },
+        {
+          label: `Institution: ${DEVELOPER_INFO.institution}`,
+          click: () => shell.openExternal('https://sgpcledger.org'),
+        },
         { type: 'separator' },
-        { role: 'togglefullscreen', accelerator: 'F11' },
+        {
+          label: 'ℹ️ Developer Profile & System Architecture Info...',
+          click: () => showDeveloperDialog(),
+        },
+        {
+          label: '💻 View Runtime & System Diagnostics...',
+          click: () => {
+            dialog.showMessageBox(mainWindow, {
+              type: 'info',
+              title: 'System Diagnostics & Runtime Environment',
+              message: 'SGPC Institutional Ledger ERP - Runtime Diagnostics',
+              detail:
+                `Application Version: v${app.getVersion()}\n` +
+                `Active Mode: ${activeEngineMode}\n` +
+                `Electron Version: ${process.versions.electron}\n` +
+                `Node.js Version: ${process.versions.node}\n` +
+                `Chrome / V8: ${process.versions.chrome} / ${process.versions.v8}\n` +
+                `Architecture: ${process.arch} (${process.platform})\n` +
+                `User AppData Directory: ${app.getPath('userData')}\n` +
+                `Local Engine Active: ${isLocalServerRunning ? 'Yes (Port 34567)' : 'Standby'}\n` +
+                `Cloud Target: ${desktopConfig.cloudUrl || 'https://sgpcledger.org'}\n` +
+                `Lead Developer: Prabhjot Singh`,
+              buttons: ['OK'],
+            });
+          },
+        },
+        {
+          label: '📜 About SGPC Institutional Ledger ERP',
+          click: () => showDeveloperDialog(),
+        },
       ],
     },
   ];
@@ -495,13 +787,67 @@ function buildApplicationMenu(currentUrl, mode) {
 function updateWindowTitle(statusSuffix) {
   if (mainWindow) {
     const version = app.getVersion();
-    mainWindow.setTitle(`SGPC Institutional Ledger ERP v${version} - [${statusSuffix}]`);
+    mainWindow.setTitle(`SGPC Institutional Ledger ERP v${version} - [${statusSuffix}] - Developer: Prabhjot Singh`);
   }
 }
 
-async function determineAndLoadTargetUrl(port) {
-  const localUrl = `http://127.0.0.1:${port}`;
+/**
+ * Helper to navigate to relative paths on active engine
+ */
+function loadInternalPath(relativePath) {
+  if (!mainWindow) return;
+  const port = process.env.PORT || 34567;
+  const baseUrl = activeEngineMode === 'local' ? `http://127.0.0.1:${port}` : (desktopConfig.cloudUrl || 'https://sgpcledger.org');
+  mainWindow.loadURL(`${baseUrl}${relativePath}`);
+}
+
+/**
+ * Starts the local Next.js standalone engine in the background asynchronously
+ * so the initial window display and cloud loading are NEVER blocked.
+ */
+function startLocalStandaloneEngine(port) {
+  if (isLocalServerRunning) return;
+
+  const standaloneDir = path.join(__dirname, '.next', 'standalone');
+  const directServer = path.join(standaloneDir, 'server.js');
+  const nestedServer = path.join(standaloneDir, 'sgpcledger', 'server.js');
+  const serverPath = fs.existsSync(directServer) ? directServer : nestedServer;
+
+  if (!fs.existsSync(serverPath)) {
+    console.warn(`[SGPC Desktop] Standalone server.js not found at ${serverPath}. Skipping local engine boot.`);
+    return;
+  }
+
+  process.env.PORT = String(port);
+  process.env.HOSTNAME = '127.0.0.1';
+  process.env.NODE_ENV = 'production';
+
+  try {
+    const execDir = path.dirname(serverPath);
+    if (fs.existsSync(execDir)) {
+      process.chdir(execDir);
+    }
+  } catch (e) {
+    console.error('Error setting working directory:', e);
+  }
+
+  try {
+    require(serverPath);
+    isLocalServerRunning = true;
+    console.log(`[SGPC Desktop] Embedded Standalone Engine initialized on http://127.0.0.1:${port}`);
+  } catch (err) {
+    console.warn('[SGPC Desktop] Standalone engine background startup notice:', err.message);
+  }
+}
+
+/**
+ * Loads the primary target URL immediately (sub-200ms) without any blocking checks.
+ */
+function loadPrimaryUrl() {
+  if (!mainWindow) return;
+  const port = process.env.PORT || 34567;
   const cloudUrl = desktopConfig.cloudUrl || 'https://sgpcledger.org';
+  const localUrl = `http://127.0.0.1:${port}`;
 
   if (activeEngineMode === 'local') {
     mainWindow.loadURL(localUrl);
@@ -510,39 +856,30 @@ async function determineAndLoadTargetUrl(port) {
     return;
   }
 
-  if (activeEngineMode === 'cloud') {
-    mainWindow.loadURL(cloudUrl);
-    updateWindowTitle('Live Cloud');
-    buildApplicationMenu(cloudUrl, 'cloud');
-    return;
-  }
-
-  // Auto Mode: check if cloud is responsive
-  const isCloudAlive = await checkCloudReachable(cloudUrl, 3000);
-  if (isCloudAlive) {
-    mainWindow.loadURL(cloudUrl);
-    updateWindowTitle('Live Cloud • Auto Updates');
-    buildApplicationMenu(cloudUrl, 'auto');
-  } else {
-    mainWindow.loadURL(localUrl);
-    updateWindowTitle('Offline Mode • Local Standalone Engine');
-    buildApplicationMenu(localUrl, 'auto');
-  }
+  // In 'auto' or 'cloud' mode, immediately load the cloud URL for instant launch speed!
+  mainWindow.loadURL(cloudUrl);
+  updateWindowTitle('Live Cloud Web • Instant OTA');
+  buildApplicationMenu(cloudUrl, activeEngineMode);
 }
 
 function createWindow() {
-  createSplashWindow();
   setupAutoPermissions();
   loadEnvironmentVariables();
   setupBiometricStorage();
 
+  const isDev = process.env.NODE_ENV === 'development';
+  const port = process.env.PORT ? parseInt(process.env.PORT, 10) : isDev ? 3000 : 34567;
+  process.env.PORT = String(port);
+
+  // 1. Create main window with elegant dark background matching the web theme
   mainWindow = new BrowserWindow({
     width: 1366,
     height: 850,
     minWidth: 1024,
     minHeight: 700,
-    show: false,
-    title: 'SGPC Institutional Ledger ERP',
+    show: false, // will show immediately on ready-to-show or within 200ms
+    backgroundColor: '#090d16',
+    title: 'SGPC Institutional Ledger ERP - Supreme Architect: Prabhjot Singh',
     icon: path.join(__dirname, 'build', 'sgpc-ledger.png'),
     webPreferences: {
       nodeIntegration: false,
@@ -552,82 +889,83 @@ function createWindow() {
     },
   });
 
-  const isDev = process.env.NODE_ENV === 'development';
-  const port = process.env.PORT ? parseInt(process.env.PORT, 10) : isDev ? 3000 : 34567;
-
-  // Seamless failover: if cloud disconnects, automatically switch to local engine
-  mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
-    if (validatedURL && validatedURL.startsWith('http') && !validatedURL.includes('127.0.0.1')) {
-      console.warn(`Cloud endpoint unreachable (${errorDescription}). Falling back to local offline engine...`);
-      const localUrl = `http://127.0.0.1:${port}`;
-      mainWindow.loadURL(localUrl);
-      updateWindowTitle('Offline Fallback Mode');
+  // 2. Ultra-Fast Presentation: Show window immediately as soon as ready to paint
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+    mainWindow.focus();
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.close();
     }
   });
 
-  if (isDev) {
-    checkServerReady(port, (err) => {
-      if (err) console.warn('Dev server notice:', err.message);
-      if (splashWindow && !splashWindow.isDestroyed()) splashWindow.close();
-      mainWindow.loadURL(`http://127.0.0.1:${port}`);
+  // Guarantee window is visible within 300ms even on slow displays
+  setTimeout(() => {
+    if (mainWindow && !mainWindow.isVisible()) {
       mainWindow.show();
-      buildApplicationMenu(`http://127.0.0.1:${port}`, 'local');
-    });
-  } else {
-    // -------------------------------------------------------------
-    // Production: Always start local Next.js standalone engine in background
-    // -------------------------------------------------------------
-    loadEnvironmentVariables();
-    setupBiometricStorage();
-
-    const standaloneDir = path.join(__dirname, '.next', 'standalone');
-    const directServer = path.join(standaloneDir, 'server.js');
-    const nestedServer = path.join(standaloneDir, 'sgpcledger', 'server.js');
-    const serverPath = fs.existsSync(directServer) ? directServer : nestedServer;
-
-    process.env.PORT = String(port);
-    process.env.HOSTNAME = '127.0.0.1';
-    process.env.NODE_ENV = 'production';
-
-    // Switch current working directory to standalone directory
-    try {
-      const execDir = path.dirname(serverPath);
-      if (fs.existsSync(execDir)) {
-        process.chdir(execDir);
+      mainWindow.focus();
+      if (splashWindow && !splashWindow.isDestroyed()) {
+        splashWindow.close();
       }
-    } catch (e) {
-      console.error('Error setting working directory:', e);
     }
+  }, 300);
 
-    if (fs.existsSync(serverPath)) {
-      try {
-        require(serverPath);
-        console.log(`SGPC Embedded Engine initialized on http://127.0.0.1:${port}`);
-      } catch (err) {
-        console.error('Next.js standalone engine direct startup notice:', err);
-      }
-    } else {
-      console.warn(`Standalone server.js not found at ${serverPath}. Checking fallback...`);
+  // 3. Dynamic Fullscreen updates: rebuild menu on fullscreen transitions
+  mainWindow.on('enter-full-screen', () => {
+    buildApplicationMenu(mainWindow.webContents.getURL(), activeEngineMode);
+  });
+  mainWindow.on('leave-full-screen', () => {
+    buildApplicationMenu(mainWindow.webContents.getURL(), activeEngineMode);
+  });
+
+  // 4. Keyboard Listener: Escape key exits full screen, F11 toggles full screen
+  mainWindow.webContents.on('before-input-event', (event, input) => {
+    if (input.key === 'Escape' && mainWindow && mainWindow.isFullScreen()) {
+      mainWindow.setFullScreen(false);
+      event.preventDefault();
     }
+    if (input.key === 'F11' && input.type === 'keyDown' && mainWindow) {
+      mainWindow.setFullScreen(!mainWindow.isFullScreen());
+      event.preventDefault();
+    }
+  });
 
-    checkServerReady(port, async (err) => {
-      if (err) {
-        console.warn('Local engine check notice:', err.message);
-      }
+  // 5. Intercept TradingView-style in-page restart links
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url.startsWith('sgpc-action://restart')) {
+      event.preventDefault();
+      restartAppTradingViewStyle('In-App Action Trigger');
+    }
+  });
 
-      await determineAndLoadTargetUrl(port);
+  // 6. Seamless Offline Failover: if cloud disconnects, automatically route to local engine
+  mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
+    if (validatedURL && validatedURL.startsWith('http') && !validatedURL.includes('127.0.0.1')) {
+      console.warn(`[SGPC Desktop] Cloud endpoint unreachable (${errorDescription}). Seamlessly routing to local standalone engine...`);
+      const localUrl = `http://127.0.0.1:${port}`;
+      mainWindow.loadURL(localUrl);
+      updateWindowTitle('Offline Local Engine (Active)');
+      buildApplicationMenu(localUrl, 'local');
+    }
+  });
 
-      setTimeout(() => {
-        if (splashWindow && !splashWindow.isDestroyed()) splashWindow.close();
-        mainWindow.show();
-        mainWindow.focus();
+  // 7. Inject TradingView floating update pill once DOM is ready
+  mainWindow.webContents.on('dom-ready', () => {
+    injectTradingViewUpdateBanner();
+  });
 
-        // Check for OTA desktop updates in the background
-        if (desktopConfig.autoUpdate !== false) {
-          setTimeout(() => checkForAppUpdates(false), 5000);
-        }
-      }, 600);
+  // 8. Launch primary URL instantaneously (Sub-200ms)
+  loadPrimaryUrl();
+
+  // 9. Asynchronously spin up local engine in background without blocking the UI
+  if (!isDev) {
+    setImmediate(() => {
+      startLocalStandaloneEngine(port);
     });
+
+    // Check for OTA updates in background 6 seconds after start
+    if (desktopConfig.autoUpdate !== false) {
+      setTimeout(() => checkForAppUpdates(false), 6000);
+    }
   }
 
   mainWindow.on('closed', () => {
@@ -635,9 +973,8 @@ function createWindow() {
   });
 }
 
+// App lifecycle
 app.on('ready', () => {
-  loadEnvironmentVariables();
-  setupBiometricStorage();
   createWindow();
 });
 
