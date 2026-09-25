@@ -219,7 +219,7 @@ export function AppSidebar() {
 
   const visibleNavGroups = navGroups;
 
-  const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty, featureId, isErpModule, flyoutItems }: any) => {
+  const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty, featureId, isErpModule, flyoutItems, subItems }: any) => {
     if (roles && !roles.includes(effectiveRole)) return null;
     if (duty && !can(duty)) return null;
 
