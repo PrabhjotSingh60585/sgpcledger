@@ -4141,17 +4141,25 @@ export async function testUniversalSmtpAction(params?: {
   const diagnosticLog: string[] = [];
   const log = (msg: string) => diagnosticLog.push(`[${new Date().toISOString().substring(11, 19)}] ${msg}`);
 
-  log(`Initializing Universal Institutional SMTP Test Suite for: ${targetEmail}`);
-
-  // Fetch active credentials
-  const creds = await getActiveSmtpCredentialsAsync();
-  const activeUser = creds.user || 'babaajapalsingh@gmail.com';
-  const activeHost = creds.host || 'smtp.gmail.com';
-  const activePort = creds.port || 587;
-
-  log(`Detected Active Transport: ${activeHost}:${activePort} (${activeUser})`);
-
   const functionTests: UniversalFunctionTestItem[] = [];
+  let activeUser = 'babaajapalsingh@gmail.com';
+  let activeHost = 'smtp.gmail.com';
+  let activePort = 587;
+
+  try {
+    log(`Initializing Universal Institutional SMTP Test Suite for: ${targetEmail}`);
+
+    // Fetch active credentials
+    try {
+      const creds = await getActiveSmtpCredentialsAsync();
+      if (creds.user) activeUser = creds.user;
+      if (creds.host) activeHost = creds.host;
+      if (creds.port) activePort = creds.port;
+    } catch (credErr: any) {
+      log(`[CONFIG NOTICE] Using runtime configuration: ${credErr?.message}`);
+    }
+
+    log(`Detected Active Transport: ${activeHost}:${activePort} (${activeUser})`);
 
   const runBuilderTest = (
     id: string,
@@ -4637,23 +4645,44 @@ export async function testUniversalSmtpAction(params?: {
   const isOverallSuccess = dispatchRes.isLiveEmailSent && passedCount > 0;
   log(isOverallSuccess ? `[SUCCESS] Universal demo email accepted by server!` : `[NOTICE] Dispatch returned error: ${dispatchRes.error}`);
 
-  return {
-    success: isOverallSuccess,
-    targetEmail,
-    sender: activeUser,
-    host: activeHost,
-    port: activePort,
-    messageId: dispatchRes.messageId,
-    timestamp,
-    mode,
-    totalFunctionsTested: functionTests.length,
-    passedCount,
-    failedCount,
-    functions: functionTests,
-    transport: dispatchRes.transport,
-    diagnosticLog,
-    error: dispatchRes.error || null,
-  };
+    return {
+      success: isOverallSuccess,
+      targetEmail,
+      sender: activeUser,
+      host: activeHost,
+      port: activePort,
+      messageId: dispatchRes.messageId,
+      timestamp,
+      mode,
+      totalFunctionsTested: functionTests.length,
+      passedCount,
+      failedCount,
+      functions: functionTests,
+      transport: dispatchRes.transport,
+      diagnosticLog,
+      error: dispatchRes.error || null,
+    };
+  } catch (err: any) {
+    const errorMsg = err?.message || 'Universal SMTP dispatch failed';
+    log(`[FATAL ERROR] ${errorMsg}`);
+    return {
+      success: false,
+      targetEmail,
+      sender: activeUser,
+      host: activeHost,
+      port: activePort,
+      messageId: undefined,
+      timestamp,
+      mode,
+      totalFunctionsTested: functionTests.length,
+      passedCount: functionTests.filter(f => f.status === 'passed').length,
+      failedCount: functionTests.filter(f => f.status === 'failed').length,
+      functions: functionTests,
+      transport: 'error',
+      diagnosticLog,
+      error: errorMsg,
+    };
+  }
 }
 
 
