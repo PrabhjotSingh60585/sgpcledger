@@ -5,6 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Advance, PdfSettings, UserProfile, AdvanceProof, Party, Expense, BankDetail } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { 
     RotateCw, 
     FileText, 
