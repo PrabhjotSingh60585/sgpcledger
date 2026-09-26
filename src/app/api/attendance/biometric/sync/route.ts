@@ -60,97 +60,135 @@ export async function POST(req: Request) {
     const results = { successful: 0, failed: 0, duplicates: 0, errors: [] as any[] };
     const affectedPeriods = new Set<string>();
 
-    for (const record of records) {
-      try {
-        // Cast all potential fields to string to prevent Firestore type mismatches
-        const DevicesId = record.DevicesId ? String(record.DevicesId) : '';
-        const DeviceName = record.DeviceName ? String(record.DeviceName) : '';
-        const EmployeeCode = record.EmployeeCode ? String(record.EmployeeCode) : (record.empCode ? String(record.empCode) : '');
-        const PunchDateAndTime = record.PunchDateAndTime ? String(record.PunchDateAndTime) : (record.punchTime ? String(record.punchTime) : '');
-        const PunchMode = record.PunchMode ? String(record.PunchMode) : '';
-        const SerialNo = record.SerialNo ? String(record.SerialNo) : '';
-        
-        // Additional mapping fields often sent by biometric tools
-        const EnrollmentId = record.EnrollmentId ? String(record.EnrollmentId) : '';
-        const PunchDate = record.PunchDate ? String(record.PunchDate) : '';
-        const SystemDate = record.SystemDate ? String(record.SystemDate) : '';
-        const LastPunchDateAndTime = record.LastPunchDateAndTime ? String(record.LastPunchDateAndTime) : '';
-
-        if (!EmployeeCode || !PunchDateAndTime) {
-          results.failed++;
-          results.errors.push({ record, error: 'Missing EmployeeCode or PunchDateAndTime' });
-          continue;
+    // Pre-cache employees for fast batch lookup
+    const employeeMap = new Map<string, string>();
+    try {
+      const empSnap = await db.collection('employees').where('branchId', '==', branchId).get();
+      empSnap.forEach((doc: any) => {
+        const d = doc.data();
+        if (d.biometricId) {
+          const b = String(d.biometricId).trim();
+          employeeMap.set(b, doc.id);
+          employeeMap.set(b.replace(/^0+/, ''), doc.id);
         }
+        if (d.employeeId) {
+          const e = String(d.employeeId).trim();
+          employeeMap.set(e, doc.id);
+          employeeMap.set(e.replace(/^0+/, ''), doc.id);
+        }
+      });
+    } catch (e: any) {
+      console.warn('Employee map error:', e.message);
+    }
 
-        // 3. Resolve Employee
-        const employeesSnapshot = await db.collection('employees')
-          .where('branchId', '==', branchId)
-          .where('biometricId', '==', EmployeeCode)
-          .limit(1)
-          .get();
+    const batchSize = 400;
+    for (let i = 0; i < records.length; i += batchSize) {
+      const chunk = records.slice(i, i + batchSize);
+      const batch = db.batch();
+      let batchCount = 0;
 
-        let employeeId = undefined;
-        if (!employeesSnapshot.empty) {
-          employeeId = employeesSnapshot.docs[0].id;
-        } else {
-          const fallbackSnapshot = await db.collection('employees')
-            .where('branchId', '==', branchId)
-            .where('employeeId', '==', EmployeeCode)
-            .limit(1)
-            .get();
+      for (const record of chunk) {
+        try {
+          const DevicesId = record.DevicesId || record.DeviceId || record.DeviceSerialNumber || '';
+          const DeviceName = record.DeviceName || record.DeviceName2 || 'T304F+';
+          const EmployeeCode = String(
+            record.EmployeeCode ||
+            record.EmpCode ||
+            record.BiometricID ||
+            record.empId ||
+            record.empCode ||
+            record.UserId ||
+            record.UserID ||
+            record.EnrollNo ||
+            record.EnrollmentId ||
+            record.Badgenumber ||
+            ''
+          ).trim();
+
+          let PunchDateAndTime = String(
+            record.PunchDateAndTime ||
+            record.punchTime ||
+            record.LogDateTime ||
+            record.DateTime ||
+            ''
+          ).trim();
+
+          if (!PunchDateAndTime) {
+            const d = String(record.LogDate || record.PunchDate || record.logDate || record.Date || '').trim();
+            const t = String(record.LogTime || record.PunchTime || record.logTime || record.Time || '').trim();
+            if (d && t) {
+              const cleanDate = d.split(' ')[0];
+              const cleanTime = t.split(' ').pop();
+              PunchDateAndTime = `${cleanDate} ${cleanTime}`;
+            } else if (d) {
+              PunchDateAndTime = d;
+            }
+          }
+
+          const PunchMode = record.PunchMode || record.Direction || record.direction || 'In';
+          const SerialNo = record.SerialNo || record.RecordId || record.Id || '';
           
-          if (!fallbackSnapshot.empty) {
-            employeeId = fallbackSnapshot.docs[0].id;
+          const EnrollmentId = record.EnrollmentId ? String(record.EnrollmentId) : '';
+          const PunchDate = record.PunchDate ? String(record.PunchDate) : '';
+          const SystemDate = record.SystemDate ? String(record.SystemDate) : '';
+          const LastPunchDateAndTime = record.LastPunchDateAndTime ? String(record.LastPunchDateAndTime) : '';
+
+          if (!EmployeeCode || !PunchDateAndTime) {
+            results.failed++;
+            results.errors.push({ record, error: 'Missing EmployeeCode or PunchDateAndTime' });
+            continue;
           }
-        }
 
-        // 4. Generate Unique ID
-        const idempotencyKey = SerialNo 
-          ? `tx_${SerialNo}` 
-          : crypto.createHash('sha256').update(`${branchId}_${EmployeeCode}_${PunchDateAndTime}`).digest('hex');
+          // Resolve employee from pre-cached map
+          const cleanCode = EmployeeCode.replace(/^0+/, '');
+          const employeeId = employeeMap.get(EmployeeCode) || employeeMap.get(cleanCode);
 
-        const logRef = db.collection('attendance_logs').doc(idempotencyKey);
-        
-        const existingDoc = await logRef.get();
-        if (existingDoc.exists) {
-          results.duplicates++;
-          continue; // skip
-        }
+          // Deterministic unique ID
+          const idempotencyKey = SerialNo 
+            ? `tx_${SerialNo}` 
+            : crypto.createHash('sha256').update(`${branchId}_${EmployeeCode}_${PunchDateAndTime}`).digest('hex');
 
-        // 5. Insert Log
-        const logData: AttendanceLog = {
-          id: idempotencyKey,
-          branchId,
-          employeeId,
-          biometricId: EmployeeCode,
-          deviceId: DevicesId,
-          deviceName: DeviceName,
-          punchTime: PunchDateAndTime,
-          punchType: PunchMode || 'IN',
-          syncStatus: 'success',
-          source: 'biometric_api',
-          createdAt: new Date().toISOString(),
-          metadata: {
-            EnrollmentId,
-            PunchDate,
-            SystemDate,
-            LastPunchDateAndTime,
-            SerialNo
+          const logRef = db.collection('attendance_logs').doc(idempotencyKey);
+
+          const logData: AttendanceLog = {
+            id: idempotencyKey,
+            branchId,
+            employeeId,
+            biometricId: cleanCode || EmployeeCode,
+            deviceId: String(DevicesId),
+            deviceName: String(DeviceName),
+            punchTime: PunchDateAndTime,
+            punchType: PunchMode.toLowerCase().includes('out') ? 'Out' : 'In',
+            syncStatus: 'success',
+            source: 'biometric_api',
+            createdAt: new Date().toISOString(),
+            monthKey: PunchDateAndTime.replace('T', ' ').substring(0, 7),
+            metadata: {
+              EnrollmentId,
+              PunchDate,
+              SystemDate,
+              LastPunchDateAndTime,
+              SerialNo
+            }
+          };
+
+          batch.set(logRef, logData, { merge: true });
+          batchCount++;
+          results.successful++;
+
+          const normalizedTime = PunchDateAndTime.replace('T', ' ');
+          const yyyymm = normalizedTime.substring(0, 7);
+          if (yyyymm.match(/^\d{4}-\d{2}$/)) {
+            affectedPeriods.add(yyyymm);
           }
-        };
-
-        await logRef.set(logData);
-        results.successful++;
-        
-        // Track the month and year for auto-processing
-        const normalizedTime = PunchDateAndTime.replace('T', ' ');
-        const yyyymm = normalizedTime.substring(0, 7);
-        if (yyyymm.match(/^\d{4}-\d{2}$/)) {
-          affectedPeriods.add(yyyymm);
+        } catch (err: any) {
+          results.failed++;
+          results.errors.push({ record, error: err.message });
         }
-      } catch (err: any) {
-        results.failed++;
-        results.errors.push({ record, error: err.message });
+      }
+
+      if (batchCount > 0) {
+        await batch.commit();
       }
     }
 

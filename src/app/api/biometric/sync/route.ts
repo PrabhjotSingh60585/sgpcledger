@@ -244,11 +244,7 @@ export async function POST(req: Request) {
           const hashId = crypto.createHash('sha256').update(rawHashKey).digest('hex');
           const docRef = db.collection('attendance_logs').doc(hashId);
 
-          const existingDoc = await docRef.get();
-          if (existingDoc.exists) {
-            duplicates++;
-            continue;
-          }
+          // Idempotent batch write with deterministic hash
 
           const matchedEmployeeId = employeeMap.get(p.biometricId);
           const logData: AttendanceLog = {

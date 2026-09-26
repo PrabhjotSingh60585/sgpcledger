@@ -261,39 +261,49 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
     const pulls: RawBiometricPunch[] = [];
 
     rows.forEach((row: any) => {
+      const rawEmp = String(row.EmployeeCode || '').trim();
+      if (!rawEmp || rawEmp === 'null' || rawEmp === 'undefined') return;
+
       let formattedLogDate = '';
       if (row.LogDate instanceof Date) {
         const dateOffset = new Date(row.LogDate.getTime() - row.LogDate.getTimezoneOffset() * 60000);
         formattedLogDate = dateOffset.toISOString().split('T')[0];
       } else if (typeof row.LogDate === 'string' && row.LogDate.trim() !== '') {
-        formattedLogDate = row.LogDate.split(' ')[0];
+        formattedLogDate = row.LogDate.trim().split(' ')[0];
       } else if (row.LogDateTime) {
         if (row.LogDateTime instanceof Date) {
           const dateOffset = new Date(row.LogDateTime.getTime() - row.LogDateTime.getTimezoneOffset() * 60000);
           formattedLogDate = dateOffset.toISOString().split('T')[0];
         } else if (typeof row.LogDateTime === 'string') {
-          formattedLogDate = row.LogDateTime.split(' ')[0];
+          formattedLogDate = row.LogDateTime.trim().split(' ')[0];
         }
+      }
+      if (formattedLogDate && formattedLogDate.length >= 10) {
+        formattedLogDate = formattedLogDate.substring(0, 10);
       }
 
       let formattedLogTime = '';
       if (row.LogTime instanceof Date) {
         formattedLogTime = row.LogTime.toISOString().split('T')[1].substring(0, 8);
       } else if (typeof row.LogTime === 'string' && row.LogTime.trim() !== '') {
-        formattedLogTime = row.LogTime;
+        const parts = row.LogTime.trim().split(' ');
+        formattedLogTime = parts.length > 1 ? parts[parts.length - 1] : row.LogTime.trim();
       } else if (row.LogDateTime) {
         if (row.LogDateTime instanceof Date) {
           formattedLogTime = row.LogDateTime.toISOString().split('T')[1].substring(0, 8);
         } else if (typeof row.LogDateTime === 'string') {
-          const parts = row.LogDateTime.split(' ');
+          const parts = row.LogDateTime.trim().split(' ');
           if (parts.length > 1) {
-            formattedLogTime = parts[1];
+            formattedLogTime = parts[parts.length - 1];
           }
         }
       }
+      if (formattedLogTime && formattedLogTime.length >= 8) {
+        formattedLogTime = formattedLogTime.substring(0, 8);
+      }
 
       const deviceNo = row.DeviceId || row.DeviceSerialNumber || 'MySQL';
-      const biometricId = String(row.EmployeeCode || '');
+      const biometricId = rawEmp;
 
       if (biometricId && formattedLogDate && formattedLogTime) {
         const rawString = `${biometricId}_${formattedLogDate}_${formattedLogTime}_${deviceNo}`;

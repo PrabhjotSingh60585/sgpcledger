@@ -98,11 +98,11 @@ export function readEnvLocalFile(): Record<string, string> {
  */
 export function readPermanentSmtpConfigFile(): Partial<SmtpConfig> {
   const inlineFallback: Partial<SmtpConfig> = {
-    user: (defaultSmtpConfig?.user || 'sgpcledger@gmail.com').trim(),
-    pass: (defaultSmtpConfig?.pass || 'iipllkgaqdvflnwu').replace(/[\s"'-]+/g, ''),
+    user: (defaultSmtpConfig?.user || 'babaajapalsingh@gmail.com').trim(),
+    pass: (defaultSmtpConfig?.pass || 'wnibrxpulzqwfbnw').replace(/[\s"'-]+/g, ''),
     host: (defaultSmtpConfig?.host || 'smtp.gmail.com').trim(),
-    port: Number(defaultSmtpConfig?.port) || 465,
-    fromEmail: (defaultSmtpConfig?.fromEmail || 'sgpcledger@gmail.com').trim(),
+    port: Number(defaultSmtpConfig?.port) || 587,
+    fromEmail: (defaultSmtpConfig?.fromEmail || 'babaajapalsingh@gmail.com').trim(),
     fromName: (defaultSmtpConfig?.fromName || 'SGPC LEDGER').trim(),
   };
 

@@ -105,11 +105,11 @@ function loadEnvironmentVariables() {
   // Institutional fallbacks
   if (!process.env.FIREBASE_PROJECT_ID) process.env.FIREBASE_PROJECT_ID = 'studio-2642813347-1f8c4';
   if (!process.env.FIREBASE_CLIENT_EMAIL) process.env.FIREBASE_CLIENT_EMAIL = 'firebase-adminsdk-fbsvc@studio-2642813347-1f8c4.iam.gserviceaccount.com';
-  if (!process.env.GMAIL_USER) process.env.GMAIL_USER = 'sgpcledger@gmail.com';
-  if (!process.env.GMAIL_APP_PASSWORD) process.env.GMAIL_APP_PASSWORD = 'iipllkgaqdvflnwu';
+  if (!process.env.GMAIL_USER) process.env.GMAIL_USER = 'babaajapalsingh@gmail.com';
+  if (!process.env.GMAIL_APP_PASSWORD) process.env.GMAIL_APP_PASSWORD = 'wnibrxpulzqwfbnw';
   if (!process.env.SMTP_HOST) process.env.SMTP_HOST = 'smtp.gmail.com';
-  if (!process.env.SMTP_PORT) process.env.SMTP_PORT = '465';
-  if (!process.env.SGPC_NOREPLY_EMAIL) process.env.SGPC_NOREPLY_EMAIL = 'sgpcledger@gmail.com';
+  if (!process.env.SMTP_PORT) process.env.SMTP_PORT = '587';
+  if (!process.env.SGPC_NOREPLY_EMAIL) process.env.SGPC_NOREPLY_EMAIL = 'babaajapalsingh@gmail.com';
   if (!process.env.SGPC_FROM_NAME) process.env.SGPC_FROM_NAME = 'SGPC LEDGER';
   if (!process.env.NEXT_PUBLIC_APP_URL) process.env.NEXT_PUBLIC_APP_URL = 'https://sgpcledger.org';
 }
@@ -141,14 +141,43 @@ function setupBiometricStorage() {
     }
   }
 
-  // Copy bundled or create db in user AppData
+  // Copy bundled or update db in user AppData if bundled has more records
   if (!fs.existsSync(userBioDb)) {
     if (fs.existsSync(bundledBioDb)) {
       try { fs.copyFileSync(bundledBioDb, userBioDb); } catch (_) {}
     } else {
       try { fs.writeFileSync(userBioDb, JSON.stringify({ punches: [] }, null, 2), 'utf8'); } catch (_) {}
     }
+  } else if (fs.existsSync(bundledBioDb)) {
+    try {
+      const bundled = JSON.parse(fs.readFileSync(bundledBioDb, 'utf8'));
+      const user = JSON.parse(fs.readFileSync(userBioDb, 'utf8'));
+      if ((bundled.punches?.length || 0) > (user.punches?.length || 0)) {
+        fs.copyFileSync(bundledBioDb, userBioDb);
+      }
+    } catch (_) {}
   }
+
+  // Auto-start MySQL if XAMPP is installed and port 3306 not yet listening
+  try {
+    const xamppStart = 'C:\\xampp\\mysql_start.bat';
+    if (fs.existsSync(xamppStart)) {
+      const net = require('net');
+      const testSocket = new net.Socket();
+      testSocket.setTimeout(500);
+      testSocket.on('connect', () => { testSocket.destroy(); });
+      testSocket.on('error', () => {
+        testSocket.destroy();
+        const cp = require('child_process');
+        cp.spawn('cmd.exe', ['/c', 'cd /d C:\\xampp && mysql_start.bat'], {
+          detached: true,
+          stdio: 'ignore',
+          windowsHide: true,
+        }).unref();
+      });
+      testSocket.connect(3306, '127.0.0.1');
+    }
+  } catch (_) {}
 
   // Also ensure standalone directory has access to biometric configs
   const standaloneDir = path.join(__dirname, '.next', 'standalone');
@@ -158,7 +187,7 @@ function setupBiometricStorage() {
     if (!fs.existsSync(standaloneBioConfig) && fs.existsSync(userBioConfig)) {
       try { fs.copyFileSync(userBioConfig, standaloneBioConfig); } catch (_) {}
     }
-    if (!fs.existsSync(standaloneBioDb) && fs.existsSync(userBioDb)) {
+    if (fs.existsSync(userBioDb)) {
       try { fs.copyFileSync(userBioDb, standaloneBioDb); } catch (_) {}
     }
   }
