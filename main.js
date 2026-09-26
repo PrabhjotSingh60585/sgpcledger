@@ -58,6 +58,7 @@ function saveDesktopConfig(newConfig) {
 }
 
 const desktopConfig = loadDesktopConfig();
+activeEngineMode = desktopConfig.mode || 'local';
 showTradingViewPill = desktopConfig.showTradingViewPill !== false;
 
 /**

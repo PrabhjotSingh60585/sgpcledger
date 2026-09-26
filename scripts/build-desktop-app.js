@@ -107,6 +107,8 @@ const builderConfig = {
   npmRebuild: false,
   files: [
     '**/*',
+    '.env.local',
+    '.next/**/*'
   ],
   win: {
     target: 'nsis',
