@@ -1,10 +1,16 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import mysql from 'mysql2/promise';
 
-// @ts-ignore
-import ZKLib from 'node-zklib';
+let mysql: any = null;
+try {
+  mysql = require('mysql2/promise');
+} catch (_) {}
+
+let ZKLib: any = null;
+try {
+  ZKLib = require('node-zklib');
+} catch (_) {}
 
 export type RawBiometricPunch = {
   id: string; // SHA256 deterministic ID
@@ -155,7 +161,7 @@ async function fetchDirectMachinePunches(): Promise<RawBiometricPunch[]> {
       }
     }
 
-    if (!machineIp) return [];
+    if (!machineIp || !ZKLib) return [];
 
     // If on Vercel/cloud and device is a private LAN IP, skip to avoid 5s socket timeout
     const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
@@ -237,7 +243,7 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
       }
     }
 
-    if (!mysqlHost || !mysqlDatabase || !mysqlUser) return [];
+    if (!mysqlHost || !mysqlDatabase || !mysqlUser || !mysql) return [];
 
     const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
     if (isCloud && isPrivateIp(mysqlHost)) {
