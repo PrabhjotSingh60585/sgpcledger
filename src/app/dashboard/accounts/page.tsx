@@ -22,6 +22,15 @@ import {
 
 const MODULES = [
   {
+    title: 'In-App Excel Ledger Studio',
+    punjabi: 'ਇਨ-ਐਪ ਐਕਸਲ ਲੇਜ਼ਰ ਸਟੂਡੀਓ',
+    desc: 'Multi-sheet interactive spreadsheet with real-time balance calculations, .xlsx file import/export, and offline ledger database sync.',
+    href: '/dashboard/accounts/excel-ledger',
+    icon: FileSpreadsheet,
+    badge: 'Live Spreadsheet',
+    color: 'from-emerald-600/20 to-teal-600/20 border-emerald-500/40 text-emerald-800',
+  },
+  {
     title: 'Chart of Accounts',
     punjabi: 'ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ',
     desc: 'Master hierarchical general ledger tree, account codes, asset & liability heads.',

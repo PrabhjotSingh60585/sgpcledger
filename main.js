@@ -8,9 +8,9 @@ const { spawn, exec } = require('child_process');
 let mainWindow = null;
 let splashWindow = null;
 let serverProcess = null;
-let activeEngineMode = 'auto'; // 'auto' | 'cloud' | 'local'
+let activeEngineMode = 'local'; // 'local' (offline standalone) | 'cloud' | 'auto'
 let isLocalServerRunning = false;
-let showTradingViewPill = true;
+let showTradingViewPill = false;
 
 // Developer & Institution Identification
 const DEVELOPER_INFO = {
@@ -39,9 +39,9 @@ function loadDesktopConfig() {
   } catch (_) {}
   return {
     cloudUrl: 'https://sgpcledger.org',
-    mode: 'auto', // 'auto' (instant cloud with silent local failover), 'local', 'cloud'
-    autoUpdate: true,
-    showTradingViewPill: true,
+    mode: 'local', // Default to 100% offline standalone engine, no dependency on sgpcledger.org
+    autoUpdate: false,
+    showTradingViewPill: false,
   };
 }
 
@@ -58,7 +58,8 @@ function saveDesktopConfig(newConfig) {
 }
 
 const desktopConfig = loadDesktopConfig();
-showTradingViewPill = desktopConfig.showTradingViewPill !== false;
+activeEngineMode = desktopConfig.mode || 'local';
+showTradingViewPill = desktopConfig.showTradingViewPill === true;
 
 /**
  * Automatically loads .env.local and sets up working environment for Standalone Next.js
@@ -802,19 +803,24 @@ function loadInternalPath(relativePath) {
 }
 
 /**
- * Starts the local Next.js standalone engine in the background asynchronously
- * so the initial window display and cloud loading are NEVER blocked.
+ * Starts the local Next.js standalone engine in the background
+ * Searching all production and packaged resource locations.
  */
 function startLocalStandaloneEngine(port) {
   if (isLocalServerRunning) return;
 
-  const standaloneDir = path.join(__dirname, '.next', 'standalone');
-  const directServer = path.join(standaloneDir, 'server.js');
-  const nestedServer = path.join(standaloneDir, 'sgpcledger', 'server.js');
-  const serverPath = fs.existsSync(directServer) ? directServer : nestedServer;
+  const candidates = [
+    path.join(__dirname, '.next', 'standalone', 'server.js'),
+    path.join(__dirname, '.next', 'standalone', 'sgpcledger', 'server.js'),
+    path.join(process.resourcesPath || '', 'app', '.next', 'standalone', 'server.js'),
+    path.join(process.resourcesPath || '', 'app', '.next', 'standalone', 'sgpcledger', 'server.js'),
+    path.join(process.resourcesPath || '', '.next', 'standalone', 'server.js'),
+    path.join(process.resourcesPath || '', '.next', 'standalone', 'sgpcledger', 'server.js'),
+  ];
+  const serverPath = candidates.find((p) => p && fs.existsSync(p));
 
-  if (!fs.existsSync(serverPath)) {
-    console.warn(`[SGPC Desktop] Standalone server.js not found at ${serverPath}. Skipping local engine boot.`);
+  if (!serverPath) {
+    console.warn(`[SGPC Desktop] Standalone server.js not found in candidate paths. Skipping local engine boot.`);
     return;
   }
 
@@ -841,7 +847,7 @@ function startLocalStandaloneEngine(port) {
 }
 
 /**
- * Loads the primary target URL immediately (sub-200ms) without any blocking checks.
+ * Loads the primary target URL immediately (sub-200ms) with local offline priority.
  */
 function loadPrimaryUrl() {
   if (!mainWindow) return;
@@ -850,13 +856,35 @@ function loadPrimaryUrl() {
   const localUrl = `http://127.0.0.1:${port}`;
 
   if (activeEngineMode === 'local') {
-    mainWindow.loadURL(localUrl);
-    updateWindowTitle('Offline Local Engine');
-    buildApplicationMenu(localUrl, 'local');
+    const checkAndLoad = (attempts = 0) => {
+      http.get(localUrl, (res) => {
+        if (mainWindow) {
+          mainWindow.loadURL(localUrl);
+          updateWindowTitle('Offline Local Engine (Active)');
+          buildApplicationMenu(localUrl, 'local');
+        }
+      }).on('error', () => {
+        if (attempts < 30) {
+          setTimeout(() => checkAndLoad(attempts + 1), 150);
+        } else if (mainWindow) {
+          mainWindow.loadURL(localUrl);
+          updateWindowTitle('Offline Local Engine');
+          buildApplicationMenu(localUrl, 'local');
+        }
+      });
+    };
+
+    if (process.env.NODE_ENV === 'development') {
+      mainWindow.loadURL(localUrl);
+      updateWindowTitle('Offline Local Engine (Dev)');
+      buildApplicationMenu(localUrl, 'local');
+    } else {
+      checkAndLoad();
+    }
     return;
   }
 
-  // In 'auto' or 'cloud' mode, immediately load the cloud URL for instant launch speed!
+  // In 'cloud' or 'auto' mode:
   mainWindow.loadURL(cloudUrl);
   updateWindowTitle('Live Cloud Web • Instant OTA');
   buildApplicationMenu(cloudUrl, activeEngineMode);
@@ -953,19 +981,17 @@ function createWindow() {
     injectTradingViewUpdateBanner();
   });
 
-  // 8. Launch primary URL instantaneously (Sub-200ms)
+  // 8. Start local standalone engine immediately for 100% offline standalone capability
+  if (!isDev) {
+    startLocalStandaloneEngine(port);
+  }
+
+  // 9. Launch primary local URL
   loadPrimaryUrl();
 
-  // 9. Asynchronously spin up local engine in background without blocking the UI
-  if (!isDev) {
-    setImmediate(() => {
-      startLocalStandaloneEngine(port);
-    });
-
-    // Check for OTA updates in background 6 seconds after start
-    if (desktopConfig.autoUpdate !== false) {
-      setTimeout(() => checkForAppUpdates(false), 6000);
-    }
+  // Check for OTA updates in background 10 seconds after start if configured
+  if (!isDev && desktopConfig.autoUpdate === true) {
+    setTimeout(() => checkForAppUpdates(false), 10000);
   }
 
   mainWindow.on('closed', () => {

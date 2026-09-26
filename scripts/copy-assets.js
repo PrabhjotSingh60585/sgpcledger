@@ -66,6 +66,14 @@ targetDirs.forEach((dir) => {
   if (fs.existsSync(bioDb)) {
     fs.copyFileSync(bioDb, path.join(dir, 'local_biometric_db.json'));
   }
+
+  // 6. Copy permanent SMTP configuration
+  const smtpConfig = path.join(rootDir, 'src', 'lib', 'smtp-config.json');
+  if (fs.existsSync(smtpConfig)) {
+    const targetLib = path.join(dir, 'src', 'lib');
+    if (!fs.existsSync(targetLib)) fs.mkdirSync(targetLib, { recursive: true });
+    fs.copyFileSync(smtpConfig, path.join(targetLib, 'smtp-config.json'));
+  }
 });
 
 // Ensure server.js exists at both direct standaloneDir and nestedStandaloneDir

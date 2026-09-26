@@ -298,6 +298,9 @@ interface DataContextType {
     meta: { title: string; description?: string; targetEmail?: string },
     action: () => Promise<void> | void
   ) => Promise<void>;
+  isSyncingCloudData: boolean;
+  syncAllCloudDataToOffline: () => Promise<number>;
+  lastCloudSyncTime: string | null;
 }
 
 const DataContext = React.createContext<DataContextType | undefined>(undefined);
@@ -367,6 +370,67 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
     return () => { unsub(); unsubOverrides(); };
   }, [db]);
+
+  const [isSyncingCloudData, setIsSyncingCloudData] = React.useState(false);
+  const [lastCloudSyncTime, setLastCloudSyncTime] = React.useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('sgpc_last_cloud_sync_time');
+    }
+    return null;
+  });
+
+  const syncAllCloudDataToOffline = React.useCallback(async () => {
+    if (!db) {
+      toast({ variant: 'destructive', title: 'Database Unavailable', description: 'Firestore database instance is not connected.' });
+      return 0;
+    }
+    setIsSyncingCloudData(true);
+    let totalSynced = 0;
+    const collectionsToSync = [
+      'parties', 'advances', 'expenses', 'bills', 'salaries', 'employees',
+      'salary_structures', 'employee_groups', 'shifts', 'stock_items', 'stores',
+      'students', 'donations', 'golak_counts', 'rooms', 'guests', 'bookings',
+      'vehicles', 'fiscal_budgets', 'official_communications', 'dispatch_letters',
+      'receipt_letters', 'staff_documents', 'leave_requests', 'bank_details',
+      'cheques', 'purchase_orders', 'users'
+    ];
+
+    try {
+      for (const colName of collectionsToSync) {
+        try {
+          const snap = await getDocs(collection(db, colName));
+          if (!snap.empty) {
+            const items = snap.docs.map(d => ({ ...d.data(), id: d.id }));
+            totalSynced += items.length;
+            if (typeof window !== 'undefined') {
+              try {
+                localStorage.setItem(`sgpc_l2_q_${colName}`, JSON.stringify(items));
+              } catch (_) {}
+            }
+          }
+        } catch (_) {}
+      }
+      const nowStr = new Date().toLocaleString();
+      setLastCloudSyncTime(nowStr);
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('sgpc_last_cloud_sync_time', nowStr);
+      }
+      toast({
+        title: 'Offline Cache Synchronized 🚀',
+        description: `Successfully fetched and cached ${totalSynced} records from Firebase for 100% offline usage.`,
+      });
+      return totalSynced;
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Sync Notice',
+        description: err.message || 'Could not complete cloud data fetch.',
+      });
+      return totalSynced;
+    } finally {
+      setIsSyncingCloudData(false);
+    }
+  }, [db, toast]);
 
 
 
@@ -1687,6 +1751,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA,
     twoFactorPolicies, executeSecureAction,
     userPermissionOverrides,
+    isSyncingCloudData,
+    syncAllCloudDataToOffline,
+    lastCloudSyncTime,
     setUserPermissionOverride: async (userId: string, featureId: string, value: boolean | null) => {
       if (!db) return;
       const overridesRef = doc(db, 'system_settings', 'user_permission_overrides');

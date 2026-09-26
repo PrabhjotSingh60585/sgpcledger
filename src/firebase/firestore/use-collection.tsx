@@ -92,9 +92,26 @@ export function useCollection<T = any>(
   type StateDataType = ResultItemType[] | null;
 
   const cacheKey = getQueryCacheKey(memoizedTargetRefOrQuery);
-  const initialCachedData = cacheKey ? (globalQueryMemoryCache.get(cacheKey) as StateDataType) : null;
+  const initialCachedData = React.useMemo<StateDataType>(() => {
+    if (!cacheKey) return null;
+    const mem = globalQueryMemoryCache.get(cacheKey) as StateDataType;
+    if (mem) return mem;
+    if (typeof window !== 'undefined') {
+      try {
+        const disk = localStorage.getItem(`sgpc_l2_q_${cacheKey}`);
+        if (disk) {
+          const parsed = JSON.parse(disk);
+          if (Array.isArray(parsed)) {
+            globalQueryMemoryCache.set(cacheKey, parsed);
+            return parsed;
+          }
+        }
+      } catch (_) {}
+    }
+    return null;
+  }, [cacheKey]);
 
-  // Initialize with cached memory data for 0ms initial render!
+  // Initialize with cached memory/disk data for 0ms initial render!
   const [data, setData] = useState<StateDataType>(initialCachedData || null);
   const [isLoading, setIsLoading] = useState<boolean>(!initialCachedData && !!memoizedTargetRefOrQuery);
   const [error, setError] = useState<FirestoreError | Error | null>(null);
@@ -117,7 +134,18 @@ export function useCollection<T = any>(
     }
 
     const key = getQueryCacheKey(memoizedTargetRefOrQuery);
-    const cached = key ? (globalQueryMemoryCache.get(key) as StateDataType) : null;
+    let cached = key ? (globalQueryMemoryCache.get(key) as StateDataType) : null;
+    if (!cached && key && typeof window !== 'undefined') {
+      try {
+        const disk = localStorage.getItem(`sgpc_l2_q_${key}`);
+        if (disk) {
+          cached = JSON.parse(disk);
+          if (Array.isArray(cached)) {
+            globalQueryMemoryCache.set(key, cached);
+          }
+        }
+      } catch (_) {}
+    }
 
     if (cached) {
       setData(cached);
@@ -137,10 +165,15 @@ export function useCollection<T = any>(
           results.push({ ...(doc.data() as T), id: doc.id });
         }
 
-        // Store into global ultra-fast memory cache
+        // Store into global ultra-fast memory cache + persistent disk L2
         if (key) {
           globalQueryMemoryCache.set(key, results);
           globalQueryTimestampCache.set(key, Date.now());
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem(`sgpc_l2_q_${key}`, JSON.stringify(results));
+            } catch (_) {}
+          }
         }
 
         if (isMountedRef.current) {

@@ -103,6 +103,18 @@ export function Header() {
             <div className="flex items-center gap-3 sm:gap-4 md:gap-6">
                 <NetworkStatusIndicator />
 
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => syncAllCloudDataToOffline?.()}
+                  disabled={isSyncingCloudData}
+                  className="h-9 px-3 rounded-2xl border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-bold text-[11px] flex items-center gap-1.5 shadow-sm transition-all"
+                  title="Sync and cache all important Firebase data for full offline use"
+                >
+                  <Rocket className={`h-3.5 w-3.5 ${isSyncingCloudData ? 'animate-spin text-amber-500' : 'text-emerald-600'}`} />
+                  <span className="hidden md:inline">{isSyncingCloudData ? 'Syncing Cloud...' : 'Sync Offline'}</span>
+                </Button>
+
                 {isAdmin && (
                     <div className="hidden lg:flex items-center gap-2 bg-card p-1 rounded-2xl border shadow-inner">
                         <Select onValueChange={handleUserSelect} value={selectedUserIdForAdmin || 'all-users'}>
@@ -164,11 +176,13 @@ export function Header() {
                       </div>
                       <div className="flex flex-col gap-0.5">
                         {[
+                          { href: '/dashboard/accounts', label: 'Accounts Management Hub' },
+                          { href: '/dashboard/accounts/excel-ledger', label: '📊 In-App Excel Ledger Studio' },
                           { href: '/dashboard/accounts/chart-of-accounts', label: 'Chart of Accounts' },
                           { href: '/dashboard/accounts/day-book', label: 'Day Book' },
-                          { href: '/dashboard/accounts/day-book-old', label: 'Day Book (Old)' },
+                          { href: '/dashboard/accounts/day-book-old', label: 'Day Book (Old Archive)' },
                           { href: '/dashboard/accounts/journal-vouchers', label: 'Journal Vouchers' },
-                          { href: '/dashboard/accounts/reports', label: 'Reports' },
+                          { href: '/dashboard/accounts/reports', label: 'Financial Reports' },
                           { href: '/dashboard/accounts/tally-integration', label: 'Tally Integration' },
                         ].map(sub => (
                           <Link

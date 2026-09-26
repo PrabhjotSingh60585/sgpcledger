@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { ArchivedDayBookEntry } from '@/lib/types';
 import { getStoredArchivedDayBook, saveStoredArchivedDayBook } from '@/lib/accounts-store';
+import * as XLSX from 'xlsx';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -123,6 +124,31 @@ export default function DayBookOldPage() {
     }
   };
 
+  const handleExportXLSX = () => {
+    try {
+      const headers = ['Financial Year', 'Date', 'Voucher No', 'Type', 'Account Head', 'Particulars', 'Inflow (₹)', 'Outflow (₹)', 'Balance (₹)', 'Archive Source'];
+      const data = filteredEntries.map(e => [
+        e.financialYear,
+        e.date,
+        e.voucherNo,
+        e.voucherType,
+        e.accountHead,
+        e.particulars,
+        e.inflow,
+        e.outflow,
+        e.balance,
+        e.sourceFile || '',
+      ]);
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, `Archive_${selectedFY}`);
+      XLSX.writeFile(wb, `SGPC_Historical_DayBook_${selectedFY}.xlsx`);
+      toast({ title: 'Export Successful', description: `Saved ${filteredEntries.length} records to Excel (.xlsx)` });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Export Failed', description: err.message });
+    }
+  };
+
   const handleExportCSV = () => {
     const headers = ['Financial Year', 'Date', 'Voucher No', 'Type', 'Account Head', 'Particulars', 'Inflow (₹)', 'Outflow (₹)', 'Balance (₹)', 'Archive Source'];
     const rows = filteredEntries.map(e => [
@@ -188,10 +214,19 @@ export default function DayBookOldPage() {
           <Button
             variant="outline"
             size="sm"
+            onClick={handleExportXLSX}
+            className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-emerald-500/50 hover:bg-emerald-50 text-emerald-800 shadow-sm"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Export Excel (.xlsx)
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handleExportCSV}
             className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
           >
-            <Download className="h-3.5 w-3.5 mr-2" /> Export Archive
+            <Download className="h-3.5 w-3.5 mr-2" /> Export CSV
           </Button>
 
           <Button

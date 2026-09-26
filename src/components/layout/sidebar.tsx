@@ -49,6 +49,7 @@ import {
   IndianRupee,
   ChevronDown,
   Webhook,
+  Building2,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -167,6 +168,22 @@ export function AppSidebar() {
     {
       label: 'FINANCE & ACCOUNTS',
       items: [
+        { 
+          href: '/dashboard/accounts', 
+          label: 'Accounts Suite', 
+          icon: Building2, 
+          featureId: 'accounts',
+          subItems: [
+            { href: '/dashboard/accounts', label: 'Accounts Hub' },
+            { href: '/dashboard/accounts/excel-ledger', label: '📊 In-App Excel Studio' },
+            { href: '/dashboard/accounts/chart-of-accounts', label: 'Chart of Accounts' },
+            { href: '/dashboard/accounts/day-book', label: 'Day Book (Cash/Bank)' },
+            { href: '/dashboard/accounts/day-book-old', label: 'Historical Archive' },
+            { href: '/dashboard/accounts/journal-vouchers', label: 'Journal Vouchers' },
+            { href: '/dashboard/accounts/reports', label: 'Financial Reports' },
+            { href: '/dashboard/accounts/tally-integration', label: 'Tally Gateway' },
+          ]
+        },
         { href: '/dashboard/advances', label: isAdmin ? 'Advance Audit' : 'Advance Hub', icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/fleet', label: 'Fleet & Transport', icon: Truck, featureId: 'fleet' },
         { href: '/dashboard/fee-management', label: isAdmin ? 'Fee Audit' : 'Fee Management', icon: Receipt, featureId: 'fee' },

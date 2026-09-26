@@ -15,7 +15,7 @@ const directServer = path.join(standaloneDir, 'server.js');
 const nestedServer = path.join(standaloneDir, 'sgpcledger', 'server.js');
 if (!fs.existsSync(directServer) && !fs.existsSync(nestedServer)) {
   console.log('Standalone build not found. Running Next.js production build...');
-  execSync('npx next build', { cwd: rootDir, stdio: 'inherit' });
+  execSync('npm run build', { cwd: rootDir, stdio: 'inherit', shell: true });
 }
 
 // 2. Run copy-assets.js
@@ -50,14 +50,23 @@ fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(stagingDir, 'main.js'))
 // Copy build folder
 copyFolderSync(path.join(rootDir, 'build'), path.join(stagingDir, 'build'));
 
+// Copy public directory for standalone server
+console.log('Copying public assets...');
+copyFolderSync(path.join(rootDir, 'public'), path.join(stagingDir, 'public'));
+
 // Copy standalone directory
 console.log('Copying Next.js standalone runtime...');
 copyFolderSync(standaloneDir, path.join(stagingDir, '.next', 'standalone'));
 
-// Copy environment and biometric configs directly to stagingDir
+// Copy environment, SMTP, and biometric configs directly to stagingDir and standalone
 const envLocalSrc = path.join(rootDir, '.env.local');
 if (fs.existsSync(envLocalSrc)) {
   fs.copyFileSync(envLocalSrc, path.join(stagingDir, '.env.local'));
+  fs.copyFileSync(envLocalSrc, path.join(stagingDir, '.env.production'));
+}
+const envSrc = path.join(rootDir, '.env');
+if (fs.existsSync(envSrc)) {
+  fs.copyFileSync(envSrc, path.join(stagingDir, '.env'));
 }
 const bioConfigSrc = path.join(rootDir, 'biometric.config.json');
 if (fs.existsSync(bioConfigSrc)) {
@@ -66,6 +75,12 @@ if (fs.existsSync(bioConfigSrc)) {
 const bioDbSrc = path.join(rootDir, 'local_biometric_db.json');
 if (fs.existsSync(bioDbSrc)) {
   fs.copyFileSync(bioDbSrc, path.join(stagingDir, 'local_biometric_db.json'));
+}
+const smtpConfigSrc = path.join(rootDir, 'src', 'lib', 'smtp-config.json');
+if (fs.existsSync(smtpConfigSrc)) {
+  const stagingSmtpDir = path.join(stagingDir, 'src', 'lib');
+  if (!fs.existsSync(stagingSmtpDir)) fs.mkdirSync(stagingSmtpDir, { recursive: true });
+  fs.copyFileSync(smtpConfigSrc, path.join(stagingSmtpDir, 'smtp-config.json'));
 }
 
 // Write clean staging package.json
@@ -140,6 +155,7 @@ try {
   execSync(`npx electron-builder --win --x64 --project "${stagingDir}" --config "${builderConfigFile}"`, {
     cwd: stagingDir,
     stdio: 'inherit',
+    shell: true,
     env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=4096' },
   });
   console.log('Desktop installer packaged successfully!');

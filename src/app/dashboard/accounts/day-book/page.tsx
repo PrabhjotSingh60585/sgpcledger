@@ -28,8 +28,11 @@ import {
   CreditCard,
   ChevronLeft,
   ChevronRight,
-  ShieldCheck
+  ShieldCheck,
+  FileSpreadsheet,
 } from 'lucide-react';
+import Link from 'next/link';
+import * as XLSX from 'xlsx';
 import { DayBookEntry } from '@/lib/types';
 import { getStoredDayBook, saveStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
 
@@ -149,6 +152,31 @@ export default function DayBookPage() {
     });
   };
 
+  const handleExportXLSX = () => {
+    try {
+      const headers = ['Date', 'Time', 'Voucher No', 'Type', 'Debit Account', 'Credit Account', 'Particulars', 'Payment Mode', 'Reference No', 'Amount (INR)'];
+      const data = dateEntries.map(e => [
+        e.date,
+        e.time || '',
+        e.voucherNumber,
+        e.voucherType,
+        e.debitAccount,
+        e.creditAccount,
+        e.particulars,
+        e.paymentMode,
+        e.chequeOrRefNo || '',
+        e.amount,
+      ]);
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, `DayBook_${selectedDate}`);
+      XLSX.writeFile(wb, `SGPC_DayBook_${selectedDate}.xlsx`);
+      toast({ title: 'Excel Exported', description: `Day Book for ${selectedDate} exported to .xlsx` });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Export Failed', description: err.message });
+    }
+  };
+
   const handleExportCSV = () => {
     const headers = ['Date', 'Time', 'Voucher No', 'Type', 'Debit Account', 'Credit Account', 'Particulars', 'Payment Mode', 'Reference No', 'Amount (INR)'];
     const rows = dateEntries.map(e => [
@@ -226,13 +254,34 @@ export default function DayBookPage() {
             </Button>
           </div>
 
+          <Link href="/dashboard/accounts/excel-ledger">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-emerald-500/50 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 shadow-sm flex items-center gap-1.5"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+              <span>In-App Excel Studio</span>
+            </Button>
+          </Link>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportXLSX}
+            className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-blue-500/50 hover:bg-blue-50 text-blue-800 shadow-sm flex items-center gap-1.5"
+          >
+            <Download className="h-3.5 w-3.5 text-blue-600" />
+            <span>Export .xlsx</span>
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportCSV}
-            className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
+            className="h-10 px-3.5 rounded-xl font-black text-xs uppercase tracking-wider border-slate-300 hover:bg-slate-100 shadow-sm"
           >
-            <Download className="h-3.5 w-3.5 mr-2" /> Export CSV
+            <Download className="h-3.5 w-3.5 mr-1 text-slate-500" /> CSV
           </Button>
 
           <Button

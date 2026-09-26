@@ -41,7 +41,24 @@ export function useDoc<T = any>(
   type StateDataType = WithId<T> | null;
 
   const pathKey = memoizedDocRef ? memoizedDocRef.path : null;
-  const initialCachedData = pathKey ? (globalDocMemoryCache.get(pathKey) as StateDataType) : null;
+  const initialCachedData = React.useMemo<StateDataType>(() => {
+    if (!pathKey) return null;
+    const mem = globalDocMemoryCache.get(pathKey) as StateDataType;
+    if (mem) return mem;
+    if (typeof window !== 'undefined') {
+      try {
+        const disk = localStorage.getItem(`sgpc_l2_d_${pathKey}`);
+        if (disk) {
+          const parsed = JSON.parse(disk);
+          if (parsed && typeof parsed === 'object') {
+            globalDocMemoryCache.set(pathKey, parsed);
+            return parsed;
+          }
+        }
+      } catch (_) {}
+    }
+    return null;
+  }, [pathKey]);
 
   const [data, setData] = useState<StateDataType>(initialCachedData || null);
   const [isLoading, setIsLoading] = useState<boolean>(!initialCachedData && !!memoizedDocRef);
@@ -65,7 +82,16 @@ export function useDoc<T = any>(
     }
 
     const path = memoizedDocRef.path;
-    const cached = globalDocMemoryCache.get(path) as StateDataType;
+    let cached = globalDocMemoryCache.get(path) as StateDataType;
+    if (!cached && typeof window !== 'undefined') {
+      try {
+        const disk = localStorage.getItem(`sgpc_l2_d_${path}`);
+        if (disk) {
+          cached = JSON.parse(disk);
+          if (cached) globalDocMemoryCache.set(path, cached);
+        }
+      } catch (_) {}
+    }
 
     if (cached) {
       setData(cached);
@@ -82,6 +108,11 @@ export function useDoc<T = any>(
         if (snapshot.exists()) {
           const docData = { ...(snapshot.data() as T), id: snapshot.id };
           globalDocMemoryCache.set(path, docData);
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem(`sgpc_l2_d_${path}`, JSON.stringify(docData));
+            } catch (_) {}
+          }
           if (isMountedRef.current) {
             setData(docData);
             setError(null);
@@ -89,6 +120,11 @@ export function useDoc<T = any>(
           }
         } else {
           globalDocMemoryCache.delete(path);
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.removeItem(`sgpc_l2_d_${path}`);
+            } catch (_) {}
+          }
           if (isMountedRef.current) {
             setData(null);
             setError(null);
