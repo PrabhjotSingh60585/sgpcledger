@@ -20,9 +20,18 @@ export const firebaseApp: FirebaseApp =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
 function getSafeFirestore(app: FirebaseApp): Firestore {
-  // Completely disable persistentLocalCache to prevent all 'Unexpected state (ID: ca9)' assertion crashes
-  // These crashes are notoriously common in Firebase JS SDK v10/v11 with React/Next.js HMR and Strict Mode.
-  return getFirestore(app);
+  if (process.env.NODE_ENV === 'development') {
+    return getFirestore(app);
+  }
+  
+  try {
+    return initializeFirestore(app, {
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+    });
+  } catch (e) {
+    // If it's already initialized, fallback to getFirestore
+    return getFirestore(app);
+  }
 }
 
 export const firestore: Firestore = getSafeFirestore(firebaseApp);

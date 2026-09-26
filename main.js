@@ -8,7 +8,7 @@ const { spawn, exec } = require('child_process');
 let mainWindow = null;
 let splashWindow = null;
 let serverProcess = null;
-let activeEngineMode = 'auto'; // 'auto' | 'cloud' | 'local'
+let activeEngineMode = 'local'; // 'auto' | 'cloud' | 'local'
 let isLocalServerRunning = false;
 let showTradingViewPill = true;
 
@@ -39,7 +39,7 @@ function loadDesktopConfig() {
   } catch (_) {}
   return {
     cloudUrl: 'https://sgpcledger.org',
-    mode: 'auto', // 'auto' (instant cloud with silent local failover), 'local', 'cloud'
+    mode: 'local', // 'auto' (instant cloud with silent local failover), 'local', 'cloud'
     autoUpdate: true,
     showTradingViewPill: true,
   };
