@@ -17,6 +17,7 @@ import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 
+import { WorkflowRoleManagement } from '@/components/super-admin/workflow-role-management';
 import { RootWorkflowEngine } from '@/components/super-admin/root-workflow-engine';
 import { ActivityLogStream } from '@/components/super-admin/activity-log-stream';
 import { FirebaseDatabaseManager } from '@/components/super-admin/firebase-database-manager';
@@ -139,6 +140,7 @@ export default function SuperAdminPage() {
   };
 
   const tabs: [string, string][] = [
+    ['workflow_management', 'Workflow & Role Governance'],
     ['root_engine', 'Root Workflow Engine'],
     ['branches', 'Branch Overlord'],
     ['activity_trail', 'Activity Trail (One Slide)'],
@@ -188,7 +190,7 @@ export default function SuperAdminPage() {
         ))}
       </div>
 
-      <Tabs defaultValue="root_engine" className="space-y-6">
+      <Tabs defaultValue="workflow_management" className="space-y-6">
         <TabsList className="flex flex-wrap gap-2 h-auto bg-transparent p-0">
           {tabs.map(([value, label]) => (
             <TabsTrigger key={value} value={value} className="min-h-10 text-[11px] font-black border bg-card shadow-sm px-4 rounded-xl">
@@ -198,6 +200,11 @@ export default function SuperAdminPage() {
         </TabsList>
 
         <div className="rounded-3xl border bg-card p-6 shadow-sm">
+          {/* TAB 0: CENTRAL WORKFLOW & ROLE MANAGEMENT */}
+          <TabsContent value="workflow_management" className="mt-0">
+            <WorkflowRoleManagement />
+          </TabsContent>
+
           {/* TAB 1: ROOT WORKFLOW ENGINE */}
           <TabsContent value="root_engine" className="mt-0">
             <RootWorkflowEngine />

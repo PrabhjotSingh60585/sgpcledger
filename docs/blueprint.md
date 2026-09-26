@@ -35,6 +35,44 @@
   - Prevents accidental salary record corruption.
   - Live data reflects automatically across In-App Excel Ledger and all analytical reports.
 
+## Central Workflow & Role Management
+
+- **Central Control Plane**: Located under Super Admin Settings (`/dashboard/super-admin`), this module allows the Super Admin to control the workflow of the **entire application from one central location**.
+- **Canonical 4-Role Architecture**:
+  1. **Super Admin**: `prabhjotsinghmusis@gmail.com` (and `prabhjotsinghmusic@gmail.com`) — full visibility, role management, workflow management, global settings, final approval where configured, rule changes, audit trail.
+  2. **Admin**: `iadesgpc@gmail.com` — central oversight, branch management, reviews branch submissions according to workflow.
+  3. **Branch**: `babaajapalsingh@gmail.com` — manages local staff, primary approvals, escalates to Admin where required.
+  4. **Staff**: users created by Branch and assigned to Branch — works strictly within assigned branch, submits work to Branch review.
+  * *No parallel or extraneous roles created; existing users mapped directly to their roles.*
+- **Function Selection & Bulk Selection**:
+  - Super Admin can select individual functions or toggle **Select All Functions** to apply rules globally across all 28+ modules (Students, Fees, Purchases, Expenses, Advances, Salaries, Google Sheets Sync, Budgets, Income, Expenditure, Bank BRS, Accounting, In-App Excel, Reports, Inventory, Fleet, Leaves, Documents, Grants, Sarai, Golak).
+- **12 Configurable Actions**:
+  - View, Create, Edit, Submit, Approve, Reject, Return for Correction, Delete, Finalize/Post, Reopen, Export, Print.
+  - Available roles: `Super Admin | Admin | Branch | Staff`.
+- **Configurable Approval Paths**:
+  - *Normal Staff Workflow*: `Staff -> Branch -> Approved`
+  - *Financial Workflow*: `Staff -> Branch -> Admin -> Approved`
+  - *High-Control Institutional Workflow*: `Staff -> Branch -> Admin -> Super Admin -> Finalized`
+  - *Branch Local Autonomy*: `Branch -> Approved`
+  - *Central Sanction*: `Admin -> Super Admin -> Finalized`
+- **Audited Status Lifecycle**:
+  - `Draft -> Submitted -> Under Review -> Approved / Rejected / Returned -> Finalized -> Posted`
+  - Stages can be enabled or disabled according to function requirements.
+- **Strict Rejection & Correction Guarantee**:
+  - `Rejected -> Reason -> Returned to Creator -> Edit -> Resubmit`
+  - Traceable history, no silent overwrites of approved records.
+- **Automatic Connected Workflow Principle**:
+  - *A user enters information only once; the system carries approved information into every connected module:*
+    - Purchases: `Purchase Created -> PO -> Approval -> Expense -> Budget Actual -> Income & Expenditure -> Accounting -> Reports`
+    - Fees: `Fee Generated -> Fee Collection -> Receipt -> Income -> Budget Actual -> Income & Expenditure -> Accounting -> Reports`
+    - Salaries: `Google Sheet -> Salary Sync -> Calculation -> Approval -> Expense -> Budget Actual -> Income & Expenditure -> Accounting -> Reports`
+- **Financial Data Protection**:
+  - Once approved/finalized, records cannot be duplicated or silently edited.
+  - Changes must go through configured correction/re-approval.
+  - Connected modules update from the single underlying record.
+- **Audit Trail & Action Log**:
+  - Tamper-evident logging of User, Role, Timestamp, Function, Record, Action, Previous Status, New Status, and Reason.
+
 ## Style Guidelines:
 
 - Primary color: Deep Blue (#1E3A8A) to evoke trust and professionalism.

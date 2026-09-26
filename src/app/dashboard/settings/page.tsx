@@ -38,7 +38,8 @@ import { useAuth } from '@/firebase';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
-import { Loader2, Type, CheckCircle2, Save, Monitor, Activity, Palette, Keyboard, ShieldCheck, X, Zap, Languages, PenTool, Edit, LayoutGrid, RefreshCw, Sparkles, Smartphone, Mail, Copy, Check, AlertTriangle, AlertCircle, Server, Send, Terminal, Key, Eye, EyeOff, ExternalLink, HelpCircle, Lock, Unplug, CheckCheck, ShieldAlert, Building2, Users, ChevronDown, ChevronUp } from 'lucide-react';
+import Link from 'next/link';
+import { Loader2, Type, CheckCircle2, Save, Monitor, Activity, Palette, Keyboard, ShieldCheck, X, Zap, Languages, PenTool, Edit, LayoutGrid, RefreshCw, Sparkles, Smartphone, Mail, Copy, Check, AlertTriangle, AlertCircle, Server, Send, Terminal, Key, Eye, EyeOff, ExternalLink, HelpCircle, Lock, Unplug, CheckCheck, ShieldAlert, Building2, Users, ChevronDown, ChevronUp, ArrowRight } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
@@ -848,7 +849,7 @@ function CacheOptimizationCard() {
 
 export default function SettingsPage() {
   const { user, loading } = useUser();
-  const { updateUserProfile, currentUserProfile } = useData();
+  const { updateUserProfile, currentUserProfile, isSuperAdmin } = useData();
   const { toast } = useToast();
   const [isPasswordLoading, setIsPasswordLoading] = React.useState(false);
   const [isProfileLoading, setIsProfileLoading] = React.useState(false);
@@ -910,6 +911,39 @@ export default function SettingsPage() {
       
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-12 pb-20">
         <div className="space-y-12">
+            {isSuperAdmin && (
+              <Card className="rounded-[2.5rem] border-2 border-purple-400/80 shadow-xl overflow-hidden bg-gradient-to-br from-purple-50 via-white to-indigo-50 dark:from-purple-950/40 dark:to-slate-900 text-slate-900 dark:text-slate-100 p-6 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-10 w-10 rounded-2xl bg-purple-600 text-white flex items-center justify-center font-black text-sm shadow-md">
+                      ⚙️
+                    </div>
+                    <div>
+                      <h3 className="text-base font-black uppercase text-slate-900 dark:text-slate-100">
+                        Workflow & Role Management
+                      </h3>
+                      <p className="text-xs text-muted-foreground font-medium">
+                        Super Admin Global Control Plane
+                      </p>
+                    </div>
+                  </div>
+                  <Badge className="bg-purple-600 text-white text-[9px] font-black uppercase">
+                    Restricted
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Centrally control permissions, approval sequences, and automatic data flow across the entire institutional ERP. Select individual functions or configure <strong>ALL FUNCTIONS</strong> at once.
+                </p>
+                <div className="flex items-center gap-3 pt-2">
+                  <Link href="/dashboard/super-admin" className="w-full">
+                    <Button className="w-full h-11 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-md">
+                      <span>Open Central Workflow & Role Governance</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </Link>
+                </div>
+              </Card>
+            )}
             <ShortcutsCard />
             <BranchExecutiveOverrideCard />
             <ColorThemeCard />

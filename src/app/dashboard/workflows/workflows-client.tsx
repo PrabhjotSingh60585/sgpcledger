@@ -28,13 +28,15 @@ import {
   UserCheck,
   History,
   AlertCircle,
-  FileText
+  FileText,
+  Workflow
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { useToast } from '@/hooks/use-toast';
 import { WorkflowDefinition, ApprovalRequest } from '@/lib/types';
+import { WorkflowRoleManagement } from '@/components/super-admin/workflow-role-management';
 
 export function WorkflowsClient() {
   const {
@@ -439,12 +441,15 @@ export function WorkflowsClient() {
 
       {/* Tabs */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="bg-brand-50/60 dark:bg-brand-900/20 p-1 border border-brand-100/50">
+        <TabsList className="bg-brand-50/60 dark:bg-brand-900/20 p-1 border border-brand-100/50 flex flex-wrap h-auto">
           <TabsTrigger value="inbox" className="gap-2">
             <Clock className="w-4 h-4" /> Pending Sanctions ({pendingRequests.length})
           </TabsTrigger>
           <TabsTrigger value="policies" className="gap-2">
             <Layers className="w-4 h-4" /> Approval Policies
+          </TabsTrigger>
+          <TabsTrigger value="matrix" className="gap-2 text-purple-700 dark:text-purple-300 font-black">
+            <Workflow className="w-4 h-4 text-purple-600" /> Central Workflow & Role Governance
           </TabsTrigger>
           <TabsTrigger value="history" className="gap-2">
             <History className="w-4 h-4" /> Audit Roster
@@ -688,6 +693,9 @@ export function WorkflowsClient() {
               </Table>
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="matrix" className="space-y-4">
+          <WorkflowRoleManagement />
         </TabsContent>
       </Tabs>
     </div>
