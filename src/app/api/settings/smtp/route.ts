@@ -90,6 +90,13 @@ export async function POST(req: Request) {
       return NextResponse.json(result);
     }
 
+    if (action === 'test_universal') {
+      const cleanTo = (toEmail || 'babaajapalsingh@gmail.com').trim().toLowerCase();
+      const { testUniversalSmtpAction } = await import('@/app/actions');
+      const result = await testUniversalSmtpAction({ targetEmail: cleanTo, mode: 'demo' });
+      return NextResponse.json(result);
+    }
+
     if (action === 'oauth') {
       const cleanEmail = (email || '').trim().toLowerCase();
       const cleanToken = (accessToken || '').trim();

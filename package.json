@@ -12,7 +12,7 @@
     "test:rbac": "node --test scripts/rbac-migration.test.js",
     "provision:superadmin": "node scripts/provision-super-admin.js",
     "electron-dev": "electron .",
-    "electron-build": "next build && node scripts/copy-assets.js && electron-builder && node scripts/post-build-exe.js",
+    "electron-build": "node scripts/build-desktop-app.js",
     "cap:sync": "next build && node scripts/copy-assets.js && npx cap sync android",
     "cap:open": "npx cap open android",
     "cap:copy": "npx cap copy android",
@@ -85,24 +85,37 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/uuid": "^9.0.8",
-    "electron": "^43.1.0",
+    "electron": "43.1.0",
     "electron-builder": "^26.15.3",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "typescript": "^5"
   },
+  "description": "SGPC Institutional Ledger ERP Desktop Application",
+  "author": "SGPC IT Division",
   "build": {
     "appId": "com.sgpcledger.app",
     "productName": "SGPC Ledger",
     "directories": {
       "output": "dist"
     },
+    "nodeGypRebuild": false,
+    "npmRebuild": false,
+    "extraMetadata": {
+      "dependencies": {}
+    },
     "asar": false,
     "files": [
       "main.js",
       "build/**/*",
-      ".next/standalone/**/*"
+      ".next/standalone/**/*",
+      "!node_modules/**/*"
     ],
+    "publish": {
+      "provider": "github",
+      "owner": "PrabhjotSingh60585",
+      "repo": "sgpcledger"
+    },
     "win": {
       "target": "nsis",
       "icon": "build/sgpc-ledger.png",
@@ -110,14 +123,14 @@
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": false,
+      "perMachine": true,
       "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
       "license": "build/license.txt",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "SGPC Ledger",
-      "uninstallDisplayName": "SGPC Ledger",
+      "uninstallDisplayName": "SGPC Ledger ERP",
       "runAfterFinish": true
     }
   }
