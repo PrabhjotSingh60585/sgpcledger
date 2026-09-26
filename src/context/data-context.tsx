@@ -481,8 +481,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const cleanUid = user?.uid || currentUserProfile?.uid || '';
 
-    // Direct canonical mapping for Super Admin: prabhjotsinghmusic@gmail.com (and alias prabhjotsinghmusis@gmail.com)
+    // Direct canonical mapping for Super Admin: prabhjotsinghmsuic@gmail.com (and aliases prabhjotsinghmusic@gmail.com, prabhjotsinghmusis@gmail.com)
     if (
+      cleanUserEmail === 'prabhjotsinghmsuic@gmail.com' ||
+      cleanProfileEmail === 'prabhjotsinghmsuic@gmail.com' ||
       cleanUserEmail === 'prabhjotsinghmusic@gmail.com' ||
       cleanProfileEmail === 'prabhjotsinghmusic@gmail.com' ||
       cleanUserEmail === 'prabhjotsinghmusis@gmail.com' ||
@@ -549,7 +551,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
-    if (isAdmin) {
+    if (isSuperAdmin) {
+      // Super Admin has transcendent root authority across all branches
+      candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || user.uid;
+    } else if (isAdmin) {
       // Admin has institutional oversight; candidate is only set when scoping to a specific branch
       // For babaajapalsingh@gmail.com, default candidate to branchId or own email if not scoped to another branch
       candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || (isBabaAjapalUser ? 'babaajapalsingh@gmail.com' : null);
@@ -710,8 +715,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       uid === 'prabhjotsinghmusic-superadmin' ||
       uid === '8zH7VYp5CzOTFTowKJiwcPf9f023' ||
       uid === 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
+      email === 'prabhjotsinghmsuic@gmail.com' ||
       email === 'prabhjotsinghmusic@gmail.com' ||
-      email === 'babaajapalsingh@gmail.com' ||
+      email === 'prabhjotsinghmusis@gmail.com' ||
+      email === 'prabhjotsinghmusic2@gmail.com' ||
       role === 'superadmin' ||
       role === 'super-admin'
     );

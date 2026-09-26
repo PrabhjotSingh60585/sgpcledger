@@ -227,7 +227,7 @@ export async function cleanupAccidentalEmailUserDoc(
 export const CANONICAL_ROLES = {
   SUPER_ADMIN: {
     role: 'superadmin' as const,
-    emails: ['prabhjotsinghmusic@gmail.com', 'prabhjotsinghmusis@gmail.com', 'prabhjotsinghmusic2@gmail.com'],
+    emails: ['prabhjotsinghmsuic@gmail.com', 'prabhjotsinghmusic@gmail.com', 'prabhjotsinghmusis@gmail.com', 'prabhjotsinghmusic2@gmail.com'],
     title: 'Super Administrator (Root Authority)',
     responsibility: 'Creates and manages Institutional Admin accounts',
   },

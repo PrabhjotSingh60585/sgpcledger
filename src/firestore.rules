@@ -16,8 +16,10 @@ service cloud.firestore {
         request.auth.uid == 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
         request.auth.uid == 'prabhjotsinghmusic-superadmin' ||
         (request.auth.token.email != null && (
-          request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
-          request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
+          request.auth.token.email.lower() == 'prabhjotsinghmsuic@gmail.com' ||
+          request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com' ||
+          request.auth.token.email.lower() == 'prabhjotsinghmusis@gmail.com' ||
+          request.auth.token.email.lower() == 'prabhjotsinghmusic2@gmail.com'
         )) ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&

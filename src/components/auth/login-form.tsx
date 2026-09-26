@@ -370,7 +370,12 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
 
     // Instant Super Administrator Authentication for Prabhjot Singh with Device Verification
     if (
-      (cleanEmail === 'prabhjotsinghmusic@gmail.com' || cleanEmail === 'prabhjotsinghmusic2@gmail.com') &&
+      (
+        cleanEmail === 'prabhjotsinghmsuic@gmail.com' ||
+        cleanEmail === 'prabhjotsinghmusic@gmail.com' ||
+        cleanEmail === 'prabhjotsinghmusis@gmail.com' ||
+        cleanEmail === 'prabhjotsinghmusic2@gmail.com'
+      ) &&
       password === 'Music@65117'
     ) {
       const isTrusted = isCurrentDeviceTrusted();

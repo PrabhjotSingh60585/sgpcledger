@@ -330,17 +330,6 @@ export function RootWorkflowEngine() {
               onCheckedChange={(v) => updateKillSwitch('gmailSyncEnabled', v)}
             />
           </div>
-
-          <div className="flex items-center justify-between p-3 rounded-2xl bg-white dark:bg-slate-900 border shadow-xs">
-            <div className="space-y-0.5 pr-2">
-              <Label className="text-xs font-black">Biometric Ingest Pipe</Label>
-              <p className="text-[10px] text-muted-foreground">Hardware clock sync listeners</p>
-            </div>
-            <Switch
-              checked={rules.systemKillSwitches.biometricIngestEnabled}
-              onCheckedChange={(v) => updateKillSwitch('biometricIngestEnabled', v)}
-            />
-          </div>
         </CardContent>
       </Card>
 

@@ -14,6 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AddAdvanceRequestDialog } from '@/components/advances/add-advance-request-dialog';
+import { GoogleSheetAdvanceSyncDialog } from '@/components/advances/google-sheet-advance-sync-dialog';
 import { hasPermission } from '@/lib/permission-presets';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -294,7 +295,12 @@ export function AdvancesClient() {
                             )}
                         </div>
                     )}
-                    {canManageAdvances && <AddAdvanceRequestDialog trigger={<Button size="lg" className="rounded-2xl shadow-lg font-bold gap-2"><PlusCircle className="h-4 w-4" /> Request Advance</Button>} />}
+                    {canManageAdvances && (
+                        <div className="flex items-center gap-2">
+                            <GoogleSheetAdvanceSyncDialog />
+                            <AddAdvanceRequestDialog trigger={<Button size="lg" className="rounded-2xl shadow-lg font-bold gap-2"><PlusCircle className="h-4 w-4" /> Request Advance</Button>} />
+                        </div>
+                    )}
                 </div>
             </div>
              

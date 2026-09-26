@@ -272,6 +272,7 @@ export function UserManagementClient() {
         (u.role as string) === 'superadmin' ||
         (u.role as string) === 'super-admin' ||
         u.uid === 'prabhjotsinghmusic-superadmin' ||
+        cleanUEmail === 'prabhjotsinghmsuic@gmail.com' ||
         cleanUEmail === 'prabhjotsinghmusic@gmail.com' ||
         cleanUEmail === 'prabhjotsinghmusis@gmail.com' ||
         cleanUEmail === 'prabhjotsinghmusic2@gmail.com';
@@ -325,8 +326,10 @@ export function UserManagementClient() {
     if (!isSuperAdmin) {
       list = list.filter(u =>
         u.systemRole !== 'superadmin' &&
+        u.email !== 'prabhjotsinghmsuic@gmail.com' &&
         u.email !== 'prabhjotsinghmusic@gmail.com' &&
         u.email !== 'prabhjotsinghmusis@gmail.com' &&
+        u.email !== 'prabhjotsinghmusic2@gmail.com' &&
         u.id !== 'prabhjotsinghmusic-superadmin'
       );
     }

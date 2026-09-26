@@ -82,11 +82,17 @@ export function canApproveSalaryAdvance(
 
   // Check 2: System Superadmin
   const isSuperAdmin =
+    userEmail === 'prabhjotsinghmsuic@gmail.com' ||
+    profileEmail === 'prabhjotsinghmsuic@gmail.com' ||
     userEmail === 'prabhjotsinghmusic@gmail.com' ||
     profileEmail === 'prabhjotsinghmusic@gmail.com' ||
+    userEmail === 'prabhjotsinghmusis@gmail.com' ||
+    profileEmail === 'prabhjotsinghmusis@gmail.com' ||
+    userEmail === 'prabhjotsinghmusic2@gmail.com' ||
+    profileEmail === 'prabhjotsinghmusic2@gmail.com' ||
     role === 'superadmin' ||
     role === 'super-admin' ||
-    ['qfNmMOdLBFcvGv5whZusePkRSpF2', 'prabhjotsinghmusic-superadmin'].includes(uid);
+    ['qfNmMOdLBFcvGv5whZusePkRSpF2', 'prabhjotsinghmusic-superadmin', '8zH7VYp5CzOTFTowKJiwcPf9f023'].includes(uid);
 
   // Check 3: Admin role with iadesgpc
   const isAdminRole = role === 'admin';

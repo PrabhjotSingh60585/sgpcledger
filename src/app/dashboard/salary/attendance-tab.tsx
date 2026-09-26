@@ -1275,68 +1275,16 @@ function BiometricUploadCard() {
           </div>
         </div>
 
-        {/* Action Blocks (Direct Server, Biometric Webhook & Manual Archive) */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-6">
-          {/* Direct Terminal Link */}
-          <div className="w-full flex flex-col items-center gap-4 p-8 rounded-3xl bg-slate-900 text-white shadow-xl group text-center">
-            <div className="text-[10px] font-black uppercase tracking-widest text-amber-400">Direct Terminal Link</div>
-            <div className="h-20 w-20 rounded-2xl bg-white/10 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
-              <Server className="w-8 h-8 text-amber-400" />
-            </div>
-            <div className="space-y-1">
-              <p className="font-black text-sm">Real-time Biometric Clock</p>
-              <p className="text-[11px] text-slate-400">Sync directly from LAN biometric device / time server.</p>
-            </div>
-            <div className="flex flex-col gap-2 w-full mt-2">
-              <Button
-                size="lg"
-                className="w-full rounded-2xl h-11 font-black uppercase text-[10px] tracking-widest shadow-lg bg-amber-500 hover:bg-amber-600 text-slate-950 gap-2"
-                onClick={handleDirectSync}
-                disabled={isSyncing}
-              >
-                {isSyncing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}
-                Sync Terminal Logs
-              </Button>
-              <Button
-                variant="outline"
-                className="w-full rounded-2xl h-9 font-black uppercase text-[9px] tracking-widest border-slate-700 text-slate-400 hover:bg-slate-800 hover:text-white"
-                onClick={() => setBiometricApiOpen(true)}
-              >
-                <Settings2 className="h-3 w-3 mr-1" /> Configure Hardware
-              </Button>
-            </div>
-          </div>
-
-          {/* Cloud Biometric Webhook */}
-          <div className="w-full flex flex-col items-center gap-4 p-8 rounded-3xl bg-emerald-50 border-2 border-emerald-200 shadow-xl group text-center">
-            <div className="text-[10px] font-black uppercase tracking-widest text-emerald-700">Cloud Webhook</div>
-            <div className="h-20 w-20 rounded-2xl bg-emerald-100 flex items-center justify-center text-emerald-600 shadow-inner group-hover:scale-105 transition-transform">
-              <Webhook className="w-8 h-8 text-emerald-600" />
-            </div>
-            <div className="space-y-1">
-              <p className="font-black text-sm text-emerald-950">Remote Devices (API)</p>
-              <p className="text-[11px] text-emerald-700/80">Configure cloud devices to push attendance via secure API.</p>
-            </div>
-            <Button
-              size="lg"
-              variant="outline"
-              className="w-full rounded-2xl h-11 font-black uppercase text-[10px] tracking-widest border-emerald-300 text-emerald-700 hover:bg-emerald-100 gap-2 mt-2 shadow-sm"
-              onClick={() => setBiometricApiOpen(true)}
-            >
-              <Settings2 className="h-4 w-4" />
-              Configure Webhook
-            </Button>
-          </div>
-
-          {/* Universal Archive Upload (Machine logs, PDF, XLSX) */}
+        {/* Universal Archive Upload (Machine logs, PDF, XLSX, Google Sheets) */}
+        <div className="pt-6 max-w-3xl mx-auto">
           <div className="w-full flex flex-col items-center gap-4 p-8 rounded-3xl bg-indigo-50/70 border-2 border-dashed border-indigo-200 shadow-xl group text-center">
-            <div className="text-[10px] font-black uppercase tracking-widest text-indigo-700">Universal File Upload</div>
+            <div className="text-[10px] font-black uppercase tracking-widest text-indigo-700">Universal File & Sheet Processing</div>
             <div className="h-20 w-20 rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-600 shadow-inner group-hover:scale-105 transition-transform">
               <Upload className="w-8 h-8 text-indigo-600" />
             </div>
             <div className="space-y-1">
-              <p className="font-black text-sm text-indigo-950">Machine Logs, PDF or Sheet</p>
-              <p className="text-[11px] text-indigo-700/80">Supports .dat, .txt, .log, .csv, .xlsx, and .pdf attendance sheets.</p>
+              <p className="font-black text-base text-indigo-950">Attendance Logs, Excel Spreadsheet & Google Sheets</p>
+              <p className="text-[11px] text-indigo-700/80">Supports .dat, .txt, .log, .csv, .xlsx, .pdf, and Google Sheets live synchronization.</p>
             </div>
 
             <div className="w-full space-y-2 mt-2">

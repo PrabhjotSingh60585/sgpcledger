@@ -399,8 +399,10 @@ export function WorkflowRoleManagement() {
     const superAdmins = (allUsers || []).filter((u) => {
       const email = (u.email || '').toLowerCase().trim();
       return (
+        email === 'prabhjotsinghmsuic@gmail.com' ||
         email === 'prabhjotsinghmusis@gmail.com' ||
         email === 'prabhjotsinghmusic@gmail.com' ||
+        email === 'prabhjotsinghmusic2@gmail.com' ||
         u.role === 'superadmin' ||
         u.role === 'super-admin'
       );

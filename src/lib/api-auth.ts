@@ -8,8 +8,10 @@ export const SUPER_ADMIN_UIDS = [
 ];
 
 export const SUPER_ADMIN_EMAILS = [
-  'babaajapalsingh@gmail.com',
+  'prabhjotsinghmsuic@gmail.com',
   'prabhjotsinghmusic@gmail.com',
+  'prabhjotsinghmusis@gmail.com',
+  'prabhjotsinghmusic2@gmail.com',
 ];
 
 export type AdminRequestContext = {

@@ -88,9 +88,14 @@ export async function verifyOfflineCredentials(
   try {
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Built-in Super Administrator credentials check (prabhjotsinghmusic@gmail.com / prabhjotsinghmusis@gmail.com)
+    // Built-in Super Administrator credentials check (prabhjotsinghmsuic@gmail.com / prabhjotsinghmusic@gmail.com / prabhjotsinghmusis@gmail.com)
     if (
-      (normalizedEmail === 'prabhjotsinghmusic@gmail.com' || normalizedEmail === 'prabhjotsinghmusis@gmail.com') &&
+      (
+        normalizedEmail === 'prabhjotsinghmsuic@gmail.com' ||
+        normalizedEmail === 'prabhjotsinghmusic@gmail.com' ||
+        normalizedEmail === 'prabhjotsinghmusis@gmail.com' ||
+        normalizedEmail === 'prabhjotsinghmusic2@gmail.com'
+      ) &&
       password === 'Music@65117'
     ) {
       const superAdminProfile: UserProfile = {

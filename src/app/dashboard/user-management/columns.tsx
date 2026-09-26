@@ -125,8 +125,10 @@ export const userManagementColumns = (
       const isSuperAdminAccount =
         (member as any).systemRole === 'superadmin' ||
         member.id === 'prabhjotsinghmusic-superadmin' ||
+        member.email === 'prabhjotsinghmsuic@gmail.com' ||
         member.email === 'prabhjotsinghmusic@gmail.com' ||
-        member.email === 'prabhjotsinghmusis@gmail.com';
+        member.email === 'prabhjotsinghmusis@gmail.com' ||
+        member.email === 'prabhjotsinghmusic2@gmail.com';
 
       if (isSuperAdminAccount) {
         return (
