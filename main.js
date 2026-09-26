@@ -349,7 +349,7 @@ function injectTradingViewUpdateBanner() {
           <span>🚀 Restart to Apply</span>
         </button>
         <button class="sgpc-pill-close" id="sgpc-tv-dismiss-btn" title="Dismiss Banner">✕</button>
-      `;
+      \`;
 
       document.body.appendChild(pill);
 
