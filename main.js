@@ -310,11 +310,11 @@ function injectTradingViewUpdateBanner() {
         <div class="sgpc-pill-dot" title="Over-The-Air Engine Active"></div>
         <div class="sgpc-pill-text">SGPC OTA Active</div>
         <div class="sgpc-pill-dev">Architect: Prabhjot Singh</div>
-        <button class="sgpc-restart-btn" id="sgpc-tv-restart-trigger" title="TradingView-Style Instant Relaunch">
+        <button class="sgpc-restart-btn" id="sgpc-tv-restart-trigger" title="Instant OTA System Relaunch">
           <span>🚀 Restart to Apply</span>
         </button>
         <button class="sgpc-pill-close" id="sgpc-tv-dismiss-btn" title="Dismiss Banner">✕</button>
-      \`;
+      `;
 
       document.body.appendChild(pill);
 
@@ -366,8 +366,8 @@ function checkForAppUpdates(notifyIfUpToDate = false) {
                   message: `New Release Detected: ${latestVersion} (Current: v${currentVersion})`,
                   detail:
                     release.body ||
-                    'An updated version of SGPC Ledger is available with new features and security enhancements. You can restart the app immediately like TradingView to apply cloud updates or download the installer.',
-                  buttons: ['🚀 Restart to Apply Update (TradingView)', 'Download Installer', 'Later'],
+                    'An updated version of SGPC Ledger is available with new institutional features and security enhancements. You can restart the app immediately to apply over-the-air updates or download the installer.',
+                  buttons: ['🚀 Restart to Apply Update', 'Download Installer', 'Later'],
                   defaultId: 0,
                 })
                 .then(({ response }) => {
@@ -387,11 +387,11 @@ function checkForAppUpdates(notifyIfUpToDate = false) {
                     `Architecture: Lead Developer Prabhjot Singh (Supreme System Architect)\n` +
                     `Cloud Host: https://sgpcledger.org\n` +
                     `OTA Synchronization: Active`,
-                  buttons: ['🚀 Restart App Now (TradingView)', 'OK'],
+                  buttons: ['🚀 Restart App Now', 'OK'],
                 })
                 .then(({ response }) => {
                   if (response === 0) {
-                    restartAppTradingViewStyle('Manual TradingView Relaunch');
+                    restartAppTradingViewStyle('Manual OTA Relaunch');
                   }
                 });
             }
@@ -420,11 +420,11 @@ function showDeveloperDialog() {
       `Core Architecture Highlights:\n` +
       `• Ultra-Fast Instant Launch Subsystem (Zero-Latency Web & Native)\n` +
       `• Fullscreen & Window Management System with Esc/F11 Controls\n` +
-      `• TradingView-Style One-Button Over-The-Air (OTA) Restart Subsystem\n` +
+      `• Seamless One-Button Over-The-Air (OTA) Instant Synchronization\n` +
       `• Dual-Engine Architecture (Live Cloud + Offline Next.js Standalone)\n` +
       `• Biometric Hardware LAN Sync Subsystem & MySQL Integration\n` +
       `• Institutional 2FA Matrix with Master Emergency Recovery PINs`,
-    buttons: ['Open Web Portal (sgpcledger.org)', '🚀 Relaunch App (TradingView)', 'Close'],
+    buttons: ['Open Web Portal (sgpcledger.org)', '🚀 Relaunch App', 'Close'],
     defaultId: 0,
   }).then(({ response }) => {
     if (response === 0) {
@@ -475,7 +475,7 @@ function buildApplicationMenu(currentUrl, mode) {
         },
         { type: 'separator' },
         {
-          label: '🚀 Restart to Apply Update (TradingView Style)',
+          label: '🚀 Instant OTA Restart & Apply',
           accelerator: 'CmdOrCtrl+Shift+U',
           click: () => restartAppTradingViewStyle('File Menu Relaunch'),
         },
@@ -586,7 +586,7 @@ function buildApplicationMenu(currentUrl, mode) {
       ],
     },
     {
-      label: 'Navigation',
+      label: 'Modules',
       submenu: [
         {
           label: '🏛️ Institutional Login Portal',
@@ -623,10 +623,10 @@ function buildApplicationMenu(currentUrl, mode) {
       ],
     },
     {
-      label: 'Cloud & Offline Modes',
+      label: 'Deployment Engine',
       submenu: [
         {
-          label: '🟢 Live Cloud Engine (Instant Web Updates)',
+          label: '🟢 Live Institutional Cloud Engine (Instant Web Sync)',
           type: 'checkbox',
           checked: mode === 'cloud',
           click: () => {
@@ -640,7 +640,7 @@ function buildApplicationMenu(currentUrl, mode) {
           },
         },
         {
-          label: '⚡ Standalone Local Engine (127.0.0.1)',
+          label: '⚡ Standalone Local Engine (127.0.0.1 Offline Standalone)',
           type: 'checkbox',
           checked: mode === 'local',
           click: () => {
@@ -655,7 +655,7 @@ function buildApplicationMenu(currentUrl, mode) {
           },
         },
         {
-          label: '🔄 Intelligent Auto-Switch (Cloud Online / Offline Local)',
+          label: '🔄 Intelligent Failover Mode (Cloud Primary / Offline Standby)',
           type: 'checkbox',
           checked: mode === 'auto',
           click: () => {
@@ -666,25 +666,7 @@ function buildApplicationMenu(currentUrl, mode) {
         },
         { type: 'separator' },
         {
-          label: '⚙️ Configure Cloud URL...',
-          click: () => {
-            dialog
-              .showMessageBox(mainWindow, {
-                type: 'question',
-                title: 'Cloud URL Configuration',
-                message: `Current Cloud Endpoint: ${desktopConfig.cloudUrl || 'https://sgpcledger.org'}`,
-                detail: 'Config file is located in your AppData directory. Click "Open Config Folder" to inspect or customize.',
-                buttons: ['Open Config Folder', 'OK'],
-              })
-              .then(({ response }) => {
-                if (response === 0) {
-                  shell.showItemInFolder(configPath);
-                }
-              });
-          },
-        },
-        {
-          label: '📁 Open Biometric Database & AppData Folder',
+          label: '📁 Open Local Biometric AppData Folder',
           click: () => shell.openPath(app.getPath('userData')),
         },
         {
@@ -701,19 +683,19 @@ function buildApplicationMenu(currentUrl, mode) {
       ],
     },
     {
-      label: '⚡ OTA Update',
+      label: 'System Updates',
       submenu: [
         {
-          label: '🚀 Restart to Apply Update (TradingView Style)',
+          label: '🚀 Instant OTA Restart & Apply',
           accelerator: 'CmdOrCtrl+Shift+U',
           click: () => restartAppTradingViewStyle('OTA Menu Trigger'),
         },
         {
-          label: '🔄 Check for Over-The-Air (OTA) Updates Now...',
+          label: '🔄 Check for Over-The-Air Updates...',
           click: () => checkForAppUpdates(true),
         },
         {
-          label: '💡 Toggle In-App TradingView Update Pill',
+          label: '💡 Toggle In-App OTA Update Indicator',
           type: 'checkbox',
           checked: showTradingViewPill,
           click: (item) => {
@@ -730,13 +712,13 @@ function buildApplicationMenu(currentUrl, mode) {
         },
         { type: 'separator' },
         {
-          label: '🌐 Open Web App (sgpcledger.org)',
+          label: '🌐 Launch Institutional Portal (sgpcledger.org)',
           click: () => shell.openExternal('https://sgpcledger.org'),
         },
       ],
     },
     {
-      label: '👨‍💻 Developer: Prabhjot Singh',
+      label: 'Institutional Architecture',
       submenu: [
         {
           label: `Architect: ${DEVELOPER_INFO.name} (Supreme System Architect)`,

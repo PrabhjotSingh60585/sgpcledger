@@ -199,7 +199,7 @@ export function Header() {
                     variant="outline"
                     onClick={handleRestartApp}
                     className="h-10 px-3 rounded-2xl bg-gradient-to-r from-sky-500/10 to-indigo-600/10 hover:from-sky-500/20 hover:to-indigo-600/20 border-sky-500/30 text-sky-600 dark:text-sky-300 font-bold text-xs flex items-center gap-2 shadow-sm transition-all"
-                    title="TradingView-Style Over-The-Air Update: Click to Restart Application"
+                    title="Instant Over-The-Air Update: Click to Restart Application"
                 >
                     <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_#10b981]" />
                     <Rocket className="h-3.5 w-3.5 text-sky-500" />
