@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
+import { IncomeExpenditureStatement } from '@/components/accounts/income-expenditure-statement';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -258,75 +259,7 @@ export default function AccountsReportsPage() {
 
         {/* TAB 2: INCOME & EXPENDITURE */}
         <TabsContent value="income-expenditure" className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* EXPENDITURE (DR) */}
-            <Card className="rounded-2xl border-slate-200 shadow-sm">
-              <CardHeader className="bg-rose-50/50 p-4 border-b">
-                <CardTitle className="text-sm font-black uppercase text-rose-800 flex items-center justify-between">
-                  <span>Expenditure (ਖ਼ਰਚੇ)</span>
-                  <span>{currencyFormatter.format(totalExpense)}</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableBody>
-                    {expenseHeads.map(e => (
-                      <TableRow key={e.id}>
-                        <TableCell className="text-xs font-bold text-slate-900">{e.name}</TableCell>
-                        <TableCell className="text-right font-mono font-bold text-xs text-rose-700">
-                          {currencyFormatter.format(e.currentBalance)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-
-            {/* INCOME (CR) */}
-            <Card className="rounded-2xl border-slate-200 shadow-sm">
-              <CardHeader className="bg-emerald-50/50 p-4 border-b">
-                <CardTitle className="text-sm font-black uppercase text-emerald-800 flex items-center justify-between">
-                  <span>Income & Offerings (ਆਮਦਨ)</span>
-                  <span>{currencyFormatter.format(totalIncome)}</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <Table>
-                  <TableBody>
-                    {incomeHeads.map(i => (
-                      <TableRow key={i.id}>
-                        <TableCell className="text-xs font-bold text-slate-900">{i.name}</TableCell>
-                        <TableCell className="text-right font-mono font-bold text-xs text-emerald-700">
-                          {currencyFormatter.format(i.currentBalance)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* NET SURPLUS / DEFICIT CARD */}
-          <Card className={`rounded-2xl border ${netSurplus >= 0 ? 'border-emerald-500/30 bg-emerald-50/30' : 'border-rose-500/30 bg-rose-50/30'} shadow-sm`}>
-            <CardContent className="p-5 flex flex-col md:flex-row items-center justify-between gap-4">
-              <div>
-                <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Operating Result</p>
-                <h3 className={`text-2xl font-black mt-1 ${netSurplus >= 0 ? 'text-emerald-800' : 'text-rose-800'}`}>
-                  {netSurplus >= 0 ? 'Net Operating Surplus (ਬੱਚਤ): ' : 'Operating Deficit (ਘਾਟਾ): '}
-                  {currencyFormatter.format(Math.abs(netSurplus))}
-                </h3>
-                <p className="text-xs font-medium text-slate-600 mt-1">
-                  Transferred to Capital Endowment & Trust Reserve Fund.
-                </p>
-              </div>
-
-              <Badge variant="outline" className={`text-xs font-black uppercase px-4 py-1.5 rounded-xl ${netSurplus >= 0 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-rose-100 text-rose-800 border-rose-300'}`}>
-                {netSurplus >= 0 ? 'Surplus Recorded' : 'Deficit'}
-              </Badge>
-            </CardContent>
-          </Card>
+          <IncomeExpenditureStatement />
         </TabsContent>
 
         {/* TAB 3: BALANCE SHEET */}

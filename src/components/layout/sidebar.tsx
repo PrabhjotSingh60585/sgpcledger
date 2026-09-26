@@ -176,6 +176,7 @@ export function AppSidebar() {
           subItems: [
             { href: '/dashboard/accounts', label: 'Accounts Hub' },
             { href: '/dashboard/accounts/excel-ledger', label: '📊 In-App Excel Studio' },
+            { href: '/dashboard/accounts/income-expenditure', label: '📈 Income & Expenditure' },
             { href: '/dashboard/accounts/chart-of-accounts', label: 'Chart of Accounts' },
             { href: '/dashboard/accounts/day-book', label: 'Day Book (Cash/Bank)' },
             { href: '/dashboard/accounts/day-book-old', label: 'Historical Archive' },

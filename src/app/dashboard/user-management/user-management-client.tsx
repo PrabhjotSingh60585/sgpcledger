@@ -267,21 +267,45 @@ export function UserManagementClient() {
 
   const usersToDisplay = React.useMemo(() => {
     let list = (allUsers || []).map(u => {
+      const cleanUEmail = (u.email || '').toLowerCase().trim();
       const isSuper =
         (u.role as string) === 'superadmin' ||
         (u.role as string) === 'super-admin' ||
         u.uid === 'prabhjotsinghmusic-superadmin' ||
-        u.email === 'prabhjotsinghmusic@gmail.com' ||
-        u.email === 'babaajapalsingh@gmail.com';
+        cleanUEmail === 'prabhjotsinghmusic@gmail.com' ||
+        cleanUEmail === 'prabhjotsinghmusis@gmail.com' ||
+        cleanUEmail === 'prabhjotsinghmusic2@gmail.com';
+
+      const isAdminAcc =
+        !isSuper &&
+        (u.role === 'admin' || cleanUEmail === 'iadesgpc@gmail.com');
+
+      const isBranchAcc =
+        !isSuper && !isAdminAcc &&
+        (u.role === 'branch' || cleanUEmail === 'babaajapalsingh@gmail.com' || cleanUEmail === 'babaajapalsingh@gamil.com');
+
+      const resolvedSystemRole: 'superadmin' | 'admin' | 'branch' | 'user' = isSuper
+        ? 'superadmin'
+        : isAdminAcc
+        ? 'admin'
+        : isBranchAcc
+        ? 'branch'
+        : 'user';
+
+      const displayRoleTitle = isSuper
+        ? 'Super Administrator (Root Authority)'
+        : isAdminAcc
+        ? 'Institutional Admin / Auditor'
+        : isBranchAcc
+        ? 'Branch Desk Manager'
+        : u.designation || 'Staff Member';
 
       return {
         id: u.uid,
         name: u.displayName || u.email || 'Unnamed User',
         email: u.email || 'No email',
-        role: isSuper
-          ? 'Super Administrator (Root Authority)'
-          : u.designation || (u.role === 'branch' ? 'Branch Manager' : 'Staff'),
-        systemRole: isSuper ? 'superadmin' : u.role || 'user',
+        role: displayRoleTitle,
+        systemRole: resolvedSystemRole,
         createdBy: u.createdBy || '',
         assignedDuties: u.assignedDuties || {},
         branchId: u.branchId,
@@ -294,27 +318,34 @@ export function UserManagementClient() {
       };
     });
 
-    // Super Admin is transcendent and strictly hidden from branch accounts and regular admins
+    // Enforce 4-role hierarchy:
+    // 1. Super Admin creates/manages Admin accounts (and inspects system)
+    // 2. Admin creates/manages Branch accounts
+    // 3. Branch creates/manages Staff accounts under that branch
     if (!isSuperAdmin) {
       list = list.filter(u =>
         u.systemRole !== 'superadmin' &&
         u.email !== 'prabhjotsinghmusic@gmail.com' &&
-        u.email !== 'babaajapalsingh@gmail.com' &&
+        u.email !== 'prabhjotsinghmusis@gmail.com' &&
         u.id !== 'prabhjotsinghmusic-superadmin'
       );
     }
 
-    if (!isAdmin) {
-      const branchContextId = currentUserProfile?.branchId || currentUser?.uid;
+    if (isBranch && !isAdmin && !isSuperAdmin) {
+      // Branch user can ONLY see and manage staff users under their assigned branch
+      const branchContextId = currentUserProfile?.branchId || currentUserProfile?.email || currentUser?.uid;
       list = list.filter(u =>
-        u.systemRole !== 'admin' &&
-        u.systemRole !== 'superadmin' &&
-        u.id !== currentUser?.uid &&
+        u.systemRole === 'user' &&
         (
-          (Boolean(u.branchId) && (u.branchId === branchContextId || u.branchId === currentUser?.uid)) ||
+          u.branchId === branchContextId ||
+          u.branchId === currentUserProfile?.branchId ||
+          u.branchId === 'babaajapalsingh@gmail.com' ||
           u.createdBy === currentUser?.uid
         )
       );
+    } else if (isAdmin && !isSuperAdmin) {
+      // Admin user manages Branch accounts and branch desks
+      list = list.filter(u => u.systemRole !== 'superadmin');
     }
 
     if (searchQuery) {

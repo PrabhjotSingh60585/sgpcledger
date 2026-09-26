@@ -1,0 +1,972 @@
+'use client';
+
+import * as React from 'react';
+import { useState, useMemo } from 'react';
+import { useData } from '@/context/data-context';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
+import { useToast } from '@/hooks/use-toast';
+import {
+  TrendingUp,
+  TrendingDown,
+  ArrowUpRight,
+  ArrowDownRight,
+  FileSpreadsheet,
+  Printer,
+  Calendar,
+  Layers,
+  Search,
+  Filter,
+  CheckCircle2,
+  Building2,
+  Receipt,
+  ShoppingCart,
+  Coins,
+  ShieldCheck,
+  RefreshCw,
+  ExternalLink,
+  ChevronDown
+} from 'lucide-react';
+import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
+import 'jspdf-autotable';
+import {
+  buildIntegratedFinancialLedger,
+  computeIncomeAndExpenditureStatement,
+  FinancialTransaction,
+} from '@/lib/financial-integration';
+
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+});
+
+export function IncomeExpenditureStatement() {
+  const { toast } = useToast();
+  const {
+    studentReceipts,
+    donations,
+    golakCounts,
+    purchaseOrders,
+    expenses,
+    bills,
+    advances,
+    salaries,
+    fiscalBudgets,
+    branches,
+    currentBranchId,
+    isAdmin,
+    isSuperAdmin,
+  } = useData();
+
+  const [selectedFiscalYear, setSelectedFiscalYear] = useState('2026-2027');
+  const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(currentBranchId || 'ALL');
+  const [auditSearchQuery, setAuditSearchQuery] = useState('');
+  const [auditTypeFilter, setAuditTypeFilter] = useState<'all' | 'income' | 'expenditure'>('all');
+  const [auditSourceFilter, setAuditSourceFilter] = useState<string>('all');
+
+  // Build unified non-duplicated financial ledger
+  const { incomeTransactions, expenditureTransactions, allTransactions } = useMemo(() => {
+    return buildIntegratedFinancialLedger({
+      studentReceipts,
+      donations,
+      golakCounts,
+      purchaseOrders,
+      expenses,
+      bills,
+      advances,
+      salaries,
+      fiscalBudgets,
+      branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
+    });
+  }, [
+    studentReceipts,
+    donations,
+    golakCounts,
+    purchaseOrders,
+    expenses,
+    bills,
+    advances,
+    salaries,
+    fiscalBudgets,
+    selectedBranchId,
+  ]);
+
+  // Compute Income & Expenditure summary for the selected period
+  const statement = useMemo(() => {
+    return computeIncomeAndExpenditureStatement(allTransactions, selectedFiscalYear, selectedPeriod);
+  }, [allTransactions, selectedFiscalYear, selectedPeriod]);
+
+  // Period wise monthly breakdown
+  const monthlyBreakdown = useMemo(() => {
+    const months = [
+      { key: '04', name: 'April' },
+      { key: '05', name: 'May' },
+      { key: '06', name: 'June' },
+      { key: '07', name: 'July' },
+      { key: '08', name: 'August' },
+      { key: '09', name: 'September' },
+      { key: '10', name: 'October' },
+      { key: '11', name: 'November' },
+      { key: '12', name: 'December' },
+      { key: '01', name: 'January' },
+      { key: '02', name: 'February' },
+      { key: '03', name: 'March' },
+    ];
+
+    const fyParts = selectedFiscalYear.split('-');
+    const startYear = parseInt(fyParts[0], 10) || 2026;
+    const endYear = parseInt(fyParts[1], 10) || 2027;
+
+    return months.map(m => {
+      const year = ['01', '02', '03'].includes(m.key) ? endYear : startYear;
+      const monthKey = `${year}-${m.key}`;
+
+      const mIncome = incomeTransactions
+        .filter(t => t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      const mExpense = expenditureTransactions
+        .filter(t => t.fiscalYear === selectedFiscalYear && t.monthKey === monthKey)
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      const mNet = mIncome - mExpense;
+
+      return {
+        monthKey,
+        monthName: `${m.name} ${year}`,
+        income: mIncome,
+        expenditure: mExpense,
+        netSurplus: mNet,
+      };
+    });
+  }, [incomeTransactions, expenditureTransactions, selectedFiscalYear]);
+
+  // Quarterly breakdown
+  const quarterlyBreakdown = useMemo(() => {
+    const quarters: Array<{ quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4'; name: string }> = [
+      { quarter: 'Q1', name: 'Q1 (Apr - Jun)' },
+      { quarter: 'Q2', name: 'Q2 (Jul - Sep)' },
+      { quarter: 'Q3', name: 'Q3 (Oct - Dec)' },
+      { quarter: 'Q4', name: 'Q4 (Jan - Mar)' },
+    ];
+
+    return quarters.map(q => {
+      const qIncome = incomeTransactions
+        .filter(t => t.fiscalYear === selectedFiscalYear && t.quarter === q.quarter)
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      const qExpense = expenditureTransactions
+        .filter(t => t.fiscalYear === selectedFiscalYear && t.quarter === q.quarter)
+        .reduce((sum, t) => sum + t.amount, 0);
+
+      return {
+        quarter: q.quarter,
+        name: q.name,
+        income: qIncome,
+        expenditure: qExpense,
+        netSurplus: qIncome - qExpense,
+      };
+    });
+  }, [incomeTransactions, expenditureTransactions, selectedFiscalYear]);
+
+  // Filtered audit transactions
+  const filteredAuditTransactions = useMemo(() => {
+    return statement.transactions.filter(t => {
+      if (auditTypeFilter !== 'all' && t.type !== auditTypeFilter) return false;
+      if (auditSourceFilter !== 'all' && t.source !== auditSourceFilter) return false;
+      if (auditSearchQuery.trim()) {
+        const q = auditSearchQuery.toLowerCase();
+        return (
+          t.particulars.toLowerCase().includes(q) ||
+          t.referenceNo.toLowerCase().includes(q) ||
+          t.category.toLowerCase().includes(q) ||
+          t.paymentMode.toLowerCase().includes(q) ||
+          (t.budgetHeadName && t.budgetHeadName.toLowerCase().includes(q))
+        );
+      }
+      return true;
+    });
+  }, [statement.transactions, auditTypeFilter, auditSourceFilter, auditSearchQuery]);
+
+  // Handle Export to Excel
+  const handleExportExcel = () => {
+    try {
+      const wb = XLSX.utils.book_new();
+
+      // Sheet 1: Summary & Category Statement
+      const summaryRows = [
+        ['SGPC LEDGERLINK ERP - INCOME & EXPENDITURE STATEMENT'],
+        ['Financial Year', selectedFiscalYear],
+        ['Period', statement.periodLabel],
+        ['Institution / Branch', selectedBranchId === 'ALL' ? 'All Branches (Institutional Consolidated)' : selectedBranchId],
+        ['Report Generated At', new Date().toLocaleString()],
+        [],
+        ['SUMMARY FINANCIAL METRICS'],
+        ['Metric', 'Amount (INR)'],
+        ['Total Revenue & Income', statement.totalIncome],
+        ['Total Institutional Expenditure', statement.totalExpenditure],
+        ['Net Operational Surplus / (Deficit)', statement.netSurplus],
+        [],
+        ['INCOME CATEGORIES BREAKDOWN'],
+        ['Category', 'Amount (INR)', 'Transactions', 'Share (%)'],
+        ...statement.incomeCategories.map(c => [c.category, c.amount, c.transactionCount, `${c.percentage}%`]),
+        ['Total Income', statement.totalIncome, '', '100%'],
+        [],
+        ['EXPENDITURE CATEGORIES BREAKDOWN'],
+        ['Category', 'Amount (INR)', 'Transactions', 'Share (%)'],
+        ...statement.expenditureCategories.map(c => [c.category, c.amount, c.transactionCount, `${c.percentage}%`]),
+        ['Total Expenditure', statement.totalExpenditure, '', '100%'],
+      ];
+
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryRows);
+      XLSX.utils.book_append_sheet(wb, wsSummary, 'Income & Expenditure');
+
+      // Sheet 2: Quarterly & Monthly Breakdown
+      const periodRows = [
+        ['QUARTERLY FINANCIAL BREAKDOWN'],
+        ['Quarter', 'Income (INR)', 'Expenditure (INR)', 'Net Surplus / (Deficit)'],
+        ...quarterlyBreakdown.map(q => [q.name, q.income, q.expenditure, q.netSurplus]),
+        [],
+        ['MONTHLY PROGRESSIVE BREAKDOWN'],
+        ['Month', 'Income (INR)', 'Expenditure (INR)', 'Net Surplus / (Deficit)'],
+        ...monthlyBreakdown.map(m => [m.monthName, m.income, m.expenditure, m.netSurplus]),
+      ];
+      const wsPeriod = XLSX.utils.aoa_to_sheet(periodRows);
+      XLSX.utils.book_append_sheet(wb, wsPeriod, 'Periodic Breakdown');
+
+      // Sheet 3: Full Audit Trail (Zero duplicate underlying transactions)
+      const auditRows = [
+        ['Date', 'Type', 'Source Stream', 'Voucher / Ref No', 'Particulars / Description', 'Budget Head / Category', 'Payment Mode', 'Amount (INR)', 'Status'],
+        ...statement.transactions.map(t => [
+          t.date,
+          t.type.toUpperCase(),
+          t.source.replace('_', ' ').toUpperCase(),
+          t.referenceNo,
+          t.particulars,
+          t.budgetHeadName || t.category,
+          t.paymentMode,
+          t.amount,
+          t.status,
+        ]),
+      ];
+      const wsAudit = XLSX.utils.aoa_to_sheet(auditRows);
+      XLSX.utils.book_append_sheet(wb, wsAudit, 'Audit Transactions');
+
+      XLSX.writeFile(wb, `SGPC_Income_Expenditure_${selectedFiscalYear}_${selectedPeriod}.xlsx`);
+
+      toast({
+        title: 'Excel Export Complete 🟢',
+        description: 'Comprehensive Income & Expenditure workbook downloaded.',
+      });
+    } catch (err: any) {
+      toast({
+        title: 'Export Failed',
+        description: err.message || 'Could not export Excel file.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  // Handle Export to PDF
+  const handleExportPDF = () => {
+    try {
+      const doc = new jsPDF('p', 'pt', 'a4');
+      doc.setFontSize(16);
+      doc.text('SGPC LEDGERLINK ERP', 40, 40);
+      doc.setFontSize(12);
+      doc.text(`Income & Expenditure Statement - ${selectedFiscalYear}`, 40, 58);
+      doc.setFontSize(9);
+      doc.text(`Period: ${statement.periodLabel} | Branch: ${selectedBranchId}`, 40, 72);
+
+      // Summary Table
+      (doc as any).autoTable({
+        startY: 85,
+        head: [['Financial Metric', 'Amount (INR)', 'Remarks']],
+        body: [
+          ['Total Income & Fee Collections', currencyFormatter.format(statement.totalIncome), 'Auto-integrated fee receipts & revenue'],
+          ['Total Institutional Expenditure', currencyFormatter.format(statement.totalExpenditure), 'Auto-integrated purchases, bills & payroll'],
+          ['Net Operational Surplus / (Deficit)', currencyFormatter.format(statement.netSurplus), statement.netSurplus >= 0 ? 'Operating Surplus' : 'Operating Deficit'],
+        ],
+        theme: 'striped',
+        headStyles: { fillColor: [245, 158, 11] },
+      });
+
+      // Income Categories Table
+      const currentY1 = (doc as any).lastAutoTable.finalY + 15;
+      doc.setFontSize(11);
+      doc.text('Income Categories Breakdown', 40, currentY1);
+
+      (doc as any).autoTable({
+        startY: currentY1 + 8,
+        head: [['Category', 'Amount (INR)', 'Transactions', 'Share']],
+        body: statement.incomeCategories.map(c => [
+          c.category,
+          currencyFormatter.format(c.amount),
+          c.transactionCount,
+          `${c.percentage}%`,
+        ]),
+        theme: 'grid',
+        headStyles: { fillColor: [16, 185, 129] },
+      });
+
+      // Expenditure Categories Table
+      const currentY2 = (doc as any).lastAutoTable.finalY + 15;
+      doc.setFontSize(11);
+      doc.text('Expenditure Categories Breakdown', 40, currentY2);
+
+      (doc as any).autoTable({
+        startY: currentY2 + 8,
+        head: [['Category', 'Amount (INR)', 'Transactions', 'Share']],
+        body: statement.expenditureCategories.map(c => [
+          c.category,
+          currencyFormatter.format(c.amount),
+          c.transactionCount,
+          `${c.percentage}%`,
+        ]),
+        theme: 'grid',
+        headStyles: { fillColor: [225, 29, 72] },
+      });
+
+      doc.save(`SGPC_Income_Expenditure_${selectedFiscalYear}.pdf`);
+
+      toast({
+        title: 'PDF Export Complete 🟢',
+        description: 'Income & Expenditure PDF statement saved.',
+      });
+    } catch (err: any) {
+      toast({
+        title: 'Export Failed',
+        description: err.message || 'Could not export PDF statement.',
+        variant: 'destructive',
+      });
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* CONTROL & FILTER BAR */}
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 p-5 rounded-3xl bg-white border border-slate-200/80 shadow-sm">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Fiscal Year */}
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
+              ਵਿੱਤੀ ਵਰ੍ਹਾ • Fiscal Year
+            </label>
+            <Select value={selectedFiscalYear} onValueChange={setSelectedFiscalYear}>
+              <SelectTrigger className="h-10 w-36 rounded-xl font-black text-xs bg-slate-50 border-slate-300">
+                <SelectValue placeholder="Fiscal Year" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="2026-2027" className="font-bold text-xs">2026-2027 (Active)</SelectItem>
+                <SelectItem value="2025-2026" className="font-bold text-xs">2025-2026 (Prior)</SelectItem>
+                <SelectItem value="2024-2025" className="font-bold text-xs">2024-2025 (Archive)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Period Selector */}
+          <div className="space-y-1">
+            <label className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
+              ਸਮਾਂ-ਸੀਮਾ • Period Filter
+            </label>
+            <Select value={selectedPeriod} onValueChange={setSelectedPeriod}>
+              <SelectTrigger className="h-10 w-44 rounded-xl font-black text-xs bg-slate-50 border-slate-300">
+                <SelectValue placeholder="Period" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all" className="font-bold text-xs">Full Financial Year</SelectItem>
+                <SelectItem value="Q1" className="font-bold text-xs">Q1 (April - June)</SelectItem>
+                <SelectItem value="Q2" className="font-bold text-xs">Q2 (July - September)</SelectItem>
+                <SelectItem value="Q3" className="font-bold text-xs">Q3 (October - December)</SelectItem>
+                <SelectItem value="Q4" className="font-bold text-xs">Q4 (January - March)</SelectItem>
+                <SelectItem value="2026-04" className="font-bold text-xs">April 2026</SelectItem>
+                <SelectItem value="2026-05" className="font-bold text-xs">May 2026</SelectItem>
+                <SelectItem value="2026-06" className="font-bold text-xs">June 2026</SelectItem>
+                <SelectItem value="2026-07" className="font-bold text-xs">July 2026</SelectItem>
+                <SelectItem value="2026-08" className="font-bold text-xs">August 2026</SelectItem>
+                <SelectItem value="2026-09" className="font-bold text-xs">September 2026</SelectItem>
+                <SelectItem value="2026-10" className="font-bold text-xs">October 2026</SelectItem>
+                <SelectItem value="2026-11" className="font-bold text-xs">November 2026</SelectItem>
+                <SelectItem value="2026-12" className="font-bold text-xs">December 2026</SelectItem>
+                <SelectItem value="2027-01" className="font-bold text-xs">January 2027</SelectItem>
+                <SelectItem value="2027-02" className="font-bold text-xs">February 2027</SelectItem>
+                <SelectItem value="2027-03" className="font-bold text-xs">March 2027</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Branch Filter (if Admin/SuperAdmin) */}
+          {(isAdmin || isSuperAdmin) && (
+            <div className="space-y-1">
+              <label className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
+                ਸ਼ਾਖਾ • Branch Scope
+              </label>
+              <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                <SelectTrigger className="h-10 w-48 rounded-xl font-black text-xs bg-slate-50 border-slate-300">
+                  <SelectValue placeholder="All Branches" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL" className="font-bold text-xs">All Branches (Consolidated)</SelectItem>
+                  {(branches || []).map(b => (
+                    <SelectItem key={b.id} value={b.id} className="font-bold text-xs">
+                      {b.branchName || b.id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportExcel}
+            className="h-10 px-3.5 rounded-xl font-black text-xs text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border-emerald-300 gap-1.5 shadow-sm"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+            <span>Export Excel</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExportPDF}
+            className="h-10 px-3.5 rounded-xl font-black text-xs text-rose-800 bg-rose-50 hover:bg-rose-100 border-rose-300 gap-1.5 shadow-sm"
+          >
+            <Layers className="h-4 w-4 text-rose-600" />
+            <span>PDF Statement</span>
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handlePrint}
+            className="h-10 px-3.5 rounded-xl font-black text-xs border-slate-300 hover:bg-slate-100 gap-1.5 shadow-sm"
+          >
+            <Printer className="h-4 w-4 text-slate-600" />
+            <span>Print</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* TOP KPI CARDS */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        {/* Total Income */}
+        <Card className="rounded-3xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/60 to-white shadow-sm overflow-hidden relative">
+          <CardHeader className="p-5 pb-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">
+                ਕੁੱਲ ਆਮਦਨ • Total Income
+              </span>
+              <div className="h-8 w-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                <TrendingUp className="h-4 w-4" />
+              </div>
+            </div>
+            <CardTitle className="text-2xl font-black text-slate-900 mt-2">
+              {currencyFormatter.format(statement.totalIncome)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <p className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+              <CheckCircle2 className="h-3 w-3" /> Auto-flowed from Fee Receipts & Collections
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Total Expenditure */}
+        <Card className="rounded-3xl border border-rose-200/80 bg-gradient-to-br from-rose-50/60 to-white shadow-sm overflow-hidden relative">
+          <CardHeader className="p-5 pb-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase text-rose-800 tracking-wider">
+                ਕੁੱਲ ਖਰਚਾ • Total Expenditure
+              </span>
+              <div className="h-8 w-8 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
+                <TrendingDown className="h-4 w-4" />
+              </div>
+            </div>
+            <CardTitle className="text-2xl font-black text-slate-900 mt-2">
+              {currencyFormatter.format(statement.totalExpenditure)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <p className="text-[11px] font-bold text-rose-700 flex items-center gap-1">
+              <CheckCircle2 className="h-3 w-3" /> Auto-flowed from Purchases, Bills & Payroll
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Net Surplus / Deficit */}
+        <Card
+          className={`rounded-3xl border shadow-sm overflow-hidden relative ${
+            statement.netSurplus >= 0
+              ? 'border-emerald-300 bg-gradient-to-br from-emerald-100/40 to-white'
+              : 'border-rose-300 bg-gradient-to-br from-rose-100/40 to-white'
+          }`}
+        >
+          <CardHeader className="p-5 pb-2">
+            <div className="flex items-center justify-between">
+              <span
+                className={`text-[10px] font-black uppercase tracking-wider ${
+                  statement.netSurplus >= 0 ? 'text-emerald-800' : 'text-rose-800'
+                }`}
+              >
+                ਸ਼ੁੱਧ ਬੱਚਤ / ਘਾਟਾ • Net Surplus/(Deficit)
+              </span>
+              <Badge
+                className={`text-[9px] font-black uppercase ${
+                  statement.netSurplus >= 0
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-rose-600 text-white'
+                }`}
+              >
+                {statement.netSurplus >= 0 ? 'Surplus 🟢' : 'Deficit 🔴'}
+              </Badge>
+            </div>
+            <CardTitle
+              className={`text-2xl font-black mt-2 ${
+                statement.netSurplus >= 0 ? 'text-emerald-900' : 'text-rose-900'
+              }`}
+            >
+              {currencyFormatter.format(statement.netSurplus)}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <p className="text-[11px] font-bold text-slate-600">
+              {statement.netSurplus >= 0
+                ? 'Operational receipts exceed total expenditure'
+                : 'Expenditure outlays exceed total realized receipts'}
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Integrated Transactions */}
+        <Card className="rounded-3xl border border-blue-200/80 bg-gradient-to-br from-blue-50/60 to-white shadow-sm overflow-hidden relative">
+          <CardHeader className="p-5 pb-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase text-blue-800 tracking-wider">
+                ਸੰਬੰਧਿਤ ਲੇਖੇ • Integrated Transactions
+              </span>
+              <div className="h-8 w-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
+                <Receipt className="h-4 w-4" />
+              </div>
+            </div>
+            <CardTitle className="text-2xl font-black text-slate-900 mt-2">
+              {statement.transactions.length} Entries
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <p className="text-[11px] font-bold text-blue-700 flex items-center gap-1">
+              <ShieldCheck className="h-3 w-3" /> One Transaction → Integrated System
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* DUAL PANELS: INCOME VS EXPENDITURE CATEGORIES */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* INCOME PANEL */}
+        <Card className="rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <CardHeader className="p-6 pb-4 bg-emerald-50/40 border-b border-slate-100">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-lg font-black uppercase text-slate-900 flex items-center gap-2">
+                  <ArrowUpRight className="h-5 w-5 text-emerald-600" />
+                  <span>ਆਮਦਨ ਵੇਰਵਾ (Income Streams)</span>
+                </CardTitle>
+                <CardDescription className="text-xs font-semibold text-slate-500">
+                  Fee Collections, Donations, Offerings & Treasury Yields
+                </CardDescription>
+              </div>
+              <Badge className="bg-emerald-600 text-white font-black text-xs px-3 py-1">
+                {currencyFormatter.format(statement.totalIncome)}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50/80 text-[10px] font-black uppercase text-slate-500">
+                  <TableHead className="pl-6">Revenue Category</TableHead>
+                  <TableHead className="text-center">Entries</TableHead>
+                  <TableHead className="text-right">Share</TableHead>
+                  <TableHead className="text-right pr-6">Amount (INR)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {statement.incomeCategories.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-32 text-center text-xs text-muted-foreground font-medium">
+                      No income transactions recorded for the selected period.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  statement.incomeCategories.map((c, i) => (
+                    <TableRow key={i} className="hover:bg-slate-50/60 transition-colors">
+                      <TableCell className="pl-6 font-bold text-xs text-slate-800">
+                        {c.category}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="secondary" className="text-[10px] font-black">
+                          {c.transactionCount}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right text-xs font-bold text-slate-600">
+                        {c.percentage}%
+                      </TableCell>
+                      <TableCell className="text-right pr-6 font-black text-xs text-emerald-700">
+                        {currencyFormatter.format(c.amount)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+              <TableFooter className="bg-emerald-50/50">
+                <TableRow className="font-black text-xs text-slate-900">
+                  <TableCell colSpan={3} className="pl-6 uppercase">
+                    ਕੁੱਲ ਆਮਦਨ (Total Income)
+                  </TableCell>
+                  <TableCell className="text-right pr-6 text-emerald-800 text-sm">
+                    {currencyFormatter.format(statement.totalIncome)}
+                  </TableCell>
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {/* EXPENDITURE PANEL */}
+        <Card className="rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+          <CardHeader className="p-6 pb-4 bg-rose-50/40 border-b border-slate-100">
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-lg font-black uppercase text-slate-900 flex items-center gap-2">
+                  <ArrowDownRight className="h-5 w-5 text-rose-600" />
+                  <span>ਖਰਚਾ ਵੇਰਵਾ (Expenditure Outlays)</span>
+                </CardTitle>
+                <CardDescription className="text-xs font-semibold text-slate-500">
+                  Purchases, Expenses, Faculty Salaries, Maintenance & Fleet
+                </CardDescription>
+              </div>
+              <Badge className="bg-rose-600 text-white font-black text-xs px-3 py-1">
+                {currencyFormatter.format(statement.totalExpenditure)}
+              </Badge>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-slate-50/80 text-[10px] font-black uppercase text-slate-500">
+                  <TableHead className="pl-6">Expenditure Category</TableHead>
+                  <TableHead className="text-center">Entries</TableHead>
+                  <TableHead className="text-right">Share</TableHead>
+                  <TableHead className="text-right pr-6">Amount (INR)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {statement.expenditureCategories.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-32 text-center text-xs text-muted-foreground font-medium">
+                      No expenditure transactions recorded for the selected period.
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  statement.expenditureCategories.map((c, i) => (
+                    <TableRow key={i} className="hover:bg-slate-50/60 transition-colors">
+                      <TableCell className="pl-6 font-bold text-xs text-slate-800">
+                        {c.category}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="secondary" className="text-[10px] font-black">
+                          {c.transactionCount}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right text-xs font-bold text-slate-600">
+                        {c.percentage}%
+                      </TableCell>
+                      <TableCell className="text-right pr-6 font-black text-xs text-rose-700">
+                        {currencyFormatter.format(c.amount)}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+              <TableFooter className="bg-rose-50/50">
+                <TableRow className="font-black text-xs text-slate-900">
+                  <TableCell colSpan={3} className="pl-6 uppercase">
+                    ਕੁੱਲ ਖਰਚਾ (Total Expenditure)
+                  </TableCell>
+                  <TableCell className="text-right pr-6 text-rose-800 text-sm">
+                    {currencyFormatter.format(statement.totalExpenditure)}
+                  </TableCell>
+                </TableRow>
+              </TableFooter>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* DETAILED PERIODIC PROGRESSION & AUDIT DRILL-DOWN TABS */}
+      <Tabs defaultValue="periodic" className="space-y-4">
+        <TabsList className="h-11 rounded-2xl bg-slate-100 p-1 border border-slate-200">
+          <TabsTrigger value="periodic" className="rounded-xl font-black text-xs px-5">
+            ਤਿਮਾਹੀ ਤੇ ਮਹੀਨਾਵਾਰ ਰਿਪੋਰਟ (Periodic Progressions)
+          </TabsTrigger>
+          <TabsTrigger value="audit" className="rounded-xl font-black text-xs px-5">
+            ਅੰਡਰਲਾਈਂਗ ਟ੍ਰਾਂਜੈਕਸ਼ਨ ਆਡਿਟ (Live Underlying Transactions)
+          </TabsTrigger>
+        </TabsList>
+
+        {/* TAB 1: PERIODIC PROGRESSIONS */}
+        <TabsContent value="periodic" className="space-y-6">
+          {/* Quarterly Summary */}
+          <Card className="rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <CardHeader className="p-6 pb-4 border-b">
+              <CardTitle className="text-base font-black uppercase text-slate-900">
+                Quarter-wise Surplus / Deficit Breakdown ({selectedFiscalYear})
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Performance across Q1, Q2, Q3, and Q4 for planned budget synchronization
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50 text-[10px] font-black uppercase text-slate-500">
+                    <TableHead className="pl-6">Quarter</TableHead>
+                    <TableHead className="text-right">Income (INR)</TableHead>
+                    <TableHead className="text-right">Expenditure (INR)</TableHead>
+                    <TableHead className="text-right pr-6">Net Surplus / (Deficit)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {quarterlyBreakdown.map((q, idx) => (
+                    <TableRow key={idx} className="hover:bg-slate-50/60 font-medium">
+                      <TableCell className="pl-6 font-bold text-xs text-slate-800">
+                        {q.name}
+                      </TableCell>
+                      <TableCell className="text-right font-black text-xs text-emerald-700">
+                        {currencyFormatter.format(q.income)}
+                      </TableCell>
+                      <TableCell className="text-right font-black text-xs text-rose-700">
+                        {currencyFormatter.format(q.expenditure)}
+                      </TableCell>
+                      <TableCell className="text-right pr-6 font-black text-xs">
+                        <span
+                          className={`px-2 py-0.5 rounded-lg ${
+                            q.netSurplus >= 0
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-rose-100 text-rose-800'
+                          }`}
+                        >
+                          {currencyFormatter.format(q.netSurplus)}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Monthly Progression */}
+          <Card className="rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <CardHeader className="p-6 pb-4 border-b">
+              <CardTitle className="text-base font-black uppercase text-slate-900">
+                Month-by-Month Progressive Inflows & Outflows
+              </CardTitle>
+              <CardDescription className="text-xs">
+                12-month fiscal timeline from April to March
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-slate-50 text-[10px] font-black uppercase text-slate-500">
+                    <TableHead className="pl-6">Month</TableHead>
+                    <TableHead className="text-right">Income (INR)</TableHead>
+                    <TableHead className="text-right">Expenditure (INR)</TableHead>
+                    <TableHead className="text-right pr-6">Net Surplus / (Deficit)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {monthlyBreakdown.map((m, idx) => (
+                    <TableRow key={idx} className="hover:bg-slate-50/60 font-medium">
+                      <TableCell className="pl-6 font-bold text-xs text-slate-800">
+                        {m.monthName}
+                      </TableCell>
+                      <TableCell className="text-right font-black text-xs text-emerald-700">
+                        {currencyFormatter.format(m.income)}
+                      </TableCell>
+                      <TableCell className="text-right font-black text-xs text-rose-700">
+                        {currencyFormatter.format(m.expenditure)}
+                      </TableCell>
+                      <TableCell className="text-right pr-6 font-black text-xs">
+                        <span
+                          className={`px-2 py-0.5 rounded-lg ${
+                            m.netSurplus >= 0
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-rose-100 text-rose-800'
+                          }`}
+                        >
+                          {currencyFormatter.format(m.netSurplus)}
+                        </span>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TAB 2: UNDERLYING TRANSACTIONS AUDIT */}
+        <TabsContent value="audit" className="space-y-4">
+          <Card className="rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <CardHeader className="p-6 pb-4 border-b">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <CardTitle className="text-base font-black uppercase text-slate-900">
+                    Underlying Transaction Audit Trail
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Original primary transactions powering Income & Expenditure without duplicate copies
+                  </CardDescription>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="h-3.5 w-3.5 absolute left-3 top-3 text-muted-foreground" />
+                    <Input
+                      placeholder="Search vouchers, refs, payee..."
+                      value={auditSearchQuery}
+                      onChange={e => setAuditSearchQuery(e.target.value)}
+                      className="pl-8 h-9 w-60 rounded-xl text-xs"
+                    />
+                  </div>
+
+                  <Select
+                    value={auditTypeFilter}
+                    onValueChange={(val: any) => setAuditTypeFilter(val)}
+                  >
+                    <SelectTrigger className="h-9 w-32 rounded-xl text-xs font-bold">
+                      <SelectValue placeholder="All Types" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all" className="text-xs font-bold">All Types</SelectItem>
+                      <SelectItem value="income" className="text-xs font-bold">Income Only</SelectItem>
+                      <SelectItem value="expenditure" className="text-xs font-bold">Expenditure Only</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  <Select
+                    value={auditSourceFilter}
+                    onValueChange={setAuditSourceFilter}
+                  >
+                    <SelectTrigger className="h-9 w-36 rounded-xl text-xs font-bold">
+                      <SelectValue placeholder="Source Stream" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all" className="text-xs font-bold">All Sources</SelectItem>
+                      <SelectItem value="student_receipt" className="text-xs font-bold">Fee Collections</SelectItem>
+                      <SelectItem value="purchase_order" className="text-xs font-bold">Purchases</SelectItem>
+                      <SelectItem value="expense" className="text-xs font-bold">Operational Bills</SelectItem>
+                      <SelectItem value="salary" className="text-xs font-bold">Staff Salaries</SelectItem>
+                      <SelectItem value="donation" className="text-xs font-bold">Donations</SelectItem>
+                      <SelectItem value="golak" className="text-xs font-bold">Golak Counts</SelectItem>
+                      <SelectItem value="advance" className="text-xs font-bold">Advances</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="max-h-[550px] overflow-auto">
+                <Table>
+                  <TableHeader className="sticky top-0 bg-slate-50 z-10">
+                    <TableRow className="text-[10px] font-black uppercase text-slate-500">
+                      <TableHead className="pl-6">Date</TableHead>
+                      <TableHead>Type</TableHead>
+                      <TableHead>Stream</TableHead>
+                      <TableHead>Voucher / Ref</TableHead>
+                      <TableHead>Particulars</TableHead>
+                      <TableHead>Category / Budget Head</TableHead>
+                      <TableHead>Mode</TableHead>
+                      <TableHead className="text-right pr-6">Amount (INR)</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredAuditTransactions.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={8} className="h-32 text-center text-xs text-muted-foreground font-medium">
+                          No matching underlying transactions found.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredAuditTransactions.map((t, idx) => (
+                        <TableRow key={idx} className="hover:bg-slate-50/60 font-medium text-xs">
+                          <TableCell className="pl-6 font-bold text-slate-700 whitespace-nowrap">
+                            {t.date}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              className={`text-[9px] font-black uppercase ${
+                                t.type === 'income'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {t.type}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[9px] font-bold uppercase">
+                              {t.source.replace('_', ' ')}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="font-mono font-bold text-slate-800 whitespace-nowrap">
+                            {t.referenceNo}
+                          </TableCell>
+                          <TableCell className="font-medium text-slate-700 max-w-[280px] truncate" title={t.particulars}>
+                            {t.particulars}
+                          </TableCell>
+                          <TableCell className="font-bold text-slate-600 max-w-[220px] truncate" title={t.budgetHeadName || t.category}>
+                            {t.budgetHeadName || t.category}
+                          </TableCell>
+                          <TableCell className="font-bold text-slate-600 whitespace-nowrap">
+                            {t.paymentMode}
+                          </TableCell>
+                          <TableCell
+                            className={`text-right pr-6 font-black whitespace-nowrap ${
+                              t.type === 'income' ? 'text-emerald-700' : 'text-rose-700'
+                            }`}
+                          >
+                            {currencyFormatter.format(t.amount)}
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

@@ -216,3 +216,66 @@ export async function cleanupAccidentalEmailUserDoc(
     }
   } catch (_) {}
 }
+
+/**
+ * Canonical 4-Role Architecture Mapping:
+ * 1. Super Admin: Creates/manages Admin (prabhjotsinghmusic@gmail.com, prabhjotsinghmusis@gmail.com)
+ * 2. Admin: Creates/manages Branch (iadesgpc@gmail.com)
+ * 3. Branch: Creates/manages Staff users under that branch (babaajapalsingh@gmail.com)
+ * 4. Staff: Works under the assigned Branch (users created by Branch)
+ */
+export const CANONICAL_ROLES = {
+  SUPER_ADMIN: {
+    role: 'superadmin' as const,
+    emails: ['prabhjotsinghmusic@gmail.com', 'prabhjotsinghmusis@gmail.com', 'prabhjotsinghmusic2@gmail.com'],
+    title: 'Super Administrator (Root Authority)',
+    responsibility: 'Creates and manages Institutional Admin accounts',
+  },
+  ADMIN: {
+    role: 'admin' as const,
+    emails: ['iadesgpc@gmail.com'],
+    title: 'Institutional Admin / Internal Auditor',
+    responsibility: 'Creates and manages Branch desk accounts',
+  },
+  BRANCH: {
+    role: 'branch' as const,
+    emails: ['babaajapalsingh@gmail.com', 'babaajapalsingh@gamil.com'],
+    title: 'Branch Desk Manager',
+    responsibility: 'Creates and manages Staff users under that branch',
+  },
+  STAFF: {
+    role: 'user' as const,
+    title: 'Staff Member',
+    responsibility: 'Works under assigned Branch desk',
+  },
+};
+
+export function resolveCanonicalRole(
+  email?: string | null,
+  existingRole?: string | null,
+  branchId?: string | null
+): 'superadmin' | 'admin' | 'branch' | 'user' {
+  const cleanEmail = (email || '').trim().toLowerCase();
+
+  // 1. Super Admin mapping
+  if (
+    CANONICAL_ROLES.SUPER_ADMIN.emails.includes(cleanEmail) ||
+    existingRole === 'superadmin' ||
+    existingRole === 'super-admin'
+  ) {
+    return 'superadmin';
+  }
+
+  // 2. Admin mapping
+  if (CANONICAL_ROLES.ADMIN.emails.includes(cleanEmail) || existingRole === 'admin') {
+    return 'admin';
+  }
+
+  // 3. Branch mapping
+  if (CANONICAL_ROLES.BRANCH.emails.includes(cleanEmail) || existingRole === 'branch') {
+    return 'branch';
+  }
+
+  // 4. Staff (users created by branch / under branch)
+  return 'user';
+}

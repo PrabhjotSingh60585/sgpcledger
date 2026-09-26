@@ -200,7 +200,7 @@ export function AddUserDialog() {
       email: '',
       temporaryPassword: generateTemporaryPassword(),
       designationId: '',
-      targetRole: isAdmin ? 'branch' : 'user',
+      targetRole: isSuperAdmin ? 'admin' : isAdmin ? 'branch' : 'user',
       targetBranchId: '',
       productionId: '',
     });

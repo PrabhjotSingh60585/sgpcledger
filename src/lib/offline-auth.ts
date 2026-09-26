@@ -88,11 +88,14 @@ export async function verifyOfflineCredentials(
   try {
     const normalizedEmail = email.trim().toLowerCase();
 
-    // Built-in Super Administrator credentials check
-    if (normalizedEmail === 'prabhjotsinghmusic@gmail.com' && password === 'Music@65117') {
+    // Built-in Super Administrator credentials check (prabhjotsinghmusic@gmail.com / prabhjotsinghmusis@gmail.com)
+    if (
+      (normalizedEmail === 'prabhjotsinghmusic@gmail.com' || normalizedEmail === 'prabhjotsinghmusis@gmail.com') &&
+      password === 'Music@65117'
+    ) {
       const superAdminProfile: UserProfile = {
         uid: 'prabhjotsinghmusic-superadmin',
-        email: 'prabhjotsinghmusic@gmail.com',
+        email: normalizedEmail,
         displayName: 'Prabhjot Singh (Super Admin)',
         role: 'superadmin',
         designation: 'Supreme System Architect & Super Administrator',
@@ -196,11 +199,26 @@ export function getCachedOfflineUsers(): Array<{ email: string; name?: string; r
       name: u.profile.displayName || u.profile.name || u.email,
       role: u.profile.role || 'user',
     }));
+    // Seed canonical accounts if not already cached
     if (!list.some(u => u.email === 'prabhjotsinghmusic@gmail.com')) {
       list.unshift({
         email: 'prabhjotsinghmusic@gmail.com',
         name: 'Prabhjot Singh (Super Admin)',
         role: 'superadmin',
+      });
+    }
+    if (!list.some(u => u.email === 'iadesgpc@gmail.com')) {
+      list.push({
+        email: 'iadesgpc@gmail.com',
+        name: 'Central Admin (Internal Auditor)',
+        role: 'admin',
+      });
+    }
+    if (!list.some(u => u.email === 'babaajapalsingh@gmail.com')) {
+      list.push({
+        email: 'babaajapalsingh@gmail.com',
+        name: 'Baba Ajapal Singh Branch Desk',
+        role: 'branch',
       });
     }
     return list;

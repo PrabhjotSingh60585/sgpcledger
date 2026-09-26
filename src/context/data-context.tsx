@@ -27,7 +27,7 @@ interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
   currentUser: User | null;
   currentUserProfile: UserProfile | null;
-  currentUserRole: 'admin' | 'branch' | 'user';
+  currentUserRole: 'superadmin' | 'admin' | 'branch' | 'user';
   isSuperAdmin: boolean;
   canApproveSalaryAdvances: boolean;
   enabledFeatures: Record<string, boolean>;
@@ -477,48 +477,66 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [twoFactorPolicies, currentUserProfile, user]);
 
   const isSuperAdmin = React.useMemo(() => {
-    // If explicitly marked as branch or user in profile, definitely not super admin
-    if (currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'user') {
-      return false;
-    }
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const cleanUid = user?.uid || currentUserProfile?.uid || '';
+
+    // Direct canonical mapping for Super Admin: prabhjotsinghmusic@gmail.com (and alias prabhjotsinghmusis@gmail.com)
+    if (
+      cleanUserEmail === 'prabhjotsinghmusic@gmail.com' ||
+      cleanProfileEmail === 'prabhjotsinghmusic@gmail.com' ||
+      cleanUserEmail === 'prabhjotsinghmusis@gmail.com' ||
+      cleanProfileEmail === 'prabhjotsinghmusis@gmail.com' ||
+      cleanUserEmail === 'prabhjotsinghmusic2@gmail.com' ||
+      cleanProfileEmail === 'prabhjotsinghmusic2@gmail.com' ||
+      cleanUid === 'prabhjotsinghmusic-superadmin'
+    ) {
+      return true;
+    }
+
+    if (currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'user') {
+      return false;
+    }
 
     return (
       [
         '8zH7VYp5CzOTFTowKJiwcPf9f023',
         'qfNmMOdLBFcvGv5whZusePkRSpF2',
-        'prabhjotsinghmusic-superadmin'
       ].includes(cleanUid) ||
       currentUserProfile?.role === 'superadmin' ||
-      currentUserProfile?.role === 'super-admin' ||
-      cleanUserEmail === 'prabhjotsinghmusic@gmail.com' ||
-      cleanProfileEmail === 'prabhjotsinghmusic@gmail.com'
+      currentUserProfile?.role === 'super-admin'
     );
   }, [user, currentUserProfile]);
 
   const isAdmin = React.useMemo(() => {
+    if (isSuperAdmin) return false;
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const displayName = (currentUserProfile?.displayName || '').toUpperCase();
     const designation = (currentUserProfile?.designation || '').toUpperCase();
     
+    // Direct canonical mapping for Admin: iadesgpc@gmail.com
     return currentUserProfile?.role === 'admin' || 
            cleanUserEmail === 'iadesgpc@gmail.com' || 
            cleanProfileEmail === 'iadesgpc@gmail.com' ||
            displayName.includes('INTERNAL AUDITOR') ||
            designation.includes('INTERNAL AUDITOR');
-  }, [currentUserProfile, user]);
+  }, [currentUserProfile, isSuperAdmin, user]);
   
   const isBranch = React.useMemo(() => {
+    if (isSuperAdmin || isAdmin) return false;
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
-    return currentUserProfile?.role === 'branch' || (!isSuperAdmin && !isAdmin && isBabaAjapalUser);
+    
+    // Direct canonical mapping for Branch: babaajapalsingh@gmail.com
+    return currentUserProfile?.role === 'branch' || isBabaAjapalUser;
   }, [currentUserProfile, isSuperAdmin, isAdmin, user]);
   
-  const currentUserRole = React.useMemo((): 'admin' | 'branch' | 'user' => isAdmin ? 'admin' : isBranch ? 'branch' : 'user', [isAdmin, isBranch]);
+  const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'branch' | 'user' => 
+    isSuperAdmin ? 'superadmin' : isAdmin ? 'admin' : isBranch ? 'branch' : 'user', 
+    [isSuperAdmin, isAdmin, isBranch]
+  );
 
   const canApproveSalaryAdvances = React.useMemo(() => {
     return canApproveSalaryAdvance(user, currentUserProfile).allowed;

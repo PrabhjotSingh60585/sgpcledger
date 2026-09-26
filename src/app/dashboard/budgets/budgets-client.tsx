@@ -60,6 +60,12 @@ import {
   STANDARD_CATEGORIES
 } from './budget-heads-data';
 
+import {
+  buildIntegratedFinancialLedger,
+  computeBudgetVsActual,
+  FinancialTransaction
+} from '@/lib/financial-integration';
+
 // Re-export for compatibility
 export type { SgpcBudgetHeadTemplate };
 export { SGPC_PREDEFINED_BUDGET_HEADS };
@@ -73,6 +79,12 @@ export function BudgetsClient() {
     deleteFiscalBudget,
     advances,
     expenses,
+    bills,
+    purchaseOrders,
+    studentReceipts,
+    donations,
+    golakCounts,
+    salaries,
     currentUser,
     currentUserProfile,
     currentBranchId,
@@ -501,40 +513,43 @@ export function BudgetsClient() {
     }
   };
 
-  // Calculate actual expenditure for each budget head
-  const budgetAnalytics = React.useMemo(() => {
-    const list = (fiscalBudgets || []).filter(b => b.fiscalYear === selectedFiscalYear);
-
-    return list.map(budget => {
-      const matchingAdvances = (advances || []).filter(a =>
-        (a.budgetHeadId && a.budgetHeadId === budget.id) ||
-        (a.budget && a.budget.toLowerCase().includes(budget.budgetHeadName.toLowerCase().slice(0, 8)))
-      );
-      const advancesSum = matchingAdvances.reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
-
-      const matchingExpenses = (expenses || []).filter(e =>
-        (e.description && e.description.toLowerCase().includes(budget.budgetHeadName.toLowerCase().slice(0, 8)))
-      );
-      const expensesSum = matchingExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
-
-      const totalUtilized = advancesSum + expensesSum;
-      const effectiveCap = budget.revisedAmount || budget.allocatedAmount;
-      const remainingBalance = effectiveCap - totalUtilized;
-      const percentageUsed = effectiveCap > 0 ? Math.round((totalUtilized / effectiveCap) * 100) : 0;
-      const isOverThreshold = percentageUsed >= budget.warningThresholdPercent;
-      const isOverBudget = percentageUsed > 100;
-
-      return {
-        ...budget,
-        totalUtilized,
-        effectiveCap,
-        remainingBalance,
-        percentageUsed,
-        isOverThreshold,
-        isOverBudget
-      };
+  // Build single unified non-duplicated financial ledger for budget actuals
+  const { allTransactions } = React.useMemo(() => {
+    return buildIntegratedFinancialLedger({
+      studentReceipts,
+      donations,
+      golakCounts,
+      purchaseOrders,
+      expenses,
+      bills,
+      advances,
+      salaries,
+      fiscalBudgets,
+      branchId: currentBranchId,
     });
-  }, [fiscalBudgets, selectedFiscalYear, advances, expenses]);
+  }, [
+    studentReceipts,
+    donations,
+    golakCounts,
+    purchaseOrders,
+    expenses,
+    bills,
+    advances,
+    salaries,
+    fiscalBudgets,
+    currentBranchId,
+  ]);
+
+  // Calculate actual expenditure & income for each budget head using unified financial ledger
+  const budgetAnalytics = React.useMemo(() => {
+    const computedItems = computeBudgetVsActual(fiscalBudgets || [], allTransactions, selectedFiscalYear);
+    return computedItems.map(item => ({
+      ...item,
+      totalUtilized: item.actualAmount,
+      effectiveCap: item.plannedAmount,
+      remainingBalance: item.remainingAmount,
+    }));
+  }, [fiscalBudgets, allTransactions, selectedFiscalYear]);
 
   // Overall Statistics
   const totalAllocated = budgetAnalytics.reduce((sum, b) => sum + b.effectiveCap, 0);

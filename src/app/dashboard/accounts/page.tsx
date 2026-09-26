@@ -31,6 +31,15 @@ const MODULES = [
     color: 'from-emerald-600/20 to-teal-600/20 border-emerald-500/40 text-emerald-800',
   },
   {
+    title: 'Income & Expenditure',
+    punjabi: 'ਆਮਦਨ ਅਤੇ ਖਰਚਾ ਲੇਖਾ',
+    desc: 'Fully integrated flow: Fee receipts to Income, Purchases & Bills to Expenditure, period-wise surplus/deficit with zero duplicate entry.',
+    href: '/dashboard/accounts/income-expenditure',
+    icon: TrendingUp,
+    badge: 'Live Integrated Flow',
+    color: 'from-amber-600/20 to-orange-600/20 border-amber-500/40 text-amber-800',
+  },
+  {
     title: 'Chart of Accounts',
     punjabi: 'ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ',
     desc: 'Master hierarchical general ledger tree, account codes, asset & liability heads.',
