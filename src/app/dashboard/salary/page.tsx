@@ -15,6 +15,7 @@ import ApprovalsTab from './approvals-tab';
 import DraftsTab from './drafts-tab';
 import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
+import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
 import Link from 'next/link';
 import { Filter, X, FileText, ExternalLink, Banknote, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet, Fingerprint } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -139,6 +140,11 @@ export default function SalaryManagementPage() {
         </div>
         
         <div className="flex flex-wrap items-center gap-3">
+            <GoogleSheetSalarySyncDialog
+                onSyncSuccess={() => {
+                    setActiveTab('drafts');
+                }}
+            />
             <ImportSalaryDialog
                 onImportSuccess={() => {
                     setActiveTab('drafts');

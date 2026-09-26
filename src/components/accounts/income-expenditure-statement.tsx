@@ -58,6 +58,7 @@ export function IncomeExpenditureStatement() {
     bills,
     advances,
     salaries,
+    employees,
     fiscalBudgets,
     branches,
     currentBranchId,
@@ -83,6 +84,7 @@ export function IncomeExpenditureStatement() {
       bills,
       advances,
       salaries,
+      employees,
       fiscalBudgets,
       branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
     });
@@ -95,6 +97,7 @@ export function IncomeExpenditureStatement() {
     bills,
     advances,
     salaries,
+    employees,
     fiscalBudgets,
     selectedBranchId,
   ]);

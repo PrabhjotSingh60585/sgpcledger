@@ -40,6 +40,7 @@ import { format } from 'date-fns';
 import { useData } from '@/context/data-context';
 import { checkEmployeeIncrementEligibility } from '@/lib/salary-increment-policy';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
+import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -726,6 +727,25 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-slate-900">
                             <CardTitle className="text-lg md:text-xl font-black text-slate-900">Audit Configuration</CardTitle>
                             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                                <GoogleSheetSalarySyncDialog
+                                    onSyncSuccess={(m, y) => {
+                                        setValue('month', m);
+                                        setValue('year', y);
+                                    }}
+                                    trigger={
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-9 px-3 rounded-xl border-emerald-400/80 bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 text-emerald-950 font-black text-[11px] flex items-center gap-1.5 shadow-sm"
+                                        >
+                                            <div className="h-4 w-4 rounded bg-emerald-600 text-white flex items-center justify-center font-bold text-[9px]">
+                                                田
+                                            </div>
+                                            <span>Google Sheet Sync</span>
+                                        </Button>
+                                    }
+                                />
                                 <ImportSalaryDialog
                                     buttonSize="sm"
                                     buttonVariant="outline"

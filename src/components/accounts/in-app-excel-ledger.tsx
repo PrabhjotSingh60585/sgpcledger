@@ -48,6 +48,9 @@ import {
 import { AccountHead, DayBookEntry, JournalVoucher } from '@/lib/types';
 import { useFirestore } from '@/firebase';
 import { collection, writeBatch, doc } from 'firebase/firestore';
+import { useData } from '@/context/data-context';
+import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
+import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
 
 export interface ExcelDayBookRow {
   id: string;
@@ -74,6 +77,19 @@ export function InAppExcelLedger() {
   const { toast } = useToast();
   const db = useFirestore();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const {
+    studentReceipts,
+    donations,
+    golakCounts,
+    purchaseOrders,
+    expenses,
+    bills,
+    advances,
+    salaries,
+    employees,
+    fiscalBudgets,
+    currentBranchId,
+  } = useData();
 
   const [activeSheet, setActiveSheet] = useState<'daybook' | 'accounts' | 'vouchers' | 'trial'>('daybook');
   const [searchTerm, setSearchTerm] = useState('');
@@ -251,6 +267,80 @@ export function InAppExcelLedger() {
     setHasUnsavedChanges(true);
     toast({ title: 'Row Removed', description: 'Spreadsheet row deleted.' });
   };
+
+  // Sync live transactions (including Google Sheet salaries, fee receipts, expenses) from App
+  const handleSyncFromAppLedger = React.useCallback(() => {
+    const { incomeTransactions, expenditureTransactions } = buildIntegratedFinancialLedger({
+      studentReceipts,
+      donations,
+      golakCounts,
+      purchaseOrders,
+      expenses,
+      bills,
+      advances,
+      salaries,
+      employees,
+      fiscalBudgets,
+      branchId: currentBranchId,
+    });
+
+    if (incomeTransactions.length === 0 && expenditureTransactions.length === 0) {
+      toast({
+        title: 'No App Transactions Found',
+        description: 'No active transactions, student receipts, expenses, or salaries found in the app.',
+      });
+      return;
+    }
+
+    let running = 250000;
+    const all = [...incomeTransactions, ...expenditureTransactions].sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    );
+
+    const newRows: ExcelDayBookRow[] = all.map((t, idx) => {
+      const isIncome = t.type === 'income';
+      const inf = isIncome ? t.amount : 0;
+      const out = isIncome ? 0 : t.amount;
+      running = running + inf - out;
+
+      return {
+        id: `integrated-${t.id}`,
+        date: t.date,
+        voucherNo: t.referenceNo || `VCH-${1000 + idx}`,
+        voucherType: isIncome ? 'Receipt' : 'Payment',
+        accountHead: t.budgetHeadName || t.category || (isIncome ? 'General Institutional Income' : 'Staff Salaries & Payroll'),
+        particulars: t.particulars,
+        inflow: inf,
+        outflow: out,
+        balance: running,
+        mode: (t.paymentMode?.includes('Cash') ? 'Cash' : 'Bank') as any,
+        referenceNo: t.referenceNo || `REF-${t.id.slice(0, 8)}`,
+        status: (t.status === 'approved' || t.status === 'Approved' ? 'Audited' : 'Posted') as any,
+      };
+    });
+
+    setDayBookRows(newRows);
+    setHasUnsavedChanges(true);
+
+    const salaryCount = expenditureTransactions.filter((t) => t.source === 'salary').length;
+    toast({
+      title: 'App Ledger & Salaries Synced! 📊',
+      description: `Loaded ${newRows.length} institutional entries (including ${salaryCount} staff salary disbursements) into In-App Excel Ledger.`,
+    });
+  }, [
+    studentReceipts,
+    donations,
+    golakCounts,
+    purchaseOrders,
+    expenses,
+    bills,
+    advances,
+    salaries,
+    employees,
+    fiscalBudgets,
+    currentBranchId,
+    toast,
+  ]);
 
   // Save to local accounts storage
   const handleSaveToLocalStore = () => {
@@ -549,6 +639,39 @@ export function InAppExcelLedger() {
           >
             <Download className="h-4 w-4 text-blue-600" />
             <span>Export Workbook (.xlsx)</span>
+          </Button>
+
+          <GoogleSheetSalarySyncDialog
+            onSyncSuccess={() => {
+              handleSyncFromAppLedger();
+            }}
+            trigger={
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-10 rounded-xl border-emerald-400/80 bg-gradient-to-r from-emerald-50 to-teal-50 hover:from-emerald-100 hover:to-teal-100 text-emerald-950 font-bold text-xs flex items-center gap-1.5 shadow-sm"
+              >
+                <div className="h-4 w-4 rounded bg-emerald-600 text-white flex items-center justify-center font-bold text-[9px]">
+                  田
+                </div>
+                <span>Google Sheet Salary</span>
+              </Button>
+            }
+          />
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleSyncFromAppLedger}
+            className="h-10 rounded-xl border-purple-400/80 bg-purple-50/60 hover:bg-purple-100 text-purple-900 font-bold text-xs flex items-center gap-1.5 shadow-sm"
+          >
+            <Database className="h-4 w-4 text-purple-600" />
+            <span>Sync Live App Ledger</span>
+            {salaries && salaries.length > 0 && (
+              <Badge className="bg-purple-600 text-white text-[9px] px-1.5 py-0 font-bold">
+                {salaries.length} sal
+              </Badge>
+            )}
           </Button>
 
           <Button

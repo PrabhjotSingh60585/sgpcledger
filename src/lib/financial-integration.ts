@@ -10,6 +10,7 @@ import {
   Donation,
   GolakCount,
   FiscalBudget,
+  Employee,
 } from '@/lib/types';
 import { SGPC_PREDEFINED_BUDGET_HEADS, SgpcBudgetHeadTemplate } from '@/app/dashboard/budgets/budget-heads-data';
 
@@ -281,6 +282,7 @@ export interface BuildFinancialLedgerInput {
   bills?: Bill[];
   advances?: Advance[];
   salaries?: Salary[];
+  employees?: Employee[];
   fiscalBudgets?: FiscalBudget[];
   branchId?: string | null;
 }
@@ -302,9 +304,16 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     expenses = [],
     advances = [],
     salaries = [],
+    employees = [],
     fiscalBudgets = [],
     branchId,
   } = input;
+
+  // Build employee lookup map
+  const employeeMap = new Map<string, Employee>();
+  employees.forEach(emp => {
+    if (emp.id) employeeMap.set(emp.id, emp);
+  });
 
   const incomeTransactions: FinancialTransaction[] = [];
   const expenditureTransactions: FinancialTransaction[] = [];
@@ -594,6 +603,10 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       fiscalBudgets
     );
 
+    const emp = sal.employeeId ? employeeMap.get(sal.employeeId) : undefined;
+    const empTitle = emp ? `${emp.srNo ? `${emp.srNo}. ` : ''}${emp.name}${emp.designation ? ` (${emp.designation})` : ''}` : (sal.description || 'Staff Member');
+    const salaryDetails = `Staff Salary: ${empTitle} - ${monthName} (Gross: ₹${(Number(sal.grossSalary) || Number(sal.baseAmount) || 0).toLocaleString('en-IN')}, Net: ₹${amount.toLocaleString('en-IN')})`;
+
     expenditureTransactions.push({
       id: `exp-sal-${sal.id}`,
       type: 'expenditure',
@@ -607,8 +620,8 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       category: matchedHead.category,
       budgetHeadId: matchedHead.budgetHeadId,
       budgetHeadName: matchedHead.budgetHeadName,
-      particulars: `Monthly Staff Salary Disbursal (${sal.description || monthName})`,
-      referenceNo: `SAL-${year}-${month}-${sal.id.slice(0, 6)}`,
+      particulars: salaryDetails,
+      referenceNo: `SAL-${year}-${String(month).padStart(2, '0')}-${sal.id.slice(0, 6).toUpperCase()}`,
       branchId: sal.branchId || branchId || 'main',
       paymentMode: 'Bank Transfer / Direct Disbursal',
       status: sal.status,

@@ -85,6 +85,7 @@ export function BudgetsClient() {
     donations,
     golakCounts,
     salaries,
+    employees,
     currentUser,
     currentUserProfile,
     currentBranchId,
@@ -524,6 +525,7 @@ export function BudgetsClient() {
       bills,
       advances,
       salaries,
+      employees,
       fiscalBudgets,
       branchId: currentBranchId,
     });
@@ -536,6 +538,7 @@ export function BudgetsClient() {
     bills,
     advances,
     salaries,
+    employees,
     fiscalBudgets,
     currentBranchId,
   ]);
