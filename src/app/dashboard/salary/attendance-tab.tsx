@@ -599,17 +599,25 @@ function BiometricUploadCard() {
       const endDate = format(new Date(year, month, 0), 'yyyy-MM-dd');
       
       // 1. Fetch from Cloud Webhook Firestore Collection
-      const q = query(
-        collection(firestore, 'attendance_logs'),
-        where('branchId', '==', branchRootId)
-      );
-      const snapshot = await getDocs(q);
-      const cloudData = snapshot.docs.map(doc => doc.data());
+      let cloudData: any[] = [];
+      try {
+        const q = query(collection(firestore, 'attendance_logs'), limit(10000));
+        const snapshot = await getDocs(q);
+        cloudData = snapshot.docs.map(doc => doc.data()).filter((d: any) => {
+          if (!branchRootId) return true;
+          return d.branchId === branchRootId ||
+                 d.branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' ||
+                 d.branchId === 'babaajapalsingh@gmail.com' ||
+                 !d.branchId;
+        });
+      } catch (err) {
+        console.warn("Firestore attendance_logs query notice:", err);
+      }
       
       // 2. Fetch from Local Network API (Machine Direct Pull)
       let localData: any[] = [];
       try {
-        const res = await fetch('/api/biometric/logs?raw=true');
+        const res = await fetch(`/api/biometric/logs?raw=true&month=${year}-${String(month).padStart(2, '0')}`);
         const json = await res.json();
         if (json.success && Array.isArray(json.data)) {
           localData = json.data;
@@ -620,6 +628,7 @@ function BiometricUploadCard() {
 
       const lines = ["UserID\tDateTime\tVerifyMode\tInOutMode"];
       let totalRecords = 0;
+      const seenPunches = new Set<string>();
 
       // 3. Process Cloud Data
       const cloudFiltered = cloudData.filter((log: any) => {
@@ -630,12 +639,18 @@ function BiometricUploadCard() {
       });
       
       for (const log of cloudFiltered) {
-        const uid = log.biometricId || log.employeeId;
-        const normalizedTime = log.punchTime.replace('T', ' ');
-        const logDate = normalizedTime.substring(0, 10);
-        const logTime = normalizedTime.substring(11, 19); // HH:mm:ss
+        const uid = String(log.biometricId || log.employeeId || '').trim();
+        if (!uid) continue;
+        const normalizedTime = log.punchTime.replace('T', ' ').trim();
+        const parts = normalizedTime.split(' ');
+        const logDate = parts[0]?.substring(0, 10) || '';
+        const logTime = (parts.length > 1 ? parts[parts.length - 1] : '09:00:00').substring(0, 8);
         const dt = `${logDate} ${logTime}`;
-        const mode = (log.punchType && log.punchType.toLowerCase() === 'out') ? '1' : '0';
+        const punchKey = `${uid}_${dt}`;
+        if (seenPunches.has(punchKey)) continue;
+        seenPunches.add(punchKey);
+
+        const mode = (log.punchType && log.punchType.toLowerCase().includes('out')) ? '1' : '0';
         lines.push(`${uid}\t${dt}\t1\t${mode}`);
         totalRecords++;
       }
@@ -646,9 +661,18 @@ function BiometricUploadCard() {
       });
       
       for (const punch of localFiltered) {
-        const uid = punch.biometricId;
-        const dt = `${punch.logDate} ${punch.logTime}`;
-        const mode = (punch.direction && punch.direction.toUpperCase() === 'OUT') ? '1' : '0';
+        const uid = String(punch.biometricId || '').trim();
+        if (!uid) continue;
+        const logDate = String(punch.logDate || '').substring(0, 10);
+        const rawTime = String(punch.logTime || '').trim();
+        const timeParts = rawTime.split(' ');
+        const logTime = (timeParts.length > 1 ? timeParts[timeParts.length - 1] : rawTime).substring(0, 8);
+        const dt = `${logDate} ${logTime}`;
+        const punchKey = `${uid}_${dt}`;
+        if (seenPunches.has(punchKey)) continue;
+        seenPunches.add(punchKey);
+
+        const mode = (punch.direction && punch.direction.toUpperCase().includes('OUT')) ? '1' : '0';
         lines.push(`${uid}\t${dt}\t1\t${mode}`);
         totalRecords++;
       }

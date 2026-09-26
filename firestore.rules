@@ -349,6 +349,12 @@ service cloud.firestore {
       allow read, write: if belongsToBranch(docId);
     }
 
+    // --- Biometric Attendance Logs (Hardware & Cloud Webhook) ---
+    match /attendance_logs/{logId} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin() || isAdmin() || isBranch();
+    }
+
     // --- Subcollection Visibility (Collection Groups) ---
     match /{path=**}/advances/{id} { 
       allow get: if belongsToBranch(resource.data.branchId);

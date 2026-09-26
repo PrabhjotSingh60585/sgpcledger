@@ -27,7 +27,7 @@ export async function GET(req: Request) {
           queryRef = queryRef.where('monthKey', '==', month);
         }
 
-        const snapshot = await queryRef.limit(1000).get();
+        const snapshot = await queryRef.limit(10000).get();
         snapshot.forEach((doc: any) => {
           const d = doc.data();
           const punchTime = String(d.punchTime || '');
