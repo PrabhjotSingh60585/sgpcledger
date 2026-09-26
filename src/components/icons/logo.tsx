@@ -11,7 +11,7 @@ export function Logo(props: React.ComponentProps<'div'>) {
     <div
       {...rest}
       className={cn(
-        "group inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl transition-all duration-500 select-none",
+        "group inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl transition-all duration-500 select-none shrink-0",
         "bg-gradient-to-r from-amber-500/20 via-amber-500/10 to-slate-900/40",
         "border border-amber-500/30 hover:border-amber-400/60 shadow-lg hover:shadow-amber-500/20 backdrop-blur-md",
         className

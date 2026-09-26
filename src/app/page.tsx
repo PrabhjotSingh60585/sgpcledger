@@ -96,31 +96,31 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
           
           {/* Brand Logo with Protected Size and Glow */}
-          <Link href="/" className="transition-transform hover:scale-[1.02]">
+          <Link href="/" className="shrink-0 transition-transform hover:scale-[1.02]">
             <Logo size="md" subtitleText="ESTD. 1920 · SRI AMRITSAR SAHIB" />
           </Link>
 
           {/* Desktop Navigation Links */}
-          <nav className="hidden lg:flex items-center gap-7 text-xs font-bold uppercase tracking-wider text-slate-300">
-            <a href="#overview" className="hover:text-amber-400 transition-colors">Overview</a>
-            <a href="#communication-hub" className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
+          <nav className="hidden xl:flex items-center gap-4 2xl:gap-6 text-[11px] 2xl:text-xs font-bold uppercase tracking-wider text-slate-300 shrink">
+            <a href="#overview" className="hover:text-amber-400 transition-colors whitespace-nowrap">Overview</a>
+            <a href="#communication-hub" className="hover:text-amber-400 transition-colors flex items-center gap-1.5 whitespace-nowrap">
               <span>DAK & Communication</span>
               <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-amber-400/40 text-amber-300 bg-amber-500/10">Hub</Badge>
             </a>
-            <a href="#budget-norms" className="hover:text-amber-400 transition-colors flex items-center gap-1.5">
+            <a href="#budget-norms" className="hover:text-amber-400 transition-colors flex items-center gap-1.5 whitespace-nowrap">
               <span>SGPC Norms</span>
               <Badge variant="outline" className="text-[9px] px-1.5 py-0 border-blue-400/40 text-blue-300 bg-blue-500/10">46 Heads</Badge>
             </a>
-            <a href="#modules" className="hover:text-amber-400 transition-colors">ERP Modules</a>
-            <a href="#portals" className="hover:text-amber-400 transition-colors">Clearance Portals</a>
-            <Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1 text-amber-300">
+            <a href="#modules" className="hover:text-amber-400 transition-colors whitespace-nowrap">ERP Modules</a>
+            <a href="#portals" className="hover:text-amber-400 transition-colors whitespace-nowrap">Clearance Portals</a>
+            <Link href="/verify" className="hover:text-amber-400 transition-colors flex items-center gap-1 text-amber-300 whitespace-nowrap">
               <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
               <span>Verify Voucher</span>
             </Link>
           </nav>
 
           {/* Right Action Trigger */}
-          <div className="hidden sm:flex items-center gap-3">
+          <div className="hidden sm:flex items-center gap-2.5 shrink-0">
             <Link href="/verify">
               <Button variant="outline" size="sm" className="h-9 rounded-xl border-amber-500/30 text-amber-300 hover:bg-amber-500/10 text-xs font-semibold gap-1.5">
                 <QrCode className="w-3.5 h-3.5" /> Verify QR
@@ -134,10 +134,10 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* Mobile Menu Button */}
+          {/* Mobile/Compact Menu Button */}
           <button 
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="lg:hidden p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/5 border border-white/10"
+            className="xl:hidden p-2 rounded-xl text-slate-300 hover:text-white hover:bg-white/5 border border-white/10"
             aria-label="Toggle menu"
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

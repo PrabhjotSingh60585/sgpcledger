@@ -8,7 +8,7 @@ const { spawn, exec } = require('child_process');
 let mainWindow = null;
 let splashWindow = null;
 let serverProcess = null;
-let activeEngineMode = 'local'; // 'auto' | 'cloud' | 'local'
+let activeEngineMode = 'auto'; // 'auto' | 'cloud' | 'local'
 let isLocalServerRunning = false;
 let showTradingViewPill = true;
 
@@ -39,7 +39,7 @@ function loadDesktopConfig() {
   } catch (_) {}
   return {
     cloudUrl: 'https://sgpcledger.org',
-    mode: 'local', // 'auto' (instant cloud with silent local failover), 'local', 'cloud'
+    mode: 'auto', // 'auto' (instant cloud with silent local failover), 'local', 'cloud'
     autoUpdate: true,
     showTradingViewPill: true,
   };
@@ -58,7 +58,7 @@ function saveDesktopConfig(newConfig) {
 }
 
 const desktopConfig = loadDesktopConfig();
-activeEngineMode = desktopConfig.mode || 'local';
+activeEngineMode = desktopConfig.mode || 'auto';
 showTradingViewPill = desktopConfig.showTradingViewPill !== false;
 
 /**
@@ -105,11 +105,11 @@ function loadEnvironmentVariables() {
   // Institutional fallbacks
   if (!process.env.FIREBASE_PROJECT_ID) process.env.FIREBASE_PROJECT_ID = 'studio-2642813347-1f8c4';
   if (!process.env.FIREBASE_CLIENT_EMAIL) process.env.FIREBASE_CLIENT_EMAIL = 'firebase-adminsdk-fbsvc@studio-2642813347-1f8c4.iam.gserviceaccount.com';
-  if (!process.env.GMAIL_USER) process.env.GMAIL_USER = 'babaajapalsingh@gmail.com';
-  if (!process.env.GMAIL_APP_PASSWORD) process.env.GMAIL_APP_PASSWORD = 'wnibrxpulzqwfbnw';
+  if (!process.env.GMAIL_USER) process.env.GMAIL_USER = 'sgpcledger@gmail.com';
+  if (!process.env.GMAIL_APP_PASSWORD) process.env.GMAIL_APP_PASSWORD = 'iipllkgaqdvflnwu';
   if (!process.env.SMTP_HOST) process.env.SMTP_HOST = 'smtp.gmail.com';
-  if (!process.env.SMTP_PORT) process.env.SMTP_PORT = '587';
-  if (!process.env.SGPC_NOREPLY_EMAIL) process.env.SGPC_NOREPLY_EMAIL = 'babaajapalsingh@gmail.com';
+  if (!process.env.SMTP_PORT) process.env.SMTP_PORT = '465';
+  if (!process.env.SGPC_NOREPLY_EMAIL) process.env.SGPC_NOREPLY_EMAIL = 'sgpcledger@gmail.com';
   if (!process.env.SGPC_FROM_NAME) process.env.SGPC_FROM_NAME = 'SGPC LEDGER';
   if (!process.env.NEXT_PUBLIC_APP_URL) process.env.NEXT_PUBLIC_APP_URL = 'https://sgpcledger.org';
 }
@@ -202,8 +202,14 @@ function setupAutoPermissions() {
 /**
  * Over-The-Air TradingView-Style Application Restart
  */
-function restartAppTradingViewStyle(reason = 'OTA Update Applied') {
-  console.log(`[SGPC Desktop] Executing TradingView-Style Restart: ${reason}`);
+async function restartAppTradingViewStyle(reason = 'OTA Update Applied') {
+  console.log(`[SGPC Desktop] Executing Instant OTA Restart: ${reason}`);
+  try {
+    if (session.defaultSession) {
+      await session.defaultSession.clearCache();
+      await session.defaultSession.clearStorageData();
+    }
+  } catch (_) {}
   app.relaunch();
   app.exit(0);
 }

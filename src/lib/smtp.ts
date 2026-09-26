@@ -98,11 +98,11 @@ export function readEnvLocalFile(): Record<string, string> {
  */
 export function readPermanentSmtpConfigFile(): Partial<SmtpConfig> {
   const inlineFallback: Partial<SmtpConfig> = {
-    user: (defaultSmtpConfig?.user || 'babaajapalsingh@gmail.com').trim(),
-    pass: (defaultSmtpConfig?.pass || 'wnibrxpulzqwfbnw').replace(/[\s"'-]+/g, ''),
+    user: (defaultSmtpConfig?.user || 'sgpcledger@gmail.com').trim(),
+    pass: (defaultSmtpConfig?.pass || 'iipllkgaqdvflnwu').replace(/[\s"'-]+/g, ''),
     host: (defaultSmtpConfig?.host || 'smtp.gmail.com').trim(),
     port: Number(defaultSmtpConfig?.port) || 465,
-    fromEmail: (defaultSmtpConfig?.fromEmail || 'babaajapalsingh@gmail.com').trim(),
+    fromEmail: (defaultSmtpConfig?.fromEmail || 'sgpcledger@gmail.com').trim(),
     fromName: (defaultSmtpConfig?.fromName || 'SGPC LEDGER').trim(),
   };
 
@@ -277,9 +277,9 @@ export function getActiveSmtpCredentials(): {
     envFile.GOOGLE_ACCESS_TOKEN
   );
 
-  const effectiveUser = cleanUser || permanentConfig?.user || 'babaajapalsingh@gmail.com';
-  const effectivePass = cleanPass || permanentConfig?.pass || 'wnibrxpulzqwfbnw';
-  const effectivePort = port || 587;
+  const effectiveUser = cleanUser || permanentConfig?.user || 'sgpcledger@gmail.com';
+  const effectivePass = cleanPass || permanentConfig?.pass || 'iipllkgaqdvflnwu';
+  const effectivePort = port || 465;
 
   return {
     user: effectiveUser,
