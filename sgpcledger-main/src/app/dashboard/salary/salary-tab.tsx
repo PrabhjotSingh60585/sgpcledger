@@ -557,9 +557,27 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleSyncMachineLogs = () => {
-    if (!selectedEmployee || !biometricData) return;
-    const logs = biometricData.data.filter(r => {
+  const handleSyncMachineLogs = async () => {
+    if (!selectedEmployee) return;
+    
+    let rawLogs: any[] = [];
+    try {
+      const res = await fetch('/api/biometric/logs');
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && json.data && json.data.length > 0) {
+          rawLogs = json.data;
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to fetch local biometric logs", e);
+    }
+
+    if (rawLogs.length === 0 && biometricData) {
+      rawLogs = biometricData.data;
+    }
+
+    const logs = rawLogs.filter(r => {
         try {
             const d = new Date(r.date.replace(/-/g, '/'));
             return d.getFullYear() === selectedYear && d.getMonth() + 1 === selectedMonth;

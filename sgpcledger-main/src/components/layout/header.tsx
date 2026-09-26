@@ -6,11 +6,12 @@ import { ClientOnly } from '../client-only';
 import { useData } from '@/context/data-context';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import Link from 'next/link';
-import { Settings, LogOut, Sun, Moon, Building2, ShieldCheck, Filter, X, Zap } from 'lucide-react';
+import { Settings, LogOut, Sun, Moon, Building2, ShieldCheck, Filter, X, Zap, IndianRupee, ExternalLink, Maximize2, Minimize, Rocket } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useAuth } from '@/firebase';
 import * as React from 'react';
 import { useTheme } from 'next-themes';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -37,6 +38,29 @@ export function Header() {
     const { setTheme } = useTheme();
     const isAdmin = currentUserRole === 'admin';
     const [isClearCacheOpen, setIsClearCacheOpen] = React.useState(false);
+    const [isFullscreen, setIsFullscreen] = React.useState(false);
+
+    React.useEffect(() => {
+        const checkFs = () => setIsFullscreen(!!document.fullscreenElement);
+        document.addEventListener('fullscreenchange', checkFs);
+        return () => document.removeEventListener('fullscreenchange', checkFs);
+    }, []);
+
+    const toggleFullScreen = () => {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+            document.exitFullscreen().catch(() => {});
+        }
+    };
+
+    const handleRestartApp = () => {
+        if (typeof window !== 'undefined' && ((window as any).process?.type === 'renderer' || navigator.userAgent.includes('Electron'))) {
+            window.location.href = 'sgpc-action://restart';
+        } else {
+            window.location.reload();
+        }
+    };
 
     const handleLogout = () => {
         clearActiveOfflineSession();
@@ -111,6 +135,79 @@ export function Header() {
                     </div>
                 </ClientOnly>
 
+                <ClientOnly>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className="h-10 px-3 rounded-2xl bg-[#002833] hover:bg-[#00323d] border-teal-700/50 text-white flex items-center gap-2 shadow-sm transition-all"
+                        title="34. Accounts Management & Financial Suite"
+                      >
+                        <div className="h-6 w-6 rounded-full bg-[#f26522] text-white flex items-center justify-center shadow-md">
+                          <IndianRupee className="h-3.5 w-3.5" />
+                        </div>
+                        <span className="hidden sm:inline font-black text-[11px] uppercase tracking-wider text-white">
+                          Accounts
+                        </span>
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="end"
+                      sideOffset={8}
+                      className="z-50 w-72 p-2 rounded-2xl bg-[#002b36] border border-teal-700/60 shadow-2xl backdrop-blur-2xl text-white"
+                    >
+                      <div className="px-3 py-2 border-b border-white/10 mb-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-[#f26522] block">
+                          34. ACCOUNTS MANAGEMENT
+                        </span>
+                        <span className="text-xs font-bold text-white">Institutional Financial Suite</span>
+                      </div>
+                      <div className="flex flex-col gap-0.5">
+                        {[
+                          { href: '/dashboard/accounts/chart-of-accounts', label: 'Chart of Accounts' },
+                          { href: '/dashboard/accounts/day-book', label: 'Day Book' },
+                          { href: '/dashboard/accounts/day-book-old', label: 'Day Book (Old)' },
+                          { href: '/dashboard/accounts/journal-vouchers', label: 'Journal Vouchers' },
+                          { href: '/dashboard/accounts/reports', label: 'Reports' },
+                          { href: '/dashboard/accounts/tally-integration', label: 'Tally Integration' },
+                        ].map(sub => (
+                          <Link
+                            key={sub.href}
+                            href={sub.href}
+                            className="flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-all group/sub"
+                          >
+                            <span>{sub.label}</span>
+                            <ExternalLink className="h-3.5 w-3.5 text-[#f26522] group-hover/sub:scale-110 transition-transform shrink-0 ml-3" />
+                          </Link>
+                        ))}
+                      </div>
+                    </PopoverContent>
+                  </Popover>
+                </ClientOnly>
+
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={toggleFullScreen}
+                    className="h-10 w-10 rounded-2xl border border-primary/20 bg-card hover:bg-primary/10 transition-all text-slate-700 dark:text-slate-200"
+                    title={isFullscreen ? 'Exit Full Screen (Esc / F11)' : 'Enter Full Screen (F11)'}
+                >
+                    {isFullscreen ? <Minimize className="h-4 w-4 text-primary" /> : <Maximize2 className="h-4 w-4" />}
+                </Button>
+
+                <Button
+                    variant="outline"
+                    onClick={handleRestartApp}
+                    className="h-10 px-3 rounded-2xl bg-gradient-to-r from-sky-500/10 to-indigo-600/10 hover:from-sky-500/20 hover:to-indigo-600/20 border-sky-500/30 text-sky-600 dark:text-sky-300 font-bold text-xs flex items-center gap-2 shadow-sm transition-all"
+                    title="Instant Over-The-Air Update: Click to Restart Application"
+                >
+                    <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_#10b981]" />
+                    <Rocket className="h-3.5 w-3.5 text-sky-500" />
+                    <span className="hidden sm:inline font-black text-[10px] uppercase tracking-wider">
+                        Restart to Apply
+                    </span>
+                </Button>
+
                 <NotificationCenter />
 
                 <DropdownMenu>
@@ -138,6 +235,16 @@ export function Header() {
                         </div>
                       </div>
                     </DropdownMenuLabel>
+
+                    <div className="p-3 bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl border border-sky-500/30 text-white my-1 mx-1 shadow-lg">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[9px] font-black uppercase tracking-widest text-sky-400">Supreme System Architect</span>
+                        <span className="text-[9px] bg-emerald-500/20 text-emerald-300 px-1.5 py-0.5 rounded-full font-bold">OTA Active</span>
+                      </div>
+                      <p className="text-xs font-black text-white mt-1">Prabhjot Singh</p>
+                      <p className="text-[9px] text-slate-400">SGPC IT &amp; Digital Systems Architecture</p>
+                    </div>
+
                     <DropdownMenuSeparator className="mx-2" />
                     <DropdownMenuItem asChild className="cursor-pointer focus:bg-primary focus:text-white rounded-2xl mx-1 h-11 px-4 mb-1">
                       <Link href="/dashboard/settings" className="flex items-center w-full">

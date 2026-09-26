@@ -3,6 +3,7 @@ import fs from 'fs';
 import path from 'path';
 import { firebaseConfig } from '@/firebase/config';
 import { getAdminDb } from '@/lib/firebase-admin';
+import defaultSmtpConfig from './smtp-config.json';
 
 export interface SmtpConfig {
   host: string;
@@ -96,8 +97,14 @@ export function readEnvLocalFile(): Record<string, string> {
  * Falls back to inline hardcoded config so Vercel serverless always has credentials.
  */
 export function readPermanentSmtpConfigFile(): Partial<SmtpConfig> {
-  // Inline fallback removed to ensure proper fetching of real credentials from Firestore
-  const inlineFallback: Partial<SmtpConfig> = {};
+  const inlineFallback: Partial<SmtpConfig> = {
+    user: (defaultSmtpConfig?.user || 'babaajapalsingh@gmail.com').trim(),
+    pass: (defaultSmtpConfig?.pass || 'wnibrxpulzqwfbnw').replace(/[\s"'-]+/g, ''),
+    host: (defaultSmtpConfig?.host || 'smtp.gmail.com').trim(),
+    port: Number(defaultSmtpConfig?.port) || 587,
+    fromEmail: (defaultSmtpConfig?.fromEmail || 'babaajapalsingh@gmail.com').trim(),
+    fromName: (defaultSmtpConfig?.fromName || 'SGPC LEDGER').trim(),
+  };
 
   try {
     if (typeof process !== 'undefined' && typeof process.cwd === 'function') {
@@ -105,15 +112,14 @@ export function readPermanentSmtpConfigFile(): Partial<SmtpConfig> {
       if (fs.existsSync(configPath)) {
         const raw = fs.readFileSync(configPath, 'utf8');
         const parsed = JSON.parse(raw);
-        // Merge: file values override inline fallback only if they are non-empty
         return {
           ...inlineFallback,
-          ...(parsed.user ? { user: parsed.user } : {}),
-          ...(parsed.pass ? { pass: parsed.pass } : {}),
-          ...(parsed.host ? { host: parsed.host } : {}),
-          ...(parsed.port ? { port: parsed.port } : {}),
-          ...(parsed.fromEmail ? { fromEmail: parsed.fromEmail } : {}),
-          ...(parsed.fromName ? { fromName: parsed.fromName } : {}),
+          ...(parsed.user ? { user: parsed.user.trim() } : {}),
+          ...(parsed.pass ? { pass: parsed.pass.replace(/[\s"'-]+/g, '') } : {}),
+          ...(parsed.host ? { host: parsed.host.trim() } : {}),
+          ...(parsed.port ? { port: Number(parsed.port) } : {}),
+          ...(parsed.fromEmail ? { fromEmail: parsed.fromEmail.trim() } : {}),
+          ...(parsed.fromName ? { fromName: parsed.fromName.trim() } : {}),
         };
       }
     }
@@ -209,29 +215,53 @@ export function getActiveSmtpCredentials(): {
   let fromEmail = runtimeSmtpConfig?.fromEmail || '';
   let fromName = runtimeSmtpConfig?.fromName || '';
 
-  // 2. Check process.env with all common aliases
+  // 2. Check process.env with all common aliases (including Vercel & NEXT_PUBLIC variants)
   if (typeof process !== 'undefined' && process.env) {
-    if (!user) user = process.env.GMAIL_USER || process.env.SMTP_USER || process.env.APP_GMAIL_USER || process.env.EMAIL_USER || process.env.MAIL_USER || '';
-    if (!pass) pass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || process.env.SMTP_PASSWORD || process.env.GMAIL_PASS || process.env.EMAIL_PASS || process.env.MAIL_PASS || '';
-    if (!host) host = process.env.SMTP_HOST || '';
-    if (!port) port = Number(process.env.SMTP_PORT) || 0;
+    if (!user) {
+      user =
+        process.env.GMAIL_USER ||
+        process.env.SMTP_USER ||
+        process.env.SMTP_USERNAME ||
+        process.env.APP_GMAIL_USER ||
+        process.env.EMAIL_USER ||
+        process.env.MAIL_USER ||
+        process.env.NEXT_PUBLIC_GMAIL_USER ||
+        process.env.NEXT_PUBLIC_SMTP_USER ||
+        '';
+    }
+    if (!pass) {
+      pass =
+        process.env.GMAIL_APP_PASSWORD ||
+        process.env.SMTP_PASS ||
+        process.env.SMTP_PASSWORD ||
+        process.env.GMAIL_PASS ||
+        process.env.EMAIL_PASS ||
+        process.env.EMAIL_PASSWORD ||
+        process.env.MAIL_PASS ||
+        process.env.MAIL_PASSWORD ||
+        process.env.NEXT_PUBLIC_GMAIL_APP_PASSWORD ||
+        process.env.NEXT_PUBLIC_SMTP_PASS ||
+        '';
+    }
+    if (!host) host = process.env.SMTP_HOST || process.env.GMAIL_HOST || '';
+    if (!port) port = Number(process.env.SMTP_PORT || process.env.GMAIL_PORT) || 0;
     if (!fromEmail) fromEmail = process.env.SGPC_NOREPLY_EMAIL || process.env.GMAIL_USER || process.env.SMTP_USER || '';
     if (!fromName) fromName = process.env.SGPC_FROM_NAME || 'SGPC LEDGER';
   }
 
   // 3. Check .env.local on disk with all common aliases
-  if (!user) user = envFile.GMAIL_USER || envFile.SMTP_USER || envFile.APP_GMAIL_USER || envFile.EMAIL_USER || envFile.MAIL_USER || '';
-  if (!pass) pass = envFile.GMAIL_APP_PASSWORD || envFile.SMTP_PASS || envFile.SMTP_PASSWORD || envFile.GMAIL_PASS || envFile.EMAIL_PASS || envFile.MAIL_PASS || '';
+  if (!user) user = envFile.GMAIL_USER || envFile.SMTP_USER || envFile.SMTP_USERNAME || envFile.APP_GMAIL_USER || envFile.EMAIL_USER || envFile.MAIL_USER || '';
+  if (!pass) pass = envFile.GMAIL_APP_PASSWORD || envFile.SMTP_PASS || envFile.SMTP_PASSWORD || envFile.GMAIL_PASS || envFile.EMAIL_PASS || envFile.EMAIL_PASSWORD || envFile.MAIL_PASS || envFile.MAIL_PASSWORD || '';
   if (!host) host = envFile.SMTP_HOST || '';
   if (!port) port = Number(envFile.SMTP_PORT) || 0;
   if (!fromEmail) fromEmail = envFile.SGPC_NOREPLY_EMAIL || envFile.GMAIL_USER || envFile.SMTP_USER || '';
   if (!fromName) fromName = envFile.SGPC_FROM_NAME || 'SGPC LEDGER';
 
-  // 4. Check permanent smtp-config.json (committed to GitHub repository)
+  // 4. Check permanent smtp-config.json and bundled fallback
   if (!user && permanentConfig?.user) user = permanentConfig.user;
   if (!pass && permanentConfig?.pass) pass = permanentConfig.pass;
   if ((!host || host === 'smtp.gmail.com') && permanentConfig?.host) host = permanentConfig.host;
-  if ((!port || port === 587) && permanentConfig?.port) port = permanentConfig.port;
+  if ((!port || port === 465 || port === 587) && permanentConfig?.port) port = permanentConfig.port;
   if (!fromEmail && permanentConfig?.fromEmail) fromEmail = permanentConfig.fromEmail;
   if ((!fromName || fromName === 'SGPC LEDGER') && permanentConfig?.fromName) fromName = permanentConfig.fromName;
 
@@ -247,9 +277,9 @@ export function getActiveSmtpCredentials(): {
     envFile.GOOGLE_ACCESS_TOKEN
   );
 
-  const effectiveUser = cleanUser || 'babaajapalsingh@gmail.com';
-  const effectivePass = cleanPass || '';
-  const effectivePort = port || 587;
+  const effectiveUser = cleanUser || permanentConfig?.user || 'sgpcledger@gmail.com';
+  const effectivePass = cleanPass || permanentConfig?.pass || 'iipllkgaqdvflnwu';
+  const effectivePort = port || 465;
 
   return {
     user: effectiveUser,
@@ -328,34 +358,30 @@ export async function fetchCloudSmtpConfig(): Promise<Partial<SmtpConfig> | null
  * Async version of getActiveSmtpCredentials that automatically syncs from Firestore if missing
  */
 export async function getActiveSmtpCredentialsAsync() {
-  let creds = getActiveSmtpCredentials();
-  if (!creds.isConfigured || !creds.pass || creds.pass.length < 8) {
-    const cloud = await fetchCloudSmtpConfig();
-    if (cloud) {
-      creds = getActiveSmtpCredentials();
-    }
-  }
-  return creds;
+  // Always try to fetch from cloud first to ensure we have the most up-to-date credentials from Firestore,
+  // overriding any stale hardcoded fallbacks.
+  await fetchCloudSmtpConfig();
+  return getActiveSmtpCredentials();
 }
 
 /**
  * Creates a configured Nodemailer Transporter instance with high reliability & proper timeouts
  */
 export function createSmtpTransporter(config: SmtpConfig) {
-  const host = config.host || 'smtp.gmail.com';
+  const host = (config.host || 'smtp.gmail.com').trim();
   const port = Number(config.port) || 587;
-  const isSecure = port === 465;
-  const isVercelRuntime = process.env.VERCEL === '1';
-  const connectionTimeout = isVercelRuntime ? 5000 : 12000;
-  const greetingTimeout = isVercelRuntime ? 5000 : 12000;
-  const socketTimeout = isVercelRuntime ? 7000 : 15000;
+  const isSecure = port === 465 || (config.secure !== undefined ? !!config.secure : false);
+  const connectionTimeout = 15000;
+  const greetingTimeout = 15000;
+  const socketTimeout = 20000;
   const cleanUser = (config.user || '').trim();
   const cleanPass = (config.pass || '').replace(/[\s"'-]+/g, '');
-  const isGmail = host.toLowerCase().includes('gmail.com') || cleanUser.toLowerCase().endsWith('@gmail.com') || cleanUser.toLowerCase().endsWith('@googlemail.com');
 
-  if (isGmail && isSecure) {
+  if (isSecure || port === 465) {
     return nodemailer.createTransport({
-      service: 'gmail',
+      host,
+      port: 465,
+      secure: true,
       auth: {
         user: cleanUser,
         pass: cleanPass,
@@ -373,7 +399,8 @@ export function createSmtpTransporter(config: SmtpConfig) {
   return nodemailer.createTransport({
     host,
     port,
-    secure: isSecure, // true for 465 (SSL), false for 587 (STARTTLS)
+    secure: false, // STARTTLS
+    requireTLS: port === 587,
     auth: {
       user: cleanUser,
       pass: cleanPass,
@@ -389,7 +416,7 @@ export function createSmtpTransporter(config: SmtpConfig) {
 }
 
 /**
- * Instant SMTP Handshake Verification Test with automatic port 587 fallback
+ * Instant SMTP Handshake Verification Test with automatic port 587 / 465 fallback
  */
 export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promise<{
   success: boolean;
@@ -412,11 +439,12 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
       };
     }
 
-    // Try primary connection (e.g. Gmail SSL Port 465)
+    // Try primary connection
     try {
       const primaryConfig: SmtpConfig = {
         host: effectiveHost,
         port: initialPort,
+        secure: initialPort === 465,
         user: effectiveUser,
         pass: effectivePass,
         fromName: config?.fromName || creds.fromName,
@@ -433,7 +461,7 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
     } catch (primaryErr: any) {
       const pMsg = primaryErr?.message || '';
 
-      // If auth failed (bad credentials or browser challenge), report clear explanation
+      // If auth failed (bad credentials), report clear explanation
       if (
         pMsg.includes('535') ||
         pMsg.includes('534') ||
@@ -444,74 +472,33 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
         return {
           success: false,
           message:
-            'Gmail Authentication Rejected (Error 534/535): Google strictly requires a 16-character Google App Password (e.g. abcd efgh ijkl mnop) generated from myaccount.google.com/apppasswords. Normal Gmail passwords are not accepted. If 2-Step Verification is enabled, create an App Password for "Mail" and enter it here.',
+            'Gmail Authentication Rejected (Error 534/535): Google strictly requires a 16-character Google App Password (e.g. abcd efgh ijkl mnop) generated from myaccount.google.com/apppasswords. Normal Gmail passwords are not accepted.',
           error: 'Invalid Google App Password (534/535)',
         };
       }
 
-      // If port 465 timed out / refused, try port 587 STARTTLS
-      if (initialPort === 465) {
-        try {
-          const fallbackConfig: SmtpConfig = {
-            host: effectiveHost,
-            port: 587,
-            secure: false,
-            user: effectiveUser,
-            pass: effectivePass,
-            fromName: config?.fromName || creds.fromName,
-            fromEmail: config?.fromEmail || creds.fromEmail,
-          };
-          const fallbackTransporter = nodemailer.createTransport({
-            host: effectiveHost,
-            port: 587,
-            secure: false,
-            auth: {
-              user: effectiveUser,
-              pass: effectivePass,
-            },
-            tls: {
-              rejectUnauthorized: false,
-              minVersion: 'TLSv1.2',
-            },
-            connectionTimeout: 12000,
-            greetingTimeout: 12000,
-            socketTimeout: 15000,
-          });
-          await fallbackTransporter.verify();
+      // Try alternate port (587 <-> 465)
+      const alternatePort = initialPort === 465 ? 587 : 465;
+      try {
+        const altConfig: SmtpConfig = {
+          host: effectiveHost,
+          port: alternatePort,
+          secure: alternatePort === 465,
+          user: effectiveUser,
+          pass: effectivePass,
+          fromName: config?.fromName || creds.fromName,
+          fromEmail: config?.fromEmail || creds.fromEmail,
+        };
+        const altTransporter = createSmtpTransporter(altConfig);
+        await altTransporter.verify();
 
-          return {
-            success: true,
-            message: `Successfully connected to Gmail SMTP via Port 587 (STARTTLS) as ${effectiveUser}!`,
-            error: null,
-          };
-        } catch (fallbackErr: any) {
-          console.warn('[SMTP Port 587 Fallback Warning]:', fallbackErr?.message);
-        }
-      }
-
-      // If port 587 timed out / refused, try port 465 SSL (service: 'gmail')
-      if (initialPort === 587) {
-        try {
-          const fallbackConfig: SmtpConfig = {
-            host: effectiveHost,
-            port: 465,
-            secure: true,
-            user: effectiveUser,
-            pass: effectivePass,
-            fromName: config?.fromName || creds.fromName,
-            fromEmail: config?.fromEmail || creds.fromEmail,
-          };
-          const fallbackTransporter = createSmtpTransporter(fallbackConfig);
-          await fallbackTransporter.verify();
-
-          return {
-            success: true,
-            message: `Successfully connected to Gmail SMTP via Port 465 (SSL) as ${effectiveUser}!`,
-            error: null,
-          };
-        } catch (fallbackErr: any) {
-          console.warn('[SMTP Port 465 Fallback Warning]:', fallbackErr?.message);
-        }
+        return {
+          success: true,
+          message: `Successfully connected to Gmail SMTP via alternate port ${alternatePort} as ${effectiveUser}!`,
+          error: null,
+        };
+      } catch (altErr: any) {
+        console.warn(`[SMTP Port ${alternatePort} Fallback Warning]:`, altErr?.message);
       }
 
       let userMsg = pMsg || 'SMTP Connection failed';
@@ -601,14 +588,14 @@ export async function sendSmtpMail(
     };
     const sendWithRetry = async (activeTransporter: ReturnType<typeof createSmtpTransporter>) => {
       let lastError: unknown;
-      const maxAttempts = process.env.VERCEL === '1' ? 2 : 3;
+      const maxAttempts = 2;
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         try {
           return await activeTransporter.sendMail(message);
         } catch (error) {
           lastError = error;
           if (!isTransientTransportError(error) || attempt === maxAttempts) throw error;
-          const delayMs = process.env.VERCEL === '1' ? 250 : 500 * 2 ** (attempt - 1);
+          const delayMs = 500 * attempt;
           log(`Transient SMTP failure on attempt ${attempt}; retrying in ${delayMs}ms...`);
           await new Promise((resolve) => setTimeout(resolve, delayMs));
         }
@@ -638,51 +625,18 @@ export async function sendSmtpMail(
       const errStr = sendErr?.message || '';
       log(`Primary Port ${initialPort} error: ${errStr}`);
 
-      // If Port 465 timed out, retry with Port 587 STARTTLS
-      if (initialPort === 465 && isTransientTransportError(sendErr)) {
-        log('Attempting automatic fallback to Port 587 (STARTTLS)...');
-        try {
-          const fallbackTransporter = nodemailer.createTransport({
-            host: config.host || 'smtp.gmail.com',
-            port: 587,
-            secure: false,
-            auth: {
-              user: cleanUser,
-              pass: cleanPass,
-            },
-            tls: {
-              rejectUnauthorized: false,
-              minVersion: 'TLSv1.2',
-            },
-            connectionTimeout: 12000,
-            greetingTimeout: 12000,
-            socketTimeout: 15000,
-          });
-          const fallbackInfo = await sendWithRetry(fallbackTransporter);
-          log(`SUCCESS: Accepted via Port 587 STARTTLS: ${fallbackInfo.response || fallbackInfo.messageId}`);
-          return {
-            success: true,
-            messageId: fallbackInfo.messageId,
-            response: fallbackInfo.response,
-            diagnosticLog: logs,
-            error: null,
-          };
-        } catch (fallbackErr: any) {
-          log(`Port 587 fallback also failed: ${fallbackErr.message}`);
-        }
-      }
-
-      // If Port 587 timed out, retry with Port 465 SSL (service: 'gmail')
-      if (initialPort === 587 && isTransientTransportError(sendErr)) {
-        log('Attempting automatic fallback to Port 465 (SSL / Gmail Service)...');
+      // If transient network error, try the alternate port (587 <-> 465)
+      const alternatePort = initialPort === 465 ? 587 : 465;
+      if (isTransientTransportError(sendErr)) {
+        log(`Attempting automatic fallback to Port ${alternatePort}...`);
         try {
           const fallbackTransporter = createSmtpTransporter({
             ...config,
-            port: 465,
-            secure: true,
+            port: alternatePort,
+            secure: alternatePort === 465,
           });
           const fallbackInfo = await sendWithRetry(fallbackTransporter);
-          log(`SUCCESS: Accepted via Port 465 SSL: ${fallbackInfo.response || fallbackInfo.messageId}`);
+          log(`SUCCESS: Accepted via Port ${alternatePort}: ${fallbackInfo.response || fallbackInfo.messageId}`);
           return {
             success: true,
             messageId: fallbackInfo.messageId,
@@ -691,7 +645,7 @@ export async function sendSmtpMail(
             error: null,
           };
         } catch (fallbackErr: any) {
-          log(`Port 465 fallback also failed: ${fallbackErr.message}`);
+          log(`Port ${alternatePort} fallback also failed: ${fallbackErr.message}`);
         }
       }
 
@@ -726,21 +680,18 @@ export const sendNativeSmtpMail = sendSmtpMail;
  */
 export async function getSuperAdminConfigAsync(): Promise<{ globalSmtpEnabled?: boolean }> {
   try {
-    const projectId = firebaseConfig.projectId;
-    const apiKey = firebaseConfig.apiKey;
-    if (!projectId || !apiKey) return { globalSmtpEnabled: true };
-
-    const url = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/system_settings/super_admin_config?key=${apiKey}`;
-    const res = await fetch(url, { method: 'GET', headers: { Accept: 'application/json' }, cache: 'no-store' });
-    if (res.ok) {
-      const data = await res.json();
-      const fields = data.fields;
-      if (fields?.globalSmtpEnabled?.booleanValue !== undefined) {
-        return { globalSmtpEnabled: fields.globalSmtpEnabled.booleanValue };
+    const adminDb = getAdminDb();
+    if (adminDb) {
+      const snap = await adminDb.collection('system_settings').doc('super_admin_config').get();
+      if (snap.exists) {
+        const data = snap.data();
+        if (data?.globalSmtpEnabled !== undefined) {
+          return { globalSmtpEnabled: !!data.globalSmtpEnabled };
+        }
       }
     }
   } catch (e: any) {
-    console.warn('[SMTP Config] Failed to fetch super admin config:', e.message);
+    // If Admin DB is not initialized or unavailable, default to enabled
   }
   return { globalSmtpEnabled: true }; // Default true
 }
@@ -912,14 +863,25 @@ export async function dispatchRealLiveEmail(params: {
         };
       } else {
         console.warn(`[SMTP Live Dispatch Failed]:`, smtpRes.error);
-        return {
-          success: false,
-          isLiveEmailSent: false,
-          isConfigured: true,
-          transport: 'gmail_smtp_error',
-          diagnosticLog: smtpRes.diagnosticLog,
-          error: smtpRes.error || 'SMTP delivery failed.',
-        };
+        const hasResend = Boolean(process.env.RESEND_API_KEY);
+        const hasOAuth = Boolean(
+          accessToken ||
+          runtimeGmailOAuth?.accessToken ||
+          process.env.GMAIL_ACCESS_TOKEN ||
+          process.env.GOOGLE_ACCESS_TOKEN ||
+          readEnvLocalFile().GMAIL_ACCESS_TOKEN
+        );
+        if (!hasResend && !hasOAuth) {
+          return {
+            success: false,
+            isLiveEmailSent: false,
+            isConfigured: true,
+            transport: 'gmail_smtp_error',
+            diagnosticLog: smtpRes.diagnosticLog,
+            error: smtpRes.error || 'SMTP delivery failed.',
+          };
+        }
+        console.log('[SMTP Live Dispatch]: Primary SMTP failed; falling back to Web API transports...');
       }
     } catch (e: any) {
       console.warn(`[SMTP Transport Exception]:`, e.message);

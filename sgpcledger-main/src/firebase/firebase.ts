@@ -20,18 +20,16 @@ export const firebaseApp: FirebaseApp =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
 function getSafeFirestore(app: FirebaseApp): Firestore {
-  if (typeof window === 'undefined') {
+  if (process.env.NODE_ENV === 'development') {
     return getFirestore(app);
   }
+  
   try {
     return initializeFirestore(app, {
-      localCache: persistentLocalCache({
-        tabManager: persistentMultipleTabManager(),
-        cacheSizeBytes: CACHE_SIZE_UNLIMITED,
-      }),
+      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
     });
-  } catch {
-    // If initializeFirestore was already called on this FirebaseApp, reuse existing instance
+  } catch (e) {
+    // If it's already initialized, fallback to getFirestore
     return getFirestore(app);
   }
 }

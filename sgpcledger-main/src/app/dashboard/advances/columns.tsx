@@ -4,9 +4,10 @@ import * as React from 'react';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { Advance } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
-import { Edit, Trash2, Check, X, Lock, Unlock, Undo, Send, FileText } from 'lucide-react';
+import { Edit, Trash2, Check, X, Lock, Unlock, Undo, Send, FileText, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
+import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
 import { SettleAdvanceDialog } from '@/components/advances/settle-advance-dialog';
 import {
   AlertDialog,
@@ -35,7 +36,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDeleteProp }: { row: { original: Advance }, onViewInSummary: (advance: Advance) => void, handleDelete: (advance: Advance) => void }) => {
     const { toast } = useToast();
-    const { deleteAdvance, updateAdvance, currentUserRole, currentUserProfile } = useData();
+    const { deleteAdvance, updateAdvance, currentUserRole, currentUserProfile, currentUser, parties, canApproveSalaryAdvances } = useData();
     const advance = row.original;
     const balance = (advance.approvedAmount || advance.amount) - (advance.adjustedAmount || 0);
     const isSettled = balance <= 0;
@@ -49,9 +50,20 @@ const AdvanceLedgerActions = ({ row, onViewInSummary, handleDelete: handleDelete
     }, [handleDeleteProp, advance]);
 
     const handleUpdateStatus = React.useCallback((status: 'Draft' | 'IN_SUMMARY' | 'Approved' | 'Rejected') => {
+        if (status === 'Approved' && isSalaryAdvance(advance, parties)) {
+            const auth = canApproveSalaryAdvance(currentUser, currentUserProfile);
+            if (!auth.allowed) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Approval Denied',
+                    description: auth.reason || `Salary advances can only be approved by Central Admin (${IADESGPC_ADMIN_EMAIL}).`
+                });
+                return;
+            }
+        }
         updateAdvance(advance.id, advance.userId, { status });
         toast({ title: 'Status Updated', description: `Advance status has been updated to ${status}.`});
-    }, [updateAdvance, advance.id, advance.userId, toast]);
+    }, [updateAdvance, advance, parties, currentUser, currentUserProfile, toast]);
 
     const handleLock = React.useCallback((isLocked: boolean) => {
         updateAdvance(advance.id, advance.userId, { isLocked: isLocked });
@@ -220,13 +232,27 @@ AmountCell.displayName = 'AmountCell';
 
 const AdvanceRequestActions = React.memo(({ row }: { row: { original: Advance }}) => {
     const advance = row.original;
-    const { updateAdvance, deleteAdvance } = useData();
+    const { updateAdvance, deleteAdvance, currentUser, currentUserProfile, parties } = useData();
     const { toast } = useToast();
 
+    const isSalAdv = isSalaryAdvance(advance, parties);
+    const auth = canApproveSalaryAdvance(currentUser, currentUserProfile);
+
     const handleApprove = React.useCallback(() => {
+        if (isSalAdv && !auth.allowed) {
+            toast({
+                variant: 'destructive',
+                title: 'Approval Denied',
+                description: auth.reason || `Salary advances can only be approved by Central Admin (${IADESGPC_ADMIN_EMAIL}).`,
+            });
+            return;
+        }
         updateAdvance(advance.id, advance.userId, { status: 'Approved', approvedAmount: advance.amount });
-        toast({ title: 'Approved', description: 'Advance has been approved.' });
-    }, [advance, updateAdvance, toast]);
+        toast({ 
+            title: isSalAdv ? 'Salary Advance Sanctioned' : 'Approved', 
+            description: isSalAdv ? `Salary Advance sanctioned by Admin (${IADESGPC_ADMIN_EMAIL}).` : 'Advance has been approved.' 
+        });
+    }, [advance, updateAdvance, isSalAdv, auth, toast]);
 
     const handleReject = React.useCallback(() => {
         deleteAdvance(advance.id, advance.userId);
@@ -235,9 +261,21 @@ const AdvanceRequestActions = React.memo(({ row }: { row: { original: Advance }}
 
     return (
         <div className="flex items-center justify-end gap-2">
-            <Button variant="outline" size="sm" onClick={handleApprove}>
-                <Check className="mr-2 h-4 w-4" /> Approve
-            </Button>
+            {isSalAdv && !auth.allowed ? (
+                <Badge variant="outline" className="border-amber-400 bg-amber-50 text-amber-900 text-xs font-bold px-2.5 py-1.5 flex items-center gap-1.5 shadow-sm">
+                    <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+                    <span>Requires Admin ({IADESGPC_ADMIN_EMAIL})</span>
+                </Badge>
+            ) : (
+                <Button 
+                    variant={isSalAdv ? "default" : "outline"} 
+                    size="sm" 
+                    onClick={handleApprove}
+                    className={isSalAdv ? "bg-emerald-600 hover:bg-emerald-700 text-white font-bold" : ""}
+                >
+                    <Check className="mr-2 h-4 w-4" /> {isSalAdv ? "Sanction Advance" : "Approve"}
+                </Button>
+            )}
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="destructive" size="sm">
@@ -345,12 +383,22 @@ export const adminAdvanceRequestColumns: ColumnDef<Advance>[] = [
     {
         accessorKey: 'budget',
         header: 'Budget / Description',
-        cell: ({ row }) => (
-            <div>
-                <p className="font-medium">{row.original.budget}</p>
-                <p className="text-xs text-muted-foreground">{row.original.description}</p>
-            </div>
-        )
+        cell: ({ row }) => {
+            const isSalAdv = isSalaryAdvance(row.original);
+            return (
+                <div>
+                    <div className="flex items-center gap-2">
+                        <p className="font-medium">{row.original.budget}</p>
+                        {isSalAdv && (
+                            <Badge className="bg-purple-100 text-purple-800 border-purple-200 text-[10px] font-bold px-1.5 py-0">
+                                Salary Adv.
+                            </Badge>
+                        )}
+                    </div>
+                    <p className="text-xs text-muted-foreground">{row.original.description}</p>
+                </div>
+            );
+        }
     },
     {
         accessorKey: 'amount',

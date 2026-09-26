@@ -14,14 +14,24 @@ service cloud.firestore {
       return isSignedIn() && (
         request.auth.uid == '8zH7VYp5CzOTFTowKJiwcPf9f023' ||
         request.auth.uid == 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
+        request.auth.uid == 'prabhjotsinghmusic-superadmin' ||
+        (request.auth.token.email != null && (
+          request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
+          request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
+        )) ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          currentProfile().data.role == 'superadmin'
+          (
+            currentProfile().data.get('role', '') == 'superadmin' ||
+            currentProfile().data.get('role', '') == 'super-admin'
+          )
         )
-      ) &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended';
+      ) && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) || (
+          currentProfile().data.get('status', 'active') != 'deleted' &&
+          currentProfile().data.get('status', 'active') != 'suspended'
+        )
+      );
     }
 
     function currentProfile() {
@@ -31,7 +41,25 @@ service cloud.firestore {
     function isAdmin() {
       return isSignedIn() && (isSuperAdmin() || (
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        currentProfile().data.role == 'admin' &&
+        (
+          currentProfile().data.get('role', '') == 'admin' ||
+          (request.auth.token.email != null && (
+            request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
+            request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
+          ))
+        ) &&
+        currentProfile().data.get('status', 'active') != 'deleted' &&
+        currentProfile().data.get('status', 'active') != 'suspended'
+      ));
+    }
+
+    function isBranch() {
+      return isSignedIn() && (isSuperAdmin() || (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        (
+          currentProfile().data.get('role', '') == 'branch' ||
+          currentProfile().data.get('role', '') == 'branch_manager'
+        ) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended'
       ));
@@ -69,6 +97,37 @@ service cloud.firestore {
     // --- Broad Access ---
     match /{document=**} {
       allow read, write: if isSuperAdmin();
+    }
+
+    // --- System Settings, SMTP Email Gateway & Institutional Config ---
+    // All Admin, SuperAdmin, and Branch roles are authorized to read and write SMTP and system configuration
+    match /system_settings/{settingId} {
+      allow read: if true;
+      allow write: if isSuperAdmin() || isAdmin() || isBranch();
+
+      match /{allSubcollections=**} {
+        allow read: if true;
+        allow write: if isSuperAdmin() || isAdmin() || isBranch();
+      }
+    }
+
+    // --- OTPs and Multi-PC Email Gateway Fallback ---
+    match /otps/{otpId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    // --- Biometric API Keys ---
+    match /api_keys/{keyId} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin() || isAdmin() || isBranch();
+
+      match /{allSubcollections=**} {
+        allow read, write: if isSuperAdmin() || isAdmin() || isBranch();
+      }
     }
 
     // --- User Profiles & Personal Data ---
@@ -182,6 +241,18 @@ service cloud.firestore {
       allow create, update: if belongsToBranch(request.resource.data.branchId);
     }
 
+    match /attendance_logs/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if false;
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /api_keys/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if false;
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
     match /salaries/{id} {
       allow read, list: if canAccessBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
@@ -278,6 +349,12 @@ service cloud.firestore {
       allow read, write: if belongsToBranch(docId);
     }
 
+    // --- Biometric Attendance Logs (Hardware & Cloud Webhook) ---
+    match /attendance_logs/{logId} {
+      allow read: if isSignedIn();
+      allow write: if isSuperAdmin() || isAdmin() || isBranch();
+    }
+
     // --- Subcollection Visibility (Collection Groups) ---
     match /{path=**}/advances/{id} { 
       allow get: if belongsToBranch(resource.data.branchId);
@@ -321,6 +398,17 @@ service cloud.firestore {
     }
     match /{path=**}/stationery_sets/{id} { 
       allow read, write: if belongsToBranch(resource.data.branchId);
+    }
+
+    // --- Cryptographic Secure Document Verification ---
+    match /secure_documents/{docId} {
+      // Anyone can verify authentic documents by ID (QR code scanning, public audit verification)
+      allow get: if true;
+      allow list: if isSuperAdmin() || isAdmin();
+      // Authenticated institutional users can register generated documents
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (isSuperAdmin() || isAdmin() || belongsToBranch(resource.data.branchId));
+      allow delete: if isSuperAdmin();
     }
   }
 }

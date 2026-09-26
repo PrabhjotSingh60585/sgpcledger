@@ -5,6 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Advance, PdfSettings, UserProfile, AdvanceProof, Party, Expense, BankDetail } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { 
     RotateCw, 
     FileText, 
@@ -30,7 +31,15 @@ import {
     Loader2,
     Check,
     Printer,
-    Trash2
+    Trash2,
+    Upload,
+    FileDown,
+    Globe,
+    Link2,
+    Table2,
+    ArrowDownToLine,
+    Eye,
+    AlertTriangle
 } from 'lucide-react';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -38,6 +47,7 @@ import * as XLSX from 'xlsx';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { useSearchParams } from 'next/navigation';
 import { format, isWithinInterval, startOfMonth, endOfMonth, startOfDay, endOfDay, parseISO, isValid, subMonths, addMonths } from 'date-fns';
+import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
 import { useToast } from '@/hooks/use-toast';
 import { sendAdvanceSummarySanctionNotificationAction } from '@/app/actions';
 import { Slider } from '@/components/ui/slider';
@@ -61,8 +71,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { doc, writeBatch } from 'firebase/firestore';
+import { doc, writeBatch, updateDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'decimal',
@@ -1025,19 +1036,84 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
         if (!db || !reportOwnerId) return;
         setIsFinalizing(true);
         try {
+            const auth = canApproveSalaryAdvance(currentUser, loggedInUserProfile);
+            const allDrafts = processedReportData.draftsInPeriod;
+            
+            // Check if there are salary advances in the batch
+            const salaryDrafts = allDrafts.filter(d => isSalaryAdvance(d, parties));
+            const approvedDrafts = auth.allowed 
+                ? allDrafts 
+                : allDrafts.filter(d => !isSalaryAdvance(d, parties));
+
+            if (salaryDrafts.length > 0 && !auth.allowed) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Salary Advance Restricted',
+                    description: `${salaryDrafts.length} Salary Advance(s) require direct Admin (${IADESGPC_ADMIN_EMAIL}) approval and were excluded from batch approval.`,
+                });
+            }
+
+            if (approvedDrafts.length === 0) {
+                if (salaryDrafts.length > 0) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Approval Stopped',
+                        description: `All requisitions in this batch are Salary Advances, which can strictly only be approved by Central Admin (${IADESGPC_ADMIN_EMAIL}).`,
+                    });
+                }
+                return;
+            }
+
             const batch = writeBatch(db);
-            processedReportData.draftsInPeriod.forEach(d => {
+            approvedDrafts.forEach(d => {
                 batch.update(doc(db, 'users', reportOwnerId, 'advances', d.id), { status: 'Approved', approvedAmount: d.amount });
             });
             await batch.commit();
-            const totalSanctioned = processedReportData.draftsInPeriod.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+
+            // Phase 2: Auto-update budget data on approval
+            try {
+                const budgetHeadUpdates = new Map<string, number>();
+                approvedDrafts.forEach(d => {
+                    const headId = d.budgetHeadId || d.partyId;
+                    if (headId) {
+                        budgetHeadUpdates.set(headId, (budgetHeadUpdates.get(headId) || 0) + (Number(d.amount) || 0));
+                    }
+                });
+
+                const budgetBatch = writeBatch(db);
+                let budgetHeadsUpdated = 0;
+                for (const [headId, addedAmount] of budgetHeadUpdates.entries()) {
+                    const party = (parties || []).find(p => p.id === headId);
+                    if (party) {
+                        const currentUtilized = party.utilizedAmount || 0;
+                        budgetBatch.update(doc(db, 'users', reportOwnerId, 'parties', headId), {
+                            utilizedAmount: currentUtilized + addedAmount,
+                        });
+                        budgetHeadsUpdated++;
+                    }
+                }
+                if (budgetHeadsUpdated > 0) {
+                    await budgetBatch.commit();
+                }
+                toast({
+                    title: "Budget Data Auto-Updated",
+                    description: `${budgetHeadsUpdated} budget head(s) synchronized with approved amounts.`
+                });
+            } catch (budgetErr) {
+                console.warn('[Budget Auto-Sync]:', budgetErr);
+            }
+
+            const totalSanctioned = approvedDrafts.reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
             sendAdvanceSummarySanctionNotificationAction({
                 periodName: format(parseISO(startDate), 'MMMM yyyy'),
-                totalRequisitions: processedReportData.draftsInPeriod.length,
+                totalRequisitions: approvedDrafts.length,
                 totalSanctionedAmount: totalSanctioned,
                 sanctionedBy: (currentUser as any)?.displayName || currentUser?.email || 'Executive Administration',
             }).catch(err => console.warn('[Advance Summary Sanction Notice]:', err));
-            toast({ title: "Batch Approval Success", description: `Entire summary of ${processedReportData.draftsInPeriod.length} items approved.` });
+            toast({ 
+                title: "Batch Approval Success", 
+                description: `Summary of ${approvedDrafts.length} items approved.${salaryDrafts.length > 0 && !auth.allowed ? ` (${salaryDrafts.length} salary advances pending Admin)` : ''}` 
+            });
         } catch (e) {
             toast({ variant: 'destructive', title: "Approval Error" });
         } finally { setIsFinalizing(false); }
@@ -1328,6 +1404,23 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                                 parties={allBranchParties} 
                                 bankDetails={bankDetails} 
                                 onExpenseAdded={() => setRefreshKey(k => k + 1)} 
+                             />
+                             <UploadPreviousAdvancesDialog
+                                parties={allBranchParties}
+                                onUploaded={() => setRefreshKey(k => k + 1)}
+                             />
+                             <UploadPreviousExpensesDialog
+                                parties={allBranchParties}
+                                bankDetails={bankDetails}
+                                onUploaded={() => setRefreshKey(k => k + 1)}
+                             />
+                             <GoogleSheetOverrideDialog
+                                rawReportData={reportData}
+                                currentOverrides={overrides}
+                                onApplyOverrides={(newOverrides) => {
+                                    setOverrides(newOverrides);
+                                    toast({ title: "Google Sheet Overrides Applied", description: "All data synced from external sheet." });
+                                }}
                              />
                              <OverrideAllDetailsDialog 
                                 rawReportData={reportData} 
@@ -1752,6 +1845,599 @@ function OverrideAllDetailsDialog({
                             <Check className="h-4 w-4 mr-1.5" /> Commit &amp; Apply Overrides
                         </Button>
                     </div>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+// Phase 1: Upload Previous Advances from Excel
+function UploadPreviousAdvancesDialog({
+    parties,
+    onUploaded
+}: {
+    parties: Party[];
+    onUploaded: () => void;
+}) {
+    const { addAdvance } = useData();
+    const { toast } = useToast();
+    const [open, setOpen] = React.useState(false);
+    const [file, setFile] = React.useState<File | null>(null);
+    const [preview, setPreview] = React.useState<any[]>([]);
+    const [errors, setErrors] = React.useState<string[]>([]);
+    const [isUploading, setIsUploading] = React.useState(false);
+    const [showPreview, setShowPreview] = React.useState(false);
+
+    const handleDownloadSample = () => {
+        const headers = ['Date (YYYY-MM-DD)*', 'Budget Head*', 'Amount*', 'Description', 'Payment Mode (Bank/Cash)', 'Under Principal Approval (Yes/No)', 'Under SGPC Permission (Yes/No)'];
+        const sampleData = [headers, ['2026-08-15', 'LIBRARY GRANT', '25000', 'Books purchased for library', 'Bank', 'Yes', 'No']];
+        const ws = XLSX.utils.aoa_to_sheet(sampleData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Advances');
+        XLSX.writeFile(wb, 'Advance_Upload_Template.xlsx');
+        toast({ title: 'Template Downloaded', description: 'Fill the mandatory (*) columns and re-upload.' });
+    };
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const f = e.target.files?.[0] || null;
+        setFile(f);
+        setPreview([]);
+        setErrors([]);
+        setShowPreview(false);
+        if (f) parseFile(f);
+    };
+
+    const parseFile = (f: File) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            try {
+                const data = ev.target?.result;
+                const wb = XLSX.read(data, { type: 'array', cellDates: true });
+                const ws = wb.Sheets[wb.SheetNames[0]];
+                const rows: any[] = XLSX.utils.sheet_to_json(ws);
+                const parsed: any[] = [];
+                const errs: string[] = [];
+
+                rows.forEach((row, i) => {
+                    const mapped: any = {};
+                    Object.keys(row).forEach(k => { mapped[k.trim().toLowerCase().replace('*', '').replace(/[()]/g, '').replace(/\s+/g, '')] = row[k]; });
+
+                    const dateVal = mapped['dateyyyy-mm-dd'] || mapped.date || Object.values(mapped)[0];
+                    let dateStr = '';
+                    if (dateVal instanceof Date) { dateStr = dateVal.toISOString(); }
+                    else if (typeof dateVal === 'string') { try { dateStr = new Date(dateVal).toISOString(); } catch(e) { errs.push(`Row ${i+2}: Invalid date "${dateVal}"`); } }
+                    else { errs.push(`Row ${i+2}: Missing date`); }
+
+                    const budgetHeadName = String(mapped.budgethead || '').trim();
+                    const matchedParty = parties.find(p => p.name.toLowerCase() === budgetHeadName.toLowerCase());
+                    if (!matchedParty && budgetHeadName) errs.push(`Row ${i+2}: Budget Head "${budgetHeadName}" not found in system`);
+
+                    const amount = Number(mapped.amount) || 0;
+                    if (amount <= 0) errs.push(`Row ${i+2}: Invalid amount`);
+
+                    parsed.push({
+                        date: dateStr,
+                        budgetHead: budgetHeadName,
+                        matchedPartyId: matchedParty?.id || null,
+                        matchedPartyName: matchedParty?.name || budgetHeadName,
+                        amount,
+                        description: String(mapped.description || ''),
+                        paymentMode: (String(mapped['paymentmodebankcash'] || mapped.paymentmode || 'Bank')).includes('Cash') ? 'Cash' : 'Bank',
+                        underPrincipal: String(mapped['underprincipalapprovalyesno'] || mapped.underprincipalapproval || '').toLowerCase().includes('yes'),
+                        underSgpc: String(mapped['undersgpcpermissionyesno'] || mapped.undersgpcpermission || '').toLowerCase().includes('yes'),
+                        isValid: !!matchedParty && amount > 0 && !!dateStr,
+                    });
+                });
+
+                setPreview(parsed);
+                setErrors(errs);
+                setShowPreview(true);
+            } catch (err: any) {
+                setErrors([`Parse error: ${err.message}`]);
+            }
+        };
+        reader.readAsArrayBuffer(f);
+    };
+
+    const handleCommit = async () => {
+        const valid = preview.filter(r => r.isValid);
+        if (valid.length === 0) { toast({ variant: 'destructive', title: 'No Valid Records' }); return; }
+        setIsUploading(true);
+        try {
+            for (const row of valid) {
+                await addAdvance({
+                    date: row.date,
+                    amount: row.amount,
+                    description: row.description || 'Imported Advance',
+                    budget: row.matchedPartyName,
+                    budgetHeadId: row.matchedPartyId,
+                    partyId: row.matchedPartyId,
+                    paymentMode: row.paymentMode,
+                    purpose: row.description || 'Previous Advance Import',
+                    underPrincipalApproval: row.underPrincipal,
+                    underSgpcPermission: row.underSgpc,
+                    type: 'advance',
+                    userId: '',
+                    bankAccountId: '',
+                } as any);
+            }
+            toast({ title: 'Advance Import Complete', description: `${valid.length} advance(s) added as drafts.` });
+            setOpen(false);
+            setFile(null); setPreview([]); setErrors([]); setShowPreview(false);
+            onUploaded();
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Import Failed', description: err.message });
+        } finally { setIsUploading(false); }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" className="rounded-xl font-bold h-11 px-6 border-blue-300 text-blue-700 hover:bg-blue-50 gap-2 shadow-sm">
+                    <Upload className="h-4 w-4 text-blue-600" /> Upload Advances (Excel)
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="rounded-[2.5rem] max-w-3xl border-none shadow-2xl p-0 text-slate-900 bg-white max-h-[90vh] flex flex-col">
+                <DialogHeader className="p-8 bg-blue-50/50 border-b shrink-0">
+                    <div className="flex items-center gap-2 text-blue-600 font-black uppercase text-[10px] tracking-widest">
+                        <Upload className="h-4 w-4" /> Bulk Advance Import
+                    </div>
+                    <DialogTitle className="text-2xl font-black">Upload Previous Advances from Excel</DialogTitle>
+                    <DialogDescription className="font-medium text-xs text-muted-foreground">
+                        Import advances from a past period. Each row creates a Draft advance linked to a budget head.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="p-8 space-y-6 flex-1 overflow-y-auto">
+                    <div className="p-4 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-xl bg-white flex items-center justify-center text-blue-600 shadow-sm"><FileDown className="h-5 w-5" /></div>
+                            <div><p className="text-sm font-bold text-blue-900">Download Template</p><p className="text-[10px] uppercase font-black text-blue-700/60">Pre-formatted with headers</p></div>
+                        </div>
+                        <Button variant="link" onClick={handleDownloadSample} className="font-black text-blue-600 p-0 h-auto">XLSX</Button>
+                    </div>
+                    <div className="grid gap-3">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Choose Excel File</Label>
+                        <Input type="file" accept=".xlsx,.xls" onChange={handleFileChange} className="h-12 rounded-2xl bg-muted/50 border-none font-bold pt-3" />
+                    </div>
+
+                    {errors.length > 0 && (
+                        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 space-y-1">
+                            <p className="text-xs font-black text-red-800 uppercase flex items-center gap-2"><AlertTriangle className="h-3.5 w-3.5" /> {errors.length} Validation Issue(s)</p>
+                            {errors.slice(0, 5).map((e, i) => <p key={i} className="text-[10px] text-red-600 font-medium">{e}</p>)}
+                            {errors.length > 5 && <p className="text-[10px] text-red-500 italic">...and {errors.length - 5} more</p>}
+                        </div>
+                    )}
+
+                    {showPreview && preview.length > 0 && (
+                        <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                                <p className="text-xs font-black uppercase text-slate-500">
+                                    <Eye className="h-3.5 w-3.5 inline mr-1.5" />
+                                    Preview: {preview.filter(r => r.isValid).length} valid / {preview.length} total
+                                </p>
+                            </div>
+                            <div className="border rounded-2xl overflow-hidden max-h-[300px] overflow-y-auto">
+                                <Table>
+                                    <TableHeader className="bg-muted/50 sticky top-0 z-10">
+                                        <TableRow className="text-[9px] uppercase tracking-wider font-black">
+                                            <TableHead>Status</TableHead><TableHead>Date</TableHead><TableHead>Budget Head</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Description</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody className="text-xs">
+                                        {preview.map((row, i) => (
+                                            <TableRow key={i} className={row.isValid ? 'bg-green-50/30' : 'bg-red-50/30'}>
+                                                <TableCell>{row.isValid ? <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> : <AlertTriangle className="h-3.5 w-3.5 text-red-500" />}</TableCell>
+                                                <TableCell className="font-bold">{row.date ? format(new Date(row.date), 'dd MMM yy') : '—'}</TableCell>
+                                                <TableCell className="font-black text-xs">{row.matchedPartyName || row.budgetHead}</TableCell>
+                                                <TableCell className="text-right font-black">{currencyFormatter.format(row.amount)}</TableCell>
+                                                <TableCell className="text-muted-foreground text-[10px] max-w-[200px] truncate">{row.description}</TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </div>
+                    )}
+                </div>
+                <DialogFooter className="p-6 bg-muted/20 border-t shrink-0">
+                    <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button onClick={handleCommit} disabled={isUploading || preview.filter(r => r.isValid).length === 0} className="rounded-xl font-black px-8 bg-blue-600 text-white shadow-lg hover:bg-blue-700">
+                        {isUploading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
+                        Import {preview.filter(r => r.isValid).length} Advance(s)
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+// Phase 1: Upload Previous Expenses from Excel
+function UploadPreviousExpensesDialog({
+    parties,
+    bankDetails,
+    onUploaded
+}: {
+    parties: Party[];
+    bankDetails?: BankDetail[];
+    onUploaded: () => void;
+}) {
+    const { addExpense } = useData();
+    const { toast } = useToast();
+    const [open, setOpen] = React.useState(false);
+    const [file, setFile] = React.useState<File | null>(null);
+    const [preview, setPreview] = React.useState<any[]>([]);
+    const [errors, setErrors] = React.useState<string[]>([]);
+    const [isUploading, setIsUploading] = React.useState(false);
+    const [showPreview, setShowPreview] = React.useState(false);
+
+    const handleDownloadSample = () => {
+        const headers = ['Date (YYYY-MM-DD)*', 'Budget Head*', 'Amount*', 'Description', 'Payment Mode (Bank/Cash)'];
+        const sampleData = [headers, ['2026-07-20', 'BUILDING REPAIRS', '50000', 'Whitewash and repairs to main hall', 'Bank']];
+        const ws = XLSX.utils.aoa_to_sheet(sampleData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Expenses');
+        XLSX.writeFile(wb, 'Expense_Upload_Template.xlsx');
+        toast({ title: 'Template Downloaded' });
+    };
+
+    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const f = e.target.files?.[0] || null;
+        setFile(f);
+        setPreview([]); setErrors([]); setShowPreview(false);
+        if (f) parseFile(f);
+    };
+
+    const parseFile = (f: File) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            try {
+                const data = ev.target?.result;
+                const wb = XLSX.read(data, { type: 'array', cellDates: true });
+                const ws = wb.Sheets[wb.SheetNames[0]];
+                const rows: any[] = XLSX.utils.sheet_to_json(ws);
+                const parsed: any[] = [];
+                const errs: string[] = [];
+
+                rows.forEach((row, i) => {
+                    const mapped: any = {};
+                    Object.keys(row).forEach(k => { mapped[k.trim().toLowerCase().replace('*', '').replace(/[()]/g, '').replace(/\s+/g, '')] = row[k]; });
+
+                    const dateVal = mapped['dateyyyy-mm-dd'] || mapped.date || Object.values(mapped)[0];
+                    let dateStr = '';
+                    if (dateVal instanceof Date) { dateStr = dateVal.toISOString(); }
+                    else if (typeof dateVal === 'string') { try { dateStr = new Date(dateVal).toISOString(); } catch(e) { errs.push(`Row ${i+2}: Invalid date`); } }
+                    else { errs.push(`Row ${i+2}: Missing date`); }
+
+                    const budgetHeadName = String(mapped.budgethead || '').trim();
+                    const matchedParty = parties.find(p => p.name.toLowerCase() === budgetHeadName.toLowerCase());
+                    if (!matchedParty && budgetHeadName) errs.push(`Row ${i+2}: Budget Head "${budgetHeadName}" not found`);
+
+                    const amount = Number(mapped.amount) || 0;
+                    if (amount <= 0) errs.push(`Row ${i+2}: Invalid amount`);
+
+                    parsed.push({
+                        date: dateStr,
+                        budgetHead: budgetHeadName,
+                        matchedPartyId: matchedParty?.id || null,
+                        matchedPartyName: matchedParty?.name || budgetHeadName,
+                        amount,
+                        description: String(mapped.description || ''),
+                        paymentMode: String(mapped['paymentmodebankcash'] || mapped.paymentmode || 'Bank').includes('Cash') ? 'Cash' : 'Bank',
+                        isValid: !!matchedParty && amount > 0 && !!dateStr,
+                    });
+                });
+
+                setPreview(parsed);
+                setErrors(errs);
+                setShowPreview(true);
+            } catch (err: any) { setErrors([`Parse error: ${err.message}`]); }
+        };
+        reader.readAsArrayBuffer(f);
+    };
+
+    const handleCommit = async () => {
+        const valid = preview.filter(r => r.isValid);
+        if (valid.length === 0) { toast({ variant: 'destructive', title: 'No Valid Records' }); return; }
+        setIsUploading(true);
+        try {
+            for (const row of valid) {
+                const selectedParty = parties.find(p => p.id === row.matchedPartyId) || null;
+                await addExpense({
+                    date: row.date,
+                    amount: row.amount,
+                    description: row.description || 'Imported Expense',
+                    partyId: row.matchedPartyId,
+                    paymentMode: row.paymentMode,
+                    bankAccountId: row.paymentMode === 'Bank' ? (bankDetails?.[0]?.id || '') : undefined,
+                    category: row.matchedPartyName || 'General Expense',
+                } as any, selectedParty);
+            }
+            toast({ title: 'Expense Import Complete', description: `${valid.length} expense(s) recorded.` });
+            setOpen(false);
+            setFile(null); setPreview([]); setErrors([]); setShowPreview(false);
+            onUploaded();
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Import Failed', description: err.message });
+        } finally { setIsUploading(false); }
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" className="rounded-xl font-bold h-11 px-6 border-red-300 text-red-700 hover:bg-red-50 gap-2 shadow-sm">
+                    <Upload className="h-4 w-4 text-red-600" /> Upload Expenses (Excel)
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="rounded-[2.5rem] max-w-3xl border-none shadow-2xl p-0 text-slate-900 bg-white max-h-[90vh] flex flex-col">
+                <DialogHeader className="p-8 bg-red-50/50 border-b shrink-0">
+                    <div className="flex items-center gap-2 text-red-600 font-black uppercase text-[10px] tracking-widest"><Upload className="h-4 w-4" /> Bulk Expense Import</div>
+                    <DialogTitle className="text-2xl font-black">Upload Previous Expenses from Excel</DialogTitle>
+                    <DialogDescription className="font-medium text-xs text-muted-foreground">Import expenses from a past period. Each row creates an approved expense entry.</DialogDescription>
+                </DialogHeader>
+                <div className="p-8 space-y-6 flex-1 overflow-y-auto">
+                    <div className="p-4 rounded-2xl bg-red-50 border border-red-100 flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-xl bg-white flex items-center justify-center text-red-600 shadow-sm"><FileDown className="h-5 w-5" /></div>
+                            <div><p className="text-sm font-bold text-red-900">Download Template</p><p className="text-[10px] uppercase font-black text-red-700/60">Pre-formatted with headers</p></div>
+                        </div>
+                        <Button variant="link" onClick={handleDownloadSample} className="font-black text-red-600 p-0 h-auto">XLSX</Button>
+                    </div>
+                    <div className="grid gap-3">
+                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Choose Excel File</Label>
+                        <Input type="file" accept=".xlsx,.xls" onChange={handleFileChange} className="h-12 rounded-2xl bg-muted/50 border-none font-bold pt-3" />
+                    </div>
+
+                    {errors.length > 0 && (
+                        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 space-y-1">
+                            <p className="text-xs font-black text-red-800 uppercase flex items-center gap-2"><AlertTriangle className="h-3.5 w-3.5" /> {errors.length} Issue(s)</p>
+                            {errors.slice(0, 5).map((e, i) => <p key={i} className="text-[10px] text-red-600 font-medium">{e}</p>)}
+                        </div>
+                    )}
+
+                    {showPreview && preview.length > 0 && (
+                        <div className="space-y-3">
+                            <p className="text-xs font-black uppercase text-slate-500"><Eye className="h-3.5 w-3.5 inline mr-1.5" />Preview: {preview.filter(r => r.isValid).length} valid / {preview.length} total</p>
+                            <div className="border rounded-2xl overflow-hidden max-h-[300px] overflow-y-auto">
+                                <Table>
+                                    <TableHeader className="bg-muted/50 sticky top-0 z-10"><TableRow className="text-[9px] uppercase tracking-wider font-black"><TableHead>✓</TableHead><TableHead>Date</TableHead><TableHead>Budget Head</TableHead><TableHead className="text-right">Amount</TableHead><TableHead>Description</TableHead></TableRow></TableHeader>
+                                    <TableBody className="text-xs">
+                                        {preview.map((row, i) => (
+                                            <TableRow key={i} className={row.isValid ? 'bg-green-50/30' : 'bg-red-50/30'}>
+                                                <TableCell>{row.isValid ? <CheckCircle2 className="h-3.5 w-3.5 text-green-600" /> : <AlertTriangle className="h-3.5 w-3.5 text-red-500" />}</TableCell>
+                                                <TableCell className="font-bold">{row.date ? format(new Date(row.date), 'dd MMM yy') : '—'}</TableCell>
+                                                <TableCell className="font-black text-xs">{row.matchedPartyName || row.budgetHead}</TableCell>
+                                                <TableCell className="text-right font-black text-red-600">{currencyFormatter.format(row.amount)}</TableCell>
+                                                <TableCell className="text-muted-foreground text-[10px] max-w-[200px] truncate">{row.description}</TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </div>
+                    )}
+                </div>
+                <DialogFooter className="p-6 bg-muted/20 border-t shrink-0">
+                    <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button onClick={handleCommit} disabled={isUploading || preview.filter(r => r.isValid).length === 0} className="rounded-xl font-black px-8 bg-red-600 text-white shadow-lg hover:bg-red-700">
+                        {isUploading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Upload className="h-4 w-4 mr-2" />}
+                        Import {preview.filter(r => r.isValid).length} Expense(s)
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+// Phase 3: Google Sheets Override Integration
+function GoogleSheetOverrideDialog({
+    rawReportData,
+    currentOverrides,
+    onApplyOverrides
+}: {
+    rawReportData: any;
+    currentOverrides: SummaryOverrides;
+    onApplyOverrides: (o: SummaryOverrides) => void;
+}) {
+    const { toast } = useToast();
+    const [open, setOpen] = React.useState(false);
+    const [sheetUrl, setSheetUrl] = React.useState('');
+    const [isFetching, setIsFetching] = React.useState(false);
+    const [fetchedData, setFetchedData] = React.useState<any[]>([]);
+    const [mergeMode, setMergeMode] = React.useState<'replace' | 'merge'>('replace');
+    const [columnMapping, setColumnMapping] = React.useState<Record<string, string>>({});
+
+    const fieldOptions = [
+        { value: 'budgetHead', label: 'Budget Head (Row Identifier)' },
+        { value: 'approvedAmount', label: 'Approved Amount' },
+        { value: 'totalUtilized', label: 'Utilized Amount' },
+        { value: 'balance', label: 'Balance' },
+        { value: 'totalExpenseForPeriod', label: 'Period Expense' },
+        { value: 'preApprovedForPeriod', label: 'Pre-Approved' },
+        { value: 'advMinusExpForPeriod', label: 'Advance > Expense' },
+        { value: 'principalApprovalAmount', label: 'Principal Amount' },
+        { value: 'sgpcPermissionAmount', label: 'SGPC Amount' },
+        { value: 'bankPaymentDate', label: 'Bank Payment Date' },
+        { value: 'bankPaymentAmount', label: 'Bank Payment Amount' },
+        { value: 'description', label: 'Remarks / Description' },
+        { value: '_skip', label: '— Skip Column —' },
+    ];
+
+    const extractSheetId = (url: string): string | null => {
+        const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+        return match ? match[1] : null;
+    };
+
+    const handleFetch = async () => {
+        if (!sheetUrl.trim()) { toast({ variant: 'destructive', title: 'Enter a URL' }); return; }
+        const sheetId = extractSheetId(sheetUrl);
+        if (!sheetId) { toast({ variant: 'destructive', title: 'Invalid URL', description: 'Paste a valid Google Sheets share link.' }); return; }
+
+        setIsFetching(true);
+        try {
+            const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv`;
+            const response = await fetch(csvUrl);
+            if (!response.ok) throw new Error('Could not fetch sheet. Ensure it is publicly accessible (Anyone with the link can view).');
+            const csvText = await response.text();
+
+            // Parse CSV
+            const lines = csvText.split('\n').filter(l => l.trim());
+            if (lines.length < 2) throw new Error('Sheet has no data rows.');
+
+            const parseCSVLine = (line: string): string[] => {
+                const result: string[] = [];
+                let current = '';
+                let inQuotes = false;
+                for (let i = 0; i < line.length; i++) {
+                    if (line[i] === '"') { inQuotes = !inQuotes; }
+                    else if (line[i] === ',' && !inQuotes) { result.push(current.trim()); current = ''; }
+                    else { current += line[i]; }
+                }
+                result.push(current.trim());
+                return result;
+            };
+
+            const headers = parseCSVLine(lines[0]);
+            const rows = lines.slice(1).map(line => {
+                const vals = parseCSVLine(line);
+                const obj: any = {};
+                headers.forEach((h, i) => { obj[h] = vals[i] || ''; });
+                return obj;
+            });
+
+            setFetchedData(rows);
+
+            // Auto-map columns
+            const autoMap: Record<string, string> = {};
+            headers.forEach(h => {
+                const hl = h.toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (hl.includes('budget') || hl.includes('head') || hl.includes('particular')) autoMap[h] = 'budgetHead';
+                else if (hl.includes('approved') && !hl.includes('pre')) autoMap[h] = 'approvedAmount';
+                else if (hl.includes('utilized') || hl.includes('spent')) autoMap[h] = 'totalUtilized';
+                else if (hl.includes('balance') && !hl.includes('bank')) autoMap[h] = 'balance';
+                else if (hl.includes('expense') || hl.includes('exp')) autoMap[h] = 'totalExpenseForPeriod';
+                else if (hl.includes('preapproved') || hl.includes('preappr')) autoMap[h] = 'preApprovedForPeriod';
+                else if (hl.includes('principal')) autoMap[h] = 'principalApprovalAmount';
+                else if (hl.includes('sgpc') || hl.includes('permission')) autoMap[h] = 'sgpcPermissionAmount';
+                else if (hl.includes('remark') || hl.includes('description') || hl.includes('note')) autoMap[h] = 'description';
+                else autoMap[h] = '_skip';
+            });
+            setColumnMapping(autoMap);
+
+            toast({ title: 'Sheet Loaded', description: `${rows.length} rows with ${headers.length} columns fetched.` });
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Fetch Failed', description: err.message });
+        } finally { setIsFetching(false); }
+    };
+
+    const handleApply = () => {
+        if (fetchedData.length === 0) return;
+
+        const budgetHeadColumn = Object.entries(columnMapping).find(([, v]) => v === 'budgetHead')?.[0];
+        if (!budgetHeadColumn) { toast({ variant: 'destructive', title: 'Map Budget Head', description: 'You must map one column to "Budget Head" as the row identifier.' }); return; }
+
+        const newOverrides: SummaryOverrides = mergeMode === 'merge'
+            ? JSON.parse(JSON.stringify(currentOverrides))
+            : { openingBank: { enabled: false, value: 0 }, prevApproved: { enabled: false, value: 0 }, expenseDuringMonth: { enabled: false, value: 0 }, nextMonthApproval: { enabled: false, value: 0 }, bankBalance: { enabled: false, value: 0 }, rows: {} };
+
+        fetchedData.forEach(row => {
+            const budgetHead = String(row[budgetHeadColumn] || '').trim();
+            if (!budgetHead) return;
+
+            const matchedRow = (rawReportData?.rows || []).find((r: any) => r.budgetHead?.toLowerCase() === budgetHead.toLowerCase());
+            const rowKey = matchedRow?.budgetHead || budgetHead;
+
+            if (!newOverrides.rows[rowKey]) newOverrides.rows[rowKey] = {};
+
+            Object.entries(columnMapping).forEach(([colName, fieldName]) => {
+                if (fieldName === '_skip' || fieldName === 'budgetHead') return;
+                const rawVal = row[colName];
+                if (rawVal === undefined || rawVal === '') return;
+
+                if (['bankPaymentDate', 'bankPaymentAmount', 'description'].includes(fieldName)) {
+                    (newOverrides.rows[rowKey] as any)[fieldName] = String(rawVal);
+                } else {
+                    const numVal = Number(String(rawVal).replace(/[^0-9.-]/g, ''));
+                    if (!isNaN(numVal)) (newOverrides.rows[rowKey] as any)[fieldName] = numVal;
+                }
+            });
+        });
+
+        onApplyOverrides(newOverrides);
+        setOpen(false);
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" className="rounded-xl font-bold h-11 px-6 border-emerald-300 text-emerald-700 hover:bg-emerald-50 gap-2 shadow-sm">
+                    <Globe className="h-4 w-4 text-emerald-600" /> Google Sheet Import
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="rounded-[2.5rem] max-w-4xl border-none shadow-2xl p-0 text-slate-900 bg-white max-h-[92vh] flex flex-col">
+                <DialogHeader className="p-8 bg-emerald-50/50 border-b shrink-0">
+                    <div className="flex items-center gap-2 text-emerald-600 font-black uppercase text-[10px] tracking-widest"><Globe className="h-4 w-4" /> Live Sheet Sync</div>
+                    <DialogTitle className="text-2xl font-black">Import Overrides from Google Sheet</DialogTitle>
+                    <DialogDescription className="font-medium text-xs text-muted-foreground">Paste a public Google Sheets link. The data will override your summary report values.</DialogDescription>
+                </DialogHeader>
+                <div className="p-8 space-y-6 flex-1 overflow-y-auto">
+                    <div className="flex gap-3">
+                        <div className="relative flex-1">
+                            <Link2 className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-emerald-500" />
+                            <Input placeholder="https://docs.google.com/spreadsheets/d/..." value={sheetUrl} onChange={e => setSheetUrl(e.target.value)} className="h-12 pl-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-sm" />
+                        </div>
+                        <Button onClick={handleFetch} disabled={isFetching} className="rounded-2xl h-12 px-8 font-black bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg">
+                            {isFetching ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <ArrowDownToLine className="h-4 w-4 mr-2" />}
+                            Fetch
+                        </Button>
+                    </div>
+
+                    {fetchedData.length > 0 && (
+                        <>
+                            <div className="p-5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-4">
+                                <div className="flex items-center justify-between">
+                                    <p className="text-xs font-black uppercase text-emerald-800 flex items-center gap-2"><Table2 className="h-4 w-4" /> Column Mapping ({Object.keys(fetchedData[0] || {}).length} columns)</p>
+                                    <div className="flex items-center gap-3">
+                                        <Label className="text-[9px] font-black uppercase text-emerald-700">Mode:</Label>
+                                        <Select value={mergeMode} onValueChange={(v: any) => setMergeMode(v)}>
+                                            <SelectTrigger className="h-8 w-32 rounded-lg bg-white border-emerald-200 text-xs font-bold"><SelectValue /></SelectTrigger>
+                                            <SelectContent className="rounded-xl"><SelectItem value="replace">Replace All</SelectItem><SelectItem value="merge">Merge</SelectItem></SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    {Object.keys(fetchedData[0] || {}).map(col => (
+                                        <div key={col} className="flex items-center gap-3 bg-white p-3 rounded-xl border border-emerald-100">
+                                            <span className="text-[10px] font-black uppercase text-slate-600 min-w-[100px] truncate" title={col}>{col}</span>
+                                            <Select value={columnMapping[col] || '_skip'} onValueChange={v => setColumnMapping(prev => ({ ...prev, [col]: v }))}>
+                                                <SelectTrigger className="h-8 flex-1 rounded-lg bg-muted/30 border-none text-[10px] font-bold"><SelectValue /></SelectTrigger>
+                                                <SelectContent className="rounded-xl max-h-60">{fieldOptions.map(f => <SelectItem key={f.value} value={f.value} className="text-xs font-bold">{f.label}</SelectItem>)}</SelectContent>
+                                            </Select>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+
+                            <div className="border rounded-2xl overflow-hidden max-h-[250px] overflow-y-auto">
+                                <Table>
+                                    <TableHeader className="bg-muted/50 sticky top-0 z-10">
+                                        <TableRow>{Object.keys(fetchedData[0] || {}).map(h => <TableHead key={h} className="text-[9px] uppercase font-black tracking-wider whitespace-nowrap">{h}</TableHead>)}</TableRow>
+                                    </TableHeader>
+                                    <TableBody className="text-xs">
+                                        {fetchedData.slice(0, 10).map((row, i) => (
+                                            <TableRow key={i}>{Object.values(row).map((v: any, j) => <TableCell key={j} className="font-medium whitespace-nowrap">{String(v)}</TableCell>)}</TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                            {fetchedData.length > 10 && <p className="text-center text-[10px] text-muted-foreground italic">Showing 10 of {fetchedData.length} rows</p>}
+                        </>
+                    )}
+                </div>
+                <DialogFooter className="p-6 bg-muted/20 border-t shrink-0">
+                    <Button variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>Cancel</Button>
+                    <Button onClick={handleApply} disabled={fetchedData.length === 0} className="rounded-xl font-black px-8 bg-emerald-600 text-white shadow-lg hover:bg-emerald-700">
+                        <Check className="h-4 w-4 mr-2" /> Apply {mergeMode === 'replace' ? 'Full Override' : 'Merged Override'} ({fetchedData.length} Rows)
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

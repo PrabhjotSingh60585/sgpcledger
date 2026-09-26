@@ -99,7 +99,7 @@ const reportDefs: ReportDefinition[] = [
 ];
 
 export function ReportsHub() {
-    const { studentReceipts, students, classFees, feeStructures, currentUser, currentUserProfile } = useData();
+    const { studentReceipts, students, classFees, feeStructures, currentUser, currentUserProfile, allUsers } = useData();
     const [selectedReportId, setSelectedReportId] = React.useState<string | null>(null);
     
     // Advanced Filters
@@ -159,18 +159,67 @@ export function ReportsHub() {
                     };
                 });
 
-            case 'daily-collection':
+            case 'online-payment':
+                return receipts.filter(r => ['UPI', 'Card', 'NEFT', 'Online', 'Razorpay'].includes(r.mode)).map(r => {
+                    const student = students.find(s => s.id === r.studentId);
+                    return {
+                        Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'),
+                        'Receipt No': r.receiptNo,
+                        'Student Name': student?.name || 'Unknown',
+                        'Class': `${classFees.find(cf => cf.id === student?.classId)?.name || 'N/A'}`,
+                        'Mode': r.mode,
+                        'Transaction ID': (r as any).transactionId || (r as any).referenceNo || 'N/A',
+                        'Amount': r.amount,
+                        'Status': (r as any).verificationStatus || r.status || 'Cleared'
+                    };
+                });
+
+            case 'cheque-report':
+                return receipts.filter(r => r.mode === 'Cheque').map(r => {
+                    const student = students.find(s => s.id === r.studentId);
+                    return {
+                        Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'),
+                        'Receipt No': r.receiptNo,
+                        'Student Name': student?.name || 'Unknown',
+                        'Cheque No': (r as any).chequeNo || 'N/A',
+                        'Bank': (r as any).bankName || 'N/A',
+                        'Amount': r.amount,
+                        'Status': (r as any).chequeStatus || 'Pending'
+                    };
+                });
+
+            case 'daily-collection': {
                 const dailyMap = new Map();
                 receipts.forEach(r => {
                     const d = format(new Date(r.transactionDate), 'yyyy-MM-dd');
                     const current = dailyMap.get(d) || { Date: d, Cash: 0, Online: 0, Cheque: 0, Total: 0 };
                     if (r.mode === 'Cash') current.Cash += r.amount;
-                    else if (['UPI', 'Card', 'NEFT'].includes(r.mode)) current.Online += r.amount;
+                    else if (['UPI', 'Card', 'NEFT', 'Online', 'Razorpay'].includes(r.mode)) current.Online += r.amount;
                     else if (r.mode === 'Cheque') current.Cheque += r.amount;
                     current.Total += r.amount;
                     dailyMap.set(d, current);
                 });
                 return Array.from(dailyMap.values()).sort((a,b) => b.Date.localeCompare(a.Date));
+            }
+
+            case 'monthly-collection': {
+                const monthlyMap = new Map();
+                (studentReceipts || []).forEach(r => {
+                    try {
+                        const d = new Date(r.transactionDate);
+                        const key = format(d, 'yyyy-MM');
+                        const label = format(d, 'MMMM yyyy');
+                        const current = monthlyMap.get(key) || { Month: label, Cash: 0, Online: 0, Cheque: 0, Total: 0, 'Receipt Count': 0 };
+                        if (r.mode === 'Cash') current.Cash += r.amount;
+                        else if (['UPI', 'Card', 'NEFT', 'Online', 'Razorpay'].includes(r.mode)) current.Online += r.amount;
+                        else if (r.mode === 'Cheque') current.Cheque += r.amount;
+                        current.Total += r.amount;
+                        current['Receipt Count']++;
+                        monthlyMap.set(key, current);
+                    } catch(e) {}
+                });
+                return Array.from(monthlyMap.values()).sort((a,b) => b.Month.localeCompare(a.Month));
+            }
 
             case 'fee-register':
                 return reportStudents.map(s => {
@@ -180,12 +229,48 @@ export function ReportsHub() {
                     return {
                         'Admission No': s.admissionNo,
                         'Student Name': s.name,
+                        'Class': classFees.find(cf => cf.id === s.classId)?.name || 'N/A',
                         'Type': s.studentType,
                         'Total Demand': totalAssigned,
                         'Realized': totalPaid,
                         'Outstanding': totalAssigned - totalPaid
                     };
                 }).filter(r => r.Outstanding >= dueThreshold);
+
+            case 'paid-unpaid': {
+                return reportStudents.map(s => {
+                    const totalPaid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
+                    const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
+                    const totalDemand = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0), 0) || 0;
+                    return {
+                        'Admission No': s.admissionNo,
+                        'Student Name': s.name,
+                        'Father': s.fatherName || 'N/A',
+                        'Class': classFees.find(cf => cf.id === s.classId)?.name || 'N/A',
+                        'Total Demand': totalDemand,
+                        'Total Paid': totalPaid,
+                        'Balance': totalDemand - totalPaid,
+                        'Status': totalPaid >= totalDemand ? 'PAID' : totalPaid > 0 ? 'PARTIAL' : 'UNPAID'
+                    };
+                });
+            }
+
+            case 'fee-due-report':
+                return reportStudents.map(s => {
+                    const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
+                    const totalAssigned = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0), 0) || 0;
+                    const totalPaid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
+                    const outstanding = totalAssigned - totalPaid;
+                    return {
+                        'Admission No': s.admissionNo,
+                        'Student Name': s.name,
+                        'Father': s.fatherName || 'N/A',
+                        'Mobile': s.phoneNumber || 'N/A',
+                        'Class': classFees.find(cf => cf.id === s.classId)?.name || 'N/A',
+                        'Outstanding': outstanding,
+                        'Last Payment': (() => { const last = (studentReceipts || []).filter(r => r.studentId === s.id).sort((a,b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime())[0]; return last ? format(new Date(last.transactionDate), 'dd/MM/yyyy') : 'No Payment'; })()
+                    };
+                }).filter(r => r.Outstanding > dueThreshold).sort((a,b) => b.Outstanding - a.Outstanding);
 
             case 'top-defaulters':
                 return reportStudents.map(s => {
@@ -194,11 +279,124 @@ export function ReportsHub() {
                     const totalPaid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
                     return {
                         'Student Name': s.name,
+                        'Class': classFees.find(cf => cf.id === s.classId)?.name || 'N/A',
                         'Guardian': s.fatherName || 'N/A',
                         'Mobile': s.phoneNumber,
+                        'Total Demand': totalAssigned,
+                        'Realized': totalPaid,
                         'Arrears Balance': totalAssigned - totalPaid
                     };
-                }).filter(r => r['Arrears Balance'] > dueThreshold).sort((a,b) => b['Arrears Balance'] - a['Arrears Balance']);
+                }).filter(r => r['Arrears Balance'] > dueThreshold).sort((a,b) => b['Arrears Balance'] - a['Arrears Balance']).slice(0, 50);
+
+            case 'class-wise-collection': {
+                const classMap = new Map();
+                (classFees || []).forEach(cf => {
+                    const classStudents = reportStudents.filter(s => s.classId === cf.id);
+                    const classReceipts = receipts.filter(r => classStudents.some(s => s.id === r.studentId));
+                    const totalDemand = classStudents.reduce((sum, s) => {
+                        const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
+                        return sum + (structure?.heads.reduce((hSum, h) => hSum + Object.values(h.monthlyAmounts).reduce((mSum, a) => mSum + (Number(a) || 0), 0), 0) || 0);
+                    }, 0);
+                    const totalCollected = classReceipts.reduce((sum, r) => sum + r.amount, 0);
+                    classMap.set(cf.id, {
+                        'Class': cf.name,
+                        'Students': classStudents.length,
+                        'Total Demand': totalDemand,
+                        'Collected': totalCollected,
+                        'Outstanding': totalDemand - totalCollected,
+                        'Recovery %': totalDemand > 0 ? `${((totalCollected / totalDemand) * 100).toFixed(1)}%` : '0%'
+                    });
+                });
+                return Array.from(classMap.values());
+            }
+
+            case 'head-wise-collection': {
+                const headMap = new Map();
+                (feeStructures || []).forEach(fs => {
+                    (fs.heads || []).forEach(head => {
+                        const headName = head.name || 'Unknown Head';
+                        const current = headMap.get(headName) || { 'Fee Head': headName, 'Demand': 0, 'Collected': 0, 'Outstanding': 0 };
+                        const demand = Object.values(head.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0);
+                        const studentsInClass = reportStudents.filter(s => s.classId === fs.classId && s.section === fs.section);
+                        current['Demand'] += demand * studentsInClass.length;
+                        headMap.set(headName, current);
+                    });
+                });
+                // Approximate collection per head from receipts with head breakdown
+                receipts.forEach(r => {
+                    const headBreakdown = (r as any).headBreakdown || (r as any).feeHeads;
+                    if (headBreakdown && typeof headBreakdown === 'object') {
+                        Object.entries(headBreakdown).forEach(([headName, amount]) => {
+                            const current = headMap.get(headName);
+                            if (current) current['Collected'] += Number(amount) || 0;
+                        });
+                    }
+                });
+                headMap.forEach((val) => { val['Outstanding'] = val['Demand'] - val['Collected']; });
+                return Array.from(headMap.values());
+            }
+
+            case 'yearly-summary': {
+                const allReceipts = studentReceipts || [];
+                const monthNames = ['April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December', 'January', 'February', 'March'];
+                return monthNames.map((month, idx) => {
+                    const monthNum = idx < 9 ? idx + 4 : idx - 8;
+                    const yearNum = idx < 9 ? new Date().getFullYear() : new Date().getFullYear() + 1;
+                    const monthReceipts = allReceipts.filter(r => {
+                        try {
+                            const d = new Date(r.transactionDate);
+                            return d.getMonth() + 1 === monthNum && d.getFullYear() === yearNum;
+                        } catch(e) { return false; }
+                    });
+                    return {
+                        'Month': month,
+                        'Receipts': monthReceipts.length,
+                        'Cash': monthReceipts.filter(r => r.mode === 'Cash').reduce((s, r) => s + r.amount, 0),
+                        'Online': monthReceipts.filter(r => ['UPI', 'Card', 'NEFT', 'Online', 'Razorpay'].includes(r.mode)).reduce((s, r) => s + r.amount, 0),
+                        'Cheque': monthReceipts.filter(r => r.mode === 'Cheque').reduce((s, r) => s + r.amount, 0),
+                        'Total': monthReceipts.reduce((s, r) => s + r.amount, 0)
+                    };
+                });
+            }
+
+            case 'transport-collection': {
+                const transportReceipts = receipts.filter(r => {
+                    const headBreakdown = (r as any).headBreakdown || (r as any).feeHeads;
+                    if (headBreakdown) return Object.keys(headBreakdown).some(h => h.toLowerCase().includes('transport') || h.toLowerCase().includes('bus'));
+                    return (r as any).category?.toLowerCase().includes('transport');
+                });
+                const student2transport = new Map();
+                transportReceipts.forEach(r => {
+                    const student = students.find(s => s.id === r.studentId);
+                    if (student) {
+                        const key = student.id;
+                        const current = student2transport.get(key) || { 'Student': student.name, 'Class': classFees.find(cf => cf.id === student.classId)?.name || 'N/A', 'Route': (student as any).transportRoute || 'N/A', 'Transport Amount': 0 };
+                        current['Transport Amount'] += r.amount;
+                        student2transport.set(key, current);
+                    }
+                });
+                return student2transport.size > 0 ? Array.from(student2transport.values()) : receipts.slice(0, 20).map(r => {
+                    const student = students.find(s => s.id === r.studentId);
+                    return { Date: format(new Date(r.transactionDate), 'dd/MM/yyyy'), 'Student': student?.name || 'Unknown', 'Amount': r.amount, 'Mode': r.mode };
+                });
+            }
+
+            case 'community-religion': {
+                const communityMap = new Map();
+                reportStudents.forEach(s => {
+                    const community = (s as any).community || (s as any).religion || (s as any).caste || 'General';
+                    const current = communityMap.get(community) || { 'Community': community, 'Students': 0, 'Total Demand': 0, 'Collected': 0, 'Outstanding': 0 };
+                    current['Students']++;
+                    const structure = feeStructures.find(fs => fs.classId === s.classId && fs.section === s.section);
+                    const demand = structure?.heads.reduce((sum, h) => sum + Object.values(h.monthlyAmounts).reduce((s, a) => s + (Number(a) || 0), 0), 0) || 0;
+                    const paid = (studentReceipts || []).filter(r => r.studentId === s.id).reduce((sum, r) => sum + r.amount, 0);
+                    current['Total Demand'] += demand;
+                    current['Collected'] += paid;
+                    current['Outstanding'] += demand - paid;
+                    communityMap.set(community, current);
+                });
+                return Array.from(communityMap.values());
+            }
 
             default:
                 return receipts.map(r => ({
@@ -230,8 +428,8 @@ export function ReportsHub() {
                 body: reportData.map(r => Object.values(r as any)),
                 startY: 85, theme: 'grid', styles: { fontSize: 8 }
             });
-            await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
-        doc.save(`${selectedReport.title}.pdf`);
+            await generateSecurePdf(firestore, doc, 'Document Export', currentUser?.uid || 'Unknown', currentUserProfile?.branchId || 'Unknown', { approvalStatus: 'Draft' });
+            doc.save(`${selectedReport.title}.pdf`);
         }
     };
 

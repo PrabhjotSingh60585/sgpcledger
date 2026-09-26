@@ -1,0 +1,150 @@
+'use client';
+
+import * as React from 'react';
+import Link from 'next/link';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { 
+  Building2, 
+  ExternalLink, 
+  BookOpen, 
+  Calendar, 
+  History, 
+  FileCheck2, 
+  BarChart3, 
+  Layers, 
+  ArrowRight,
+  ShieldCheck,
+  TrendingUp,
+  FileSpreadsheet
+} from 'lucide-react';
+
+const MODULES = [
+  {
+    title: 'Chart of Accounts',
+    punjabi: 'ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ',
+    desc: 'Master hierarchical general ledger tree, account codes, asset & liability heads.',
+    href: '/dashboard/accounts/chart-of-accounts',
+    icon: Building2,
+    badge: 'Core Ledger',
+    color: 'from-amber-500/10 to-orange-500/10 border-amber-500/30 text-amber-700',
+  },
+  {
+    title: 'Day Book',
+    punjabi: 'ਰੋਜ਼ਨਾਮਚਾ / ਕੈਸ਼ ਬੁੱਕ',
+    desc: 'Daily cash and bank inflows, outflows, receipts, payments, and day-end audit closing.',
+    href: '/dashboard/accounts/day-book',
+    icon: Calendar,
+    badge: 'Daily Register',
+    color: 'from-emerald-500/10 to-teal-500/10 border-emerald-500/30 text-emerald-700',
+  },
+  {
+    title: 'Day Book (Old)',
+    punjabi: 'ਪੁਰਾਣਾ ਰੋਜ਼ਨਾਮਚਾ ਆਰਕਾਈਵ',
+    desc: 'Historical financial year archives, closed audit periods, and legacy Excel imports.',
+    href: '/dashboard/accounts/day-book-old',
+    icon: History,
+    badge: 'Audit Archive',
+    color: 'from-slate-500/10 to-zinc-500/10 border-slate-500/30 text-slate-700',
+  },
+  {
+    title: 'Journal Vouchers',
+    punjabi: 'ਜਰਨਲ ਵਾਊਚਰ ਰਜਿਸਟਰ',
+    desc: 'Double-entry journal voucher generator with balanced Dr/Cr and printable slips.',
+    href: '/dashboard/accounts/journal-vouchers',
+    icon: FileCheck2,
+    badge: 'Double Entry',
+    color: 'from-blue-500/10 to-indigo-500/10 border-blue-500/30 text-blue-700',
+  },
+  {
+    title: 'Reports',
+    punjabi: 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ',
+    desc: 'Statutory Trial Balance, Income & Expenditure, Balance Sheet, and ledger statements.',
+    href: '/dashboard/accounts/reports',
+    icon: BarChart3,
+    badge: 'Financial Statements',
+    color: 'from-purple-500/10 to-pink-500/10 border-purple-500/30 text-purple-700',
+  },
+  {
+    title: 'Tally Integration',
+    punjabi: 'ਟੈਲੀ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਗੇਟਵੇ',
+    desc: 'XML sync gateway for direct batch transaction import into TallyPrime & Tally ERP 9.',
+    href: '/dashboard/accounts/tally-integration',
+    icon: FileSpreadsheet,
+    badge: 'Tally Sync',
+    color: 'from-orange-500/10 to-amber-500/10 border-orange-500/30 text-orange-700',
+  },
+];
+
+export default function AccountsHubPage() {
+  return (
+    <div className="space-y-6 text-slate-900 pb-16">
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5">
+        <div>
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-2xl bg-amber-500/20 text-amber-600 flex items-center justify-center font-black shadow-inner">
+              ੴ
+            </div>
+            <div>
+              <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-slate-900">
+                34. Accounts Management Hub
+              </h1>
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
+                ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • Central Institutional Financial Accounting Suite
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <Badge variant="outline" className="border-emerald-500/40 text-emerald-800 bg-emerald-50 text-xs font-black uppercase px-3 py-1">
+          <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-emerald-600" /> Audit Standards Compliant
+        </Badge>
+      </div>
+
+      {/* MODULE TILES GRID */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {MODULES.map((mod, idx) => {
+          const Icon = mod.icon;
+          return (
+            <Link key={idx} href={mod.href} className="group block">
+              <Card className="rounded-3xl border transition-all duration-300 hover:shadow-xl hover:-translate-y-1 bg-gradient-to-br from-white to-slate-50/70 border-slate-200 overflow-hidden relative h-full flex flex-col justify-between">
+                <CardHeader className="p-6 pb-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className={`h-12 w-12 rounded-2xl bg-gradient-to-br ${mod.color} flex items-center justify-center shadow-sm`}>
+                      <Icon className="h-6 w-6" />
+                    </div>
+                    <Badge variant="secondary" className="text-[10px] font-black uppercase tracking-wider">
+                      {mod.badge}
+                    </Badge>
+                  </div>
+
+                  <CardTitle className="text-lg font-black uppercase tracking-tight text-slate-900 group-hover:text-orange-600 transition-colors flex items-center justify-between">
+                    <span>{mod.title}</span>
+                    <ExternalLink className="h-4 w-4 text-[#f26522] opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
+                  </CardTitle>
+
+                  <p className="text-[11px] font-bold text-amber-700 tracking-wider">
+                    {mod.punjabi}
+                  </p>
+
+                  <CardDescription className="text-xs font-medium text-slate-600 mt-2 line-clamp-2">
+                    {mod.desc}
+                  </CardDescription>
+                </CardHeader>
+
+                <CardContent className="p-6 pt-0">
+                  <div className="pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-black text-slate-800 group-hover:text-orange-600 transition-colors">
+                    <span>Open Module</span>
+                    <ArrowRight className="h-4 w-4 transform group-hover:translate-x-1 transition-transform" />
+                  </div>
+                </CardContent>
+              </Card>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

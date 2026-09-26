@@ -44,12 +44,18 @@ import {
   Receipt,
   FileSpreadsheet,
   Send,
+  Fingerprint,
+  ExternalLink,
+  IndianRupee,
+  ChevronDown,
+  Webhook,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -110,7 +116,39 @@ export function AppSidebar() {
     return staffDocuments.filter(d => (d.uploadedBy === currentUser?.uid || d.staffUserId === currentUser?.uid) && d.status === 'Rejected').length;
   }, [isAdmin, isBranch, staffDocuments, currentUserProfile, currentUser]);
 
+  const [expandedKeys, setExpandedKeys] = React.useState<Record<string, boolean>>({});
+
+  const toggleExpand = (key: string, e: React.MouseEvent) => {
+    e.preventDefault();
+    setExpandedKeys(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
   const navGroups = [
+    {
+      label: 'INSTITUTIONAL ERP SUITE',
+      items: [
+        { 
+          href: '/dashboard/accounts', 
+          label: 'Accounts Management', 
+          icon: IndianRupee, 
+          featureId: 'accounts_management',
+          subItems: [
+            { href: '/dashboard/accounts/chart-of-accounts', label: 'Chart of Accounts' },
+            { href: '/dashboard/accounts/day-book', label: 'Day Book' },
+            { href: '/dashboard/accounts/day-book-old', label: 'Day Book (Old)' },
+            { href: '/dashboard/accounts/journal-vouchers', label: 'Journal Vouchers' },
+            { href: '/dashboard/accounts/reports', label: 'Reports' },
+            { href: '/dashboard/accounts/tally-integration', label: 'Tally Integration' },
+          ],
+        },
+        { 
+          href: '/dashboard/inventory', 
+          label: 'Inventory Management', 
+          icon: Warehouse, 
+          featureId: 'inventory',
+        },
+      ]
+    },
     {
       label: 'HUMAN RESOURCES',
       items: [
@@ -145,9 +183,22 @@ export function AppSidebar() {
       ]
     },
     {
-      label: 'ADMINISTRATION',
+      label: 'ADMINISTRATION & DAK',
       items: [
-        { href: '/dashboard/dispatch', label: 'Dispatch Hub', icon: Send, featureId: 'communication' },
+        { 
+          href: '/dashboard/dispatch', 
+          label: 'Communication Hub', 
+          icon: Send, 
+          featureId: 'communication',
+          flyoutItems: [
+            { href: '/dashboard/dispatch', label: 'Official Communication Hub' },
+            { href: '/dashboard/dispatch?tab=register', label: 'Outgoing Dispatch (DAK Out)' },
+            { href: '/dashboard/receipt', label: 'Incoming DAK Register (DAK In)' },
+            { href: '/dashboard/dispatch?tab=resolutions', label: 'Executive Circulars & Orders' },
+            { href: '/dashboard/dispatch?tab=editor', label: 'Official Letter & Raavi Editor' },
+          ]
+        },
+        { href: '/dashboard/receipt', label: 'Inward DAK Registry', icon: Inbox, featureId: 'communication' },
         { href: '/dashboard/parties', label: 'Beneficiaries', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },
         { href: '/dashboard/workflows', label: 'Approval Workflows', icon: GitPullRequest, featureId: 'workflows' },
         { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports', featureId: 'report' },
@@ -158,25 +209,17 @@ export function AppSidebar() {
       items: [
         ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
         { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'], featureId: 'user_permissions' },
+        { href: '/dashboard/biometric-attendance/api-integration', label: 'Biometric API', icon: Webhook, roles: ['admin', 'branch'], featureId: 'configuration' },
+        { href: '/dashboard/biometric-attendance/logs', label: 'Biometric Logs', icon: Fingerprint, roles: ['admin', 'branch'], featureId: 'configuration' },
         { href: '/dashboard/settings', label: 'Configuration', icon: Settings2, featureId: 'configuration' },
         { href: '/dashboard/help', label: 'Knowledge Base', icon: LifeBuoy, featureId: 'knowledge_base' },
       ]
     }
   ];
 
-  const visibleNavGroups = isSuperAdmin 
-    ? [
-        {
-          label: 'SUPER ADMIN',
-          items: [
-            { href: '/dashboard', label: 'Super Admin Dashboard', icon: LayoutDashboard },
-            { href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }
-          ]
-        }
-      ]
-    : navGroups;
+  const visibleNavGroups = navGroups;
 
-  const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty, featureId }: any) => {
+  const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty, featureId, isErpModule, flyoutItems, subItems }: any) => {
     if (roles && !roles.includes(effectiveRole)) return null;
     if (duty && !can(duty)) return null;
 
@@ -203,6 +246,72 @@ export function AppSidebar() {
     }
 
     const isActive = (pathname.startsWith(href) && href !== '/dashboard') || pathname === href;
+
+    if (subItems) {
+      const isAnyChildActive = subItems.some((sub: any) => pathname === sub.href);
+      const isExpanded = expandedKeys[href] ?? isAnyChildActive;
+      const isParentActive = isActive || isAnyChildActive;
+
+      return (
+        <SidebarMenuItem key={href} className="flex flex-col gap-1">
+          <div className="flex items-center w-full">
+            <Link href={href} className="flex-1">
+              <SidebarMenuButton
+                isActive={isParentActive}
+                tooltip={label}
+                className={cn(
+                  "relative h-11 px-4 rounded-xl transition-all duration-500 group",
+                  isParentActive
+                    ? "bg-accent text-accent-foreground shadow-2xl scale-[1.03] border-l-4 border-l-white/20"
+                    : "hover:bg-white/10 text-white/60 hover:text-white"
+                )}
+              >
+                <div className={cn(
+                  "flex items-center justify-center h-8 w-8 rounded-lg mr-3 shrink-0 transition-all duration-500 shadow-sm",
+                  isParentActive ? "bg-slate-900/40 rotate-6" : "bg-white/5 group-hover:bg-white/10"
+                )}>
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div className="flex flex-col min-w-0 flex-1">
+                  <span className="font-black text-[11px] uppercase tracking-wider whitespace-nowrap leading-none">{label}</span>
+                </div>
+              </SidebarMenuButton>
+            </Link>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={(e) => toggleExpand(href, e)}
+              className="h-8 w-8 shrink-0 ml-1 rounded-lg text-white/50 hover:bg-white/10 hover:text-white"
+            >
+              <ChevronDown className={cn("h-4 w-4 transition-transform duration-200", isExpanded ? "rotate-180" : "")} />
+            </Button>
+          </div>
+          
+          {isExpanded && (
+            <div className="flex flex-col gap-1 pl-12 pr-2 mt-1 animate-in slide-in-from-top-2 fade-in duration-200">
+              {subItems.map((sub: any) => {
+                const isSubActive = pathname === sub.href;
+                return (
+                  <Link key={sub.href} href={sub.href}>
+                    <SidebarMenuButton
+                      isActive={isSubActive}
+                      className={cn(
+                        "h-9 px-3 rounded-xl transition-all",
+                        isSubActive 
+                          ? "bg-white/15 text-white font-bold" 
+                          : "text-white/60 hover:text-white hover:bg-white/10"
+                      )}
+                    >
+                      <span className="font-semibold text-[10px] uppercase tracking-wider">{sub.label}</span>
+                    </SidebarMenuButton>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </SidebarMenuItem>
+      );
+    }
 
     return (
       <SidebarMenuItem key={href}>

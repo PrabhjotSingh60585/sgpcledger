@@ -24,7 +24,6 @@ import {
     Volume1,
     Headphones
 } from 'lucide-react';
-import { generateSpeechAction } from '@/app/actions';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
@@ -165,7 +164,18 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
                 const isGurmukhi = /[\u0A00-\u0A7F]/.test(accumulatedContent);
                 const ttsLang = isGurmukhi ? 'Punjabi' : language;
                 
-                const { media } = await generateSpeechAction({ text: accumulatedContent, language: ttsLang });
+                const ttsRes = await fetch('/api/tts', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: accumulatedContent, language: ttsLang })
+                });
+                
+                let media = null;
+                if (ttsRes.ok) {
+                    const ttsData = await ttsRes.json();
+                    media = ttsData.media;
+                }
+                
                 if (media) {
                     setMessages(prev => prev.map(msg => msg.id === aiMsgId ? { ...msg, audio: media, isAudioLoading: false } : msg));
                     if (isSoundEnabled) {
@@ -202,8 +212,19 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
         try {
             const isGurmukhi = /[\u0A00-\u0A7F]/.test(message.content);
             const ttsLang = isGurmukhi ? 'Punjabi' : language;
-            const { media, error } = await generateSpeechAction({ text: message.content, language: ttsLang });
-            if (error) throw new Error(error);
+            
+            const ttsRes = await fetch('/api/tts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: message.content, language: ttsLang })
+            });
+            
+            if (!ttsRes.ok) {
+                const errorData = await ttsRes.json().catch(() => ({}));
+                throw new Error(errorData.error || "Failed to generate speech");
+            }
+            
+            const { media } = await ttsRes.json();
             if (media) {
                 setMessages(prev => prev.map(msg => msg.id === message.id ? { ...msg, audio: media, isAudioLoading: false } : msg));
                 playAudio(media, message.id);

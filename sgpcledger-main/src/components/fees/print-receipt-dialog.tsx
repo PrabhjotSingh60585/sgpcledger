@@ -15,30 +15,31 @@ const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Ei
 const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
 
 const numberToWords = (num: number): string => {
-    if ((num = num.toString().replace(/[\, ]/g, '')) != parseFloat(num)) return 'not a number';
-    let x = num.indexOf('.');
-    if (x == -1) x = num.length;
-    if (x > 15) return 'too big';
-    let n = num.split('');
+    if (!num || isNaN(num)) return 'Zero Only';
+    const s = Math.round(num).toString();
+    let x = s.indexOf('.');
+    if (x === -1) x = s.length;
+    if (x > 15) return 'Too Large';
+    const n = s.split('');
     let str = '';
     let sk = 0;
     for (let i = 0; i < x; i++) {
-        if ((x - i) % 3 == 2) {
-            if (n[i] == '1') {
+        if ((x - i) % 3 === 2) {
+            if (n[i] === '1') {
                 str += a[Number(n[i] + n[i + 1])] + ' ';
                 i++;
                 sk = 1;
-            } else if (n[i] != 0) {
-                str += b[n[i]] + ' ';
+            } else if (n[i] !== '0') {
+                str += b[Number(n[i])] + ' ';
                 sk = 1;
             }
-        } else if (n[i] != 0) {
-            str += a[n[i]] + ' ';
-            if ((x - i) % 3 == 0) str += 'Hundred ';
+        } else if (n[i] !== '0') {
+            str += a[Number(n[i])] + ' ';
+            if ((x - i) % 3 === 0) str += 'Hundred ';
             sk = 1;
         }
-        if ((x - i) % 3 == 1) {
-            if (sk) str += (x - i - 1) == 0 ? '' : (x - i - 1) == 3 ? 'Thousand ' : (x - i - 1) == 6 ? 'Million ' : (x - i - 1) == 9 ? 'Billion ' : (x - i - 1) == 12 ? 'Trillion ' : '';
+        if ((x - i) % 3 === 1) {
+            if (sk) str += (x - i - 1) === 0 ? '' : (x - i - 1) === 3 ? 'Thousand ' : (x - i - 1) === 6 ? 'Lakh ' : (x - i - 1) === 9 ? 'Crore ' : '';
             sk = 0;
         }
     }

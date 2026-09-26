@@ -17,32 +17,76 @@ function copyFolderSync(from, to) {
 
 const rootDir = path.join(__dirname, '..');
 const standaloneDir = path.join(rootDir, '.next', 'standalone');
+const nestedStandaloneDir = path.join(standaloneDir, 'sgpcledger');
 
-console.log('Copying static assets to standalone directory...');
+console.log('Copying static assets and runtime configuration to standalone directories...');
 
-// Copy .next/static to .next/standalone/.next/static
-copyFolderSync(
-  path.join(rootDir, '.next', 'static'),
-  path.join(standaloneDir, '.next', 'static')
-);
+// Ensure standalone directories receive static files
+const targetDirs = [standaloneDir];
+if (fs.existsSync(nestedStandaloneDir)) {
+  targetDirs.push(nestedStandaloneDir);
+}
 
-// Copy public to .next/standalone/public
-copyFolderSync(
-  path.join(rootDir, 'public'),
-  path.join(standaloneDir, 'public')
-);
+targetDirs.forEach((dir) => {
+  // 1. Copy .next/static
+  copyFolderSync(
+    path.join(rootDir, '.next', 'static'),
+    path.join(dir, '.next', 'static')
+  );
 
-// Copy build to .next/standalone/build
-copyFolderSync(
-  path.join(rootDir, 'build'),
-  path.join(standaloneDir, 'build')
-);
+  // 2. Copy public directory
+  copyFolderSync(
+    path.join(rootDir, 'public'),
+    path.join(dir, 'public')
+  );
+
+  // 3. Copy build directory
+  copyFolderSync(
+    path.join(rootDir, 'build'),
+    path.join(dir, 'build')
+  );
+
+  // 4. Copy environment configuration
+  const envLocal = path.join(rootDir, '.env.local');
+  if (fs.existsSync(envLocal)) {
+    fs.copyFileSync(envLocal, path.join(dir, '.env.local'));
+    fs.copyFileSync(envLocal, path.join(dir, '.env.production'));
+  }
+  const envFile = path.join(rootDir, '.env');
+  if (fs.existsSync(envFile)) {
+    fs.copyFileSync(envFile, path.join(dir, '.env'));
+  }
+
+  // 5. Copy biometric configurations and local database
+  const bioConfig = path.join(rootDir, 'biometric.config.json');
+  if (fs.existsSync(bioConfig)) {
+    fs.copyFileSync(bioConfig, path.join(dir, 'biometric.config.json'));
+  }
+  const bioDb = path.join(rootDir, 'local_biometric_db.json');
+  if (fs.existsSync(bioDb)) {
+    fs.copyFileSync(bioDb, path.join(dir, 'local_biometric_db.json'));
+  }
+});
+
+// Ensure server.js exists at both direct standaloneDir and nestedStandaloneDir
+const directServer = path.join(standaloneDir, 'server.js');
+const nestedServer = path.join(nestedStandaloneDir, 'server.js');
+
+if (fs.existsSync(nestedServer) && !fs.existsSync(directServer)) {
+  fs.copyFileSync(nestedServer, directServer);
+  console.log('Synchronized server.js to root standalone directory.');
+} else if (fs.existsSync(directServer) && fs.existsSync(nestedStandaloneDir) && !fs.existsSync(nestedServer)) {
+  fs.copyFileSync(directServer, nestedServer);
+  console.log('Synchronized server.js to nested standalone directory.');
+}
 
 // Sync public assets to Android assets folder for Capacitor offline support
 const androidAssetsDir = path.join(rootDir, 'android', 'app', 'src', 'main', 'assets', 'public');
-copyFolderSync(
-  path.join(rootDir, 'public'),
-  androidAssetsDir
-);
+if (fs.existsSync(path.join(rootDir, 'android'))) {
+  copyFolderSync(
+    path.join(rootDir, 'public'),
+    androidAssetsDir
+  );
+}
 
 console.log('Desktop & Android assets prepared successfully!');

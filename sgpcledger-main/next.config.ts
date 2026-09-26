@@ -1,10 +1,13 @@
 import type {NextConfig} from 'next';
+import path from 'path';
 
 const nextConfig: NextConfig = {
+  outputFileTracingRoot: path.join(__dirname),
+  reactStrictMode: false, // CRITICAL: Disables double-rendering in dev mode to prevent Firebase Firestore ID:ca9 HMR crashes
   output: process.env.NEXT_EXPORT ? 'export' : (process.env.VERCEL ? undefined : 'standalone'),
   compress: true,
   poweredByHeader: false,
-  serverExternalPackages: ['nodemailer', 'firebase-admin', 'firebase-admin/app', 'firebase-admin/auth', 'firebase-admin/firestore'],
+  serverExternalPackages: ['nodemailer', 'firebase-admin', 'firebase-admin/app', 'firebase-admin/auth', 'firebase-admin/firestore', 'mysql2', 'node-zklib'],
   experimental: {
     serverActions: {
       allowedOrigins: [
@@ -24,6 +27,9 @@ const nextConfig: NextConfig = {
         '*.web.app',
         '*.vercel.app',
         '*.apphosting.dev',
+        'sgpcledger.org',
+        '*.sgpcledger.org',
+        'www.sgpcledger.org',
       ],
     },
     optimizePackageImports: [

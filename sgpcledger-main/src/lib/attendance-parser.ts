@@ -76,6 +76,49 @@ export function normalizeName(name: string): string {
 }
 
 /**
+ * Calculates the Levenshtein distance between two strings for typo tolerance.
+ */
+export function getLevenshteinDistance(a: string, b: string): number {
+  const matrix = Array(b.length + 1).fill(null).map(() => Array(a.length + 1).fill(0));
+  for (let i = 0; i <= a.length; i++) matrix[0][i] = i;
+  for (let j = 0; j <= b.length; j++) matrix[j][0] = j;
+  for (let j = 1; j <= b.length; j++) {
+    for (let i = 1; i <= a.length; i++) {
+      const indicator = a[i - 1] === b[j - 1] ? 0 : 1;
+      matrix[j][i] = Math.min(
+        matrix[j][i - 1] + 1,
+        matrix[j - 1][i] + 1,
+        matrix[j - 1][i - 1] + indicator
+      );
+    }
+  }
+  return matrix[b.length][a.length];
+}
+
+/**
+ * Determines if a biometric record name matches an employee name
+ * Uses exact match, substring match (for partial names), and typo tolerance.
+ */
+export function isNameMatch(recordName: string, empName: string): boolean {
+  const r = normalizeName(recordName);
+  const e = normalizeName(empName);
+  if (!r || !e) return false;
+  if (r === e) return true;
+  
+  // Substring match (e.g. "Nitu" matches "Nitu Goel")
+  if (r.length >= 4 && e.includes(r)) return true;
+  if (e.length >= 4 && r.includes(e)) return true;
+
+  // Typo tolerance (e.g. "Amirt" matches "Amrit")
+  if (Math.abs(r.length - e.length) <= 2) {
+    const distance = getLevenshteinDistance(r, e);
+    // Allow 1 typo for short names, 2 typos for long names
+    if (distance <= (Math.min(r.length, e.length) > 5 ? 2 : 1)) return true;
+  }
+  return false;
+}
+
+/**
  * Parses a time string into minutes from midnight.
  */
 export function timeStringToMinutes(timeStr?: string): number | null {
@@ -535,7 +578,7 @@ export function evaluateAttendanceRules(
     const rawId = String(r.employeeId).trim();
     // Find matching employee
     const matchedEmp = employees.find(
-      e => e.id === rawId || (e.biometricId && String(e.biometricId).trim() === rawId) || normalizeName(e.name) === normalizeName(r.name)
+      e => e.id === rawId || (e.biometricId && String(e.biometricId).trim() === rawId) || isNameMatch(r.name, e.name)
     );
 
     if (matchedEmp) {
@@ -556,6 +599,13 @@ export function evaluateAttendanceRules(
   let totalLwp = 0;
   let totalPayable = 0;
 
+  let daysToEvaluate = totalDays;
+  const now = new Date();
+  if (year === now.getFullYear() && month === (now.getMonth() + 1)) {
+    // If evaluating the current month, only evaluate up to today to prevent marking future days as Absent/LWP
+    daysToEvaluate = Math.min(totalDays, now.getDate());
+  }
+
   for (const emp of employees) {
     const empRecords = recordsByEmpId[emp.id] || {};
 
@@ -570,7 +620,7 @@ export function evaluateAttendanceRules(
 
     const dailyStatus: Record<number, any> = {};
 
-    for (let day = 1; day <= totalDays; day++) {
+    for (let day = 1; day <= daysToEvaluate; day++) {
       const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
       const isSunday = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
       const isHoliday = holidaysList.includes(dateStr);
@@ -694,68 +744,184 @@ export async function parseUniversalAttendanceFile(
   let records: BiometricRecord[] = [];
   let fileType: AttendanceParseResult['fileType'] = 'unknown';
 
-  if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
-    fileType = 'spreadsheet';
+  if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls') || fileName.endsWith('.csv')) {
+    fileType = fileName.endsWith('.csv') ? 'csv' : 'spreadsheet';
     const buffer = await file.arrayBuffer();
     const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
     const rawData: any[] = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+    const rawData2D: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
 
-    // Check if this is a transaction sheet or matrix sheet
-    const hasDaysColumns = rawData.some(row => 
-      Object.keys(row).some(k => k.match(/^(day\s*\d+|\d{1,2})$/i))
-    );
+    // Detect if this is an MnPerformance Report (Complex Multi-Row Grid)
+    let isMnPerformance = false;
+    for (const row of rawData2D) {
+      if (!row) continue;
+      const empCodeStr = row.find(c => typeof c === 'string' && c.trim().toLowerCase() === 'empcode');
+      if (empCodeStr) {
+        isMnPerformance = true;
+        break;
+      }
+    }
 
-    if (hasDaysColumns) {
-      // Calendar matrix sheet (EmpID, Name, 1..31)
-      const totalDays = new Date(options.year, options.month, 0).getDate();
-      for (const row of rawData) {
-        const empId = String(row.UserID || row.id || row.biometricId || row['Emp ID'] || row['Employee ID'] || '').trim();
-        const empName = String(row.Name || row.name || row['Staff Name'] || '').trim();
-        if (!empId && !empName) continue;
+    if (isMnPerformance) {
+      // Process complex MnPerformance format
+      for (let i = 0; i < rawData2D.length; i++) {
+        const row = rawData2D[i];
+        if (!row) continue;
+        
+        const empCodeCol = row.findIndex(c => String(c).trim().toLowerCase() === 'empcode');
+        if (empCodeCol !== -1 && String(row[empCodeCol + 1]).trim().toLowerCase() === 'name') {
+           const empInfoRow = rawData2D[i+1];
+           const daysRow = rawData2D[i+2];
+           const arriveRow = rawData2D[i+3];
+           const deptRow = rawData2D[i+4];
+           
+           let statusRow: any[] | null = null;
+           for (let j = i+3; j <= i+10; j++) {
+              if (rawData2D[j] && rawData2D[j].some(c => String(c).trim().toLowerCase() === 'status')) {
+                 statusRow = rawData2D[j];
+                 break;
+              }
+           }
 
-        for (let d = 1; d <= totalDays; d++) {
-          const dayKey = Object.keys(row).find(k => k.trim() === String(d) || k.toLowerCase().replace(/\s+/g, '') === `day${d}`);
-          if (dayKey && row[dayKey] !== '') {
-            const rawCode = String(row[dayKey]).trim().toUpperCase();
-            const dateStr = `${options.year}-${options.month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
-            const isHD = rawCode === 'HD' || rawCode === '0.5';
-            const isOD = rawCode === 'OD' || rawCode === 'DL';
+           if (!empInfoRow || !daysRow || !arriveRow || !deptRow) continue;
 
-            records.push({
-              employeeId: empId,
-              name: empName,
-              date: dateStr,
-              status: rawCode,
-              isHalfDay: isHD,
-              isOnDuty: isOD,
-              workHours: isHD ? '04:00' : '07:00',
-              remarks: `Sheet Code: ${rawCode}`
-            });
-          }
+           const empId = String(empInfoRow[empCodeCol]).trim();
+           const empName = String(empInfoRow[empCodeCol + 1]).trim();
+           
+           if (!empId) continue;
+
+           for (let c = empCodeCol + 1; c < daysRow.length; c++) {
+              const dayStr = String(daysRow[c]).trim();
+              const dayNum = parseInt(dayStr, 10);
+              if (isNaN(dayNum) || dayNum < 1 || dayNum > 31) continue;
+
+              const inT = String(arriveRow[c]).trim();
+              const outT = String(deptRow[c]).trim();
+              const rawStatus = statusRow ? String(statusRow[c]).trim().toUpperCase() : '';
+
+              const dateStr = `${options.year}-${options.month.toString().padStart(2, '0')}-${dayNum.toString().padStart(2, '0')}`;
+
+              let isHD = rawStatus === 'HD' || rawStatus === '0.5' || rawStatus.includes('HD');
+              let isOD = rawStatus === 'OD' || rawStatus === 'DL';
+              
+              let finalStatus = 'P';
+              if (isHD) finalStatus = 'HD';
+              else if (isOD) finalStatus = 'OD';
+              else if (rawStatus === 'A') finalStatus = 'A';
+              else if (rawStatus === 'WO' || rawStatus === 'OFF') finalStatus = 'WO';
+              else if (rawStatus === 'H') finalStatus = 'H';
+              else if (rawStatus === 'CL') finalStatus = 'CL';
+              else if (rawStatus === 'ML' || rawStatus === 'SL') finalStatus = 'ML';
+
+              if (rawStatus && finalStatus === 'P' && (rawStatus.startsWith('P') || rawStatus === 'PR')) {
+                 finalStatus = 'P';
+              }
+
+              let inTime = inT && inT !== '00:00' ? inT : undefined;
+              let outTime = outT && outT !== '00:00' ? outT : undefined;
+
+              let durationMinutes = 0;
+              let workHours = '00:00';
+              if (inTime && outTime) {
+                 const inMins = timeStringToMinutes(inTime);
+                 const outMins = timeStringToMinutes(outTime);
+                 if (inMins !== null && outMins !== null) {
+                    durationMinutes = outMins - inMins;
+                    if (durationMinutes < 0) durationMinutes += 1440;
+                    workHours = minutesToTimeString(durationMinutes);
+                 }
+              } else if (finalStatus === 'P') {
+                 workHours = '07:00';
+                 durationMinutes = 7 * 60;
+              } else if (finalStatus === 'HD') {
+                 workHours = '04:00';
+                 durationMinutes = 4 * 60;
+              }
+
+              records.push({
+                 employeeId: empId,
+                 name: empName,
+                 date: dateStr,
+                 inTime,
+                 outTime,
+                 status: finalStatus,
+                 isHalfDay: isHD,
+                 isOnDuty: isOD,
+                 workHours,
+                 durationMinutes,
+                 remarks: `Excel: ${rawStatus || 'Parsed'}`
+              });
+           }
         }
       }
     } else {
-      // Row by row transaction sheet
-      const punches: { employeeId: string; date: string; time: string }[] = [];
-      for (const row of rawData) {
-        const empId = String(row.UserID || row.id || row.biometricId || row['Emp ID'] || row['Employee ID'] || '').trim();
-        const rawDate = row.Date || row.date || row.DateTime || row.datetime;
-        const dStr = rawDate ? parseDateString(String(rawDate)) : null;
+      // Normalize row keys to lowercase without spaces to support more export formats
+      const normalizedData = rawData.map(row => {
+        const normRow: any = {};
+        for (const [k, v] of Object.entries(row)) {
+          const normKey = String(k).toLowerCase().replace(/[^a-z0-9]/g, '');
+          normRow[normKey] = v;
+          normRow[k] = v; // Keep original just in case
+        }
+        return normRow;
+      });
 
-        if (empId && dStr) {
-          const inT = String(row.InTime || row.intime || row.CheckIn || row.time || '09:00');
-          const outT = String(row.OutTime || row.outtime || row.CheckOut || '');
+      // Check if this is a transaction sheet or matrix sheet
+      const hasDaysColumns = normalizedData.some(row => 
+        Object.keys(row).some(k => k.match(/^(day\d+|\d{1,2})$/i))
+      );
 
-          punches.push({ employeeId: empId, date: dStr, time: inT });
-          if (outT && outT !== inT) {
-            punches.push({ employeeId: empId, date: dStr, time: outT });
+      if (hasDaysColumns) {
+        // Calendar matrix sheet (EmpID, Name, 1..31)
+        const totalDays = new Date(options.year, options.month, 0).getDate();
+        for (const row of normalizedData) {
+          const empId = String(row.userid || row.id || row.biometricid || row.empid || row.employeeid || row.employeecode || row.empcode || '').trim();
+          const empName = String(row.name || row.staffname || row.employeename || '').trim();
+          if (!empId && !empName) continue;
+
+          for (let d = 1; d <= totalDays; d++) {
+            const dayKey = Object.keys(row).find(k => k === String(d) || k === `day${d}`);
+            if (dayKey && row[dayKey] !== '') {
+              const rawCode = String(row[dayKey]).trim().toUpperCase();
+              const dateStr = `${options.year}-${options.month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+              const isHD = rawCode === 'HD' || rawCode === '0.5';
+              const isOD = rawCode === 'OD' || rawCode === 'DL';
+
+              records.push({
+                employeeId: empId,
+                name: empName,
+                date: dateStr,
+                status: rawCode,
+                isHalfDay: isHD,
+                isOnDuty: isOD,
+                workHours: isHD ? '04:00' : '07:00',
+                remarks: `Sheet Code: ${rawCode}`
+              });
+            }
           }
         }
-      }
-      records = aggregatePunchesIntoRecords(punches, options.employees, options);
-    }
+      } else {
+        // Row by row transaction sheet
+        const punches: { employeeId: string; date: string; time: string }[] = [];
+        for (const row of normalizedData) {
+          const empId = String(row.userid || row.id || row.biometricid || row.empid || row.employeeid || row.employeecode || row.empcode || '').trim();
+          const rawDate = row.date || row.datetime || row.logdate || row.punchdate || row.attendancedate;
+          const dStr = rawDate ? parseDateString(String(rawDate)) : null;
 
+          if (empId && dStr) {
+            const inT = String(row.intime || row.checkin || row.time || row.punchtime || row.timein || '09:00');
+            const outT = String(row.outtime || row.checkout || row.timeout || '');
+
+            punches.push({ employeeId: empId, date: dStr, time: inT });
+            if (outT && outT !== inT) {
+              punches.push({ employeeId: empId, date: dStr, time: outT });
+            }
+          }
+        }
+        records = aggregatePunchesIntoRecords(punches, options.employees, options);
+      }
+    }
   } else if (fileName.endsWith('.pdf')) {
     fileType = 'pdf';
     const buffer = await file.arrayBuffer();
@@ -763,8 +929,8 @@ export async function parseUniversalAttendanceFile(
     records = parsePdfTextToRecords(pdfText, options.employees, options);
 
   } else {
-    // Machine logs (.dat, .txt, .log, .tsv, .csv)
-    fileType = fileName.endsWith('.csv') ? 'csv' : 'machine_log';
+    // Machine logs (.dat, .txt, .log, .tsv)
+    fileType = 'machine_log';
     const text = await file.text();
     const punches = parseRawMachineLines(text, options.month, options.year);
     records = aggregatePunchesIntoRecords(punches, options.employees, options);

@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { format, parseISO, isValid, differenceInCalendarDays } from 'date-fns';
+import { format, parseISO, isValid, differenceInCalendarDays, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, getDay, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import { 
     CalendarDays, 
     PlusCircle, 
@@ -638,6 +638,60 @@ export function LeaveHubClient() {
         doc.save(`Leave_Registry_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
     };
 
+    // Export Staff Quota Ledger to Excel
+    const handleExportQuotaExcel = () => {
+        const rows = staffLeaveLedger.map((item, idx) => {
+            const groupName = item.employee.groupId 
+                ? (employeeGroups.find(g => g.id === item.employee.groupId)?.name || 'Default') 
+                : 'General';
+            return {
+                'Sr.No': idx + 1,
+                'Staff Member': item.employee.name,
+                'Staff ID / Biometric ID': item.employee.biometricId || item.employee.srNo || '',
+                'Designation': item.employee.designation || '',
+                'Department / Group': groupName,
+                'CL Quota Allowed': item.allowedCl,
+                'CL Carried Forward': item.carriedForward,
+                'CL Taken': item.clDays,
+                'CL Balance Remaining': item.remainingCl,
+                'ML Quota Allowed': item.allowedMl,
+                'ML Taken': item.mlDays,
+                'ML Balance Remaining': item.remainingMl,
+                'LWP (Unpaid Days)': item.lwpDays,
+                'OD Days': item.odDays,
+                'Total Absences': item.totalLeaves,
+            };
+        });
+        const worksheet = XLSX.utils.json_to_sheet(rows);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Staff Leave Quota");
+        XLSX.writeFile(workbook, `Staff_Leave_Quota_Ledger_${format(new Date(), 'yyyy-MM-dd')}.xlsx`);
+    };
+
+    // Calendar view data
+    const calendarDays = React.useMemo(() => {
+        try {
+            const start = startOfMonth(new Date(selectedYear, selectedMonth - 1, 1));
+            const end = endOfMonth(start);
+            return eachDayOfInterval({ start, end });
+        } catch (e) {
+            return [];
+        }
+    }, [selectedYear, selectedMonth]);
+
+    const getLeavesForDate = React.useCallback((date: Date) => {
+        return (leaveRequests || []).filter(r => {
+            if (r.status !== 'Approved') return false;
+            try {
+                const s = startOfDay(parseISO(r.startDate));
+                const e = endOfDay(parseISO(r.endDate));
+                return isWithinInterval(date, { start: s, end: e });
+            } catch (err) {
+                return false;
+            }
+        });
+    }, [leaveRequests]);
+
     const toggleSelectAll = () => {
         if (selectedRequestIds.size === filteredRequests.length) {
             setSelectedRequestIds(new Set());
@@ -942,6 +996,10 @@ export function LeaveHubClient() {
                             <Users className="h-4 w-4" />
                             Staff Quota &amp; Balances Ledger
                         </TabsTrigger>
+                        <TabsTrigger value="calendar" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
+                            <CalendarDays className="h-4 w-4" />
+                            Absence Calendar
+                        </TabsTrigger>
                     </TabsList>
                 </div>
 
@@ -1088,12 +1146,87 @@ export function LeaveHubClient() {
 
                     {/* Staff Balances Tab */}
                     <TabsContent value="staff-balances" className="m-0 focus-visible:ring-0">
+                        <div className="space-y-6">
+                            {/* Balance Dashboard KPIs */}
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                                <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                                    <CardHeader className="pb-2">
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-green-600">Total CL Liability</CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="flex items-end justify-between">
+                                            <div>
+                                                <div className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white font-mono">
+                                                    {staffLeaveLedger.reduce((acc, item) => acc + item.remainingCl, 0)} <span className="text-sm text-muted-foreground font-bold">days</span>
+                                                </div>
+                                                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Institutional CL Balance</p>
+                                            </div>
+                                            <div className="text-right">
+                                                <div className="text-xs font-black text-green-600">Taken: {staffLeaveLedger.reduce((acc, item) => acc + item.clDays, 0)}</div>
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                                    <CardHeader className="pb-2">
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600">Total ML Liability</CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="flex items-end justify-between">
+                                            <div>
+                                                <div className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white font-mono">
+                                                    {staffLeaveLedger.reduce((acc, item) => acc + item.remainingMl, 0)} <span className="text-sm text-muted-foreground font-bold">days</span>
+                                                </div>
+                                                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Institutional ML Balance</p>
+                                            </div>
+                                            <div className="text-right">
+                                                <div className="text-xs font-black text-blue-600">Taken: {staffLeaveLedger.reduce((acc, item) => acc + item.mlDays, 0)}</div>
+                                            </div>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                <Card className="rounded-[2rem] border-none shadow-xl bg-red-600 text-white overflow-hidden">
+                                    <CardHeader className="pb-2">
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Total LWP Taken</CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="text-3xl font-black tracking-tighter text-white font-mono">
+                                            {staffLeaveLedger.reduce((acc, item) => acc + item.lwpDays, 0)} <span className="text-sm text-white/70 font-bold">days</span>
+                                        </div>
+                                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Unpaid Leaves Total</p>
+                                    </CardContent>
+                                </Card>
+
+                                <Card className="rounded-[2rem] border-none shadow-xl bg-purple-600 text-white overflow-hidden">
+                                    <CardHeader className="pb-2">
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Total OD Taken</CardTitle>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="text-3xl font-black tracking-tighter text-white font-mono">
+                                            {staffLeaveLedger.reduce((acc, item) => acc + item.odDays, 0)} <span className="text-sm text-white/70 font-bold">days</span>
+                                        </div>
+                                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">On Duty Absences</p>
+                                    </CardContent>
+                                </Card>
+                            </div>
+
                         <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
-                            <CardHeader className="bg-muted/30 border-b py-6 px-10 flex flex-row items-center justify-between">
+                            <CardHeader className="bg-muted/30 border-b py-6 px-10 flex flex-row items-center justify-between flex-wrap gap-4">
                                 <div>
                                     <CardTitle className="text-xl font-black text-slate-900">Institutional Leave Quota &amp; Balances</CardTitle>
                                     <CardDescription className="font-medium">Annual employee allocations (CL/ML), carried forward balances, and active leaves taken.</CardDescription>
                                 </div>
+                                <Button 
+                                    variant="outline" 
+                                    size="sm"
+                                    onClick={handleExportQuotaExcel}
+                                    className="rounded-2xl font-bold h-10 px-4 border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 shadow-sm gap-2"
+                                >
+                                    <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                                    Export Quota Ledger (XLSX)
+                                </Button>
                             </CardHeader>
                             <CardContent className="p-0">
                                 <Table>
@@ -1126,9 +1259,22 @@ export function LeaveHubClient() {
                                                         {item.clDays} d
                                                     </Badge>
                                                 </TableCell>
-                                                <TableCell className="text-center font-mono font-bold text-green-700">
-                                                    <div className="flex flex-col items-center">
-                                                        <span>{item.remainingCl} / {item.allowedCl}</span>
+                                                <TableCell className="text-center font-mono">
+                                                    <div className="flex flex-col items-center min-w-[90px] gap-1 mx-auto max-w-[120px]">
+                                                        <div className="flex items-center justify-between w-full text-[11px] font-mono font-bold text-green-800">
+                                                            <span>{item.remainingCl} left</span>
+                                                            <span className="text-[9px] text-muted-foreground font-medium">/{item.allowedCl}</span>
+                                                        </div>
+                                                        <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                                                            <div 
+                                                                className={cn(
+                                                                    "h-full rounded-full transition-all duration-300",
+                                                                    (item.remainingCl / (item.allowedCl || 1)) > 0.4 ? "bg-emerald-500" :
+                                                                    (item.remainingCl / (item.allowedCl || 1)) > 0.15 ? "bg-amber-500" : "bg-red-500"
+                                                                )}
+                                                                style={{ width: `${Math.min(100, Math.max(0, (item.remainingCl / (item.allowedCl || 1)) * 100))}%` }}
+                                                            />
+                                                        </div>
                                                         {item.carriedForward > 0 && (
                                                             <span className="text-[8px] font-bold text-purple-600">(+{item.carriedForward} c/f)</span>
                                                         )}
@@ -1139,8 +1285,23 @@ export function LeaveHubClient() {
                                                         {item.mlDays} d
                                                     </Badge>
                                                 </TableCell>
-                                                <TableCell className="text-center font-mono font-bold text-blue-700">
-                                                    {item.remainingMl} / {item.allowedMl}
+                                                <TableCell className="text-center font-mono">
+                                                    <div className="flex flex-col items-center min-w-[90px] gap-1 mx-auto max-w-[120px]">
+                                                        <div className="flex items-center justify-between w-full text-[11px] font-mono font-bold text-blue-800">
+                                                            <span>{item.remainingMl} left</span>
+                                                            <span className="text-[9px] text-muted-foreground font-medium">/{item.allowedMl}</span>
+                                                        </div>
+                                                        <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                                                            <div 
+                                                                className={cn(
+                                                                    "h-full rounded-full transition-all duration-300",
+                                                                    (item.remainingMl / (item.allowedMl || 1)) > 0.4 ? "bg-blue-500" :
+                                                                    (item.remainingMl / (item.allowedMl || 1)) > 0.15 ? "bg-amber-500" : "bg-red-500"
+                                                                )}
+                                                                style={{ width: `${Math.min(100, Math.max(0, (item.remainingMl / (item.allowedMl || 1)) * 100))}%` }}
+                                                            />
+                                                        </div>
+                                                    </div>
                                                 </TableCell>
                                                 <TableCell className="text-center font-mono font-bold text-red-600">
                                                     {item.lwpDays > 0 ? (
@@ -1183,6 +1344,107 @@ export function LeaveHubClient() {
                                     </TableBody>
                                 </Table>
                             </CardContent>
+                        </Card>
+                        </div>
+                    </TabsContent>
+
+                    {/* Interactive Absence Calendar View */}
+                    <TabsContent value="calendar" className="m-0 focus-visible:ring-0">
+                        <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white p-8 space-y-6">
+                            <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-6">
+                                <div>
+                                    <div className="flex items-center gap-2 text-[10px] font-black uppercase text-muted-foreground tracking-widest">
+                                        <CalendarDays className="h-3.5 w-3.5 text-primary" />
+                                        <span>INSTITUTIONAL ATTENDANCE TIMELINE</span>
+                                    </div>
+                                    <h3 className="text-2xl font-black tracking-tight text-slate-900 mt-1">
+                                        {format(new Date(selectedYear, selectedMonth - 1, 1), 'MMMM yyyy')} Absence Calendar
+                                    </h3>
+                                    <p className="text-xs font-medium text-muted-foreground mt-0.5">
+                                        Overview of staff on approved leave across all departments for {format(new Date(selectedYear, selectedMonth - 1, 1), 'MMMM yyyy')}.
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold text-xs px-3 py-1">CL = Casual</Badge>
+                                    <Badge className="bg-blue-100 text-blue-800 border-none font-bold text-xs px-3 py-1">ML = Medical</Badge>
+                                    <Badge className="bg-red-100 text-red-800 border-none font-bold text-xs px-3 py-1">LWP = Unpaid</Badge>
+                                    <Badge className="bg-purple-100 text-purple-800 border-none font-bold text-xs px-3 py-1">OD = On Duty</Badge>
+                                </div>
+                            </div>
+
+                            {/* Calendar Grid */}
+                            <div className="grid grid-cols-7 gap-2">
+                                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((dayName, idx) => (
+                                    <div key={dayName} className={cn("text-center py-2 text-xs font-black uppercase tracking-wider rounded-xl", idx === 0 ? "text-red-500 bg-red-50/50" : "text-slate-600 bg-slate-50")}>
+                                        {dayName}
+                                    </div>
+                                ))}
+
+                                {/* Leading blank cells for day offset */}
+                                {calendarDays.length > 0 && Array.from({ length: getDay(calendarDays[0]) }).map((_, i) => (
+                                    <div key={`blank-${i}`} className="min-h-[110px] rounded-2xl bg-muted/10 border border-dashed border-muted/30 p-2 opacity-30" />
+                                ))}
+
+                                {calendarDays.map((date) => {
+                                    const leavesOnDay = getLeavesForDate(date);
+                                    const isCurrentDay = isSameDay(date, new Date());
+                                    const isSunday = getDay(date) === 0;
+
+                                    return (
+                                        <div 
+                                            key={date.toISOString()} 
+                                            className={cn(
+                                                "min-h-[110px] rounded-2xl border p-2.5 flex flex-col justify-between transition-all",
+                                                isCurrentDay ? "border-primary bg-primary/5 ring-2 ring-primary/20 shadow-md" : 
+                                                isSunday ? "bg-red-50/20 border-red-100" :
+                                                "bg-white border-slate-100 hover:border-slate-300 hover:shadow-sm"
+                                            )}
+                                        >
+                                            <div className="flex items-center justify-between">
+                                                <span className={cn(
+                                                    "text-xs font-black rounded-full h-6 w-6 flex items-center justify-center font-mono",
+                                                    isCurrentDay ? "bg-primary text-white" : 
+                                                    isSunday ? "text-red-500" : "text-slate-700"
+                                                )}>
+                                                    {format(date, 'd')}
+                                                </span>
+                                                {leavesOnDay.length > 0 && (
+                                                    <Badge className="h-4 px-1 text-[9px] font-black bg-amber-500 text-white border-none">
+                                                        {leavesOnDay.length} {leavesOnDay.length === 1 ? 'leave' : 'leaves'}
+                                                    </Badge>
+                                                )}
+                                            </div>
+
+                                            <div className="mt-2 space-y-1 overflow-y-auto max-h-[70px]">
+                                                {leavesOnDay.map((lr) => {
+                                                    const emp = getEmployee(lr.employeeId);
+                                                    const badgeColor = 
+                                                        lr.type === 'CL' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' :
+                                                        lr.type === 'ML' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                                        lr.type === 'LWP' ? 'bg-red-50 text-red-700 border-red-200' :
+                                                        'bg-purple-50 text-purple-700 border-purple-200';
+
+                                                    return (
+                                                        <div 
+                                                            key={lr.id} 
+                                                            className={cn("text-[9px] font-bold px-1.5 py-0.5 rounded-lg border truncate flex items-center justify-between gap-1", badgeColor)}
+                                                            title={`${emp?.name || 'Staff'}: ${lr.type} (${lr.reason || 'No reason specified'})`}
+                                                        >
+                                                            <span className="truncate">{emp?.name || 'Staff'}</span>
+                                                            <span className="shrink-0 font-mono font-black">{lr.type}</span>
+                                                        </div>
+                                                    );
+                                                })}
+                                                {leavesOnDay.length === 0 && (
+                                                    <div className="text-[9px] text-muted-foreground/30 font-medium italic text-center pt-2">
+                                                        No absences
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </Card>
                     </TabsContent>
                 </div>

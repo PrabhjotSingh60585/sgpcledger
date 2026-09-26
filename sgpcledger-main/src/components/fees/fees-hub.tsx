@@ -63,7 +63,7 @@ export function FeesHub() {
     const db = useFirestore();
     const { students, studentReceipts, classFees, feeStructures, currentUserRole, currentUserProfile } = useData();
     const [activeTab, setActiveTab] = React.useState('fee_dashboard');
-    const [configTab, setConfigTab] = React.useState('online_gateway');
+    const [configTab, setConfigTab] = React.useState('classes');
     const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
     const [searchQuery, setSearchQuery] = React.useState('');
     const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
@@ -74,7 +74,7 @@ export function FeesHub() {
 
     // admin & superadmin = audit/read-only view
     // branch & user (staff) = full operational controls
-    const isAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin' || (currentUserRole as string) === 'super-admin';
+    const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin' || (currentUserRole as string) === 'super-admin';
 
     // Real-time pending online payments count
     React.useEffect(() => {
@@ -347,7 +347,7 @@ export function FeesHub() {
                                     </SelectContent>
                                 </Select>
 
-                                {!isAdmin && <AddClassDialog />}
+                                <AddClassDialog />
                             </div>
                         </div>
                     </Card>
@@ -477,7 +477,10 @@ export function FeesHub() {
                 <TabsContent value="configuration" className="m-0 focus-visible:ring-0 animate-in fade-in duration-500">
                     <Tabs value={configTab} onValueChange={setConfigTab} className="w-full space-y-6">
                         <div className="bg-white border border-slate-200/80 p-1.5 rounded-2xl shadow-sm inline-flex">
-                            <TabsList className="bg-transparent h-auto p-0 flex">
+                            <TabsList className="bg-transparent h-auto p-0 flex flex-wrap gap-2">
+                                <TabsTrigger value="classes" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
+                                    Classes & Sections
+                                </TabsTrigger>
                                 <TabsTrigger value="online_gateway" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-orange-500 data-[state=active]:text-white">
                                     Online Gateway
                                     {pendingOnlineCount > 0 && <span className="ml-2 bg-white text-orange-600 px-1.5 py-0.5 rounded-md">{pendingOnlineCount}</span>}
@@ -491,6 +494,61 @@ export function FeesHub() {
                             </TabsList>
                         </div>
                         
+                        <TabsContent value="classes" className="m-0 focus-visible:ring-0">
+                            <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
+                                <CardHeader className="bg-slate-50 border-b border-slate-100 py-4 px-6 flex flex-row items-center justify-between">
+                                    <div>
+                                        <CardTitle className="text-base font-black text-slate-900">Class & Section Management</CardTitle>
+                                        <CardDescription className="text-xs text-slate-500">Configure the academic classes, sections, and their assigned fee structures.</CardDescription>
+                                    </div>
+                                    <AddClassDialog />
+                                </CardHeader>
+                                <CardContent className="p-0">
+                                    <Table>
+                                        <TableHeader className="bg-slate-50 border-b border-slate-100">
+                                            <TableRow className="border-none">
+                                                <TableHead className="pl-6 py-3.5 text-[10px] font-black uppercase text-slate-500">Class Name</TableHead>
+                                                <TableHead className="text-[10px] font-black uppercase text-slate-500">Section</TableHead>
+                                                <TableHead className="text-[10px] font-black uppercase text-slate-500">Fee Structure / Logic</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {classFees && classFees.length > 0 ? classFees.map(cf => {
+                                                const structure = feeStructures?.find(fs => fs.id === cf.feeStructureId);
+                                                return (
+                                                    <TableRow key={cf.id} className="group hover:bg-slate-50/50 transition-colors">
+                                                        <TableCell className="pl-6 font-bold text-sm text-slate-900">{cf.className || cf.name}</TableCell>
+                                                        <TableCell>
+                                                            <Badge variant="outline" className="font-black text-xs text-slate-600 bg-slate-100 border-slate-200">
+                                                                {cf.section}
+                                                            </Badge>
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {structure ? (
+                                                                <span className="text-xs font-bold text-orange-600 bg-orange-50 px-2 py-1 rounded-md">
+                                                                    {structure.name}
+                                                                </span>
+                                                            ) : (
+                                                                <span className="text-xs text-slate-400 italic">None Assigned</span>
+                                                            )}
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            }) : (
+                                                <TableRow>
+                                                    <TableCell colSpan={3} className="text-center py-12">
+                                                        <GraduationCap className="h-8 w-8 mx-auto text-slate-300 mb-3" />
+                                                        <p className="text-sm font-bold text-slate-500">No Classes Configured</p>
+                                                        <p className="text-xs text-slate-400 mt-1">Click "Add Class" to register a new grade or section.</p>
+                                                    </TableCell>
+                                                </TableRow>
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+
                         <TabsContent value="online_gateway" className="m-0 focus-visible:ring-0">
                             <OnlinePaymentPortal />
                         </TabsContent>

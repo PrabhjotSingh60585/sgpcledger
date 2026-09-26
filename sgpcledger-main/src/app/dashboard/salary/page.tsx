@@ -16,7 +16,7 @@ import DraftsTab from './drafts-tab';
 import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import Link from 'next/link';
-import { Filter, X, FileText, ExternalLink, Banknote, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet } from 'lucide-react';
+import { Filter, X, FileText, ExternalLink, Banknote, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet, Fingerprint } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -62,6 +62,7 @@ export default function SalaryManagementPage() {
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         { value: 'attendance', label: 'Attendance', icon: Clock },
+
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'approvals', label: 'Authorization Desk', icon: ShieldCheck },
         { value: 'adv-reports', label: 'Analytics & Adv.', icon: BarChart3 },
@@ -74,6 +75,7 @@ export default function SalaryManagementPage() {
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         { value: 'attendance', label: 'Attendance', icon: Clock },
+
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
         { value: 'adv-reports', label: 'Analytics & Reports', icon: BarChart3 },
@@ -86,6 +88,7 @@ export default function SalaryManagementPage() {
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
+
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
         can('canAccessSalaryReports') && { value: 'adv-reports', label: 'Reports', icon: BarChart3 },
         can('canManageSalaryApprovals') && { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },

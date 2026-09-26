@@ -4,7 +4,11 @@ import { getFirestore } from 'firebase-admin/firestore';
 
 function formatPrivateKey(key: string | undefined): string | undefined {
   if (!key) return undefined;
-  return key.replace(/\\n/g, '\n');
+  let clean = key.trim();
+  if ((clean.startsWith('"') && clean.endsWith('"')) || (clean.startsWith("'") && clean.endsWith("'"))) {
+    clean = clean.slice(1, -1);
+  }
+  return clean.replace(/\\n/g, '\n');
 }
 
 export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth>; db: ReturnType<typeof getFirestore> } {

@@ -2,12 +2,26 @@ import { NextResponse } from 'next/server';
 import {
   dispatchRealLiveEmail,
   buildSalaryRejectionEmailHtml,
+  buildSalaryStatusUpdateEmailHtml,
   buildLeaveStatusEmailHtml,
   build89DayBreakReminderEmailHtml,
   build89DayJoiningReminderEmailHtml,
   buildStaffSubmissionAlertEmailHtml,
   buildHRVerificationAlertEmailHtml,
   buildProfileUpdateStatusEmailHtml,
+  buildPOStoreReceiptEmailHtml,
+  buildPaymentConfirmationEmailHtml,
+  buildBudgetAllocationEmailHtml,
+  buildAdvanceSummarySanctionEmailHtml,
+  buildAdvanceSettlementEmailHtml,
+  buildPayrollBatchDisbursalEmailHtml,
+  buildPOIndentCreatedEmailHtml,
+  buildPOBranchAuthorizedEmailHtml,
+  buildPOFinalExecutiveSanctionEmailHtml,
+  buildStoreStockIssuanceEmailHtml,
+  buildLowStockCriticalAlertEmailHtml,
+  buildGrantSanctionOrderEmailHtml,
+  buildGrantPurchasePermissionEmailHtml,
   getActiveSmtpCredentialsAsync,
 } from '@/lib/smtp';
 
@@ -20,21 +34,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Missing action or params.' }, { status: 400 });
     }
 
-    // ── Resolve active SMTP credentials once at the start ──
-    // Ensures credentials from smtp-config.json / Firestore / .env.local are always
-    // used — even after a server restart that wiped in-memory runtime config.
+    // Resolve active SMTP credentials (survives Vercel restarts & cold containers)
     const activeCreds = await getActiveSmtpCredentialsAsync();
 
     let subject = '';
     let html = '';
     let text = '';
-    let toEmail = params.recipientEmail || params.employeeEmail || params.toEmail;
+    let toEmail = params.recipientEmail || params.employeeEmail || params.toEmail || activeCreds.user;
     const fromName = 'SGPC Ledger System';
     const fromEmail = activeCreds.fromEmail || activeCreds.user;
-
-    if (!toEmail && action !== 'sendStaffSubmissionAlert' && action !== 'sendHRVerificationAlert') {
-      return NextResponse.json({ success: false, error: 'No recipient email provided.' }, { status: 400 });
-    }
 
     switch (action) {
       case 'sendSalaryRejectionNotification': {
@@ -53,6 +61,26 @@ export async function POST(req: Request) {
           portalUrl: params.portalUrl,
         });
         text = `SGPC Institutional Payroll Audit - Salary Record Rejection Notice. Staff Name: ${params.employeeName}. Payroll Period: ${monthName} ${params.year}. Audit Reason: ${params.reason}.`;
+        break;
+      }
+
+      case 'dispatchSalaryStatusUpdateEmail': {
+        const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        const monthName = monthNames[params.month - 1] || `Month ${params.month}`;
+        subject = `SGPC Payroll Update: Monthly Salary Batch Processed (${monthName} ${params.year})`;
+        html = buildSalaryStatusUpdateEmailHtml({
+          monthName,
+          year: params.year,
+          totalRecords: params.totalRecords || 0,
+          totalNetSalary: params.totalNetSalary || 0,
+          statusText: params.statusText || params.status || 'Processed',
+          actionRequired: params.actionRequired || 'Review Disbursal Details',
+          senderName: params.senderName || 'SGPC Payroll Division',
+          recipientName: params.recipientName || 'Institutional Staff',
+          branchName: params.branchName || 'Central Administrative Branch',
+          portalUrl: params.portalUrl,
+        });
+        text = subject;
         break;
       }
 
@@ -81,7 +109,7 @@ export async function POST(req: Request) {
 
       case 'sendStaffSubmissionAlert': {
         subject = `SGPC Alert: New ${params.requestType} Request Submitted by ${params.employeeName}`;
-        toEmail = params.hrEmail;
+        toEmail = params.hrEmail || toEmail;
         html = buildStaffSubmissionAlertEmailHtml({
           staffName: params.employeeName,
           requestType: params.requestType === 'profile' ? 'Profile / Dossier Update' : 'Leave Request',
@@ -94,7 +122,7 @@ export async function POST(req: Request) {
 
       case 'sendHRVerificationAlert': {
         subject = `SGPC HR Action Required: ${params.requestType} Verification for ${params.employeeName}`;
-        toEmail = params.verifierEmail;
+        toEmail = params.verifierEmail || toEmail;
         html = buildHRVerificationAlertEmailHtml({
           staffName: params.employeeName,
           requestType: params.requestType === 'profile' ? 'Profile / Dossier Update' : 'Leave Application',
@@ -147,9 +175,204 @@ export async function POST(req: Request) {
         break;
       }
 
+      case 'sendAdvanceSummarySanctionNotification': {
+        subject = `SGPC Accounts Directive: Advance Summary Sanction Order (${params.periodName}) - ${params.branchName || 'Central'}`;
+        html = buildAdvanceSummarySanctionEmailHtml({
+          periodName: params.periodName,
+          branchName: params.branchName,
+          totalRequisitions: Number(params.totalRequisitions) || 0,
+          totalSanctionedAmount: Number(params.totalSanctionedAmount) || 0,
+          sanctionedBy: params.sanctionedBy,
+        });
+        text = `SGPC Batch Advance Sanction Order: ${params.totalRequisitions} items sanctioned for total ₹${params.totalSanctionedAmount}.`;
+        break;
+      }
+
+      case 'sendAdvanceSettlementNotification': {
+        subject = `SGPC Accounts Notice: Advance Settlement Adjustment - ${params.employeeName}`;
+        html = buildAdvanceSettlementEmailHtml({
+          employeeName: params.employeeName,
+          advanceId: params.advanceId,
+          purpose: params.purpose,
+          adjustedAmount: Number(params.adjustedAmount) || 0,
+          remainingBalance: Number(params.remainingBalance) || 0,
+          settledBy: params.settledBy,
+          branchName: params.branchName,
+        });
+        text = `SGPC Advance Settlement Notice: Adjusted ₹${params.adjustedAmount} for ${params.employeeName}. Remaining Balance: ₹${params.remainingBalance}.`;
+        break;
+      }
+
+      case 'sendBudgetAllocationNotification': {
+        subject = `SGPC Finance Notice: Budget Allocation Approved - ${params.headName || params.budgetHead}`;
+        html = buildBudgetAllocationEmailHtml({
+          headName: params.headName || params.budgetHead,
+          category: params.category,
+          preapprovedAmount: Number(params.preapprovedAmount || params.allocatedAmount) || 0,
+          branchName: params.branchName,
+          fiscalYear: params.fiscalYear,
+          allocatingAuthority: params.allocatingAuthority || params.approvedBy,
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Budget Allocation Approved: ${params.headName || params.budgetHead} - ₹${params.preapprovedAmount || params.allocatedAmount}.`;
+        break;
+      }
+
+      case 'sendPayrollBatchDisbursalNotification': {
+        const monthName = params.monthName || (params.month ? String(params.month) : 'Current Month');
+        const year = Number(params.year) || new Date().getFullYear();
+        subject = `SGPC Finance Directive: Payroll Batch Disbursed (${monthName} ${year}) - ${params.branchName || 'Central'}`;
+        html = buildPayrollBatchDisbursalEmailHtml({
+          monthName,
+          year,
+          branchName: params.branchName,
+          totalStaff: Number(params.totalStaff || params.totalEmployees) || 0,
+          totalNetSalary: Number(params.totalNetSalary || params.totalDisbursedAmount) || 0,
+          sanctionedBy: params.sanctionedBy || params.disbursedBy || 'Central Directorate',
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Payroll Disbursed: ₹${params.totalNetSalary || params.totalDisbursedAmount} to ${params.totalStaff || params.totalEmployees} staff.`;
+        break;
+      }
+
+      case 'sendPOIndentCreatedNotification': {
+        subject = `SGPC Store Alert: New Purchase Indent ${params.poNumber}`;
+        html = buildPOIndentCreatedEmailHtml({
+          poNumber: params.poNumber,
+          vendorName: params.vendorName,
+          estimatedTotal: Number(params.estimatedTotal) || 0,
+          itemsCount: Number(params.itemsCount) || 1,
+          createdBy: params.createdBy || params.initiatedBy || 'Store Incharge',
+          branchName: params.branchName,
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Store: New Purchase Indent ${params.poNumber} submitted.`;
+        break;
+      }
+
+      case 'sendPOBranchAuthorizedNotification': {
+        subject = `SGPC Store: Purchase Order ${params.poNumber} Authorized by Branch`;
+        html = buildPOBranchAuthorizedEmailHtml({
+          poNumber: params.poNumber,
+          vendorName: params.vendorName,
+          totalAmount: Number(params.totalAmount || params.estimatedTotal) || 0,
+          authorizedBy: params.authorizedBy,
+          branchName: params.branchName,
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Store: PO ${params.poNumber} authorized by branch.`;
+        break;
+      }
+
+      case 'sendPOFinalExecutiveSanctionNotification': {
+        subject = `SGPC Executive Order: Final Sanction Granted for Purchase Order ${params.poNumber}`;
+        html = buildPOFinalExecutiveSanctionEmailHtml({
+          poNumber: params.poNumber,
+          vendorName: params.vendorName,
+          vendorEmail: params.vendorEmail,
+          totalAmount: Number(params.totalAmount || params.sanctionedAmount) || 0,
+          presidentSecretaryName: params.presidentSecretaryName || params.executiveAuthority || 'President / Secretary',
+          branchName: params.branchName,
+          deliveryTerms: params.deliveryTerms,
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Executive Order: Final Sanction Granted for PO ${params.poNumber}.`;
+        break;
+      }
+
+      case 'sendPOStoreReceiptNotification': {
+        subject = `SGPC Store Receipt: Goods Received for PO ${params.poNumber}`;
+        html = buildPOStoreReceiptEmailHtml({
+          initiatorName: params.initiatorName || 'Store Incharge',
+          poNumber: params.poNumber,
+          vendorName: params.vendorName,
+          receivedDate: params.receivedDate,
+          grnNumber: params.grnNumber || params.invoiceNumber || `GRN-${Date.now()}`,
+          branchName: params.branchName,
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Store Receipt: Goods Received for PO ${params.poNumber}.`;
+        break;
+      }
+
+      case 'sendPaymentConfirmationNotification': {
+        subject = `SGPC Payment Advice: Payment Processed for PO ${params.poNumber}`;
+        html = buildPaymentConfirmationEmailHtml({
+          recipientName: params.recipientName || params.vendorName,
+          poNumber: params.poNumber,
+          amount: Number(params.amount || params.amountPaid) || 0,
+          paymentMode: params.paymentMode,
+          transactionRef: params.transactionRef || params.voucherNumber || `TXN-${Date.now()}`,
+          paymentDate: params.paymentDate,
+          branchName: params.branchName,
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Payment Advice: Payment of ₹${params.amount || params.amountPaid} processed.`;
+        break;
+      }
+
+      case 'sendStoreStockIssuanceNotification': {
+        subject = `SGPC Store: Goods Issuance - ${params.itemName}`;
+        html = buildStoreStockIssuanceEmailHtml({
+          itemName: params.itemName,
+          quantity: Number(params.quantity || params.itemCount) || 0,
+          issuedTo: params.issuedTo || params.recipientDepartment || 'Department Staff',
+          balanceRemaining: Number(params.balanceRemaining) || 0,
+          issuedBy: params.issuedBy || 'Store Incharge',
+          branchName: params.branchName,
+          remarks: params.remarks,
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Store: Stock Issued for ${params.itemName}.`;
+        break;
+      }
+
+      case 'sendLowStockCriticalAlertNotification': {
+        subject = `SGPC Store Critical Alert: Low Stock Warning for ${params.itemName}`;
+        html = buildLowStockCriticalAlertEmailHtml({
+          itemName: params.itemName,
+          currentQuantity: Number(params.currentQuantity) || 0,
+          minStockLevel: Number(params.minStockLevel || params.minThreshold) || 0,
+          branchName: params.branchName,
+          storeKeeperName: params.storeKeeperName,
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Store Alert: Item ${params.itemName} has reached critical low quantity (${params.currentQuantity}).`;
+        break;
+      }
+
+      case 'sendGrantSanctionNotification': {
+        subject = `SGPC Grants Directive: Grant Sanction Order for ${params.grantName || params.beneficiaryName}`;
+        html = buildGrantSanctionOrderEmailHtml({
+          grantName: params.grantName || params.beneficiaryName,
+          sanctionedAmount: Number(params.sanctionedAmount) || 0,
+          branchName: params.branchName,
+          sanctionedBy: params.sanctionedBy,
+          purpose: params.purpose,
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Grants: Sanction Order for ₹${params.sanctionedAmount}.`;
+        break;
+      }
+
+      case 'sendGrantPurchasePermissionNotification': {
+        subject = `SGPC Grants Directive: Purchase Permission for ${params.grantName || params.institutionName}`;
+        html = buildGrantPurchasePermissionEmailHtml({
+          permissionId: params.permissionId || params.permissionOrderNumber || `PERM-${Date.now()}`,
+          grantName: params.grantName || params.institutionName,
+          allowedAmount: Number(params.allowedAmount || params.approvedAmount) || 0,
+          sanctionedBy: params.sanctionedBy || params.authorizedBy,
+          validUntil: params.validUntil,
+          branchName: params.branchName,
+          portalUrl: params.portalUrl,
+        });
+        text = `SGPC Grants: Purchase Permission for ₹${params.allowedAmount || params.approvedAmount}.`;
+        break;
+      }
+
       case 'sendEmailInvitation': {
-        subject = `Invitation to join SGPC Ledger: ${params.role.toUpperCase()}`;
-        html = `<div style="font-family:sans-serif;color:#333;"><h2>Welcome to SGPC Ledger</h2><p>You have been invited to join the system as a <strong>${params.role}</strong>.</p><p><strong>Branch:</strong> ${params.branch}</p><p><a href="${params.portalUrl}">Click here to accept the invitation and set up your account.</a></p></div>`;
+        subject = `Invitation to join SGPC Ledger: ${(params.role || 'Staff').toUpperCase()}`;
+        html = `<div style="font-family:sans-serif;color:#333;"><h2>Welcome to SGPC Ledger</h2><p>You have been invited to join the system as a <strong>${params.role}</strong>.</p><p><strong>Branch:</strong> ${params.branch || 'Central Branch'}</p><p><a href="${params.portalUrl || 'https://sgpcledger.org/login'}">Click here to accept the invitation and set up your account.</a></p></div>`;
         text = subject;
         break;
       }
@@ -163,6 +386,10 @@ export async function POST(req: Request) {
 
       default:
         return NextResponse.json({ success: false, error: `Unknown action: ${action}` }, { status: 400 });
+    }
+
+    if (!toEmail || !toEmail.includes('@')) {
+      return NextResponse.json({ success: false, error: 'Valid recipient email required.' }, { status: 400 });
     }
 
     // Pass resolved credentials explicitly so delivery works even after a server restart

@@ -121,7 +121,10 @@ export function useDoc<T = any>(
       }
     );
 
-    return () => unsubscribe();
+    return () => {
+      // Delay unsubscription slightly to avoid Firebase SDK HMR target ID (ca9/b815) races
+      setTimeout(() => unsubscribe(), 10);
+    };
   }, [memoizedDocRef]);
 
   return { data, isLoading, error };

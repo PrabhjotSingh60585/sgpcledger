@@ -21,6 +21,7 @@ import {
   resolveRealUserProfile,
   syncUserIdentityToCloud,
 } from '@/lib/user-identity-resolver';
+import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
 
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
@@ -28,6 +29,7 @@ interface DataContextType {
   currentUserProfile: UserProfile | null;
   currentUserRole: 'admin' | 'branch' | 'user';
   isSuperAdmin: boolean;
+  canApproveSalaryAdvances: boolean;
   enabledFeatures: Record<string, boolean>;
   rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
   userPermissionOverrides: UserPermissionOverrides;
@@ -435,7 +437,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const isAdmin = React.useMemo(() => {
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-    return currentUserProfile?.role === 'admin' || cleanUserEmail === 'iadesgpc@gmail.com' || cleanProfileEmail === 'iadesgpc@gmail.com';
+    const displayName = (currentUserProfile?.displayName || '').toUpperCase();
+    const designation = (currentUserProfile?.designation || '').toUpperCase();
+    
+    return currentUserProfile?.role === 'admin' || 
+           cleanUserEmail === 'iadesgpc@gmail.com' || 
+           cleanProfileEmail === 'iadesgpc@gmail.com' ||
+           displayName.includes('INTERNAL AUDITOR') ||
+           designation.includes('INTERNAL AUDITOR');
   }, [currentUserProfile, user]);
   
   const isBranch = React.useMemo(() => {
@@ -446,6 +455,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [currentUserProfile, isSuperAdmin, isAdmin, user]);
   
   const currentUserRole = React.useMemo((): 'admin' | 'branch' | 'user' => isAdmin ? 'admin' : isBranch ? 'branch' : 'user', [isAdmin, isBranch]);
+
+  const canApproveSalaryAdvances = React.useMemo(() => {
+    return canApproveSalaryAdvance(user, currentUserProfile).allowed;
+  }, [user, currentUserProfile]);
 
   const branchRootId = React.useMemo(() => {
     if (!user) return null; 
@@ -1056,7 +1069,25 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const addAdvance = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'advances', id), { ...d, id, branchId: branchRootId, adjustedAmount: 0, status: 'Draft' }); } }, [user, db, branchRootId]);
   const deleteAdvance = React.useCallback(async (id: string, userId: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'advances', id)); }, [db, branchRootId]);
-  const updateAdvance = React.useCallback(async (id: string, uid: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'advances', id), u); }, [db, branchRootId]);
+  const updateAdvance = React.useCallback(async (id: string, uid: string, u: any) => {
+    if (!db || !branchRootId) return;
+    if (u.status === 'Approved') {
+      const existingAdv = advances?.find(a => a.id === id);
+      const isSalAdv = isSalaryAdvance(existingAdv || u, parties);
+      if (isSalAdv) {
+        const auth = canApproveSalaryAdvance(user, currentUserProfile);
+        if (!auth.allowed) {
+          toast({
+            variant: 'destructive',
+            title: 'Authorization Required',
+            description: auth.reason || `Salary advances can only be approved by Central Admin (${IADESGPC_ADMIN_EMAIL}).`,
+          });
+          throw new Error(auth.reason || `Salary advances can only be approved by Central Admin (${IADESGPC_ADMIN_EMAIL}).`);
+        }
+      }
+    }
+    await updateDoc(doc(db, 'users', branchRootId, 'advances', id), u);
+  }, [db, branchRootId, advances, parties, user, currentUserProfile, toast]);
   
   const addManualCredit = React.useCallback(async (cr: any[]) => { if (!user || !db || !branchRootId) return; const batch = writeBatch(db); for (const it of cr) { const id = uuidv4(); const h = parties?.find(p => p.id === it.budgetHeadId); const dt = new Date(it.date); const isF = dt >= FISCAL_2026_START; batch.set(doc(db, 'users', branchRootId, 'advances', id), { id, requestId: `manual_${Date.now()}`, partyId: user.uid, date: dt.toISOString(), budget: h?.name || it.description || 'Manual Credit', description: it.description || 'Opening Balance / Credit', budgetHeadId: it.budgetHeadId, amount: it.amount, approvedAmount: it.amount, adjustedAmount: 0, status: 'Approved', userId: user.uid, branchId: branchRootId, bankAccountId: it.bankAccountId, type: 'manual_credit' }); if (h && isF) batch.update(doc(db, 'users', branchRootId, 'parties', h.id), { preapprovedAmount: (h.preapprovedAmount || 0) + it.amount }); } await batch.commit(); }, [user, db, branchRootId, parties, FISCAL_2026_START]);
   const addOpeningBalanceCredit = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'advances', id), { id, requestId: `open_${Date.now()}`, partyId: user.uid, date: new Date(d.date).toISOString(), budget: 'Opening Balance', description: 'Bank Opening Balance', amount: d.amount, approvedAmount: d.amount, adjustedAmount: 0, status: 'Approved', userId: user.uid, branchId: branchRootId, bankAccountId: d.bankAccountId, type: 'manual_credit' }); } }, [user, db, branchRootId]);
@@ -1642,6 +1673,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     fiscalBudgets: fiscalBudgets || [], addFiscalBudget, updateFiscalBudget, deleteFiscalBudget,
     workflowDefinitions: workflowDefinitions || [], approvalRequests: approvalRequests || [], addWorkflowDefinition, updateWorkflowDefinition, deleteWorkflowDefinition, createApprovalRequest, processApprovalAction,
     parties: parties || [], advances: advances || [], expenses: expenses || [], bills: bills || [], purchaseOrders: purchaseOrders || [], bankDetails: bankDetails || [], 
+    canApproveSalaryAdvances, 
     salaries: salaries || [], employees: employees || [], salaryStructures: salaryStructures || [], employeeGroups: employeeGroups || [], shifts: shifts || [], 
     teamMembers: teamMembers || [], roles: roles || [], contractTypes: contractTypes || [], stockItems: stockItems || [], stockCategories: stockCategories || [], stockLedgerEntries: stockLedgerEntries || [], stores: stores || [], storeItems: storeItems || [], storeLedgerEntries: storeLedgerEntries || [], 
     fixedAssets: fixedAssets || [],

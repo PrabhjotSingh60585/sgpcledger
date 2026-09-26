@@ -41,10 +41,17 @@ import {
   Edit3,
   PlusCircle,
   Building2,
-  Globe2
+  Globe2,
+  Fingerprint,
+  Webhook,
+  Link as LinkIcon,
+  Edit,
+  Lock,
+  Unlock,
+  Settings2
 } from 'lucide-react';
 import { format } from 'date-fns';
-import type { BiometricRecord, Salary, HolidayItem, HolidayCategory, AttendanceTimeLimits } from '@/lib/types';
+import type { BiometricRecord, Salary, HolidayItem, HolidayCategory, AttendanceTimeLimits, AttendanceLog } from '@/lib/types';
 import HolidayCalendarTab from './holiday-calendar-tab';
 import DetailedAttendanceReport from './detailed-attendance-report';
 import { fetchBiometricLogsAction, syncGoogleCalendarHolidaysAction } from '@/app/actions';
@@ -62,16 +69,19 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogClose,
 } from '@/components/ui/dialog';
 import {
   parseUniversalAttendanceFile,
   type AttendanceParseResult,
   type EmployeeAttendanceSummary
 } from '@/lib/attendance-parser';
-import { writeBatch, doc } from 'firebase/firestore';
+import { writeBatch, doc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc, onSnapshot, orderBy, limit } from 'firebase/firestore';
+import { isGenuineUid } from '@/lib/user-identity-resolver';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
+import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
 
 function BiometricUploadCard() {
   const {
@@ -88,6 +98,8 @@ function BiometricUploadCard() {
     getGroupName,
   } = useData();
   const firestore = useFirestore();
+  const db = firestore;
+  const currentBranchId = branchRootId;
   const { toast } = useToast();
 
   const [file, setFile] = React.useState<File | null>(null);
@@ -97,6 +109,11 @@ function BiometricUploadCard() {
   const [parseResult, setParseResult] = React.useState<AttendanceParseResult | null>(null);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
   const [expandedEmployeeId, setExpandedEmployeeId] = React.useState<string | null>(null);
+  const [mappingOpen, setMappingOpen] = React.useState(false);
+  const [unmatchedProfiles, setUnmatchedProfiles] = React.useState<{id: string, name: string}[]>([]);
+  const [currentSyncFile, setCurrentSyncFile] = React.useState<File | null>(null);
+  const [localMapping, setLocalMapping] = React.useState<Record<string, string>>({});
+  const [isSavingMapping, setIsSavingMapping] = React.useState(false);
 
   // Target Period Configuration
   const today = new Date();
@@ -108,7 +125,6 @@ function BiometricUploadCard() {
   const [singlePunchPolicy, setSinglePunchPolicy] = React.useState<'half_day' | 'present' | 'absent'>('half_day');
   const [considerSundaysAsOff, setConsiderSundaysAsOff] = React.useState<boolean>(true);
   const [includeHolidays, setIncludeHolidays] = React.useState<boolean>(true);
-  const [autoUpdateDraftSalaries, setAutoUpdateDraftSalaries] = React.useState<boolean>(true);
 
   // Biometric Time Limits
   const [enforceTimeLimits, setEnforceTimeLimits] = React.useState<boolean>(false);
@@ -119,14 +135,298 @@ function BiometricUploadCard() {
   const [minHalfDayHours, setMinHalfDayHours] = React.useState<number>(4);
   const [showTimeLimitsSettings, setShowTimeLimitsSettings] = React.useState<boolean>(false);
 
+  // Biometric Webhook Settings State
+  const [biometricApiOpen, setBiometricApiOpen] = React.useState(false);
+  const [localIp, setLocalIp] = React.useState('');
+  const [localPort, setLocalPort] = React.useState('4370');
+  const [mysqlHost, setMysqlHost] = React.useState('');
+  const [mysqlUser, setMysqlUser] = React.useState('');
+  const [mysqlPassword, setMysqlPassword] = React.useState('');
+  const [mysqlDatabase, setMysqlDatabase] = React.useState('');
+  const [mysqlPort, setMysqlPort] = React.useState('3306');
+  const [isSavingLocal, setIsSavingLocal] = React.useState(false);
+  const [isTestingLocal, setIsTestingLocal] = React.useState(false);
+  const [apiKey, setApiKey] = React.useState<any>(null);
+  const [isGeneratingKey, setIsGeneratingKey] = React.useState(false);
+  const [isTestingKey, setIsTestingKey] = React.useState(false);
+
   // Holiday Management & Calendar State
   const [holidayManagerOpen, setHolidayManagerOpen] = React.useState<boolean>(false);
   const [isSyncingGoogleHolidays, setIsSyncingGoogleHolidays] = React.useState<boolean>(false);
   const [calendarMonth, setCalendarMonth] = React.useState<Date>(new Date(today.getFullYear(), today.getMonth(), 1));
+  // Spreadsheet & Formula Dialog State
+  const [spreadsheetDialogOpen, setSpreadsheetDialogOpen] = React.useState<boolean>(false);
+
+  // Attendance Inline Correction Handlers for Audit
+  const handleToggleAuditDayStatus = (empId: string, day: number) => {
+    if (!parseResult) return;
+    const cycle: Record<string, 'P' | 'HD' | 'OD' | 'WO' | 'H' | 'A' | 'LWP'> = {
+      P: 'HD',
+      HD: 'OD',
+      OD: 'WO',
+      WO: 'H',
+      H: 'A',
+      A: 'LWP',
+      LWP: 'P',
+      CL: 'P',
+      ML: 'P',
+    };
+
+    const updatedSummaries = parseResult.summaries.map(s => {
+      if (s.employee.id !== empId) return s;
+      const currentStatus = s.dailyStatus[day]?.status || 'A';
+      const nextStatus = cycle[currentStatus] || 'P';
+
+      const newDailyStatus = {
+        ...s.dailyStatus,
+        [day]: {
+          ...s.dailyStatus[day],
+          date: `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`,
+          day,
+          status: nextStatus,
+          remarks: `Corrected to ${nextStatus}`,
+        }
+      };
+
+      // Recompute counts for this employee
+      let pCount = 0;
+      let hdCount = 0;
+      let odCount = 0;
+      let sunCount = 0;
+      let holCount = 0;
+      let absCount = 0;
+      let lwpCount = 0;
+
+      for (let d = 1; d <= s.totalDays; d++) {
+        const st = newDailyStatus[d]?.status || 'A';
+        if (st === 'P') pCount++;
+        else if (st === 'HD') hdCount++;
+        else if (st === 'OD') odCount++;
+        else if (st === 'WO') sunCount++;
+        else if (st === 'H') holCount++;
+        else if (st === 'LWP') lwpCount++;
+        else if (st === 'A') absCount++;
+      }
+
+      const netLwp = lwpCount + absCount;
+      const payable = Math.max(0, pCount + (hdCount * 0.5) + odCount + sunCount + holCount - (s.breakDays || 0) - netLwp);
+      const baseAmt = Number(s.employee.amount) || 0;
+      const prorated = s.employee.calculationSource === 'Daily Wage' 
+        ? Math.round(baseAmt * payable) 
+        : (s.totalDays > 0 ? Math.round((baseAmt / s.totalDays) * payable) : 0);
+
+      return {
+        ...s,
+        presentDays: pCount,
+        halfDays: hdCount,
+        onDutyDays: odCount,
+        sundaysOff: sunCount,
+        holidaysOff: holCount,
+        unexcusedAbsents: absCount,
+        lwp: netLwp,
+        payableDays: payable,
+        proratedBasic: prorated,
+        dailyStatus: newDailyStatus,
+      };
+    });
+
+    let totalP = 0, totalHD = 0, totalOD = 0, totalHol = 0, totalL = 0, totalPay = 0;
+    updatedSummaries.forEach(s => {
+      totalP += s.presentDays;
+      totalHD += s.halfDays;
+      totalOD += s.onDutyDays;
+      totalHol += (s.sundaysOff + s.holidaysOff);
+      totalL += s.lwp;
+      totalPay += s.payableDays;
+    });
+
+    setParseResult({
+      ...parseResult,
+      summaries: updatedSummaries,
+      stats: {
+        ...parseResult.stats,
+        totalPresentDays: totalP,
+        totalHalfDays: totalHD,
+        totalOnDutyDays: totalOD,
+        totalHolidaysAndOff: totalHol,
+        totalLwpDays: totalL,
+        totalPayableDays: totalPay,
+      }
+    });
+  };
+
+  const handleUpdateAuditBreakDays = (empId: string, val: number) => {
+    if (!parseResult) return;
+    const breakD = Math.max(0, val);
+    const updatedSummaries = parseResult.summaries.map(s => {
+      if (s.employee.id !== empId) return s;
+      const payable = Math.max(0, s.presentDays + (s.halfDays * 0.5) + s.onDutyDays + s.sundaysOff + s.holidaysOff - breakD - s.lwp);
+      const baseAmt = Number(s.employee.amount) || 0;
+      const prorated = s.employee.calculationSource === 'Daily Wage'
+        ? Math.round(baseAmt * payable)
+        : (s.totalDays > 0 ? Math.round((baseAmt / s.totalDays) * payable) : 0);
+      return {
+        ...s,
+        breakDays: breakD,
+        payableDays: payable,
+        proratedBasic: prorated,
+      };
+    });
+    setParseResult({ ...parseResult, summaries: updatedSummaries });
+  };
 
   React.useEffect(() => {
     setCalendarMonth(new Date(year, month - 1, 1));
   }, [year, month]);
+
+  // Load API Key for Biometric Webhook
+  React.useEffect(() => {
+    if (!currentBranchId || !db || !biometricApiOpen) return;
+    
+    let isMounted = true;
+    
+    // Fetch API Key
+    const fetchApiKey = async () => {
+      try {
+        const q = query(
+          collection(db, 'api_keys'),
+          where('branchId', '==', currentBranchId),
+          where('status', '==', 'active')
+        );
+        const snapshot = await getDocs(q);
+        if (!isMounted) return;
+        
+        if (!snapshot.empty) {
+          setApiKey({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() });
+        } else {
+          setApiKey(null);
+        }
+      } catch (err) {
+        console.warn("Failed to fetch API key", err);
+      }
+    };
+    
+    fetchApiKey();
+
+    // Fetch Local Config
+    fetch('/api/biometric/config').then(r=>r.json()).then(res => {
+      if (!isMounted) return;
+      if (res.success && res.data) {
+        setLocalIp(res.data.machine?.ip || '');
+        setLocalPort(res.data.machine?.port?.toString() || '4370');
+        setMysqlHost(res.data.mysql?.host || '');
+        setMysqlUser(res.data.mysql?.user || '');
+        setMysqlDatabase(res.data.mysql?.database || '');
+        setMysqlPort(res.data.mysql?.port?.toString() || '3306');
+      }
+    }).catch(console.error);
+
+    return () => {
+      isMounted = false;
+    };
+  }, [currentBranchId, db, biometricApiOpen]);
+
+  const saveLocalConfig = async () => {
+    setIsSavingLocal(true);
+    try {
+      await fetch('/api/biometric/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ip: localIp, port: parseInt(localPort),
+          mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort: parseInt(mysqlPort)
+        })
+      });
+      toast({ title: 'Saved', description: 'Hardware configuration saved successfully.' });
+    } catch(e:any) {
+      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } finally {
+      setIsSavingLocal(false);
+    }
+  };
+
+  const testLocalConnection = async (type: 'tcp'|'mysql') => {
+    setIsTestingLocal(true);
+    try {
+      const res = await fetch('/api/biometric/test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type,
+          ip: localIp, port: parseInt(localPort),
+          mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort: parseInt(mysqlPort)
+        })
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast({ title: 'Connection Successful', description: data.message });
+      } else {
+        toast({ variant: 'destructive', title: 'Connection Failed', description: data.error });
+      }
+    } catch (e:any) {
+      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } finally {
+      setIsTestingLocal(false);
+    }
+  };
+
+  const generateApiKey = async () => {
+    if (!currentBranchId || !currentUser?.uid || !db) return;
+    setIsGeneratingKey(true);
+    try {
+        const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId));
+        const snapshot = await getDocs(q);
+        const activeDocs = snapshot.docs.filter(d => d.data().status === 'active');
+        const batchPromises = activeDocs.map(d => updateDoc(doc(db, 'api_keys', d.id), { status: 'revoked' }));
+        await Promise.all(batchPromises);
+
+        const array = new Uint8Array(16);
+        crypto.getRandomValues(array);
+        const newKey = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+        
+        const newDocRef = await addDoc(collection(db, 'api_keys'), {
+            branchId: currentBranchId,
+            key: newKey,
+            name: 'Biometric Default Key',
+            status: 'active',
+            createdAt: new Date().toISOString(),
+            createdBy: currentUser.uid,
+        });
+
+        setApiKey({
+            id: newDocRef.id, branchId: currentBranchId, key: newKey,
+            name: 'Biometric Default Key', status: 'active',
+            createdAt: new Date().toISOString(), createdBy: currentUser.uid,
+        });
+        toast({ title: 'Success', description: 'New API Key generated successfully.' });
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Error', description: `Failed to generate API Key: ${error}` });
+    } finally {
+        setIsGeneratingKey(false);
+    }
+  };
+
+  const runLiveTest = async () => {
+    if (!apiKey || !currentBranchId) return;
+    setIsTestingKey(true);
+    try {
+        const res = await fetch('/api/biometric/test', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey.key}` },
+            body: JSON.stringify({ type: 'webhook', branchId: currentBranchId })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            toast({ title: 'Test Successful', description: 'API Endpoint successfully received and processed the test payload.' });
+        } else {
+            toast({ variant: 'destructive', title: 'Test Failed', description: data.error || 'The test request failed.' });
+        }
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Test Error', description: String(error) });
+    } finally {
+        setIsTestingKey(false);
+    }
+  };
 
   const fileInputRef = React.useRef<HTMLInputElement>(null);
 
@@ -288,42 +588,114 @@ function BiometricUploadCard() {
   }, [holidays, month, year]);
 
   const handleDirectSync = async () => {
+    if (!firestore || !branchRootId) {
+      toast({ variant: 'destructive', title: "Configuration Error", description: "Database or Branch context missing." });
+      return;
+    }
+    
     setIsSyncing(true);
     try {
       const startDate = format(new Date(year, month - 1, 1), 'yyyy-MM-dd');
       const endDate = format(new Date(year, month, 0), 'yyyy-MM-dd');
-      const serverEndpoint = "http://166.0.242.36:90/";
-
-      const { data, error } = await fetchBiometricLogsAction(serverEndpoint, startDate, endDate);
-
-      if (error) throw new Error(error);
-      if (data && data.length > 0) {
-        // Convert to synthetic JSON/CSV file and parse
-        const lines = ["UserID\tDateTime\tVerifyMode\tInOutMode"];
-        for (const log of data) {
-          const uid = log.UserID || log.uid || log.id;
-          const dt = `${log.Date || log.date} ${log.CheckIn || log.time || '09:00:00'}`;
-          lines.push(`${uid}\t${dt}\t1\t0`);
-          if (log.CheckOut && log.CheckOut !== log.CheckIn) {
-            lines.push(`${uid}\t${log.Date || log.date} ${log.CheckOut}\t1\t1`);
-          }
+      
+      // 1. Fetch from Cloud Webhook Firestore Collection
+      let cloudData: any[] = [];
+      try {
+        const q = query(collection(firestore, 'attendance_logs'), limit(10000));
+        const snapshot = await getDocs(q);
+        cloudData = snapshot.docs.map(doc => doc.data()).filter((d: any) => {
+          if (!branchRootId) return true;
+          return d.branchId === branchRootId ||
+                 d.branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' ||
+                 d.branchId === 'babaajapalsingh@gmail.com' ||
+                 !d.branchId;
+        });
+      } catch (err) {
+        console.warn("Firestore attendance_logs query notice:", err);
+      }
+      
+      // 2. Fetch from Local Network API (Machine Direct Pull)
+      let localData: any[] = [];
+      try {
+        const res = await fetch(`/api/biometric/logs?raw=true&month=${year}-${String(month).padStart(2, '0')}`);
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data)) {
+          localData = json.data;
         }
+      } catch (err) {
+        console.warn("Local API fetch failed:", err);
+      }
+
+      const lines = ["UserID\tDateTime\tVerifyMode\tInOutMode"];
+      let totalRecords = 0;
+      const seenPunches = new Set<string>();
+
+      // 3. Process Cloud Data
+      const cloudFiltered = cloudData.filter((log: any) => {
+        if (!log.punchTime) return false;
+        const normalizedTime = log.punchTime.replace('T', ' ');
+        const logDate = normalizedTime.substring(0, 10);
+        return logDate >= startDate && logDate <= endDate;
+      });
+      
+      for (const log of cloudFiltered) {
+        const uid = String(log.biometricId || log.employeeId || '').trim();
+        if (!uid) continue;
+        const normalizedTime = log.punchTime.replace('T', ' ').trim();
+        const parts = normalizedTime.split(' ');
+        const logDate = parts[0]?.substring(0, 10) || '';
+        const logTime = (parts.length > 1 ? parts[parts.length - 1] : '09:00:00').substring(0, 8);
+        const dt = `${logDate} ${logTime}`;
+        const punchKey = `${uid}_${dt}`;
+        if (seenPunches.has(punchKey)) continue;
+        seenPunches.add(punchKey);
+
+        const mode = (log.punchType && log.punchType.toLowerCase().includes('out')) ? '1' : '0';
+        lines.push(`${uid}\t${dt}\t1\t${mode}`);
+        totalRecords++;
+      }
+
+      // 4. Process Local Data
+      const localFiltered = localData.filter((punch: any) => {
+        return punch.logDate >= startDate && punch.logDate <= endDate;
+      });
+      
+      for (const punch of localFiltered) {
+        const uid = String(punch.biometricId || '').trim();
+        if (!uid) continue;
+        const logDate = String(punch.logDate || '').substring(0, 10);
+        const rawTime = String(punch.logTime || '').trim();
+        const timeParts = rawTime.split(' ');
+        const logTime = (timeParts.length > 1 ? timeParts[timeParts.length - 1] : rawTime).substring(0, 8);
+        const dt = `${logDate} ${logTime}`;
+        const punchKey = `${uid}_${dt}`;
+        if (seenPunches.has(punchKey)) continue;
+        seenPunches.add(punchKey);
+
+        const mode = (punch.direction && punch.direction.toUpperCase().includes('OUT')) ? '1' : '0';
+        lines.push(`${uid}\t${dt}\t1\t${mode}`);
+        totalRecords++;
+      }
+
+      if (totalRecords > 0) {
+        // Convert to synthetic JSON/CSV file and parse
         const blob = new Blob([lines.join("\n")], { type: 'text/plain' });
         const synthFile = new File([blob], "terminal_live_sync.log");
         await runUniversalParser(synthFile);
-        toast({ title: "Live Sync Active", description: `Captured ${data.length} records from terminal.` });
+        toast({ title: "Sync Active", description: `Captured ${totalRecords} records from Cloud and Local API.` });
       } else {
-        toast({ title: "No Data Found", description: "No punch logs returned for the period." });
+        toast({ title: "No Data Found", description: `No punch logs returned for ${startDate} to ${endDate} from any source.` });
       }
     } catch (e: any) {
-      toast({ variant: 'destructive', title: "Link Failure", description: e.message });
+      toast({ variant: 'destructive', title: "Sync Failure", description: e.message });
     } finally {
       setIsSyncing(false);
     }
   };
 
-  const runUniversalParser = async (targetFile: File) => {
+  const runUniversalParser = async (targetFile: File, skipMapping = false) => {
     setIsProcessing(true);
+    setCurrentSyncFile(targetFile);
     try {
       const result = await parseUniversalAttendanceFile(targetFile, {
         month,
@@ -349,12 +721,25 @@ function BiometricUploadCard() {
         throw new Error("No employee attendance could be recognized. Please ensure the file contains valid Biometric IDs or staff names.");
       }
 
-      setParseResult(result);
-      setConfirmOpen(true);
-      toast({
-        title: "Attendance Processed",
-        description: `Recognized ${result.totalPunches} punch records across ${result.stats.matchedStaff} matched staff.`,
+      const unmatchedMap = new Map<string, string>();
+      result.unmatchedRecords.forEach(r => {
+        if (!unmatchedMap.has(r.employeeId)) {
+          unmatchedMap.set(r.employeeId, r.name || `Unknown ID: ${r.employeeId}`);
+        }
       });
+
+      if (!skipMapping && unmatchedMap.size > 0) {
+        setUnmatchedProfiles(Array.from(unmatchedMap.entries()).map(([id, name]) => ({ id, name })));
+        setLocalMapping({});
+        setMappingOpen(true);
+      } else {
+        setParseResult(result);
+        setConfirmOpen(true);
+        toast({
+          title: "Attendance Processed",
+          description: `Recognized ${result.totalPunches} punch records across ${result.stats.matchedStaff} matched staff.`,
+        });
+      }
     } catch (err: any) {
       toast({
         variant: 'destructive',
@@ -363,6 +748,40 @@ function BiometricUploadCard() {
       });
     } finally {
       setIsProcessing(false);
+    }
+  };
+
+  const handleSaveMapping = async () => {
+    if (!db) return;
+    setIsSavingMapping(true);
+    try {
+      const promises: Promise<void>[] = [];
+      Object.entries(localMapping).forEach(([biometricId, employeeId]) => {
+        if (employeeId) {
+          const empRef = doc(db, 'employees', employeeId);
+          promises.push(updateDoc(empRef, { biometricId }));
+          
+          // Optimistic update so immediate re-parse sees the change
+          const emp = employees?.find(e => e.id === employeeId);
+          if (emp) emp.biometricId = biometricId;
+        }
+      });
+      
+      await Promise.all(promises);
+      toast({ title: "Mappings Saved", description: "Biometric IDs updated successfully." });
+      setMappingOpen(false);
+      
+      // Small delay to allow react context updates, though optimistic update handles it too
+      setTimeout(() => {
+         if (currentSyncFile) {
+           runUniversalParser(currentSyncFile, true);
+         }
+         setIsSavingMapping(false);
+      }, 500);
+
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: "Mapping Failed", description: e.message });
+      setIsSavingMapping(false);
     }
   };
 
@@ -495,50 +914,9 @@ function BiometricUploadCard() {
       // 1. Save all biometric records to biometricData/{branchId}
       await saveBiometricData(parseResult.records);
 
-      // 2. Automatically update Draft Salaries if option enabled
-      if (autoUpdateDraftSalaries) {
-        const batch = writeBatch(firestore);
-        const totalDays = new Date(year, month, 0).getDate();
-
-        for (const summary of parseResult.summaries) {
-          const emp = summary.employee;
-          // Find existing salary record for employee for month & year
-          const existingSalary = (salaries || []).find(
-            s => s.employeeId === emp.id && s.month === month && s.year === year
-          );
-
-          const sid = existingSalary ? existingSalary.id : uuidv4();
-          const docRef = doc(firestore, 'salaries', sid);
-
-          const draftData: Partial<Salary> = {
-            id: sid,
-            employeeId: emp.id,
-            branchId,
-            month,
-            year,
-            totalDays,
-            cl: summary.casualLeaves,
-            ml: summary.medicalLeaves,
-            lwp: summary.lwp,
-            breakDays: summary.breakDays || 0,
-            payableDays: summary.payableDays,
-            baseAmount: Number(emp.amount) || 0,
-            basicSalary: summary.proratedBasic,
-            status: 'draft',
-            createdBy: existingSalary?.createdBy || currentUser.uid,
-            isLocked: false,
-            description: `Attendance Sync (${summary.presentDays}P, ${summary.halfDays}HD, ${summary.onDutyDays}OD, ${summary.lwp}LWP)`,
-          };
-
-          batch.set(docRef, draftData, { merge: true });
-        }
-
-        await batch.commit();
-      }
-
       toast({
         title: "Audit Sync Complete",
-        description: `Successfully updated attendance for ${parseResult.stats.matchedStaff} staff members and synchronized draft salaries.`,
+        description: `Successfully synchronized raw biometric attendance records for ${parseResult.stats.matchedStaff} staff members.`,
       });
 
       setConfirmOpen(false);
@@ -656,13 +1034,6 @@ function BiometricUploadCard() {
             <Switch id="holidays-switch" checked={includeHolidays} onCheckedChange={setIncludeHolidays} />
             <Label htmlFor="holidays-switch" className="text-xs font-black cursor-pointer">
               Predefined Holidays (Paid)
-            </Label>
-          </div>
-
-          <div className="flex items-center space-x-3 p-3.5 rounded-2xl bg-white border shadow-sm">
-            <Switch id="draft-sync-switch" checked={autoUpdateDraftSalaries} onCheckedChange={setAutoUpdateDraftSalaries} />
-            <Label htmlFor="draft-sync-switch" className="text-xs font-black cursor-pointer">
-              Auto-Sync Draft Salaries
             </Label>
           </div>
         </div>
@@ -928,10 +1299,10 @@ function BiometricUploadCard() {
           </div>
         </div>
 
-        {/* Action Blocks (Direct Server & Manual Archive) */}
-        <div className="flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-12 pt-6">
+        {/* Action Blocks (Direct Server, Biometric Webhook & Manual Archive) */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 pt-6">
           {/* Direct Terminal Link */}
-          <div className="flex-1 w-full max-w-md flex flex-col items-center gap-4 p-8 rounded-3xl bg-slate-900 text-white shadow-xl group text-center">
+          <div className="w-full flex flex-col items-center gap-4 p-8 rounded-3xl bg-slate-900 text-white shadow-xl group text-center">
             <div className="text-[10px] font-black uppercase tracking-widest text-amber-400">Direct Terminal Link</div>
             <div className="h-20 w-20 rounded-2xl bg-white/10 flex items-center justify-center shadow-inner group-hover:scale-105 transition-transform">
               <Server className="w-8 h-8 text-amber-400" />
@@ -940,21 +1311,49 @@ function BiometricUploadCard() {
               <p className="font-black text-sm">Real-time Biometric Clock</p>
               <p className="text-[11px] text-slate-400">Sync directly from LAN biometric device / time server.</p>
             </div>
+            <div className="flex flex-col gap-2 w-full mt-2">
+              <Button
+                size="lg"
+                className="w-full rounded-2xl h-11 font-black uppercase text-[10px] tracking-widest shadow-lg bg-amber-500 hover:bg-amber-600 text-slate-950 gap-2"
+                onClick={handleDirectSync}
+                disabled={isSyncing}
+              >
+                {isSyncing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}
+                Sync Terminal Logs
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full rounded-2xl h-9 font-black uppercase text-[9px] tracking-widest border-slate-700 text-slate-400 hover:bg-slate-800 hover:text-white"
+                onClick={() => setBiometricApiOpen(true)}
+              >
+                <Settings2 className="h-3 w-3 mr-1" /> Configure Hardware
+              </Button>
+            </div>
+          </div>
+
+          {/* Cloud Biometric Webhook */}
+          <div className="w-full flex flex-col items-center gap-4 p-8 rounded-3xl bg-emerald-50 border-2 border-emerald-200 shadow-xl group text-center">
+            <div className="text-[10px] font-black uppercase tracking-widest text-emerald-700">Cloud Webhook</div>
+            <div className="h-20 w-20 rounded-2xl bg-emerald-100 flex items-center justify-center text-emerald-600 shadow-inner group-hover:scale-105 transition-transform">
+              <Webhook className="w-8 h-8 text-emerald-600" />
+            </div>
+            <div className="space-y-1">
+              <p className="font-black text-sm text-emerald-950">Remote Devices (API)</p>
+              <p className="text-[11px] text-emerald-700/80">Configure cloud devices to push attendance via secure API.</p>
+            </div>
             <Button
               size="lg"
-              className="w-full rounded-2xl h-11 font-black uppercase text-[10px] tracking-widest shadow-lg bg-amber-500 hover:bg-amber-600 text-slate-950 gap-2 mt-2"
-              onClick={handleDirectSync}
-              disabled={isSyncing}
+              variant="outline"
+              className="w-full rounded-2xl h-11 font-black uppercase text-[10px] tracking-widest border-emerald-300 text-emerald-700 hover:bg-emerald-100 gap-2 mt-2 shadow-sm"
+              onClick={() => setBiometricApiOpen(true)}
             >
-              {isSyncing ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Activity className="h-4 w-4" />}
-              Sync Terminal Logs
+              <Settings2 className="h-4 w-4" />
+              Configure Webhook
             </Button>
           </div>
 
-          <div className="text-xs font-black uppercase text-muted-foreground">OR</div>
-
           {/* Universal Archive Upload (Machine logs, PDF, XLSX) */}
-          <div className="flex-1 w-full max-w-md flex flex-col items-center gap-4 p-8 rounded-3xl bg-indigo-50/70 border-2 border-dashed border-indigo-200 shadow-xl group text-center">
+          <div className="w-full flex flex-col items-center gap-4 p-8 rounded-3xl bg-indigo-50/70 border-2 border-dashed border-indigo-200 shadow-xl group text-center">
             <div className="text-[10px] font-black uppercase tracking-widest text-indigo-700">Universal File Upload</div>
             <div className="h-20 w-20 rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-600 shadow-inner group-hover:scale-105 transition-transform">
               <Upload className="w-8 h-8 text-indigo-600" />
@@ -1005,6 +1404,15 @@ function BiometricUploadCard() {
 
               <Button
                 type="button"
+                className="w-full h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg gap-2"
+                onClick={() => setSpreadsheetDialogOpen(true)}
+              >
+                <FileSpreadsheet className="h-4 w-4" />
+                Open In-App Spreadsheet & Google Sheets
+              </Button>
+
+              <Button
+                type="button"
                 variant="outline"
                 className="w-full h-10 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-indigo-200 text-indigo-700 hover:bg-indigo-100/60 gap-1.5 shadow-sm"
                 onClick={handleDownloadAttendanceTemplate}
@@ -1016,6 +1424,152 @@ function BiometricUploadCard() {
           </div>
         </div>
       </CardContent>
+
+      {/* Biometric Webhook & Hardware Configuration Dialog */}
+      <Dialog open={biometricApiOpen} onOpenChange={setBiometricApiOpen}>
+        <DialogContent className="max-w-2xl rounded-[2rem] p-0 border-none shadow-2xl overflow-hidden bg-white">
+          <DialogHeader className="p-8 bg-slate-900 text-white pb-6">
+            <div className="flex items-center gap-2 text-emerald-400 font-black uppercase tracking-widest text-[10px] mb-2">
+              <Settings2 className="h-4 w-4" /> Hardware & API Settings
+            </div>
+            <DialogTitle className="text-2xl font-black">Biometric Integration</DialogTitle>
+            <DialogDescription className="text-slate-300">
+              Configure Webhook API for remote devices, TCP/IP for local devices, or MySQL for data handling.
+            </DialogDescription>
+          </DialogHeader>
+
+          <Tabs defaultValue="webhook" className="w-full">
+            <div className="px-8 border-b border-slate-100 bg-slate-50/50 pt-2">
+              <TabsList className="bg-transparent p-0 gap-6 h-auto">
+                <TabsTrigger value="webhook" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
+                  Cloud Webhook
+                </TabsTrigger>
+                <TabsTrigger value="tcpip" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
+                  TCP/IP (ZKTeco)
+                </TabsTrigger>
+                <TabsTrigger value="mysql" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
+                  MySQL Server
+                </TabsTrigger>
+              </TabsList>
+            </div>
+
+            <div className="p-8 max-h-[60vh] overflow-y-auto">
+              {/* Webhook Tab */}
+              <TabsContent value="webhook" className="space-y-6 mt-0">
+                <div className="space-y-3">
+                  <Label className="text-xs font-black uppercase text-slate-500">Webhook URL</Label>
+                  <div className="flex gap-2">
+                    <Input 
+                      readOnly 
+                      value={typeof window !== 'undefined' ? `${window.location.origin}/api/attendance/biometric/sync` : ''} 
+                      className="font-mono text-xs h-10 bg-slate-50"
+                    />
+                    <Button variant="outline" className="h-10 px-3" onClick={() => {
+                      navigator.clipboard.writeText(`${window.location.origin}/api/attendance/biometric/sync`);
+                      toast({ title: 'Copied', description: 'Webhook URL copied to clipboard.' });
+                    }}>
+                      Copy
+                    </Button>
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Set this as the push URL in your biometric device settings.</p>
+                </div>
+
+                <div className="space-y-3">
+                  <Label className="text-xs font-black uppercase text-slate-500">Secret API Key (Bearer Token)</Label>
+                  {apiKey ? (
+                    <div className="space-y-3">
+                      <div className="flex gap-2">
+                        <Input readOnly value={apiKey.key} className="font-mono text-xs h-10 bg-emerald-50 text-emerald-900 border-emerald-200" />
+                        <Button variant="outline" className="h-10 px-3" onClick={() => {
+                          navigator.clipboard.writeText(apiKey.key);
+                          toast({ title: 'Copied', description: 'API Key copied to clipboard.' });
+                        }}>
+                          Copy
+                        </Button>
+                      </div>
+                      <div className="flex flex-col gap-2">
+                        <Button onClick={generateApiKey} disabled={isGeneratingKey} variant="outline" className="w-full">
+                          {isGeneratingKey ? 'Regenerating...' : 'Regenerate API Key'}
+                        </Button>
+                        <Button onClick={runLiveTest} disabled={isTestingKey} className="w-full bg-slate-900 text-white hover:bg-slate-800">
+                          {isTestingKey ? 'Sending Test...' : 'Test Connection'}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center p-6 bg-slate-50 rounded-2xl border border-dashed">
+                      <p className="text-sm font-bold text-slate-500 mb-4">No active API key found.</p>
+                      <Button onClick={generateApiKey} disabled={isGeneratingKey} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+                        {isGeneratingKey ? 'Generating...' : 'Generate First API Key'}
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </TabsContent>
+
+              {/* TCP/IP Tab */}
+              <TabsContent value="tcpip" className="space-y-6 mt-0">
+                <div className="space-y-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Machine IP Address</Label>
+                    <Input value={localIp} onChange={e=>setLocalIp(e.target.value)} placeholder="e.g. 192.168.1.201" className="bg-slate-50 h-10" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Port (Default: 4370)</Label>
+                    <Input value={localPort} onChange={e=>setLocalPort(e.target.value)} placeholder="4370" className="bg-slate-50 h-10" />
+                  </div>
+                  <div className="flex gap-3 pt-4">
+                    <Button onClick={saveLocalConfig} disabled={isSavingLocal} className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 h-11 font-black">
+                      {isSavingLocal ? 'Saving...' : 'Save IP Settings'}
+                    </Button>
+                    <Button onClick={() => testLocalConnection('tcp')} disabled={isTestingLocal} variant="outline" className="flex-1 h-11 font-black">
+                      {isTestingLocal ? 'Testing...' : 'Test IP Ping'}
+                    </Button>
+                  </div>
+                </div>
+              </TabsContent>
+
+              {/* MySQL Tab */}
+              <TabsContent value="mysql" className="space-y-6 mt-0">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">MySQL Host</Label>
+                    <Input value={mysqlHost} onChange={e=>setMysqlHost(e.target.value)} placeholder="localhost" className="bg-slate-50" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Port (Default: 3306)</Label>
+                    <Input value={mysqlPort} onChange={e=>setMysqlPort(e.target.value)} placeholder="3306" className="bg-slate-50" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Database Name</Label>
+                    <Input value={mysqlDatabase} onChange={e=>setMysqlDatabase(e.target.value)} placeholder="attendance_db" className="bg-slate-50" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Table Name</Label>
+                    <Input value="AttendanceLogs (Auto)" disabled className="bg-slate-100 text-slate-400" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Username</Label>
+                    <Input value={mysqlUser} onChange={e=>setMysqlUser(e.target.value)} placeholder="root" className="bg-slate-50" />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs font-black uppercase text-slate-500">Password</Label>
+                    <Input type="password" value={mysqlPassword} onChange={e=>setMysqlPassword(e.target.value)} placeholder="Leave blank if unchanged" className="bg-slate-50" />
+                  </div>
+                </div>
+                <div className="flex gap-3 pt-4">
+                  <Button onClick={saveLocalConfig} disabled={isSavingLocal} className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 h-11 font-black">
+                    {isSavingLocal ? 'Saving...' : 'Save Database'}
+                  </Button>
+                  <Button onClick={() => testLocalConnection('mysql')} disabled={isTestingLocal} variant="outline" className="flex-1 h-11 font-black">
+                    {isTestingLocal ? 'Testing...' : 'Test SQL Link'}
+                  </Button>
+                </div>
+              </TabsContent>
+            </div>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
 
       {/* Pre-Commit Audit Dialog */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
@@ -1128,9 +1682,22 @@ function BiometricUploadCard() {
                           {isExpanded && (
                             <TableRow className="bg-slate-50/80">
                               <TableCell colSpan={11} className="p-4">
-                                <div className="space-y-2">
-                                  <div className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">
-                                    Day-by-Day Attendance Matrix for {emp.name}:
+                                <div className="space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <div className="text-[10px] font-black uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
+                                      <span>Day-by-Day Attendance Matrix for {emp.name}:</span>
+                                      <span className="text-primary font-bold">(Click any cell to correct status: P ➔ HD ➔ OD ➔ WO ➔ H ➔ A ➔ LWP)</span>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <Label className="text-[10px] font-black uppercase text-slate-500">Break Days:</Label>
+                                      <Input
+                                        type="number"
+                                        min="0"
+                                        value={summary.breakDays || 0}
+                                        onChange={(e) => handleUpdateAuditBreakDays(emp.id, Number(e.target.value))}
+                                        className="h-7 w-16 text-center font-bold text-xs bg-white rounded-lg border-indigo-200"
+                                      />
+                                    </div>
                                   </div>
                                   <div className="flex flex-wrap gap-1.5">
                                     {Array.from({ length: summary.totalDays }, (_, i) => i + 1).map(d => {
@@ -1138,10 +1705,11 @@ function BiometricUploadCard() {
                                       return (
                                         <div
                                           key={d}
-                                          className="p-1.5 rounded-xl bg-white border shadow-xs flex flex-col items-center w-12 text-center"
-                                          title={st?.remarks || `Day ${d}`}
+                                          onClick={() => handleToggleAuditDayStatus(emp.id, d)}
+                                          className="p-1.5 rounded-xl bg-white border shadow-xs flex flex-col items-center w-12 text-center cursor-pointer hover:border-primary hover:shadow-md active:scale-95 transition-all select-none group"
+                                          title={`Day ${d} (${st?.status || 'A'}) - Click to cycle status (P -> HD -> OD -> WO -> H -> A -> LWP)`}
                                         >
-                                          <span className="text-[9px] font-bold text-muted-foreground">{d}</span>
+                                          <span className="text-[9px] font-bold text-muted-foreground group-hover:text-primary">{d}</span>
                                           <div className="my-0.5">{getStatusBadge(st?.status || 'A')}</div>
                                           <span className="text-[8px] font-medium text-slate-600 truncate max-w-full">
                                             {st?.inTime && st.inTime !== '00:00' ? st.inTime.substring(0, 5) : '--:--'}
@@ -1163,15 +1731,27 @@ function BiometricUploadCard() {
             </div>
           )}
 
-          <DialogFooter className="p-4 md:p-6 bg-slate-50 border-t shrink-0 flex flex-row items-center justify-between">
-            <Button
-              variant="ghost"
-              className="rounded-xl font-bold h-11 px-6"
-              onClick={() => setConfirmOpen(false)}
-              disabled={isCommitting}
-            >
-              Discard
-            </Button>
+          <DialogFooter className="p-4 md:p-6 bg-slate-50 border-t shrink-0 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className="rounded-xl font-bold h-11 px-5 border-emerald-300 text-emerald-800 hover:bg-emerald-50 gap-2 shadow-xs"
+                onClick={() => setSpreadsheetDialogOpen(true)}
+              >
+                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                Open In-App Spreadsheet (Formulas & Google Sheets)
+              </Button>
+
+              <Button
+                variant="ghost"
+                className="rounded-xl font-bold h-11 px-6 text-slate-600 hover:bg-slate-200"
+                onClick={() => setConfirmOpen(false)}
+                disabled={isCommitting}
+              >
+                Discard
+              </Button>
+            </div>
 
             <Button
               className="rounded-xl font-black h-11 px-8 shadow-xl bg-primary hover:bg-primary/90 text-white gap-2"
@@ -1194,12 +1774,228 @@ function BiometricUploadCard() {
         </DialogContent>
       </Dialog>
 
+      {/* Biometric Mapping Dialog */}
+      <Dialog open={mappingOpen} onOpenChange={(open) => {
+          if (!isSavingMapping) setMappingOpen(open);
+      }}>
+        <DialogContent className="max-w-2xl rounded-[2rem] p-0 border-none shadow-2xl overflow-hidden bg-white">
+          <DialogHeader className="p-8 bg-indigo-900 text-white pb-6">
+            <div className="flex items-center gap-2 text-indigo-300 font-black uppercase tracking-widest text-[10px] mb-2">
+              <LinkIcon className="h-4 w-4" /> Resolve Unknown IDs
+            </div>
+            <DialogTitle className="text-2xl font-black">Biometric Mapping Required</DialogTitle>
+            <DialogDescription className="text-indigo-100/80">
+              We found attendance punches for {unmatchedProfiles.length} Biometric IDs that are not assigned to any staff member. Map them below or skip to ignore them.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="p-6 overflow-y-auto max-h-[60vh]">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-1/3">Biometric ID / Name</TableHead>
+                  <TableHead>Map to Employee</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {unmatchedProfiles.map(profile => (
+                  <TableRow key={profile.id}>
+                    <TableCell>
+                      <div className="font-bold text-slate-900">{profile.name}</div>
+                      <Badge variant="outline" className="mt-1 font-mono">{profile.id}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Select 
+                        value={localMapping[profile.id] || ''} 
+                        onValueChange={(val) => setLocalMapping(prev => ({...prev, [profile.id]: val}))}
+                      >
+                        <SelectTrigger className="w-full h-10">
+                          <SelectValue placeholder="Select Employee..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {(employees || []).map(emp => (
+                            <SelectItem key={emp.id} value={emp.id!}>{emp.name} {emp.biometricId ? `(Bio: ${emp.biometricId})` : ''}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <DialogFooter className="p-6 bg-slate-50 border-t flex flex-row items-center justify-between">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setMappingOpen(false);
+                if (currentSyncFile) runUniversalParser(currentSyncFile, true);
+              }}
+              disabled={isSavingMapping}
+            >
+              Skip & Ignore Unmapped
+            </Button>
+            <Button
+              onClick={handleSaveMapping}
+              disabled={isSavingMapping || Object.keys(localMapping).length === 0}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white"
+            >
+              {isSavingMapping ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CheckCircle2 className="h-4 w-4 mr-2" />}
+              Save Mappings & Process
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Holiday Manager Dialog (Add, Edit, Delete, Punjab Govt, SGPC, Google Calendar) */}
       <HolidayManagerDialog
         open={holidayManagerOpen}
         onOpenChange={setHolidayManagerOpen}
         defaultYear={year}
       />
+
+      {/* In-App Spreadsheet & Google Sheets Dialog */}
+      <AttendanceSpreadsheetDialog
+        open={spreadsheetDialogOpen}
+        onOpenChange={setSpreadsheetDialogOpen}
+        initialMonth={month}
+        initialYear={year}
+        initialRecords={parseResult?.records}
+        onSyncComplete={() => {
+          setConfirmOpen(false);
+          setParseResult(null);
+        }}
+      />
+    </Card>
+  );
+}
+
+function LiveLogsTab() {
+  const { currentBranchId, employees } = useData();
+  const firestore = useFirestore();
+  const db = firestore;
+  const [logs, setLogs] = React.useState<AttendanceLog[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const { toast } = useToast();
+
+  React.useEffect(() => {
+    if (!currentBranchId || !db) return;
+    let isMounted = true;
+
+    const fetchLogs = async () => {
+      try {
+        const q = query(
+          collection(db, 'attendance_logs'),
+          where('branchId', '==', currentBranchId),
+          orderBy('punchTime', 'desc'),
+          limit(100)
+        );
+        const snapshot = await getDocs(q);
+        if (!isMounted) return;
+        
+        const fetchedLogs: AttendanceLog[] = [];
+        snapshot.forEach((doc) => {
+          fetchedLogs.push({ id: doc.id, ...doc.data() } as AttendanceLog);
+        });
+        setLogs(fetchedLogs);
+      } catch (err) {
+        console.error("Failed to fetch live logs", err);
+      } finally {
+        if (isMounted) setLoading(false);
+      }
+    };
+
+    fetchLogs();
+    return () => { isMounted = false; };
+  }, [currentBranchId, db]);
+
+  const handleMapBiometricId = async (logId: string, biometricId: string, employeeId: string) => {
+    if (!db || !employeeId) return;
+    try {
+      // 1. Update the Employee with the new biometric ID
+      const empRef = doc(db, 'employees', employeeId);
+      await updateDoc(empRef, { biometricId });
+
+      // 2. Update the specific log to show it mapped
+      const logRef = doc(db, 'attendance_logs', logId);
+      await updateDoc(logRef, { employeeId });
+
+      toast({ title: 'Mapped Successfully', description: `Assigned Biometric ID ${biometricId} to staff member.` });
+      
+      // Update local state to reflect mapping
+      setLogs(logs.map(l => l.id === logId ? { ...l, employeeId } : l));
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Mapping Failed', description: err.message });
+    }
+  };
+
+  return (
+    <Card className="border shadow-sm mt-6">
+      <CardHeader className="flex flex-row items-center justify-between pb-2 border-b">
+        <div>
+          <CardTitle className="text-lg font-black tracking-tighter">Live Biometric Logs</CardTitle>
+          <CardDescription>Recent punches received from devices. Unmapped IDs can be assigned below.</CardDescription>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Refresh Feed</Button>
+      </CardHeader>
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-slate-50/50 hover:bg-slate-50/50">
+                <TableHead className="font-bold text-xs uppercase tracking-wider h-10">Time</TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider h-10">Device ID</TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider h-10">Biometric ID</TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider h-10">Matched Staff</TableHead>
+                <TableHead className="font-bold text-xs uppercase tracking-wider h-10">Action / Mode</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow><TableCell colSpan={5} className="h-24 text-center"><Loader2 className="h-4 w-4 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
+              ) : logs.length === 0 ? (
+                <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground text-sm font-medium">No recent logs found.</TableCell></TableRow>
+              ) : logs.map(log => {
+                const isUnmapped = !log.employeeId;
+                const empInfo = isUnmapped ? null : employees?.find(e => e.id === log.employeeId || e.biometricId === log.biometricId);
+                
+                return (
+                  <TableRow key={log.id}>
+                    <TableCell className="font-medium whitespace-nowrap text-sm">{new Date(log.punchTime).toLocaleString()}</TableCell>
+                    <TableCell className="text-sm text-muted-foreground">{log.deviceName || log.deviceId || 'Unknown'}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="font-mono bg-slate-50">{log.biometricId}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      {empInfo ? (
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-500" />
+                          <span className="font-bold text-sm">{empInfo.name}</span>
+                        </div>
+                      ) : (
+                        <Select onValueChange={(val) => handleMapBiometricId(log.id!, log.biometricId, val)}>
+                          <SelectTrigger className="h-8 w-[200px] border-amber-300 bg-amber-50">
+                            <SelectValue placeholder="Map to Staff..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {employees?.map(e => (
+                              <SelectItem key={e.id} value={e.id!}>{e.name} ({e.phoneNumber})</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={log.punchType?.toUpperCase().includes('IN') ? 'bg-blue-100 text-blue-800' : 'bg-purple-100 text-purple-800'}>
+                        {log.punchType || 'IN'}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
     </Card>
   );
 }
@@ -1214,7 +2010,19 @@ export default function AttendanceManagementTab() {
               value="biometric-upload"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
             >
-              <Server className="mr-2 h-3.5 w-3.5" /> Machine Import & Holidays
+              <Server className="mr-2 h-3.5 w-3.5" /> Processor
+            </TabsTrigger>
+            <TabsTrigger
+              value="live-logs"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
+            >
+              <Fingerprint className="mr-2 h-3.5 w-3.5" /> Live Logs & Map
+            </TabsTrigger>
+            <TabsTrigger
+              value="spreadsheet"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-emerald-700 data-[state=active]:text-emerald-700"
+            >
+              <FileSpreadsheet className="mr-2 h-3.5 w-3.5" /> Interactive Spreadsheet & Google Sheets
             </TabsTrigger>
             <TabsTrigger
               value="detailed-report"
@@ -1237,6 +2045,8 @@ export default function AttendanceManagementTab() {
           </TabsList>
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
+        <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
+        <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>
         <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
         <TabsContent value="individual"><IndividualAttendanceTab /></TabsContent>
         <TabsContent value="holidays"><HolidayCalendarTab /></TabsContent>
