@@ -168,21 +168,19 @@ export default function AdminLoginPage() {
         <div className="absolute top-0 right-[25%] w-px h-full bg-gradient-to-b from-transparent via-violet-400/10 to-transparent" />
       </div>
 
-      <div className="relative z-10 w-full max-w-[420px]">
-        {/* Back link */}
-        <Link href="/login" className="inline-flex items-center gap-2 text-indigo-400/50 hover:text-indigo-300 text-xs font-bold uppercase tracking-widest mb-8 transition-all group">
-          <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
-          All Portals
-        </Link>
-
-        {/* Role indicator strip */}
-        <div className="flex items-center gap-3 mb-5">
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-indigo-500/30 to-transparent" />
-          <div className="flex items-center gap-2 px-4 py-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10">
-            <ShieldCheck className="h-3 w-3 text-indigo-400" />
-            <span className="text-[10px] font-black uppercase tracking-[3px] text-indigo-400">Admin Portal</span>
-          </div>
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-indigo-500/30 to-transparent" />
+      <div className="relative z-10 w-full max-w-[440px]">
+        {/* Top Header: Official SGPC Logo + Portal Navigation */}
+        <div className="flex items-center justify-between mb-6">
+          <Link href="/" className="transition-transform hover:scale-[1.02]">
+            <Logo size="sm" className="shadow-lg" />
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-indigo-400 text-xs font-bold uppercase tracking-wider transition-all group"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
+            <span>Portals</span>
+          </Link>
         </div>
 
         {/* Card */}
@@ -194,21 +192,24 @@ export default function AdminLoginPage() {
 
           <div className="p-8 pt-7">
             {/* Header */}
-            <div className="flex flex-col items-center gap-5 mb-8">
+            <div className="flex flex-col items-center gap-4 mb-7">
               {/* Icon badge */}
               <div className="relative">
                 <div className="absolute inset-0 rounded-2xl blur-xl opacity-60"
                   style={{ background: 'radial-gradient(circle, rgba(99,102,241,0.7) 0%, transparent 70%)' }} />
-                <div className="relative w-16 h-16 rounded-2xl flex items-center justify-center"
+                <div className="relative w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg"
                   style={{ background: 'linear-gradient(135deg, rgba(99,102,241,0.3) 0%, rgba(139,92,246,0.2) 100%)', border: '1px solid rgba(99,102,241,0.5)' }}>
                   <ShieldCheck className="h-8 w-8 text-indigo-300" />
                 </div>
               </div>
 
               <div className="text-center space-y-1.5">
-                <Logo className="mx-auto w-28 mb-1" />
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 text-indigo-400 text-[10px] font-black uppercase tracking-[2px]">
+                  <ShieldCheck className="h-3 w-3" />
+                  <span>Admin Clearance Portal</span>
+                </div>
                 <h1 className="text-3xl font-black text-white tracking-tight">Admin Clearance</h1>
-                <p className="text-white/35 text-[11px] font-semibold leading-relaxed">
+                <p className="text-white/40 text-xs font-semibold leading-relaxed">
                   Verify Branch Data · Manage Users · Audit All Modules
                 </p>
               </div>

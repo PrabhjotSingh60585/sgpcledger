@@ -198,21 +198,19 @@ export default function BranchLoginPage() {
         <div className="absolute top-0 right-[30%] w-px h-full bg-gradient-to-b from-transparent via-amber-400/8 to-transparent" />
       </div>
 
-      <div className="relative z-10 w-full max-w-[420px]">
-        {/* Back link */}
-        <Link href="/login" className="inline-flex items-center gap-2 text-amber-500/50 hover:text-amber-400 text-xs font-bold uppercase tracking-widest mb-8 transition-all group">
-          <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-1 transition-transform" />
-          All Portals
-        </Link>
-
-        {/* Role indicator strip */}
-        <div className="flex items-center gap-3 mb-5">
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/30 to-transparent" />
-          <div className="flex items-center gap-2 px-4 py-1.5 rounded-full border border-amber-500/30 bg-amber-500/10">
-            <Landmark className="h-3 w-3 text-amber-400" />
-            <span className="text-[10px] font-black uppercase tracking-[3px] text-amber-400">Branch Portal</span>
-          </div>
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/30 to-transparent" />
+      <div className="relative z-10 w-full max-w-[440px]">
+        {/* Top Header: Official SGPC Logo + Portal Navigation */}
+        <div className="flex items-center justify-between mb-6">
+          <Link href="/" className="transition-transform hover:scale-[1.02]">
+            <Logo size="sm" className="shadow-lg" />
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-amber-400 text-xs font-bold uppercase tracking-wider transition-all group"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
+            <span>Portals</span>
+          </Link>
         </div>
 
         {/* Card */}
@@ -224,21 +222,24 @@ export default function BranchLoginPage() {
 
           <div className="p-8 pt-7">
             {/* Header */}
-            <div className="flex flex-col items-center gap-5 mb-8">
+            <div className="flex flex-col items-center gap-4 mb-7">
               {/* Icon badge */}
               <div className="relative">
                 <div className="absolute inset-0 rounded-2xl blur-xl opacity-60"
                   style={{ background: 'radial-gradient(circle, rgba(217,119,6,0.6) 0%, transparent 70%)' }} />
-                <div className="relative w-16 h-16 rounded-2xl flex items-center justify-center"
+                <div className="relative w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg"
                   style={{ background: 'linear-gradient(135deg, rgba(217,119,6,0.3) 0%, rgba(251,191,36,0.15) 100%)', border: '1px solid rgba(217,119,6,0.4)' }}>
                   <Building2 className="h-8 w-8 text-amber-400" />
                 </div>
               </div>
 
               <div className="text-center space-y-1.5">
-                <Logo className="mx-auto w-28 mb-1" />
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-400 text-[10px] font-black uppercase tracking-[2px]">
+                  <Landmark className="h-3 w-3" />
+                  <span>Branch Clearance Portal</span>
+                </div>
                 <h1 className="text-3xl font-black text-white tracking-tight">Branch Access</h1>
-                <p className="text-white/35 text-[11px] font-semibold leading-relaxed">
+                <p className="text-white/40 text-xs font-semibold leading-relaxed">
                   Salary · Attendance · Advances · Fee Management
                 </p>
               </div>

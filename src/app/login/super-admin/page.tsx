@@ -4,10 +4,12 @@ import { useState, useEffect } from 'react';
 import { useUser, useAuth, firestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Eye, EyeOff, Lock, ShieldAlert, Terminal, Zap } from 'lucide-react';
+import Link from 'next/link';
+import { Eye, EyeOff, Lock, ShieldAlert, Terminal, Zap, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
 import { cacheOfflineUserCredentials, setActiveOfflineSession } from '@/lib/offline-auth';
@@ -204,8 +206,22 @@ export default function SuperAdminLoginPage() {
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[400px] h-[200px] rounded-full bg-red-900/20 blur-[80px] pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-md">
+        {/* Top bar with SGPC Logo */}
+        <div className="flex items-center justify-between mb-8">
+          <Link href="/" className="transition-transform hover:scale-[1.02]">
+            <Logo size="sm" variant="badge" className="border-red-900/40 bg-red-950/30" />
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-950/40 hover:bg-red-950/70 border border-red-900/40 text-red-400 text-xs font-bold uppercase tracking-wider transition-all group"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
+            <span>Portals</span>
+          </Link>
+        </div>
+
         {/* Header */}
-        <div className="text-center mb-10 space-y-3">
+        <div className="text-center mb-8 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-red-950/50 border border-red-900/50">
             <Terminal className="h-3 w-3 text-red-500" />
             <span className="text-[10px] font-black uppercase tracking-[0.3em] text-red-500/80">ROOT ACCESS TERMINAL</span>

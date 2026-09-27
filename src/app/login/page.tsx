@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import { 
   Building2, 
   ShieldCheck, 
@@ -25,6 +24,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Logo } from '@/components/icons/logo';
 import { cn } from '@/lib/utils';
 import { ROLE_PORTAL_DETAILS, INSTITUTION_CATEGORIES, EXTENDED_FEATURES, type RolePortalType } from '@/components/auth/login-constants';
 
@@ -49,29 +49,37 @@ export default function LoginLandingPage() {
         <ShieldCheck className="absolute top-[40%] left-[5%] w-24 h-24 text-rose-500/5 -rotate-6 animate-[bounce_8s_ease-in-out_infinite]" />
       </div>
 
-      <section id="hero" className="relative pt-12 pb-12 lg:pt-16 lg:pb-16 flex-1 flex flex-col justify-center min-h-[85vh]">
+      {/* Top Institutional Header Navbar */}
+      <header className="sticky top-0 z-40 w-full bg-[#020813]/85 backdrop-blur-xl border-b border-white/5">
+        <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-20 h-20 flex items-center justify-between gap-4">
+          <Link href="/" className="shrink-0 transition-transform hover:scale-[1.02]">
+            <Logo size="md" subtitleText="ESTD. 1920 · SRI AMRITSAR SAHIB" />
+          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/">
+              <Button variant="ghost" size="sm" className="h-9 px-4 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-white/5">
+                Public Portal
+              </Button>
+            </Link>
+            <Link href="/login/super-admin">
+              <Button variant="outline" size="sm" className="h-9 px-3.5 rounded-xl border-red-950/60 bg-red-950/20 hover:bg-red-950/40 text-red-400 text-xs font-black uppercase tracking-wider">
+                <ShieldAlert className="h-3.5 w-3.5 mr-1.5" />
+                Root Terminal
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      <section id="hero" className="relative pt-10 pb-12 lg:pt-14 lg:pb-16 flex-1 flex flex-col justify-center min-h-[80vh]">
         <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-20 relative z-10 space-y-12">
           {/* Main Hero Header */}
           <div className="max-w-4xl xl:max-w-5xl space-y-6">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-4">
-                {/* SGPC 3D Shield Badge — real logo */}
-                <div className="relative shrink-0">
-                  <div className="absolute inset-0 rounded-2xl blur-lg opacity-50" style={{ background: 'radial-gradient(circle, rgba(217,119,6,0.7) 0%, transparent 70%)' }} />
-                  <Image
-                    src="/sgpc-3d-logo.png"
-                    alt="SGPC Ledger"
-                    width={56}
-                    height={56}
-                    className="relative object-contain drop-shadow-[0_4px_16px_rgba(217,119,6,0.6)] transition-transform hover:scale-105"
-                    priority
-                  />
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-2xl font-black uppercase tracking-widest text-white leading-none">SGPC LEDGER</span>
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-400 mt-1.5">Next-Gen Institution ERP</span>
-                </div>
-              </div>
+            <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-amber-500/10 border border-amber-500/20 backdrop-blur-md">
+              <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
+              <span className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-300">
+                Official Institutional Clearance Portal · SGPC Sri Amritsar Sahib
+              </span>
             </div>
 
             <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-black tracking-tight text-white leading-[1.08] uppercase">
