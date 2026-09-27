@@ -26,7 +26,6 @@ import {
   Scale,
   ChevronRight,
   Settings2,
-  LifeBuoy,
   FileCheck2,
   CalendarDays,
   Target,
@@ -210,7 +209,7 @@ export function AppSidebar() {
         },
         { href: '/dashboard/receipt', label: 'Inward DAK Registry', icon: Inbox, featureId: 'communication' },
         { href: '/dashboard/parties', label: 'Beneficiaries', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },
-        { href: '/dashboard/workflows', label: 'Approval Workflows', icon: GitPullRequest, featureId: 'workflows' },
+        { href: '/dashboard/workflows', label: 'Approval Workflows', icon: GitPullRequest, roles: ['admin', 'superadmin', 'super-admin'], featureId: 'workflows' },
         { href: '/dashboard/reports', label: 'Audit Reports', icon: ClipboardList, duty: 'canAccessReports', featureId: 'report' },
       ]
     },
@@ -220,7 +219,6 @@ export function AppSidebar() {
         ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
         { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/settings', label: 'Configuration', icon: Settings2, featureId: 'configuration' },
-        { href: '/dashboard/help', label: 'Knowledge Base', icon: LifeBuoy, featureId: 'knowledge_base' },
       ]
     }
   ];

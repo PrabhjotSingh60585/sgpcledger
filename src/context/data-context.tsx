@@ -134,6 +134,7 @@ interface DataContextType {
   deleteWorkflowDefinition: (id: string) => Promise<void>;
   createApprovalRequest: (req: Omit<ApprovalRequest, 'id' | 'branchId' | 'currentStepIndex' | 'status' | 'history' | 'createdAt' | 'updatedAt'>) => Promise<void>;
   processApprovalAction: (requestId: string, action: 'Approved' | 'Rejected' | 'Sent Back', comments?: string) => Promise<void>;
+  deleteApprovalRequest: (id: string) => Promise<void>;
   branches: Branch[];
   activeBranchContext: string | null;
   setActiveBranchContext: (branchId: string | null) => void;
@@ -999,6 +1000,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [db, user, currentUserProfile, approvalRequests, workflowDefinitions]);
 
+  const deleteApprovalRequest = React.useCallback(async (id: string) => {
+    if (db) await deleteDoc(doc(db, 'approval_requests', id));
+  }, [db]);
+
   const markNotificationAsRead = React.useCallback(async (id: string) => { if (user && db) await updateDoc(doc(db, 'users', user.uid, 'notifications', id), { read: true }); }, [user, db]);
   const deleteNotification = React.useCallback(async (id: string) => { if (user && db) await deleteDoc(doc(db, 'users', user.uid, 'notifications', id)); }, [user, db]);
   const addSystemNotification = React.useCallback(async (t: string, m: string, ty: NotificationType, tid?: string) => { const target = tid || user?.uid; if (target && db) { const id = uuidv4(); await setDoc(doc(db, 'users', target, 'notifications', id), { id, userId: target, title: t, message: m, type: ty, createdAt: new Date().toISOString(), read: false }); } }, [user, db]);
@@ -1760,7 +1765,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     rooms: rooms || [], guests: guests || [], bookings: bookings || [], addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
     vehicles: vehicles || [], fuelLogs: fuelLogs || [], vehicleMaintenances: vehicleMaintenances || [], transportRoutes: transportRoutes || [], addVehicle, updateVehicle, deleteVehicle, addFuelLog, deleteFuelLog, addVehicleMaintenance, updateVehicleMaintenance, deleteVehicleMaintenance, addTransportRoute, updateTransportRoute, deleteTransportRoute, assignStudentTransport,
     fiscalBudgets: fiscalBudgets || [], addFiscalBudget, updateFiscalBudget, deleteFiscalBudget,
-    workflowDefinitions: workflowDefinitions || [], approvalRequests: approvalRequests || [], addWorkflowDefinition, updateWorkflowDefinition, deleteWorkflowDefinition, createApprovalRequest, processApprovalAction,
+    workflowDefinitions: workflowDefinitions || [], approvalRequests: approvalRequests || [], addWorkflowDefinition, updateWorkflowDefinition, deleteWorkflowDefinition, createApprovalRequest, processApprovalAction, deleteApprovalRequest,
     parties: parties || [], advances: advances || [], expenses: expenses || [], bills: bills || [], purchaseOrders: purchaseOrders || [], bankDetails: bankDetails || [], 
     canApproveSalaryAdvances, 
     salaries: salaries || [], employees: employees || [], salaryStructures: salaryStructures || [], employeeGroups: employeeGroups || [], shifts: shifts || [], 

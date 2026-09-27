@@ -11,6 +11,13 @@ let serverProcess = null;
 let activeEngineMode = 'local'; // Always default to 100% offline standalone engine
 let isLocalServerRunning = false;
 
+process.on('uncaughtException', (err) => {
+  console.warn('[SGPC Desktop] Uncaught exception prevented desktop termination:', err && err.message ? err.message : err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.warn('[SGPC Desktop] Unhandled rejection prevented desktop termination:', reason);
+});
+
 // Developer & Institution Identification
 const DEVELOPER_INFO = {
   name: 'Prabhjot Singh',
@@ -23,9 +30,16 @@ const DEVELOPER_INFO = {
 };
 
 // Persistent configuration path in user application data
-const configPath = path.join(app.getPath('userData'), 'desktop-config.json');
+function getConfigPath() {
+  try {
+    return path.join(app.getPath('userData'), 'desktop-config.json');
+  } catch (_) {
+    return path.join(__dirname, 'desktop-config.json');
+  }
+}
 
 function loadDesktopConfig() {
+  const configPath = getConfigPath();
   try {
     if (fs.existsSync(configPath)) {
       const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
@@ -43,6 +57,7 @@ function loadDesktopConfig() {
 }
 
 function saveDesktopConfig(newConfig) {
+  const configPath = getConfigPath();
   try {
     const current = loadDesktopConfig();
     const merged = { ...current, ...newConfig, mode: 'local' };
@@ -533,8 +548,16 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           click: () => loadInternalPath('/dashboard/accounts'),
         },
         {
+          label: '📦 Inventory Management',
+          click: () => loadInternalPath('/dashboard/inventory'),
+        },
+        {
           label: '📊 Consolidated Salary Bill',
           click: () => loadInternalPath('/dashboard/reports/salary-bill'),
+        },
+        {
+          label: '⚡ Approval Workflows (Admin Only)',
+          click: () => loadInternalPath('/dashboard/workflows'),
         },
         {
           label: '🔐 Super Admin Security Console',
@@ -593,14 +616,6 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         {
           label: '⚙️ Biometric Hardware & Database Settings',
           click: () => loadInternalPath('/admin/biometric-config'),
-        },
-        {
-          label: '📋 Biometric Hardware Attendance Logs',
-          click: () => loadInternalPath('/dashboard/biometric-attendance/logs'),
-        },
-        {
-          label: '🌐 Biometric Hardware API Integration',
-          click: () => loadInternalPath('/dashboard/biometric-attendance/api-integration'),
         },
         { type: 'separator' },
         {
@@ -801,11 +816,53 @@ function loadInternalPath(relativePath) {
 }
 
 /**
+ * Ensures standalone directory contains static chunks, public files, and configs
+ */
+function ensureStandaloneAssets() {
+  const rootDir = __dirname;
+  const staticSrc = path.join(rootDir, '.next', 'static');
+  const publicSrc = path.join(rootDir, 'public');
+
+  const copyFolderRecursiveSync = (source, target) => {
+    if (!fs.existsSync(source)) return;
+    if (!fs.existsSync(target)) fs.mkdirSync(target, { recursive: true });
+    const items = fs.readdirSync(source);
+    for (const item of items) {
+      const srcPath = path.join(source, item);
+      const destPath = path.join(target, item);
+      if (fs.lstatSync(srcPath).isDirectory()) {
+        copyFolderRecursiveSync(srcPath, destPath);
+      } else if (!fs.existsSync(destPath)) {
+        try { fs.copyFileSync(srcPath, destPath); } catch (_) {}
+      }
+    }
+  };
+
+  const targetDirs = [
+    path.join(rootDir, '.next', 'standalone'),
+    path.join(rootDir, '.next', 'standalone', 'sgpcledger'),
+    path.join(process.resourcesPath || '', 'app', '.next', 'standalone'),
+    path.join(process.resourcesPath || '', 'app', '.next', 'standalone', 'sgpcledger')
+  ].filter(p => p && fs.existsSync(p));
+
+  targetDirs.forEach((dir) => {
+    if (fs.existsSync(staticSrc)) {
+      copyFolderRecursiveSync(staticSrc, path.join(dir, '.next', 'static'));
+    }
+    if (fs.existsSync(publicSrc)) {
+      copyFolderRecursiveSync(publicSrc, path.join(dir, 'public'));
+    }
+  });
+}
+
+/**
  * Starts the local Next.js standalone engine in the background
  * Searching all production and packaged resource locations.
  */
 function startLocalStandaloneEngine(port) {
   if (isLocalServerRunning) return;
+
+  ensureStandaloneAssets();
 
   const candidates = [
     path.join(__dirname, '.next', 'standalone', 'server.js'),
@@ -840,7 +897,12 @@ function startLocalStandaloneEngine(port) {
     isLocalServerRunning = true;
     console.log(`[SGPC Desktop] Embedded Standalone Engine initialized on http://127.0.0.1:${port}`);
   } catch (err) {
-    console.warn('[SGPC Desktop] Standalone engine background startup notice:', err.message);
+    if (err && err.code === 'EADDRINUSE') {
+      isLocalServerRunning = true;
+      console.log(`[SGPC Desktop] Standalone engine already active on port ${port}.`);
+    } else {
+      console.warn('[SGPC Desktop] Standalone engine background startup notice:', err.message);
+    }
   }
 }
 
@@ -853,21 +915,32 @@ function loadPrimaryUrl() {
   const port = process.env.PORT || 34567;
   const localUrl = `http://127.0.0.1:${port}`;
 
+  let loaded = false;
   const checkAndLoad = (attempts = 0) => {
-    http.get(localUrl, (res) => {
-      if (mainWindow) {
+    if (loaded || !mainWindow || mainWindow.isDestroyed()) return;
+
+    const req = http.get(localUrl, (res) => {
+      if (mainWindow && !mainWindow.isDestroyed() && !loaded) {
+        loaded = true;
         mainWindow.loadURL(localUrl);
         updateWindowTitle('100% Offline Standalone Local Engine');
         buildApplicationMenu(localUrl, 'local');
       }
-    }).on('error', () => {
-      if (attempts < 40) {
-        setTimeout(() => checkAndLoad(attempts + 1), 150);
-      } else if (mainWindow) {
+    });
+
+    req.on('error', () => {
+      if (attempts < 80) {
+        setTimeout(() => checkAndLoad(attempts + 1), 250);
+      } else if (mainWindow && !mainWindow.isDestroyed() && !loaded) {
+        loaded = true;
         mainWindow.loadURL(localUrl);
         updateWindowTitle('Offline Local Engine');
         buildApplicationMenu(localUrl, 'local');
       }
+    });
+
+    req.setTimeout(1500, () => {
+      req.destroy();
     });
   };
 
@@ -957,8 +1030,15 @@ function createWindow() {
 
   // 6. Seamless Offline Failover: if disconnected, immediately route to local standalone engine
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
-    if (validatedURL && !validatedURL.includes('127.0.0.1')) {
-      const localUrl = `http://127.0.0.1:${port}`;
+    console.warn(`[SGPC Desktop] Load notice for ${validatedURL}: [${errorCode}] ${errorDescription}`);
+    const localUrl = `http://127.0.0.1:${port}`;
+    if (validatedURL && validatedURL.includes('127.0.0.1')) {
+      setTimeout(() => {
+        if (mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.loadURL(localUrl);
+        }
+      }, 1000);
+    } else {
       mainWindow.loadURL(localUrl);
       updateWindowTitle('Offline Local Engine (Active)');
       buildApplicationMenu(localUrl, 'local');

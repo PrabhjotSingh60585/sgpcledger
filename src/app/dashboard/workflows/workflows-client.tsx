@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format } from 'date-fns';
+import Link from 'next/link';
 import {
   GitPullRequest,
   CheckCircle2,
@@ -23,13 +24,17 @@ import {
   Search,
   FileDown,
   ShieldCheck,
+  ShieldAlert,
   Layers,
   ArrowRight,
   UserCheck,
   History,
   AlertCircle,
   FileText,
-  Workflow
+  Workflow,
+  Pencil,
+  Trash2,
+  Power
 } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import 'jspdf-autotable';
@@ -47,6 +52,7 @@ export function WorkflowsClient() {
     deleteWorkflowDefinition,
     createApprovalRequest,
     processApprovalAction,
+    deleteApprovalRequest,
     currentUser,
     currentUserProfile,
     currentBranchId
@@ -61,6 +67,21 @@ export function WorkflowsClient() {
   // Dialog States
   const [isNewPolicyOpen, setIsNewPolicyOpen] = React.useState(false);
   const [isNewRequestOpen, setIsNewRequestOpen] = React.useState(false);
+
+  // Edit Policy Dialog State
+  const [editingPolicy, setEditingPolicy] = React.useState<WorkflowDefinition | null>(null);
+  const [editModule, setEditModule] = React.useState<'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure'>('Advance');
+  const [editTitle, setEditTitle] = React.useState('');
+  const [editMinAmount, setEditMinAmount] = React.useState<number>(0);
+  const [editMaxAmount, setEditMaxAmount] = React.useState<number>(0);
+  const [editIsActive, setEditIsActive] = React.useState<boolean>(true);
+  const [editStep1Role, setEditStep1Role] = React.useState('');
+  const [editStep2Role, setEditStep2Role] = React.useState('');
+  const [editStep3Role, setEditStep3Role] = React.useState('');
+
+  // Delete Confirmation States
+  const [deletingPolicy, setDeletingPolicy] = React.useState<WorkflowDefinition | null>(null);
+  const [deletingRequest, setDeletingRequest] = React.useState<ApprovalRequest | null>(null);
 
   // Policy Form State
   const [policyModule, setPolicyModule] = React.useState<'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure'>('Advance');
@@ -149,6 +170,80 @@ export function WorkflowsClient() {
     }
   };
 
+  // Open Edit Policy Modal
+  const openEditPolicy = (policy: WorkflowDefinition) => {
+    setEditingPolicy(policy);
+    setEditModule(policy.module);
+    setEditTitle(policy.title);
+    setEditMinAmount(policy.minAmount || 0);
+    setEditMaxAmount(policy.maxAmount || 0);
+    setEditIsActive(policy.isActive !== false);
+    setEditStep1Role(policy.steps?.[0]?.role || 'Internal Auditor / Accountant');
+    setEditStep2Role(policy.steps?.[1]?.role || 'Branch Manager / Secretary');
+    setEditStep3Role(policy.steps?.[2]?.role || 'President / General Secretary');
+  };
+
+  // Handle Update Policy
+  const handleUpdatePolicy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPolicy) return;
+    try {
+      await updateWorkflowDefinition(editingPolicy.id, {
+        module: editModule,
+        title: editTitle,
+        minAmount: Number(editMinAmount) || 0,
+        maxAmount: Number(editMaxAmount) || undefined,
+        isActive: editIsActive,
+        steps: [
+          { stepNumber: 1, role: editStep1Role, actionName: editingPolicy.steps?.[0]?.actionName || 'Initial Audit & Verification' },
+          { stepNumber: 2, role: editStep2Role, actionName: editingPolicy.steps?.[1]?.actionName || 'Departmental Sanction' },
+          { stepNumber: 3, role: editStep3Role, actionName: editingPolicy.steps?.[2]?.actionName || 'Final Executive Approval' }
+        ]
+      });
+      toast({ title: 'Policy Updated', description: `Workflow rule "${editTitle}" has been saved.` });
+      setEditingPolicy(null);
+    } catch (err: any) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  // Handle Delete Policy
+  const handleDeletePolicy = async () => {
+    if (!deletingPolicy) return;
+    try {
+      await deleteWorkflowDefinition(deletingPolicy.id);
+      toast({ title: 'Policy Deleted', description: `Workflow rule "${deletingPolicy.title}" removed.` });
+      setDeletingPolicy(null);
+    } catch (err: any) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  // Handle Delete Request
+  const handleDeleteRequest = async () => {
+    if (!deletingRequest) return;
+    try {
+      await deleteApprovalRequest(deletingRequest.id);
+      toast({ title: 'Request Removed', description: `Sanction request "${deletingRequest.referenceTitle}" deleted.` });
+      setDeletingRequest(null);
+    } catch (err: any) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  // Toggle Policy Status
+  const togglePolicyStatus = async (policy: WorkflowDefinition) => {
+    try {
+      await updateWorkflowDefinition(policy.id, { isActive: !policy.isActive });
+      toast({
+        title: policy.isActive ? 'Policy Deactivated' : 'Policy Activated',
+        description: `Workflow rule is now ${policy.isActive ? 'inactive' : 'active'}.`
+      });
+    } catch (err: any) {
+      toast({ title: 'Error', description: err.message, variant: 'destructive' });
+    }
+  };
+
   // Export Governance Audit Slip with Anti-Fake QR Code
   const handleDownloadApprovalSlip = async (req: ApprovalRequest) => {
     try {
@@ -229,6 +324,42 @@ export function WorkflowsClient() {
       toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
     }
   };
+
+  // Strict Admin and Super Admin Clearance Gate
+  const userRole = (currentUserProfile?.role || '').toLowerCase();
+  const isAdmin = ['admin', 'superadmin', 'super-admin'].includes(userRole);
+
+  if (!isAdmin) {
+    return (
+      <div className="min-h-[60vh] flex items-center justify-center p-4">
+        <Card className="max-w-lg w-full border-rose-200 dark:border-rose-900/60 shadow-xl bg-gradient-to-b from-white to-rose-50/20 dark:from-slate-900 dark:to-rose-950/20">
+          <CardHeader className="text-center pb-2">
+            <div className="w-16 h-16 rounded-2xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-4 ring-8 ring-rose-50 dark:ring-rose-950/30">
+              <ShieldAlert className="w-8 h-8" />
+            </div>
+            <CardTitle className="text-2xl font-black tracking-tight text-slate-900 dark:text-slate-100">
+              Administrative Clearance Required
+            </CardTitle>
+            <CardDescription className="text-sm mt-2 text-muted-foreground">
+              Multi-Tier Approval Workflow Engine and Governance Control is restricted strictly to Central Administration and Super Admin authorities.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4 pt-2 text-center">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Your institutional profile (<strong>{currentUserProfile?.role || 'Staff / Branch'}</strong>) does not have authorization to configure sequential approval policies, define sanction tiers, or process executive verdicts.
+            </p>
+            <div className="pt-2">
+              <Button asChild className="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs uppercase tracking-wider h-10 px-6 shadow-md">
+                <Link href="/dashboard">
+                  Return to Operational Dashboard
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -387,6 +518,133 @@ export function WorkflowsClient() {
                   <Button type="submit">Submit Request</Button>
                 </DialogFooter>
               </form>
+            </DialogContent>
+          </Dialog>
+
+          {/* Edit Workflow Policy Dialog */}
+          <Dialog open={!!editingPolicy} onOpenChange={(open) => { if (!open) setEditingPolicy(null); }}>
+            <DialogContent className="max-w-xl">
+              <DialogHeader>
+                <DialogTitle>Edit Approval Workflow Chain</DialogTitle>
+                <DialogDescription>
+                  Modify approval thresholds, operational module, and sequential sanction tiers.
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleUpdatePolicy} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="editPolMod">Operational Module</Label>
+                    <Select value={editModule} onValueChange={(v: any) => setEditModule(v)}>
+                      <SelectTrigger id="editPolMod"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Advance">Advance Disbursements</SelectItem>
+                        <SelectItem value="Procurement">Purchase Orders (Procurement)</SelectItem>
+                        <SelectItem value="Expenditure">Direct Expenses</SelectItem>
+                        <SelectItem value="Leave">Staff Leave Applications</SelectItem>
+                        <SelectItem value="Salary">Payroll Batch Approval</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="editPolTitle">Workflow Policy Title</Label>
+                    <Input id="editPolTitle" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} required />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="editMinAmt">Minimum Threshold (₹)</Label>
+                    <Input id="editMinAmt" type="number" value={editMinAmount} onChange={(e) => setEditMinAmount(Number(e.target.value))} />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="editMaxAmt">Maximum Threshold (₹)</Label>
+                    <Input id="editMaxAmt" type="number" value={editMaxAmount} onChange={(e) => setEditMaxAmount(Number(e.target.value))} />
+                  </div>
+                </div>
+
+                <div className="space-y-3 bg-slate-50 dark:bg-slate-900 p-3 rounded-lg border">
+                  <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                    Sequential Sanction Tiers
+                  </h4>
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold w-12">Tier 1:</span>
+                      <Input value={editStep1Role} onChange={(e) => setEditStep1Role(e.target.value)} placeholder="Audit Officer" className="text-xs h-8" required />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold w-12">Tier 2:</span>
+                      <Input value={editStep2Role} onChange={(e) => setEditStep2Role(e.target.value)} placeholder="Branch Manager" className="text-xs h-8" required />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold w-12">Tier 3:</span>
+                      <Input value={editStep3Role} onChange={(e) => setEditStep3Role(e.target.value)} placeholder="General Secretary" className="text-xs h-8" required />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-3 rounded-lg border bg-slate-50 dark:bg-slate-900">
+                  <div className="space-y-0.5">
+                    <Label className="text-sm font-semibold">Policy Status</Label>
+                    <p className="text-xs text-muted-foreground">Active rules are automatically enforced on new requests.</p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant={editIsActive ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setEditIsActive(!editIsActive)}
+                    className={editIsActive ? "bg-emerald-600 hover:bg-emerald-700 text-white" : ""}
+                  >
+                    {editIsActive ? "Active" : "Inactive"}
+                  </Button>
+                </div>
+
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setEditingPolicy(null)}>Cancel</Button>
+                  <Button type="submit" className="bg-brand-600 hover:bg-brand-700 text-white">Save Changes</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+
+          {/* Delete Policy Confirmation Dialog */}
+          <Dialog open={!!deletingPolicy} onOpenChange={(open) => { if (!open) setDeletingPolicy(null); }}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle className="text-rose-600 flex items-center gap-2">
+                  <AlertCircle className="w-5 h-5" /> Delete Workflow Rule
+                </DialogTitle>
+                <DialogDescription>
+                  Are you sure you want to permanently delete the workflow rule <strong>"{deletingPolicy?.title}"</strong>?
+                </DialogDescription>
+              </DialogHeader>
+              <div className="text-xs text-muted-foreground bg-rose-50 dark:bg-rose-950/30 p-3 rounded-lg border border-rose-200 dark:border-rose-900">
+                This will permanently remove this approval chain from the institutional registry.
+              </div>
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button type="button" variant="outline" onClick={() => setDeletingPolicy(null)}>Cancel</Button>
+                <Button type="button" variant="destructive" onClick={handleDeletePolicy}>Confirm Delete</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          {/* Delete Request Confirmation Dialog */}
+          <Dialog open={!!deletingRequest} onOpenChange={(open) => { if (!open) setDeletingRequest(null); }}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle className="text-rose-600 flex items-center gap-2">
+                  <Trash2 className="w-5 h-5" /> Delete Sanction Request
+                </DialogTitle>
+                <DialogDescription>
+                  Are you sure you want to delete sanction request <strong>"{deletingRequest?.referenceTitle}"</strong> (Ref: {deletingRequest?.referenceId})?
+                </DialogDescription>
+              </DialogHeader>
+              <div className="text-xs text-muted-foreground bg-slate-50 dark:bg-slate-900 p-3 rounded-lg border">
+                Amount: <strong>₹{Number(deletingRequest?.amount || 0).toLocaleString()}</strong> • Module: <strong>{deletingRequest?.module}</strong>
+              </div>
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button type="button" variant="outline" onClick={() => setDeletingRequest(null)}>Cancel</Button>
+                <Button type="button" variant="destructive" onClick={handleDeleteRequest}>Delete Request</Button>
+              </DialogFooter>
             </DialogContent>
           </Dialog>
         </div>
@@ -568,6 +826,15 @@ export function WorkflowsClient() {
                             <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
                             {currentStep === totalSteps ? 'Final Sanction' : 'Approve Tier'}
                           </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200 dark:border-rose-900"
+                            onClick={() => setDeletingRequest(req)}
+                            title="Delete Request"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
                         </div>
                       </div>
                     </CardContent>
@@ -590,35 +857,76 @@ export function WorkflowsClient() {
               </Card>
             ) : (
               workflowDefinitions?.map(policy => (
-                <Card key={policy.id} className="border border-slate-200 dark:border-slate-800">
-                  <CardHeader className="pb-2">
-                    <div className="flex items-center justify-between">
-                      <Badge variant="outline" className="text-brand-900 bg-brand-50 border-brand-200">
-                        {policy.module}
-                      </Badge>
-                      <Badge className="bg-emerald-100 text-emerald-800 text-[10px]">Active Rule</Badge>
+                <Card key={policy.id} className="border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                  <div>
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center justify-between">
+                        <Badge variant="outline" className="text-brand-900 bg-brand-50 border-brand-200 font-semibold">
+                          {policy.module}
+                        </Badge>
+                        <Badge
+                          className={`text-[10px] cursor-pointer ${
+                            policy.isActive !== false
+                              ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                          }`}
+                          onClick={() => togglePolicyStatus(policy)}
+                          title="Click to toggle active status"
+                        >
+                          {policy.isActive !== false ? '● Active Rule' : '○ Inactive Rule'}
+                        </Badge>
+                      </div>
+                      <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">
+                        {policy.title}
+                      </CardTitle>
+                      <CardDescription className="text-xs">
+                        Threshold: ₹{Number(policy.minAmount || 0).toLocaleString()} {policy.maxAmount ? `to ₹${Number(policy.maxAmount || 0).toLocaleString()}` : 'and above'}
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-2 pt-1">
+                      <div className="text-xs font-semibold text-muted-foreground">Configured Sequential Tiers:</div>
+                      <div className="space-y-1.5">
+                        {policy.steps.map((step, idx) => (
+                          <div key={idx} className="flex items-center gap-2 text-xs bg-slate-50 dark:bg-slate-900 p-2 rounded border">
+                            <span className="w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-[10px]">
+                              {idx + 1}
+                            </span>
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">{step.role}</span>
+                            <span className="text-muted-foreground text-[11px]">({step.actionName})</span>
+                          </div>
+                        ))}
+                      </div>
+                    </CardContent>
+                  </div>
+                  <div className="px-6 py-3 border-t bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="text-xs h-8 text-slate-600 dark:text-slate-300 hover:text-brand-700 hover:bg-brand-50 gap-1.5"
+                      onClick={() => togglePolicyStatus(policy)}
+                    >
+                      <Power className="w-3.5 h-3.5" />
+                      {policy.isActive !== false ? 'Disable' : 'Enable'}
+                    </Button>
+                    <div className="flex items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs h-8 gap-1.5 border-slate-300 dark:border-slate-700"
+                        onClick={() => openEditPolicy(policy)}
+                      >
+                        <Pencil className="w-3.5 h-3.5" /> Edit Rule
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-xs h-8 gap-1.5 text-rose-600 hover:text-rose-700 hover:bg-rose-50 border-rose-200 dark:border-rose-900"
+                        onClick={() => setDeletingPolicy(policy)}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Delete
+                      </Button>
                     </div>
-                    <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 mt-1">
-                      {policy.title}
-                    </CardTitle>
-                    <CardDescription className="text-xs">
-                      Threshold: ₹{Number(policy.minAmount || 0).toLocaleString()} {policy.maxAmount ? `to ₹${Number(policy.maxAmount || 0).toLocaleString()}` : 'and above'}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="space-y-2 pt-1">
-                    <div className="text-xs font-semibold text-muted-foreground">Configured Sequential Tiers:</div>
-                    <div className="space-y-1.5">
-                      {policy.steps.map((step, idx) => (
-                        <div key={idx} className="flex items-center gap-2 text-xs bg-slate-50 dark:bg-slate-900 p-2 rounded border">
-                          <span className="w-5 h-5 rounded-full bg-brand-600 text-white flex items-center justify-center font-bold text-[10px]">
-                            {idx + 1}
-                          </span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">{step.role}</span>
-                          <span className="text-muted-foreground text-[11px]">({step.actionName})</span>
-                        </div>
-                      ))}
-                    </div>
-                  </CardContent>
+                  </div>
                 </Card>
               ))
             )}
@@ -677,14 +985,25 @@ export function WorkflowsClient() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-xs h-7 gap-1 text-brand-700 hover:text-brand-800"
-                            onClick={() => handleDownloadApprovalSlip(req)}
-                          >
-                            <FileDown className="w-3.5 h-3.5" /> Sanction Slip
-                          </Button>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-xs h-7 gap-1 text-brand-700 hover:text-brand-800"
+                              onClick={() => handleDownloadApprovalSlip(req)}
+                            >
+                              <FileDown className="w-3.5 h-3.5" /> Sanction Slip
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-xs h-7 w-7 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                              onClick={() => setDeletingRequest(req)}
+                              title="Delete Request"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))
