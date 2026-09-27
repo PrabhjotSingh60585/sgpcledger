@@ -1,0 +1,431 @@
+'use client';
+
+import * as React from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Printer, FileSpreadsheet, FileDown, ShieldCheck } from 'lucide-react';
+import { BudgetDocument, BudgetHeadRow } from '@/types/budget-builder';
+import { exportBudgetToExcelFile, generateBudgetSummaryPdf } from '@/lib/budget-storage';
+import { useToast } from '@/hooks/use-toast';
+
+interface BudgetReportViewProps {
+  budget: BudgetDocument;
+}
+
+export function BudgetReportView({ budget }: BudgetReportViewProps) {
+  const { toast } = useToast();
+  const historicalHeaders = budget.historicalYearHeaders && budget.historicalYearHeaders.length === 3
+    ? budget.historicalYearHeaders
+    : ['2022-23', '2023-24', '2024-25'];
+
+  const incomeHeads = React.useMemo(() => {
+    return budget.heads.filter(h => h.category === 'income').sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [budget.heads]);
+
+  const plHeads = React.useMemo(() => {
+    return budget.heads.filter(h => h.category === 'pl_support').sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [budget.heads]);
+
+  const expenseHeads = React.useMemo(() => {
+    return budget.heads.filter(h => h.category === 'expense').sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [budget.heads]);
+
+  // Compute row values
+  const computeRow = (h: BudgetHeadRow) => {
+    const y1 = h.historicalYears[historicalHeaders[0]] || 0;
+    const y2 = h.historicalYears[historicalHeaders[1]] || 0;
+    const y3 = h.historicalYears[historicalHeaders[2]] || 0;
+    const q1 = Number(h.q1) || 0;
+    const q2 = Number(h.q2) || 0;
+    const q3 = Number(h.q3) || 0;
+    const q1q2q3 = q1 + q2 + q3;
+    const q4 = Number(h.q4) || 0;
+    const fyTotal = q1q2q3 + q4;
+    const approved = Number(h.approvedAmount) || 0;
+    const demand = Number(h.demandNextYear) || Number(h.proposedAmount) || 0;
+
+    return { y1, y2, y3, q1, q2, q3, q1q2q3, q4, fyTotal, approved, demand };
+  };
+
+  const calculateSum = (heads: BudgetHeadRow[]) => {
+    let y1 = 0, y2 = 0, y3 = 0, q1 = 0, q2 = 0, q3 = 0, q4 = 0, approved = 0, demand = 0;
+    heads.forEach(h => {
+      const c = computeRow(h);
+      y1 += c.y1;
+      y2 += c.y2;
+      y3 += c.y3;
+      q1 += c.q1;
+      q2 += c.q2;
+      q3 += c.q3;
+      q4 += c.q4;
+      approved += c.approved;
+      demand += c.demand;
+    });
+    const q1q2q3 = q1 + q2 + q3;
+    const fyTotal = q1q2q3 + q4;
+    return { y1, y2, y3, q1, q2, q3, q1q2q3, q4, fyTotal, approved, demand };
+  };
+
+  const incomeSum = React.useMemo(() => calculateSum(incomeHeads), [incomeHeads, historicalHeaders]);
+  const plSum = React.useMemo(() => calculateSum(plHeads), [plHeads, historicalHeaders]);
+  const expenseSum = React.useMemo(() => calculateSum(expenseHeads), [expenseHeads, historicalHeaders]);
+
+  const totalIncomeAndPl = {
+    y1: incomeSum.y1 + plSum.y1,
+    y2: incomeSum.y2 + plSum.y2,
+    y3: incomeSum.y3 + plSum.y3,
+    q1: incomeSum.q1 + plSum.q1,
+    q2: incomeSum.q2 + plSum.q2,
+    q3: incomeSum.q3 + plSum.q3,
+    q1q2q3: incomeSum.q1q2q3 + plSum.q1q2q3,
+    q4: incomeSum.q4 + plSum.q4,
+    fyTotal: incomeSum.fyTotal + plSum.fyTotal,
+    approved: incomeSum.approved + plSum.approved,
+    demand: incomeSum.demand + plSum.demand
+  };
+
+  const surplus = {
+    y1: Math.max(0, totalIncomeAndPl.y1 - expenseSum.y1),
+    y2: Math.max(0, totalIncomeAndPl.y2 - expenseSum.y2),
+    y3: Math.max(0, totalIncomeAndPl.y3 - expenseSum.y3),
+    q1: Math.max(0, totalIncomeAndPl.q1 - expenseSum.q1),
+    q2: Math.max(0, totalIncomeAndPl.q2 - expenseSum.q2),
+    q3: Math.max(0, totalIncomeAndPl.q3 - expenseSum.q3),
+    q1q2q3: Math.max(0, totalIncomeAndPl.q1q2q3 - expenseSum.q1q2q3),
+    q4: Math.max(0, totalIncomeAndPl.q4 - expenseSum.q4),
+    fyTotal: Math.max(0, totalIncomeAndPl.fyTotal - expenseSum.fyTotal),
+    approved: Math.max(0, totalIncomeAndPl.approved - expenseSum.approved),
+    demand: Math.max(0, totalIncomeAndPl.demand - expenseSum.demand)
+  };
+
+  const fmt = (n: number) => (n ? n.toLocaleString('en-IN') : '-');
+
+  // Export handlers
+  const handleExportExcel = () => {
+    try {
+      const buffer = exportBudgetToExcelFile(budget);
+      const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `SGPC_Budget_Report_${budget.financialYear}_${budget.budgetId}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast({ title: 'Excel Export Complete', description: 'Generated official Budget Report Excel.' });
+    } catch (err: any) {
+      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  const handleExportPdf = () => {
+    try {
+      const doc = generateBudgetSummaryPdf(budget);
+      doc.save(`SGPC_Budget_Summary_${budget.financialYear}_${budget.budgetId}.pdf`);
+      toast({ title: 'PDF Export Complete', description: 'Downloaded official legal landscape summary PDF.' });
+    } catch (err: any) {
+      toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
+    }
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Action Bar (Hidden in Print) */}
+      <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm print:hidden">
+        <div>
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-brand-600" />
+            Official Dynamic SGPC Budget Report
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Print-ready report template formatted according to official Directorate of Education SGPC standards.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={handleExportExcel} className="gap-1.5 text-xs">
+            <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+            Download Excel (.xlsx)
+          </Button>
+          <Button variant="outline" size="sm" onClick={handleExportPdf} className="gap-1.5 text-xs">
+            <FileDown className="w-4 h-4 text-rose-600" />
+            Download PDF
+          </Button>
+          <Button size="sm" onClick={handlePrint} className="gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs">
+            <Printer className="w-4 h-4" />
+            Print Official Report
+          </Button>
+        </div>
+      </div>
+
+      {/* Official Report Document Body */}
+      <Card className="border border-slate-300 dark:border-slate-700 shadow-md bg-white text-slate-900 print:border-none print:shadow-none print:m-0">
+        <CardContent className="p-8 sm:p-12 space-y-6">
+          {/* Official Header */}
+          <div className="text-center space-y-2 border-b pb-6">
+            <div className="text-xl font-serif font-black tracking-wider text-slate-900">
+              ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥
+            </div>
+            <div className="text-2xl font-bold tracking-tight uppercase text-brand-950">
+              {budget.institutionName || budget.budgetHead}
+            </div>
+            <div className="text-sm font-semibold tracking-wide text-slate-700">
+              BUDGET NAME: <span className="font-bold text-slate-900">{budget.budgetName.toUpperCase()}</span>
+              {' • '}
+              BUDGET HEAD: <span className="font-bold text-slate-900">{budget.budgetHead.toUpperCase()}</span>
+            </div>
+            <div className="flex items-center justify-center gap-4 text-xs font-mono font-medium text-slate-600 pt-1">
+              <span>FINANCIAL YEAR: <strong>{budget.financialYear}</strong></span>
+              <span>•</span>
+              <span>BUDGET ID: <strong>{budget.budgetId}</strong></span>
+              <span>•</span>
+              <span>VERSION: <strong>{budget.version}</strong></span>
+              <span>•</span>
+              <span>STATUS: <strong>{budget.status}</strong></span>
+            </div>
+          </div>
+
+          {/* Unified Report Table */}
+          <div className="overflow-x-auto">
+            <table className="w-full text-[11px] border-collapse border border-slate-400">
+              <thead>
+                <tr className="bg-slate-200 text-slate-900 border-b border-slate-400">
+                  <th className="border border-slate-400 p-2 text-center w-10">S.No</th>
+                  <th className="border border-slate-400 p-2 text-left min-w-[200px]">ਨਾਮ ਖਾਤਾ (Account Head)</th>
+                  <th className="border border-slate-400 p-2 text-right w-20">{historicalHeaders[0]}</th>
+                  <th className="border border-slate-400 p-2 text-right w-20">{historicalHeaders[1]}</th>
+                  <th className="border border-slate-400 p-2 text-right w-20">{historicalHeaders[2]}</th>
+                  <th className="border border-slate-400 p-2 text-right w-20">Q1</th>
+                  <th className="border border-slate-400 p-2 text-right w-20">Q2</th>
+                  <th className="border border-slate-400 p-2 text-right w-20">Q3</th>
+                  <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-slate-300/60">Q1+Q2+Q3</th>
+                  <th className="border border-slate-400 p-2 text-right w-20">Q4</th>
+                  <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-slate-300/80">{budget.financialYear} Total</th>
+                  <th className="border border-slate-400 p-2 text-right w-24 font-bold">Approved Budget</th>
+                  <th className="border border-slate-400 p-2 text-right w-24">Demand</th>
+                </tr>
+              </thead>
+              <tbody>
+                {/* 1. INCOME */}
+                <tr className="bg-blue-100/70 font-bold border-y border-slate-400">
+                  <td colSpan={13} className="p-2 text-blue-950 uppercase tracking-wide">
+                    INCOME (ਆਮਦਨ)
+                  </td>
+                </tr>
+                {incomeHeads.map(h => {
+                  const c = computeRow(h);
+                  return (
+                    <tr key={h.headId} className="border-b border-slate-300 hover:bg-slate-50">
+                      <td className="border-r border-slate-300 p-1.5 text-center font-mono">{h.sortOrder}</td>
+                      <td className="border-r border-slate-300 p-1.5 font-medium">
+                        {h.punjabiName} <span className="text-[10px] text-slate-500">({h.englishName})</span>
+                      </td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.q1q2q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q4)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.fyTotal)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900">{fmt(c.approved)}</td>
+                      <td className="p-1.5 text-right font-mono">{fmt(c.demand)}</td>
+                    </tr>
+                  );
+                })}
+                <tr className="bg-slate-200/90 font-bold border-y-2 border-slate-400">
+                  <td className="border-r border-slate-400 p-2 text-center"></td>
+                  <td className="border-r border-slate-400 p-2 font-black">ਆਮਦਨ ਜੋੜ (TOTAL INCOME)</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.y1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.y2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.y3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.q1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.q2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/70">{fmt(incomeSum.q1q2q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.q4)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/90">{fmt(incomeSum.fyTotal)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black">{fmt(incomeSum.approved)}</td>
+                  <td className="p-2 text-right font-mono font-bold">{fmt(incomeSum.demand)}</td>
+                </tr>
+                <tr className="border-b border-slate-300 text-slate-500 italic">
+                  <td className="border-r border-slate-300 p-1 text-center"></td>
+                  <td className="border-r border-slate-300 p-1">ਘਾਟਾ (Deficit)</td>
+                  <td colSpan={11} className="p-1 text-center">-</td>
+                </tr>
+
+                {/* 2. P/L SUPPORT */}
+                <tr className="bg-amber-100/70 font-bold border-y border-slate-400">
+                  <td colSpan={13} className="p-2 text-amber-950 uppercase tracking-wide">
+                    P/L (ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ)
+                  </td>
+                </tr>
+                {plHeads.map(h => {
+                  const c = computeRow(h);
+                  return (
+                    <tr key={h.headId} className="border-b border-slate-300 hover:bg-slate-50">
+                      <td className="border-r border-slate-300 p-1.5 text-center font-mono">{h.sortOrder}</td>
+                      <td className="border-r border-slate-300 p-1.5 font-medium">
+                        {h.punjabiName} <span className="text-[10px] text-slate-500">({h.englishName})</span>
+                      </td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.q1q2q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q4)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.fyTotal)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900">{fmt(c.approved)}</td>
+                      <td className="p-1.5 text-right font-mono">{fmt(c.demand)}</td>
+                    </tr>
+                  );
+                })}
+                <tr className="bg-slate-200/90 font-bold border-y border-slate-400">
+                  <td className="border-r border-slate-400 p-2 text-center"></td>
+                  <td className="border-r border-slate-400 p-2 font-black">ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋ</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.y1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.y2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.y3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.q1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.q2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/70">{fmt(plSum.q1q2q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.q4)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/90">{fmt(plSum.fyTotal)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black">{fmt(plSum.approved)}</td>
+                  <td className="p-2 text-right font-mono font-bold">{fmt(plSum.demand)}</td>
+                </tr>
+                <tr className="bg-emerald-100/60 font-bold border-y-2 border-slate-500">
+                  <td className="border-r border-slate-400 p-2 text-center"></td>
+                  <td className="border-r border-slate-400 p-2 font-black text-emerald-950">ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.y1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.y2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.y3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.q1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.q2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-emerald-200/60">{fmt(totalIncomeAndPl.q1q2q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.q4)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-emerald-200/80">{fmt(totalIncomeAndPl.fyTotal)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black">{fmt(totalIncomeAndPl.approved)}</td>
+                  <td className="p-2 text-right font-mono font-bold">{fmt(totalIncomeAndPl.demand)}</td>
+                </tr>
+
+                {/* 3. EXPENSE */}
+                <tr className="bg-rose-100/70 font-bold border-y border-slate-400">
+                  <td colSpan={13} className="p-2 text-rose-950 uppercase tracking-wide">
+                    EXPENSE (ਖਰਚੇ — 61 HEADS)
+                  </td>
+                </tr>
+                {expenseHeads.map(h => {
+                  const c = computeRow(h);
+                  return (
+                    <tr key={h.headId} className="border-b border-slate-300 hover:bg-slate-50">
+                      <td className="border-r border-slate-300 p-1.5 text-center font-mono">{h.sortOrder}</td>
+                      <td className="border-r border-slate-300 p-1.5 font-medium">
+                        {h.punjabiName} <span className="text-[10px] text-slate-500">({h.englishName})</span>
+                      </td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q1)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q2)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.q1q2q3)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q4)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.fyTotal)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900">{fmt(c.approved)}</td>
+                      <td className="p-1.5 text-right font-mono">{fmt(c.demand)}</td>
+                    </tr>
+                  );
+                })}
+                <tr className="bg-slate-200/90 font-bold border-y-2 border-slate-400">
+                  <td className="border-r border-slate-400 p-2 text-center"></td>
+                  <td className="border-r border-slate-400 p-2 font-black">ਕੁੱਲ ਜੋੜ (TOTAL EXPENSE)</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.y1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.y2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.y3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.q1)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.q2)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/70">{fmt(expenseSum.q1q2q3)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.q4)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/90">{fmt(expenseSum.fyTotal)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black">{fmt(expenseSum.approved)}</td>
+                  <td className="p-2 text-right font-mono font-bold">{fmt(expenseSum.demand)}</td>
+                </tr>
+                <tr className="bg-amber-50 font-bold border-b border-slate-300">
+                  <td className="border-r border-slate-300 p-2 text-center"></td>
+                  <td className="border-r border-slate-300 p-2 text-amber-900 font-bold">ਬੱਚਤ (Surplus)</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.y1)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.y2)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.y3)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.q1)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.q2)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.q3)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono font-bold">{fmt(surplus.q1q2q3)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.q4)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono font-bold">{fmt(surplus.fyTotal)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.approved)}</td>
+                  <td className="p-2 text-right font-mono">{fmt(surplus.demand)}</td>
+                </tr>
+                <tr className="bg-slate-300/90 font-black border-t-2 border-slate-500">
+                  <td className="border-r border-slate-400 p-2.5 text-center"></td>
+                  <td className="border-r border-slate-400 p-2.5 font-black text-slate-950">ਕੁੱਲ ਜੋੜ (GRAND TOTAL BALANCED)</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.y1)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.y2)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.y3)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.q1)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.q2)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.q3)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono font-black">{fmt(totalIncomeAndPl.q1q2q3)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.q4)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono font-black">{fmt(totalIncomeAndPl.fyTotal)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono font-black">{fmt(totalIncomeAndPl.approved)}</td>
+                  <td className="p-2.5 text-right font-mono font-bold">{fmt(totalIncomeAndPl.demand)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Signature Certification Block */}
+          <div className="pt-12 grid grid-cols-4 gap-6 text-center text-xs text-slate-600 border-t border-slate-300 mt-12">
+            <div className="space-y-8">
+              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-800">
+                {budget.preparedBy || 'Accounts Officer'}
+              </div>
+              <p className="text-[11px] font-medium text-slate-500">Prepared By</p>
+            </div>
+            <div className="space-y-8">
+              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-800">
+                Principal / Incharge
+              </div>
+              <p className="text-[11px] font-medium text-slate-500">Verified By</p>
+            </div>
+            <div className="space-y-8">
+              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-800">
+                SGPC Internal Audit Wing
+              </div>
+              <p className="text-[11px] font-medium text-slate-500">Audited By</p>
+            </div>
+            <div className="space-y-8">
+              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-800">
+                {budget.approvedBy || 'Director of Education, SGPC'}
+              </div>
+              <p className="text-[11px] font-medium text-slate-500">Approved By (SGPC)</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
