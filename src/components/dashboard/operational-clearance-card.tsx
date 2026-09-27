@@ -47,7 +47,7 @@ const MODULE_QUICK_LINKS: Record<string, { href: string; label: string; duty: st
   salary: { href: '/dashboard/salary', label: 'Salary Desk', duty: 'canManageSalary' },
   finance: { href: '/dashboard/advances', label: 'Advances Hub', duty: 'canManageAdvances' },
   bills: { href: '/dashboard/bill-management', label: 'Procurement', duty: 'canAccessPurchaseWorkflow' },
-  inventory: { href: '/dashboard/inventory', label: 'Store & Stock', duty: 'canManageStock' },
+  inventory: { href: '/dashboard/inventory', label: 'Inventory Management', duty: 'canManageStock' },
   communications: { href: '/dashboard/staff-documents', label: 'Staff Dossier', duty: 'canManageStaffProfiles' },
   hr: { href: '/dashboard/leaves', label: 'Leave Hub', duty: 'canApproveLeaves' },
 };

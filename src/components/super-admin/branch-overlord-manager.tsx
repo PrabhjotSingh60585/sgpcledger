@@ -492,7 +492,7 @@ export function BranchOverlordManager() {
                 { id: 'advance', label: 'Advance Hub' },
                 { id: 'leave', label: 'Leave Hub' },
                 { id: 'procurement', label: 'Procurement Hub' },
-                { id: 'inventory', label: 'Store & Stock' },
+                { id: 'inventory', label: 'Inventory Management' },
                 { id: 'grant', label: 'Grant Portfolio' },
                 { id: 'brs', label: 'BRS Terminal' },
                 { id: 'cheque', label: 'Instrument Registry' },

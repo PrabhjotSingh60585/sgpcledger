@@ -44,11 +44,9 @@ import {
   Receipt,
   FileSpreadsheet,
   Send,
-  Fingerprint,
   ExternalLink,
   IndianRupee,
   ChevronDown,
-  Webhook,
   Building2,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
@@ -142,12 +140,6 @@ export function AppSidebar() {
             { href: '/dashboard/accounts/tally-integration', label: 'Tally Integration' },
           ],
         },
-        { 
-          href: '/dashboard/inventory', 
-          label: 'Inventory Management', 
-          icon: Warehouse, 
-          featureId: 'inventory',
-        },
       ]
     },
     {
@@ -162,7 +154,7 @@ export function AppSidebar() {
       label: 'PROCUREMENT & INVENTORY',
       items: [
         { href: '/dashboard/bill-management', label: 'Purchase Hub', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
-        { href: '/dashboard/inventory', label: 'Store & Stock', icon: Warehouse, duty: 'canManageStock', featureId: 'inventory' },
+        { href: '/dashboard/inventory', label: 'Inventory Management', icon: Warehouse, duty: 'canManageStock', featureId: 'inventory' },
       ]
     },
     {
@@ -227,8 +219,6 @@ export function AppSidebar() {
       items: [
         ...(isSuperAdmin ? [{ href: '/dashboard/super-admin', label: 'Super Admin Control', icon: ShieldCheck }] : []),
         { href: '/dashboard/user-management', label: 'User Permissions', icon: ShieldCheck, roles: ['admin', 'branch'], featureId: 'user_permissions' },
-        { href: '/dashboard/biometric-attendance/api-integration', label: 'Biometric API', icon: Webhook, roles: ['admin', 'branch'], featureId: 'configuration' },
-        { href: '/dashboard/biometric-attendance/logs', label: 'Biometric Logs', icon: Fingerprint, roles: ['admin', 'branch'], featureId: 'configuration' },
         { href: '/dashboard/settings', label: 'Configuration', icon: Settings2, featureId: 'configuration' },
         { href: '/dashboard/help', label: 'Knowledge Base', icon: LifeBuoy, featureId: 'knowledge_base' },
       ]
