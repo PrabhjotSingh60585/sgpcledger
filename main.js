@@ -8,9 +8,8 @@ const { spawn, exec } = require('child_process');
 let mainWindow = null;
 let splashWindow = null;
 let serverProcess = null;
-let activeEngineMode = 'local'; // 'local' (offline standalone) | 'cloud' | 'auto'
+let activeEngineMode = 'local'; // Always default to 100% offline standalone engine
 let isLocalServerRunning = false;
-let showTradingViewPill = false;
 
 // Developer & Institution Identification
 const DEVELOPER_INFO = {
@@ -30,25 +29,23 @@ function loadDesktopConfig() {
   try {
     if (fs.existsSync(configPath)) {
       const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-      if (parsed.cloudUrl && parsed.cloudUrl.includes('vercel.app')) {
-        parsed.cloudUrl = 'https://sgpcledger.org';
-        fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2), 'utf8');
-      }
+      // Force standalone local engine by default so web address is never required
+      parsed.mode = 'local';
+      fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2), 'utf8');
       return parsed;
     }
   } catch (_) {}
   return {
     cloudUrl: 'https://sgpcledger.org',
-    mode: 'local', // Default to 100% offline standalone engine, no dependency on sgpcledger.org
+    mode: 'local', // 100% offline standalone engine, no dependency on external web address
     autoUpdate: false,
-    showTradingViewPill: false,
   };
 }
 
 function saveDesktopConfig(newConfig) {
   try {
     const current = loadDesktopConfig();
-    const merged = { ...current, ...newConfig };
+    const merged = { ...current, ...newConfig, mode: 'local' };
     fs.writeFileSync(configPath, JSON.stringify(merged, null, 2), 'utf8');
     return merged;
   } catch (err) {
@@ -58,8 +55,7 @@ function saveDesktopConfig(newConfig) {
 }
 
 const desktopConfig = loadDesktopConfig();
-activeEngineMode = desktopConfig.mode || 'local';
-showTradingViewPill = desktopConfig.showTradingViewPill === true;
+activeEngineMode = 'local';
 
 /**
  * Automatically loads .env.local and sets up working environment for Standalone Next.js
@@ -102,7 +98,7 @@ function loadEnvironmentVariables() {
     } catch (_) {}
   }
 
-  // Institutional fallbacks
+  // Institutional fallbacks for 100% offline / standalone operation
   if (!process.env.FIREBASE_PROJECT_ID) process.env.FIREBASE_PROJECT_ID = 'studio-2642813347-1f8c4';
   if (!process.env.FIREBASE_CLIENT_EMAIL) process.env.FIREBASE_CLIENT_EMAIL = 'firebase-adminsdk-fbsvc@studio-2642813347-1f8c4.iam.gserviceaccount.com';
   if (!process.env.GMAIL_USER) process.env.GMAIL_USER = 'babaajapalsingh@gmail.com';
@@ -111,7 +107,7 @@ function loadEnvironmentVariables() {
   if (!process.env.SMTP_PORT) process.env.SMTP_PORT = '587';
   if (!process.env.SGPC_NOREPLY_EMAIL) process.env.SGPC_NOREPLY_EMAIL = 'babaajapalsingh@gmail.com';
   if (!process.env.SGPC_FROM_NAME) process.env.SGPC_FROM_NAME = 'SGPC LEDGER';
-  if (!process.env.NEXT_PUBLIC_APP_URL) process.env.NEXT_PUBLIC_APP_URL = 'https://sgpcledger.org';
+  if (!process.env.NEXT_PUBLIC_APP_URL) process.env.NEXT_PUBLIC_APP_URL = 'http://127.0.0.1:34567';
 }
 
 /**
@@ -199,7 +195,7 @@ function setupBiometricStorage() {
 function setupAutoPermissions() {
   if (session && session.defaultSession) {
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-      // Auto-grant all browser permissions (notifications, camera/scanner, microphone, media, clipboard, printing)
+      // Auto-grant all browser permissions (printing, notifications, camera/scanner, media, clipboard)
       callback(true);
     });
 
@@ -229,10 +225,10 @@ function setupAutoPermissions() {
 }
 
 /**
- * Over-The-Air TradingView-Style Application Restart
+ * Clean Application Restart
  */
-async function restartAppTradingViewStyle(reason = 'OTA Update Applied') {
-  console.log(`[SGPC Desktop] Executing Instant OTA Restart: ${reason}`);
+async function restartApp(reason = 'User Requested Restart') {
+  console.log(`[SGPC Desktop] Executing Application Restart: ${reason}`);
   try {
     if (session.defaultSession) {
       await session.defaultSession.clearCache();
@@ -241,200 +237,6 @@ async function restartAppTradingViewStyle(reason = 'OTA Update Applied') {
   } catch (_) {}
   app.relaunch();
   app.exit(0);
-}
-
-/**
- * Injects a TradingView-style floating update/restart pill into the active web document
- */
-function injectTradingViewUpdateBanner() {
-  if (!mainWindow || !showTradingViewPill) return;
-
-  const script = `
-    (function() {
-      if (document.getElementById('sgpc-tv-update-pill')) return;
-
-      const style = document.createElement('style');
-      style.textContent = \`
-        @keyframes sgpcPulseDot {
-          0%, 100% { transform: scale(1); opacity: 1; box-shadow: 0 0 10px #10b981; }
-          50% { transform: scale(1.3); opacity: 0.8; box-shadow: 0 0 16px #34d399; }
-        }
-        #sgpc-tv-update-pill {
-          position: fixed;
-          bottom: 18px;
-          right: 22px;
-          z-index: 2147483647;
-          display: flex;
-          align-items: center;
-          gap: 10px;
-          padding: 8px 16px;
-          background: rgba(10, 15, 29, 0.92);
-          backdrop-filter: blur(16px);
-          -webkit-backdrop-filter: blur(16px);
-          border: 1px solid rgba(56, 189, 248, 0.35);
-          border-radius: 9999px;
-          box-shadow: 0 12px 36px rgba(0, 0, 0, 0.55), 0 0 16px rgba(56, 189, 248, 0.2);
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-          user-select: none;
-          transition: transform 0.2s ease, opacity 0.2s ease;
-        }
-        #sgpc-tv-update-pill:hover {
-          transform: translateY(-2px);
-          box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65), 0 0 22px rgba(56, 189, 248, 0.35);
-        }
-        .sgpc-pill-dot {
-          width: 9px;
-          height: 9px;
-          border-radius: 50%;
-          background: #10b981;
-          animation: sgpcPulseDot 2s infinite ease-in-out;
-        }
-        .sgpc-pill-text {
-          font-size: 12px;
-          font-weight: 600;
-          color: #f1f5f9;
-          letter-spacing: 0.3px;
-        }
-        .sgpc-pill-dev {
-          font-size: 10px;
-          color: #94a3b8;
-          border-left: 1px solid rgba(255,255,255,0.15);
-          padding-left: 8px;
-        }
-        .sgpc-restart-btn {
-          background: linear-gradient(135deg, #0284c7 0%, #2563eb 100%);
-          color: #ffffff !important;
-          border: none;
-          outline: none;
-          border-radius: 9999px;
-          padding: 5px 13px;
-          font-size: 11px;
-          font-weight: 700;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          gap: 5px;
-          box-shadow: 0 3px 10px rgba(37, 99, 235, 0.45);
-          transition: all 0.15s ease;
-        }
-        .sgpc-restart-btn:hover {
-          background: linear-gradient(135deg, #0369a1 0%, #1d4ed8 100%);
-          transform: scale(1.04);
-        }
-        .sgpc-restart-btn:active {
-          transform: scale(0.96);
-        }
-        .sgpc-pill-close {
-          background: transparent;
-          border: none;
-          color: #94a3b8;
-          font-size: 15px;
-          cursor: pointer;
-          padding: 0 2px;
-          line-height: 1;
-        }
-        .sgpc-pill-close:hover {
-          color: #ffffff;
-        }
-      \`;
-      document.head.appendChild(style);
-
-      const pill = document.createElement('div');
-      pill.id = 'sgpc-tv-update-pill';
-      pill.innerHTML = \`
-        <div class="sgpc-pill-dot" title="Over-The-Air Engine Active"></div>
-        <div class="sgpc-pill-text">SGPC OTA Active</div>
-        <div class="sgpc-pill-dev">Architect: Prabhjot Singh</div>
-        <button class="sgpc-restart-btn" id="sgpc-tv-restart-trigger" title="Instant OTA System Relaunch">
-          <span>🚀 Restart to Apply</span>
-        </button>
-        <button class="sgpc-pill-close" id="sgpc-tv-dismiss-btn" title="Dismiss Banner">✕</button>
-      \`;
-
-      document.body.appendChild(pill);
-
-      document.getElementById('sgpc-tv-restart-trigger').addEventListener('click', function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        window.location.href = 'sgpc-action://restart';
-      });
-
-      document.getElementById('sgpc-tv-dismiss-btn').addEventListener('click', function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        pill.style.display = 'none';
-      });
-    })();
-  `;
-
-  mainWindow.webContents.executeJavaScript(script).catch(() => {});
-}
-
-/**
- * Check for newer releases or OTA updates
- */
-function checkForAppUpdates(notifyIfUpToDate = false) {
-  const options = {
-    hostname: 'api.github.com',
-    path: '/repos/PrabhjotSingh60585/sgpcledger/releases/latest',
-    headers: {
-      'User-Agent': 'SGPC-Ledger-Desktop-App',
-    },
-  };
-
-  https
-    .get(options, (res) => {
-      let data = '';
-      res.on('data', (chunk) => (data += chunk));
-      res.on('end', () => {
-        try {
-          if (res.statusCode === 200) {
-            const release = JSON.parse(data);
-            const latestVersion = release.tag_name || release.name || '';
-            const currentVersion = app.getVersion();
-
-            if (latestVersion && latestVersion !== currentVersion && latestVersion !== `v${currentVersion}`) {
-              dialog
-                .showMessageBox(mainWindow, {
-                  type: 'info',
-                  title: 'SGPC Ledger OTA Update Available 🚀',
-                  message: `New Release Detected: ${latestVersion} (Current: v${currentVersion})`,
-                  detail:
-                    release.body ||
-                    'An updated version of SGPC Ledger is available with new institutional features and security enhancements. You can restart the app immediately to apply over-the-air updates or download the installer.',
-                  buttons: ['🚀 Restart to Apply Update', 'Download Installer', 'Later'],
-                  defaultId: 0,
-                })
-                .then(({ response }) => {
-                  if (response === 0) {
-                    restartAppTradingViewStyle('GitHub OTA Update Applied');
-                  } else if (response === 1 && release.html_url) {
-                    shell.openExternal(release.html_url);
-                  }
-                });
-            } else if (notifyIfUpToDate) {
-              dialog
-                .showMessageBox(mainWindow, {
-                  type: 'info',
-                  title: 'SGPC Ledger Up To Date',
-                  message: `You are running the latest version of SGPC Ledger (v${currentVersion}).`,
-                  detail:
-                    `Architecture: Lead Developer Prabhjot Singh (Supreme System Architect)\n` +
-                    `Cloud Host: https://sgpcledger.org\n` +
-                    `OTA Synchronization: Active`,
-                  buttons: ['🚀 Restart App Now', 'OK'],
-                })
-                .then(({ response }) => {
-                  if (response === 0) {
-                    restartAppTradingViewStyle('Manual OTA Relaunch');
-                  }
-                });
-            }
-          }
-        } catch (_) {}
-      });
-    })
-    .on('error', () => {});
 }
 
 /**
@@ -449,14 +251,13 @@ function showDeveloperDialog() {
       `Role: ${DEVELOPER_INFO.role}\n` +
       `Institution: ${DEVELOPER_INFO.institution}\n` +
       `Division: ${DEVELOPER_INFO.division}\n` +
-      `Cloud Portal: ${DEVELOPER_INFO.portal}\n` +
-      `Official Email: ${DEVELOPER_INFO.email}\n` +
-      `Version: v${app.getVersion()} (${DEVELOPER_INFO.version})\n\n` +
-      `Core Architecture Highlights:\n` +
-      `• Ultra-Fast Instant Launch Subsystem (Zero-Latency Web & Native)\n` +
-      `• Fullscreen & Window Management System with Esc/F11 Controls\n` +
-      `• Seamless One-Button Over-The-Air (OTA) Instant Synchronization\n` +
-      `• Dual-Engine Architecture (Live Cloud + Offline Next.js Standalone)\n` +
+      `Direct Contact / Inquiries: ${DEVELOPER_INFO.email}\n` +
+      `Official Portal: ${DEVELOPER_INFO.portal}\n` +
+      `Application Version: v${app.getVersion()}\n` +
+      `Runtime Architecture: 100% Standalone Local Offline Engine (No External Web Dependency)\n\n` +
+      `Engine Features:\n` +
+      `• Embedded Standalone Next.js 15 SSR & Microservices\n` +
+      `• Real-time SMTP Nodemailer Transactional Dispatch Subsystem\n` +
       `• Biometric Hardware LAN Sync Subsystem & MySQL Integration\n` +
       `• Institutional 2FA Matrix with Master Emergency Recovery PINs`,
     buttons: ['Open Web Portal (sgpcledger.org)', '🚀 Relaunch App', 'Close'],
@@ -465,16 +266,174 @@ function showDeveloperDialog() {
     if (response === 0) {
       shell.openExternal(DEVELOPER_INFO.portal);
     } else if (response === 1) {
-      restartAppTradingViewStyle('Developer Menu Relaunch');
+      restartApp('Developer Menu Relaunch');
     }
   });
 }
 
 /**
- * Builds the top application menu bar with Full Screen exit, Developer name,
- * TradingView restart, and Institutional quick navigation.
+ * Resolves the target application resources directory for in-place OTA patches
  */
-function buildApplicationMenu(currentUrl, mode) {
+function getAppTargetDirectory() {
+  if (process.resourcesPath && fs.existsSync(path.join(process.resourcesPath, 'app'))) {
+    return path.join(process.resourcesPath, 'app');
+  }
+  return __dirname;
+}
+
+/**
+ * Applies an offline OTA update patch ZIP file directly into the application in-place
+ */
+async function applyOtaPatchFromZip(zipPath) {
+  if (!fs.existsSync(zipPath)) {
+    dialog.showErrorBox('OTA Update Error', `The patch file was not found:\n${zipPath}`);
+    return;
+  }
+
+  const targetDir = getAppTargetDirectory();
+  try {
+    dialog.showMessageBoxSync(mainWindow, {
+      type: 'info',
+      title: 'Applying OTA Delta Patch',
+      message: 'Installing In-Place File Fixes & Features',
+      detail: `Target directory: ${targetDir}\nPatch: ${path.basename(zipPath)}\n\nApplying updates now...`,
+      buttons: ['Proceed'],
+    });
+
+    const normalizedZip = zipPath.replace(/'/g, "''");
+    const normalizedTarget = targetDir.replace(/'/g, "''");
+
+    const psScript = `
+Add-Type -AssemblyName System.IO.Compression.FileSystem;
+$zip = [System.IO.Compression.ZipFile]::OpenRead('${normalizedZip}');
+foreach ($entry in $zip.Entries) {
+    $dest = [System.IO.Path]::Combine('${normalizedTarget}', $entry.FullName);
+    if ([string]::IsNullOrEmpty($entry.Name)) {
+        [System.IO.Directory]::CreateDirectory($dest) | Out-Null;
+        continue;
+    }
+    $dir = [System.IO.Path]::GetDirectoryName($dest);
+    if (-not [System.IO.Directory]::Exists($dir)) {
+        [System.IO.Directory]::CreateDirectory($dir) | Out-Null;
+    }
+    $name = $entry.Name.ToLowerInvariant();
+    if (Test-Path $dest) {
+        if ($name -eq 'local_biometric_db.json' -or $name -eq '.env.local' -or $name -eq 'desktop-config.json') {
+            continue;
+        }
+    }
+    try {
+        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest, $true);
+    } catch {}
+}
+$zip.Dispose();
+`;
+
+    const { execSync } = require('child_process');
+    execSync(`powershell -NoProfile -Command "${psScript.replace(/\r?\n/g, ' ')}"`, {
+      stdio: 'pipe',
+      windowsHide: true,
+    });
+
+    dialog.showMessageBoxSync(mainWindow, {
+      type: 'info',
+      title: 'OTA Update Successful',
+      message: 'SGPC Ledger Updated Successfully!',
+      detail: 'The latest fixes and features have been applied in-place without reinstalling the application. The app will restart now to load the changes.',
+      buttons: ['Restart SGPC Ledger Now'],
+      defaultId: 0,
+    });
+
+    app.relaunch();
+    app.exit(0);
+  } catch (err) {
+    dialog.showErrorBox('OTA Update Failure', `Failed to apply delta patch:\n${err.message}`);
+  }
+}
+
+/**
+ * Checks for OTA updates from known locations or opens file picker
+ */
+function promptApplyOtaUpdate() {
+  const result = dialog.showOpenDialogSync(mainWindow, {
+    title: 'Select SGPC Ledger OTA Update Patch (.zip)',
+    filters: [
+      { name: 'SGPC OTA Update ZIP (*.zip)', extensions: ['zip'] },
+      { name: 'All Files (*.*)', extensions: ['*'] }
+    ],
+    properties: ['openFile']
+  });
+
+  if (result && result.length > 0) {
+    applyOtaPatchFromZip(result[0]);
+  }
+}
+
+/**
+ * Launches the standalone rapid patch updater executable
+ */
+function launchRapidUpdater() {
+  const possiblePaths = [
+    path.join(__dirname, 'assets', 'SGPC Ledger Update.exe'),
+    path.join(process.resourcesPath || '', '..', 'SGPC Ledger Update.exe'),
+    path.join(process.resourcesPath || '', 'assets', 'SGPC Ledger Update.exe'),
+    path.join(app.getPath('userData'), 'SGPC Ledger Update.exe'),
+    'c:\\sgpcledger-main\\sgpcledger\\assets\\SGPC Ledger Update.exe'
+  ];
+  const exePath = possiblePaths.find(p => p && fs.existsSync(p));
+  if (exePath) {
+    const { spawn } = require('child_process');
+    spawn(exePath, [], { detached: true, stdio: 'ignore' }).unref();
+  } else {
+    dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'Rapid Updater',
+      message: 'SGPC Ledger Update.exe',
+      detail: 'The standalone updater executable is located in your assets/ folder: assets/SGPC Ledger Update.exe. You can run it anytime to update the app in-place.',
+      buttons: ['OK']
+    });
+  }
+}
+
+/**
+ * Automatically trusts the SGPC institutional certificate for Windows Smart App Control
+ */
+function trustPublisherCert() {
+  const possibleCers = [
+    path.join(__dirname, 'assets', 'SGPC_Ledger_Publisher.cer'),
+    path.join(__dirname, 'build', 'SGPC_Ledger_Publisher.cer'),
+    path.join(process.resourcesPath || '', 'app', 'build', 'SGPC_Ledger_Publisher.cer'),
+    'c:\\sgpcledger-main\\sgpcledger\\assets\\SGPC_Ledger_Publisher.cer'
+  ];
+  const cerPath = possibleCers.find(p => p && fs.existsSync(p));
+  if (!cerPath) {
+    dialog.showErrorBox('Certificate Not Found', 'Could not locate SGPC_Ledger_Publisher.cer.');
+    return;
+  }
+  const batPath = path.join(path.dirname(cerPath), 'Trust-Publisher-SmartAppControl.bat');
+  if (fs.existsSync(batPath)) {
+    shell.openPath(batPath);
+  } else {
+    const { exec } = require('child_process');
+    exec(`certutil -addstore -user -f "TrustedPublisher" "${cerPath}"`, (err) => {
+      if (!err) {
+        dialog.showMessageBox(mainWindow, {
+          type: 'info',
+          title: 'Publisher Verified',
+          message: 'Shiromani Gurdwara Parbandhak Committee Certificate Trusted',
+          detail: 'The institutional code signing certificate has been registered in your Trusted Publishers store. Windows Smart App Control is now configured.',
+          buttons: ['OK']
+        });
+      }
+    });
+  }
+}
+
+/**
+ * Builds the top application menu bar with Home navigation, Report printing,
+ * Biometric terminal controls, and system utilities.
+ */
+function buildApplicationMenu(currentUrl, mode = 'local') {
   const isFullScreen = mainWindow ? mainWindow.isFullScreen() : false;
 
   const template = [
@@ -482,7 +441,12 @@ function buildApplicationMenu(currentUrl, mode) {
       label: 'File',
       submenu: [
         {
-          label: '🖨️ Print Receipt / Voucher',
+          label: '🏠 Back to Main Home Page',
+          accelerator: 'CmdOrCtrl+H',
+          click: () => loadInternalPath('/dashboard'),
+        },
+        {
+          label: '🖨️ Print Active Report / Voucher',
           accelerator: 'CmdOrCtrl+P',
           click: () => {
             if (mainWindow) mainWindow.webContents.print();
@@ -510,11 +474,6 @@ function buildApplicationMenu(currentUrl, mode) {
         },
         { type: 'separator' },
         {
-          label: '🚀 Instant OTA Restart & Apply',
-          accelerator: 'CmdOrCtrl+Shift+U',
-          click: () => restartAppTradingViewStyle('File Menu Relaunch'),
-        },
-        {
           label: '🧹 Clear Offline Cache & Hard Reload',
           accelerator: 'CmdOrCtrl+Shift+R',
           click: async () => {
@@ -525,11 +484,184 @@ function buildApplicationMenu(currentUrl, mode) {
             }
           },
         },
+        {
+          label: '🔄 Reload Web Engine',
+          accelerator: 'F5',
+          click: () => {
+            if (mainWindow) mainWindow.webContents.reload();
+          },
+        },
+        {
+          label: '🚀 Relaunch Application',
+          accelerator: 'CmdOrCtrl+Shift+U',
+          click: () => restartApp('User Relaunch Trigger'),
+        },
         { type: 'separator' },
         {
           label: '❌ Exit SGPC Ledger',
           accelerator: 'CmdOrCtrl+Q',
           click: () => app.quit(),
+        },
+      ],
+    },
+    {
+      label: 'Navigation',
+      submenu: [
+        {
+          label: '🏠 Executive ERP Dashboard',
+          accelerator: 'CmdOrCtrl+D',
+          click: () => loadInternalPath('/dashboard'),
+        },
+        {
+          label: '🏛️ Institutional Login Portal',
+          click: () => loadInternalPath('/login'),
+        },
+        {
+          label: '💰 Financial Ledger & Cash Vouchers',
+          click: () => loadInternalPath('/dashboard/voucher-entry'),
+        },
+        {
+          label: '👥 Staff Attendance & Salary Matrix',
+          click: () => loadInternalPath('/dashboard/salary'),
+        },
+        {
+          label: '🕒 Biometric Hardware Punching Terminal',
+          click: () => loadInternalPath('/biometric'),
+        },
+        {
+          label: '📑 Accounts Management Suite',
+          click: () => loadInternalPath('/dashboard/accounts'),
+        },
+        {
+          label: '📊 Consolidated Salary Bill',
+          click: () => loadInternalPath('/dashboard/reports/salary-bill'),
+        },
+        {
+          label: '🔐 Super Admin Security Console',
+          click: () => loadInternalPath('/admin'),
+        },
+      ],
+    },
+    {
+      label: 'Reports & Print',
+      submenu: [
+        {
+          label: '📑 Consolidated Salary Bill',
+          click: () => loadInternalPath('/dashboard/reports/salary-bill'),
+        },
+        {
+          label: '📋 Monthly Attendance Bill & Sheet',
+          click: () => loadInternalPath('/dashboard/reports/attendance-sheet'),
+        },
+        {
+          label: '💳 Approved Bank Salary Sheet',
+          click: () => loadInternalPath('/dashboard/reports/approved-salary'),
+        },
+        {
+          label: '📊 Advance & Expense Monthly Summary',
+          click: () => loadInternalPath('/dashboard/reports/monthly-summary'),
+        },
+        {
+          label: '📈 Income & Expenditure Statement',
+          click: () => loadInternalPath('/dashboard/accounts/income-expenditure'),
+        },
+        {
+          label: '📖 Day Book (Cash / Bank)',
+          click: () => loadInternalPath('/dashboard/accounts/day-book'),
+        },
+        {
+          label: '📚 Complete Financial Reports Hub',
+          click: () => loadInternalPath('/dashboard/accounts/reports'),
+        },
+        { type: 'separator' },
+        {
+          label: '🖨️ Print Active Page Now (Ctrl+P)',
+          accelerator: 'CmdOrCtrl+P',
+          click: () => {
+            if (mainWindow) mainWindow.webContents.print();
+          },
+        },
+      ],
+    },
+    {
+      label: 'Biometric & Hardware',
+      submenu: [
+        {
+          label: '🕒 Open Biometric Punch Terminal',
+          click: () => loadInternalPath('/biometric'),
+        },
+        {
+          label: '⚙️ Biometric Hardware & Database Settings',
+          click: () => loadInternalPath('/admin/biometric-config'),
+        },
+        {
+          label: '📋 Biometric Hardware Attendance Logs',
+          click: () => loadInternalPath('/dashboard/biometric-attendance/logs'),
+        },
+        {
+          label: '🌐 Biometric Hardware API Integration',
+          click: () => loadInternalPath('/dashboard/biometric-attendance/api-integration'),
+        },
+        { type: 'separator' },
+        {
+          label: '📁 Open Local Biometric AppData Folder',
+          click: () => shell.openPath(app.getPath('userData')),
+        },
+        {
+          label: '⚙️ Open Local Biometric Config (biometric.config.json)',
+          click: () => {
+            const userBioConfig = path.join(app.getPath('userData'), 'biometric.config.json');
+            if (fs.existsSync(userBioConfig)) {
+              shell.openPath(userBioConfig);
+            } else {
+              shell.openPath(app.getPath('userData'));
+            }
+          },
+        },
+      ],
+    },
+    {
+      label: '⚡ OTA & Updates',
+      submenu: [
+        {
+          label: '🔄 Check for Online Over-The-Air (OTA) Updates...',
+          click: () => {
+            const defaultPatch = path.join(__dirname, 'assets', 'sgpc-ledger-ota-update.zip');
+            if (fs.existsSync(defaultPatch)) {
+              const res = dialog.showMessageBoxSync(mainWindow, {
+                type: 'question',
+                title: 'OTA Update Available',
+                message: 'Local OTA Delta Patch Detected (sgpc-ledger-ota-update.zip)',
+                detail: 'A rapid update package with latest fixes is ready in your assets folder. Would you like to install the latest fixes and features in-place now?',
+                buttons: ['Install Update Now', 'Select Different Patch File...', 'Cancel'],
+                defaultId: 0,
+              });
+              if (res === 0) {
+                applyOtaPatchFromZip(defaultPatch);
+              } else if (res === 1) {
+                promptApplyOtaUpdate();
+              }
+            } else {
+              promptApplyOtaUpdate();
+            }
+          },
+        },
+        {
+          label: '📦 Apply Offline OTA Patch ZIP (sgpc-ledger-ota-update.zip)...',
+          click: () => promptApplyOtaUpdate(),
+        },
+        {
+          label: '🚀 Launch Rapid In-Place Updater (SGPC Ledger Update.exe)',
+          click: () => launchRapidUpdater(),
+        },
+        { type: 'separator' },
+        {
+          label: '🛡️ Trust Publisher & Fix Smart App Control',
+          click: () => trustPublisherCert(),
+        },
+        {
+          label: '📂 Open App Installation Directory',
+          click: () => shell.openPath(getAppTargetDirectory()),
         },
       ],
     },
@@ -598,157 +730,11 @@ function buildApplicationMenu(currentUrl, mode) {
         { role: 'zoomOut', accelerator: 'CmdOrCtrl+-' },
         { type: 'separator' },
         {
-          label: '🔄 Reload Web Engine',
-          accelerator: 'F5',
-          click: () => {
-            if (mainWindow) mainWindow.webContents.reload();
-          },
-        },
-        {
-          label: '⚡ Hard Reload (Bypass Cache)',
-          accelerator: 'CmdOrCtrl+F5',
-          click: () => {
-            if (mainWindow) mainWindow.webContents.reloadIgnoringCache();
-          },
-        },
-        {
           label: '🛠️ Toggle Developer Tools (Inspect Elements)',
           accelerator: 'F12',
           click: () => {
             if (mainWindow) mainWindow.webContents.toggleDevTools();
           },
-        },
-      ],
-    },
-    {
-      label: 'Modules',
-      submenu: [
-        {
-          label: '🏛️ Institutional Login Portal',
-          click: () => loadInternalPath('/login'),
-        },
-        {
-          label: '📊 Executive ERP Dashboard',
-          click: () => loadInternalPath('/dashboard'),
-        },
-        {
-          label: '💰 Financial Ledger & Cash Vouchers',
-          click: () => loadInternalPath('/dashboard/voucher-entry'),
-        },
-        {
-          label: '👥 Staff Attendance & Salary Matrix',
-          click: () => loadInternalPath('/dashboard/salary'),
-        },
-        {
-          label: '🕒 Biometric Hardware Punching Terminal',
-          click: () => loadInternalPath('/biometric'),
-        },
-        {
-          label: '📑 Multi-Institutional Ledger Books',
-          click: () => loadInternalPath('/dashboard/ledgers'),
-        },
-        {
-          label: '🔐 Super Admin Security Console',
-          click: () => loadInternalPath('/admin'),
-        },
-        {
-          label: '⚙️ Biometric Hardware & Database Settings',
-          click: () => loadInternalPath('/admin/biometric-config'),
-        },
-      ],
-    },
-    {
-      label: 'Deployment Engine',
-      submenu: [
-        {
-          label: '🟢 Live Institutional Cloud Engine (Instant Web Sync)',
-          type: 'checkbox',
-          checked: mode === 'cloud',
-          click: () => {
-            activeEngineMode = 'cloud';
-            saveDesktopConfig({ mode: 'cloud' });
-            if (mainWindow) {
-              mainWindow.loadURL(desktopConfig.cloudUrl || 'https://sgpcledger.org');
-              updateWindowTitle('Live Cloud');
-              buildApplicationMenu(desktopConfig.cloudUrl, 'cloud');
-            }
-          },
-        },
-        {
-          label: '⚡ Standalone Local Engine (127.0.0.1 Offline Standalone)',
-          type: 'checkbox',
-          checked: mode === 'local',
-          click: () => {
-            activeEngineMode = 'local';
-            saveDesktopConfig({ mode: 'local' });
-            if (mainWindow) {
-              const port = process.env.PORT || 34567;
-              mainWindow.loadURL(`http://127.0.0.1:${port}`);
-              updateWindowTitle('Offline Local Engine');
-              buildApplicationMenu(`http://127.0.0.1:${port}`, 'local');
-            }
-          },
-        },
-        {
-          label: '🔄 Intelligent Failover Mode (Cloud Primary / Offline Standby)',
-          type: 'checkbox',
-          checked: mode === 'auto',
-          click: () => {
-            activeEngineMode = 'auto';
-            saveDesktopConfig({ mode: 'auto' });
-            loadPrimaryUrl();
-          },
-        },
-        { type: 'separator' },
-        {
-          label: '📁 Open Local Biometric AppData Folder',
-          click: () => shell.openPath(app.getPath('userData')),
-        },
-        {
-          label: '⚙️ Open Local Biometric Config (biometric.config.json)',
-          click: () => {
-            const userBioConfig = path.join(app.getPath('userData'), 'biometric.config.json');
-            if (fs.existsSync(userBioConfig)) {
-              shell.openPath(userBioConfig);
-            } else {
-              shell.openPath(app.getPath('userData'));
-            }
-          },
-        },
-      ],
-    },
-    {
-      label: 'System Updates',
-      submenu: [
-        {
-          label: '🚀 Instant OTA Restart & Apply',
-          accelerator: 'CmdOrCtrl+Shift+U',
-          click: () => restartAppTradingViewStyle('OTA Menu Trigger'),
-        },
-        {
-          label: '🔄 Check for Over-The-Air Updates...',
-          click: () => checkForAppUpdates(true),
-        },
-        {
-          label: '💡 Toggle In-App OTA Update Indicator',
-          type: 'checkbox',
-          checked: showTradingViewPill,
-          click: (item) => {
-            showTradingViewPill = item.checked;
-            saveDesktopConfig({ showTradingViewPill: item.checked });
-            if (showTradingViewPill) {
-              injectTradingViewUpdateBanner();
-            } else if (mainWindow) {
-              mainWindow.webContents.executeJavaScript(
-                `const p = document.getElementById('sgpc-tv-update-pill'); if (p) p.remove();`
-              ).catch(() => {});
-            }
-          },
-        },
-        { type: 'separator' },
-        {
-          label: '🌐 Launch Institutional Portal (sgpcledger.org)',
-          click: () => shell.openExternal('https://sgpcledger.org'),
         },
       ],
     },
@@ -765,10 +751,6 @@ function buildApplicationMenu(currentUrl, mode) {
         },
         { type: 'separator' },
         {
-          label: 'ℹ️ Developer Profile & System Architecture Info...',
-          click: () => showDeveloperDialog(),
-        },
-        {
           label: '💻 View Runtime & System Diagnostics...',
           click: () => {
             dialog.showMessageBox(mainWindow, {
@@ -777,14 +759,13 @@ function buildApplicationMenu(currentUrl, mode) {
               message: 'SGPC Institutional Ledger ERP - Runtime Diagnostics',
               detail:
                 `Application Version: v${app.getVersion()}\n` +
-                `Active Mode: ${activeEngineMode}\n` +
+                `Active Engine: 100% Offline Standalone Local Engine\n` +
                 `Electron Version: ${process.versions.electron}\n` +
                 `Node.js Version: ${process.versions.node}\n` +
                 `Chrome / V8: ${process.versions.chrome} / ${process.versions.v8}\n` +
                 `Architecture: ${process.arch} (${process.platform})\n` +
                 `User AppData Directory: ${app.getPath('userData')}\n` +
-                `Local Engine Active: ${isLocalServerRunning ? 'Yes (Port 34567)' : 'Standby'}\n` +
-                `Cloud Target: ${desktopConfig.cloudUrl || 'https://sgpcledger.org'}\n` +
+                `Local Standalone Engine: ${isLocalServerRunning ? 'Active (Port 34567)' : 'Standby'}\n` +
                 `Lead Developer: Prabhjot Singh`,
               buttons: ['OK'],
             });
@@ -805,7 +786,7 @@ function buildApplicationMenu(currentUrl, mode) {
 function updateWindowTitle(statusSuffix) {
   if (mainWindow) {
     const version = app.getVersion();
-    mainWindow.setTitle(`SGPC Institutional Ledger ERP v${version} - [${statusSuffix}] - Developer: Prabhjot Singh`);
+    mainWindow.setTitle(`SGPC Institutional Ledger ERP v${version} - [${statusSuffix}] - Architect: Prabhjot Singh`);
   }
 }
 
@@ -815,7 +796,7 @@ function updateWindowTitle(statusSuffix) {
 function loadInternalPath(relativePath) {
   if (!mainWindow) return;
   const port = process.env.PORT || 34567;
-  const baseUrl = activeEngineMode === 'local' ? `http://127.0.0.1:${port}` : (desktopConfig.cloudUrl || 'https://sgpcledger.org');
+  const baseUrl = `http://127.0.0.1:${port}`;
   mainWindow.loadURL(`${baseUrl}${relativePath}`);
 }
 
@@ -865,46 +846,38 @@ function startLocalStandaloneEngine(port) {
 
 /**
  * Loads the primary target URL immediately (sub-200ms) with local offline priority.
+ * Guaranteed 100% offline standalone operation without external web addresses.
  */
 function loadPrimaryUrl() {
   if (!mainWindow) return;
   const port = process.env.PORT || 34567;
-  const cloudUrl = desktopConfig.cloudUrl || 'https://sgpcledger.org';
   const localUrl = `http://127.0.0.1:${port}`;
 
-  if (activeEngineMode === 'local') {
-    const checkAndLoad = (attempts = 0) => {
-      http.get(localUrl, (res) => {
-        if (mainWindow) {
-          mainWindow.loadURL(localUrl);
-          updateWindowTitle('Offline Local Engine (Active)');
-          buildApplicationMenu(localUrl, 'local');
-        }
-      }).on('error', () => {
-        if (attempts < 30) {
-          setTimeout(() => checkAndLoad(attempts + 1), 150);
-        } else if (mainWindow) {
-          mainWindow.loadURL(localUrl);
-          updateWindowTitle('Offline Local Engine');
-          buildApplicationMenu(localUrl, 'local');
-        }
-      });
-    };
+  const checkAndLoad = (attempts = 0) => {
+    http.get(localUrl, (res) => {
+      if (mainWindow) {
+        mainWindow.loadURL(localUrl);
+        updateWindowTitle('100% Offline Standalone Local Engine');
+        buildApplicationMenu(localUrl, 'local');
+      }
+    }).on('error', () => {
+      if (attempts < 40) {
+        setTimeout(() => checkAndLoad(attempts + 1), 150);
+      } else if (mainWindow) {
+        mainWindow.loadURL(localUrl);
+        updateWindowTitle('Offline Local Engine');
+        buildApplicationMenu(localUrl, 'local');
+      }
+    });
+  };
 
-    if (process.env.NODE_ENV === 'development') {
-      mainWindow.loadURL(localUrl);
-      updateWindowTitle('Offline Local Engine (Dev)');
-      buildApplicationMenu(localUrl, 'local');
-    } else {
-      checkAndLoad();
-    }
-    return;
+  if (process.env.NODE_ENV === 'development') {
+    mainWindow.loadURL(localUrl);
+    updateWindowTitle('Offline Local Engine (Dev)');
+    buildApplicationMenu(localUrl, 'local');
+  } else {
+    checkAndLoad();
   }
-
-  // In 'cloud' or 'auto' mode:
-  mainWindow.loadURL(cloudUrl);
-  updateWindowTitle('Live Cloud Web • Instant OTA');
-  buildApplicationMenu(cloudUrl, activeEngineMode);
 }
 
 function createWindow() {
@@ -922,7 +895,7 @@ function createWindow() {
     height: 850,
     minWidth: 1024,
     minHeight: 700,
-    show: false, // will show immediately on ready-to-show or within 200ms
+    show: false,
     backgroundColor: '#090d16',
     title: 'SGPC Institutional Ledger ERP - Supreme Architect: Prabhjot Singh',
     icon: path.join(__dirname, 'build', 'sgpc-ledger.png'),
@@ -956,10 +929,10 @@ function createWindow() {
 
   // 3. Dynamic Fullscreen updates: rebuild menu on fullscreen transitions
   mainWindow.on('enter-full-screen', () => {
-    buildApplicationMenu(mainWindow.webContents.getURL(), activeEngineMode);
+    buildApplicationMenu(mainWindow.webContents.getURL(), 'local');
   });
   mainWindow.on('leave-full-screen', () => {
-    buildApplicationMenu(mainWindow.webContents.getURL(), activeEngineMode);
+    buildApplicationMenu(mainWindow.webContents.getURL(), 'local');
   });
 
   // 4. Keyboard Listener: Escape key exits full screen, F11 toggles full screen
@@ -974,18 +947,17 @@ function createWindow() {
     }
   });
 
-  // 5. Intercept TradingView-style in-page restart links
+  // 5. Intercept internal relaunch requests
   mainWindow.webContents.on('will-navigate', (event, url) => {
     if (url.startsWith('sgpc-action://restart')) {
       event.preventDefault();
-      restartAppTradingViewStyle('In-App Action Trigger');
+      restartApp('In-App Action Trigger');
     }
   });
 
-  // 6. Seamless Offline Failover: if cloud disconnects, automatically route to local engine
+  // 6. Seamless Offline Failover: if disconnected, immediately route to local standalone engine
   mainWindow.webContents.on('did-fail-load', (event, errorCode, errorDescription, validatedURL) => {
-    if (validatedURL && validatedURL.startsWith('http') && !validatedURL.includes('127.0.0.1')) {
-      console.warn(`[SGPC Desktop] Cloud endpoint unreachable (${errorDescription}). Seamlessly routing to local standalone engine...`);
+    if (validatedURL && !validatedURL.includes('127.0.0.1')) {
       const localUrl = `http://127.0.0.1:${port}`;
       mainWindow.loadURL(localUrl);
       updateWindowTitle('Offline Local Engine (Active)');
@@ -993,28 +965,36 @@ function createWindow() {
     }
   });
 
-  // 7. Inject TradingView floating update pill once DOM is ready
-  mainWindow.webContents.on('dom-ready', () => {
-    injectTradingViewUpdateBanner();
-  });
-
-  // 8. Start local standalone engine immediately for 100% offline standalone capability
+  // 7. Start local standalone engine immediately for 100% offline standalone capability
   if (!isDev) {
     startLocalStandaloneEngine(port);
   }
 
-  // 9. Launch primary local URL
+  // 8. Launch primary local URL
   loadPrimaryUrl();
-
-  // Check for OTA updates in background 10 seconds after start if configured
-  if (!isDev && desktopConfig.autoUpdate === true) {
-    setTimeout(() => checkForAppUpdates(false), 10000);
-  }
 
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 }
+
+// IPC Handlers for OTA Updates and Smart App Control
+ipcMain.handle('ota:check', () => {
+  const defaultPatch = path.join(__dirname, 'assets', 'sgpc-ledger-ota-update.zip');
+  return {
+    available: fs.existsSync(defaultPatch),
+    patchPath: fs.existsSync(defaultPatch) ? defaultPatch : null,
+  };
+});
+ipcMain.handle('ota:apply-patch', async (event, customZip) => {
+  if (customZip) {
+    await applyOtaPatchFromZip(customZip);
+  } else {
+    promptApplyOtaUpdate();
+  }
+});
+ipcMain.handle('ota:launch-updater', () => launchRapidUpdater());
+ipcMain.handle('sac:trust-publisher', () => trustPublisherCert());
 
 // App lifecycle
 app.on('ready', () => {

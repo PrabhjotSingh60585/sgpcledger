@@ -26,7 +26,7 @@ export function ErpQuickDock({ className }: { className?: string }) {
   const isAccountsActive = pathname.startsWith('/dashboard/accounts');
 
   return (
-    <div className={cn("flex flex-col bg-[#002833] p-3 rounded-3xl border border-teal-800/40 shadow-2xl gap-3 w-36", className)}>
+    <div className={cn("no-print flex flex-col bg-[#002833] p-3 rounded-3xl border border-teal-800/40 shadow-2xl gap-3 w-36", className)}>
       {/* 34. ACCOUNTS MANAGEMENT WITH FLYOUT */}
       <div onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave} className="relative">
         <Popover open={openFlyout} onOpenChange={setOpenFlyout}>

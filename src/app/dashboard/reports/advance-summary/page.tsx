@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Party } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, Loader2 } from 'lucide-react';
+import { Download, Loader2, Printer } from 'lucide-react';
 import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import jsPDF from 'jspdf';
@@ -99,11 +99,16 @@ function AdvanceSummaryContent() {
 
     return (
         <div className="space-y-8">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <h1 className="text-3xl font-bold tracking-tight md:text-4xl">Budget & Grant Summary</h1>
-                <Button onClick={handleDownload} disabled={budgetSummaries.length === 0}>
-                    <Download className="mr-2 h-4 w-4" /> Download PDF (Legal)
-                </Button>
+                <div className="flex items-center gap-3">
+                    <Button variant="outline" onClick={() => window.print()} disabled={budgetSummaries.length === 0} className="border-sky-300 text-sky-700 hover:bg-sky-50 shadow-sm font-bold">
+                        <Printer className="mr-2 h-4 w-4 text-sky-600" /> Print Report
+                    </Button>
+                    <Button onClick={handleDownload} disabled={budgetSummaries.length === 0}>
+                        <Download className="mr-2 h-4 w-4" /> Download PDF (Legal)
+                    </Button>
+                </div>
             </div>
             
             <Card>

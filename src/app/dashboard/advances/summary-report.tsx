@@ -1431,6 +1431,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                                 }}
                                 onResetOverrides={handleResetAllOverrides}
                              />
+                             <Button variant="outline" className="rounded-xl font-bold h-11 px-6 border-sky-300 text-sky-700 hover:bg-sky-50 shadow-sm" onClick={() => window.print()} title="Print Audit Summary Report"><Printer className="mr-2 h-4 w-4 text-sky-600" /> Print Report</Button>
                              <Button variant="outline" className="rounded-xl font-bold h-11 px-6 border-primary/20 text-primary hover:bg-primary/5" onClick={() => setRefreshKey(k => k + 1)}><RotateCw className="mr-2 h-4 w-4" /> Recalculate</Button>
                              <Button variant="outline" className="rounded-xl font-bold h-11 px-6 border-green-200 text-green-600 hover:bg-green-50 shadow-sm" onClick={handleExportExcel}><FileSpreadsheet className="mr-2 h-4 w-4" /> Export XLSX</Button>
                              <Button className="rounded-xl font-black h-11 px-10 shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleDownloadPdf}><FileText className="mr-2 h-4 w-4" /> Generate Ledger PDF</Button>

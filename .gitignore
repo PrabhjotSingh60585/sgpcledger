@@ -51,4 +51,5 @@ firestore-debug.log
 /dist
 *.exe
 *.apk
+*.zip
 Attendance.in/

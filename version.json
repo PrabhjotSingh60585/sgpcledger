@@ -1,0 +1,15 @@
+{
+  "version": "1.0.2",
+  "releaseName": "SGPC Ledger ERP - Fast Delta OTA Release",
+  "releaseDate": "2026-09-27T06:44:25.251Z",
+  "architect": "Prabhjot Singh",
+  "institution": "Shiromani Gurdwara Parbandhak Committee",
+  "features": [
+    "Lightweight in-place file override update engine",
+    "Windows 11 Smart App Control institutional Authenticode verification",
+    "Universal report printing with clean pagination & hidden tools",
+    "Main Home navigation button in top header",
+    "Offline standalone priority engine (127.0.0.1:34567)"
+  ],
+  "type": "delta_patch"
+}

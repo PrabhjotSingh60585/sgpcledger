@@ -1553,6 +1553,14 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                                 setYear(y);
                             }}
                         />
+                        <Button 
+                            variant="outline" 
+                            className="rounded-2xl font-bold h-12 border-sky-300 text-sky-700 bg-sky-50/60 hover:bg-sky-100 shadow-sm" 
+                            onClick={() => window.print()}
+                            title="Print salary bill directly via printer or save to system PDF"
+                        >
+                            <Printer className="mr-2 h-4 w-4 text-sky-600" /> Print Bill
+                        </Button>
                         <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={handleExportPdf} disabled={filteredSalaries.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
                         {hasVanContractors && (
                             <Button 

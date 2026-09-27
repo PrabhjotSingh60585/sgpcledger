@@ -13,6 +13,8 @@
     "provision:superadmin": "node scripts/provision-super-admin.js",
     "electron-dev": "electron .",
     "electron-build": "node scripts/build-desktop-app.js",
+    "ota:build": "node scripts/build-ota-patch.js",
+    "sign:all": "powershell -ExecutionPolicy Bypass -File scripts/sign-executables.ps1",
     "cap:sync": "next build && node scripts/copy-assets.js && npx cap sync android",
     "cap:open": "npx cap open android",
     "cap:copy": "npx cap copy android",
@@ -120,13 +122,16 @@
     "win": {
       "target": "nsis",
       "icon": "build/sgpc-ledger.png",
-      "artifactName": "SGPC Ledger Setup.${ext}"
+      "artifactName": "SGPC Ledger Setup.${ext}",
+      "signExecutable": false,
+      "forceCodeSigning": false
     },
     "nsis": {
       "oneClick": false,
-      "perMachine": true,
+      "perMachine": false,
       "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
+      "packElevateHelper": false,
       "license": "build/license.txt",
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,

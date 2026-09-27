@@ -7,8 +7,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import type { Party, Advance, Expense } from '@/lib/types';
 import { format } from 'date-fns';
-import { Suspense } from 'react';
-import { Loader2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Loader2, Printer } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -100,9 +100,19 @@ function LedgerReportContent() {
 
   return (
     <div className="space-y-8 text-slate-900">
-      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
-        Party-wise Ledger Report
-      </h1>
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+          Party-wise Ledger Report
+        </h1>
+        <Button 
+          variant="outline" 
+          onClick={() => window.print()}
+          className="rounded-xl font-bold h-11 px-6 border-sky-300 text-sky-700 hover:bg-sky-50 shadow-sm"
+          title="Print Ledger Report"
+        >
+          <Printer className="mr-2 h-4 w-4 text-sky-600" /> Print Ledger
+        </Button>
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>Ledger Summary</CardTitle>

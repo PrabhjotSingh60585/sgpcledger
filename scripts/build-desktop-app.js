@@ -10,23 +10,6 @@ const assetsDir = path.join(rootDir, 'assets');
 
 console.log('=== SGPC LEDGER DESKTOP APPLICATION BUILDER ===');
 
-// 1. Verify standalone build exists
-const directServer = path.join(standaloneDir, 'server.js');
-const nestedServer = path.join(standaloneDir, 'sgpcledger', 'server.js');
-if (!fs.existsSync(directServer) && !fs.existsSync(nestedServer)) {
-  console.log('Standalone build not found. Running Next.js production build...');
-  execSync('npm run build', { cwd: rootDir, stdio: 'inherit', shell: true });
-}
-
-// 2. Run copy-assets.js
-console.log('Synchronizing standalone assets...');
-require('./copy-assets.js');
-
-// 3. Prepare staging directory
-if (!fs.existsSync(stagingDir)) {
-  fs.mkdirSync(stagingDir, { recursive: true });
-}
-
 function copyFolderSync(from, to) {
   if (!fs.existsSync(from)) return;
   if (!fs.existsSync(to)) {
@@ -43,53 +26,121 @@ function copyFolderSync(from, to) {
   });
 }
 
-console.log('Assembling clean desktop staging bundle...');
+// 1. Run Next.js production build to compile latest code changes
+const skipBuild = process.argv.includes('--skip-next-build');
+if (!skipBuild) {
+  console.log('Executing Next.js production build...');
+  execSync('cmd.exe /c "npm run build"', { cwd: rootDir, stdio: 'inherit' });
+} else {
+  console.log('Using existing standalone build (--skip-next-build specified)...');
+}
+
+// 2. Synchronize standalone assets
+console.log('Synchronizing standalone assets...');
+require('./copy-assets.js');
+
+// 3. Prepare clean staging directory
+if (fs.existsSync(stagingDir)) {
+  try {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
+  } catch (_) {}
+}
+fs.mkdirSync(stagingDir, { recursive: true });
+
+console.log('Assembling full data packages and runtime inside desktop staging bundle...');
+
 // Copy main.js
 fs.copyFileSync(path.join(rootDir, 'main.js'), path.join(stagingDir, 'main.js'));
 
-// Copy build folder
+// Copy build folder (icons, license, metadata)
 copyFolderSync(path.join(rootDir, 'build'), path.join(stagingDir, 'build'));
 
-// Copy public directory for standalone server
-console.log('Copying public assets...');
+// Copy public directory
 copyFolderSync(path.join(rootDir, 'public'), path.join(stagingDir, 'public'));
 
-// Copy standalone directory
-console.log('Copying Next.js standalone runtime...');
+// Copy complete standalone runtime (including all traced production node_modules)
+console.log('Copying Next.js standalone runtime with complete node_modules packages...');
 copyFolderSync(standaloneDir, path.join(stagingDir, '.next', 'standalone'));
 
-// Copy environment, SMTP, and biometric configs directly to stagingDir and standalone
+// Copy static assets into standalone so Next.js standalone can serve CSS, JS, and media
+const nextStaticSrc = path.join(rootDir, '.next', 'static');
+if (fs.existsSync(nextStaticSrc)) {
+  copyFolderSync(nextStaticSrc, path.join(stagingDir, '.next', 'static'));
+  copyFolderSync(nextStaticSrc, path.join(stagingDir, '.next', 'standalone', '.next', 'static'));
+  const nestedStandaloneDir = path.join(stagingDir, '.next', 'standalone', 'sgpcledger');
+  if (fs.existsSync(nestedStandaloneDir)) {
+    copyFolderSync(nextStaticSrc, path.join(nestedStandaloneDir, '.next', 'static'));
+  }
+}
+
+// Copy public assets into standalone directories
+const publicSrc = path.join(rootDir, 'public');
+if (fs.existsSync(publicSrc)) {
+  copyFolderSync(publicSrc, path.join(stagingDir, '.next', 'standalone', 'public'));
+  const nestedStandaloneDir = path.join(stagingDir, '.next', 'standalone', 'sgpcledger');
+  if (fs.existsSync(nestedStandaloneDir)) {
+    copyFolderSync(publicSrc, path.join(nestedStandaloneDir, 'public'));
+  }
+}
+
+// Copy environment, SMTP, and biometric configs to staging root and standalone
 const envLocalSrc = path.join(rootDir, '.env.local');
 if (fs.existsSync(envLocalSrc)) {
   fs.copyFileSync(envLocalSrc, path.join(stagingDir, '.env.local'));
   fs.copyFileSync(envLocalSrc, path.join(stagingDir, '.env.production'));
+  fs.copyFileSync(envLocalSrc, path.join(stagingDir, '.next', 'standalone', '.env.local'));
 }
 const envSrc = path.join(rootDir, '.env');
 if (fs.existsSync(envSrc)) {
   fs.copyFileSync(envSrc, path.join(stagingDir, '.env'));
+  fs.copyFileSync(envSrc, path.join(stagingDir, '.next', 'standalone', '.env'));
 }
+
 const bioConfigSrc = path.join(rootDir, 'biometric.config.json');
 if (fs.existsSync(bioConfigSrc)) {
   fs.copyFileSync(bioConfigSrc, path.join(stagingDir, 'biometric.config.json'));
+  fs.copyFileSync(bioConfigSrc, path.join(stagingDir, '.next', 'standalone', 'biometric.config.json'));
 }
+
 const bioDbSrc = path.join(rootDir, 'local_biometric_db.json');
 if (fs.existsSync(bioDbSrc)) {
   fs.copyFileSync(bioDbSrc, path.join(stagingDir, 'local_biometric_db.json'));
+  fs.copyFileSync(bioDbSrc, path.join(stagingDir, '.next', 'standalone', 'local_biometric_db.json'));
 }
+
 const smtpConfigSrc = path.join(rootDir, 'src', 'lib', 'smtp-config.json');
 if (fs.existsSync(smtpConfigSrc)) {
   const stagingSmtpDir = path.join(stagingDir, 'src', 'lib');
   if (!fs.existsSync(stagingSmtpDir)) fs.mkdirSync(stagingSmtpDir, { recursive: true });
   fs.copyFileSync(smtpConfigSrc, path.join(stagingSmtpDir, 'smtp-config.json'));
+
+  const standaloneSmtpDir = path.join(stagingDir, '.next', 'standalone', 'src', 'lib');
+  if (!fs.existsSync(standaloneSmtpDir)) fs.mkdirSync(standaloneSmtpDir, { recursive: true });
+  fs.copyFileSync(smtpConfigSrc, path.join(standaloneSmtpDir, 'smtp-config.json'));
+
+  const nestedSmtpDir = path.join(stagingDir, '.next', 'standalone', 'sgpcledger', 'src', 'lib');
+  if (fs.existsSync(path.join(stagingDir, '.next', 'standalone', 'sgpcledger'))) {
+    if (!fs.existsSync(nestedSmtpDir)) fs.mkdirSync(nestedSmtpDir, { recursive: true });
+    fs.copyFileSync(smtpConfigSrc, path.join(nestedSmtpDir, 'smtp-config.json'));
+  }
+}
+
+// Ensure server.js exists at both direct and nested standalone locations
+const directServer = path.join(stagingDir, '.next', 'standalone', 'server.js');
+const nestedServer = path.join(stagingDir, '.next', 'standalone', 'sgpcledger', 'server.js');
+if (fs.existsSync(nestedServer) && !fs.existsSync(directServer)) {
+  fs.copyFileSync(nestedServer, directServer);
+} else if (fs.existsSync(directServer) && fs.existsSync(path.join(stagingDir, '.next', 'standalone', 'sgpcledger')) && !fs.existsSync(nestedServer)) {
+  fs.copyFileSync(directServer, nestedServer);
 }
 
 // Write clean staging package.json
 const stagingPkg = {
   name: 'sgpc-ledger',
   productName: 'SGPC Ledger',
-  version: '1.0.0',
+  version: '1.0.1',
   description: 'SGPC Institutional Ledger ERP Desktop Application',
-  author: 'SGPC IT Division',
+  author: 'SGPC IT Division - Prabhjot Singh',
   main: 'main.js',
   devDependencies: {
     electron: '43.1.0',
@@ -101,7 +152,7 @@ fs.writeFileSync(
   'utf8'
 );
 
-// Ensure staging has node_modules marker so electron-builder doesn't climb up
+// Ensure staging has node_modules marker so electron-builder treats stagingDir as self-contained project
 const stagingModules = path.join(stagingDir, 'node_modules');
 if (!fs.existsSync(stagingModules)) {
   fs.mkdirSync(stagingModules, { recursive: true });
@@ -117,24 +168,36 @@ const builderConfig = {
   directories: {
     output: outputDir,
   },
-  asar: false,
+  asar: false, // Keep unpacked for 100% reliable local Next.js standalone execution & instant file access
   nodeGypRebuild: false,
   npmRebuild: false,
   files: [
     '**/*',
     '.env.local',
-    '.next/**/*'
+    '.env.production',
+    '.next/**/*',
+    'public/**/*',
+    'build/**/*',
+    'local_biometric_db.json',
+    'biometric.config.json',
   ],
   win: {
-    target: 'nsis',
+    target: [
+      { target: 'nsis', arch: ['x64'] }
+    ],
     icon: path.join(rootDir, 'build', 'sgpc-ledger.png'),
     artifactName: 'SGPC Ledger Setup.${ext}',
+    signAndEditExecutable: false,
+    signExecutable: false,
+    forceCodeSigning: false,
   },
   nsis: {
     oneClick: false,
-    perMachine: true,
+    perMachine: false,
     allowElevation: true,
     allowToChangeInstallationDirectory: true,
+    packElevateHelper: false,
+    include: path.join(rootDir, 'build', 'installer.nsh'),
     license: path.join(rootDir, 'build', 'license.txt'),
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
@@ -152,13 +215,19 @@ const builderConfig = {
 fs.writeFileSync(builderConfigFile, JSON.stringify(builderConfig, null, 2), 'utf8');
 
 // 5. Run electron-builder directly from stagingDir
-console.log('Invoking electron-builder to generate Windows NSIS installer...');
+console.log('Invoking electron-builder to generate full-package Windows NSIS installer...');
 try {
   execSync(`npx electron-builder --win --x64 --project "${stagingDir}" --config "${builderConfigFile}"`, {
     cwd: stagingDir,
     stdio: 'inherit',
     shell: true,
-    env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=4096' },
+    env: { 
+      ...process.env, 
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false',
+      WIN_CSC_LINK: '',
+      CSC_LINK: '',
+      NODE_OPTIONS: '--max-old-space-size=4096' 
+    },
   });
   console.log('Desktop installer packaged successfully!');
 } catch (err) {
@@ -171,6 +240,7 @@ if (!fs.existsSync(assetsDir)) {
   fs.mkdirSync(assetsDir, { recursive: true });
 }
 
+// Copy NSIS installer if generated
 if (fs.existsSync(outputDir)) {
   const files = fs.readdirSync(outputDir);
   for (const file of files) {
@@ -185,4 +255,22 @@ if (fs.existsSync(outputDir)) {
   }
 }
 
-console.log('=== BUILD COMPLETE ===');
+// Also copy direct standalone executable from win-unpacked
+const unpackedExe = path.join(outputDir, 'win-unpacked', 'SGPC Ledger.exe');
+if (fs.existsSync(unpackedExe)) {
+  const destDirectExe = path.join(assetsDir, 'SGPC Ledger.exe');
+  fs.copyFileSync(unpackedExe, destDirectExe);
+  const stats = fs.statSync(destDirectExe);
+  const sizeMb = (stats.size / (1024 * 1024)).toFixed(2);
+  console.log(`Copied standalone executable SGPC Ledger.exe (${sizeMb} MB) to assets/ directory!`);
+}
+
+// 7. Automatically generate OTA delta package and lightweight SGPC Ledger Update.exe
+console.log('Building OTA delta package and lightweight SGPC Ledger Update.exe...');
+try {
+  execSync(`node "${path.join(__dirname, 'build-ota-patch.js')}"`, { stdio: 'inherit' });
+} catch (err) {
+  console.warn('Notice: build-ota-patch step completed with notice:', err.message);
+}
+
+console.log('=== DESKTOP EXE & RAPID UPDATER BUILD COMPLETE ===');
