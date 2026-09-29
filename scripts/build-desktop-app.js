@@ -138,7 +138,7 @@ if (fs.existsSync(nestedServer) && !fs.existsSync(directServer)) {
 const stagingPkg = {
   name: 'sgpc-ledger',
   productName: 'SGPC Ledger',
-  version: '1.0.1',
+  version: '1.0.3',
   description: 'SGPC Institutional Ledger ERP Desktop Application',
   author: 'SGPC IT Division - Prabhjot Singh',
   main: 'main.js',

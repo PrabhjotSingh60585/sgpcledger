@@ -4,6 +4,7 @@ const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const { spawn, exec } = require('child_process');
+const crypto = require('crypto');
 
 let mainWindow = null;
 let splashWindow = null;
@@ -26,7 +27,7 @@ const DEVELOPER_INFO = {
   division: 'SGPC IT & Digital Systems Architecture',
   email: 'babaajapalsingh@gmail.com',
   portal: 'https://sgpcledger.org',
-  version: '1.0.1',
+  version: '1.0.3',
 };
 
 // Persistent configuration path in user application data
@@ -45,6 +46,10 @@ function loadDesktopConfig() {
       const parsed = JSON.parse(fs.readFileSync(configPath, 'utf8'));
       // Force standalone local engine by default so web address is never required
       parsed.mode = 'local';
+      // Cloud OTA update channel is enabled by default (set autoUpdate:false to opt out)
+      if (parsed.autoUpdate === undefined || parsed.autoUpdate === null) {
+        parsed.autoUpdate = true;
+      }
       fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2), 'utf8');
       return parsed;
     }
@@ -52,7 +57,7 @@ function loadDesktopConfig() {
   return {
     cloudUrl: 'https://sgpcledger.org',
     mode: 'local', // 100% offline standalone engine, no dependency on external web address
-    autoUpdate: false,
+    autoUpdate: true, // Fetch OTA delta patches from the SGPC cloud release channel
   };
 }
 
@@ -410,6 +415,291 @@ function launchRapidUpdater() {
   }
 }
 
+/* ============================================================================
+ * CLOUD OTA UPDATE ENGINE
+ * Fetches the release manifest (version.json) from the SGPC cloud release
+ * channel, compares it against the installed version and downloads the delta
+ * patch package when a newer release is published.
+ * ========================================================================== */
+const OTA_CLOUD = {
+  // Release manifest sources (first reachable source wins)
+  manifestUrls: [
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json',
+    'https://sgpcledger.org/version.json',
+  ],
+  // Delta patch download sources (used when the manifest has no patchUrl)
+  fallbackPatchUrls: [
+    'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
+    'https://sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
+  ],
+};
+
+/**
+ * Returns the version currently installed on this machine (version.json inside
+ * the application directory), falling back to the developer info version.
+ */
+function getLocalAppVersion() {
+  const candidates = [
+    path.join(__dirname, 'version.json'),
+    path.join(getAppTargetDirectory(), 'version.json'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      if (fs.existsSync(candidate)) {
+        const parsed = JSON.parse(fs.readFileSync(candidate, 'utf8'));
+        if (parsed && parsed.version) return String(parsed.version);
+      }
+    } catch (_) {}
+  }
+  return String(DEVELOPER_INFO.version || '1.0.0');
+}
+
+/**
+ * Semantic version comparison: returns true when `remote` is strictly newer
+ * than `local` (e.g. 1.0.3 > 1.0.2). Accepts optional leading "v".
+ */
+function isNewerVersion(remote, local) {
+  const parse = (v) =>
+    String(v || '0')
+      .replace(/^v/i, '')
+      .split('.')
+      .map((n) => parseInt(n, 10) || 0);
+  const r = parse(remote);
+  const l = parse(local);
+  const len = Math.max(r.length, l.length);
+  for (let i = 0; i < len; i++) {
+    const a = r[i] || 0;
+    const b = l[i] || 0;
+    if (a > b) return true;
+    if (a < b) return false;
+  }
+  return false;
+}
+
+/**
+ * Performs a GET request against a cloud URL, transparently following HTTP
+ * redirects (GitHub release assets redirect to a CDN) and returning the
+ * response body as a Buffer.
+ */
+function httpsGetBuffer(url, redirectLeft = 5, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const done = (err, buf) => {
+      if (settled) return;
+      settled = true;
+      err ? reject(err) : resolve(buf);
+    };
+    try {
+      const lib = url.startsWith('http://') ? http : https;
+      const req = lib.get(url, { headers: { 'User-Agent': 'SGPC-Ledger-OTA/1.0' } }, (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          const next = new URL(res.headers.location, url).toString();
+          if (redirectLeft <= 0) return done(new Error(`Too many redirects while fetching ${url}`));
+          httpsGetBuffer(next, redirectLeft - 1, timeoutMs).then((b) => done(null, b), done);
+          return;
+        }
+        if (res.statusCode !== 200) {
+          res.resume();
+          return done(new Error(`HTTP ${res.statusCode} while fetching ${url}`));
+        }
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => done(null, Buffer.concat(chunks)));
+        res.on('error', done);
+      });
+      req.setTimeout(timeoutMs, () => {
+        req.destroy();
+        done(new Error(`Timed out fetching ${url}`));
+      });
+      req.on('error', done);
+    } catch (err) {
+      done(err);
+    }
+  });
+}
+
+/**
+ * Fetches and parses the cloud release manifest (version.json).
+ * Returns `{ source, manifest }` from the first reachable source, or null.
+ */
+async function fetchCloudManifest() {
+  for (const url of OTA_CLOUD.manifestUrls) {
+    try {
+      const buf = await httpsGetBuffer(url);
+      const manifest = JSON.parse(buf.toString('utf8'));
+      if (manifest && typeof manifest === 'object' && manifest.version) {
+        return { source: url, manifest };
+      }
+    } catch (err) {
+      console.warn(`[SGPC OTA] Manifest source unreachable (${url}):`, err.message);
+    }
+  }
+  return null;
+}
+
+/**
+ * Resolves the delta patch download URL from a manifest.
+ */
+function resolveCloudPatchUrl(manifest) {
+  const explicit =
+    (manifest && (manifest.patchUrl || manifest.downloadUrl || manifest.patch)) || null;
+  if (explicit && /^https?:\/\//i.test(String(explicit))) return String(explicit);
+  return OTA_CLOUD.fallbackPatchUrls[0];
+}
+
+/**
+ * Downloads the cloud OTA delta patch into the user data directory.
+ * Verifies the optional sha512 checksum published in the manifest.
+ */
+async function downloadCloudOtaPatch(info) {
+  const destPath = path.join(app.getPath('userData'), 'sgpc-ledger-ota-update.zip');
+  const candidateUrls = [info.patchUrl, ...OTA_CLOUD.fallbackPatchUrls].filter(
+    (u, idx, arr) => u && arr.indexOf(u) === idx
+  );
+
+  let lastError = null;
+  for (const url of candidateUrls) {
+    try {
+      console.log(`[SGPC OTA] Downloading delta patch from ${url} ...`);
+      const buf = await httpsGetBuffer(url, 5, 10 * 60 * 1000);
+      if (!buf || buf.length < 1024) throw new Error('Downloaded patch is empty or truncated');
+      if (info.sha512) {
+        const digest = crypto.createHash('sha512').update(buf).digest('base64');
+        if (digest !== String(info.sha512).trim()) {
+          throw new Error('Patch sha512 checksum mismatch — the download may be corrupted');
+        }
+      }
+      fs.writeFileSync(destPath, buf);
+      return destPath;
+    } catch (err) {
+      lastError = err;
+      console.warn(`[SGPC OTA] Patch download failed from ${url}:`, err.message);
+    }
+  }
+  throw lastError || new Error('All cloud patch sources failed');
+}
+
+/**
+ * Interactive / silent cloud OTA check.
+ *  - Fetches the cloud manifest and compares it with the installed version.
+ *  - When interactive, shows result dialogs and offers to download + install.
+ */
+async function runCloudOtaCheck(interactive = true) {
+  const localVersion = getLocalAppVersion();
+  const cloud = await fetchCloudManifest();
+
+  if (!cloud) {
+    // Cloud unreachable → fall back to the bundled local delta patch
+    const localPatch = path.join(__dirname, 'assets', 'sgpc-ledger-ota-update.zip');
+    if (interactive) {
+      dialog.showMessageBox(mainWindow, {
+        type: 'warning',
+        title: 'Cloud OTA Check',
+        message: 'Could not reach the SGPC cloud release channel.',
+        detail:
+          `Installed version: v${localVersion}\n\nPlease check your internet connection and try again.` +
+          (fs.existsSync(localPatch)
+            ? '\n\nA local delta patch (sgpc-ledger-ota-update.zip) is available in your assets folder and can be applied from the OTA menu.'
+            : ''),
+        buttons: ['OK'],
+      });
+    }
+    return { checked: true, online: false, updateAvailable: false, localVersion };
+  }
+
+  const cloudVersion = String(cloud.manifest.version);
+  const updateAvailable = isNewerVersion(cloudVersion, localVersion);
+  const info = {
+    checked: true,
+    online: true,
+    updateAvailable,
+    localVersion,
+    cloudVersion,
+    releaseName: cloud.manifest.releaseName || '',
+    releaseDate: cloud.manifest.releaseDate || '',
+    features: Array.isArray(cloud.manifest.features) ? cloud.manifest.features : [],
+    patchUrl: resolveCloudPatchUrl(cloud.manifest),
+    sha512: cloud.manifest.sha512 || null,
+    manifestSource: cloud.source,
+  };
+
+  if (updateAvailable && interactive) {
+    promptCloudOtaUpdate(info);
+  } else if (!updateAvailable && interactive) {
+    dialog.showMessageBox(mainWindow, {
+      type: 'info',
+      title: 'SGPC Ledger is Up to Date',
+      message: `You are already running the latest cloud release (v${cloudVersion}).`,
+      detail:
+        `Installed version: v${localVersion}\n` +
+        `Cloud release: v${cloudVersion}\n` +
+        (info.releaseName ? `Release: ${info.releaseName}\n` : '') +
+        (info.releaseDate ? `Published: ${info.releaseDate}` : ''),
+      buttons: ['OK'],
+    });
+  }
+  return info;
+}
+
+/**
+ * Offers the user the newly published cloud release.
+ */
+function promptCloudOtaUpdate(info) {
+  const featureList = info.features && info.features.length
+    ? `\n\nNew in this release:\n\u2022 ${info.features.join('\n\u2022 ')}`
+    : '';
+  const res = dialog.showMessageBoxSync(mainWindow, {
+    type: 'question',
+    title: 'Cloud OTA Update Available',
+    message: `SGPC Ledger v${info.cloudVersion} is available!`,
+    detail:
+      `Installed version: v${info.localVersion}\n` +
+      `Cloud version: v${info.cloudVersion}\n` +
+      (info.releaseName ? `Release: ${info.releaseName}\n` : '') +
+      featureList +
+      '\n\nDownload the delta patch from the SGPC cloud and install it in-place now? (No reinstall required.)',
+    buttons: ['Download && Install Update', 'Remind Me Later'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (res === 0) {
+    downloadAndApplyCloudOtaPatch(info).catch((err) => {
+      dialog.showErrorBox(
+        'Cloud OTA Update Failed',
+        `Could not download or apply the update:\n${err.message}`
+      );
+    });
+  }
+}
+
+/**
+ * Downloads the delta patch from the cloud and applies it in-place.
+ */
+async function downloadAndApplyCloudOtaPatch(info) {
+  const zipPath = await downloadCloudOtaPatch(info);
+  await applyOtaPatchFromZip(zipPath);
+}
+
+/**
+ * Silent startup auto-check (runs shortly after launch when autoUpdate is on).
+ */
+function scheduleCloudOtaAutoCheck() {
+  try {
+    if (desktopConfig && desktopConfig.autoUpdate === false) return;
+    setTimeout(async () => {
+      try {
+        const info = await runCloudOtaCheck(false);
+        if (info && info.updateAvailable) {
+          promptCloudOtaUpdate(info);
+        }
+      } catch (err) {
+        console.warn('[SGPC OTA] Silent auto-check failed:', err && err.message);
+      }
+    }, 12000);
+  } catch (_) {}
+}
+
 /**
  * Automatically trusts the SGPC institutional certificate for Windows Smart App Control
  */
@@ -641,24 +931,9 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         {
           label: '🔄 Check for Online Over-The-Air (OTA) Updates...',
           click: () => {
-            const defaultPatch = path.join(__dirname, 'assets', 'sgpc-ledger-ota-update.zip');
-            if (fs.existsSync(defaultPatch)) {
-              const res = dialog.showMessageBoxSync(mainWindow, {
-                type: 'question',
-                title: 'OTA Update Available',
-                message: 'Local OTA Delta Patch Detected (sgpc-ledger-ota-update.zip)',
-                detail: 'A rapid update package with latest fixes is ready in your assets folder. Would you like to install the latest fixes and features in-place now?',
-                buttons: ['Install Update Now', 'Select Different Patch File...', 'Cancel'],
-                defaultId: 0,
-              });
-              if (res === 0) {
-                applyOtaPatchFromZip(defaultPatch);
-              } else if (res === 1) {
-                promptApplyOtaUpdate();
-              }
-            } else {
-              promptApplyOtaUpdate();
-            }
+            runCloudOtaCheck(true).catch((err) => {
+              dialog.showErrorBox('Cloud OTA Check Failed', `Could not check for updates:\n${err.message}`);
+            });
           },
         },
         {
@@ -1059,13 +1334,36 @@ function createWindow() {
 }
 
 // IPC Handlers for OTA Updates and Smart App Control
-ipcMain.handle('ota:check', () => {
+ipcMain.handle('ota:check', async () => {
+  // 1. Cloud channel: fetch version.json from the SGPC cloud release channel
+  try {
+    const localVersion = getLocalAppVersion();
+    const cloud = await fetchCloudManifest();
+    if (cloud && isNewerVersion(String(cloud.manifest.version), localVersion)) {
+      return {
+        available: true,
+        source: 'cloud',
+        localVersion,
+        cloudVersion: String(cloud.manifest.version),
+        releaseName: cloud.manifest.releaseName || '',
+        features: Array.isArray(cloud.manifest.features) ? cloud.manifest.features : [],
+        patchUrl: resolveCloudPatchUrl(cloud.manifest),
+        sha512: cloud.manifest.sha512 || null,
+      };
+    }
+  } catch (err) {
+    console.warn('[SGPC OTA] Cloud check via IPC failed:', err && err.message);
+  }
+  // 2. Fallback: locally bundled delta patch
   const defaultPatch = path.join(__dirname, 'assets', 'sgpc-ledger-ota-update.zip');
   return {
     available: fs.existsSync(defaultPatch),
+    source: fs.existsSync(defaultPatch) ? 'local' : 'none',
     patchPath: fs.existsSync(defaultPatch) ? defaultPatch : null,
+    localVersion: getLocalAppVersion(),
   };
 });
+ipcMain.handle('ota:check-cloud', () => runCloudOtaCheck(true));
 ipcMain.handle('ota:apply-patch', async (event, customZip) => {
   if (customZip) {
     await applyOtaPatchFromZip(customZip);
@@ -1079,6 +1377,9 @@ ipcMain.handle('sac:trust-publisher', () => trustPublisherCert());
 // App lifecycle
 app.on('ready', () => {
   createWindow();
+  // Silent cloud OTA check: fetches version.json from the SGPC cloud release
+  // channel and prompts the user when a newer release is available.
+  scheduleCloudOtaAutoCheck();
 });
 
 app.on('window-all-closed', () => {

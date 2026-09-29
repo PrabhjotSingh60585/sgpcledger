@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { execSync } = require('child_process');
 
 const rootDir = path.join(__dirname, '..');
@@ -40,22 +41,28 @@ if (fs.existsSync(otaStagingDir)) {
 }
 fs.mkdirSync(otaStagingDir, { recursive: true });
 
-// 3. Generate version.json metadata
+// 3. Generate version.json metadata (this file is also the CLOUD OTA MANIFEST:
+//    it is committed to the repository and fetched by installed clients from
+//    raw.githubusercontent.com to discover new releases)
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
-  version: '1.0.2',
-  releaseName: 'SGPC Ledger ERP - Fast Delta OTA Release',
+  version: '1.0.3',
+  releaseName: 'SGPC Ledger ERP - Cloud OTA Delta Release',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
   institution: 'Shiromani Gurdwara Parbandhak Committee',
   features: [
+    'Cloud OTA update channel (GitHub Releases + sgpcledger.org fallback)',
     'Lightweight in-place file override update engine',
     'Windows 11 Smart App Control institutional Authenticode verification',
     'Universal report printing with clean pagination & hidden tools',
     'Main Home navigation button in top header',
     'Offline standalone priority engine (127.0.0.1:34567)'
   ],
-  type: 'delta_patch'
+  type: 'delta_patch',
+  // Where clients download the delta patch package (GitHub "latest release" asset)
+  patchUrl: 'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
+  manifestUrl: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json'
 };
 fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(versionMeta, null, 2), 'utf8');
 fs.copyFileSync(path.join(rootDir, 'version.json'), path.join(otaStagingDir, 'version.json'));
@@ -119,6 +126,20 @@ execSync(psZipCmd, { stdio: 'inherit' });
 const zipStats = fs.statSync(zipPath);
 const zipSizeMb = (zipStats.size / (1024 * 1024)).toFixed(2);
 console.log(`Successfully created OTA delta package: sgpc-ledger-ota-update.zip (${zipSizeMb} MB)`);
+
+// 4b. Publish the sha512 checksum + size into the CLOUD manifest (version.json at
+//     repository root) so installed clients can verify the downloaded patch.
+//     Only the root copy is updated — the zip already contains the manifest copy.
+try {
+  const zipSha512 = crypto.createHash('sha512').update(fs.readFileSync(zipPath)).digest('base64');
+  const cloudManifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'version.json'), 'utf8'));
+  cloudManifest.sha512 = zipSha512;
+  cloudManifest.sizeBytes = zipStats.size;
+  fs.writeFileSync(path.join(rootDir, 'version.json'), JSON.stringify(cloudManifest, null, 2), 'utf8');
+  console.log(`Cloud manifest updated with sha512 checksum (${zipStats.size} bytes).`);
+} catch (e) {
+  console.warn('Failed to embed sha512 into cloud manifest:', e.message);
+}
 
 // 5. Compile lightweight C# updater executable with embedded delta payload
 console.log('[3/5] Compiling lightweight "SGPC Ledger Update.exe" with embedded update payload...');

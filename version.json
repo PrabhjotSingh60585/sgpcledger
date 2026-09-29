@@ -1,15 +1,20 @@
 {
-  "version": "1.0.2",
-  "releaseName": "SGPC Ledger ERP - Fast Delta OTA Release",
-  "releaseDate": "2026-09-27T07:52:09.912Z",
+  "version": "1.0.3",
+  "releaseName": "SGPC Ledger ERP - Cloud OTA Delta Release",
+  "releaseDate": "2026-09-29T06:11:02.178Z",
   "architect": "Prabhjot Singh",
   "institution": "Shiromani Gurdwara Parbandhak Committee",
   "features": [
+    "Cloud OTA update channel (GitHub Releases + sgpcledger.org fallback)",
     "Lightweight in-place file override update engine",
     "Windows 11 Smart App Control institutional Authenticode verification",
     "Universal report printing with clean pagination & hidden tools",
     "Main Home navigation button in top header",
     "Offline standalone priority engine (127.0.0.1:34567)"
   ],
-  "type": "delta_patch"
+  "type": "delta_patch",
+  "patchUrl": "https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip",
+  "manifestUrl": "https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json",
+  "sha512": "2Xhxvd6/OkDdBo5gzM2Rw8B5QX8AJBeBssAWEjDAwqkDksKxBqintbKSjAKXIYbYruPqVDKOenVKrgEi6Mw/3w==",
+  "sizeBytes": 19206683
 }
