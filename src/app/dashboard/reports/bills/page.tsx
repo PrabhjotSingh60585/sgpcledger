@@ -22,6 +22,7 @@ function BillsReportContent() {
     const { bills,
   currentUser,
   currentUserProfile,
+  expenses,
 } = useData();
     const { toast } = useToast();
 

@@ -24,6 +24,7 @@ export default function StockLedgerTab() {
   const { stockLedgerEntries, stockItems, stockCategories,
   currentUser,
   currentUserProfile,
+  isLoading,
 } = useData();
   const [categoryFilter, setCategoryFilter] = React.useState('all');
   const { toast } = useToast();

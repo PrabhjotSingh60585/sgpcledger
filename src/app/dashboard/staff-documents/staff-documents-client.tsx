@@ -21,6 +21,7 @@ import {
   ShieldCheck,
   Eye,
   AlertTriangle,
+  AlertCircle,
   User,
   Users,
   Sparkles,

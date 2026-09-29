@@ -9,6 +9,7 @@ import type { Party, Advance, Expense } from '@/lib/types';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Loader2, Printer } from 'lucide-react';
+import { Suspense } from 'react';
 
 export const dynamic = 'force-dynamic';
 

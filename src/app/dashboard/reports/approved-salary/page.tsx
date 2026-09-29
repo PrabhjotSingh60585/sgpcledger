@@ -4,7 +4,7 @@ import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Download, Filter, ChevronLeft, Type, MoveVertical, LayoutGrid, Printer, Loader2, HardDrive, FileSpreadsheet } from 'lucide-react';
+import { Download, Filter, ChevronLeft, Type, MoveVertical, LayoutGrid, Printer, Loader2, HardDrive, FileSpreadsheet, Maximize2 } from 'lucide-react';
 import { uploadApprovedSalaryToDriveAction, exportApprovedSalaryToGoogleSheetsAction } from '@/app/actions';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';

@@ -73,6 +73,7 @@ function SalaryAuditContent() {
     const router = useRouter();
     const { salaries, employees, currentUserRole, allUsers, currentUserProfile, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, employeeGroups,
   currentUser,
+  salaryStructures,
 } = useData();
     const { toast } = useToast();
 

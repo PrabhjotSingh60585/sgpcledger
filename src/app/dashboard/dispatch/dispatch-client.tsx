@@ -37,6 +37,7 @@ export function DispatchClient() {
     currentUserRole, 
     safeNonAdminUsers, 
     selectedUserIdForAdmin,
+    setSelectedUserIdForAdmin,
     currentUser,
   } = useData();
 

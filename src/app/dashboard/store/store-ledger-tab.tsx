@@ -23,6 +23,7 @@ export default function StoreLedgerTab() {
   const { storeLedgerEntries, storeItems, stores,
   currentUser,
   currentUserProfile,
+  isLoading,
 } = useData();
   const [storeFilter, setStoreFilter] = React.useState('all');
   const { toast } = useToast();

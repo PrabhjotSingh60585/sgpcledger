@@ -57,6 +57,7 @@ function BankStatementContent() {
   const { bankDetails, advances, expenses,
   currentUser,
   currentUserProfile,
+  getEntityName,
 } = useData();
   const { toast } = useToast();
 

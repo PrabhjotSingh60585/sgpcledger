@@ -23,6 +23,7 @@ function EmployeeListContent() {
     const { employees, employeeGroups,
   currentUser,
   currentUserProfile,
+  getGroupName,
 } = useData();
     const { toast } = useToast();
 

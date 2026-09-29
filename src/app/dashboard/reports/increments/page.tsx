@@ -88,6 +88,7 @@ function IncrementReportContent() {
     getEntityName,
     getGroupName,
     deleteEmployeeIncrement,
+    approveEmployeeIncrement,
   currentUser,
   currentUserProfile,
 } = useData();
