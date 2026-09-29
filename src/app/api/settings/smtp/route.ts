@@ -8,6 +8,7 @@ import {
   updateEnvLocalFile,
   updatePermanentSmtpConfigFile,
   dispatchRealLiveEmail,
+  invalidateCloudSmtpCache,
 } from '@/lib/smtp';
 import { firebaseConfig } from '@/firebase/config';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -156,6 +157,8 @@ export async function POST(req: Request) {
       fromEmail: cleanUser,
       fromName: 'SGPC LEDGER',
     });
+    // Force the next dispatch to re-read Firestore instead of a cached record.
+    invalidateCloudSmtpCache();
 
     if (typeof process !== 'undefined' && process.env) {
       process.env.GMAIL_USER = cleanUser;
