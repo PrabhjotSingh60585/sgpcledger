@@ -46,7 +46,7 @@ fs.mkdirSync(otaStagingDir, { recursive: true });
 //    raw.githubusercontent.com to discover new releases)
 const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const versionMeta = {
-  version: '1.0.3',
+  version: pkg.version,
   releaseName: 'SGPC Ledger ERP - Cloud OTA Delta Release',
   releaseDate: new Date().toISOString(),
   architect: 'Prabhjot Singh',
@@ -57,7 +57,10 @@ const versionMeta = {
     'Windows 11 Smart App Control institutional Authenticode verification',
     'Universal report printing with clean pagination & hidden tools',
     'Main Home navigation button in top header',
-    'Offline standalone priority engine (127.0.0.1:34567)'
+    'Offline standalone priority engine (127.0.0.1:34567)',
+    'Full screen for app functions: ledgers, reports & terminals run edge-to-edge',
+    'Automatic full screen on institutional screens, windowed at login/home',
+    'Public web deployment now opens directly on the clearance portal'
   ],
   type: 'delta_patch',
   // Where clients download the delta patch package (GitHub "latest release" asset)

@@ -27,7 +27,7 @@ const DEVELOPER_INFO = {
   division: 'SGPC IT & Digital Systems Architecture',
   email: 'babaajapalsingh@gmail.com',
   portal: 'https://sgpcledger.org',
-  version: '1.0.3',
+  version: '1.0.4',
 };
 
 // Persistent configuration path in user application data
@@ -50,6 +50,10 @@ function loadDesktopConfig() {
       if (parsed.autoUpdate === undefined || parsed.autoUpdate === null) {
         parsed.autoUpdate = true;
       }
+      // Full screen for app functions is enabled by default (autoFullScreen:false to opt out)
+      if (parsed.autoFullScreen === undefined || parsed.autoFullScreen === null) {
+        parsed.autoFullScreen = true;
+      }
       fs.writeFileSync(configPath, JSON.stringify(parsed, null, 2), 'utf8');
       return parsed;
     }
@@ -58,6 +62,7 @@ function loadDesktopConfig() {
     cloudUrl: 'https://sgpcledger.org',
     mode: 'local', // 100% offline standalone engine, no dependency on external web address
     autoUpdate: true, // Fetch OTA delta patches from the SGPC cloud release channel
+    autoFullScreen: true, // Present app functions (ledgers, reports, terminals) in full screen
   };
 }
 
@@ -76,6 +81,87 @@ function saveDesktopConfig(newConfig) {
 
 const desktopConfig = loadDesktopConfig();
 activeEngineMode = 'local';
+
+/**
+ * ---------------------------------------------------------------------------
+ * FULL SCREEN FOR APP FUNCTIONS
+ * ---------------------------------------------------------------------------
+ * The institutional screens (ledgers, vouchers, attendance matrices, reports,
+ * biometric terminal, admin console) are dense data grids and are presented on
+ * the whole panel. Public/identity screens (home landing page, login, signup,
+ * first-run setup) stay in a normal window so the operator can keep working
+ * with other software while authenticating.
+ *
+ * The renderer is informed through a data attribute on <html> because Electron
+ * native full screen does NOT trigger the DOM Fullscreen API (:fullscreen),
+ * and globals.css keys the edge-to-edge layout off that attribute.
+ * ---------------------------------------------------------------------------
+ */
+const IDENTITY_SHELL_ROUTES = ['/', '/login', '/signup', '/setup'];
+
+// Set when the operator explicitly leaves full screen (F11 / Esc / View menu) so
+// the engine never fights their choice while they remain inside the application.
+let userDismissedFullScreen = false;
+// Tracks full screen that this engine itself switched on, so it can switch it
+// back off when the operator returns to login/home.
+let autoFullScreenApplied = false;
+
+function getUrlPathname(rawUrl) {
+  try {
+    const pathname = new URL(rawUrl).pathname.replace(/\/+$/, '') || '/';
+    // Strip Next.js trailing-slash and locale prefixes (e.g. /en/dashboard)
+    return pathname;
+  } catch (_) {
+    return '/';
+  }
+}
+
+function isAppFunctionUrl(rawUrl) {
+  if (!rawUrl) return false;
+  const pathname = getUrlPathname(rawUrl);
+  if (pathname.startsWith('/api/')) return false;
+  return !IDENTITY_SHELL_ROUTES.includes(pathname);
+}
+
+function setRendererFullScreenFlag(active) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const flag = active ? '1' : '0';
+  try {
+    const task = mainWindow.webContents.executeJavaScript(
+      `(() => { try { document.documentElement.dataset.sgpcFullscreen = '${flag}';` +
+      ` document.dispatchEvent(new Event('sgpc-fullscreen-change')); } catch (e) {} return true; })();`,
+      true
+    );
+    if (task && typeof task.catch === 'function') task.catch(() => {});
+  } catch (_) {}
+}
+
+function applyAutoFullScreenForUrl(rawUrl) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const onAppFunctionPage = isAppFunctionUrl(rawUrl);
+
+  // Leaving app functions (back to home / login / setup) → restore windowed mode
+  if (!onAppFunctionPage) {
+    if (autoFullScreenApplied) {
+      autoFullScreenApplied = false;
+      userDismissedFullScreen = false; // re-arm for the next sign-in
+      if (mainWindow.isFullScreen()) mainWindow.setFullScreen(false);
+    }
+    return;
+  }
+
+  if (desktopConfig.autoFullScreen === false) return;
+
+  if (mainWindow.isFullScreen()) {
+    autoFullScreenApplied = true;
+    return;
+  }
+  if (!userDismissedFullScreen) {
+    autoFullScreenApplied = true;
+    mainWindow.setFullScreen(true);
+  }
+}
+
 
 /**
  * Automatically loads .env.local and sets up working environment for Standalone Next.js
@@ -964,6 +1050,8 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           click: () => {
             if (mainWindow) {
               mainWindow.setFullScreen(!mainWindow.isFullScreen());
+              autoFullScreenApplied = mainWindow.isFullScreen();
+              userDismissedFullScreen = !mainWindow.isFullScreen();
             }
           },
         },
@@ -973,6 +1061,24 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           enabled: isFullScreen,
           click: () => {
             if (mainWindow && mainWindow.isFullScreen()) {
+              autoFullScreenApplied = false;
+              userDismissedFullScreen = true;
+              mainWindow.setFullScreen(false);
+            }
+          },
+        },
+        {
+          label: '🖥️ Full Screen Automatically for App Functions',
+          type: 'checkbox',
+          checked: desktopConfig.autoFullScreen !== false,
+          click: (item) => {
+            desktopConfig.autoFullScreen = item.checked;
+            saveDesktopConfig({ autoFullScreen: item.checked });
+            if (item.checked) {
+              userDismissedFullScreen = false;
+              applyAutoFullScreenForUrl(mainWindow ? mainWindow.webContents.getURL() : '');
+            } else if (mainWindow && !mainWindow.isDestroyed() && mainWindow.isFullScreen()) {
+              autoFullScreenApplied = false;
               mainWindow.setFullScreen(false);
             }
           },
@@ -1001,6 +1107,8 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           click: () => {
             if (mainWindow) {
               mainWindow.setFullScreen(false);
+              autoFullScreenApplied = false;
+              userDismissedFullScreen = true;
               mainWindow.setSize(1366, 850);
               mainWindow.center();
             }
@@ -1275,21 +1383,45 @@ function createWindow() {
     }
   }, 300);
 
-  // 3. Dynamic Fullscreen updates: rebuild menu on fullscreen transitions
+  // 3. Dynamic Fullscreen updates: rebuild menu + sync the renderer edge-to-edge
+  //    layout flag on every fullscreen transition
   mainWindow.on('enter-full-screen', () => {
+    setRendererFullScreenFlag(true);
     buildApplicationMenu(mainWindow.webContents.getURL(), 'local');
   });
   mainWindow.on('leave-full-screen', () => {
+    setRendererFullScreenFlag(false);
     buildApplicationMenu(mainWindow.webContents.getURL(), 'local');
   });
 
-  // 4. Keyboard Listener: Escape key exits full screen, F11 toggles full screen
+  // 3b. Full screen for app functions: Next.js App Router navigates on the
+  //     client (pushState), which fires did-navigate-in-page rather than
+  //     did-navigate, so all three signals are watched.
+  const syncFullScreenWithActiveRoute = () => {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    applyAutoFullScreenForUrl(mainWindow.webContents.getURL());
+    // A fresh document load wipes <html data-sgpc-fullscreen>, so re-assert it
+    setRendererFullScreenFlag(mainWindow.isFullScreen());
+  };
+  mainWindow.webContents.on('did-finish-load', syncFullScreenWithActiveRoute);
+  mainWindow.webContents.on('did-navigate', syncFullScreenWithActiveRoute);
+  mainWindow.webContents.on('did-navigate-in-page', syncFullScreenWithActiveRoute);
+
+  // 4. Keyboard Listener: Escape key exits full screen, F11 toggles full screen.
+  //    A manual exit is remembered so the engine stops re-entering full screen
+  //    for the rest of that working session (until the operator signs out).
   mainWindow.webContents.on('before-input-event', (event, input) => {
     if (input.key === 'Escape' && mainWindow && mainWindow.isFullScreen()) {
+      autoFullScreenApplied = false;
+      userDismissedFullScreen = true;
       mainWindow.setFullScreen(false);
       event.preventDefault();
     }
     if (input.key === 'F11' && input.type === 'keyDown' && mainWindow) {
+      if (mainWindow.isFullScreen()) {
+        autoFullScreenApplied = false;
+        userDismissedFullScreen = true;
+      }
       mainWindow.setFullScreen(!mainWindow.isFullScreen());
       event.preventDefault();
     }

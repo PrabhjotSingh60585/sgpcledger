@@ -135,10 +135,13 @@ if (fs.existsSync(nestedServer) && !fs.existsSync(directServer)) {
 }
 
 // Write clean staging package.json
+const rootPkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8'));
 const stagingPkg = {
   name: 'sgpc-ledger',
   productName: 'SGPC Ledger',
-  version: '1.0.3',
+  // Installer version is locked to the repository release version so the
+  // installer, OTA delta and cloud manifest can never drift apart.
+  version: rootPkg.version,
   description: 'SGPC Institutional Ledger ERP Desktop Application',
   author: 'SGPC IT Division - Prabhjot Singh',
   main: 'main.js',

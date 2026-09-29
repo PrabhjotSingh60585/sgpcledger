@@ -224,4 +224,57 @@
     scroll-behavior: smooth;
     overscroll-behavior: contain;
   }
+
+/* ============================================================================
+   FULL-SCREEN APP FUNCTION MODE
+   ----------------------------------------------------------------------------
+   App pages (dashboard modules, ledgers, reports, biometric terminal) are
+   normally capped inside a 1600px centered reading container. When the operator
+   runs the application in full screen, that cap is removed so the data-dense
+   grids use the entire panel edge-to-edge.
+
+   Two independent activation paths are supported:
+     1. Browser / DOM full screen (web deployment + header maximize button)
+        -> native :fullscreen pseudo-class
+     2. Native OS full screen inside the desktop app (F11, View menu, or the
+        automatic "full screen for app functions" launch behaviour)
+        -> <html data-sgpc-fullscreen="1"> injected by the Electron main process
+   Pressing Esc / F11 restores the capped layout on both platforms.
+   ============================================================================ */
+html:fullscreen,
+html:-webkit-full-screen,
+html[data-sgpc-fullscreen='1'] {
+  width: 100vw;
+  height: 100vh;
+  /* Avoid the default black letterbox behind a full-screen document */
+  background-color: hsl(var(--background));
+}
+
+:fullscreen .app-content-shell,
+:-webkit-full-screen .app-content-shell,
+html[data-sgpc-fullscreen='1'] .app-content-shell {
+  max-width: none !important;
+  width: 100% !important;
+  padding-left: 1.25rem !important;
+  padding-right: 1.25rem !important;
+}
+
+@media (min-width: 1536px) {
+  :fullscreen .app-content-shell,
+  :-webkit-full-screen .app-content-shell,
+  html[data-sgpc-fullscreen='1'] .app-content-shell {
+    padding-left: 2rem !important;
+    padding-right: 2rem !important;
+  }
+}
+
+/* Keep print output untouched by the full-screen edge-to-edge expansion */
+@media print {
+  .app-content-shell {
+    max-width: 100% !important;
+    width: 100% !important;
+    padding: 0 !important;
+  }
+}
+
 }
