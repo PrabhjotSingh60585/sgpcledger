@@ -214,29 +214,34 @@ async function main() {
   }
   console.log(`\nAll ${totalSaved} attendance records uploaded to Firestore successfully!`);
 
-  // 6. Update SMTP configuration in Firestore to babaajapalsingh@gmail.com
-  console.log('6. Updating Firestore email_gateway configs to babaajapalsingh@gmail.com...');
-  await db.collection('system_settings').doc('email_gateway').set({
-    user: 'babaajapalsingh@gmail.com',
-    pass: 'wnibrxpulzqwfbnw',
-    host: 'smtp.gmail.com',
-    port: 587,
-    fromEmail: 'babaajapalsingh@gmail.com',
-    fromName: 'SGPC LEDGER',
-    updatedAt: new Date().toISOString(),
-    updatedBy: 'babaajapalsingh@gmail.com'
-  }, { merge: true });
+  // 6. Sync SMTP configuration into Firestore.
+  // The app password is read from the environment and NEVER hardcoded - it must not
+  // be committed to this repository or written into a script. If it is absent the
+  // gateway document is left untouched so the existing stored value survives.
+  const smtpUser = process.env.GMAIL_USER || process.env.SMTP_USER;
+  const smtpPass = process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS;
+  console.log(`6. Syncing Firestore email_gateway config${smtpUser ? ` for ${smtpUser}` : ''}...`);
 
-  await db.collection('otps').doc('email_gateway').set({
-    user: 'babaajapalsingh@gmail.com',
-    pass: 'wnibrxpulzqwfbnw',
-    host: 'smtp.gmail.com',
-    port: 587,
-    fromEmail: 'babaajapalsingh@gmail.com',
-    fromName: 'SGPC LEDGER',
-    updatedAt: new Date().toISOString()
-  }, { merge: true });
-  console.log('Updated system_settings/email_gateway and otps/email_gateway successfully!');
+  if (smtpUser && smtpPass) {
+    const smtpDoc = {
+      user: smtpUser,
+      pass: smtpPass,
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: Number(process.env.SMTP_PORT) || 587,
+      fromEmail: process.env.SGPC_NOREPLY_EMAIL || smtpUser,
+      fromName: process.env.SGPC_FROM_NAME || 'SGPC LEDGER',
+      updatedAt: new Date().toISOString(),
+      updatedBy: smtpUser,
+    };
+    await db.collection('system_settings').doc('email_gateway').set(smtpDoc, { merge: true });
+    await db.collection('otps').doc('email_gateway').set(smtpDoc, { merge: true });
+    console.log('Updated system_settings/email_gateway and otps/email_gateway successfully!');
+  } else {
+    console.warn(
+      'GMAIL_USER / GMAIL_APP_PASSWORD not set in the environment - skipped the ' +
+      'email_gateway config sync and left the stored credentials unchanged.'
+    );
+  }
 
   console.log('=== SYNC COMPLETED SUCCESSFULLY ===');
 }

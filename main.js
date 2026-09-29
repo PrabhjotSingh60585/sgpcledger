@@ -12,6 +12,21 @@ let serverProcess = null;
 let activeEngineMode = 'local'; // Always default to 100% offline standalone engine
 let isLocalServerRunning = false;
 
+// Credentials that must be supplied by the institution via .env.local. They are
+// deliberately never embedded in source; populated by loadEnvironmentVariables().
+let missingRuntimeCredentials = [];
+
+/**
+ * Credentials required for cloud email + Firebase sync. Kept as data (not
+ * values) so the diagnostics screen can report exactly what is unconfigured.
+ */
+const REQUIRED_CREDENTIAL_KEYS = [
+  'FIREBASE_PROJECT_ID',
+  'FIREBASE_CLIENT_EMAIL',
+  'GMAIL_USER',
+  'GMAIL_APP_PASSWORD',
+];
+
 process.on('uncaughtException', (err) => {
   console.warn('[SGPC Desktop] Uncaught exception prevented desktop termination:', err && err.message ? err.message : err);
 });
@@ -204,16 +219,23 @@ function loadEnvironmentVariables() {
     } catch (_) {}
   }
 
-  // Institutional fallbacks for 100% offline / standalone operation
-  if (!process.env.FIREBASE_PROJECT_ID) process.env.FIREBASE_PROJECT_ID = 'studio-2642813347-1f8c4';
-  if (!process.env.FIREBASE_CLIENT_EMAIL) process.env.FIREBASE_CLIENT_EMAIL = 'firebase-adminsdk-fbsvc@studio-2642813347-1f8c4.iam.gserviceaccount.com';
-  if (!process.env.GMAIL_USER) process.env.GMAIL_USER = 'babaajapalsingh@gmail.com';
-  if (!process.env.GMAIL_APP_PASSWORD) process.env.GMAIL_APP_PASSWORD = 'wnibrxpulzqwfbnw';
+  // Non-secret defaults only. Credentials are NEVER embedded here: secrets that
+  // ship inside the binary are readable by anyone who obtains the installer, and
+  // the same values are already present in this repository's history.
   if (!process.env.SMTP_HOST) process.env.SMTP_HOST = 'smtp.gmail.com';
   if (!process.env.SMTP_PORT) process.env.SMTP_PORT = '587';
-  if (!process.env.SGPC_NOREPLY_EMAIL) process.env.SGPC_NOREPLY_EMAIL = 'babaajapalsingh@gmail.com';
   if (!process.env.SGPC_FROM_NAME) process.env.SGPC_FROM_NAME = 'SGPC LEDGER';
   if (!process.env.NEXT_PUBLIC_APP_URL) process.env.NEXT_PUBLIC_APP_URL = 'http://127.0.0.1:34567';
+
+  // Report (without logging any secret value) which credentials the institution
+  // still has to provision for cloud email and Firebase sync to function.
+  missingRuntimeCredentials = REQUIRED_CREDENTIAL_KEYS.filter((key) => !process.env[key]);
+  if (missingRuntimeCredentials.length) {
+    console.warn(
+      '[SGPC Desktop] Missing credential(s): ' + missingRuntimeCredentials.join(', ') +
+      ' - provision them in ' + path.join(userDataDir, '.env.local')
+    );
+  }
 }
 
 /**
@@ -388,12 +410,45 @@ function getAppTargetDirectory() {
 }
 
 /**
- * Applies an offline OTA update patch ZIP file directly into the application in-place
+ * Computes the base64 sha512 digest of a file on disk.
  */
-async function applyOtaPatchFromZip(zipPath) {
+function fileSha512Base64(filePath) {
+  return crypto.createHash('sha512').update(fs.readFileSync(filePath)).digest('base64');
+}
+
+/**
+ * Applies an offline OTA update patch ZIP file directly into the application in-place.
+ *
+ * `expectedSha512` is mandatory for patches obtained from the cloud release channel.
+ * When it is omitted the patch is still applied, but the caller must have made the
+ * unverified nature of the install explicit to the operator.
+ */
+async function applyOtaPatchFromZip(zipPath, expectedSha512) {
   if (!fs.existsSync(zipPath)) {
     dialog.showErrorBox('OTA Update Error', `The patch file was not found:\n${zipPath}`);
     return;
+  }
+
+  // Verify the archive against the digest published in the release manifest BEFORE
+  // a single file is written to the application directory.
+  if (expectedSha512) {
+    let actual = null;
+    try {
+      actual = fileSha512Base64(zipPath);
+    } catch (err) {
+      dialog.showErrorBox('OTA Update Error', `Could not read the patch for verification:\n${err.message}`);
+      return;
+    }
+    if (actual !== String(expectedSha512).trim()) {
+      dialog.showErrorBox(
+        'OTA Update Rejected',
+        'The downloaded patch failed its sha512 integrity check and was NOT installed.\n\n' +
+        'Either the download was corrupted or the update channel has been tampered with.\n' +
+        'Please contact the SGPC IT Division before retrying.'
+      );
+      return;
+    }
+    console.log('[SGPC OTA] Patch sha512 verified against the release manifest.');
   }
 
   const targetDir = getAppTargetDirectory();
@@ -411,9 +466,19 @@ async function applyOtaPatchFromZip(zipPath) {
 
     const psScript = `
 Add-Type -AssemblyName System.IO.Compression.FileSystem;
+$root = [System.IO.Path]::GetFullPath('${normalizedTarget}');
+$prefix = $root.TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar;
 $zip = [System.IO.Compression.ZipFile]::OpenRead('${normalizedZip}');
-foreach ($entry in $zip.Entries) {
-    $dest = [System.IO.Path]::Combine('${normalizedTarget}', $entry.FullName);
+try {
+  foreach ($entry in $zip.Entries) {
+    $raw = $entry.FullName;
+    if ($raw.StartsWith('/') -or $raw.StartsWith([char]92) -or $raw -match '^[A-Za-z]:') {
+      throw ('OTA patch rejected: unsafe entry name ' + $raw);
+    }
+    $dest = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($root, $raw));
+    if (-not $dest.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+      throw ('OTA patch rejected: path traversal in entry ' + $raw);
+    }
     if ([string]::IsNullOrEmpty($entry.Name)) {
         [System.IO.Directory]::CreateDirectory($dest) | Out-Null;
         continue;
@@ -428,18 +493,32 @@ foreach ($entry in $zip.Entries) {
             continue;
         }
     }
-    try {
-        [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest, $true);
-    } catch {}
+    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest, $true);
+  }
+} finally {
+  $zip.Dispose();
 }
-$zip.Dispose();
 `;
 
-    const { execSync } = require('child_process');
-    execSync(`powershell -NoProfile -Command "${psScript.replace(/\r?\n/g, ' ')}"`, {
-      stdio: 'pipe',
-      windowsHide: true,
-    });
+    // Run the patch script from a real .ps1 file rather than inlining it into
+    // `powershell -Command "..."`. Inlining collapses the script onto a single
+    // line and interpolates user-controlled paths straight into a command
+    // string, which breaks quoting and is a command-injection surface.
+    const { execFileSync } = require('child_process');
+    const psFile = path.join(
+      app.getPath('temp'),
+      `sgpc-ota-patch-${process.pid}-${Date.now()}.ps1`
+    );
+    fs.writeFileSync(psFile, psScript, 'utf8');
+    try {
+      execFileSync(
+        'powershell',
+        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', psFile],
+        { stdio: 'pipe', windowsHide: true }
+      );
+    } finally {
+      try { fs.unlinkSync(psFile); } catch (_) {}
+    }
 
     dialog.showMessageBoxSync(mainWindow, {
       type: 'info',
@@ -471,7 +550,28 @@ function promptApplyOtaUpdate() {
   });
 
   if (result && result.length > 0) {
-    applyOtaPatchFromZip(result[0]);
+    // A manually supplied archive cannot be checked against the release manifest,
+    // so surface that clearly and let the operator confirm the digest by eye.
+    let digest = '(unavailable)';
+    try {
+      digest = fileSha512Base64(result[0]);
+    } catch (_) {}
+    const proceed = dialog.showMessageBoxSync(mainWindow, {
+      type: 'warning',
+      title: 'Unverified OTA Patch',
+      message: 'This patch will be installed WITHOUT integrity verification.',
+      detail:
+        'Only apply a patch you obtained directly from the SGPC IT Division. An ' +
+        'unverified archive is able to modify files outside the application.\n\n' +
+        `File:   ${path.basename(result[0])}\n` +
+        `sha512: ${digest}`,
+      buttons: ['Install Anyway', 'Cancel'],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    if (proceed === 0) {
+      applyOtaPatchFromZip(result[0]);
+    }
   }
 }
 
@@ -484,12 +584,14 @@ function launchRapidUpdater() {
     path.join(process.resourcesPath || '', '..', 'SGPC Ledger Update.exe'),
     path.join(process.resourcesPath || '', 'assets', 'SGPC Ledger Update.exe'),
     path.join(app.getPath('userData'), 'SGPC Ledger Update.exe'),
-    'c:\\sgpcledger-main\\sgpcledger\\assets\\SGPC Ledger Update.exe'
   ];
-  const exePath = possiblePaths.find(p => p && fs.existsSync(p));
+  const exePath = possiblePaths.find((p) => p && fs.existsSync(p));
   if (exePath) {
-    const { spawn } = require('child_process');
-    spawn(exePath, [], { detached: true, stdio: 'ignore' }).unref();
+    // shell.openPath hands the file to the OS default handler, which is safer
+    // than spawning an executable path directly from the main process.
+    shell.openPath(exePath).catch((err) => {
+      dialog.showErrorBox('Rapid Updater', `Could not launch the updater:\n${err}`);
+    });
   } else {
     dialog.showMessageBox(mainWindow, {
       type: 'info',
@@ -636,9 +738,19 @@ function resolveCloudPatchUrl(manifest) {
 
 /**
  * Downloads the cloud OTA delta patch into the user data directory.
- * Verifies the optional sha512 checksum published in the manifest.
+ *
+ * The manifest MUST publish a sha512 digest. A patch without one is refused
+ * outright, because an archive fetched from the network that cannot be verified
+ * is an arbitrary-code-execution vector.
  */
 async function downloadCloudOtaPatch(info) {
+  if (!info.sha512) {
+    throw new Error(
+      'The cloud release manifest does not publish a sha512 checksum. Refusing to ' +
+      'download an unverifiable patch - please contact the SGPC IT Division.'
+    );
+  }
+
   const destPath = path.join(app.getPath('userData'), 'sgpc-ledger-ota-update.zip');
   const candidateUrls = [info.patchUrl, ...OTA_CLOUD.fallbackPatchUrls].filter(
     (u, idx, arr) => u && arr.indexOf(u) === idx
@@ -650,11 +762,11 @@ async function downloadCloudOtaPatch(info) {
       console.log(`[SGPC OTA] Downloading delta patch from ${url} ...`);
       const buf = await httpsGetBuffer(url, 5, 10 * 60 * 1000);
       if (!buf || buf.length < 1024) throw new Error('Downloaded patch is empty or truncated');
-      if (info.sha512) {
-        const digest = crypto.createHash('sha512').update(buf).digest('base64');
-        if (digest !== String(info.sha512).trim()) {
-          throw new Error('Patch sha512 checksum mismatch — the download may be corrupted');
-        }
+      const digest = crypto.createHash('sha512').update(buf).digest('base64');
+      if (digest !== String(info.sha512).trim()) {
+        throw new Error(
+          'Patch sha512 checksum mismatch - the download may be corrupted or tampered with'
+        );
       }
       fs.writeFileSync(destPath, buf);
       return destPath;
@@ -764,7 +876,8 @@ function promptCloudOtaUpdate(info) {
  */
 async function downloadAndApplyCloudOtaPatch(info) {
   const zipPath = await downloadCloudOtaPatch(info);
-  await applyOtaPatchFromZip(zipPath);
+  // Re-verify the file as it now sits on disk, not just the in-memory buffer.
+  await applyOtaPatchFromZip(zipPath, info.sha512);
 }
 
 /**
@@ -1152,7 +1265,7 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
           label: '💻 View Runtime & System Diagnostics...',
           click: () => {
             dialog.showMessageBox(mainWindow, {
-              type: 'info',
+              type: missingRuntimeCredentials.length ? 'warning' : 'info',
               title: 'System Diagnostics & Runtime Environment',
               message: 'SGPC Institutional Ledger ERP - Runtime Diagnostics',
               detail:
@@ -1164,6 +1277,11 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
                 `Architecture: ${process.arch} (${process.platform})\n` +
                 `User AppData Directory: ${app.getPath('userData')}\n` +
                 `Local Standalone Engine: ${isLocalServerRunning ? 'Active (Port 34567)' : 'Standby'}\n` +
+                `Cloud Credentials: ${
+                  missingRuntimeCredentials.length
+                    ? 'NOT CONFIGURED (missing: ' + missingRuntimeCredentials.join(', ') + ')'
+                    : 'All required credentials configured'
+                }\n` +
                 `Lead Developer: Prabhjot Singh`,
               buttons: ['OK'],
             });

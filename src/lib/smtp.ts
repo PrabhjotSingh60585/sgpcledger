@@ -96,17 +96,21 @@ export function readEnvLocalFile(): Record<string, string> {
 }
 
 /**
- * Reads permanent SMTP configuration from src/lib/smtp-config.json
- * Falls back to inline hardcoded config so Vercel serverless always has credentials.
+ * Reads permanent SMTP configuration from src/lib/smtp-config.json.
+ *
+ * No credential is ever baked in as an inline fallback: secrets committed to the
+ * repository leak to everyone who clones it, and into every build artefact. The
+ * app password is read from the environment (GMAIL_APP_PASSWORD / SMTP_PASS) or
+ * from the system_settings/email_gateway document in Firestore instead.
  */
 export function readPermanentSmtpConfigFile(): Partial<SmtpConfig> {
   const inlineFallback: Partial<SmtpConfig> = {
-    user: (defaultSmtpConfig?.user || 'babaajapalsingh@gmail.com').trim(),
-    pass: (defaultSmtpConfig?.pass || 'wnibrxpulzqwfbnw').replace(/[\s"'-]+/g, ''),
-    host: (defaultSmtpConfig?.host || 'smtp.gmail.com').trim(),
-    port: Number(defaultSmtpConfig?.port) || 587,
-    fromEmail: (defaultSmtpConfig?.fromEmail || 'babaajapalsingh@gmail.com').trim(),
-    fromName: (defaultSmtpConfig?.fromName || 'SGPC LEDGER').trim(),
+    user: (process.env.GMAIL_USER || process.env.SMTP_USER || defaultSmtpConfig?.user || '').trim(),
+    pass: (process.env.GMAIL_APP_PASSWORD || process.env.SMTP_PASS || defaultSmtpConfig?.pass || '').replace(/[\s"'-]+/g, ''),
+    host: (process.env.SMTP_HOST || defaultSmtpConfig?.host || 'smtp.gmail.com').trim(),
+    port: Number(process.env.SMTP_PORT || defaultSmtpConfig?.port) || 587,
+    fromEmail: (process.env.SGPC_NOREPLY_EMAIL || defaultSmtpConfig?.fromEmail || '').trim(),
+    fromName: (process.env.SGPC_FROM_NAME || defaultSmtpConfig?.fromName || 'SGPC LEDGER').trim(),
   };
 
   try {
