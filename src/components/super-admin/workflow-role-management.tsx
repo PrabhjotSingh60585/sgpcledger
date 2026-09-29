@@ -35,6 +35,7 @@ import {
   persistWorkflowRoleMatrix,
   getLocalWorkflowAuditLogs,
   recordWorkflowAuditEntry,
+  resolveApprovalFlags,
 } from '@/lib/workflow-role-matrix';
 import {
   ShieldCheck,
@@ -99,32 +100,36 @@ export function WorkflowRoleManagement() {
 
   // Load existing matrix on mount
   useEffect(() => {
+    // Guard against setState after unmount (React 19 strict-mode double-effect).
+    let cancelled = false;
     async function loadData() {
       setIsLoading(true);
       try {
         const remote = await fetchRemoteWorkflowRoleMatrix(db);
-        setMatrix(remote);
+        if (!cancelled) setMatrix(remote);
       } catch (err) {
         console.warn('Could not load remote matrix:', err);
-        setMatrix(getLocalWorkflowRoleMatrix());
+        if (!cancelled) setMatrix(getLocalWorkflowRoleMatrix());
       } finally {
-        setIsLoading(false);
+        if (!cancelled) setIsLoading(false);
       }
-      setAuditLogs(getLocalWorkflowAuditLogs());
+      if (!cancelled) setAuditLogs(getLocalWorkflowAuditLogs());
     }
     loadData();
+    return () => { cancelled = true; };
   }, [db]);
 
-  // Filtered function list
+  // Filtered function list — lowercases search once (was 3× toLowerCase per function per keystroke).
   const filteredFunctions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return APP_FUNCTIONS_CATALOG.filter((f) => {
-      const matchesCategory = categoryFilter === 'all' || f.category === categoryFilter;
-      const matchesSearch =
-        !searchQuery ||
-        f.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        f.punjabiName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        f.id.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchesCategory && matchesSearch;
+      if (categoryFilter !== 'all' && f.category !== categoryFilter) return false;
+      if (!q) return true;
+      return (
+        f.name.toLowerCase().includes(q) ||
+        f.punjabiName.toLowerCase().includes(q) ||
+        f.id.toLowerCase().includes(q)
+      );
     });
   }, [categoryFilter, searchQuery]);
 
@@ -195,7 +200,11 @@ export function WorkflowRoleManagement() {
   };
 
   // Toggle permission for a role and action across ALL selected functions
+  // OPTIMIZED: single timestamp + single actor lookup, functional setState (no stale matrix),
+  // guard: `approve` keeps ≥1 approver; `finalize`/`reopen` stay Super-Admin-gated.
   const handleToggleActionRole = (actionId: WorkflowActionId, roleId: AppCanonicalRole) => {
+    const now = new Date().toISOString();
+    const actor = currentUserProfile?.email || 'super-admin';
     setMatrix((prev) => {
       const updatedRules = { ...prev.rules };
 
@@ -207,6 +216,9 @@ export function WorkflowRoleManagement() {
         let nextRoles: AppCanonicalRole[];
         if (isPresent) {
           nextRoles = currentRoles.filter((r) => r !== roleId);
+          // Guard: `approve` must keep ≥1 approver; `finalize`/`reopen` stay Super-Admin gated.
+          if (actionId === 'approve' && nextRoles.length === 0) return;
+          if ((actionId === 'finalize' || actionId === 'reopen') && !nextRoles.includes('super-admin')) return;
         } else {
           nextRoles = [...currentRoles, roleId];
         }
@@ -217,8 +229,8 @@ export function WorkflowRoleManagement() {
             ...rule.permissions,
             [actionId]: nextRoles,
           },
-          updatedAt: new Date().toISOString(),
-          updatedBy: currentUserProfile?.email || 'super-admin',
+          updatedAt: now,
+          updatedBy: actor,
         };
       });
 
@@ -230,8 +242,11 @@ export function WorkflowRoleManagement() {
     setHasUnsavedChanges(true);
   };
 
-  // Batch permission shortcuts
+  // Batch permission shortcuts — single timestamp, cached resets (avoids 28× rebuild on 'reset').
   const handleBatchSetPermissions = (preset: 'all' | 'admin_only' | 'reset') => {
+    const now = new Date().toISOString();
+    const actor = currentUserProfile?.email || 'super-admin';
+    const resetCache = new Map<string, FunctionWorkflowRule['permissions']>();
     setMatrix((prev) => {
       const updatedRules = { ...prev.rules };
 
@@ -245,15 +260,20 @@ export function WorkflowRoleManagement() {
           } else if (preset === 'admin_only') {
             nextPermissions[act.id] = ['super-admin', 'admin'];
           } else if (preset === 'reset') {
-            nextPermissions[act.id] = getDefaultRuleForFunction(funcId).permissions[act.id];
+            let cached = resetCache.get(funcId);
+            if (!cached) {
+              cached = getDefaultRuleForFunction(funcId).permissions;
+              resetCache.set(funcId, cached);
+            }
+            nextPermissions[act.id] = cached[act.id];
           }
         });
 
         updatedRules[funcId] = {
           ...rule,
           permissions: nextPermissions,
-          updatedAt: new Date().toISOString(),
-          updatedBy: currentUserProfile?.email || 'super-admin',
+          updatedAt: now,
+          updatedBy: actor,
         };
       });
 
@@ -269,8 +289,11 @@ export function WorkflowRoleManagement() {
     });
   };
 
-  // Set approval path for all selected functions
+  // Set approval path for all selected functions — single flag resolve + timestamp.
   const handleSetApprovalPath = (pathId: ApprovalPathType) => {
+    const flags = resolveApprovalFlags(pathId);
+    const now = new Date().toISOString();
+    const actor = currentUserProfile?.email || 'super-admin';
     setMatrix((prev) => {
       const updatedRules = { ...prev.rules };
 
@@ -279,10 +302,10 @@ export function WorkflowRoleManagement() {
         updatedRules[funcId] = {
           ...rule,
           approvalPath: pathId,
-          requireAdminApproval: pathId.includes('admin'),
-          requireSuperAdminFinalization: pathId.includes('superadmin'),
-          updatedAt: new Date().toISOString(),
-          updatedBy: currentUserProfile?.email || 'super-admin',
+          requireAdminApproval: flags.requireAdminApproval,
+          requireSuperAdminFinalization: flags.requireSuperAdminFinalization,
+          updatedAt: now,
+          updatedBy: actor,
         };
       });
 
@@ -298,8 +321,10 @@ export function WorkflowRoleManagement() {
     });
   };
 
-  // Toggle stage for selected functions
+  // Toggle stage for selected functions — single timestamp.
   const handleToggleStage = (stageId: WorkflowStageId) => {
+    const now = new Date().toISOString();
+    const actor = currentUserProfile?.email || 'super-admin';
     setMatrix((prev) => {
       const updatedRules = { ...prev.rules };
 
@@ -319,8 +344,8 @@ export function WorkflowRoleManagement() {
         updatedRules[funcId] = {
           ...rule,
           enabledStages: nextStages,
-          updatedAt: new Date().toISOString(),
-          updatedBy: currentUserProfile?.email || 'super-admin',
+          updatedAt: now,
+          updatedBy: actor,
         };
       });
 
@@ -332,8 +357,10 @@ export function WorkflowRoleManagement() {
     setHasUnsavedChanges(true);
   };
 
-  // Toggle auto propagate to connected modules
+  // Toggle auto propagate to connected modules — single timestamp.
   const handleToggleAutoPropagate = (val: boolean) => {
+    const now = new Date().toISOString();
+    const actor = currentUserProfile?.email || 'super-admin';
     setMatrix((prev) => {
       const updatedRules = { ...prev.rules };
 
@@ -342,8 +369,8 @@ export function WorkflowRoleManagement() {
         updatedRules[funcId] = {
           ...rule,
           autoPropagateToConnectedModules: val,
-          updatedAt: new Date().toISOString(),
-          updatedBy: currentUserProfile?.email || 'super-admin',
+          updatedAt: now,
+          updatedBy: actor,
         };
       });
 
@@ -355,34 +382,48 @@ export function WorkflowRoleManagement() {
     setHasUnsavedChanges(true);
   };
 
-  // Save changes to Firestore & local storage
+  // Save changes to Firestore & local storage — debounced via isSaving + matrixRef (no stale closure),
+  // routes through 2FA gate.
+  const matrixRef = React.useRef(matrix);
+  matrixRef.current = matrix;
   const handleSaveMatrix = async () => {
+    if (isSaving) return; // debounce concurrent clicks
     setIsSaving(true);
     try {
-      await persistWorkflowRoleMatrix(db, matrix, currentUserProfile);
+      await executeSecureAction(
+        'superAdminPolicyChange',
+        {
+          title: 'Enforce Central Workflow Matrix',
+          description: `Apply workflow permissions & approval paths across ${effectiveTargetFunctionIds.length} institutional function(s).`,
+        },
+        async () => {
+          const saved = await persistWorkflowRoleMatrix(db, matrixRef.current, currentUserProfile);
 
-      // Record audit entry
-      recordWorkflowAuditEntry({
-        userId: currentUserProfile?.uid || 'super-admin',
-        userEmail: currentUserProfile?.email || 'prabhjotsinghmusis@gmail.com',
-        userName: currentUserProfile?.displayName || 'Super Administrator',
-        userRole: 'super-admin',
-        functionId: isAllSelected ? 'all' : selectedFunctionIds.join(','),
-        functionName: isAllSelected ? 'All App Functions' : `${selectedFunctionIds.length} Selected Functions`,
-        recordId: 'workflow_role_matrix',
-        recordTitle: 'Central Workflow & Role Governance Update',
-        action: 'bulk_update',
-        newStatus: 'Active',
-        changesMade: `Configured workflow permissions and approval paths for ${effectiveTargetFunctionIds.length} functions.`,
-      });
+          // Record audit entry
+          recordWorkflowAuditEntry({
+            userId: currentUserProfile?.uid || 'super-admin',
+            userEmail: currentUserProfile?.email || 'prabhjotsinghmusis@gmail.com',
+            userName: currentUserProfile?.displayName || 'Super Administrator',
+            userRole: 'super-admin',
+            functionId: isAllSelected ? 'all' : selectedFunctionIds.join(','),
+            functionName: isAllSelected ? 'All App Functions' : `${selectedFunctionIds.length} Selected Functions`,
+            recordId: 'workflow_role_matrix',
+            recordTitle: 'Central Workflow & Role Governance Update',
+            action: 'bulk_update',
+            newStatus: 'Active',
+            changesMade: `Configured workflow permissions and approval paths for ${effectiveTargetFunctionIds.length} functions.`,
+          });
 
-      setAuditLogs(getLocalWorkflowAuditLogs());
-      setHasUnsavedChanges(false);
+          setMatrix(saved);
+          setAuditLogs(getLocalWorkflowAuditLogs());
+          setHasUnsavedChanges(false);
 
-      toast({
-        title: 'Workflow Governance Saved 🛡️',
-        description: `Successfully applied centralized workflow and role matrix across ${effectiveTargetFunctionIds.length} institutional functions.`,
-      });
+          toast({
+            title: 'Workflow Governance Saved 🛡️',
+            description: `Successfully applied centralized workflow and role matrix across ${effectiveTargetFunctionIds.length} institutional functions.`,
+          });
+        }
+      );
     } catch (err: any) {
       toast({
         variant: 'destructive',
@@ -394,43 +435,38 @@ export function WorkflowRoleManagement() {
     }
   };
 
-  // Stats for 4 canonical roles
+  // Stats for 4 canonical roles — OPTIMIZED: single pass over users (was 4× filter).
   const canonicalRoleCounts = useMemo(() => {
-    const superAdmins = (allUsers || []).filter((u) => {
+    let superAdmin = 0;
+    let admin = 0;
+    let branch = 0;
+    let staff = 0;
+    for (const u of allUsers || []) {
       const email = (u.email || '').toLowerCase().trim();
-      return (
+      const role = u.role;
+      if (
         email === 'prabhjotsinghmsuic@gmail.com' ||
         email === 'prabhjotsinghmusis@gmail.com' ||
         email === 'prabhjotsinghmusic@gmail.com' ||
         email === 'prabhjotsinghmusic2@gmail.com' ||
-        u.role === 'superadmin' ||
-        u.role === 'super-admin'
-      );
-    });
-
-    const admins = (allUsers || []).filter((u) => {
-      const email = (u.email || '').toLowerCase().trim();
-      return u.role === 'admin' || email === 'iadesgpc@gmail.com';
-    });
-
-    const branches = (allUsers || []).filter((u) => {
-      const email = (u.email || '').toLowerCase().trim();
-      return (
-        u.role === 'branch' ||
-        email === 'babaajapalsingh@gmail.com' ||
-        email === 'babaajapalsingh@gamil.com'
-      );
-    });
-
-    const staff = (allUsers || []).filter((u) => {
-      return u.role === 'user' || u.role === 'staff';
-    });
+        role === 'superadmin' ||
+        role === 'super-admin'
+      ) {
+        superAdmin++;
+      } else if (role === 'admin' || email === 'iadesgpc@gmail.com') {
+        admin++;
+      } else if (role === 'branch' || email === 'babaajapalsingh@gmail.com' || email === 'babaajapalsingh@gamil.com') {
+        branch++;
+      } else if (role === 'user' || role === 'staff') {
+        staff++;
+      }
+    }
 
     return {
-      superAdmin: superAdmins.length || 1,
-      admin: admins.length || 1,
-      branch: branches.length || 1,
-      staff: staff.length,
+      superAdmin: superAdmin || 1,
+      admin: admin || 1,
+      branch: branch || 1,
+      staff,
     };
   }, [allUsers]);
 

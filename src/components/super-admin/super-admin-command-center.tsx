@@ -54,6 +54,7 @@ export function SuperAdminCommandCenter() {
     isSuperAdmin,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
+    executeSecureAction,
   } = useData();
 
   const [activeTab, setActiveTab] = useState('overview');
@@ -64,42 +65,55 @@ export function SuperAdminCommandCenter() {
   const branchNodes = useMemo(() => allUsers.filter((u) => u.role === 'branch'), [allUsers]);
   const activeBranchNodes = useMemo(() => branchNodes.filter((b) => b.status !== 'suspended'), [branchNodes]);
 
-  // Handle master kill switch toggle
+  // Handle master kill switch toggle — OPTIMIZED: debounced, functional state (no stale value),
+  // writes canonical `systemKillSwitches` schema (fixes killSwitches/merge drift), 2FA-gated.
   const handleToggleEmergencyFreeze = async () => {
-    if (!db) return;
-    setIsPerformingEmergencyAction(true);
-    try {
-      const nextState = !masterFreezeActive;
-      await setDoc(
-        doc(db, 'system_settings', 'workflow_rules'),
-        {
-          killSwitches: {
-            masterDisbursementFreeze: nextState,
-            voucherCreationLockout: nextState,
-          },
-          updatedAt: new Date().toISOString(),
-          updatedBy: currentUser?.email || 'Super Admin',
-        },
-        { merge: true }
-      );
-
-      setMasterFreezeActive(nextState);
-      toast({
-        title: nextState ? 'EMERGENCY DISBURSEMENT FREEZE ENGAGED' : 'DISBURSEMENT FREEZE LIFTED',
+    if (!db || isPerformingEmergencyAction) return;
+    const nextState = !masterFreezeActive;
+    await executeSecureAction(
+      'superAdminPolicyChange',
+      {
+        title: nextState ? 'Engage Emergency Disbursement Freeze' : 'Lift Emergency Disbursement Freeze',
         description: nextState
-          ? 'All financial transactions and voucher generation locked organization-wide.'
-          : 'Normal institutional ledger transactions restored.',
-        variant: nextState ? 'destructive' : 'default',
-      });
-    } catch (err: any) {
-      toast({
-        title: 'Action Failed',
-        description: err.message || 'Could not toggle emergency kill switch.',
-        variant: 'destructive',
-      });
-    } finally {
-      setIsPerformingEmergencyAction(false);
-    }
+          ? 'Lock all financial transactions and voucher generation organization-wide.'
+          : 'Restore normal institutional ledger transactions.',
+      },
+      async () => {
+        setIsPerformingEmergencyAction(true);
+        try {
+          await setDoc(
+            doc(db, 'system_settings', 'workflow_rules'),
+            {
+              systemKillSwitches: {
+                advanceDisbursementHalted: nextState,
+                salaryGenerationHalted: nextState,
+                procurementCommitteesHalted: nextState,
+              },
+              updatedAt: new Date().toISOString(),
+              updatedBy: currentUser?.email || 'Super Admin',
+            },
+            { merge: true }
+          );
+
+          setMasterFreezeActive(nextState);
+          toast({
+            title: nextState ? 'EMERGENCY DISBURSEMENT FREEZE ENGAGED' : 'DISBURSEMENT FREEZE LIFTED',
+            description: nextState
+              ? 'All financial transactions and voucher generation locked organization-wide.'
+              : 'Normal institutional ledger transactions restored.',
+            variant: nextState ? 'destructive' : 'default',
+          });
+        } catch (err: any) {
+          toast({
+            title: 'Action Failed',
+            description: err.message || 'Could not toggle emergency kill switch.',
+            variant: 'destructive',
+          });
+        } finally {
+          setIsPerformingEmergencyAction(false);
+        }
+      }
+    );
   };
 
   return (

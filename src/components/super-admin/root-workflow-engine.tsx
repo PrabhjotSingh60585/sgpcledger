@@ -136,7 +136,7 @@ export function RootWorkflowEngine() {
   }, [db]);
 
   const handleSave = async () => {
-    if (!db) return;
+    if (!db || isSaving) return; // debounce concurrent deploys
     await executeSecureAction(
       'superAdminPolicyChange',
       {
@@ -145,8 +145,8 @@ export function RootWorkflowEngine() {
       },
       async () => {
         setIsSaving(true);
+        const now = new Date().toISOString(); // single timestamp for rules + audit
         try {
-          const now = new Date().toISOString();
           await setDoc(doc(db, 'system_settings', 'workflow_rules'), {
             ...rules,
             updatedAt: now,
@@ -182,25 +182,25 @@ export function RootWorkflowEngine() {
     );
   };
 
-  const updateTreasury = (field: keyof RootWorkflowRules['treasury'], value: any) => {
+  const updateTreasury = React.useCallback((field: keyof RootWorkflowRules['treasury'], value: any) => {
     setRules((prev) => ({ ...prev, treasury: { ...prev.treasury, [field]: value } }));
-  };
+  }, []);
 
-  const updatePayroll = (field: keyof RootWorkflowRules['payroll'], value: any) => {
+  const updatePayroll = React.useCallback((field: keyof RootWorkflowRules['payroll'], value: any) => {
     setRules((prev) => ({ ...prev, payroll: { ...prev.payroll, [field]: value } }));
-  };
+  }, []);
 
-  const updateProcurement = (field: keyof RootWorkflowRules['procurement'], value: any) => {
+  const updateProcurement = React.useCallback((field: keyof RootWorkflowRules['procurement'], value: any) => {
     setRules((prev) => ({ ...prev, procurement: { ...prev.procurement, [field]: value } }));
-  };
+  }, []);
 
-  const updateHR = (field: keyof RootWorkflowRules['hr'], value: any) => {
+  const updateHR = React.useCallback((field: keyof RootWorkflowRules['hr'], value: any) => {
     setRules((prev) => ({ ...prev, hr: { ...prev.hr, [field]: value } }));
-  };
+  }, []);
 
-  const updateKillSwitch = (field: keyof RootWorkflowRules['systemKillSwitches'], value: boolean) => {
+  const updateKillSwitch = React.useCallback((field: keyof RootWorkflowRules['systemKillSwitches'], value: boolean) => {
     setRules((prev) => ({ ...prev, systemKillSwitches: { ...prev.systemKillSwitches, [field]: value } }));
-  };
+  }, []);
 
   const handleResetToDefaults = () => {
     setRules(defaultRootWorkflowRules);

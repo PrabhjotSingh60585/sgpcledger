@@ -385,24 +385,40 @@ export interface WorkflowAuditEntry {
 
 /**
  * Generates default institutional permissions for a given function
+ * Optimized: hoisted Set lookups (O(1)) + shared stage template.
  */
-export function getDefaultRuleForFunction(funcId: string): FunctionWorkflowRule {
-  const isFinancial = [
-    'purchases',
-    'purchase_orders',
-    'expenses',
-    'advances',
-    'salary',
-    'salary_approval',
-    'salary_google_sheet',
-    'budget',
-    'income',
-    'expenditure',
-    'accounting',
-    'grants',
-  ].includes(funcId);
+const DEFAULT_ENABLED_STAGES: readonly WorkflowStageId[] = ['draft', 'submitted', 'under_review', 'approved', 'rejected', 'returned', 'finalized', 'posted'];
+const FINANCIAL_FUNCTION_IDS: ReadonlySet<string> = new Set([
+  'purchases', 'purchase_orders', 'expenses', 'advances', 'salary', 'salary_approval',
+  'salary_google_sheet', 'budget', 'income', 'expenditure', 'accounting', 'grants',
+]);
+const HIGH_CONTROL_FUNCTION_IDS: ReadonlySet<string> = new Set([
+  'budget', 'salary_approval', 'grants', 'settings_config',
+]);
 
-  const isHighControl = ['budget', 'salary_approval', 'grants', 'settings_config'].includes(funcId);
+/**
+ * Canonical approval-flag resolver (single source of truth).
+ * Replaces fragile `pathId.includes('admin')` checks in components.
+ */
+export function resolveApprovalFlags(pathId: ApprovalPathType): {
+  requireAdminApproval: boolean;
+  requireSuperAdminFinalization: boolean;
+} {
+  switch (pathId) {
+    case 'staff_branch_admin_superadmin_finalized':
+    case 'admin_superadmin_finalized':
+      return { requireAdminApproval: true, requireSuperAdminFinalization: true };
+    case 'staff_branch_admin_approved':
+    case 'branch_admin_approved':
+      return { requireAdminApproval: true, requireSuperAdminFinalization: false };
+    default:
+      return { requireAdminApproval: false, requireSuperAdminFinalization: false };
+  }
+}
+
+export function getDefaultRuleForFunction(funcId: string): FunctionWorkflowRule {
+  const isFinancial = FINANCIAL_FUNCTION_IDS.has(funcId);
+  const isHighControl = HIGH_CONTROL_FUNCTION_IDS.has(funcId);
 
   let defaultPath: ApprovalPathType = 'staff_branch_approved';
   if (isHighControl) {
@@ -411,23 +427,21 @@ export function getDefaultRuleForFunction(funcId: string): FunctionWorkflowRule 
     defaultPath = 'staff_branch_admin_approved';
   }
 
+  const flags = resolveApprovalFlags(defaultPath);
+
   return {
     functionId: funcId,
     approvalPath: defaultPath,
-    requireAdminApproval: isFinancial || isHighControl,
-    requireSuperAdminFinalization: isHighControl,
+    requireAdminApproval: flags.requireAdminApproval,
+    requireSuperAdminFinalization: flags.requireSuperAdminFinalization,
     autoPropagateToConnectedModules: true,
-    enabledStages: ['draft', 'submitted', 'under_review', 'approved', 'rejected', 'returned', 'finalized', 'posted'],
+    enabledStages: [...DEFAULT_ENABLED_STAGES],
     permissions: {
       view: ['super-admin', 'admin', 'branch', 'staff'],
       create: ['super-admin', 'admin', 'branch', 'staff'],
       edit: ['super-admin', 'admin', 'branch', 'staff'],
       submit: ['super-admin', 'admin', 'branch', 'staff'],
-      approve: isHighControl
-        ? ['super-admin', 'admin']
-        : isFinancial
-        ? ['super-admin', 'admin', 'branch']
-        : ['super-admin', 'admin', 'branch'],
+      approve: isHighControl ? ['super-admin', 'admin'] : ['super-admin', 'admin', 'branch'],
       reject: ['super-admin', 'admin', 'branch'],
       return: ['super-admin', 'admin', 'branch'],
       delete: ['super-admin', 'admin'],
@@ -442,18 +456,28 @@ export function getDefaultRuleForFunction(funcId: string): FunctionWorkflowRule 
 }
 
 /**
- * Initializes or reads the full workflow role matrix
+ * Initializes or reads the full workflow role matrix.
+ * Optimized: single timestamp for whole matrix (was 28× Date calls), cached template.
  */
+let cachedDefaultMatrixJson: string | null = null;
+
 export function getDefaultWorkflowRoleMatrix(): WorkflowRoleMatrix {
-  const rules: Record<string, FunctionWorkflowRule> = {};
-  APP_FUNCTIONS_CATALOG.forEach((f) => {
-    rules[f.id] = getDefaultRuleForFunction(f.id);
+  if (!cachedDefaultMatrixJson) {
+    const rules: Record<string, FunctionWorkflowRule> = {};
+    APP_FUNCTIONS_CATALOG.forEach((f) => {
+      rules[f.id] = getDefaultRuleForFunction(f.id);
+    });
+    // Strip per-rule timestamps from the template; injected once below.
+    Object.values(rules).forEach((r) => { (r as { updatedAt?: string }).updatedAt = ''; });
+    cachedDefaultMatrixJson = JSON.stringify({ rules });
+  }
+  const now = new Date().toISOString();
+  const parsed = JSON.parse(cachedDefaultMatrixJson) as Pick<WorkflowRoleMatrix, 'rules'>;
+  Object.values(parsed.rules).forEach((r) => {
+    r.updatedAt = now;
+    r.updatedBy = 'system';
   });
-  return {
-    rules,
-    updatedAt: new Date().toISOString(),
-    updatedBy: 'system',
-  };
+  return { rules: parsed.rules, updatedAt: now, updatedBy: 'system' };
 }
 
 const LOCAL_MATRIX_KEY = 'sgpc_workflow_role_matrix';
@@ -550,8 +574,15 @@ export function recordWorkflowAuditEntry(entry: Omit<WorkflowAuditEntry, 'id' | 
 }
 
 /**
- * Checks if a user role has permission to execute an action on a specific function
+ * Checks if a user role has permission to execute an action on a specific function.
+ * Fail-CLOSED for irreversible sanction actions (approve/finalize/delete/reopen)
+ * so a missing/unconfigured matrix can never grant them; all other actions keep
+ * legacy fail-open behaviour to avoid branch lockouts.
  */
+const FAIL_CLOSED_ACTIONS: ReadonlySet<string> = new Set([
+  'approve', 'finalize', 'delete', 'reopen',
+]);
+
 export function hasWorkflowPermission(
   matrix: WorkflowRoleMatrix | null,
   functionId: string,
@@ -562,9 +593,9 @@ export function hasWorkflowPermission(
   const cleanRole = userRole === 'superadmin' ? 'super-admin' : userRole === 'user' ? 'staff' : (userRole as AppCanonicalRole);
   if (cleanRole === 'super-admin') return true;
 
-  if (!matrix || !matrix.rules) return true; // Fail open if unconfigured
+  if (!matrix || !matrix.rules) return !FAIL_CLOSED_ACTIONS.has(action);
   const rule = matrix.rules[functionId];
-  if (!rule || !rule.permissions) return true;
+  if (!rule || !rule.permissions) return !FAIL_CLOSED_ACTIONS.has(action);
 
   const allowedRoles = rule.permissions[action] || [];
   return allowedRoles.includes(cleanRole);
