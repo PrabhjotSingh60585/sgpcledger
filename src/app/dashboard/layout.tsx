@@ -86,7 +86,35 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     window.addEventListener('open-ai-chat', handleOpen);
     return () => window.removeEventListener('open-ai-chat', handleOpen);
   }, []);
-  
+
+  // Hardware back button listener for Android mobile devices
+  useEffect(() => {
+    let listener: any = null;
+    import('@capacitor/app').then(({ App }) => {
+      App.addListener('backButton', () => {
+        if (isCalculatorOpen) {
+          setIsCalculatorOpen(false);
+          return;
+        }
+        if (isChatOpen) {
+          setIsChatOpen(false);
+          return;
+        }
+        if (pathname && pathname !== '/dashboard' && pathname !== '/') {
+          router.back();
+        } else {
+          App.exitApp();
+        }
+      }).then((l) => { listener = l; });
+    }).catch(() => {});
+
+    return () => {
+      if (listener && typeof listener.remove === 'function') {
+        listener.remove();
+      }
+    };
+  }, [isCalculatorOpen, isChatOpen, pathname, router]);
+
   const [position, setPosition] = React.useState({ x: 24, y: 24 }); 
   const [isDragging, setIsDragging] = React.useState(false);
   const dragInfo = React.useRef({ startX: 0, startY: 0, initialX: position.x, initialY: position.y });

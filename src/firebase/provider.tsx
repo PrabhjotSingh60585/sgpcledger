@@ -114,9 +114,23 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       };
     }
 
+    // Safety timeout: Ensure loading state does not hang on mobile when Firebase Auth is slow or offline
+    const safetyTimer = setTimeout(() => {
+      setUserAuthState((prev) => {
+        if (prev.isUserLoading) {
+          const hasOffline = checkOfflineFallback();
+          if (!hasOffline) {
+            return { ...prev, isUserLoading: false };
+          }
+        }
+        return prev;
+      });
+    }, 800);
+
     const unsubscribe = onAuthStateChanged(
       auth,
       (firebaseUser) => {
+        clearTimeout(safetyTimer);
         if (firebaseUser && !firebaseUser.isAnonymous) {
           setUserAuthState({ user: firebaseUser, isUserLoading: false, userError: null });
         } else {
@@ -128,6 +142,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
         }
       },
       (error) => {
+        clearTimeout(safetyTimer);
         console.error("FirebaseProvider: onAuthStateChanged error:", error);
         const hasOffline = checkOfflineFallback();
         if (!hasOffline) {
@@ -137,6 +152,8 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     );
 
     return () => {
+      clearTimeout(safetyTimer);
+      unsubscribe();
       unsubscribe();
       window.removeEventListener('sgpc-auth-changed', handleAuthEvent);
     };

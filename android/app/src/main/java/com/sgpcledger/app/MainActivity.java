@@ -19,7 +19,7 @@ public class MainActivity extends BridgeActivity {
             WebSettings settings = webView.getSettings();
             settings.setTextZoom(100);
             
-            // Allow file access for downloads/blobs
+            // Allow file access for local databases and storage
             settings.setAllowFileAccess(true);
             settings.setAllowContentAccess(true);
             settings.setDatabaseEnabled(true);

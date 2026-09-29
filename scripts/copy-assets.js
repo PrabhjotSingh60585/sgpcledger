@@ -7,10 +7,12 @@ function copyFolderSync(from, to) {
     fs.mkdirSync(to, { recursive: true });
   }
   fs.readdirSync(from).forEach(element => {
-    if (fs.lstatSync(path.join(from, element)).isDirectory()) {
-      copyFolderSync(path.join(from, element), path.join(to, element));
+    const fromPath = path.join(from, element);
+    const toPath = path.join(to, element);
+    if (fs.lstatSync(fromPath).isDirectory()) {
+      copyFolderSync(fromPath, toPath);
     } else {
-      fs.copyFileSync(path.join(from, element), path.join(to, element));
+      fs.copyFileSync(fromPath, toPath);
     }
   });
 }
@@ -76,25 +78,41 @@ targetDirs.forEach((dir) => {
   }
 });
 
-// Ensure server.js exists at both direct standaloneDir and nestedStandaloneDir
-const directServer = path.join(standaloneDir, 'server.js');
-const nestedServer = path.join(nestedStandaloneDir, 'server.js');
-
-if (fs.existsSync(nestedServer) && !fs.existsSync(directServer)) {
-  fs.copyFileSync(nestedServer, directServer);
-  console.log('Synchronized server.js to root standalone directory.');
-} else if (fs.existsSync(directServer) && fs.existsSync(nestedStandaloneDir) && !fs.existsSync(nestedServer)) {
-  fs.copyFileSync(directServer, nestedServer);
-  console.log('Synchronized server.js to nested standalone directory.');
-}
-
-// Sync public assets to Android assets folder for Capacitor offline support
+// Sync FULL offline bundle to Android assets folder
 const androidAssetsDir = path.join(rootDir, 'android', 'app', 'src', 'main', 'assets', 'public');
 if (fs.existsSync(path.join(rootDir, 'android'))) {
-  copyFolderSync(
-    path.join(rootDir, 'public'),
-    androidAssetsDir
-  );
+  console.log('Bundling full offline web & desktop resources into Android assets...');
+
+  // Copy public folder
+  copyFolderSync(path.join(rootDir, 'public'), androidAssetsDir);
+
+  // Copy build folder
+  copyFolderSync(path.join(rootDir, 'build'), path.join(androidAssetsDir, 'build'));
+
+  // Copy .next/static folder
+  copyFolderSync(path.join(rootDir, '.next', 'static'), path.join(androidAssetsDir, '_next', 'static'));
+
+  // Copy local database & config files
+  const bioDb = path.join(rootDir, 'local_biometric_db.json');
+  if (fs.existsSync(bioDb)) fs.copyFileSync(bioDb, path.join(androidAssetsDir, 'local_biometric_db.json'));
+
+  const bioConfig = path.join(rootDir, 'biometric.config.json');
+  if (fs.existsSync(bioConfig)) fs.copyFileSync(bioConfig, path.join(androidAssetsDir, 'biometric.config.json'));
+
+  const verJson = path.join(rootDir, 'version.json');
+  if (fs.existsSync(verJson)) fs.copyFileSync(verJson, path.join(androidAssetsDir, 'version.json'));
+
+  const xlsx1 = path.join(rootDir, 'Budget_Report_2025.xlsx');
+  if (fs.existsSync(xlsx1)) fs.copyFileSync(xlsx1, path.join(androidAssetsDir, 'Budget_Report_2025.xlsx'));
+
+  const xlsx2 = path.join(rootDir, 'MnPerformance_1.xlsx');
+  if (fs.existsSync(xlsx2)) fs.copyFileSync(xlsx2, path.join(androidAssetsDir, 'MnPerformance_1.xlsx'));
+
+  const attDir = path.join(rootDir, 'Attendance.in');
+  if (fs.existsSync(attDir)) copyFolderSync(attDir, path.join(androidAssetsDir, 'Attendance.in'));
+
+  const apiDir = path.join(rootDir, 'Api_Realtime.com');
+  if (fs.existsSync(apiDir)) copyFolderSync(apiDir, path.join(androidAssetsDir, 'Api_Realtime.com'));
 }
 
-console.log('Desktop & Android assets prepared successfully!');
+console.log('Full offline desktop & Android asset bundle prepared successfully!');
