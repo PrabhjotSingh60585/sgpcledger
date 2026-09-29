@@ -1556,17 +1556,41 @@ export type ApiKey = {
   status: 'active' | 'revoked';
 };
 
+export type AttendanceLogSource =
+  | 'biometric_api'
+  | 'manual'
+  | 'excel_upload'
+  | 'MYSQL_DB'
+  | 'API_PUSH'
+  | 'DIRECT_PULL';
+
+/**
+ * Raw biometric punch stored in Firestore `attendance_logs`.
+ *
+ * `monthKey` is the YYYY-MM partition used by month filters and bulk replace
+ * deletes, so every writer MUST persist it (see `monthKeyFromDate`).
+ */
 export type AttendanceLog = {
   id: string;
   branchId: string;
   employeeId?: string;
+  employeeName?: string;
   biometricId: string;
   deviceId: string;
   deviceName?: string;
   punchTime: string;
   punchType: string;
   syncStatus: 'success' | 'failed';
-  source: 'biometric_api' | 'manual';
+  source: AttendanceLogSource;
+  monthKey?: string;
+  logDate?: string;
+  logTime?: string;
+  inTime?: string | null;
+  outTime?: string | null;
+  workHours?: number | null;
+  attendanceStatus?: string;
+  rawStatus?: string;
+  metadata?: Record<string, any>;
   createdAt: string;
 };
 

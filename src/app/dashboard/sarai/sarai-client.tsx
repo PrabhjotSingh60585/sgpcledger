@@ -51,6 +51,7 @@ export function SaraiClient() {
     updateBooking,
     currentUser,
   currentUserProfile,
+  currentBranchId,
 } = useData();
 
   const db = useFirestore();

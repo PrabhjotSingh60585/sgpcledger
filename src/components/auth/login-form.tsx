@@ -91,7 +91,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 
-import { ROLE_PORTAL_DETAILS, type RolePortalType } from '@/components/auth/login-constants';
+import { ROLE_PORTAL_DETAILS, INSTITUTION_CATEGORIES, EXTENDED_FEATURES, type RolePortalType } from '@/components/auth/login-constants';
 
 export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       const [email, setEmail] = useState('');
@@ -106,6 +106,9 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
   const [isTwoFactorPending, setIsTwoFactorPending] = useState(false);
   const [twoFactorConfig, setTwoFactorConfig] = useState<TwoFactorChallengeConfig | null>(null);
   const [showSuperAdminDeviceChallenge, setShowSuperAdminDeviceChallenge] = useState(false);
+
+  // Portal selection - seeded from the /login/[role] route prop, switchable via the portal buttons.
+  const [activeRole, setSelectedRole] = useState<RolePortalType>(selectedRole);
 
   // Contact clipboard state
   const [copiedEmail, setCopiedEmail] = useState(false);
@@ -130,7 +133,6 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       const reason = new URLSearchParams(window.location.search).get('reason');
       if (reason === 'inactivity') {
         setInactivityReason(true);
-        setIsLoginModalOpen(true);
       }
     }
   }, []);
@@ -233,7 +235,6 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
 
   const handleOpenLogin = (role?: RolePortalType) => {
     if (role) setSelectedRole(role);
-    setIsLoginModalOpen(true);
   };
 
   const handleCopyEmail = () => {
@@ -671,7 +672,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
     setIsResetDialogOpen(true);
   };
 
-  const currentPortal = ROLE_PORTAL_DETAILS[selectedRole];
+  const currentPortal = ROLE_PORTAL_DETAILS[activeRole];
   const PortalIcon = currentPortal.icon;
 
   return (

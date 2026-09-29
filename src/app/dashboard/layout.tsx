@@ -228,7 +228,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
             <Header />
             <GlobalBroadcastBanner />
             <main className="flex-1 overflow-auto custom-scrollbar min-h-0 relative">
-                <div className="container mx-auto p-4 md:p-6 lg:p-10 pb-32 max-w-[1600px] animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
+                <div className="app-content-shell container mx-auto p-4 md:p-6 lg:p-10 pb-32 max-w-[1600px] animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
                     {children}
                 </div>
             </main>

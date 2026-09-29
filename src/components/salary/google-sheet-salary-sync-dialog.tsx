@@ -52,6 +52,7 @@ import {
   SheetValidationReport,
   ValidatedSalaryRecord,
 } from '@/lib/google-sheets-salary';
+import type { Salary } from '@/lib/types';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',

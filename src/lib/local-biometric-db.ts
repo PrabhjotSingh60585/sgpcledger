@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
+import { normalizePunchDate, normalizePunchTime } from './biometric-normalize';
 
 let mysql: any = null;
 try {
@@ -287,6 +288,9 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
       if (formattedLogDate && formattedLogDate.length >= 10) {
         formattedLogDate = formattedLogDate.substring(0, 10);
       }
+      // Reject unusable dates such as the truncated "2026-08-" rows that were
+      // previously imported from MySQL and stored in local_biometric_db.json.
+      formattedLogDate = normalizePunchDate(formattedLogDate);
 
       let formattedLogTime = '';
       if (row.LogTime instanceof Date) {
@@ -307,6 +311,8 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
       if (formattedLogTime && formattedLogTime.length >= 8) {
         formattedLogTime = formattedLogTime.substring(0, 8);
       }
+      // Validate the time as well so partially parsed values never reach Firestore.
+      formattedLogTime = normalizePunchTime(formattedLogTime);
 
       const deviceNo = row.DeviceId || row.DeviceSerialNumber || 'MySQL';
       const biometricId = rawEmp;
@@ -370,5 +376,10 @@ export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
     } catch (_) {}
   }
 
-  return pushedLogs.filter((p) => p.biometricId && p.logDate);
+  return pushedLogs.filter(
+    (p) =>
+      p.biometricId &&
+      normalizePunchDate(p.logDate) !== '' &&
+      normalizePunchTime(p.logTime) !== ''
+  );
 }

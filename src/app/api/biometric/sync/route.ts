@@ -2,123 +2,43 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { AttendanceLog } from '@/lib/types';
 import { autoProcessAttendance } from '@/lib/attendance-auto-process';
+import {
+  authenticateBiometricRequest,
+  buildBiometricAuthError,
+  resolveBiometricBranchId,
+} from '@/lib/biometric-auth';
+import {
+  monthKeyFromDate,
+  normalizePunchDate,
+  normalizePunchTime,
+  normalizePunchType,
+} from '@/lib/biometric-normalize';
 import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
-function getBiometricConfigFromEnvOrDisk() {
-  const envApiKey = process.env.BIOMETRIC_API_KEY || process.env.BIOMETRIC_KEY || process.env.BIOMETRIC_SECRET;
-  const envAllowedIps = process.env.BIOMETRIC_ALLOWED_IPS;
-  const defaultBranchId = process.env.BIOMETRIC_BRANCH_ID || '';
-
-  let diskConfig: any = {};
-  try {
-    const configPath = path.join(process.cwd(), 'biometric.config.json');
-    if (fs.existsSync(configPath)) {
-      diskConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
-    }
-  } catch (_) {}
-
-  const apiKey = envApiKey || diskConfig.apiKey || 'SGPC_LOCAL_BIO_SECRET_2025';
-  const apiEnabled = diskConfig.apiEnabled !== undefined ? diskConfig.apiEnabled : true;
-  const allowedIPs: string[] = envAllowedIps
-    ? envAllowedIps.split(',').map((ip) => ip.trim()).filter(Boolean)
-    : diskConfig.allowedIPs || ['127.0.0.1', '192.168.', '10.', '*'];
-
-  return { apiKey, apiEnabled, allowedIPs, defaultBranchId };
-}
-
 export async function POST(req: Request) {
   try {
-    const url = new URL(req.url);
-    const queryApiKey = url.searchParams.get('apiKey') || url.searchParams.get('key');
-    const headerApiKey = req.headers.get('x-api-key');
-    const authorization = req.headers.get('authorization');
-    const bearerToken = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
-
-    const providedKey = queryApiKey || headerApiKey || bearerToken || '';
-    const config = getBiometricConfigFromEnvOrDisk();
-
-    let authenticated = false;
-    let branchId = config.defaultBranchId;
-
-    // 1. Check against Environment Variable / Config Key
-    if (providedKey && config.apiKey && providedKey === config.apiKey) {
-      authenticated = true;
+    // 1-3. Authenticate (environment / biometric.config.json key, then Firestore
+    // `api_keys`) and apply the opt-in IP policy. Shared with
+    // /api/attendance/biometric/sync so both webhook URLs behave identically.
+    const auth = await authenticateBiometricRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json(buildBiometricAuthError(auth), {
+        status: auth.reason === 'ip_not_allowed' ? 403 : 401,
+      });
     }
 
-    // 2. Fallback: Check against Firestore `api_keys` collection
     let db: any = null;
     try {
       db = getAdminDb();
-      if (!authenticated && providedKey && db) {
-        const apiKeysSnapshot = await db
-          .collection('api_keys')
-          .where('key', '==', providedKey)
-          .where('status', '==', 'active')
-          .limit(1)
-          .get();
-
-        if (!apiKeysSnapshot.empty) {
-          authenticated = true;
-          const apiKeyDoc = apiKeysSnapshot.docs[0];
-          branchId = apiKeyDoc.data().branchId || branchId;
-          apiKeyDoc.ref.update({ lastUsedAt: new Date().toISOString() }).catch(console.error);
-        }
-      }
     } catch (e: any) {
-      console.warn('[Biometric Sync] Firestore API key lookup notice:', e.message);
+      console.warn('[Biometric Sync] Firestore init notice:', e.message);
     }
 
-    if (!authenticated) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: 'Unauthorized: Invalid or missing Biometric API Key.',
-          hint: 'Provide apiKey as query param (?apiKey=YOUR_KEY), header (x-api-key), or Bearer token. Set BIOMETRIC_API_KEY environment variable on Vercel.',
-        },
-        { status: 401 }
-      );
-    }
+    const branchId = await resolveBiometricBranchId(auth.branchId, db);
 
-    // 3. IP Whitelisting Check (if configured and does not contain wildcard '*')
-    const clientIp =
-      req.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-      req.headers.get('remote-addr') ||
-      req.headers.get('x-real-ip') ||
-      '127.0.0.1';
-
-    const allowAllIps = config.allowedIPs.includes('*') || config.allowedIPs.length === 0;
-    if (!allowAllIps) {
-      const isIpAllowed = config.allowedIPs.some((prefix: string) => clientIp.startsWith(prefix));
-      if (!isIpAllowed) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: `IP address (${clientIp}) is not authorized. Configure BIOMETRIC_ALLOWED_IPS="*" in environment variables to allow webhook push from all sources.`,
-          },
-          { status: 403 }
-        );
-      }
-    }
-
-    // 4. Resolve default branchId if still empty
-    if (!branchId && db) {
-      try {
-        const branchSnap = await db.collection('branches').limit(1).get();
-        if (!branchSnap.empty) {
-          branchId = branchSnap.docs[0].id;
-        } else {
-          branchId = 'central';
-        }
-      } catch (_) {
-        branchId = 'central';
-      }
-    }
-
-    // 5. Parse Incoming JSON Payload
+    // 4. Parse Incoming JSON Payload
     const body = await req.json().catch(() => null);
     if (!body) {
       return NextResponse.json({ success: false, error: 'Invalid JSON payload' }, { status: 400 });
@@ -154,6 +74,8 @@ export async function POST(req: Request) {
       rawRecord: any;
     }> = [];
 
+    let invalid = 0;
+
     for (const record of records) {
       const empCode = String(
         record.EmployeeCode ||
@@ -176,13 +98,6 @@ export async function POST(req: Request) {
         if (!logTime && parts[1]) logTime = parts[1].trim();
       }
 
-      if (logDate && logDate.length >= 10) {
-        logDate = logDate.substring(0, 10);
-      }
-      if (logTime && logTime.length >= 5) {
-        logTime = logTime.substring(0, 8);
-      }
-
       const direction = String(record.Direction || record.direction || record.PunchMode || 'In').trim();
       const deviceNo = String(
         record.DeviceSerialNumber ||
@@ -193,24 +108,34 @@ export async function POST(req: Request) {
         'BIOMETRIC_API'
       ).trim();
 
-      if (empCode && logDate && logTime) {
-        punchesToProcess.push({
-          biometricId: empCode,
-          logDate,
-          logTime,
-          direction,
-          deviceNo,
-          rawRecord: record,
-        });
+      // Validate + normalize instead of trusting raw string lengths. Values such
+      // as "2026-08-" (present in local_biometric_db.json) previously slipped
+      // through the `length >= 10` guard and corrupted month aggregation.
+      const cleanDate = normalizePunchDate(logDate);
+      const cleanTime = normalizePunchTime(logTime);
+
+      if (!empCode || !cleanDate || !cleanTime) {
+        invalid++;
+        continue;
       }
+
+      punchesToProcess.push({
+        biometricId: empCode,
+        logDate: cleanDate,
+        logTime: cleanTime,
+        direction,
+        deviceNo,
+        rawRecord: record,
+      });
     }
 
     if (punchesToProcess.length === 0) {
       return NextResponse.json({
         success: true,
-        message: 'No valid biometric punches found in payload (expected EmployeeCode and Date/Time).',
+        message: 'No valid biometric punches found in payload (expected EmployeeCode and a valid Date/Time).',
         saved: 0,
         duplicates: 0,
+        invalid,
       });
     }
 
@@ -239,14 +164,36 @@ export async function POST(req: Request) {
         const chunk = punchesToProcess.slice(i, i + batchSize);
         const batch = db.batch();
 
-        for (const p of chunk) {
+        // Deterministic ids make the sync idempotent; read the existing documents
+        // first so `duplicates` reports the truth instead of always returning 0.
+        const entries = chunk.map((p) => {
           const rawHashKey = `${branchId}_${p.biometricId}_${p.logDate}_${p.logTime}`;
           const hashId = crypto.createHash('sha256').update(rawHashKey).digest('hex');
-          const docRef = db.collection('attendance_logs').doc(hashId);
+          return { p, hashId, docRef: db.collection('attendance_logs').doc(hashId) };
+        });
+
+        let existingDocs: any[] = [];
+        if (entries.length > 0) {
+          try {
+            existingDocs = await db.getAll(...entries.map((entry: any) => entry.docRef));
+          } catch (readErr: any) {
+            console.warn('[Biometric Sync] Existing punch lookup notice:', readErr.message);
+          }
+        }
+
+        for (let index = 0; index < entries.length; index += 1) {
+          const { p, hashId, docRef } = entries[index];
+          const alreadyStored = Boolean(existingDocs[index]?.exists);
 
           // Idempotent batch write with deterministic hash
+          if (alreadyStored) {
+            duplicates += 1;
+          } else {
+            saved += 1;
+          }
 
           const matchedEmployeeId = employeeMap.get(p.biometricId);
+          const monthKey = monthKeyFromDate(p.logDate);
           const logData: AttendanceLog = {
             id: hashId,
             branchId,
@@ -254,20 +201,18 @@ export async function POST(req: Request) {
             biometricId: p.biometricId,
             deviceId: p.deviceNo,
             punchTime: `${p.logDate}T${p.logTime}`,
-            punchType: p.direction.toLowerCase().includes('out') ? 'OUT' : 'IN',
+            punchType: normalizePunchType(p.direction),
             syncStatus: 'success',
             source: 'biometric_api',
             createdAt: new Date().toISOString(),
-            monthKey: p.logDate.substring(0, 7),
+            monthKey,
             metadata: p.rawRecord,
           };
 
           batch.set(docRef, logData);
-          saved++;
 
-          const yyyymm = p.logDate.substring(0, 7);
-          if (yyyymm.match(/^\d{4}-\d{2}$/)) {
-            affectedPeriods.add(yyyymm);
+          if (/^\d{4}-\d{2}$/.test(monthKey)) {
+            affectedPeriods.add(monthKey);
           }
         }
 
@@ -303,11 +248,15 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Successfully processed ${punchesToProcess.length} punch records (${saved} saved, ${duplicates} duplicates ignored).`,
+      message: `Successfully processed ${punchesToProcess.length} punch records (${saved} saved, ${duplicates} duplicates ignored${
+        invalid > 0 ? `, ${invalid} invalid skipped` : ''
+      }).`,
       saved,
       duplicates,
+      invalid,
       total: punchesToProcess.length,
       branchId,
+      authenticatedVia: auth.via,
     });
   } catch (error: any) {
     console.error('[Biometric Sync API Error]:', error);

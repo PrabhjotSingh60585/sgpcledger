@@ -61,6 +61,7 @@ const defaultPdfSettings: PdfSettings = {
 function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: boolean }) {
     const { employees, salaries, employeeGroups, currentUserRole, currentUserProfile, allUsers, safeNonAdminUsers, setSelectedUserIdForAdmin, selectedUserIdForAdmin,
   currentUser,
+  updateUserProfile,
 } = useData();
     const { toast } = useToast();
     const router = useRouter();

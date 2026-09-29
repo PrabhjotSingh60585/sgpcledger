@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { BiometricRecord } from '@/lib/types';
 import type { RawBiometricPunch } from '@/lib/local-biometric-db';
+import { isOutPunch, normalizePunchDate, normalizePunchTime } from '@/lib/biometric-normalize';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,27 +20,51 @@ export async function GET(req: Request) {
     try {
       const db = getAdminDb();
       if (db) {
-        let queryRef: any = db.collection('attendance_logs');
-        if (branchId) {
-          queryRef = queryRef.where('branchId', '==', branchId);
-        }
+        let snapshot: any = null;
+
         if (month) {
-          queryRef = queryRef.where('monthKey', '==', month);
+          // Primary: indexed monthKey partition written by every sync endpoint.
+          let monthQuery: any = db.collection('attendance_logs');
+          if (branchId) {
+            monthQuery = monthQuery.where('branchId', '==', branchId);
+          }
+          snapshot = await monthQuery.where('monthKey', '==', month).limit(10000).get();
+
+          // Fallback: legacy rows predating the monthKey field would otherwise be
+          // invisible for a month selection, so retry with a punchTime range.
+          if (snapshot.empty && /^\d{4}-\d{2}$/.test(month)) {
+            let rangeQuery: any = db
+              .collection('attendance_logs')
+              .where('punchTime', '>=', `${month}-01`)
+              .where('punchTime', '<', `${month}-32`);
+            if (branchId) {
+              rangeQuery = rangeQuery.where('branchId', '==', branchId);
+            }
+            snapshot = await rangeQuery.limit(10000).get();
+          }
+        } else {
+          let queryRef: any = db.collection('attendance_logs');
+          if (branchId) {
+            queryRef = queryRef.where('branchId', '==', branchId);
+          }
+          snapshot = await queryRef.limit(10000).get();
         }
 
-        const snapshot = await queryRef.limit(10000).get();
         snapshot.forEach((doc: any) => {
           const d = doc.data();
-          const punchTime = String(d.punchTime || '');
-          const normalized = punchTime.replace('T', ' ');
-          const logDate = normalized.substring(0, 10);
-          const logTime = normalized.substring(11, 19);
+          const normalized = String(d.punchTime || '').replace('T', ' ');
+          const logDate = normalizePunchDate(normalized.substring(0, 10));
+          const logTime = normalizePunchTime(normalized.substring(11, 19));
+
+          // Skip malformed rows (e.g. legacy "2026-08-" punches) instead of
+          // creating bogus aggregation days.
+          if (!logDate) return;
 
           const punch: RawBiometricPunch = {
             id: doc.id,
             biometricId: String(d.biometricId || d.employeeId || ''),
-            direction: d.punchType === 'OUT' ? 'Out' : 'In',
-            logDate: logDate || d.monthKey || '',
+            direction: isOutPunch(d.punchType) ? 'Out' : 'In',
+            logDate,
             logTime: logTime || '09:00:00',
             deviceNo: d.deviceId || 'CLOUD_API',
             receivedAt: d.createdAt || new Date().toISOString(),

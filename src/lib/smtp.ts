@@ -4,6 +4,9 @@ import path from 'path';
 import { firebaseConfig } from '@/firebase/config';
 import { getAdminDb } from '@/lib/firebase-admin';
 import defaultSmtpConfig from './smtp-config.json';
+import { isUsableSmtpCredential } from './smtp-credentials';
+
+export { isUsableSmtpCredential };
 
 export interface SmtpConfig {
   host: string;
@@ -277,9 +280,9 @@ export function getActiveSmtpCredentials(): {
     envFile.GOOGLE_ACCESS_TOKEN
   );
 
-  const effectiveUser = cleanUser || permanentConfig?.user || 'sgpcledger@gmail.com';
-  const effectivePass = cleanPass || permanentConfig?.pass || 'iipllkgaqdvflnwu';
-  const effectivePort = port || 465;
+  const effectiveUser = cleanUser || '';
+  const effectivePass = cleanPass || '';
+  const effectivePort = port || 587;
 
   return {
     user: effectiveUser,
@@ -288,7 +291,7 @@ export function getActiveSmtpCredentials(): {
     port: effectivePort,
     fromEmail: fromEmail || effectiveUser,
     fromName: fromName || 'SGPC LEDGER',
-    isConfigured: true,
+    isConfigured: isUsableSmtpCredential(effectiveUser, effectivePass),
     hasOAuthToken,
     oauthEmail: oauth?.email || (typeof process !== 'undefined' && process.env?.APP_GMAIL_USER) || envFile.APP_GMAIL_USER || '',
   };
@@ -297,11 +300,30 @@ export function getActiveSmtpCredentials(): {
 /**
  * Automatically fetch SMTP credentials from Firestore (otps/email_gateway or system_settings/email_gateway)
  * and persist them to local runtime memory, permanent smtp-config.json, and .env.local so all PCs and Vercel work seamlessly.
+ *
+ * Fixes applied:
+ *  - A stale/invalid Firestore record can no longer override working local credentials.
+ *  - Results are cached briefly so every email dispatch does not trigger two Firestore
+ *    reads plus disk writes of the git-tracked smtp-config.json.
+ *  - Local files are only rewritten when the credentials actually changed.
  */
-export async function fetchCloudSmtpConfig(): Promise<Partial<SmtpConfig> | null> {
+let cloudSmtpCache: { fetchedAt: number; config: SmtpConfig | null } | null = null;
+const CLOUD_SMTP_CACHE_TTL_MS = Number(process.env.SMTP_CLOUD_SYNC_TTL_MS) || 60000;
+
+/** Clears the cloud credential cache so the next dispatch re-reads Firestore. */
+export function invalidateCloudSmtpCache() {
+  cloudSmtpCache = null;
+}
+
+export async function fetchCloudSmtpConfig(force = false): Promise<Partial<SmtpConfig> | null> {
+  const now = Date.now();
+  if (!force && cloudSmtpCache && now - cloudSmtpCache.fetchedAt < CLOUD_SMTP_CACHE_TTL_MS) {
+    return cloudSmtpCache.config;
+  }
+
   try {
     const adminDb = getAdminDb();
-    
+
     // 1. Try otps/email_gateway first
     let docSnap = await adminDb.collection('otps').doc('email_gateway').get();
 
@@ -310,48 +332,71 @@ export async function fetchCloudSmtpConfig(): Promise<Partial<SmtpConfig> | null
       docSnap = await adminDb.collection('system_settings').doc('email_gateway').get();
     }
 
-    if (docSnap.exists) {
-      const data = docSnap.data();
-      if (data) {
-        const user = data.user || '';
-        const pass = data.pass || '';
-        const host = data.host || 'smtp.gmail.com';
-        const port = Number(data.port) || 587;
-        const fromEmail = data.fromEmail || user || 'babaajapalsingh@gmail.com';
-        const fromName = data.fromName || 'SGPC LEDGER';
-
-        if (user && pass && pass.length >= 8) {
-          const config: SmtpConfig = { user, pass, host, port, fromEmail, fromName };
-          setRuntimeSmtpConfig(config);
-          updatePermanentSmtpConfigFile(config);
-
-          if (typeof process !== 'undefined' && process.env) {
-            process.env.GMAIL_USER = user;
-            process.env.GMAIL_APP_PASSWORD = pass;
-            process.env.SMTP_HOST = host;
-            process.env.SMTP_PORT = String(port);
-            process.env.SGPC_NOREPLY_EMAIL = fromEmail;
-            process.env.SGPC_FROM_NAME = fromName;
-          }
-
-          updateEnvLocalFile({
-            GMAIL_USER: user,
-            GMAIL_APP_PASSWORD: pass,
-            SMTP_HOST: host,
-            SMTP_PORT: String(port),
-            SGPC_NOREPLY_EMAIL: fromEmail,
-            SGPC_FROM_NAME: fromName,
-          });
-
-          console.log(`[SMTP Cloud Sync]: Auto-synchronized Gmail SMTP credentials (${user}) from Firestore to local and GitHub config!`);
-          return config;
-        }
-      }
+    if (!docSnap.exists) {
+      cloudSmtpCache = { fetchedAt: now, config: null };
+      return null;
     }
+
+    const data = docSnap.data() || {};
+    const user = String(data.user || '').trim();
+    const pass = String(data.pass || '').replace(/[\s"'-]+/g, '');
+    const host = String(data.host || 'smtp.gmail.com').trim();
+    const port = Number(data.port) || 587;
+    const fromEmail = String(data.fromEmail || user).trim();
+    const fromName = String(data.fromName || 'SGPC LEDGER').trim();
+
+    // Validate BEFORE applying: an outdated or masked record previously
+    // overwrote process.env, .env.local and the committed smtp-config.json.
+    if (!isUsableSmtpCredential(user, pass) || !host || port < 1 || port > 65535) {
+      console.warn(
+        `[SMTP Cloud Sync]: Ignored invalid Firestore email_gateway record for "${user || '(no user)'}". Keeping locally resolved credentials.`
+      );
+      cloudSmtpCache = { fetchedAt: now, config: null };
+      return null;
+    }
+
+    const config: SmtpConfig = { user, pass, host, port, fromEmail, fromName };
+    setRuntimeSmtpConfig(config);
+
+    const previous = readPermanentSmtpConfigFile();
+    const hasChanged =
+      (previous?.user || '').trim() !== user ||
+      (previous?.pass || '').replace(/[\s"'-]+/g, '') !== pass ||
+      (previous?.host || '').trim() !== host ||
+      Number(previous?.port) !== port ||
+      (previous?.fromEmail || '').trim() !== fromEmail;
+
+    if (hasChanged) {
+      updatePermanentSmtpConfigFile(config);
+      updateEnvLocalFile({
+        GMAIL_USER: user,
+        GMAIL_APP_PASSWORD: pass,
+        SMTP_HOST: host,
+        SMTP_PORT: String(port),
+        SGPC_NOREPLY_EMAIL: fromEmail,
+        SGPC_FROM_NAME: fromName,
+      });
+      console.log(
+        `[SMTP Cloud Sync]: Auto-synchronized Gmail SMTP credentials (${user}) from Firestore to local and GitHub config!`
+      );
+    }
+
+    if (typeof process !== 'undefined' && process.env) {
+      process.env.GMAIL_USER = user;
+      process.env.GMAIL_APP_PASSWORD = pass;
+      process.env.SMTP_HOST = host;
+      process.env.SMTP_PORT = String(port);
+      process.env.SGPC_NOREPLY_EMAIL = fromEmail;
+      process.env.SGPC_FROM_NAME = fromName;
+    }
+
+    cloudSmtpCache = { fetchedAt: now, config };
+    return config;
   } catch (e: any) {
     console.warn('[SMTP Cloud Sync Notice]:', e?.message);
+    cloudSmtpCache = { fetchedAt: now, config: null };
+    return null;
   }
-  return null;
 }
 
 /**
@@ -431,11 +476,12 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
     const effectiveHost = (config?.host || creds.host || 'smtp.gmail.com').trim();
     const initialPort = Number(config?.port) || creds.port || 587;
 
-    if (!effectiveUser || !effectivePass) {
+    if (!isUsableSmtpCredential(effectiveUser, effectivePass)) {
       return {
         success: false,
-        message: 'Gmail address and 16-character Google App Password are required.',
-        error: 'Incomplete credentials',
+        message:
+          'Gmail address and 16-character Google App Password are required. Open Settings and click "Save & Connect SMTP" first.',
+        error: 'Incomplete or placeholder credentials',
       };
     }
 
@@ -826,6 +872,11 @@ export async function dispatchRealLiveEmail(params: {
   // 2. Active stored SMTP Credentials (with cloud Firestore auto-fallback)
   const creds = await getActiveSmtpCredentialsAsync();
   console.log(`[EMAIL_DEBUG] Step 2 Active Credentials: isConfigured=${creds.isConfigured}, passLength=${creds.pass?.length}`);
+  if (!creds.isConfigured) {
+    console.warn(
+      '[SMTP Live Dispatch]: No usable Gmail SMTP credentials resolved (checked runtime, env, .env.local, smtp-config.json and Firestore). Falling through to Resend / Gmail OAuth transports.'
+    );
+  }
   if (creds.isConfigured && creds.pass && creds.pass.length >= 8) {
     console.log('[EMAIL_DEBUG] Entering Step 2 (SMTP Dispatch)');
     try {

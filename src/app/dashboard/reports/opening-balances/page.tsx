@@ -39,6 +39,7 @@ interface OpeningBalanceItem {
 function OpeningBalancesContent() {
     const { advances, currentUser, deleteManualCredit, getEntityName,
   currentUserProfile,
+  bankDetails,
 } = useData();
     const { toast } = useToast();
     const searchParams = useSearchParams();

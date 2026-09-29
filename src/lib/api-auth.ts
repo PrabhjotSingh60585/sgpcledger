@@ -18,6 +18,7 @@ export type AdminRequestContext = {
   uid: string;
   profile: UserProfile;
   isSuperAdmin: boolean;
+  isAdmin: boolean;
   isBranch: boolean;
 };
 
@@ -42,6 +43,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
       uid: decodedToken.uid,
       profile,
       isSuperAdmin,
+      isAdmin: profile.role === 'admin',
       isBranch: profile.role === 'branch',
     };
   } catch {

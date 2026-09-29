@@ -27,6 +27,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 function ClassFeeSummaryContent() {
   const { classFees, currentUser, studentReceipts,
   currentUserProfile,
+  students,
 } = useData();
   const { toast } = useToast();
   const searchParams = useSearchParams();

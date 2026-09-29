@@ -1812,7 +1812,9 @@ export async function getSmtpStatusAction(): Promise<{
   authType: 'oauth' | 'smtp' | 'none';
 }> {
   try {
-    const creds = getActiveSmtpCredentials();
+    // Async variant: also consults Firestore `otps/email_gateway` so the Settings
+    // panel matches the credentials that the dispatch path actually resolves.
+    const creds = await getActiveSmtpCredentialsAsync();
     const authType = creds.hasOAuthToken ? 'oauth' : (creds.isConfigured ? 'smtp' : 'none');
     return {
       isConfigured: creds.isConfigured,

@@ -70,10 +70,25 @@ export function Header() {
     const [isFullscreen, setIsFullscreen] = React.useState(false);
     const [isSyncing, setIsSyncing] = React.useState(false);
 
+    // Full-screen state must reflect BOTH activation paths:
+    //  1. Browser/DOM fullscreen (web deployment + header toggle) -> fullscreenchange
+    //  2. Native OS fullscreen (Electron F11 / menu / auto-launch) -> sgpc-fullscreen-change
+    //     (the desktop engine tags <html data-sgpc-fullscreen="1"> because DOM fullscreen
+    //      is not used when Electron itself puts the window into full screen)
     React.useEffect(() => {
-        const checkFs = () => setIsFullscreen(!!document.fullscreenElement);
+        const checkFs = () => {
+            const nativeFs = document.documentElement.dataset.sgpcFullscreen === '1';
+            setIsFullscreen(!!document.fullscreenElement || nativeFs);
+        };
         document.addEventListener('fullscreenchange', checkFs);
-        return () => document.removeEventListener('fullscreenchange', checkFs);
+        document.addEventListener('webkitfullscreenchange', checkFs);
+        document.addEventListener('sgpc-fullscreen-change', checkFs);
+        checkFs();
+        return () => {
+            document.removeEventListener('fullscreenchange', checkFs);
+            document.removeEventListener('webkitfullscreenchange', checkFs);
+            document.removeEventListener('sgpc-fullscreen-change', checkFs);
+        };
     }, []);
 
     const toggleFullScreen = () => {

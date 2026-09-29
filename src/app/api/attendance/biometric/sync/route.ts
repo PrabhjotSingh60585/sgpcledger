@@ -2,36 +2,33 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import type { AttendanceLog } from '@/lib/types';
 import { autoProcessAttendance } from '@/lib/attendance-auto-process';
+import { authenticateBiometricRequest, buildBiometricAuthError, resolveBiometricBranchId } from '@/lib/biometric-auth';
+import {
+  combinePunchDateTime,
+  monthKeyFromDate,
+  normalizePunchDate,
+  normalizePunchTime,
+  normalizePunchType,
+} from '@/lib/biometric-normalize';
 import crypto from 'crypto';
 
 export async function POST(req: Request) {
   try {
-    // 1. Authenticate Request using API Key (Bearer Token)
-    const authorization = req.headers.get('authorization');
-    const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
-
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized: Missing API Key' }, { status: 401 });
+    // 1. Authenticate: accepts the environment / biometric.config.json key as well
+    // as Firestore `api_keys`. Previously only Firestore keys worked here while
+    // the Settings dialog advertised this exact URL to devices, so devices using
+    // the local key were rejected with 401.
+    const auth = await authenticateBiometricRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json(buildBiometricAuthError(auth), {
+        status: auth.reason === 'ip_not_allowed' ? 403 : 401,
+      });
     }
 
     const db = getAdminDb();
-    
-    // Find the branch associated with this API key
-    const apiKeysSnapshot = await db.collection('api_keys')
-      .where('key', '==', token)
-      .where('status', '==', 'active')
-      .limit(1)
-      .get();
-
-    if (apiKeysSnapshot.empty) {
-      return NextResponse.json({ error: 'Unauthorized: Invalid API Key' }, { status: 401 });
-    }
-
-    const apiKeyDoc = apiKeysSnapshot.docs[0];
-    const branchId = apiKeyDoc.data().branchId;
-    
-    // Update lastUsedAt in the background
-    apiKeyDoc.ref.update({ lastUsedAt: new Date().toISOString() }).catch(console.error);
+    // Firestore API keys carry their branch; environment/disk keys fall back to
+    // BIOMETRIC_BRANCH_ID or the first configured branch.
+    const branchId = await resolveBiometricBranchId(auth.branchId, db);
 
     // 2. Parse payload
     const body = await req.json();
@@ -133,11 +130,18 @@ export async function POST(req: Request) {
           const SystemDate = record.SystemDate ? String(record.SystemDate) : '';
           const LastPunchDateAndTime = record.LastPunchDateAndTime ? String(record.LastPunchDateAndTime) : '';
 
-          if (!EmployeeCode || !PunchDateAndTime) {
+          // Validate + normalize the timestamp. The previous `length >= 10` style
+          // checks let malformed values through and corrupted month aggregation.
+          const punchDatePart = normalizePunchDate(PunchDateAndTime);
+          const punchTimePart = normalizePunchTime(PunchDateAndTime);
+
+          if (!EmployeeCode || !punchDatePart || !punchTimePart) {
             results.failed++;
-            results.errors.push({ record, error: 'Missing EmployeeCode or PunchDateAndTime' });
+            results.errors.push({ record, error: 'Missing EmployeeCode or a valid PunchDateAndTime' });
             continue;
           }
+
+          const punchTimestamp = combinePunchDateTime(punchDatePart, punchTimePart);
 
           // Resolve employee from pre-cached map
           const cleanCode = EmployeeCode.replace(/^0+/, '');
@@ -146,10 +150,11 @@ export async function POST(req: Request) {
           // Deterministic unique ID
           const idempotencyKey = SerialNo 
             ? `tx_${SerialNo}` 
-            : crypto.createHash('sha256').update(`${branchId}_${EmployeeCode}_${PunchDateAndTime}`).digest('hex');
+            : crypto.createHash('sha256').update(`${branchId}_${EmployeeCode}_${punchTimestamp}`).digest('hex');
 
           const logRef = db.collection('attendance_logs').doc(idempotencyKey);
 
+          const monthKey = monthKeyFromDate(punchDatePart);
           const logData: AttendanceLog = {
             id: idempotencyKey,
             branchId,
@@ -157,12 +162,14 @@ export async function POST(req: Request) {
             biometricId: cleanCode || EmployeeCode,
             deviceId: String(DevicesId),
             deviceName: String(DeviceName),
-            punchTime: PunchDateAndTime,
-            punchType: PunchMode.toLowerCase().includes('out') ? 'Out' : 'In',
+            punchTime: punchTimestamp,
+            // 'IN' / 'OUT' matches /api/biometric/sync and keeps readers consistent
+            // (readers previously saw 'Out' and treated it as 'In').
+            punchType: normalizePunchType(PunchMode),
             syncStatus: 'success',
             source: 'biometric_api',
             createdAt: new Date().toISOString(),
-            monthKey: PunchDateAndTime.replace('T', ' ').substring(0, 7),
+            monthKey,
             metadata: {
               EnrollmentId,
               PunchDate,
@@ -176,10 +183,8 @@ export async function POST(req: Request) {
           batchCount++;
           results.successful++;
 
-          const normalizedTime = PunchDateAndTime.replace('T', ' ');
-          const yyyymm = normalizedTime.substring(0, 7);
-          if (yyyymm.match(/^\d{4}-\d{2}$/)) {
-            affectedPeriods.add(yyyymm);
+          if (/^\d{4}-\d{2}$/.test(monthKey)) {
+            affectedPeriods.add(monthKey);
           }
         } catch (err: any) {
           results.failed++;
@@ -204,6 +209,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       message: 'Batch processed',
+      branchId,
+      authenticatedVia: auth.via,
       ...results
     }, { status: 200 });
 
