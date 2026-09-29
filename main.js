@@ -184,6 +184,11 @@ function applyAutoFullScreenForUrl(rawUrl) {
 function loadEnvironmentVariables() {
   const userDataDir = app.getPath('userData');
   process.env.SGPC_USER_DATA_DIR = userDataDir;
+  // The Next.js engine is started via process.chdir(.next/standalone), so
+  // process.cwd() inside the app is NOT the application root. Publish the real
+  // root so src/lib/runtime-credentials.ts can still find the bundled
+  // .env.local and non-secret config files on the desktop.
+  process.env.SGPC_APP_ROOT = __dirname;
 
   const possibleEnvFiles = [
     path.join(__dirname, '.env.local'),

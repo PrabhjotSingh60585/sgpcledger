@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { authenticateBiometricRequest, buildBiometricAuthError } from '@/lib/biometric-auth';
 import * as XLSX from 'xlsx';
 import crypto from 'crypto';
 
@@ -135,33 +136,23 @@ function parseMnPerformanceBuffer(buffer: Buffer, month: number, year: number): 
 // ─── POST handler ─────────────────────────────────────────────────────────
 export async function POST(req: Request) {
   try {
-    const authorization = req.headers.get('authorization');
-    const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
-
-    if (!token) {
-      return NextResponse.json({ error: 'Unauthorized: Missing API Key' }, { status: 401 });
+    // Shared resolver: accepts ?apiKey=, x-api-key header, or Authorization: Bearer,
+    // and validates against the env/disk key as well as Firestore `api_keys`.
+    // Previously this route only read a Bearer token and only checked Firestore, so
+    // the desktop key advertised in Settings was rejected with 401.
+    const auth = await authenticateBiometricRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json(buildBiometricAuthError(auth), {
+        status: auth.reason === 'ip_not_allowed' ? 403 : 401,
+      });
     }
 
     const db = getAdminDb();
 
-    // Validate API key → get branchId
-    const apiKeysSnapshot = await db.collection('api_keys')
-      .where('key', '==', token)
-      .where('status', '==', 'active')
-      .limit(1)
-      .get();
-
-    if (apiKeysSnapshot.empty) {
-      return NextResponse.json({ error: 'Unauthorized: Invalid API Key' }, { status: 401 });
-    }
-
-    const branchId: string = apiKeysSnapshot.docs[0].data().branchId;
+    const branchId: string = auth.branchId;
     if (!branchId) {
       return NextResponse.json({ error: 'API Key has no associated branch' }, { status: 401 });
     }
-
-    // Update last used timestamp
-    apiKeysSnapshot.docs[0].ref.update({ lastUsedAt: new Date().toISOString() }).catch(console.error);
 
     // ── Parse form data ──────────────────────────────────────────────────
     const formData = await req.formData();

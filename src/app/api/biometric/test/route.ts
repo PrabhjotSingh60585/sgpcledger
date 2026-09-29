@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import { authenticateBiometricRequest, buildBiometricAuthError } from '@/lib/biometric-auth';
 import fs from 'fs';
 import path from 'path';
 
@@ -194,34 +195,21 @@ export async function POST(req: Request) {
       }
     }
 
-    // Default authorization test
-    const authorization = req.headers.get('authorization');
-    const token = authorization?.startsWith('Bearer ') ? authorization.slice(7).trim() : '';
-
-    if (!token) {
-      return NextResponse.json({ success: false, error: 'Unauthorized: Missing API Key' }, { status: 401 });
+    // Default authorization test - uses the same shared resolver as the sync
+    // endpoints so ?apiKey=, x-api-key and Bearer all work identically.
+    const auth = await authenticateBiometricRequest(req);
+    if (!auth.authenticated) {
+      return NextResponse.json(buildBiometricAuthError(auth), {
+        status: auth.reason === 'ip_not_allowed' ? 403 : 401,
+      });
     }
 
-    const db = getAdminDb();
-    if (db) {
-      const apiKeysSnapshot = await db
-        .collection('api_keys')
-        .where('key', '==', token)
-        .where('status', '==', 'active')
-        .limit(1)
-        .get();
-
-      if (!apiKeysSnapshot.empty) {
-        return NextResponse.json({ success: true, message: 'Test connection successful and API Key is valid!' }, { status: 200 });
-      }
-    }
-
-    const envKey = process.env.BIOMETRIC_API_KEY || 'SGPC_LOCAL_BIO_SECRET_2025';
-    if (token === envKey) {
-      return NextResponse.json({ success: true, message: 'Test connection successful and API Key is valid!' }, { status: 200 });
-    }
-
-    return NextResponse.json({ success: false, error: 'Unauthorized: Invalid API Key' }, { status: 401 });
+    return NextResponse.json({
+      success: true,
+      message: 'Test connection successful and API Key is valid!',
+      authenticatedVia: auth.via,
+      branchId: auth.branchId || null,
+    }, { status: 200 });
   } catch (error: any) {
     console.error('Test API Error:', error);
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
