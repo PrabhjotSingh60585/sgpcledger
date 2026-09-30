@@ -1,0 +1,232 @@
+
+> nextn@1.0.4 electron-build
+> node scripts/build-desktop-app.js
+
+=== SGPC LEDGER DESKTOP APPLICATION BUILDER ===
+Executing Next.js production build...
+
+> nextn@1.0.4 build
+> next build
+
+   ▲ Next.js 15.5.9
+   - Environments: .env.local
+   - Experiments (use with caution):
+     · serverActions
+     · optimizePackageImports
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 4.3min
+   Skipping validation of types
+   Skipping linting
+   Collecting page data ...
+   Generating static pages (0/97) ...
+   Generating static pages (24/97) 
+   Generating static pages (48/97) 
+   Generating static pages (72/97) 
+ ✓ Generating static pages (97/97)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                     Size  First Load JS
+┌ ○ /                                        12.3 kB         292 kB
+├ ○ /_not-found                                208 B         102 kB
+├ ƒ /api/ai                                  1.18 kB         251 kB
+├ ƒ /api/app-version                           208 B         102 kB
+├ ƒ /api/attendance/biometric/sync             208 B         102 kB
+├ ƒ /api/attendance/biometric/upload           208 B         102 kB
+├ ƒ /api/auth/2fa/totp                         208 B         102 kB
+├ ƒ /api/auth/create-user                      208 B         102 kB
+├ ƒ /api/auth/delete-user                      208 B         102 kB
+├ ƒ /api/auth/otp                              208 B         102 kB
+├ ƒ /api/auth/otp_fallback                     208 B         102 kB
+├ ƒ /api/biometric/config                      208 B         102 kB
+├ ƒ /api/biometric/logs                        208 B         102 kB
+├ ƒ /api/biometric/sync                        208 B         102 kB
+├ ƒ /api/biometric/test                        208 B         102 kB
+├ ƒ /api/communication/notify                  208 B         102 kB
+├ ƒ /api/email/dispatch                        208 B         102 kB
+├ ƒ /api/razorpay/config                       208 B         102 kB
+├ ƒ /api/razorpay/order                        208 B         102 kB
+├ ƒ /api/razorpay/verify                       208 B         102 kB
+├ ƒ /api/salary/google-sheet                 3.08 kB         105 kB
+├ ƒ /api/scan-letter                           208 B         102 kB
+├ ƒ /api/settings/smtp                         208 B         102 kB
+├ ƒ /api/setup                                 208 B         102 kB
+├ ƒ /api/test-all-smtp                         208 B         102 kB
+├ ƒ /api/test-debug                            208 B         102 kB
+├ ƒ /api/tts                                   208 B         102 kB
+├ ƒ /api/verify                                208 B         102 kB
+├ ○ /apple-icon.png                              0 B            0 B
+├ ○ /dashboard                               25.3 kB         759 kB
+├ ○ /dashboard/accounts                      5.65 kB         125 kB
+├ ○ /dashboard/accounts/chart-of-accounts    9.09 kB         173 kB
+├ ○ /dashboard/accounts/day-book             9.47 kB         312 kB
+├ ○ /dashboard/accounts/day-book-old         10.1 kB         304 kB
+├ ○ /dashboard/accounts/excel-ledger         13.2 kB         506 kB
+├ ○ /dashboard/accounts/income-expenditure   4.22 kB         611 kB
+├ ○ /dashboard/accounts/journal-vouchers     10.2 kB         166 kB
+├ ○ /dashboard/accounts/reports              5.47 kB         616 kB
+├ ○ /dashboard/accounts/tally-integration    9.29 kB         156 kB
+├ ○ /dashboard/admin-grant-management        5.15 kB         393 kB
+├ ○ /dashboard/admin-stock-management        4.89 kB         478 kB
+├ ○ /dashboard/advances                      26.1 kB         730 kB
+├ ○ /dashboard/bank-statement                8.47 kB         509 kB
+├ ○ /dashboard/bill-management               36.8 kB         442 kB
+├ ○ /dashboard/brs                           12.4 kB         489 kB
+├ ○ /dashboard/budgets                       17.7 kB         637 kB
+├ ○ /dashboard/cheque-register               6.93 kB         350 kB
+├ ○ /dashboard/dispatch                      21.8 kB         492 kB
+├ ○ /dashboard/donations                       208 B         102 kB
+├ ○ /dashboard/expenses                      8.88 kB         507 kB
+├ ○ /dashboard/fee-management                1.49 kB         704 kB
+├ ○ /dashboard/fleet                         19.4 kB         623 kB
+├ ○ /dashboard/grant                         10.8 kB         533 kB
+├ ○ /dashboard/help                          10.9 kB         451 kB
+├ ○ /dashboard/inventory                     17.6 kB         677 kB
+├ ○ /dashboard/leaves                        27.6 kB         663 kB
+├ ○ /dashboard/my-bank-details               5.53 kB         369 kB
+├ ○ /dashboard/parties                       6.39 kB         381 kB
+├ ○ /dashboard/receipt                       12.6 kB         381 kB
+├ ○ /dashboard/reports                       7.04 kB         337 kB
+├ ○ /dashboard/reports/advance-summary       5.45 kB         445 kB
+├ ○ /dashboard/reports/approved-salary       9.22 kB         468 kB
+├ ○ /dashboard/reports/attendance-sheet      1.54 kB         617 kB
+├ ○ /dashboard/reports/bills                 5.04 kB         438 kB
+├ ○ /dashboard/reports/budget-summary         7.2 kB         581 kB
+├ ○ /dashboard/reports/class-fee-summary     5.35 kB         445 kB
+├ ○ /dashboard/reports/employee-accounts     6.13 kB         465 kB
+├ ○ /dashboard/reports/employee-list         6.14 kB         465 kB
+├ ○ /dashboard/reports/increments            11.3 kB         631 kB
+├ ○ /dashboard/reports/leave-data            6.47 kB         465 kB
+├ ○ /dashboard/reports/ledger                6.54 kB         314 kB
+├ ○ /dashboard/reports/monthly-summary       2.23 kB         646 kB
+├ ○ /dashboard/reports/opening-balances      8.22 kB         499 kB
+├ ○ /dashboard/reports/outstanding-advances  5.49 kB         445 kB
+├ ○ /dashboard/reports/pending-payments         5 kB         445 kB
+├ ○ /dashboard/reports/salary-audit          7.55 kB         679 kB
+├ ○ /dashboard/reports/salary-bill           4.36 kB         712 kB
+├ ○ /dashboard/reports/tally                 4.69 kB         331 kB
+├ ○ /dashboard/reports/variance-forecast     4.17 kB         312 kB
+├ ○ /dashboard/salary                         110 kB         903 kB
+├ ○ /dashboard/salary/salary-bill            4.41 kB         712 kB
+├ ○ /dashboard/sarai                           208 B         102 kB
+├ ○ /dashboard/settings                      18.2 kB         363 kB
+├ ○ /dashboard/staff-documents               17.4 kB         592 kB
+├ ○ /dashboard/stock                          9.4 kB         518 kB
+├ ○ /dashboard/stock/category                4.34 kB         376 kB
+├ ○ /dashboard/store                         9.06 kB         517 kB
+├ ○ /dashboard/super-admin                   13.5 kB         761 kB
+├ ○ /dashboard/user-management               33.6 kB         627 kB
+├ ○ /dashboard/workflows                     14.2 kB         488 kB
+├ ○ /google-sign-in-mock                     6.27 kB         122 kB
+├ ○ /icon.png                                    0 B            0 B
+├ ○ /login                                   1.94 kB         127 kB
+├ ƒ /login/[role]                            14.7 kB         324 kB
+├ ○ /login/admin                             5.01 kB         309 kB
+├ ○ /login/branch                            5.41 kB         309 kB
+├ ○ /login/staff                             5.16 kB         309 kB
+├ ○ /login/super-admin                       3.66 kB         307 kB
+├ ○ /manifest.webmanifest                      208 B         102 kB
+├ ƒ /pay/[studentId]                         11.5 kB         286 kB
+├ ○ /robots.txt                                208 B         102 kB
+├ ○ /setup                                   6.55 kB         128 kB
+├ ○ /signup                                  5.31 kB         130 kB
+└ ○ /verify                                  57.7 kB         342 kB
++ First Load JS shared by all                 102 kB
+  ├ chunks/1255-aebc29113a908d03.js          45.2 kB
+  ├ chunks/4bd1b696-182b6b13bdad92e3.js      54.2 kB
+  └ other shared chunks (total)              2.18 kB
+
+
+ƒ Middleware                                 32.3 kB
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+
+> nextn@1.0.4 postbuild
+> node scripts/copy-assets.js
+
+Copying static assets and runtime configuration to standalone directories...
+Bundling full offline web & desktop resources into Android assets...
+Full offline desktop & Android asset bundle prepared successfully!
+Synchronizing standalone assets...
+Copying static assets and runtime configuration to standalone directories...
+Bundling full offline web & desktop resources into Android assets...
+Full offline desktop & Android asset bundle prepared successfully!
+Assembling full data packages and runtime inside desktop staging bundle...
+Copying Next.js standalone runtime with complete node_modules packages...
+Invoking electron-builder to generate full-package Windows NSIS installer...
+  • electron-builder  version=26.15.3 os=10.0.26340
+  • loaded configuration  file=c:\sgpcledger-main\sgpcledger\dist\builder-config.json
+  • packageManager not detected by file, falling back to environment detection  resolvedPackageManager=npm detected=c:\sgpcledger-main\sgpcledger\dist\staging
+  • skipped dependencies rebuild  reason=npmRebuild is set to false
+  • packaging       platform=win32 arch=x64 electron=43.1.0 appOutDir=c:\sgpcledger-main\sgpcledger\dist\installer\win-unpacked
+  • downloaded      label=electron progress=100%
+  • downloaded electron zip extracted successfully  output=c:\sgpcledger-main\sgpcledger\dist\installer\win-unpacked
+  • asar usage is disabled — this is strongly not recommended  solution=enable asar and use asarUnpack to unpack files that must be externally available
+  • searching for node modules  pm=npm searchDir=c:\sgpcledger-main\sgpcledger\dist\staging
+  • searching for node modules  pm=traversal searchDir=c:\sgpcledger-main\sgpcledger\dist\staging
+  • using manual traversal of node_modules to build dependency tree
+  • no node modules returned while searching directories  searchDirectories=[""]
+  • asar usage is disabled — this is strongly not recommended  solution=enable asar and use asarUnpack to unpack files that must be externally available
+  • executable resource editing and code signing skipped — signAndEditExecutable is false. To skip only code signing while keeping icon and metadata applied, use signExecutable: false instead.  exe=c:\sgpcledger-main\sgpcledger\dist\installer\win-unpacked\SGPC Ledger.exe
+  • building        target=nsis file=c:\sgpcledger-main\sgpcledger\dist\installer\SGPC Ledger Setup.exe archs=x64 oneClick=false perMachine=false
+  • file signing skipped via signExecutable configuration  file=c:\sgpcledger-main\sgpcledger\dist\installer\SGPC Ledger Setup.__uninstaller.exe
+  • file signing skipped via signExecutable configuration  file=c:\sgpcledger-main\sgpcledger\dist\installer\SGPC Ledger Setup.exe
+  • building block map  blockMapFile=c:\sgpcledger-main\sgpcledger\dist\installer\SGPC Ledger Setup.exe.blockmap
+Desktop installer packaged successfully!
+Copied SGPC Ledger Setup.exe (129.19 MB) to assets/ directory!
+Copied standalone executable SGPC Ledger.exe (215.00 MB) to assets/ directory!
+Building OTA delta package and lightweight SGPC Ledger Update.exe...
+================================================================
+   SGPC LEDGER - RAPID OTA DELTA UPDATE & EXE PATCH BUILDER   
+================================================================
+[1/5] Gathering required delta update files (excluding heavy electron & node_modules binaries)...
+[2/5] Compressing delta files into sgpc-ledger-ota-update.zip...
+Successfully created OTA delta package: sgpc-ledger-ota-update.zip (18.37 MB)
+Cloud manifest updated with sha512 checksum (19258716 bytes).
+[3/5] Compiling lightweight "SGPC Ledger Update.exe" with embedded update payload...
+Microsoft (R) Visual C# Compiler version 14.8.10001.0
+for C# 5
+Copyright (C) Microsoft Corporation. All rights reserved.
+
+This compiler is provided as part of the Microsoft (R) .NET Framework, but only supports language versions up to C# 5, which is no longer the latest version. For compilers that support newer versions of the C# programming language, see http://go.microsoft.com/fwlink/?LinkID=533240
+
+scripts\updater\Program.cs(255,42): warning CS0168: The variable 'ex' is declared but never used
+Successfully compiled updater: SGPC Ledger Update.exe (18.52 MB)
+[4/5] Applying Authenticode Digital Signatures & Smart App Control resolution...
+==========================================================
+   SGPC LEDGER AUTHENTICODE CODE SIGNING & SAC RESOLVER   
+==========================================================
+[1/5] Using existing Code Signing Certificate: 3FA86544D85EA8919482E347784FA4EE23F0F431
+[2/5] Adding Certificate to CurrentUser TrustedPublisher...
+Successfully registered in CurrentUser TrustedPublisher store.
+[3/5] Exporting public certificate to C:\sgpcledger-main\sgpcledger\assets\SGPC_Ledger_Publisher.cer...
+Created C:\sgpcledger-main\sgpcledger\assets\Trust-Publisher-SmartAppControl.bat
+[4/5] Digitally signing binaries with SHA256 and RFC-3161 Timestamping...
+Signing: SGPC Ledger Setup.exe ... Signed (Valid)
+Signing: SGPC Ledger Update.exe ... Signed (Valid)
+Signing: SGPC Ledger.exe ... Signed (Valid)
+Signing: SGPC Ledger Setup.exe ... Notice: The process cannot access the file 'C:\sgpcledger-main\sgpcledger\dist\installer\SGPC Ledger Setup.exe' because it is being used by another process.
+Signing: SGPC Ledger.exe ... Signed (Valid)
+Signing: d3dcompiler_47.dll ... Signed (Valid)
+Signing: dxcompiler.dll ... Signed (Valid)
+Signing: dxil.dll ... Signed (Valid)
+Signing: ffmpeg.dll ... Signed (Valid)
+Signing: libEGL.dll ... Signed (Valid)
+Signing: libGLESv2.dll ... Signed (Valid)
+Signing: vk_swiftshader.dll ... Signed (Valid)
+Signing: vulkan-1.dll ... Signed (Valid)
+[5/5] Signing process completed successfully!
+==========================================================
+[5/5] Final Build Summary:
+----------------------------------------------------------------
+📦 OTA Delta Update Zip:  assets\sgpc-ledger-ota-update.zip (18.37 MB)
+⚡ Lightweight Updater:    assets\SGPC Ledger Update.exe (18.52 MB)
+🛡️ Publisher Certificate:  assets\SGPC_Ledger_Publisher.cer
+🔑 1-Click SAC Fix Script: assets\Trust-Publisher-SmartAppControl.bat
+================================================================
+OTA DELTA UPDATE & LIGHTWEIGHT EXE BUILD COMPLETED SUCCESSFULLY!
+================================================================
+=== DESKTOP EXE & RAPID UPDATER BUILD COMPLETE ===

@@ -1,0 +1,33 @@
+=== STATUS 12:27:45 ===
+PROCS:
+16356 node.exe: "C:\Program Files\nodejs\\node.exe"  "C:\Program Files\nodejs\\node_modules\npm\bin\npx-cli.js" -y chrome-devtools-mcp@latest --autoConnect 
+14604 node.exe: "node"   "C:\Users\Mysticalgo\AppData\Local\npm-cache\_npx\15c61037b1978c83\node_modules\.bin\\..\chrome-devtools-mcp\build\src\bin\chrome-d
+2472 node.exe: node c:\Users\Mysticalgo\.antigravity-ide\extensions\googlecloudtools.datacloud-0.11.0-universal\mcp_servers\cli\mcp_proxy_bundle.js dataAge
+6464 node.exe: node c:\Users\Mysticalgo\.antigravity-ide\extensions\googlecloudtools.datacloud-0.11.0-universal\mcp_servers\cli\mcp_proxy_bundle.js noteboo
+15308 node.exe: node c:\Users\Mysticalgo\.antigravity-ide\extensions\googlecloudtools.datacloud-0.11.0-universal\mcp_servers\cli\mcp_proxy_bundle.js visuali
+12560 node.exe: "C:\Program Files\nodejs\\node.exe"  "C:\Program Files\nodejs\\node_modules\npm\bin\npx-cli.js" -y chrome-devtools-mcp@latest --autoConnect 
+12988 node.exe: node c:\Users\Mysticalgo\.antigravity-ide\extensions\googlecloudtools.datacloud-0.11.0-universal\mcp_servers\cli\mcp_proxy_bundle.js dataAge
+14684 node.exe: node c:\Users\Mysticalgo\.antigravity-ide\extensions\googlecloudtools.datacloud-0.11.0-universal\mcp_servers\cli\mcp_proxy_bundle.js noteboo
+12708 node.exe: node c:\Users\Mysticalgo\.antigravity-ide\extensions\googlecloudtools.datacloud-0.11.0-universal\mcp_servers\cli\mcp_proxy_bundle.js visuali
+3916 node.exe: "node"   "C:\Users\Mysticalgo\AppData\Local\npm-cache\_npx\15c61037b1978c83\node_modules\.bin\\..\chrome-devtools-mcp\build\src\bin\chrome-d
+1224 node.exe: "C:\Program Files\nodejs\\node.exe"  "C:\Program Files\nodejs\\node_modules\npm\bin\npm-cli.js" run electron-build
+9292 node.exe: node  scripts/build-desktop-app.js
+19604 node.exe: "C:\Program Files\nodejs\\node.exe"  "C:\Program Files\nodejs\\node_modules\npm\bin\npx-cli.js" electron-builder --win --x64 --project "c:\s
+19740 node.exe: "node"   "c:\sgpcledger-main\sgpcledger\node_modules\.bin\\..\electron-builder\cli.js" --win --x64 --project c:\sgpcledger-main\sgpcledger\d
+logBytes=11140
+--- TAIL ---
+  • electron-builder  version=26.15.3 os=10.0.26340
+  • loaded configuration  file=c:\sgpcledger-main\sgpcledger\dist\builder-config.json
+  • packageManager not detected by file, falling back to environment detection  resolvedPackageManager=npm detected=c:\sgpcledger-main\sgpcledger\dist\staging
+  • skipped dependencies rebuild  reason=npmRebuild is set to false
+  • packaging       platform=win32 arch=x64 electron=43.1.0 appOutDir=c:\sgpcledger-main\sgpcledger\dist\installer\win-unpacked
+  • downloaded      label=electron progress=100%
+  • downloaded electron zip extracted successfully  output=c:\sgpcledger-main\sgpcledger\dist\installer\win-unpacked
+  • asar usage is disabled — this is strongly not recommended  solution=enable asar and use asarUnpack to unpack files that must be externally available
+  • searching for node modules  pm=npm searchDir=c:\sgpcledger-main\sgpcledger\dist\staging
+  • searching for node modules  pm=traversal searchDir=c:\sgpcledger-main\sgpcledger\dist\staging
+  • using manual traversal of node_modules to build dependency tree
+  • no node modules returned while searching directories  searchDirectories=[""]
+  • asar usage is disabled — this is strongly not recommended  solution=enable asar and use asarUnpack to unpack files that must be externally available
+  • executable resource editing and code signing skipped — signAndEditExecutable is false. To skip only code signing while keeping icon and metadata applied, use signExecutable: false instead.  exe=c:\sgpcledger-main\sgpcledger\dist\installer\win-unpacked\SGPC Ledger.exe
+  • building        target=nsis file=c:\sgpcledger-main\sgpcledger\dist\installer\SGPC Ledger Setup.exe archs=x64 oneClick=false perMachine=false
