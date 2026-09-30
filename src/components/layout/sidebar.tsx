@@ -66,7 +66,33 @@ import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+function Icon3D({
+  icon: Icon,
+  colorGradient,
+  isActive,
+}: {
+  icon: any;
+  colorGradient?: string;
+  isActive?: boolean;
+}) {
+  const gradient = colorGradient || 'bg-gradient-to-br from-amber-400 via-amber-500 to-amber-700';
+  return (
+    <div
+      className={cn(
+        'relative flex items-center justify-center h-8 w-8 rounded-xl mr-2.5 shrink-0 transition-all duration-300',
+        gradient,
+        'shadow-[0_4px_10px_rgba(0,0,0,0.35),inset_0_1px_1.5px_rgba(255,255,255,0.45),inset_0_-2px_4px_rgba(0,0,0,0.35)]',
+        isActive
+          ? 'scale-110 rotate-3 shadow-[0_6px_16px_rgba(0,0,0,0.55),inset_0_1.5px_2px_rgba(255,255,255,0.7)] ring-2 ring-white/30'
+          : 'group-hover:scale-105 group-hover:rotate-1'
+      )}
+    >
+      {/* 3D Glass Light Sheen */}
+      <div className="absolute inset-x-1.5 top-0.5 h-2 rounded-t-lg bg-white/35 blur-[0.4px] pointer-events-none" />
+      <Icon className="h-4 w-4 text-white drop-shadow-[0_1.5px_2.5px_rgba(0,0,0,0.7)]" />
+    </div>
+  );
+}
 
 export function AppSidebar() {
   const { isPunjabi, t } = useLanguage();
@@ -142,34 +168,34 @@ export function AppSidebar() {
       {
         label: isPunjabi ? 'ਮੁੱਖ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ' : 'CORE GOVERNANCE',
         items: [
-          { tab: 'smtp_super_control', href: '/dashboard/super-admin?tab=smtp_super_control', label: isPunjabi ? 'ਕੇਂਦਰੀ ਈਮੇਲ ਗੇਟਵੇ (SMTP)' : 'Central Email Gateway (SMTP)', icon: Mail },
-          { tab: 'workflow_smtp_control', href: '/dashboard/super-admin?tab=workflow_smtp_control', label: isPunjabi ? 'ਕਾਰਜ-ਪ੍ਰਣਾਲੀ ਈਮੇਲ ਸੁਨੇਹੇ' : 'Workflow Event Notifications', icon: MessageSquare },
-          { tab: 'workflow_management', href: '/dashboard/super-admin?tab=workflow_management', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਅਧਿਕਾਰ ਨਿਯਮ' : 'Workflow & Approval Rules', icon: ShieldCheck },
-          { tab: 'root_engine', href: '/dashboard/super-admin?tab=root_engine', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਪ੍ਰਣਾਲੀ ਅਤੇ ਕੰਟਰੋਲ' : 'Approval Engine & Controls', icon: Cpu },
-          { tab: 'branches', href: '/dashboard/super-admin?tab=branches', label: isPunjabi ? 'ਸ਼ਾਖਾਵਾਂ ਅਤੇ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧ' : 'Gurdwaras & Section Offices', icon: Building2 },
-          { tab: 'role_matrix', href: '/dashboard/super-admin?tab=role_matrix', label: isPunjabi ? 'ਮੌਡਿਊਲ ਅਤੇ ਸਲਾਈਡ ਅਧਿਕਾਰ' : 'Module & Slide Permissions', icon: Users },
+          { tab: 'smtp_super_control', href: '/dashboard/super-admin?tab=smtp_super_control', label: isPunjabi ? 'ਈਮੇਲ ਗੇਟਵੇ' : 'Email Gateway', icon: Mail, color: 'bg-gradient-to-br from-amber-400 via-amber-500 to-amber-700' },
+          { tab: 'workflow_smtp_control', href: '/dashboard/super-admin?tab=workflow_smtp_control', label: isPunjabi ? 'ਕਾਰਜ ਸੂਚਨਾਵਾਂ' : 'Workflow Alerts', icon: MessageSquare, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800' },
+          { tab: 'workflow_management', href: '/dashboard/super-admin?tab=workflow_management', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀਆਂ' : 'Approvals', icon: ShieldCheck, color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-blue-800' },
+          { tab: 'root_engine', href: '/dashboard/super-admin?tab=root_engine', label: isPunjabi ? 'ਰੂਟ ਇੰਜਣ' : 'Root Engine', icon: Cpu, color: 'bg-gradient-to-br from-fuchsia-500 via-purple-600 to-pink-700' },
+          { tab: 'branches', href: '/dashboard/super-admin?tab=branches', label: isPunjabi ? 'ਸ਼ਾਖਾਵਾਂ' : 'Branches', icon: Building2, color: 'bg-gradient-to-br from-emerald-400 via-teal-600 to-green-800' },
+          { tab: 'role_matrix', href: '/dashboard/super-admin?tab=role_matrix', label: isPunjabi ? 'ਅਧਿਕਾਰ' : 'Permissions', icon: Users, color: 'bg-gradient-to-br from-orange-400 via-rose-500 to-red-700' },
         ],
       },
       {
         label: isPunjabi ? 'ਸੁਰੱਖਿਆ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'SECURITY & POLICIES',
         items: [
-          { tab: 'auth', href: '/dashboard/super-admin?tab=auth', label: isPunjabi ? 'ਦੋਹਰੀ ਸੁਰੱਖਿਆ ਪ੍ਰਣਾਲੀ (2FA)' : 'Dual Security & 2FA Rules', icon: KeyRound },
-          { tab: 'ip_tracking', href: '/dashboard/super-admin?tab=ip_tracking', label: isPunjabi ? 'ਅਧਿਕਾਰਤ ਯੰਤਰ ਅਤੇ ਲੌਗਿਨ ਸੁਰੱਖਿਆ' : 'Authorized Terminals & Security', icon: Smartphone },
-          { tab: 'geo_fence', href: '/dashboard/super-admin?tab=geo_fence', label: isPunjabi ? 'ਦਫ਼ਤਰੀ ਭੂਗੋਲਿਕ ਸੀਮਾ (ਜੀਓ-ਫੈਂਸ)' : 'Office Geo-Fence Boundaries', icon: LockKeyhole },
-          { tab: 'security', href: '/dashboard/super-admin?tab=security', label: isPunjabi ? 'ਸੈਸ਼ਨ ਅਤੇ ਸੁਰੱਖਿਆ ਪ੍ਰਬੰਧ' : 'Session & Security Rules', icon: Settings2 },
+          { tab: 'auth', href: '/dashboard/super-admin?tab=auth', label: isPunjabi ? 'ਦੋਹਰੀ 2FA' : 'Dual 2FA', icon: KeyRound, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700' },
+          { tab: 'ip_tracking', href: '/dashboard/super-admin?tab=ip_tracking', label: isPunjabi ? 'ਅਧਿਕਾਰਤ ਯੰਤਰ' : 'Terminals', icon: Smartphone, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700' },
+          { tab: 'geo_fence', href: '/dashboard/super-admin?tab=geo_fence', label: isPunjabi ? 'ਜੀਓ-ਫੈਂਸ' : 'Geo-Fence', icon: LockKeyhole, color: 'bg-gradient-to-br from-lime-400 via-emerald-500 to-teal-800' },
+          { tab: 'security', href: '/dashboard/super-admin?tab=security', label: isPunjabi ? 'ਸੈਸ਼ਨ' : 'Sessions', icon: Settings2, color: 'bg-gradient-to-br from-slate-400 via-zinc-600 to-slate-800' },
         ],
       },
       {
         label: isPunjabi ? 'ਆਡਿਟ ਅਤੇ ਸਿਸਟਮ ਰਿਕਾਰਡ' : 'AUDIT & INFRASTRUCTURE',
         items: [
-          { tab: 'biometric_sql_console', href: '/dashboard/super-admin?tab=biometric_sql_console', label: isPunjabi ? 'ਬਾਇਓਮੈਟ੍ਰਿਕ SQL ਵੈੱਬਹੁੱਕ' : 'Biometric Machine & SQL Webhook', icon: Fingerprint },
-          { tab: 'activity_trail', href: '/dashboard/super-admin?tab=activity_trail', label: isPunjabi ? 'ਆਡਿਟ ਲੌਗ ਅਤੇ ਕਾਰਵਾਈ ਰਿਕਾਰਡ' : 'Audit Log & Activity Trail', icon: Terminal },
-          { tab: 'database', href: '/dashboard/super-admin?tab=database', label: isPunjabi ? 'ਕੇਂਦਰੀ ਡਾਟਾਬੇਸ ਪ੍ਰਬੰਧਨ' : 'Central Database Console', icon: Database },
-          { tab: 'broadcast', href: '/dashboard/super-admin?tab=broadcast', label: isPunjabi ? 'ਕੇਂਦਰੀ ਸੂਚਨਾ ਅਤੇ ਹੁਕਮਨਾਮੇ' : 'Central Circulars & Notices', icon: Radio },
-          { tab: 'report_builder', href: '/dashboard/super-admin?tab=report_builder', label: isPunjabi ? 'ਸੰਸਥਾਗਤ ਰਿਪੋਰਟਾਂ' : 'Institutional Reports Registry', icon: FileSpreadsheet },
-          { tab: 'fye_rollover', href: '/dashboard/super-admin?tab=fye_rollover', label: isPunjabi ? 'ਵਿੱਤੀ ਸਾਲ ਕਲੋਜ਼ਿੰਗ' : 'Financial Year Closing', icon: RefreshCw },
-          { tab: 'disaster_recovery', href: '/dashboard/super-admin?tab=disaster_recovery', label: isPunjabi ? 'ਡਾਟਾ ਬੈਕਅੱਪ ਅਤੇ ਪੁਨਰ-ਪ੍ਰਾਪਤੀ' : 'Data Backup & Recovery', icon: AlertTriangle },
-          { tab: 'features', href: '/dashboard/super-admin?tab=features', label: isPunjabi ? 'ਚਾਲੂ ਸਿਸਟਮ ਮੌਡਿਊਲ' : 'Active Institutional Modules', icon: Sparkles },
+          { tab: 'biometric_sql_console', href: '/dashboard/super-admin?tab=biometric_sql_console', label: isPunjabi ? 'ਬਾਇਓਮੈਟ੍ਰਿਕ' : 'Biometric SQL', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-500 to-emerald-700' },
+          { tab: 'activity_trail', href: '/dashboard/super-admin?tab=activity_trail', label: isPunjabi ? 'ਆਡਿਟ ਲੌਗ' : 'Audit Trail', icon: Terminal, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
+          { tab: 'database', href: '/dashboard/super-admin?tab=database', label: isPunjabi ? 'ਡਾਟਾਬੇਸ' : 'Database', icon: Database, color: 'bg-gradient-to-br from-blue-600 via-indigo-700 to-violet-900' },
+          { tab: 'broadcast', href: '/dashboard/super-admin?tab=broadcast', label: isPunjabi ? 'ਹੁਕਮਨਾਮੇ' : 'Circulars', icon: Radio, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-pink-800' },
+          { tab: 'report_builder', href: '/dashboard/super-admin?tab=report_builder', label: isPunjabi ? 'ਰਿਪੋਰਟਾਂ' : 'Reports', icon: FileSpreadsheet, color: 'bg-gradient-to-br from-teal-400 via-emerald-600 to-green-800' },
+          { tab: 'fye_rollover', href: '/dashboard/super-admin?tab=fye_rollover', label: isPunjabi ? 'ਵਿੱਤੀ ਕਲੋਜ਼ਿੰਗ' : 'FYE Closing', icon: RefreshCw, color: 'bg-gradient-to-br from-yellow-400 via-amber-600 to-orange-800' },
+          { tab: 'disaster_recovery', href: '/dashboard/super-admin?tab=disaster_recovery', label: isPunjabi ? 'ਡਾਟਾ ਬੈਕਅੱਪ' : 'Recovery', icon: AlertTriangle, color: 'bg-gradient-to-br from-orange-500 via-red-600 to-rose-800' },
+          { tab: 'features', href: '/dashboard/super-admin?tab=features', label: isPunjabi ? 'ਮੌਡਿਊਲ' : 'Modules', icon: Sparkles, color: 'bg-gradient-to-br from-purple-400 via-violet-600 to-indigo-800' },
         ],
       },
     ];
@@ -189,7 +215,7 @@ export function AppSidebar() {
                 {group.label}
               </SidebarGroupLabel>
               <SidebarMenu className="gap-1 md:gap-1.5">
-                {group.items.map(({ tab, href, label, icon: Icon }) => {
+                {group.items.map(({ tab, href, label, icon: Icon, color }) => {
                   const isCurrent = pathname === '/dashboard/super-admin' && currentGovernanceTab === tab;
                   return (
                     <SidebarMenuItem key={tab}>
@@ -198,22 +224,17 @@ export function AppSidebar() {
                           isActive={isCurrent}
                           tooltip={label}
                           className={cn(
-                            'relative h-10 px-3.5 rounded-xl transition-all duration-300 group',
+                            'relative h-11 px-3 rounded-2xl transition-all duration-300 group',
                             isCurrent
-                              ? 'bg-accent text-accent-foreground shadow-xl scale-[1.02] border-l-4 border-l-white/30 font-black'
-                              : 'hover:bg-white/10 text-white/60 hover:text-white font-medium',
+                              ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
+                              : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
                           )}
                         >
-                          <div className={cn(
-                            'flex items-center justify-center h-7 w-7 rounded-lg mr-2.5 shrink-0 transition-all duration-300 shadow-sm',
-                            isCurrent ? 'bg-slate-900/50 rotate-3' : 'bg-white/5 group-hover:bg-white/10',
-                          )}>
-                            <Icon className="h-3.5 w-3.5" />
-                          </div>
+                          <Icon3D icon={Icon} colorGradient={color} isActive={isCurrent} />
                           <div className="flex flex-col min-w-0 flex-1">
-                            <span className="text-[10.5px] uppercase tracking-wider whitespace-nowrap leading-none">{label}</span>
+                            <span className="text-[11px] font-bold tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
                           </div>
-                          {isCurrent && <ChevronRight className="h-3 w-3 opacity-40 ml-1 shrink-0" />}
+                          {isCurrent && <ChevronRight className="h-3.5 w-3.5 text-amber-300 ml-1 shrink-0" />}
                         </SidebarMenuButton>
                       </Link>
                     </SidebarMenuItem>
@@ -277,87 +298,89 @@ export function AppSidebar() {
   // ---------------------------------------------------------------------------
   const navGroups = [
     {
-      label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ (ਸਟਾਫ਼)' : 'HUMAN RESOURCES',
+      label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
-        { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਪ੍ਰਬੰਧਨ (ਪੇਰੋਲ)' : (isAdmin ? 'Salary Audit' : 'Salary Management'), icon: Banknote, notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਦਾ ਰਿਕਾਰਡ' : 'Leave Records (CL/ML)', icon: CalendarDays, notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
-        { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਕਰਮਚਾਰੀ ਸਰਵਿਸ ਰਿਕਾਰਡ' : 'Staff Service Dossier', icon: GraduationCap, notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },
+        { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Banknote, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ' : 'Leaves', icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
+        { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਰਿਕਾਰਡ' : 'Staff Dossier', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },
       ]
     },
     {
-      label: isPunjabi ? 'ਖ਼ਰੀਦ ਅਤੇ ਸਟੋਰ ਵਸਤੂ ਸੂਚੀ' : 'PROCUREMENT & INVENTORY',
+      label: isPunjabi ? 'ਖ਼ਰੀਦ ਅਤੇ ਸਟੋਰ' : 'PROCUREMENT & STORE',
       items: [
-        { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ ਅਤੇ ਮੰਗ ਪੱਤਰ' : 'Purchases & Store Demands', icon: ClipboardCheck, duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
-        { href: '/dashboard/inventory', label: isPunjabi ? 'ਸਟਾਕ ਅਤੇ ਵਸਤੂ ਸੂਚੀ' : 'Store Stock & Inventory', icon: Warehouse, duty: 'canManageStock', featureId: 'inventory' },
+        { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ' : 'Purchases', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
+        { href: '/dashboard/inventory', label: isPunjabi ? 'ਸਟਾਕ' : 'Inventory', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
       ]
     },
     {
-      label: isPunjabi ? 'ਵਿੱਤ ਅਤੇ ਲੇਖਾ ਸ਼ਾਖਾ' : 'FINANCE & ACCOUNTS',
+      label: isPunjabi ? 'ਵਿੱਤ ਅਤੇ ਲੇਖਾ' : 'FINANCE & ACCOUNTS',
       items: [
         {
           href: '/dashboard/accounts',
-          label: isPunjabi ? 'ਵਿੱਤ ਅਤੇ ਲੇਖਾ ਸ਼ਾਖਾ' : 'Finance & Accounts Suite',
+          label: isPunjabi ? 'ਖਾਤਾ-ਬਹੀ' : 'Accounts',
           icon: Building2,
+          color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
           featureId: 'accounts',
           subItems: [
             { href: '/dashboard/accounts', label: isPunjabi ? 'ਲੇਖਾ ਕੇਂਦਰ' : 'Accounts Hub' },
-            { href: '/dashboard/accounts/excel-ledger', label: isPunjabi ? '📊 ਐਕਸਲ ਸਟੂਡੀਓ' : '📊 In-App Excel Studio' },
-            { href: '/dashboard/accounts/income-expenditure', label: isPunjabi ? '📈 ਆਮਦਨ-ਖ਼ਰਚਾ ਵੇਰਵਾ' : '📈 Income & Expenditure' },
+            { href: '/dashboard/accounts/excel-ledger', label: isPunjabi ? '📊 ਐਕਸਲ ਸਟੂਡੀਓ' : '📊 Excel Studio' },
+            { href: '/dashboard/accounts/income-expenditure', label: isPunjabi ? '📈 ਆਮਦਨ-ਖ਼ਰਚਾ' : '📈 Income & Exp' },
             { href: '/dashboard/accounts/chart-of-accounts', label: isPunjabi ? 'ਖਾਤਿਆਂ ਦੀ ਸੂਚੀ' : 'Chart of Accounts' },
-            { href: '/dashboard/accounts/day-book', label: isPunjabi ? 'ਰੋਜ਼ਨਾਮਚਾ (ਕੈਸ਼ ਬੁੱਕ)' : 'Day Book (Cash/Bank)' },
+            { href: '/dashboard/accounts/day-book', label: isPunjabi ? 'ਰੋਜ਼ਨਾਮਚਾ' : 'Day Book' },
             { href: '/dashboard/accounts/day-book-old', label: isPunjabi ? 'ਪੁਰਾਤਨ ਰਿਕਾਰਡ' : 'Historical Archive' },
             { href: '/dashboard/accounts/journal-vouchers', label: isPunjabi ? 'ਜਰਨਲ ਵਾਊਚਰ' : 'Journal Vouchers' },
-            { href: '/dashboard/accounts/reports', label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' : 'Financial Reports' },
+            { href: '/dashboard/accounts/reports', label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' : 'Reports' },
             { href: '/dashboard/accounts/tally-integration', label: isPunjabi ? 'ਟੈਲੀ ਗੇਟਵੇ' : 'Tally Gateway' },
           ]
         },
-        { href: '/dashboard/advances', label: isPunjabi ? 'ਅਗਾਊਂ ਰਕਮ (ਐਡਵਾਂਸ)' : (isAdmin ? 'Advance Audit' : 'Staff Advances & Loans'), icon: HandCoins, notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
-        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ ਅਤੇ ਬੱਸ ਪ੍ਰਬੰਧਨ' : 'Transport & Fleet Operations', icon: Truck, featureId: 'fleet' },
-        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਸੰਸਥਾ ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Student & Institution Fees'), icon: Receipt, featureId: 'fee' },
-        { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ ਅਤੇ ਮੱਦਾਂ' : 'Budget Estimates & Allocation', icon: PieChart, featureId: 'budgets' },
-        { href: '/dashboard/grant', label: isPunjabi ? 'ਕੇਂਦਰੀ ਸਹਾਇਤਾ ਅਤੇ ਗ੍ਰਾਂਟਾਂ' : 'Central Grants & Assistance', icon: Award, duty: 'canManageGrants', featureId: 'grant' },
+        { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ' : (isAdmin ? 'Advance Audit' : 'Advances'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
+        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ' : 'Fleet', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', featureId: 'fleet' },
+        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', featureId: 'fee' },
+        { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ' : 'Budgets', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', featureId: 'budgets' },
+        { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ' : 'Grants', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
       ]
     },
     {
-      label: isPunjabi ? 'ਬੈਂਕਿੰਗ ਅਤੇ ਰਜਿਸਟਰ' : 'BANKING & REGISTRY',
+      label: isPunjabi ? 'ਬੈਂਕਿੰਗ' : 'BANKING',
       items: [
-        { href: '/dashboard/brs', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤਾ ਮਿਲਾਨ (BRS)' : 'Bank Reconciliation (BRS)', icon: Scale, duty: 'canManageBRS', featureId: 'brs' },
-        { href: '/dashboard/cheque-register', label: isPunjabi ? 'ਚੈੱਕ ਅਤੇ ਡਰਾਫਟ ਰਜਿਸਟਰ' : 'Cheque & Instrument Register', icon: FileCheck2, duty: 'canManageCheques', featureId: 'cheque' },
-        { href: '/dashboard/my-bank-details', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ ਅਤੇ ਵੇਰਵੇ' : 'Bank Accounts & Registry', icon: Landmark, duty: 'canManageBankDetails', featureId: 'bank' },
+        { href: '/dashboard/brs', label: isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ' : 'BRS', icon: Scale, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-blue-700', duty: 'canManageBRS', featureId: 'brs' },
+        { href: '/dashboard/cheque-register', label: isPunjabi ? 'ਚੈੱਕ ਰਜਿਸਟਰ' : 'Cheques', icon: FileCheck2, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-red-800', duty: 'canManageCheques', featureId: 'cheque' },
+        { href: '/dashboard/my-bank-details', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts', icon: Landmark, color: 'bg-gradient-to-br from-blue-400 via-indigo-600 to-blue-800', duty: 'canManageBankDetails', featureId: 'bank' },
       ]
     },
     {
-      label: isPunjabi ? 'ਆਮ ਪ੍ਰਸ਼ਾਸਨ ਅਤੇ ਡਾਕ ਸ਼ਾਖਾ' : 'ADMINISTRATION & DAK',
+      label: isPunjabi ? 'ਆਮ ਪ੍ਰਸ਼ਾਸਨ' : 'ADMINISTRATION & DAK',
       items: [
         {
           href: '/dashboard/dispatch',
-          label: isPunjabi ? 'ਸਰਕਾਰੀ ਚਿੱਠੀ-ਪੱਤਰ (ਡਾਕ)' : 'Official Communication (DAK)',
+          label: isPunjabi ? 'ਡਾਕ' : 'DAK',
           icon: Send,
+          color: 'bg-gradient-to-br from-sky-400 via-indigo-500 to-purple-700',
           featureId: 'communication',
           flyoutItems: [
-            { href: '/dashboard/dispatch', label: isPunjabi ? 'ਕੇਂਦਰੀ ਡਾਕ ਸ਼ਾਖਾ' : 'Official Communication Hub' },
-            { href: '/dashboard/dispatch?tab=register', label: isPunjabi ? 'ਡਿਸਪੈਚ ਰਜਿਸਟਰ (ਜਾਵਕ)' : 'Outgoing Dispatch (DAK Out)' },
-            { href: '/dashboard/receipt', label: isPunjabi ? 'ਆਮਦ ਰਜਿਸਟਰ (ਆਵਕ)' : 'Incoming DAK Register (DAK In)' },
-            { href: '/dashboard/dispatch?tab=resolutions', label: isPunjabi ? 'ਮਤੇ ਅਤੇ ਹੁਕਮਨਾਮੇ' : 'Executive Circulars & Orders' },
-            { href: '/dashboard/dispatch?tab=editor', label: isPunjabi ? 'ਸਰਕਾਰੀ ਪੱਤਰ ਤੇ ਰਾਵੀ ਐਡੀਟਰ' : 'Official Letter & Raavi Editor' },
+            { href: '/dashboard/dispatch', label: isPunjabi ? 'ਕੇਂਦਰੀ ਡਾਕ ਸ਼ਾਖਾ' : 'Official DAK Hub' },
+            { href: '/dashboard/dispatch?tab=register', label: isPunjabi ? 'ਡਿਸਪੈਚ ਰਜਿਸਟਰ' : 'Outgoing Dispatch' },
+            { href: '/dashboard/receipt', label: isPunjabi ? 'ਆਮਦ ਰਜਿਸਟਰ' : 'Incoming Register' },
+            { href: '/dashboard/dispatch?tab=resolutions', label: isPunjabi ? 'ਮਤੇ ਅਤੇ ਹੁਕਮਨਾਮੇ' : 'Orders & Circulars' },
+            { href: '/dashboard/dispatch?tab=editor', label: isPunjabi ? 'ਰਾਵੀ ਐਡੀਟਰ' : 'Letter Editor' },
           ]
         },
-        { href: '/dashboard/receipt', label: isPunjabi ? 'ਆਮਦ ਰਜਿਸਟਰ (DAK In)' : 'Incoming DAK Register', icon: Inbox, featureId: 'communication' },
-        { href: '/dashboard/parties', label: isPunjabi ? 'ਪਾਰਟੀਆਂ ਅਤੇ ਸਪਲਾਇਰ' : 'Party & Vendor Directory', icon: Users, roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },
-        { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਪ੍ਰਣਾਲੀ' : 'Approval Workflows', icon: GitPullRequest, roles: ['admin'], featureId: 'workflows' },
-        { href: '/dashboard/reports', label: isPunjabi ? 'ਆਡਿਟ ਅਤੇ ਜਾਂਚ ਰਿਪੋਰਟਾਂ' : 'Audit & Compliance Reports', icon: ClipboardList, duty: 'canAccessReports', featureId: 'report' },
+        { href: '/dashboard/receipt', label: isPunjabi ? 'ਆਮਦ ਰਜਿਸਟਰ' : 'DAK In', icon: Inbox, color: 'bg-gradient-to-br from-teal-400 via-cyan-600 to-blue-700', featureId: 'communication' },
+        { href: '/dashboard/parties', label: isPunjabi ? 'ਪਾਰਟੀਆਂ' : 'Vendors', icon: Users, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-700', roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },
+        { href: '/dashboard/workflows', label: isPunjabi ? 'ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'Workflows', icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', roles: ['admin'], featureId: 'workflows' },
+        { href: '/dashboard/reports', label: isPunjabi ? 'ਆਡਿਟ ਰਿਪੋਰਟਾਂ' : 'Reports', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' },
       ]
     },
     {
-      label: isPunjabi ? 'ਸਿਸਟਮ ਅਤੇ ਸੁਰੱਖਿਆ' : 'SYSTEM & SECURITY',
+      label: isPunjabi ? 'ਸੁਰੱਖਿਆ' : 'SECURITY & SETTINGS',
       items: [
-        { href: '/dashboard/user-management', label: isPunjabi ? 'ਕਰਮਚਾਰੀ ਖਾਤੇ ਅਤੇ ਅਧਿਕਾਰ' : 'User Permissions & Access', icon: ShieldCheck, roles: ['admin', 'branch'], featureId: 'user_permissions' },
-        { href: '/dashboard/settings', label: isPunjabi ? 'ਸਿਸਟਮ ਸੰਰਚਨਾ' : 'System Configuration', icon: Settings2, featureId: 'configuration' },
+        { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
+        { href: '/dashboard/settings', label: isPunjabi ? 'ਸੈਟਿੰਗਾਂ' : 'Settings', icon: Settings2, color: 'bg-gradient-to-br from-slate-400 via-zinc-600 to-stone-800', featureId: 'configuration' },
       ]
     }
   ];
 
-  const renderItem = ({ href, label, icon: Icon, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
+  const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
     if (roles && !roles.includes(effectiveRole)) return null;
     if (duty && !can(duty)) return null;
 
@@ -395,20 +418,15 @@ export function AppSidebar() {
                 isActive={isParentActive}
                 tooltip={label}
                 className={cn(
-                  'relative h-11 px-4 rounded-xl transition-all duration-500 group',
+                  'relative h-11 px-3 rounded-2xl transition-all duration-300 group',
                   isParentActive
-                    ? 'bg-accent text-accent-foreground shadow-2xl scale-[1.03] border-l-4 border-l-white/20'
-                    : 'hover:bg-white/10 text-white/60 hover:text-white',
+                    ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
+                    : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
                 )}
               >
-                <div className={cn(
-                  'flex items-center justify-center h-8 w-8 rounded-lg mr-3 shrink-0 transition-all duration-500 shadow-sm',
-                  isParentActive ? 'bg-slate-900/40 rotate-6' : 'bg-white/5 group-hover:bg-white/10',
-                )}>
-                  <Icon className="h-4 w-4" />
-                </div>
+                <Icon3D icon={Icon} colorGradient={color} isActive={isParentActive} />
                 <div className="flex flex-col min-w-0 flex-1">
-                  <span className="font-black text-[11px] uppercase tracking-wider whitespace-nowrap leading-none">{label}</span>
+                  <span className="font-bold text-[11px] tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
                 </div>
               </SidebarMenuButton>
             </Link>
@@ -423,7 +441,7 @@ export function AppSidebar() {
           </div>
 
           {isExpanded && (
-            <div className="flex flex-col gap-1 pl-12 pr-2 mt-1 animate-in slide-in-from-top-2 fade-in duration-200">
+            <div className="flex flex-col gap-1 pl-11 pr-2 mt-1 animate-in slide-in-from-top-2 fade-in duration-200">
               {subItems.map((sub: any) => {
                 const isSubActive = pathname === sub.href;
                 return (
@@ -431,13 +449,13 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       isActive={isSubActive}
                       className={cn(
-                        'h-9 px-3 rounded-xl transition-all',
+                        'h-8 px-3 rounded-xl transition-all',
                         isSubActive
                           ? 'bg-white/15 text-white font-bold'
                           : 'text-white/60 hover:text-white hover:bg-white/10',
                       )}
                     >
-                      <span className="font-semibold text-[10px] uppercase tracking-wider">{sub.label}</span>
+                      <span className="font-semibold text-[10px] tracking-wide">{sub.label}</span>
                     </SidebarMenuButton>
                   </Link>
                 );
@@ -455,20 +473,15 @@ export function AppSidebar() {
             isActive={isActive}
             tooltip={label}
             className={cn(
-              'relative h-11 px-4 rounded-xl transition-all duration-500 group',
+              'relative h-11 px-3 rounded-2xl transition-all duration-300 group',
               isActive
-                ? 'bg-accent text-accent-foreground shadow-2xl scale-[1.03] border-l-4 border-l-white/20'
-                : 'hover:bg-white/10 text-white/60 hover:text-white',
+                ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
+                : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
             )}
           >
-            <div className={cn(
-              'flex items-center justify-center h-8 w-8 rounded-lg mr-3 shrink-0 transition-all duration-500 shadow-sm',
-              isActive ? 'bg-slate-900/40 rotate-6' : 'bg-white/5 group-hover:bg-white/10',
-            )}>
-              <Icon className="h-4 w-4" />
-            </div>
+            <Icon3D icon={Icon} colorGradient={color} isActive={isActive} />
             <div className="flex flex-col min-w-0 flex-1">
-              <span className="font-black text-[11px] uppercase tracking-wider whitespace-nowrap leading-none">{label}</span>
+              <span className="font-bold text-[11px] tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
             </div>
             {notificationCount && notificationCount > 0 && (
               <span className={cn(
@@ -476,7 +489,7 @@ export function AppSidebar() {
                 isActive ? 'bg-slate-900 text-accent' : 'bg-accent text-accent-foreground',
               )}>{notificationCount}</span>
             )}
-            {isActive && <ChevronRight className="h-3 w-3 opacity-30 ml-1 shrink-0" />}
+            {isActive && <ChevronRight className="h-3.5 w-3.5 text-amber-300 ml-1 shrink-0" />}
           </SidebarMenuButton>
         </Link>
       </SidebarMenuItem>
