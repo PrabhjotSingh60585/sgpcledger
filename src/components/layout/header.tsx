@@ -5,10 +5,7 @@ import { Clock } from './clock';
 import { ClientOnly } from '../client-only';
 import { useData } from '@/context/data-context';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
-import Link from 'next/link';
 import { 
-  Home, 
-  Printer, 
   Settings, 
   LogOut, 
   Sun, 
@@ -18,13 +15,8 @@ import {
   Filter, 
   X, 
   Zap, 
-  IndianRupee, 
-  ExternalLink, 
   Maximize2, 
   Minimize, 
-  CloudDownload, 
-  Loader2, 
-  CheckCircle2, 
   Banknote, 
   Fingerprint, 
   FileText 
@@ -33,7 +25,6 @@ import { Button } from '../ui/button';
 import { useAuth } from '@/firebase';
 import * as React from 'react';
 import { useTheme } from 'next-themes';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -61,14 +52,12 @@ export function Header() {
       safeNonAdminUsers, 
       selectedUserIdForAdmin, 
       setSelectedUserIdForAdmin,
-      syncAllCloudDataToOffline 
     } = useData();
     const auth = useAuth();
     const { setTheme } = useTheme();
     const isAdmin = currentUserRole === 'admin';
     const [isClearCacheOpen, setIsClearCacheOpen] = React.useState(false);
     const [isFullscreen, setIsFullscreen] = React.useState(false);
-    const [isSyncing, setIsSyncing] = React.useState(false);
 
     // Full-screen state must reflect BOTH activation paths:
     //  1. Browser/DOM fullscreen (web deployment + header toggle) -> fullscreenchange
@@ -157,49 +146,10 @@ export function Header() {
 
             {/* Right: Redesigned Action Suite & Upper Corner Controls */}
             <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
-                {/* 1. BACK TO MAIN HOME PAGE BUTTON */}
-                <Link href="/dashboard">
-                    <Button
-                        variant="outline"
-                        className="h-10 px-3.5 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 border-amber-500/40 text-amber-800 dark:text-amber-300 font-black text-xs flex items-center gap-2 shadow-sm transition-all active:scale-95"
-                        title="Return to Main Home / Executive Dashboard"
-                    >
-                        <Home className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                        <span className="hidden sm:inline uppercase tracking-wider">Main Home</span>
-                    </Button>
-                </Link>
-
-                {/* 2. UNIVERSAL REPORT / DOCUMENT PRINT BUTTON */}
-                <Button
-                    variant="outline"
-                    onClick={handlePrint}
-                    className="h-10 px-3.5 rounded-2xl bg-sky-500/10 hover:bg-sky-500/20 border-sky-500/40 text-sky-800 dark:text-sky-300 font-black text-xs flex items-center gap-2 shadow-sm transition-all active:scale-95"
-                    title="Print Active Report or Document (Ctrl+P)"
-                >
-                    <Printer className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                    <span className="hidden md:inline uppercase tracking-wider">Print Report</span>
-                </Button>
-
-                {/* 3. NETWORK STATUS & LOCAL STANDALONE CACHE SYNC */}
+                {/* 1. LIVE SYNC / NETWORK STATUS INDICATOR */}
                 <NetworkStatusIndicator />
 
-                <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleSyncOffline}
-                    disabled={isSyncing}
-                    className="h-10 px-3 rounded-2xl border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 font-black text-[11px] flex items-center gap-1.5 shadow-sm transition-all"
-                    title="Synchronize & cache data packages locally inside application"
-                >
-                    {isSyncing ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-600" />
-                    ) : (
-                        <CloudDownload className="h-3.5 w-3.5 text-emerald-600" />
-                    )}
-                    <span className="hidden lg:inline">{isSyncing ? 'Syncing...' : 'Local Cache'}</span>
-                </Button>
-
-                {/* 4. ADMIN BRANCH FILTER (Compact & Sleek) */}
+                {/* 2. ADMIN BRANCH FILTER (Compact & Sleek) */}
                 {isAdmin && (
                     <div className="hidden xl:flex items-center gap-1.5 bg-card px-2 py-1 rounded-2xl border border-primary/20 shadow-inner">
                         <Filter className="h-3.5 w-3.5 text-primary ml-1" />
@@ -223,59 +173,6 @@ export function Header() {
                         )}
                     </div>
                 )}
-
-                {/* 5. ACCOUNTS & FINANCIAL SUITE DROPDOWN */}
-                <ClientOnly>
-                    <Popover>
-                        <PopoverTrigger asChild>
-                            <Button
-                                variant="outline"
-                                className="h-10 px-3 rounded-2xl bg-[#002833] hover:bg-[#00323d] border-teal-700/50 text-white flex items-center gap-2 shadow-sm transition-all"
-                                title="Accounts Management & Financial Suite"
-                            >
-                                <div className="h-6 w-6 rounded-full bg-[#f26522] text-white flex items-center justify-center shadow-md">
-                                    <IndianRupee className="h-3.5 w-3.5" />
-                                </div>
-                                <span className="hidden sm:inline font-black text-[11px] uppercase tracking-wider text-white">
-                                    Accounts
-                                </span>
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent
-                            align="end"
-                            sideOffset={8}
-                            className="z-50 w-72 p-2 rounded-2xl bg-[#002b36] border border-teal-700/60 shadow-2xl backdrop-blur-2xl text-white"
-                        >
-                            <div className="px-3 py-2 border-b border-white/10 mb-1">
-                                <span className="text-[10px] font-black uppercase tracking-wider text-[#f26522] block">
-                                    INSTITUTIONAL ACCOUNTS
-                                </span>
-                                <span className="text-xs font-bold text-white">Financial & Ledger Gateway</span>
-                            </div>
-                            <div className="flex flex-col gap-0.5">
-                                {[
-                                    { href: '/dashboard/accounts', label: 'Accounts Management Hub' },
-                                    { href: '/dashboard/accounts/excel-ledger', label: '📊 In-App Excel Studio' },
-                                    { href: '/dashboard/accounts/income-expenditure', label: '📈 Income & Expenditure' },
-                                    { href: '/dashboard/accounts/chart-of-accounts', label: 'Chart of Accounts' },
-                                    { href: '/dashboard/accounts/day-book', label: 'Day Book (Cash/Bank)' },
-                                    { href: '/dashboard/accounts/journal-vouchers', label: 'Journal Vouchers' },
-                                    { href: '/dashboard/accounts/reports', label: 'Financial Reports' },
-                                    { href: '/dashboard/accounts/tally-integration', label: 'Tally Integration' },
-                                ].map(sub => (
-                                    <Link
-                                        key={sub.href}
-                                        href={sub.href}
-                                        className="flex items-center justify-between px-3.5 py-2 text-xs font-semibold text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-all group/sub"
-                                    >
-                                        <span>{sub.label}</span>
-                                        <ExternalLink className="h-3.5 w-3.5 text-[#f26522] group-hover/sub:scale-110 transition-transform shrink-0 ml-3" />
-                                    </Link>
-                                ))}
-                            </div>
-                        </PopoverContent>
-                    </Popover>
-                </ClientOnly>
 
                 {/* 6. FULLSCREEN TOGGLE */}
                 <Button

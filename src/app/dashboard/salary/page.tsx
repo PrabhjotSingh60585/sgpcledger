@@ -33,10 +33,16 @@ export default function SalaryManagementPage() {
   const { currentUserRole, allUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, currentUserProfile, salaries, getEntityName, getUserName, isLoading, currentUser } = useData();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
-  const [activeTab, setActiveTab] = React.useState('employees');
+  // Admin defaults to Authorization Desk; branch/staff to Staff Data
+  const [activeTab, setActiveTab] = React.useState(isAdmin ? 'approvals' : 'employees');
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
+
+  // Reactively set default tab once role resolves from context (handles late hydration)
+  React.useEffect(() => {
+    if (isAdmin) setActiveTab(prev => prev === 'employees' ? 'approvals' : prev);
+  }, [isAdmin]);
 
   const handleEditRequest = (id: string) => {
     setSalaryToEditId(id);

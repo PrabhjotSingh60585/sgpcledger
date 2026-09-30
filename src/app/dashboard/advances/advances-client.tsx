@@ -55,6 +55,11 @@ export function AdvancesClient() {
     const canManageAdvances = isAdmin || isBranch || isBabaAjapal || hasPermission('canManageAdvances', effectiveRole, currentUserProfile?.assignedDuties);
 
     const [viewMode, setViewMode] = React.useState<'branch' | 'admin'>(isBabaAjapal ? 'branch' : (isAdmin ? 'admin' : 'branch'));
+
+    // Reactively sync viewMode once role resolves from context (handles late hydration)
+    React.useEffect(() => {
+        if (isAdmin && !isBabaAjapal) setViewMode('admin');
+    }, [isAdmin, isBabaAjapal]);
     const [globalFilter, setGlobalFilter] = React.useState('');
     const [adminActiveTab, setAdminActiveTab] = React.useState('summary');
     const [userLedgerTab, setUserLedgerTab] = React.useState('request');

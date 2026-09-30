@@ -444,14 +444,15 @@ export function WorkflowRoleManagement() {
     for (const u of allUsers || []) {
       const email = (u.email || '').toLowerCase().trim();
       const role = u.role;
-      if (
+      const isSuperAdminUser =
         email === 'prabhjotsinghmsuic@gmail.com' ||
         email === 'prabhjotsinghmusis@gmail.com' ||
         email === 'prabhjotsinghmusic@gmail.com' ||
         email === 'prabhjotsinghmusic2@gmail.com' ||
         role === 'superadmin' ||
-        role === 'super-admin'
-      ) {
+        role === 'super-admin';
+
+      if (isSuperAdminUser) {
         superAdmin++;
       } else if (role === 'admin' || email === 'iadesgpc@gmail.com') {
         admin++;

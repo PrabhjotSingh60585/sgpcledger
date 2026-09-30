@@ -342,7 +342,7 @@ export function GoogleSheetSalarySyncDialog({
             <div className="h-5 w-5 rounded-md bg-emerald-600 text-white flex items-center justify-center font-bold text-[10px]">
               田
             </div>
-            <span>Update Salary from Google Sheet</span>
+            <span>Sync with Google Sheet</span>
             <Badge className="bg-emerald-600/15 text-emerald-800 border-none text-[9px] font-black uppercase px-1.5 py-0.5 ml-0.5">
               Live Sync
             </Badge>
@@ -359,10 +359,10 @@ export function GoogleSheetSalarySyncDialog({
               </div>
               <div>
                 <DialogTitle className="text-xl md:text-2xl font-black uppercase tracking-tight text-slate-900">
-                  Google Sheets Salary Integration
+                  Google Sheets Salary Sync
                 </DialogTitle>
                 <DialogDescription className="text-xs font-semibold text-slate-600">
-                  ਗੂਗਲ ਸ਼ੀਟ ਤੋਂ ਤਨਖਾਹ ਅੱਪਡੇਟ • Live Formula Preservation & Record Synchronization
+                  ਗੂਗਲ ਸ਼ੀਟ ਨਾਲ ਤਨਖਾਹ ਸਿੰਕ • Update app records from your linked Google Sheet
                 </DialogDescription>
               </div>
             </div>
@@ -379,7 +379,7 @@ export function GoogleSheetSalarySyncDialog({
               <div className="flex items-start gap-2">
                 <Sparkles className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold">Institutional Calculation Architecture:</span> The Google Sheet serves as the <strong>salary calculation source</strong>, while SGPC LedgerLink acts as the <strong>integrated record and financial reporting engine</strong>. All formulas (Basic, HRA, DA, EPF, ESI, TDS, Advances, Net Salary) are calculated by the Google Sheet and preserved without alteration.
+                  <span className="font-bold">How this works:</span> Salary data is <strong>already calculated and built inside this app</strong>. This tool reads a linked Google Sheet and updates those in-app records — keeping your sheet and the Ledger in sync. Formulas (Basic, HRA, DA, EPF, ESI, TDS, Net Salary) remain unchanged exactly as entered in the app. No data is imported from outside the system.
                 </div>
               </div>
             </div>

@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": false,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "moduleResolution": "bundler",
+    "module": "esnext",
+    "target": "es2020",
+    "jsx": "preserve",
+    "baseUrl": ".",
+    "paths": { "@/*": ["./src/*"] },
+    "resolveJsonModule": true
+  },
+  "include": [
+    "src/lib/runtime-credentials.ts",
+    "src/lib/smtp.ts",
+    "src/lib/biometric-auth.ts",
+    "src/lib/firebase-admin.ts"
+  ]
+}
