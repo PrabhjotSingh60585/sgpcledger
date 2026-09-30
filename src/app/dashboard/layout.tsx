@@ -12,7 +12,7 @@ import { usePathname } from 'next/navigation';
 import { ClientOnly } from '@/components/client-only';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
-import { Calculator, Loader2, Sparkles } from 'lucide-react';
+import { Calculator, Loader2, Minimize, Sparkles } from 'lucide-react';
 import { FloatingCalculator } from '@/components/calculator/floating-calculator';
 import { FloatingChatbot } from '@/components/chat/floating-chatbot';
 import { KeyboardShortcuts } from '@/components/layout/keyboard-shortcuts';
@@ -21,14 +21,28 @@ import { InactivityGuard } from '@/components/auth/inactivity-guard';
 import { cn } from '@/lib/utils';
 import { prefetchCoreRoutes } from '@/lib/cache-boost';
 import { GlobalBroadcastBanner } from '@/components/layout/global-broadcast-banner';
+import { ImmersiveModeProvider, useImmersiveMode } from '@/context/immersive-mode-context';
+import { LanguageProvider } from '@/context/language-context';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
-  const { currentUserProfile, isProfileLoading } = useData();
+  const { currentUserProfile, isProfileLoading, isSuperAdmin } = useData();
   const db = useFirestore();
   const router = useRouter();
   const pathname = usePathname();
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+
+  // Super Admin strict governance isolation: cannot access any operational routes
+  useEffect(() => {
+    if (!isProfileLoading && isSuperAdmin && pathname && pathname !== '/dashboard/super-admin') {
+      router.replace('/dashboard/super-admin');
+    }
+  }, [isSuperAdmin, isProfileLoading, pathname, router]);
+
+  // Immersive ("Slide Full Screen"): hides the sidebar + header chrome so the
+  // CURRENT slide expands edge-to-edge. Because this layout wraps every
+  // /dashboard/** slide, one toggle covers all modules - no per-page wiring.
+  const { isImmersive, exitImmersive } = useImmersiveMode();
 
 
   // Auto-sync SMTP gateway credentials from Firestore to this PC if missing
@@ -223,9 +237,9 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     <SidebarProvider className={cn("h-svh text-slate-900", devSettings.disableSidebarAnimation && "sidebar-animation-disabled")}>
         <KeyboardShortcuts />
         <div className={cn("flex h-full w-full bg-background overflow-hidden", (devSettings.hardwareAcceleration !== false) ? "gpu-accelerate" : "")}>
-          {!isSidebarHidden && <AppSidebar />}
+          {!isSidebarHidden && !isImmersive && <AppSidebar />}
           <SidebarInset className={cn("flex-1 flex flex-col min-w-0 bg-background/50 h-full relative overflow-hidden", isSidebarHidden && "ml-0")}>
-            <Header />
+            {!isImmersive && <Header />}
             <GlobalBroadcastBanner />
             <main className="flex-1 overflow-auto custom-scrollbar min-h-0 relative">
                 <div className="app-content-shell container mx-auto p-4 md:p-6 lg:p-10 pb-32 max-w-[1600px] animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
@@ -235,6 +249,19 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
             <ClientOnly>
               <InactivityGuard />
               <ForcePasswordChangeDialog />
+              {/* Immersive mode hides the header, so keep an always-reachable exit */}
+              {isImmersive && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={exitImmersive}
+                  title="Exit Slide Full Screen (Esc / Alt+F)"
+                  className="no-print fixed right-4 top-4 z-50 h-9 gap-2 rounded-2xl border border-primary/20 bg-card/90 px-3 font-black text-[10px] uppercase tracking-widest shadow-xl backdrop-blur-xl hover:bg-primary/10 animate-in fade-in slide-in-from-top-2 duration-300"
+                >
+                  <Minimize className="h-3.5 w-3.5 text-primary" />
+                  Exit Full Screen
+                </Button>
+              )}
               <FloatingCalculator isOpen={isCalculatorOpen} onClose={() => setIsCalculatorOpen(false)} position={position} />
               <FloatingChatbot isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
               <div 
@@ -247,11 +274,13 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
                       title="AI Finance Assistant"
                   ><Sparkles className="h-6 w-6 animate-pulse" /></Button>
 
-                  <Button 
-                      variant="default" size="icon" className="h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-slate-700 text-white animate-in zoom-in duration-300"
-                      onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleCalcClick}
-                      title="Calculator"
-                  ><Calculator className="h-6 w-6" /></Button>
+                  {!isSuperAdmin && (
+                    <Button 
+                        variant="default" size="icon" className="h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-slate-700 text-white animate-in zoom-in duration-300"
+                        onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleCalcClick}
+                        title="Calculator"
+                    ><Calculator className="h-6 w-6" /></Button>
+                  )}
               </div>
             </ClientOnly>
           </SidebarInset>
@@ -289,7 +318,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="h-svh w-full bg-background">
-        <DataProvider user={user}><DashboardContent>{children}</DashboardContent></DataProvider>
+        <DataProvider user={user}>
+            <LanguageProvider>
+                <ImmersiveModeProvider>
+                    <DashboardContent>{children}</DashboardContent>
+                </ImmersiveModeProvider>
+            </LanguageProvider>
+        </DataProvider>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import { useRouter } from 'next/navigation';
 import { OverviewCards } from '@/components/dashboard/overview-cards';
 import { RecentActivity } from '@/components/dashboard/recent-activity';
 import { OperationalClearanceCard } from '@/components/dashboard/operational-clearance-card';
@@ -21,6 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, GraduationCap } from 'lucide-react';
 
 export default function DashboardPage() {
+  const router = useRouter();
   const { currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
@@ -107,9 +109,24 @@ export default function DashboardPage() {
     </div>
   );
 
-  // 1. Super Admin: Command Center strictly isolated to Super Admin
+  // 1. Super Admin: immediately redirect to Super Admin Control Plane slides
+  React.useEffect(() => {
+    if (isSuperAdmin) {
+      router.replace('/dashboard/super-admin');
+    }
+  }, [isSuperAdmin, router]);
+
   if (isSuperAdmin) {
-    return <SuperAdminCommandCenter />;
+    return (
+      <div className="flex h-[60svh] w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-slate-900 dark:text-slate-100">
+          <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
+            Routing to Super Admin Control Plane...
+          </p>
+        </div>
+      </div>
+    );
   }
 
   // 2. Staff / User: Dedicated Employee Self-Service Dashboard

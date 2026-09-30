@@ -83,12 +83,14 @@ import {
   defaultHeads as initialDefaultHeads
 } from './budget-heads-data';
 import { buildIntegratedFinancialLedger } from '@/lib/financial-integration';
+import { useLanguage } from '@/context/language-context';
 
 export type { SgpcBudgetHeadTemplate };
 export { SGPC_PREDEFINED_BUDGET_HEADS };
 export const defaultHeads = initialDefaultHeads;
 
 export function BudgetsClient() {
+  const { isPunjabi, t } = useLanguage();
   const {
     fiscalBudgets,
     advances,
@@ -420,10 +422,12 @@ export function BudgetsClient() {
             <span className="text-xs uppercase tracking-wider text-brand-200">Directorate of Education SGPC</span>
           </div>
           <h1 className="text-2xl font-black tracking-tight text-white flex items-center gap-3">
-            Institutional Budget Builder & Registry
+            {isPunjabi ? 'ਸੰਸਥਾਗਤ ਬਜਟ ਬਿਲਡਰ ਅਤੇ ਰਜਿਸਟਰ' : 'Institutional Budget Builder & Registry'}
           </h1>
           <p className="text-xs text-brand-200 mt-1 max-w-2xl">
-            Prepare, approve, register, and monitor institutional budgets using the official 77 SGPC heads. Dynamically updates quarterly actuals from accounting vouchers.
+            {isPunjabi
+              ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ ਦੀਆਂ ੭੭ ਮੱਦਾਂ ਅਨੁਸਾਰ ਬਜਟ ਤਿਆਰੀ, ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਅਧਿਕਾਰਤ ਰਿਪੋਰਟਿੰਗ ਸਿਸਟਮ।'
+              : 'Prepare, approve, register, and monitor institutional budgets using the official 77 SGPC heads. Dynamically updates quarterly actuals from accounting vouchers.'}
           </p>
         </div>
 
@@ -435,7 +439,7 @@ export function BudgetsClient() {
             className="text-xs h-9 bg-white/10 hover:bg-white/20 text-white border-white/20 gap-1.5"
           >
             <Upload className="w-3.5 h-3.5" />
-            Import Excel
+            {isPunjabi ? 'ਐਕਸਲ ਇੰਪੋਰਟ' : 'Import Excel'}
           </Button>
 
           <Button
@@ -444,7 +448,7 @@ export function BudgetsClient() {
             className="text-xs h-9 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold gap-1.5 shadow-md"
           >
             <Plus className="w-4 h-4" />
-            Create New Budget
+            {isPunjabi ? 'ਨਵਾਂ ਬਜਟ ਬਣਾਓ' : 'Create New Budget'}
           </Button>
         </div>
       </div>
@@ -454,11 +458,11 @@ export function BudgetsClient() {
         <div className="flex items-center gap-3 flex-wrap">
           <div className="space-y-1">
             <div className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">
-              Active Working Budget
+              {isPunjabi ? 'ਚਾਲੂ ਵਰਕਿੰਗ ਬਜਟ' : 'Active Working Budget'}
             </div>
             <Select value={selectedBudgetId} onValueChange={setSelectedBudgetId}>
               <SelectTrigger className="w-[320px] sm:w-[380px] h-9 text-xs font-semibold">
-                <SelectValue placeholder="Select working budget..." />
+                <SelectValue placeholder={isPunjabi ? 'ਬਜਟ ਚੁਣੋ...' : 'Select working budget...'} />
               </SelectTrigger>
               <SelectContent>
                 {budgets.map(b => (
@@ -507,14 +511,14 @@ export function BudgetsClient() {
                 disabled={isSaving}
                 className="text-xs h-8 bg-slate-800 hover:bg-slate-900 text-white"
               >
-                {isSaving ? 'Saving...' : 'Save Draft'}
+                {isSaving ? (isPunjabi ? 'ਸੁਰੱਖਿਅਤ ਹੋ ਰਿਹਾ ਹੈ...' : 'Saving...') : (isPunjabi ? 'ਡਰਾਫਟ ਸੇਵ ਕਰੋ' : 'Save Draft')}
               </Button>
               <Button
                 size="sm"
                 onClick={handleSubmitForReview}
                 className="text-xs h-8 bg-brand-600 hover:bg-brand-700 text-white gap-1"
               >
-                Submit for Review
+                {isPunjabi ? 'ਪੜਤਾਲ ਲਈ ਭੇਜੋ' : 'Submit for Review'}
                 <ArrowRight className="w-3.5 h-3.5" />
               </Button>
             </>
@@ -528,7 +532,7 @@ export function BudgetsClient() {
                 onClick={handlePutUnderReview}
                 className="text-xs h-8 text-amber-700 border-amber-300"
               >
-                Put Under Review
+                {isPunjabi ? 'ਜਾਂਚ ਅਧੀਨ ਰੱਖੋ' : 'Put Under Review'}
               </Button>
               <Button
                 size="sm"
@@ -536,7 +540,7 @@ export function BudgetsClient() {
                 className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
               >
                 <ShieldCheck className="w-4 h-4" />
-                Approve & Register
+                {isPunjabi ? 'ਪ੍ਰਵਾਨ ਕਰੋ ਤੇ ਰਜਿਸਟਰ ਕਰੋ' : 'Approve & Register'}
               </Button>
             </>
           )}
@@ -548,7 +552,7 @@ export function BudgetsClient() {
               className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
             >
               <ShieldCheck className="w-4 h-4" />
-              Approve & Register
+              {isPunjabi ? 'ਪ੍ਰਵਾਨ ਕਰੋ ਤੇ ਰਜਿਸਟਰ ਕਰੋ' : 'Approve & Register'}
             </Button>
           )}
 
@@ -560,7 +564,7 @@ export function BudgetsClient() {
               className="text-xs h-8 text-purple-700 border-purple-300 hover:bg-purple-50 gap-1.5"
             >
               <GitBranch className="w-3.5 h-3.5" />
-              Create Revision (v{activeBudget.version + 1})
+              {isPunjabi ? `ਸੋਧ ਤਿਆਰ ਕਰੋ (v${activeBudget.version + 1})` : `Create Revision (v${activeBudget.version + 1})`}
             </Button>
           )}
 
@@ -571,7 +575,7 @@ export function BudgetsClient() {
             onClick={() => setActiveTab('report')}
           >
             <Printer className="w-3.5 h-3.5" />
-            Official Report
+            {isPunjabi ? 'ਅਧਿਕਾਰਤ ਰਿਪੋਰਟ' : 'Official Report'}
           </Button>
         </div>
       </div>
@@ -581,23 +585,23 @@ export function BudgetsClient() {
         <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
           <TabsTrigger value="builder" className="gap-2 text-xs">
             <Layers className="w-4 h-4 text-brand-600" />
-            1. Budget Builder (Grid)
+            {isPunjabi ? '੧. ਬਜਟ ਬਿਲਡਰ (ਗਰਿੱਡ)' : '1. Budget Builder (Grid)'}
           </TabsTrigger>
           <TabsTrigger value="registry" className="gap-2 text-xs">
             <Landmark className="w-4 h-4 text-emerald-600" />
-            2. Budget Registry & Instructions ({registryEntries.length})
+            {isPunjabi ? `੨. ਬਜਟ ਰਜਿਸਟਰ ਤੇ ਹਦਾਇਤਾਂ (${registryEntries.length})` : `2. Budget Registry & Instructions (${registryEntries.length})`}
           </TabsTrigger>
           <TabsTrigger value="actuals" className="gap-2 text-xs">
             <TrendingUp className="w-4 h-4 text-blue-600" />
-            3. Actual vs Budget Tracker
+            {isPunjabi ? '੩. ਅਸਲ ਬਨਾਮ ਬਜਟ ਟਰੈਕਰ' : '3. Actual vs Budget Tracker'}
           </TabsTrigger>
           <TabsTrigger value="report" className="gap-2 text-xs">
             <Printer className="w-4 h-4 text-purple-600" />
-            4. Official Report & Export
+            {isPunjabi ? '੪. ਅਧਿਕਾਰਤ ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '4. Official Report & Export'}
           </TabsTrigger>
           <TabsTrigger value="master_heads" className="gap-2 text-xs">
             <BookOpen className="w-4 h-4 text-amber-600" />
-            5. Account Head Master (77)
+            {isPunjabi ? '੫. ਖਾਤਾ ਮੱਦਾਂ ਡਾਇਰੈਕਟਰੀ (੭੭)' : '5. Account Head Master (77)'}
           </TabsTrigger>
         </TabsList>
 

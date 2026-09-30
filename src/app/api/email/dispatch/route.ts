@@ -24,6 +24,11 @@ import {
   buildGrantPurchasePermissionEmailHtml,
   getActiveSmtpCredentialsAsync,
 } from '@/lib/smtp';
+import {
+  getWorkflowSmtpSettings,
+  logGeneratedWorkflowEmail,
+  interpolateWorkflowTemplate,
+} from '@/lib/workflow-smtp-manager';
 
 export async function POST(req: Request) {
   try {
@@ -36,6 +41,48 @@ export async function POST(req: Request) {
 
     // Resolve active SMTP credentials (survives Vercel restarts & cold containers)
     const activeCreds = await getActiveSmtpCredentialsAsync();
+    const smtpSettings = await getWorkflowSmtpSettings();
+
+    // Check if Super Admin paused SMTP globally
+    if (smtpSettings.globalSmtpEnabled === false) {
+      await logGeneratedWorkflowEmail({
+        workflowId: action,
+        action,
+        toEmail: params.recipientEmail || params.employeeEmail || params.toEmail || activeCreds.user || 'unspecified',
+        recipientName: params.employeeName || params.recipientName,
+        subject: `[MUTED] ${action}`,
+        html: '<p>Notification muted by Super Admin master switch.</p>',
+        status: 'MUTED',
+        error: 'Global SMTP paused by Super Admin.',
+        metadata: { params },
+      });
+      return NextResponse.json({
+        success: true,
+        muted: true,
+        message: 'SMTP is currently paused across all workflows by Super Admin.',
+      });
+    }
+
+    // Check if this specific workflow notification is disabled
+    const activeTemplate = smtpSettings.templates?.[action];
+    if (activeTemplate && activeTemplate.enabled === false) {
+      await logGeneratedWorkflowEmail({
+        workflowId: action,
+        action,
+        toEmail: params.recipientEmail || params.employeeEmail || params.toEmail || activeCreds.user || 'unspecified',
+        recipientName: params.employeeName || params.recipientName,
+        subject: `[MUTED] ${activeTemplate.name || action}`,
+        html: '<p>Workflow notification disabled by Super Admin policy.</p>',
+        status: 'MUTED',
+        error: `Notification disabled for ${action} by Super Admin.`,
+        metadata: { params },
+      });
+      return NextResponse.json({
+        success: true,
+        muted: true,
+        message: `SMTP notification for '${activeTemplate.name || action}' is disabled by Super Admin.`,
+      });
+    }
 
     let subject = '';
     let html = '';
@@ -392,12 +439,20 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Valid recipient email required.' }, { status: 400 });
     }
 
+    // If Super Admin has defined custom template subject / body, interpolate params
+    if (activeTemplate && activeTemplate.subject && activeTemplate.bodyHtml) {
+      const customSub = interpolateWorkflowTemplate(activeTemplate.subject, params);
+      const customHtml = interpolateWorkflowTemplate(activeTemplate.bodyHtml, params);
+      if (customSub && customSub.trim()) subject = customSub;
+      if (customHtml && customHtml.trim()) html = customHtml;
+    }
+
     // Pass resolved credentials explicitly so delivery works even after a server restart
     const dispatchResult = await dispatchRealLiveEmail({
       toEmail,
       subject,
       html,
-      text,
+      text: text || subject,
       fromName,
       fromEmail,
       accessToken: params.senderGmailAccessToken,
@@ -405,6 +460,23 @@ export async function POST(req: Request) {
       pass: activeCreds.pass,
       host: activeCreds.host,
       port: activeCreds.port,
+    });
+
+    // Log generated message into audit trail for Super Admin inspection and editing
+    await logGeneratedWorkflowEmail({
+      workflowId: action,
+      action,
+      toEmail,
+      recipientName: params.employeeName || params.recipientName,
+      subject,
+      html,
+      text: text || subject,
+      status: dispatchResult.success ? 'SENT' : 'FAILED',
+      error: dispatchResult.error || null,
+      metadata: {
+        messageId: dispatchResult.messageId,
+        transport: dispatchResult.transport,
+      },
     });
 
     return NextResponse.json(dispatchResult);

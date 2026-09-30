@@ -256,7 +256,7 @@ export function SuperAdminCommandCenter() {
               className="rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-slate-400 hover:text-white transition-all"
             >
               <Building2 className="h-3.5 w-3.5 mr-2" />
-              Branch Overlord
+              Gurdwaras & Section Offices
             </TabsTrigger>
 
             <TabsTrigger
@@ -327,9 +327,9 @@ export function SuperAdminCommandCenter() {
                         {branchNodes.length} NODES
                       </Badge>
                     </div>
-                    <h4 className="text-sm font-black text-white">Branch Overlord & Quotas</h4>
+                    <h4 className="text-sm font-black text-white">Gurdwaras & Section Offices</h4>
                     <p className="text-xs text-slate-400 mt-1">
-                      Enforce daily spending caps, freeze rogue branches, or inspect any branch's ledger directly.
+                      Manage daily limits, institution permissions, or inspect any Gurdwara or section office ledger directly.
                     </p>
                   </div>
 

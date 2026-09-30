@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { ShieldCheck, Users, Database, Mail, Save, ScrollText, Settings2, LockKeyhole, Smartphone, CheckCircle2, QrCode, AlertTriangle, KeyRound, Sparkles } from 'lucide-react';
+import { useEffect, useState, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ShieldCheck, Users, Database, Mail, Save, ScrollText, Settings2, LockKeyhole, Smartphone, CheckCircle2, QrCode, AlertTriangle, KeyRound, Sparkles, Loader2 } from 'lucide-react';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase/provider';
 import { useData } from '@/context/data-context';
@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/context/language-context';
 import { TwoFactorPolicyTree, defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -28,8 +29,9 @@ import { FYERollover } from '@/components/super-admin/fye-rollover';
 import { SecurityGeoFence } from '@/components/super-admin/security-geo-fence';
 import { CustomReportBuilder } from '@/components/super-admin/custom-report-builder';
 import { DisasterRecovery } from '@/components/super-admin/disaster-recovery';
-import { BudgetsHub } from '@/components/budgets/budgets-hub';
-import { FeesHub } from '@/components/fees/fees-hub';
+import { SmtpSuperControl } from '@/components/super-admin/smtp-super-control';
+import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
+import { WorkflowSmtpControl } from '@/components/super-admin/workflow-smtp-control';
 
 type SuperAdminConfig = {
   smtpHost: string;
@@ -67,14 +69,31 @@ const defaultConfig: SuperAdminConfig = {
   twoFactorPolicies: defaultTwoFactorPolicyTree,
 };
 
-export default function SuperAdminPage() {
+export function SuperAdminPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const currentTabParam = searchParams?.get('tab') || 'workflow_management';
+  const [activeTab, setActiveTab] = useState(currentTabParam);
+
   const db = useFirestore();
   const { toast } = useToast();
   const { currentUserProfile, allUsers, isSuperAdmin, executeSecureAction } = useData();
+  const { isPunjabi, t } = useLanguage();
   const [config, setConfig] = useState<SuperAdminConfig>(defaultConfig);
   const [isSaving, setIsSaving] = useState(false);
-    const [test2FaOpen, setTest2FaOpen] = useState(false);
+  const [test2FaOpen, setTest2FaOpen] = useState(false);
+
+  // Sync tab if URL changes (e.g. from sidebar clicks)
+  useEffect(() => {
+    if (currentTabParam && currentTabParam !== activeTab) {
+      setActiveTab(currentTabParam);
+    }
+  }, [currentTabParam]);
+
+  const handleTabChange = (val: string) => {
+    setActiveTab(val);
+    router.replace(`/dashboard/super-admin?tab=${val}`, { scroll: false });
+  };
 
   // Load existing config on mount
   useEffect(() => {
@@ -123,39 +142,51 @@ export default function SuperAdminPage() {
     await executeSecureAction(
       'superAdminPolicyChange',
       {
-        title: 'Super Admin Policy Authorization',
-        description: 'Authorize changes to the Universal 2FA Policy Tree and governance rules.',
+        title: isPunjabi ? 'ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ ਪ੍ਰਵਾਨਗੀ' : 'Super Admin Policy Authorization',
+        description: isPunjabi
+          ? 'ਦੋਹਰੀ ਸੁਰੱਖਿਆ ਨਿਯਮਾਵਲੀ ਅਤੇ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮਾਂ ਵਿੱਚ ਤਬਦੀਲੀ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ।'
+          : 'Authorize changes to the Universal 2FA Policy Tree and governance rules.',
       },
       async () => {
         setIsSaving(true);
         try {
           await setDoc(doc(db, 'system_settings', 'super_admin_config'), { ...config, updatedAt: new Date().toISOString(), updatedBy: currentUserProfile?.uid }, { merge: true });
-          toast({ title: 'Configuration saved', description: 'Super Admin Universal 2FA policies are now active across the institution.' });
+          toast({
+            title: isPunjabi ? 'ਸੰਰਚਨਾ ਸੁਰੱਖਿਅਤ ਕੀਤੀ ਗਈ' : 'Configuration saved',
+            description: isPunjabi
+              ? 'ਕੇਂਦਰੀ ਸੁਰੱਖਿਆ ਨਿਯਮ ਸਫਲਤਾਪੂਰਵਕ ਲਾਗੂ ਹੋ ਗਏ ਹਨ।'
+              : 'Super Admin Universal 2FA policies are now active across the institution.'
+          });
         } catch (error: any) {
-          toast({ variant: 'destructive', title: 'Save failed', description: error?.message || 'Could not save configuration.' });
+          toast({
+            variant: 'destructive',
+            title: isPunjabi ? 'ਸੁਰੱਖਿਅਤ ਨਹੀਂ ਹੋ ਸਕਿਆ' : 'Save failed',
+            description: error?.message || 'Could not save configuration.'
+          });
         } finally { setIsSaving(false); }
       }
     );
   };
 
   const tabs: [string, string][] = [
-    ['workflow_management', 'Workflow & Role Governance'],
-    ['root_engine', 'Root Workflow Engine'],
-    ['branches', 'Branch Overlord'],
-    ['activity_trail', 'Activity Trail (One Slide)'],
-    ['database', 'Firestore Console'],
-    ['broadcast', 'Global Broadcast'],
-    ['ip_tracking', 'Device & IP Radar'],
-    ['fye_rollover', 'FYE Rollover'],
-    ['geo_fence', 'Security Geo-Fence'],
-    ['report_builder', 'Custom Reports'],
-    ['disaster_recovery', 'Disaster Recovery'],
-    ['budgets', 'Budget Builder'],
-    ['fees', 'Fee Management'],
-    ['auth', 'Dual 2FA Tree'],
-    ['features', 'Feature Flags'],
-    ['role_matrix', 'Role Slide Permissions'],
-    ['security', 'Security & Sessions'],
+    ['smtp_super_control', isPunjabi ? 'ਕੇਂਦਰੀ ਈਮੇਲ ਗੇਟਵੇ (SMTP)' : 'Central Email Gateway (SMTP)'],
+    ['workflow_smtp_control', isPunjabi ? 'ਕਾਰਜ-ਪ੍ਰਣਾਲੀ ਈਮੇਲ ਸੁਨੇਹੇ (Workflow SMTP)' : 'Workflow Event Notifications (SMTP)'],
+    ['biometric_sql_console', isPunjabi ? 'ਬਾਇਓਮੈਟ੍ਰਿਕ SQL ਵੈੱਬਹੁੱਕ' : 'Biometric Machine & SQL Webhook'],
+    ['workflow_management', isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਅਧਿਕਾਰ ਨਿਯਮ' : 'Workflow & Approval Rules'],
+    ['root_engine', isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਪ੍ਰਣਾਲੀ ਅਤੇ ਕੰਟਰੋਲ' : 'Approval Engine & Controls'],
+    ['branches', isPunjabi ? 'ਸ਼ਾਖਾਵਾਂ ਅਤੇ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧ' : 'Gurdwaras & Section Offices'],
+    ['activity_trail', isPunjabi ? 'ਆਡਿਟ ਲੌਗ ਅਤੇ ਕਾਰਵਾਈ ਰਿਕਾਰਡ' : 'Audit Log & Activity Trail'],
+    ['database', isPunjabi ? 'ਕੇਂਦਰੀ ਡਾਟਾਬੇਸ ਪ੍ਰਬੰਧਨ' : 'Central Database Console'],
+    ['broadcast', isPunjabi ? 'ਕੇਂਦਰੀ ਸੂਚਨਾ ਅਤੇ ਹੁਕਮਨਾਮੇ' : 'Central Circulars & Notices'],
+    ['ip_tracking', isPunjabi ? 'ਅਧਿਕਾਰਤ ਯੰਤਰ ਅਤੇ ਲੌਗਿਨ ਸੁਰੱਖਿਆ' : 'Authorized Terminals & Security'],
+    ['fye_rollover', isPunjabi ? 'ਵਿੱਤੀ ਸਾਲ ਕਲੋਜ਼ਿੰਗ' : 'Financial Year Closing'],
+    ['geo_fence', isPunjabi ? 'ਦਫ਼ਤਰੀ ਭੂਗੋਲਿਕ ਸੀਮਾ (ਜੀਓ-ਫੈਂਸ)' : 'Office Geo-Fence Boundaries'],
+    ['report_builder', isPunjabi ? 'ਸੰਸਥਾਗਤ ਰਿਪੋਰਟਾਂ' : 'Institutional Reports Registry'],
+    ['disaster_recovery', isPunjabi ? 'ਡਾਟਾ ਬੈਕਅੱਪ ਅਤੇ ਪੁਨਰ-ਪ੍ਰਾਪਤੀ' : 'Data Backup & Recovery'],
+    ['auth', isPunjabi ? 'ਦੋਹਰੀ ਸੁਰੱਖਿਆ ਪ੍ਰਣਾਲੀ (2FA)' : 'Dual Security & 2FA Rules'],
+    ['features', isPunjabi ? 'ਚਾਲੂ ਸਿਸਟਮ ਮੌਡਿਊਲ' : 'Active Institutional Modules'],
+    ['role_matrix', isPunjabi ? 'ਮੌਡਿਊਲ ਅਤੇ ਸਲਾਈਡ ਅਧਿਕਾਰ' : 'Module & Slide Permissions'],
+    ['security', isPunjabi ? 'ਸੈਸ਼ਨ ਅਤੇ ਸੁਰੱਖਿਆ ਪ੍ਰਬੰਧ' : 'Session & Security Rules'],
   ];
 
   return (
@@ -165,18 +196,26 @@ export default function SuperAdminPage() {
           <ShieldCheck className="h-7 w-7 text-amber-400" />
         </div>
         <div>
-          <p className="text-xs font-black uppercase tracking-[0.25em] text-primary">Restricted Control Plane</p>
-          <h1 className="text-3xl font-black tracking-tight">Super Admin Control Plane</h1>
-          <p className="text-muted-foreground">Master System Engine, Universal Audit Trail, Firestore Console & Governance Rules.</p>
+          <p className="text-xs font-black uppercase tracking-[0.25em] text-primary">
+            {isPunjabi ? 'ਕੇਂਦਰੀ ਪ੍ਰਬੰਧਕੀ ਦਫ਼ਤਰ' : 'Central Governance Office'}
+          </p>
+          <h1 className="text-3xl font-black tracking-tight">
+            {isPunjabi ? 'ਕੇਂਦਰੀ ਪ੍ਰਬੰਧਕੀ ਕੰਟਰੋਲ (Super Admin)' : 'Central Institutional Governance'}
+          </h1>
+          <p className="text-muted-foreground">
+            {isPunjabi
+              ? 'ਸੰਸਥਾਗਤ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ, ਕੇਂਦਰੀ ਆਡਿਟ ਲੌਗ, ਡਾਟਾਬੇਸ ਅਤੇ ਅਧਿਕਾਰ ਪ੍ਰਣਾਲੀ।'
+              : 'Institutional Governance Rules, Central Audit Log, Database Console & System Permissions.'}
+          </p>
         </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-4">
         {[
-          ['Administrators', admins.length, Users],
-          ['Branch Offices', branches.length, Users],
-          ['Suspended Accounts', suspended.length, LockKeyhole],
-          ['Pending Invitations', pending.length, Mail],
+          [isPunjabi ? 'ਮੁੱਖ ਪ੍ਰਬੰਧਕ' : 'Central Administrators', admins.length, Users],
+          [isPunjabi ? 'ਸ਼ਾਖਾਵਾਂ / ਗੁਰਦੁਆਰਾ ਦਫ਼ਤਰ' : 'Gurdwaras & Section Offices', branches.length, Users],
+          [isPunjabi ? 'ਰੋਕੇ ਗਏ ਖਾਤੇ' : 'Suspended Accounts', suspended.length, LockKeyhole],
+          [isPunjabi ? 'ਬਕਾਇਆ ਸੱਦੇ' : 'Pending Invitations', pending.length, Mail],
         ].map(([label, count, Icon]: any) => (
           <div key={label} className="rounded-2xl border bg-card p-5 shadow-sm">
             <div className="flex items-center justify-between">
@@ -188,7 +227,7 @@ export default function SuperAdminPage() {
         ))}
       </div>
 
-      <Tabs defaultValue="workflow_management" className="space-y-6">
+      <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-6">
         <TabsList className="flex flex-wrap gap-2 h-auto bg-transparent p-0">
           {tabs.map(([value, label]) => (
             <TabsTrigger key={value} value={value} className="min-h-10 text-[11px] font-black border bg-card shadow-sm px-4 rounded-xl">
@@ -198,6 +237,21 @@ export default function SuperAdminPage() {
         </TabsList>
 
         <div className="rounded-3xl border bg-card p-6 shadow-sm">
+          {/* TAB: CENTRAL SMTP ROOT CONTROL */}
+          <TabsContent value="smtp_super_control" className="mt-0">
+            <SmtpSuperControl />
+          </TabsContent>
+
+          {/* TAB: WORKFLOW EVENT SMTP CONTROL */}
+          <TabsContent value="workflow_smtp_control" className="mt-0">
+            <WorkflowSmtpControl />
+          </TabsContent>
+
+          {/* TAB: BIOMETRIC SQL WEBHOOK & DATA TABLE */}
+          <TabsContent value="biometric_sql_console" className="mt-0">
+            <BiometricSqlConsole />
+          </TabsContent>
+
           {/* TAB 0: CENTRAL WORKFLOW & ROLE MANAGEMENT */}
           <TabsContent value="workflow_management" className="mt-0">
             <WorkflowRoleManagement />
@@ -246,14 +300,6 @@ export default function SuperAdminPage() {
 
           <TabsContent value="disaster_recovery" className="mt-0">
             <DisasterRecovery />
-          </TabsContent>
-          
-          <TabsContent value="budgets" className="mt-0">
-            <BudgetsHub />
-          </TabsContent>
-
-          <TabsContent value="fees" className="mt-0">
-            <FeesHub />
           </TabsContent>
 
           {/* TAB: ROLE MATRIX */}
@@ -576,3 +622,22 @@ export default function SuperAdminPage() {
 function Heading({ icon: Icon, title }: { icon: typeof Mail; title: string }) { return <div className="flex items-center gap-3"><Icon className="h-5 w-5 text-primary" /><h2 className="text-lg font-black">{title}</h2></div>; }
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <div className="space-y-2"><Label className="text-xs font-black uppercase tracking-wider">{label}</Label>{children}</div>; }
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) { return <div className="flex items-center justify-between rounded-xl border p-4"><Label className="font-bold">{label}</Label><Switch checked={checked} onCheckedChange={onChange} /></div>; }
+
+export default function SuperAdminPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-[60svh] w-full items-center justify-center">
+          <div className="flex flex-col items-center gap-4 text-slate-900 dark:text-slate-100">
+            <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
+              Loading Super Admin Control Plane...
+            </p>
+          </div>
+        </div>
+      }
+    >
+      <SuperAdminPageContent />
+    </Suspense>
+  );
+}

@@ -14,10 +14,12 @@ import { BudgetDocument } from '@/types/budget-builder';
 import { SEED_SGPC_BUDGET } from '@/app/dashboard/budgets/seed-sgpc-budget';
 import { BudgetReportView } from '@/app/dashboard/budgets/budget-report-view';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useLanguage } from '@/context/language-context';
 
 export const dynamic = 'force-dynamic';
 
 function BudgetSummaryReportContent() {
+  const { isPunjabi, t } = useLanguage();
   const [budgets, setBudgets] = React.useState<BudgetDocument[]>([SEED_SGPC_BUDGET]);
   const [selectedBudgetId, setSelectedBudgetId] = React.useState<string>(SEED_SGPC_BUDGET.budgetId);
   const [loading, setLoading] = React.useState(true);
@@ -52,15 +54,18 @@ function BudgetSummaryReportContent() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <Link href="/dashboard/budgets" className="text-xs text-brand-600 hover:underline flex items-center gap-1">
-              <ArrowLeft className="w-3 h-3" /> Back to Budget Builder
+            <Link href="/dashboard/budgets" className="text-xs text-brand-600 hover:underline flex items-center gap-1 font-semibold">
+              <ArrowLeft className="w-3 h-3" />
+              {isPunjabi ? 'ਬਜਟ ਬਿਲਡਰ ਤੇ ਵਾਪਸ ਜਾਓ' : 'Back to Budget Builder'}
             </Link>
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            Institutional Budget Summary Report
+            {isPunjabi ? 'ਸੰਸਥਾਗਤ ਬਜਟ ਰਿਪੋਰਟ' : 'Institutional Budget Summary Report'}
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Official SGPC dynamic summary statement formatted with Income, P/L Support, and 61 Operating Expense Heads.
+            {isPunjabi
+              ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ ਅਧੀਨ ਆਮਦਨ, ਵਿੱਤੀ ਸਹਾਇਤਾ ਅਤੇ ੬੧ ਖ਼ਰਚਾ ਮੱਦਾਂ ਦਾ ਅਧਿਕਾਰਤ ਵਿੱਤੀ ਵੇਰਵਾ।'
+              : 'Official SGPC dynamic summary statement formatted with Income, P/L Support, and 61 Operating Expense Heads.'}
           </p>
         </div>
 

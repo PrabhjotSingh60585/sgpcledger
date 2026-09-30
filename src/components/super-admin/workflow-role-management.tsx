@@ -458,7 +458,7 @@ export function WorkflowRoleManagement() {
         admin++;
       } else if (role === 'branch' || email === 'babaajapalsingh@gmail.com' || email === 'babaajapalsingh@gamil.com') {
         branch++;
-      } else if (role === 'user' || role === 'staff') {
+      } else if (role === 'user' || (role as string) === 'staff') {
         staff++;
       }
     }

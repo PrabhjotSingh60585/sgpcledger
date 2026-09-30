@@ -3,11 +3,13 @@
 import * as React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Printer, FileSpreadsheet, FileDown, ShieldCheck } from 'lucide-react';
+import { Printer, FileSpreadsheet, FileDown, ShieldCheck, Languages } from 'lucide-react';
 import { BudgetDocument, BudgetHeadRow } from '@/types/budget-builder';
 import { exportBudgetToExcelFile, generateBudgetSummaryPdf } from '@/lib/budget-storage';
 import { useToast } from '@/hooks/use-toast';
+import { useLanguage } from '@/context/language-context';
+
+export type ReportLangMode = 'pa' | 'bilingual' | 'en';
 
 interface BudgetReportViewProps {
   budget: BudgetDocument;
@@ -15,6 +17,19 @@ interface BudgetReportViewProps {
 
 export function BudgetReportView({ budget }: BudgetReportViewProps) {
   const { toast } = useToast();
+  const { isPunjabi, toGurmukhiDigits } = useLanguage();
+
+  // Three-mode language support: Punjabi (Gurmukhi), Bilingual (SGPC standard), or English
+  const [langMode, setLangMode] = React.useState<ReportLangMode>(isPunjabi ? 'pa' : 'bilingual');
+  const [useGurmukhiDigits, setUseGurmukhiDigits] = React.useState(false);
+
+  // Sync mode if app language changes
+  React.useEffect(() => {
+    if (isPunjabi && langMode === 'en') {
+      setLangMode('pa');
+    }
+  }, [isPunjabi]);
+
   const historicalHeaders = budget.historicalYearHeaders && budget.historicalYearHeaders.length === 3
     ? budget.historicalYearHeaders
     : ['2022-23', '2023-24', '2024-25'];
@@ -99,7 +114,16 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     demand: Math.max(0, totalIncomeAndPl.demand - expenseSum.demand)
   };
 
-  const fmt = (n: number) => (n ? n.toLocaleString('en-IN') : '-');
+  // Formatter respecting number system preference
+  const fmt = (n: number) => {
+    if (!n) return '-';
+    const standard = n.toLocaleString('en-IN');
+    return useGurmukhiDigits ? toGurmukhiDigits(standard) : standard;
+  };
+
+  const formatSortOrder = (sortOrder: number) => {
+    return useGurmukhiDigits ? toGurmukhiDigits(sortOrder) : String(sortOrder);
+  };
 
   // Export handlers
   const handleExportExcel = () => {
@@ -114,7 +138,10 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      toast({ title: 'Excel Export Complete', description: 'Generated official Budget Report Excel.' });
+      toast({
+        title: langMode === 'pa' ? 'ਐਕਸਲ ਡਾਊਨਲੋਡ ਪੂਰਾ ਹੋਇਆ' : 'Excel Export Complete',
+        description: langMode === 'pa' ? 'ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ ਐਕਸਲ ਫਾਈਲ ਡਾਊਨਲੋਡ ਹੋ ਗਈ ਹੈ।' : 'Generated official Budget Report Excel.'
+      });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
     }
@@ -124,7 +151,10 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     try {
       const doc = generateBudgetSummaryPdf(budget);
       doc.save(`SGPC_Budget_Summary_${budget.financialYear}_${budget.budgetId}.pdf`);
-      toast({ title: 'PDF Export Complete', description: 'Downloaded official legal landscape summary PDF.' });
+      toast({
+        title: langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਪੂਰਾ ਹੋਇਆ' : 'PDF Export Complete',
+        description: langMode === 'pa' ? 'ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਹੋ ਗਈ ਹੈ।' : 'Downloaded official legal landscape summary PDF.'
+      });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
     }
@@ -134,32 +164,113 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
     window.print();
   };
 
+  // Render Head Title according to selected language mode
+  const renderHeadTitle = (h: BudgetHeadRow) => {
+    if (langMode === 'pa') {
+      return (
+        <span className="font-semibold text-slate-900">
+          {h.punjabiName || h.englishName}
+        </span>
+      );
+    }
+    if (langMode === 'en') {
+      return (
+        <span>
+          <span className="font-semibold text-slate-900">{h.englishName}</span>{' '}
+          {h.punjabiName && <span className="text-[10px] text-slate-500 font-normal">({h.punjabiName})</span>}
+        </span>
+      );
+    }
+    // Bilingual mode
+    return (
+      <span>
+        <span className="font-bold text-slate-950">{h.punjabiName}</span>{' '}
+        <span className="text-[10px] text-slate-500 font-medium">({h.englishName})</span>
+      </span>
+    );
+  };
+
   return (
     <div className="space-y-6">
       {/* Action Bar (Hidden in Print) */}
-      <div className="flex items-center justify-between bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm print:hidden">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm print:hidden">
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5 text-brand-600" />
-            Official Dynamic SGPC Budget Report
+            <ShieldCheck className="w-5 h-5 text-amber-600 dark:text-amber-400" />
+            {langMode === 'pa'
+              ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ ਬਜਟ ਰਿਪੋਰਟ'
+              : langMode === 'bilingual'
+              ? 'ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਬਜਟ ਰਿਪੋਰਟ (Official SGPC Budget Report)'
+              : 'Official Dynamic SGPC Budget Report'}
           </h2>
-          <p className="text-xs text-muted-foreground">
-            Print-ready report template formatted according to official Directorate of Education SGPC standards.
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {langMode === 'pa'
+              ? 'ਵਿੱਤ ਅਤੇ ਲੇਖਾ ਵਿਭਾਗ ਦੇ ਮਿਆਰੀ ਨਿਯਮਾਂ ਅਨੁਸਾਰ ਤਿਆਰ ਕੀਤੀ ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ।'
+              : 'Print-ready report template formatted according to official Directorate of Education SGPC standards.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleExportExcel} className="gap-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Language Switcher Pills */}
+          <div className="flex items-center p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 shadow-inner">
+            <Languages className="w-3.5 h-3.5 text-slate-500 mx-2 shrink-0" />
+            <Button
+              type="button"
+              variant={langMode === 'pa' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-7 px-3 text-xs font-bold rounded-lg transition-all"
+              onClick={() => setLangMode('pa')}
+            >
+              ਪੰਜਾਬੀ
+            </Button>
+            <Button
+              type="button"
+              variant={langMode === 'bilingual' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-7 px-3 text-xs font-bold rounded-lg transition-all"
+              onClick={() => setLangMode('bilingual')}
+            >
+              ਦੋਭਾਸ਼ੀ
+            </Button>
+            <Button
+              type="button"
+              variant={langMode === 'en' ? 'default' : 'ghost'}
+              size="sm"
+              className="h-7 px-3 text-xs font-bold rounded-lg transition-all"
+              onClick={() => setLangMode('en')}
+            >
+              English
+            </Button>
+            <div className="h-4 w-[1px] bg-slate-300 dark:bg-slate-700 mx-1.5" />
+            <Button
+              type="button"
+              variant={useGurmukhiDigits ? 'default' : 'ghost'}
+              size="sm"
+              className="h-7 px-2.5 text-xs font-mono font-bold rounded-lg transition-all"
+              onClick={() => setUseGurmukhiDigits((prev) => !prev)}
+              title={useGurmukhiDigits ? 'Switch to Standard Digits (1,234)' : 'Switch to Gurmukhi Digits (੧,੨੩੪)'}
+            >
+              {useGurmukhiDigits ? '੧੨੩ (Gurmukhi)' : '123 (Standard)'}
+            </Button>
+          </div>
+
+          <Button variant="outline" size="sm" onClick={handleExportExcel} className="gap-1.5 text-xs rounded-xl h-9">
             <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
-            Download Excel (.xlsx)
+            <span className="hidden sm:inline">
+              {langMode === 'pa' ? 'ਐਕਸਲ ਡਾਊਨਲੋਡ' : 'Download Excel'}
+            </span>
           </Button>
-          <Button variant="outline" size="sm" onClick={handleExportPdf} className="gap-1.5 text-xs">
+
+          <Button variant="outline" size="sm" onClick={handleExportPdf} className="gap-1.5 text-xs rounded-xl h-9">
             <FileDown className="w-4 h-4 text-rose-600" />
-            Download PDF
+            <span className="hidden sm:inline">
+              {langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ' : 'Download PDF'}
+            </span>
           </Button>
-          <Button size="sm" onClick={handlePrint} className="gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs">
+
+          <Button size="sm" onClick={handlePrint} className="gap-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs rounded-xl h-9 shadow-sm">
             <Printer className="w-4 h-4" />
-            Print Official Report
+            <span>{langMode === 'pa' ? 'ਪ੍ਰਿੰਟ ਕਰੋ' : 'Print Official Report'}</span>
           </Button>
         </div>
       </div>
@@ -167,27 +278,62 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
       {/* Official Report Document Body */}
       <Card className="border border-slate-300 dark:border-slate-700 shadow-md bg-white text-slate-900 print:border-none print:shadow-none print:m-0">
         <CardContent className="p-8 sm:p-12 space-y-6">
-          {/* Official Header */}
-          <div className="text-center space-y-2 border-b pb-6">
-            <div className="text-xl font-serif font-black tracking-wider text-slate-900">
+          {/* Official SGPC Institutional Header */}
+          <div className="text-center space-y-2 border-b border-slate-300 pb-6">
+            <div className="text-2xl font-serif font-black tracking-wider text-slate-950">
               ੴ ਵਾਹਿਗੁਰੂ ਜੀ ਕੀ ਫਤਹਿ॥
             </div>
-            <div className="text-2xl font-bold tracking-tight uppercase text-brand-950">
+            <div className="text-sm font-bold uppercase tracking-widest text-slate-700">
+              {langMode === 'pa'
+                ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ'
+                : langMode === 'bilingual'
+                ? 'ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ, ਸ੍ਰੀ ਅੰਮ੍ਰਿਤਸਰ (Shiromani Gurdwara Parbandhak Committee)'
+                : 'Shiromani Gurdwara Parbandhak Committee, Sri Amritsar'}
+            </div>
+            <div className="text-2xl font-black tracking-tight uppercase text-amber-950 pt-1">
               {budget.institutionName || budget.budgetHead}
             </div>
-            <div className="text-sm font-semibold tracking-wide text-slate-700">
-              BUDGET NAME: <span className="font-bold text-slate-900">{budget.budgetName.toUpperCase()}</span>
-              {' • '}
-              BUDGET HEAD: <span className="font-bold text-slate-900">{budget.budgetHead.toUpperCase()}</span>
+            <div className="text-sm font-semibold tracking-wide text-slate-800">
+              {langMode === 'pa' ? (
+                <>
+                  ਬਜਟ ਦਾ ਨਾਮ: <span className="font-black text-slate-950">{budget.budgetName.toUpperCase()}</span>
+                  {' • '}
+                  ਬਜਟ ਮੱਦ: <span className="font-black text-slate-950">{budget.budgetHead.toUpperCase()}</span>
+                </>
+              ) : langMode === 'bilingual' ? (
+                <>
+                  ਬਜਟ ਨਾਮ / BUDGET: <span className="font-black text-slate-950">{budget.budgetName.toUpperCase()}</span>
+                  {' • '}
+                  ਮੱਦ / HEAD: <span className="font-black text-slate-950">{budget.budgetHead.toUpperCase()}</span>
+                </>
+              ) : (
+                <>
+                  BUDGET NAME: <span className="font-black text-slate-950">{budget.budgetName.toUpperCase()}</span>
+                  {' • '}
+                  BUDGET HEAD: <span className="font-black text-slate-950">{budget.budgetHead.toUpperCase()}</span>
+                </>
+              )}
             </div>
-            <div className="flex items-center justify-center gap-4 text-xs font-mono font-medium text-slate-600 pt-1">
-              <span>FINANCIAL YEAR: <strong>{budget.financialYear}</strong></span>
+            <div className="flex flex-wrap items-center justify-center gap-4 text-xs font-mono font-medium text-slate-600 pt-2">
+              <span>
+                {langMode === 'pa' ? 'ਵਿੱਤੀ ਸਾਲ:' : 'FINANCIAL YEAR:'}{' '}
+                <strong className="text-slate-900">{useGurmukhiDigits ? toGurmukhiDigits(budget.financialYear) : budget.financialYear}</strong>
+              </span>
               <span>•</span>
-              <span>BUDGET ID: <strong>{budget.budgetId}</strong></span>
+              <span>
+                {langMode === 'pa' ? 'ਬਜਟ ਆਈ.ਡੀ:' : 'BUDGET ID:'}{' '}
+                <strong className="text-slate-900">{budget.budgetId}</strong>
+              </span>
               <span>•</span>
-              <span>VERSION: <strong>{budget.version}</strong></span>
+              <span>
+                {langMode === 'pa' ? 'ਵਰਜਨ:' : 'VERSION:'}{' '}
+                <strong className="text-slate-900">{budget.version}</strong>
+              </span>
               <span>•</span>
-              <span>STATUS: <strong>{budget.status}</strong></span>
+              <span>
+                {langMode === 'pa' ? 'ਸਥਿਤੀ:' : 'STATUS:'}{' '}
+                <strong className="uppercase text-amber-800 font-bold">{budget.status}</strong>
+              </span>
             </div>
           </div>
 
@@ -196,35 +342,80 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
             <table className="w-full text-[11px] border-collapse border border-slate-400">
               <thead>
                 <tr className="bg-slate-200 text-slate-900 border-b border-slate-400">
-                  <th className="border border-slate-400 p-2 text-center w-10">S.No</th>
-                  <th className="border border-slate-400 p-2 text-left min-w-[200px]">ਨਾਮ ਖਾਤਾ (Account Head)</th>
-                  <th className="border border-slate-400 p-2 text-right w-20">{historicalHeaders[0]}</th>
-                  <th className="border border-slate-400 p-2 text-right w-20">{historicalHeaders[1]}</th>
-                  <th className="border border-slate-400 p-2 text-right w-20">{historicalHeaders[2]}</th>
-                  <th className="border border-slate-400 p-2 text-right w-20">Q1</th>
-                  <th className="border border-slate-400 p-2 text-right w-20">Q2</th>
-                  <th className="border border-slate-400 p-2 text-right w-20">Q3</th>
-                  <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-slate-300/60">Q1+Q2+Q3</th>
-                  <th className="border border-slate-400 p-2 text-right w-20">Q4</th>
-                  <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-slate-300/80">{budget.financialYear} Total</th>
-                  <th className="border border-slate-400 p-2 text-right w-24 font-bold">Approved Budget</th>
-                  <th className="border border-slate-400 p-2 text-right w-24">Demand</th>
+                  <th className="border border-slate-400 p-2 text-center w-12">
+                    {langMode === 'pa' ? 'ਲੜੀ' : langMode === 'bilingual' ? 'ਲੜੀ (S.No)' : 'S.No'}
+                  </th>
+                  <th className="border border-slate-400 p-2 text-left min-w-[220px]">
+                    {langMode === 'pa'
+                      ? 'ਨਾਮ ਖਾਤਾ'
+                      : langMode === 'bilingual'
+                      ? 'ਨਾਮ ਖਾਤਾ (Account Head)'
+                      : 'Account Head'}
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-20">
+                    {historicalHeaders[0]}
+                    <span className="block text-[9px] font-normal text-slate-600">
+                      {langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}
+                    </span>
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-20">
+                    {historicalHeaders[1]}
+                    <span className="block text-[9px] font-normal text-slate-600">
+                      {langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}
+                    </span>
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-20">
+                    {historicalHeaders[2]}
+                    <span className="block text-[9px] font-normal text-slate-600">
+                      {langMode === 'pa' ? 'ਅਸਲ' : 'Actual'}
+                    </span>
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-20">
+                    {langMode === 'pa' ? 'ਤਿਮਾਹੀ ੧' : 'Q1'}
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-20">
+                    {langMode === 'pa' ? 'ਤਿਮਾਹੀ ੨' : 'Q2'}
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-20">
+                    {langMode === 'pa' ? 'ਤਿਮਾਹੀ ੩' : 'Q3'}
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-slate-300/60">
+                    {langMode === 'pa' ? '੯ ਮਹੀਨੇ ਜੋੜ' : 'Q1+Q2+Q3'}
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-20">
+                    {langMode === 'pa' ? 'ਤਿਮਾਹੀ ੪' : 'Q4'}
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-slate-300/80">
+                    {langMode === 'pa' ? 'ਸਾਲਾਨਾ ਕੁੱਲ' : `${budget.financialYear} Total`}
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-24 font-bold bg-amber-100/50">
+                    {langMode === 'pa' ? 'ਪ੍ਰਵਾਨਿਤ ਬਜਟ' : 'Approved Budget'}
+                  </th>
+                  <th className="border border-slate-400 p-2 text-right w-24">
+                    {langMode === 'pa' ? 'ਅਗਲੇ ਸਾਲ ਮੰਗ' : 'Demand Next Year'}
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {/* 1. INCOME */}
+                {/* 1. INCOME SECTION */}
                 <tr className="bg-blue-100/70 font-bold border-y border-slate-400">
                   <td colSpan={13} className="p-2 text-blue-950 uppercase tracking-wide">
-                    INCOME (ਆਮਦਨ)
+                    {langMode === 'pa'
+                      ? '੧. ਆਮਦਨ (INCOME)'
+                      : langMode === 'bilingual'
+                      ? '੧. ਆਮਦਨ (INCOME HEADS)'
+                      : '1. INCOME HEADS'}
                   </td>
                 </tr>
                 {incomeHeads.map(h => {
                   const c = computeRow(h);
                   return (
-                    <tr key={h.headId} className="border-b border-slate-300 hover:bg-slate-50">
-                      <td className="border-r border-slate-300 p-1.5 text-center font-mono">{h.sortOrder}</td>
-                      <td className="border-r border-slate-300 p-1.5 font-medium">
-                        {h.punjabiName} <span className="text-[10px] text-slate-500">({h.englishName})</span>
+                    <tr key={h.headId} className="border-b border-slate-300 hover:bg-slate-50 transition-colors">
+                      <td className="border-r border-slate-300 p-1.5 text-center font-mono">
+                        {formatSortOrder(h.sortOrder)}
+                      </td>
+                      <td className="border-r border-slate-300 p-1.5">
+                        {renderHeadTitle(h)}
                       </td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y1)}</td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y2)}</td>
@@ -235,14 +426,20 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.q1q2q3)}</td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q4)}</td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.fyTotal)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900">{fmt(c.approved)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900 bg-sky-50/50">{fmt(c.approved)}</td>
                       <td className="p-1.5 text-right font-mono">{fmt(c.demand)}</td>
                     </tr>
                   );
                 })}
                 <tr className="bg-slate-200/90 font-bold border-y-2 border-slate-400">
                   <td className="border-r border-slate-400 p-2 text-center"></td>
-                  <td className="border-r border-slate-400 p-2 font-black">ਆਮਦਨ ਜੋੜ (TOTAL INCOME)</td>
+                  <td className="border-r border-slate-400 p-2 font-black">
+                    {langMode === 'pa'
+                      ? 'ਆਮਦਨ ਜੋੜ'
+                      : langMode === 'bilingual'
+                      ? 'ਆਮਦਨ ਜੋੜ (TOTAL INCOME)'
+                      : 'TOTAL INCOME'}
+                  </td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.y1)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.y2)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.y3)}</td>
@@ -252,28 +449,29 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/70">{fmt(incomeSum.q1q2q3)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(incomeSum.q4)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/90">{fmt(incomeSum.fyTotal)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black">{fmt(incomeSum.approved)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-amber-100/60">{fmt(incomeSum.approved)}</td>
                   <td className="p-2 text-right font-mono font-bold">{fmt(incomeSum.demand)}</td>
                 </tr>
-                <tr className="border-b border-slate-300 text-slate-500 italic">
-                  <td className="border-r border-slate-300 p-1 text-center"></td>
-                  <td className="border-r border-slate-300 p-1">ਘਾਟਾ (Deficit)</td>
-                  <td colSpan={11} className="p-1 text-center">-</td>
-                </tr>
 
-                {/* 2. P/L SUPPORT */}
+                {/* 2. P/L SUPPORT SECTION */}
                 <tr className="bg-amber-100/70 font-bold border-y border-slate-400">
                   <td colSpan={13} className="p-2 text-amber-950 uppercase tracking-wide">
-                    P/L (ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ)
+                    {langMode === 'pa'
+                      ? '੨. ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (P/L)'
+                      : langMode === 'bilingual'
+                      ? '੨. ਵਿੱਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (P/L SUPPORT FROM SGPC FUNDS)'
+                      : '2. P/L FINANCIAL SUPPORT (FROM SGPC FUNDS)'}
                   </td>
                 </tr>
                 {plHeads.map(h => {
                   const c = computeRow(h);
                   return (
-                    <tr key={h.headId} className="border-b border-slate-300 hover:bg-slate-50">
-                      <td className="border-r border-slate-300 p-1.5 text-center font-mono">{h.sortOrder}</td>
-                      <td className="border-r border-slate-300 p-1.5 font-medium">
-                        {h.punjabiName} <span className="text-[10px] text-slate-500">({h.englishName})</span>
+                    <tr key={h.headId} className="border-b border-slate-300 hover:bg-slate-50 transition-colors">
+                      <td className="border-r border-slate-300 p-1.5 text-center font-mono">
+                        {formatSortOrder(h.sortOrder)}
+                      </td>
+                      <td className="border-r border-slate-300 p-1.5">
+                        {renderHeadTitle(h)}
                       </td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y1)}</td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y2)}</td>
@@ -284,14 +482,20 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.q1q2q3)}</td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q4)}</td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.fyTotal)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900">{fmt(c.approved)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900 bg-sky-50/50">{fmt(c.approved)}</td>
                       <td className="p-1.5 text-right font-mono">{fmt(c.demand)}</td>
                     </tr>
                   );
                 })}
                 <tr className="bg-slate-200/90 font-bold border-y border-slate-400">
                   <td className="border-r border-slate-400 p-2 text-center"></td>
-                  <td className="border-r border-slate-400 p-2 font-black">ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋ</td>
+                  <td className="border-r border-slate-400 p-2 font-black">
+                    {langMode === 'pa'
+                      ? 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ'
+                      : langMode === 'bilingual'
+                      ? 'ਕੁੱਲ ਵਿਤੀ ਸਹਾਇਤਾ ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ ਫੰਡਾਂ ਵਿਚੋਂ (TOTAL P/L)'
+                      : 'TOTAL FINANCIAL SUPPORT (P/L)'}
+                  </td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.y1)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.y2)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.y3)}</td>
@@ -301,12 +505,20 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/70">{fmt(plSum.q1q2q3)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(plSum.q4)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/90">{fmt(plSum.fyTotal)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black">{fmt(plSum.approved)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-amber-100/60">{fmt(plSum.approved)}</td>
                   <td className="p-2 text-right font-mono font-bold">{fmt(plSum.demand)}</td>
                 </tr>
+
+                {/* Combined Income + Support */}
                 <tr className="bg-emerald-100/60 font-bold border-y-2 border-slate-500">
                   <td className="border-r border-slate-400 p-2 text-center"></td>
-                  <td className="border-r border-slate-400 p-2 font-black text-emerald-950">ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)</td>
+                  <td className="border-r border-slate-400 p-2 font-black text-emerald-950">
+                    {langMode === 'pa'
+                      ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ)'
+                      : langMode === 'bilingual'
+                      ? 'ਕੁੱਲ ਜੋੜ (ਆਮਦਨ + ਸਹਾਇਤਾ) / TOTAL (INCOME + SUPPORT)'
+                      : 'TOTAL (INCOME + SUPPORT)'}
+                  </td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.y1)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.y2)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.y3)}</td>
@@ -316,23 +528,29 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-emerald-200/60">{fmt(totalIncomeAndPl.q1q2q3)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(totalIncomeAndPl.q4)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-emerald-200/80">{fmt(totalIncomeAndPl.fyTotal)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black">{fmt(totalIncomeAndPl.approved)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-amber-100/60">{fmt(totalIncomeAndPl.approved)}</td>
                   <td className="p-2 text-right font-mono font-bold">{fmt(totalIncomeAndPl.demand)}</td>
                 </tr>
 
-                {/* 3. EXPENSE */}
+                {/* 3. EXPENSE SECTION */}
                 <tr className="bg-rose-100/70 font-bold border-y border-slate-400">
                   <td colSpan={13} className="p-2 text-rose-950 uppercase tracking-wide">
-                    EXPENSE (ਖਰਚੇ — 61 HEADS)
+                    {langMode === 'pa'
+                      ? '੩. ਖ਼ਰਚੇ (EXPENDITURE — ੬੧ ਮੱਦਾਂ)'
+                      : langMode === 'bilingual'
+                      ? '੩. ਖ਼ਰਚੇ (EXPENDITURE — 61 HEADS)'
+                      : '3. EXPENDITURE (61 OPERATING HEADS)'}
                   </td>
                 </tr>
                 {expenseHeads.map(h => {
                   const c = computeRow(h);
                   return (
-                    <tr key={h.headId} className="border-b border-slate-300 hover:bg-slate-50">
-                      <td className="border-r border-slate-300 p-1.5 text-center font-mono">{h.sortOrder}</td>
-                      <td className="border-r border-slate-300 p-1.5 font-medium">
-                        {h.punjabiName} <span className="text-[10px] text-slate-500">({h.englishName})</span>
+                    <tr key={h.headId} className="border-b border-slate-300 hover:bg-slate-50 transition-colors">
+                      <td className="border-r border-slate-300 p-1.5 text-center font-mono">
+                        {formatSortOrder(h.sortOrder)}
+                      </td>
+                      <td className="border-r border-slate-300 p-1.5">
+                        {renderHeadTitle(h)}
                       </td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y1)}</td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.y2)}</td>
@@ -343,14 +561,20 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.q1q2q3)}</td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono">{fmt(c.q4)}</td>
                       <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold bg-slate-100">{fmt(c.fyTotal)}</td>
-                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900">{fmt(c.approved)}</td>
+                      <td className="border-r border-slate-300 p-1.5 text-right font-mono font-bold text-sky-900 bg-sky-50/50">{fmt(c.approved)}</td>
                       <td className="p-1.5 text-right font-mono">{fmt(c.demand)}</td>
                     </tr>
                   );
                 })}
                 <tr className="bg-slate-200/90 font-bold border-y-2 border-slate-400">
                   <td className="border-r border-slate-400 p-2 text-center"></td>
-                  <td className="border-r border-slate-400 p-2 font-black">ਕੁੱਲ ਜੋੜ (TOTAL EXPENSE)</td>
+                  <td className="border-r border-slate-400 p-2 font-black">
+                    {langMode === 'pa'
+                      ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ'
+                      : langMode === 'bilingual'
+                      ? 'ਕੁੱਲ ਖ਼ਰਚਾ ਜੋੜ (TOTAL EXPENDITURE)'
+                      : 'TOTAL EXPENDITURE'}
+                  </td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.y1)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.y2)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.y3)}</td>
@@ -360,12 +584,20 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/70">{fmt(expenseSum.q1q2q3)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono">{fmt(expenseSum.q4)}</td>
                   <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-slate-300/90">{fmt(expenseSum.fyTotal)}</td>
-                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black">{fmt(expenseSum.approved)}</td>
+                  <td className="border-r border-slate-400 p-2 text-right font-mono font-black bg-amber-100/60">{fmt(expenseSum.approved)}</td>
                   <td className="p-2 text-right font-mono font-bold">{fmt(expenseSum.demand)}</td>
                 </tr>
+
+                {/* Surplus Row */}
                 <tr className="bg-amber-50 font-bold border-b border-slate-300">
                   <td className="border-r border-slate-300 p-2 text-center"></td>
-                  <td className="border-r border-slate-300 p-2 text-amber-900 font-bold">ਬੱਚਤ (Surplus)</td>
+                  <td className="border-r border-slate-300 p-2 text-amber-900 font-bold">
+                    {langMode === 'pa'
+                      ? 'ਬੱਚਤ (ਕੁੱਲ ਬੱਚਤ)'
+                      : langMode === 'bilingual'
+                      ? 'ਬੱਚਤ (SURPLUS) / ਘਾਟਾ (DEFICIT)'
+                      : 'SURPLUS / NET SAVINGS'}
+                  </td>
                   <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.y1)}</td>
                   <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.y2)}</td>
                   <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.y3)}</td>
@@ -375,12 +607,20 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <td className="border-r border-slate-300 p-2 text-right font-mono font-bold">{fmt(surplus.q1q2q3)}</td>
                   <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.q4)}</td>
                   <td className="border-r border-slate-300 p-2 text-right font-mono font-bold">{fmt(surplus.fyTotal)}</td>
-                  <td className="border-r border-slate-300 p-2 text-right font-mono">{fmt(surplus.approved)}</td>
+                  <td className="border-r border-slate-300 p-2 text-right font-mono font-bold bg-amber-100/40">{fmt(surplus.approved)}</td>
                   <td className="p-2 text-right font-mono">{fmt(surplus.demand)}</td>
                 </tr>
+
+                {/* Grand Total Balanced Row */}
                 <tr className="bg-slate-300/90 font-black border-t-2 border-slate-500">
                   <td className="border-r border-slate-400 p-2.5 text-center"></td>
-                  <td className="border-r border-slate-400 p-2.5 font-black text-slate-950">ਕੁੱਲ ਜੋੜ (GRAND TOTAL BALANCED)</td>
+                  <td className="border-r border-slate-400 p-2.5 font-black text-slate-950">
+                    {langMode === 'pa'
+                      ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ'
+                      : langMode === 'bilingual'
+                      ? 'ਕੁੱਲ ਸੰਤੁਲਿਤ ਜੋੜ (GRAND TOTAL BALANCED)'
+                      : 'GRAND TOTAL BALANCED'}
+                  </td>
                   <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.y1)}</td>
                   <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.y2)}</td>
                   <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.y3)}</td>
@@ -390,38 +630,65 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
                   <td className="border-r border-slate-400 p-2.5 text-right font-mono font-black">{fmt(totalIncomeAndPl.q1q2q3)}</td>
                   <td className="border-r border-slate-400 p-2.5 text-right font-mono">{fmt(totalIncomeAndPl.q4)}</td>
                   <td className="border-r border-slate-400 p-2.5 text-right font-mono font-black">{fmt(totalIncomeAndPl.fyTotal)}</td>
-                  <td className="border-r border-slate-400 p-2.5 text-right font-mono font-black">{fmt(totalIncomeAndPl.approved)}</td>
+                  <td className="border-r border-slate-400 p-2.5 text-right font-mono font-black bg-amber-200/60">{fmt(totalIncomeAndPl.approved)}</td>
                   <td className="p-2.5 text-right font-mono font-bold">{fmt(totalIncomeAndPl.demand)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
 
-          {/* Signature Certification Block */}
-          <div className="pt-12 grid grid-cols-4 gap-6 text-center text-xs text-slate-600 border-t border-slate-300 mt-12">
+          {/* Official SGPC Signature Certification Block */}
+          <div className="pt-12 grid grid-cols-2 md:grid-cols-4 gap-6 text-center text-xs text-slate-600 border-t border-slate-300 mt-12">
             <div className="space-y-8">
-              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-800">
+              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-850">
                 {budget.preparedBy || 'Accounts Officer'}
               </div>
-              <p className="text-[11px] font-medium text-slate-500">Prepared By</p>
+              <p className="text-[11px] font-bold text-slate-700">
+                {langMode === 'pa'
+                  ? 'ਤਿਆਰ ਕਰਤਾ (ਲੇਖਾਕਾਰ)'
+                  : langMode === 'bilingual'
+                  ? 'ਤਿਆਰ ਕਰਤਾ / Prepared By'
+                  : 'Prepared By (Accountant)'}
+              </p>
             </div>
+
             <div className="space-y-8">
-              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-800">
-                Principal / Incharge
+              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-850">
+                Principal / Incharge / Manager
               </div>
-              <p className="text-[11px] font-medium text-slate-500">Verified By</p>
+              <p className="text-[11px] font-bold text-slate-700">
+                {langMode === 'pa'
+                  ? 'ਪੜਤਾਲ ਕਰਤਾ (ਪ੍ਰਿੰਸੀਪਲ / ਮੈਨੇਜਰ)'
+                  : langMode === 'bilingual'
+                  ? 'ਪੜਤਾਲ ਕਰਤਾ / Verified By'
+                  : 'Verified By (Principal / Manager)'}
+              </p>
             </div>
+
             <div className="space-y-8">
-              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-800">
+              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-850">
                 SGPC Internal Audit Wing
               </div>
-              <p className="text-[11px] font-medium text-slate-500">Audited By</p>
+              <p className="text-[11px] font-bold text-slate-700">
+                {langMode === 'pa'
+                  ? 'ਆਡਿਟ ਸ਼ਾਖਾ (ਸ਼੍ਰੋਮਣੀ ਕਮੇਟੀ)'
+                  : langMode === 'bilingual'
+                  ? 'ਆਡਿਟ ਸ਼ਾਖਾ / Internal Audit Wing'
+                  : 'Audited By (Internal Audit)'}
+              </p>
             </div>
+
             <div className="space-y-8">
-              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-800">
-                {budget.approvedBy || 'Director of Education, SGPC'}
+              <div className="border-b border-slate-400 pb-1 font-semibold text-slate-850">
+                {budget.approvedBy || 'Director / Secretary, SGPC'}
               </div>
-              <p className="text-[11px] font-medium text-slate-500">Approved By (SGPC)</p>
+              <p className="text-[11px] font-bold text-slate-700">
+                {langMode === 'pa'
+                  ? 'ਪ੍ਰਵਾਨਗੀ (ਡਾਇਰੈਕਟਰ / ਸਕੱਤਰ ਸਾਹਿਬ)'
+                  : langMode === 'bilingual'
+                  ? 'ਪ੍ਰਵਾਨਗੀ / Approved By (SGPC)'
+                  : 'Approved By (Secretary / President)'}
+              </p>
             </div>
           </div>
         </CardContent>

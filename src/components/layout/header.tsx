@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { Clock } from './clock';
 import { ClientOnly } from '../client-only';
@@ -19,12 +20,20 @@ import {
   Minimize, 
   Banknote, 
   Fingerprint, 
-  FileText 
+  FileText,
+  Home,
+  Expand,
+  Shrink,
+  Sliders,
+  Terminal,
+  Cpu,
+  Languages,
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useAuth } from '@/firebase';
 import * as React from 'react';
 import { useTheme } from 'next-themes';
+import { useLanguage } from '@/context/language-context';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,6 +52,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 import { NetworkStatusIndicator } from '@/components/network/network-warning-banner';
 import { clearActiveOfflineSession } from '@/lib/offline-auth';
+import { useImmersiveMode } from '@/context/immersive-mode-context';
+import { cn } from '@/lib/utils';
 
 export function Header() {
     const { 
@@ -52,12 +63,15 @@ export function Header() {
       safeNonAdminUsers, 
       selectedUserIdForAdmin, 
       setSelectedUserIdForAdmin,
+      isSuperAdmin,
     } = useData();
+    const { language, setLanguage, toggleLanguage, isPunjabi, t } = useLanguage();
     const auth = useAuth();
     const { setTheme } = useTheme();
     const isAdmin = currentUserRole === 'admin';
     const [isClearCacheOpen, setIsClearCacheOpen] = React.useState(false);
     const [isFullscreen, setIsFullscreen] = React.useState(false);
+    const { isImmersive, toggleImmersive } = useImmersiveMode();
 
     // Full-screen state must reflect BOTH activation paths:
     //  1. Browser/DOM fullscreen (web deployment + header toggle) -> fullscreenchange
@@ -91,17 +105,6 @@ export function Header() {
     const handlePrint = () => {
         if (typeof window !== 'undefined') {
             window.print();
-        }
-    };
-
-    const handleSyncOffline = async () => {
-        if (isSyncing || !syncAllCloudDataToOffline) return;
-        setIsSyncing(true);
-        try {
-            await syncAllCloudDataToOffline();
-        } catch (_) {
-        } finally {
-            setTimeout(() => setIsSyncing(false), 800);
         }
     };
 
@@ -174,6 +177,22 @@ export function Header() {
                     </div>
                 )}
 
+                {/* 5b. LANGUAGE SWITCHER (English / ਪੰਜਾਬੀ) */}
+                <Button
+                    variant="outline"
+                    onClick={toggleLanguage}
+                    className="h-10 px-3 rounded-2xl border border-primary/20 bg-card hover:bg-primary/10 transition-all font-black text-xs gap-1.5 shadow-sm text-slate-800 dark:text-slate-100"
+                    title={isPunjabi ? 'Switch interface to English' : 'ਪੰਜਾਬੀ ਭਾਸ਼ਾ ਚੁਣੋ (Switch to Gurmukhi Punjabi)'}
+                >
+                    <Languages className="h-4 w-4 text-primary" />
+                    <span className="font-bold tracking-tight">
+                        {isPunjabi ? 'ਪੰਜਾਬੀ' : 'English'}
+                    </span>
+                    <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 uppercase font-mono ml-0.5 bg-primary/10 text-primary border-none">
+                        {isPunjabi ? 'PA' : 'EN'}
+                    </Badge>
+                </Button>
+
                 {/* 6. FULLSCREEN TOGGLE */}
                 <Button
                     variant="outline"
@@ -183,6 +202,23 @@ export function Header() {
                     title={isFullscreen ? 'Exit Full Screen (Esc / F11)' : 'Enter Full Screen (F11)'}
                 >
                     {isFullscreen ? <Minimize className="h-4 w-4 text-primary" /> : <Maximize2 className="h-4 w-4" />}
+                </Button>
+
+                {/* 6b. SLIDE FULL SCREEN (immersive) — hides the sidebar + header so the
+                    current slide expands edge-to-edge on every module at once */}
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={toggleImmersive}
+                    className={cn(
+                        "h-10 w-10 rounded-2xl border transition-all",
+                        isImmersive
+                            ? "border-primary bg-primary text-white hover:bg-primary/90 shadow-lg"
+                            : "border-primary/20 bg-card hover:bg-primary/10 text-slate-700 dark:text-slate-200"
+                    )}
+                    title={isImmersive ? 'Exit Slide Full Screen (Esc / Alt+F)' : 'Slide Full Screen — expand this module edge-to-edge (Alt+F)'}
+                >
+                    {isImmersive ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
                 </Button>
 
                 {/* 7. NOTIFICATION CENTER */}
@@ -221,42 +257,93 @@ export function Header() {
 
                         {/* Quick Navigation Links */}
                         <div className="px-1 py-1">
-                            <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground px-3 py-1">Quick Navigation</p>
+                            <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground px-3 py-1">
+                              {isSuperAdmin ? 'Governance Slides' : 'Quick Navigation'}
+                            </p>
                             
-                            <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                <Link href="/dashboard" className="flex items-center w-full">
-                                    <Home className="mr-3 h-4 w-4 text-amber-500" />
-                                    <span className="font-black uppercase text-[10px] tracking-wider">Main Home Dashboard</span>
-                                </Link>
-                            </DropdownMenuItem>
+                            {isSuperAdmin ? (
+                              <>
+                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                    <Link href="/dashboard/super-admin" className="flex items-center w-full">
+                                        <ShieldCheck className="mr-3 h-4 w-4 text-amber-500" />
+                                        <span className="font-black uppercase text-[10px] tracking-wider">Control Plane Home</span>
+                                    </Link>
+                                </DropdownMenuItem>
 
-                            <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                <Link href="/dashboard/salary" className="flex items-center w-full">
-                                    <Banknote className="mr-3 h-4 w-4 text-emerald-500" />
-                                    <span className="font-black uppercase text-[10px] tracking-wider">Staff & Salary Matrix</span>
-                                </Link>
-                            </DropdownMenuItem>
+                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                    <Link href="/dashboard/super-admin?tab=workflow_management" className="flex items-center w-full">
+                                        <Sliders className="mr-3 h-4 w-4 text-emerald-500" />
+                                        <span className="font-black uppercase text-[10px] tracking-wider">
+                                          {isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਅਧਿਕਾਰ ਨਿਯਮ' : 'Workflow & Approval Rules'}
+                                        </span>
+                                    </Link>
+                                </DropdownMenuItem>
 
-                            <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                <Link href="/biometric" className="flex items-center w-full">
-                                    <Fingerprint className="mr-3 h-4 w-4 text-indigo-500" />
-                                    <span className="font-black uppercase text-[10px] tracking-wider">Biometric Punch Terminal</span>
-                                </Link>
-                            </DropdownMenuItem>
+                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                    <Link href="/dashboard/super-admin?tab=branches" className="flex items-center w-full">
+                                        <Building2 className="mr-3 h-4 w-4 text-cyan-400" />
+                                        <span className="font-black uppercase text-[10px] tracking-wider">
+                                          {isPunjabi ? 'ਸ਼ਾਖਾਵਾਂ ਅਤੇ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧ' : 'Gurdwaras & Section Offices'}
+                                        </span>
+                                    </Link>
+                                </DropdownMenuItem>
 
-                            <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                <Link href="/dashboard/reports" className="flex items-center w-full">
-                                    <FileText className="mr-3 h-4 w-4 text-sky-500" />
-                                    <span className="font-black uppercase text-[10px] tracking-wider">Audit Reports Hub</span>
-                                </Link>
-                            </DropdownMenuItem>
+                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                    <Link href="/dashboard/super-admin?tab=activity_trail" className="flex items-center w-full">
+                                        <Terminal className="mr-3 h-4 w-4 text-purple-400" />
+                                        <span className="font-black uppercase text-[10px] tracking-wider">
+                                          {isPunjabi ? 'ਆਡਿਟ ਲੌਗ ਅਤੇ ਕਾਰਵਾਈ ਰਿਕਾਰਡ' : 'Audit Log & Activity Trail'}
+                                        </span>
+                                    </Link>
+                                </DropdownMenuItem>
 
-                            <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                <Link href="/dashboard/settings" className="flex items-center w-full">
-                                    <Settings className="mr-3 h-4 w-4 text-slate-500" />
-                                    <span className="font-black uppercase text-[10px] tracking-wider">System Configuration</span>
-                                </Link>
-                            </DropdownMenuItem>
+                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                    <Link href="/dashboard/super-admin?tab=auth" className="flex items-center w-full">
+                                        <ShieldCheck className="mr-3 h-4 w-4 text-sky-400" />
+                                        <span className="font-black uppercase text-[10px] tracking-wider">
+                                          {isPunjabi ? 'ਦੋਹਰੀ ਸੁਰੱਖਿਆ ਪ੍ਰਣਾਲੀ (2FA)' : 'Dual Security & 2FA Rules'}
+                                        </span>
+                                    </Link>
+                                </DropdownMenuItem>
+                              </>
+                            ) : (
+                              <>
+                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                    <Link href="/dashboard" className="flex items-center w-full">
+                                        <Home className="mr-3 h-4 w-4 text-amber-500" />
+                                        <span className="font-black uppercase text-[10px] tracking-wider">Main Home Dashboard</span>
+                                    </Link>
+                                </DropdownMenuItem>
+
+                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                    <Link href="/dashboard/salary" className="flex items-center w-full">
+                                        <Banknote className="mr-3 h-4 w-4 text-emerald-500" />
+                                        <span className="font-black uppercase text-[10px] tracking-wider">Staff & Salary Matrix</span>
+                                    </Link>
+                                </DropdownMenuItem>
+
+                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                    <Link href="/biometric" className="flex items-center w-full">
+                                        <Fingerprint className="mr-3 h-4 w-4 text-indigo-500" />
+                                        <span className="font-black uppercase text-[10px] tracking-wider">Biometric Punch Terminal</span>
+                                    </Link>
+                                </DropdownMenuItem>
+
+                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                    <Link href="/dashboard/reports" className="flex items-center w-full">
+                                        <FileText className="mr-3 h-4 w-4 text-sky-500" />
+                                        <span className="font-black uppercase text-[10px] tracking-wider">Audit Reports Hub</span>
+                                    </Link>
+                                </DropdownMenuItem>
+
+                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                    <Link href="/dashboard/settings" className="flex items-center w-full">
+                                        <Settings className="mr-3 h-4 w-4 text-slate-500" />
+                                        <span className="font-black uppercase text-[10px] tracking-wider">System Configuration</span>
+                                    </Link>
+                                </DropdownMenuItem>
+                              </>
+                            )}
                         </div>
 
                         <DropdownMenuSeparator className="my-1.5" />
@@ -287,6 +374,41 @@ export function Header() {
                                 </DropdownMenuSubContent>
                             </DropdownMenuPortal>
                         </DropdownMenuSub>
+
+                        <DropdownMenuSub>
+                            <DropdownMenuSubTrigger className="rounded-xl h-10 px-3 focus:bg-primary focus:text-white">
+                                <Languages className="mr-3 h-4 w-4 text-primary" />
+                                <span className="font-black uppercase text-[10px] tracking-wider">
+                                  {isPunjabi ? 'ਭਾਸ਼ਾ (Language)' : 'Language / ਭਾਸ਼ਾ'}
+                                </span>
+                            </DropdownMenuSubTrigger>
+                            <DropdownMenuPortal>
+                                <DropdownMenuSubContent className="shadow-2xl border rounded-2xl p-2 min-w-[170px]">
+                                    <DropdownMenuItem onClick={() => setLanguage('en')} className="font-bold text-[10px] h-10 rounded-xl px-4 flex items-center justify-between">
+                                        <span>English (Institutional)</span>
+                                        {language === 'en' && <span className="text-primary font-black">✓</span>}
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onClick={() => setLanguage('pa')} className="font-bold text-[11px] h-10 rounded-xl px-4 flex items-center justify-between">
+                                        <span>ਪੰਜਾਬੀ (ਗੁਰਮੁਖੀ)</span>
+                                        {language === 'pa' && <span className="text-primary font-black">✓</span>}
+                                    </DropdownMenuItem>
+                                </DropdownMenuSubContent>
+                            </DropdownMenuPortal>
+                        </DropdownMenuSub>
+
+                        {/* Immersive slide full screen */}
+                        <DropdownMenuItem
+                            onSelect={(e) => {
+                                e.preventDefault();
+                                toggleImmersive();
+                            }}
+                            className="cursor-pointer rounded-xl h-10 px-3 focus:bg-primary focus:text-white"
+                        >
+                            {isImmersive ? <Shrink className="mr-3 h-4 w-4 text-primary" /> : <Expand className="mr-3 h-4 w-4 text-primary" />}
+                            <span className="font-black uppercase text-[10px] tracking-wider">
+                                {isImmersive ? 'Exit Slide Full Screen' : 'Slide Full Screen (Alt+F)'}
+                            </span>
+                        </DropdownMenuItem>
 
                         {/* Institutional Engine Badge */}
                         <div className="p-2.5 bg-gradient-to-br from-slate-900 to-slate-950 rounded-2xl border border-slate-800 text-white my-1 shadow-inner">
