@@ -499,30 +499,36 @@ Please suggest potential matched pairs, explain why they match, and point out an
         </Card>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-10">
-        <div className="relative">
-            <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
-            <TabsList className="bg-transparent h-auto w-full flex flex-wrap justify-between gap-4 p-0">
-                {[
-                    { id: 'upload', label: 'Import Flow', icon: Upload },
-                    { id: 'cashbook', label: 'Office Ledger', icon: FileText },
-                    { id: 'reconcile', label: 'Audit Match', icon: Scale },
-                    { id: 'history', label: 'Past Audits', icon: History },
-                ].map(tab => (
-                    <TabsTrigger 
-                        key={tab.id} value={tab.id}
-                        className="flex-1 min-w-[140px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-lg data-[state=active]:-translate-y-1.5 hover:border-primary hover:bg-primary/10 hover:shadow-md hover:-translate-y-1"
-                    >
-                        <div className={cn(
-                            "h-10 w-10 rounded-xl flex items-center justify-center transition-all duration-300",
-                            activeTab === tab.id ? "bg-primary text-white scale-110 shadow-lg" : "bg-muted text-muted-foreground group-hover:bg-primary/20"
-                        )}>
-                            <tab.icon className="h-5 w-5" />
-                        </div>
-                        <span className="text-xs font-black uppercase tracking-tight">{tab.label}</span>
-                    </TabsTrigger>
-                ))}
-            </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
+        <div className="w-full overflow-x-auto no-scrollbar py-1">
+          <TabsList className="h-11 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
+            {[
+              { id: 'upload', label: 'Import Flow', icon: Upload },
+              { id: 'cashbook', label: 'Office Ledger', icon: FileText },
+              { id: 'reconcile', label: 'Audit Match', icon: Scale },
+              { id: 'history', label: 'Past Audits', icon: History },
+            ].map((tab) => {
+              const TabIcon = tab.icon;
+              return (
+                <TabsTrigger
+                  key={tab.id}
+                  value={tab.id}
+                  className={cn(
+                    "flex items-center gap-2 h-9 px-3.5 rounded-xl text-xs font-bold transition-all shrink-0",
+                    "data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black"
+                  )}
+                >
+                  <div className={cn(
+                    "h-6 w-6 rounded-lg flex items-center justify-center transition-all",
+                    activeTab === tab.id ? "bg-primary text-white" : "bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                  )}>
+                    <TabIcon className="h-3.5 w-3.5" />
+                  </div>
+                  <span>{tab.label}</span>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
         </div>
 
         <TabsContent value="upload" className="m-0 focus-visible:ring-0">

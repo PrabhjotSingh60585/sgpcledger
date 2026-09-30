@@ -100,16 +100,16 @@ const fleetItemSchema = z.object({
 const employeeFormSchema = z.object({
   srNo: z.coerce.number().optional(),
   title: z.string().optional(),
-  name: z.string().min(1, "Staff identity/name is required."),
+  name: z.string().min(1, "Staff identity/name is mandatory."),
   groupId: z.string().optional(),
   shiftId: z.string().optional(),
-  designation: z.string().min(1, "Designation is required."),
+  designation: z.string().optional().default("Staff"),
   appointmentDate: z.string().optional(),
   dateOfBirth: z.string().optional(),
   contractStartDate: z.string().optional(),
   contractEndDate: z.string().optional(),
-  calculationSource: z.string().optional(),
-  amount: z.coerce.number().min(0, "Amount is required.").default(0),
+  calculationSource: z.string().optional().default("Basic Salary"),
+  amount: z.coerce.number().min(1, "Salary rate/amount is mandatory.").default(0),
   payScaleName: z.string().optional(),
   grade: z.string().optional(),
   fleet: z.array(fleetItemSchema).optional(),
@@ -119,7 +119,7 @@ const employeeFormSchema = z.object({
   ifscCode: z.string().optional(),
   salaryStructureId: z.string().optional(),
   description: z.string().optional(),
-  biometricId: z.string().optional(),
+  biometricId: z.string().min(1, "Biometric ID is mandatory for all staff."),
   phoneNumber: z.string().optional(),
   privateVanMobile: z.string().optional(),
   contractorId: z.string().optional(),
@@ -1265,14 +1265,34 @@ Identify any staff members with missing or invalid records and generate a struct
                             <CalendarDays className="h-4 w-4" />
                           </Button>
                         )}
-                        <StaffDossierDialog employee={employee} />
+                        <StaffDossierDialog
+                          employee={employee}
+                          defaultTab="salary-desk"
+                          trigger={
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              title="View & Audit Salary Dossier"
+                              className="h-8 px-2.5 rounded-xl border-emerald-300/80 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                            >
+                              <Banknote className="h-3.5 w-3.5 text-emerald-600" />
+                              <span>Salary Dossier</span>
+                            </Button>
+                          }
+                        />
                         {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
                           <>
                             <AddStaffDossierDialog
                               employeeToEdit={employee}
                               trigger={
-                                <Button variant="ghost" size="icon" title="Edit Full Staff Dossier" className="h-8 w-8 rounded-xl hover:bg-primary/10 text-primary">
-                                  <Edit className="h-4 w-4" />
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  title="Edit All Staff Details"
+                                  className="h-8 px-2.5 rounded-xl border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center gap-1.5 shadow-sm"
+                                >
+                                  <Edit className="h-3.5 w-3.5 text-indigo-600" />
+                                  <span>Edit</span>
                                 </Button>
                               }
                             />

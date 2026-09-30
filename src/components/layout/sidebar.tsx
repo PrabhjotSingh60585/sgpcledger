@@ -79,17 +79,25 @@ function Icon3D({
   return (
     <div
       className={cn(
-        'relative flex items-center justify-center h-8 w-8 rounded-xl mr-2.5 shrink-0 transition-all duration-300',
-        gradient,
-        'shadow-[0_4px_10px_rgba(0,0,0,0.35),inset_0_1px_1.5px_rgba(255,255,255,0.45),inset_0_-2px_4px_rgba(0,0,0,0.35)]',
-        isActive
-          ? 'scale-110 rotate-3 shadow-[0_6px_16px_rgba(0,0,0,0.55),inset_0_1.5px_2px_rgba(255,255,255,0.7)] ring-2 ring-white/30'
-          : 'group-hover:scale-105 group-hover:rotate-1'
+        'relative flex items-center justify-center p-1 rounded-2xl mr-2.5 shrink-0 transition-all duration-300',
+        'bg-slate-900/40 border border-white/10 shadow-[inset_0_1px_2px_rgba(255,255,255,0.1),0_2px_6px_rgba(0,0,0,0.3)]',
+        isActive ? 'bg-white/20 border-white/30 shadow-[0_0_15px_rgba(255,255,255,0.2)]' : 'hover:bg-white/10'
       )}
     >
-      {/* 3D Glass Light Sheen */}
-      <div className="absolute inset-x-1.5 top-0.5 h-2 rounded-t-lg bg-white/35 blur-[0.4px] pointer-events-none" />
-      <Icon className="h-4 w-4 text-white drop-shadow-[0_1.5px_2.5px_rgba(0,0,0,0.7)]" />
+      <div
+        className={cn(
+          'relative flex items-center justify-center h-8 w-8 rounded-xl shrink-0 transition-all duration-300',
+          gradient,
+          'shadow-[0_4px_10px_rgba(0,0,0,0.35),inset_0_1px_1.5px_rgba(255,255,255,0.45),inset_0_-2px_4px_rgba(0,0,0,0.35)]',
+          isActive
+            ? 'scale-105 rotate-2 shadow-[0_6px_16px_rgba(0,0,0,0.55),inset_0_1.5px_2px_rgba(255,255,255,0.7)] ring-2 ring-white/40'
+            : 'group-hover:scale-105 group-hover:rotate-1'
+        )}
+      >
+        {/* 3D Glass Light Sheen */}
+        <div className="absolute inset-x-1.5 top-0.5 h-2 rounded-t-lg bg-white/35 blur-[0.4px] pointer-events-none" />
+        <Icon className="h-4 w-4 text-white drop-shadow-[0_1.5px_2.5px_rgba(0,0,0,0.7)]" />
+      </div>
     </div>
   );
 }

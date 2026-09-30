@@ -355,19 +355,18 @@ export function AdvancesClient() {
                  </div>
              </div>
             
-            {viewMode === 'admin' ? (
-                <Tabs value={adminActiveTab} onValueChange={setAdminActiveTab} className="space-y-6">
-                    <div className="flex justify-center border-b">
-                        <TabsList className="bg-transparent h-auto p-0 gap-10">
-                            <TabsTrigger value="summary" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold transition-all">
+                <Tabs value={adminActiveTab} onValueChange={setAdminActiveTab} className="w-full space-y-4">
+                    <div className="w-full overflow-x-auto no-scrollbar py-1">
+                        <TabsList className="h-11 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
+                            <TabsTrigger value="summary" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black">
                                 Monthly Summaries
                                 <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none">{totalSummaries}</Badge>
                             </TabsTrigger>
-                            <TabsTrigger value="requests" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold transition-all">
+                            <TabsTrigger value="requests" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black">
                                 Individual Requests
                                 <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none">{pendingAdminAdvances.length}</Badge>
                             </TabsTrigger>
-                            <TabsTrigger value="ledger" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold transition-all">
+                            <TabsTrigger value="ledger" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black">
                                 Audit Ledger
                             </TabsTrigger>
                         </TabsList>
@@ -438,18 +437,18 @@ export function AdvancesClient() {
                 </Tabs>
             ) : (
                 <Card className="border-none shadow-none bg-transparent">
-                    <Tabs value={userLedgerTab} onValueChange={userLedgerTab => setUserLedgerTab(userLedgerTab)} className="space-y-8">
-                        <div className="flex justify-center border-b">
-                            <TabsList className="bg-transparent h-auto p-0 gap-10">
-                                <TabsTrigger value="request" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold">New Entry</TabsTrigger>
-                                <TabsTrigger value="drafts" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold">
+                    <Tabs value={userLedgerTab} onValueChange={userLedgerTab => setUserLedgerTab(userLedgerTab)} className="w-full space-y-4">
+                        <div className="w-full overflow-x-auto no-scrollbar py-1">
+                            <TabsList className="h-11 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
+                                <TabsTrigger value="request" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black">New Entry</TabsTrigger>
+                                <TabsTrigger value="drafts" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black">
                                     Drafts <Badge variant="secondary" className="ml-2 bg-primary/10 text-primary border-none">{userDraftAdvances.length}</Badge>
                                 </TabsTrigger>
-                                <TabsTrigger value="summary" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold">Summary Report</TabsTrigger>
-                                <TabsTrigger value="pending" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold">
+                                <TabsTrigger value="summary" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black">Summary Report</TabsTrigger>
+                                <TabsTrigger value="pending" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black">
                                     Awaiting Approval <Badge variant="destructive" className="ml-2">{awaitingApprovalAdvances.length}</Badge>
                                 </TabsTrigger>
-                                <TabsTrigger value="approved" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-bold">Approved</TabsTrigger>
+                                <TabsTrigger value="approved" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black">Approved</TabsTrigger>
                             </TabsList>
                         </div>
 

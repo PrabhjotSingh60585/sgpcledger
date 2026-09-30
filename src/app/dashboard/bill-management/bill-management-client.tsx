@@ -235,28 +235,28 @@ export function BillManagementClient() {
         </Card>
       </div>
 
-      <Tabs defaultValue={canAccessPurchaseWorkflow ? "purchase-workflow" : "direct-expense"} className="space-y-10">
-        <div className="flex justify-center border-b">
-            <TabsList className="bg-transparent h-auto p-0 gap-10">
+      <Tabs defaultValue={canAccessPurchaseWorkflow ? "purchase-workflow" : "direct-expense"} className="w-full space-y-4">
+        <div className="w-full overflow-x-auto no-scrollbar py-1">
+          <TabsList className="h-11 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
                 {canAccessPurchaseWorkflow && (
-                    <TabsTrigger value="purchase-workflow" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2">
+                    <TabsTrigger value="purchase-workflow" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black flex items-center gap-2">
                         <ShoppingBag className="h-3.5 w-3.5" />
                         Purchase Workflow
                     </TabsTrigger>
                 )}
                 {canAccessDirectExpense && (
-                    <TabsTrigger value="direct-expense" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2">
+                    <TabsTrigger value="direct-expense" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black flex items-center gap-2">
                         <Receipt className="h-3.5 w-3.5" />
                         Direct Expenses
                     </TabsTrigger>
                 )}
                 {canManageSignatureMatrix && (
-                    <TabsTrigger value="signature-matrix" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2">
+                    <TabsTrigger value="signature-matrix" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black flex items-center gap-2">
                         <FileCheck className="h-3.5 w-3.5" />
                         Signature Matrix
                     </TabsTrigger>
                 )}
-            </TabsList>
+          </TabsList>
         </div>
 
         {canAccessPurchaseWorkflow && (

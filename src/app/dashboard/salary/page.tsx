@@ -130,22 +130,22 @@ export default function SalaryManagementPage() {
   }
 
   return (
-    <div className="space-y-6 md:space-y-10 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6">
-        <div className="space-y-1">
+    <div className="w-full space-y-4 animate-in fade-in duration-500 text-slate-900">
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 border-b pb-4">
+        <div className="space-y-0.5">
             <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[8px] md:text-[10px]">
                 <Banknote className="h-3 w-3" />
                 Payroll Control Center
             </div>
-            <h1 className="text-3xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
+            <h1 className="text-2xl font-black tracking-tight md:text-3xl text-slate-900 dark:text-slate-50">
             {isAdmin ? 'Salary Audit' : 'Salary Desk'}
             </h1>
-            <p className="text-muted-foreground font-medium text-base md:text-lg">
+            <p className="text-muted-foreground font-medium text-xs md:text-sm">
                 Precision payroll management and institutional audit controls.
             </p>
         </div>
         
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
             <GoogleSheetSalarySyncDialog
                 onSyncSuccess={() => {
                     setActiveTab('drafts');
@@ -157,22 +157,22 @@ export default function SalaryManagementPage() {
                 }}
             />
             <Link href="/dashboard/salary/salary-bill">
-                <Button variant="outline" className="h-10 md:h-11 rounded-2xl border-emerald-300/60 bg-emerald-50/60 hover:bg-emerald-100/80 text-emerald-900 dark:text-emerald-300 font-bold text-xs flex items-center gap-2 shadow-sm">
-                    <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <Button variant="outline" className="h-9 rounded-xl border-emerald-300/60 bg-emerald-50/60 hover:bg-emerald-100/80 text-emerald-900 dark:text-emerald-300 font-bold text-xs flex items-center gap-1.5 shadow-sm">
+                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                     <span>Salary Bill (PDF / Excel)</span>
                 </Button>
             </Link>
             {isAdmin && (
-                <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-2xl border shadow-sm group">
-                    <div className="flex items-center gap-2 px-2">
-                        <Filter className="h-3 md:h-4 w-3 md:w-4 text-muted-foreground group-hover:text-primary transition-colors" />
-                        <span className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground">Scope:</span>
+                <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1 rounded-xl border shadow-sm group">
+                    <div className="flex items-center gap-1 px-1.5">
+                        <Filter className="h-3 w-3 text-muted-foreground group-hover:text-primary transition-colors" />
+                        <span className="text-[8px] font-black uppercase text-muted-foreground">Scope:</span>
                     </div>
                     <Select
                         value={selectedUserIdForAdmin || 'all-users'}
                         onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}
                     >
-                        <SelectTrigger id="user-filter" className="w-[150px] md:w-[200px] border-none shadow-none h-8 md:h-9 bg-transparent font-bold text-xs md:text-sm text-slate-900">
+                        <SelectTrigger id="user-filter" className="w-[140px] border-none shadow-none h-7 bg-transparent font-bold text-xs text-slate-900">
                             <SelectValue placeholder="All Branches" />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl shadow-2xl border-primary/10">
@@ -185,8 +185,8 @@ export default function SalaryManagementPage() {
                         </SelectContent>
                     </Select>
                     {selectedUserIdForAdmin && (
-                        <Button variant="ghost" size="icon" className="h-7 md:h-8 w-7 md:w-8 rounded-xl" onClick={() => setSelectedUserIdForAdmin(null)}>
-                            <X className="h-3 md:h-4 w-3 md:w-4" />
+                        <Button variant="ghost" size="icon" className="h-6 w-6 rounded-lg" onClick={() => setSelectedUserIdForAdmin(null)}>
+                            <X className="h-3 w-3" />
                         </Button>
                     )}
                 </div>
@@ -194,41 +194,39 @@ export default function SalaryManagementPage() {
         </div>
       </div>
 
-      <Alert variant="default" className="border-orange-500/20 bg-orange-50/50 rounded-xl md:rounded-2xl text-slate-900 shadow-sm p-3 md:p-4">
-          <AlertCircle className="h-3.5 md:h-4 w-3.5 md:w-4 text-orange-600" />
-          <AlertTitle className="text-[10px] md:text-xs font-black uppercase tracking-widest text-orange-700">Institutional Notice</AlertTitle>
-          <AlertDescription className="text-xs md:text-sm font-medium">
+      <Alert variant="default" className="border-orange-500/20 bg-orange-50/50 rounded-xl text-slate-900 shadow-sm p-2.5">
+          <AlertCircle className="h-3.5 w-3.5 text-orange-600" />
+          <AlertTitle className="text-[10px] font-black uppercase tracking-widest text-orange-700">Institutional Notice</AlertTitle>
+          <AlertDescription className="text-xs font-medium">
               Calculations for direct pay staff assume full proration against monthly working days.
           </AlertDescription>
       </Alert>
 
-      <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setSelectedSalaryId(null); }} className="space-y-6 md:space-y-10">
-        <div className="relative">
-            <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
-            <TabsList className="bg-transparent h-auto w-full flex flex-wrap justify-center md:justify-between gap-2 md:gap-4 p-0">
-                {tabs.map((tab, idx) => (
-                    <TabsTrigger 
-                        key={tab.value} 
-                        value={tab.value}
-                        className={cn(
-                            "flex-1 min-w-[100px] md:min-w-[140px] flex flex-col items-center gap-1.5 md:gap-2 bg-white dark:bg-slate-900 border-2 p-2.5 md:p-4 rounded-xl md:rounded-2xl transition-all duration-300 shadow-sm",
-                            "data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-lg data-[state=active]:-translate-y-1 md:data-[state=active]:-translate-y-1.5",
-                            "hover:border-primary hover:bg-primary/10 hover:shadow-md hover:-translate-y-0.5 md:hover:-translate-y-1"
-                        )}
-                    >
-                        <div className={cn(
-                            "h-8 w-8 md:h-10 md:w-10 rounded-lg md:rounded-xl flex items-center justify-center transition-all duration-300",
-                            activeTab === tab.value ? "bg-primary text-white scale-105 md:scale-110 shadow-lg" : "bg-muted text-muted-foreground group-hover:bg-primary/20"
-                        )}>
-                            {tab.icon && <tab.icon className="h-4 w-4 md:h-5 md:w-5" />}
-                        </div>
-                        <div className="flex flex-col items-center">
-                            <span className="text-[9px] md:text-xs font-black uppercase tracking-tight">{tab.label}</span>
-                            <span className="hidden md:inline text-[8px] font-black opacity-30 mt-0.5">Alt + {idx + 1}</span>
-                        </div>
-                    </TabsTrigger>
-                ))}
-            </TabsList>
+      <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setSelectedSalaryId(null); }} className="w-full space-y-4">
+        <div className="w-full overflow-x-auto no-scrollbar py-1">
+          <TabsList className="h-11 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
+            {tabs.map((tab) => {
+              const TabIcon = tab.icon;
+              return (
+                <TabsTrigger
+                  key={tab.value}
+                  value={tab.value}
+                  className={cn(
+                    "flex items-center gap-2 h-9 px-3.5 rounded-xl text-xs font-bold transition-all shrink-0",
+                    "data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black"
+                  )}
+                >
+                  <div className={cn(
+                    "h-6 w-6 rounded-lg flex items-center justify-center transition-all",
+                    activeTab === tab.value ? "bg-primary text-white" : "bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300"
+                  )}>
+                    {TabIcon && <TabIcon className="h-3.5 w-3.5" />}
+                  </div>
+                  <span>{tab.label}</span>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
         </div>
 
         <div className="pt-2">

@@ -107,7 +107,7 @@ export default function AccountsHubPage() {
             </div>
             <div>
               <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-slate-900">
-                34. Accounts Management Hub
+                Accounts Hub
               </h1>
               <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
                 ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ • Central Institutional Financial Accounting Suite

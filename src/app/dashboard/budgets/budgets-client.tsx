@@ -412,7 +412,7 @@ export function BudgetsClient() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="w-full space-y-4">
       {/* Top Main Navigation Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-brand-900 via-brand-800 to-slate-900 text-white p-6 rounded-2xl shadow-lg border border-brand-700/50">
         <div>
@@ -581,29 +581,31 @@ export function BudgetsClient() {
       </div>
 
       {/* Main Tabs Navigation */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-        <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 border border-slate-200 dark:border-slate-700">
-          <TabsTrigger value="builder" className="gap-2 text-xs">
-            <Layers className="w-4 h-4 text-brand-600" />
-            {isPunjabi ? '੧. ਬਜਟ ਬਿਲਡਰ (ਗਰਿੱਡ)' : '1. Budget Builder (Grid)'}
-          </TabsTrigger>
-          <TabsTrigger value="registry" className="gap-2 text-xs">
-            <Landmark className="w-4 h-4 text-emerald-600" />
-            {isPunjabi ? `੨. ਬਜਟ ਰਜਿਸਟਰ ਤੇ ਹਦਾਇਤਾਂ (${registryEntries.length})` : `2. Budget Registry & Instructions (${registryEntries.length})`}
-          </TabsTrigger>
-          <TabsTrigger value="actuals" className="gap-2 text-xs">
-            <TrendingUp className="w-4 h-4 text-blue-600" />
-            {isPunjabi ? '੩. ਅਸਲ ਬਨਾਮ ਬਜਟ ਟਰੈਕਰ' : '3. Actual vs Budget Tracker'}
-          </TabsTrigger>
-          <TabsTrigger value="report" className="gap-2 text-xs">
-            <Printer className="w-4 h-4 text-purple-600" />
-            {isPunjabi ? '੪. ਅਧਿਕਾਰਤ ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '4. Official Report & Export'}
-          </TabsTrigger>
-          <TabsTrigger value="master_heads" className="gap-2 text-xs">
-            <BookOpen className="w-4 h-4 text-amber-600" />
-            {isPunjabi ? '੫. ਖਾਤਾ ਮੱਦਾਂ ਡਾਇਰੈਕਟਰੀ (੭੭)' : '5. Account Head Master (77)'}
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
+        <div className="w-full overflow-x-auto no-scrollbar py-1">
+          <TabsList className="h-11 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
+            <TabsTrigger value="builder" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black gap-2">
+              <Layers className="w-4 h-4 text-brand-600" />
+              {isPunjabi ? '੧. ਬਜਟ ਬਿਲਡਰ' : '1. Budget Builder'}
+            </TabsTrigger>
+            <TabsTrigger value="registry" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black gap-2">
+              <Landmark className="w-4 h-4 text-emerald-600" />
+              {isPunjabi ? `੨. ਰਜਿਸਟਰ (${registryEntries.length})` : `2. Registry (${registryEntries.length})`}
+            </TabsTrigger>
+            <TabsTrigger value="actuals" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black gap-2">
+              <TrendingUp className="w-4 h-4 text-blue-600" />
+              {isPunjabi ? '੩. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '3. Actual vs Budget'}
+            </TabsTrigger>
+            <TabsTrigger value="report" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black gap-2">
+              <Printer className="w-4 h-4 text-purple-600" />
+              {isPunjabi ? '੪. ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '4. Report & Export'}
+            </TabsTrigger>
+            <TabsTrigger value="master_heads" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black gap-2">
+              <BookOpen className="w-4 h-4 text-amber-600" />
+              {isPunjabi ? '੫. ਖਾਤਾ ਮੱਦਾਂ (੭੭)' : '5. Master Heads (77)'}
+            </TabsTrigger>
+          </TabsList>
+        </div>
 
         {/* Tab 1: Builder Grid */}
         <TabsContent value="builder">

@@ -513,31 +513,18 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
     return parts.join(' ');
   };
 
-  // Validate form
+  // Validate form - ONLY salary details & biometric ID are mandatory as per norms
   const validateForm = () => {
     if (!formData.firstName.trim()) {
-      toast({ variant: 'destructive', title: 'Missing First Name', description: 'First name is compulsory.' });
+      toast({ variant: 'destructive', title: 'Missing Staff Name', description: 'Staff name is required.' });
       return false;
     }
-    if (!formData.lastName.trim()) {
-      toast({ variant: 'destructive', title: 'Missing Last Name', description: 'Last name is compulsory.' });
+    if (!formData.biometricId?.trim()) {
+      toast({ variant: 'destructive', title: 'Missing Biometric ID', description: 'Biometric Machine Log ID is mandatory for all staff.' });
       return false;
     }
-    if (!formData.fatherOrHusbandName.trim()) {
-      toast({ variant: 'destructive', title: "Missing Father's / Husband's Name", description: "Father's or Husband's name is required." });
-      return false;
-    }
-    if (!formData.motherName.trim()) {
-      toast({ variant: 'destructive', title: "Missing Mother's Name", description: "Mother's name is required." });
-      return false;
-    }
-    if (!formData.phoneNumber.trim()) {
-      toast({ variant: 'destructive', title: 'Missing Mobile Number', description: 'Primary mobile number is required.' });
-      return false;
-    }
-    const finalDesignation = (formData.schoolDesignation || formData.customDesignation || '').trim();
-    if (!finalDesignation) {
-      toast({ variant: 'destructive', title: 'Missing School Designation', description: 'Please select or specify a designation.' });
+    if (!formData.amount || Number(formData.amount) <= 0) {
+      toast({ variant: 'destructive', title: 'Missing Salary Details', description: 'Salary Base Rate / Amount is mandatory for all staff.' });
       return false;
     }
     return true;
