@@ -44,7 +44,6 @@ import {
   FileSpreadsheet,
   Send,
   ExternalLink,
-  IndianRupee,
   ChevronDown,
   Building2,
   Cpu,
@@ -277,25 +276,6 @@ export function AppSidebar() {
   // ADMIN / BRANCH / STAFF operational sidebar
   // ---------------------------------------------------------------------------
   const navGroups = [
-    {
-      label: isPunjabi ? 'ਸੰਸਥਾਗਤ ਪ੍ਰਬੰਧਨ ਸਿਸਟਮ' : 'INSTITUTIONAL ERP SUITE',
-      items: [
-        {
-          href: '/dashboard/accounts',
-          label: isPunjabi ? 'ਖਾਤਾ-ਬਹੀ ਅਤੇ ਲੇਖਾ ਪ੍ਰਬੰਧ' : 'Accounts Management',
-          icon: IndianRupee,
-          featureId: 'accounts_management',
-          subItems: [
-            { href: '/dashboard/accounts/chart-of-accounts', label: isPunjabi ? 'ਖਾਤਿਆਂ ਦੀ ਸੂਚੀ' : 'Chart of Accounts' },
-            { href: '/dashboard/accounts/day-book', label: isPunjabi ? 'ਰੋਜ਼ਨਾਮਚਾ (ਕੈਸ਼ ਬੁੱਕ)' : 'Day Book (Daily Cash Book)' },
-            { href: '/dashboard/accounts/day-book-old', label: isPunjabi ? 'ਪੁਰਾਣਾ ਰੋਜ਼ਨਾਮਚਾ' : 'Day Book (Old Archive)' },
-            { href: '/dashboard/accounts/journal-vouchers', label: isPunjabi ? 'ਜਰਨਲ ਵਾਊਚਰ' : 'Journal Vouchers' },
-            { href: '/dashboard/accounts/reports', label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' : 'Financial Reports' },
-            { href: '/dashboard/accounts/tally-integration', label: isPunjabi ? 'ਟੈਲੀ ਐਕਸਪੋਰਟ' : 'Tally Integration' },
-          ],
-        },
-      ]
-    },
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ (ਸਟਾਫ਼)' : 'HUMAN RESOURCES',
       items: [
