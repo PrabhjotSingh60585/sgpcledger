@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import type { Salary, Employee, EarningComponent, DeductionComponent } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { findActiveAdvancesForEmployee } from '@/lib/google-sheets-salary';
 
 interface ImportSalaryDialogProps {
   trigger?: React.ReactNode;
@@ -117,6 +118,7 @@ export function ImportSalaryDialog({
     employeeGroups,
     getGroupName,
     salaryStructures,
+    advances,
   } = useData();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -766,6 +768,8 @@ export function ImportSalaryDialog({
     });
 
     const hasRecovery = staffToExport.some((emp) => {
+      const advInfo = findActiveAdvancesForEmployee(emp, advances || []);
+      if (advInfo.outstandingBalance > 0) return true;
       const struct = activeStructures.find((s) => s.id === emp.salaryStructureId);
       return struct
         ? (struct.deductions || []).some(
@@ -934,7 +938,12 @@ export function ImportSalaryDialog({
         const empEsiInitial =
           !isRent && base <= 21000 ? Math.round(base * 0.04) : 0;
         const tdsInitial = isRent ? Math.round(base * 0.01) : 0;
-        const totalDedInitial = empEpfInitial + empEsiInitial + tdsInitial;
+        const empAdvInfo = findActiveAdvancesForEmployee(emp, advances || []);
+        const recoveryInitial =
+          empAdvInfo.outstandingBalance > 0
+            ? Math.min(empAdvInfo.outstandingBalance, Math.round(proratedInitial * 0.5))
+            : 0;
+        const totalDedInitial = empEpfInitial + empEsiInitial + tdsInitial + recoveryInitial;
         const netInitial = grossInitial - totalDedInitial;
 
         // Build the row cell by cell according to activeCols
@@ -1082,9 +1091,23 @@ export function ImportSalaryDialog({
             case 'professionalTax':
               rowCells.push(0);
               break;
-            case 'recovery':
-              rowCells.push(0);
+            case 'recovery': {
+              const advInfo = findActiveAdvancesForEmployee(emp, advances || []);
+              if (advInfo.outstandingBalance > 0) {
+                const suggestedInstallment = Math.min(
+                  advInfo.outstandingBalance,
+                  Math.round(proratedInitial * 0.5)
+                );
+                rowCells.push({
+                  t: 'n',
+                  f: `MIN(${advInfo.outstandingBalance}, ROUND(${colRef('prorated', r)}*0.5, 0))`,
+                  v: suggestedInstallment,
+                });
+              } else {
+                rowCells.push(0);
+              }
               break;
+            }
             case 'otherDeductions':
               rowCells.push(0);
               break;

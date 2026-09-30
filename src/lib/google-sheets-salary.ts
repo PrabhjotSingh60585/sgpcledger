@@ -1,7 +1,8 @@
 'use client';
 
-import { Employee, Salary, EarningComponent, DeductionComponent } from '@/lib/types';
+import { Employee, Salary, EarningComponent, DeductionComponent, SalaryStructure, Advance } from '@/lib/types';
 import * as XLSX from 'xlsx';
+import { format } from 'date-fns';
 
 export interface GoogleSheetConfig {
   sheetUrl: string;
@@ -20,6 +21,7 @@ export interface ValidatedSalaryRecord {
   designation?: string;
   contractType?: string;
   groupName?: string;
+  appliedStructureName?: string;
   
   // Attendance & Days
   totalDays: number;
@@ -50,6 +52,10 @@ export interface ValidatedSalaryRecord {
   otherDeductions: number;
   deductions: DeductionComponent[];
   totalDeductions: number;
+
+  // Active Advance Balance Tracking
+  outstandingAdvanceBalance?: number;
+  balanceAdvanceAfterSalary?: number;
 
   // Employer Welfare
   employerEpf: number;
@@ -209,6 +215,66 @@ function parseNum(val: any, fallback: number = 0): number {
 }
 
 /**
+ * Converts 0-based column index to Excel column letter (0 -> A, 27 -> AB)
+ */
+export function getColLetter(colIdx: number): string {
+  let letter = '';
+  let temp = colIdx;
+  while (temp >= 0) {
+    letter = String.fromCharCode((temp % 26) + 65) + letter;
+    temp = Math.floor(temp / 26) - 1;
+  }
+  return letter;
+}
+
+/**
+ * Find active approved advances and remaining unadjusted balance for an employee
+ */
+export function findActiveAdvancesForEmployee(emp: Employee, advances?: Advance[]): {
+  activeAdvances: Advance[];
+  totalApproved: number;
+  totalAdjusted: number;
+  outstandingBalance: number;
+} {
+  if (!advances || advances.length === 0 || !emp) {
+    return { activeAdvances: [], totalApproved: 0, totalAdjusted: 0, outstandingBalance: 0 };
+  }
+
+  const cleanEmpName = normalizeText(emp.name);
+  const matched = advances.filter(a => {
+    if (a.status !== 'Approved') return false;
+    const total = Number(a.approvedAmount ?? a.amount ?? 0);
+    const adjusted = Number(a.adjustedAmount ?? 0);
+    if (total - adjusted <= 0) return false;
+
+    // Check partyId, userId, or employee id match
+    if (a.partyId && (a.partyId === emp.id || a.partyId === (emp as any).userId)) return true;
+    if (a.userId && (a.userId === emp.id || a.userId === (emp as any).userId)) return true;
+
+    // Check description containing employee name
+    if (a.description) {
+      const normDesc = normalizeText(a.description);
+      if (cleanEmpName && (normDesc.includes(cleanEmpName) || cleanEmpName.includes(normDesc))) return true;
+    }
+    return false;
+  });
+
+  let totalApproved = 0;
+  let totalAdjusted = 0;
+  matched.forEach(a => {
+    totalApproved += Number(a.approvedAmount ?? a.amount ?? 0);
+    totalAdjusted += Number(a.adjustedAmount ?? 0);
+  });
+
+  return {
+    activeAdvances: matched,
+    totalApproved,
+    totalAdjusted,
+    outstandingBalance: Math.max(0, totalApproved - totalAdjusted),
+  };
+}
+
+/**
  * Validates and parses raw Google Sheet JSON rows against the branch employee roster.
  * Implements strict controls against missing employees, duplicate employees, invalid values, and changed columns.
  */
@@ -216,7 +282,9 @@ export function validateAndParseGoogleSheetRows(
   rawRows: any[],
   employees: Employee[],
   month: number,
-  year: number
+  year: number,
+  advances?: Advance[],
+  salaryStructures?: SalaryStructure[]
 ): SheetValidationReport {
   const records: ValidatedSalaryRecord[] = [];
   const errors: string[] = [];
@@ -376,13 +444,24 @@ export function validateAndParseGoogleSheetRows(
     const esiDeduction = parseNum(cleanRow.esi || cleanRow.esideduction, 0);
     const tdsDeduction = parseNum(cleanRow.tds || cleanRow.tdsdeduction || cleanRow.incometax, 0);
     const professionalTax = parseNum(cleanRow.pt || cleanRow.professionaltax, 0);
-    const recovery = parseNum(cleanRow.recovery, 0);
-    const advance = parseNum(cleanRow.advance || cleanRow.salaryadvance || cleanRow.advancededuction, 0);
+
+    // Robust mapping for "RECOVERY / ADVANCE" and advance recovery fields
+    const rawRecovery = parseNum(cleanRow.recovery, 0);
+    const rawAdvance = parseNum(
+      cleanRow.advance ||
+      cleanRow.salaryadvance ||
+      cleanRow.advancededuction ||
+      cleanRow.recoveryadvance ||
+      cleanRow.advancerecovery ||
+      cleanRow.advancerecoveryamount,
+      0
+    );
+    const advanceDeduction = Math.max(rawRecovery, rawAdvance);
     const otherDeductions = parseNum(cleanRow.otherdeductions || cleanRow.deductions, 0);
 
     const totalDeductions = parseNum(
       cleanRow.totaldeductions || cleanRow.totdeductions,
-      epfDeduction + esiDeduction + tdsDeduction + professionalTax + recovery + advance + otherDeductions
+      epfDeduction + esiDeduction + tdsDeduction + professionalTax + advanceDeduction + otherDeductions
     );
 
     // Employer Welfare
@@ -414,6 +493,21 @@ export function validateAndParseGoogleSheetRows(
       );
     }
 
+    // Active advance tracking
+    let outstandingAdv = 0;
+    if (matchedEmployee) {
+      const advInfo = findActiveAdvancesForEmployee(matchedEmployee, advances);
+      outstandingAdv = advInfo.outstandingBalance;
+    }
+    const remAdvBalance = Math.max(0, outstandingAdv - advanceDeduction);
+
+    // Applied Structure lookup
+    let appliedStructureName = matchedEmployee?.salaryStructureId;
+    if (matchedEmployee?.salaryStructureId && salaryStructures) {
+      const foundStruct = salaryStructures.find(s => s.id === matchedEmployee.salaryStructureId);
+      if (foundStruct) appliedStructureName = foundStruct.name;
+    }
+
     const earningsList: EarningComponent[] = [
       { id: 'basic', name: 'Basic Salary', isCustom: false, calculationType: 'Fixed', value: baseAmount, isAttendanceBased: true },
       ...(hra > 0 ? [{ id: 'hra', name: 'HRA', isCustom: false, calculationType: 'Fixed' as const, value: hra, isAttendanceBased: false }] : []),
@@ -427,8 +521,7 @@ export function validateAndParseGoogleSheetRows(
       ...(esiDeduction > 0 ? [{ id: 'esi', name: 'ESI', isCustom: false, calculationType: 'Fixed' as const, value: esiDeduction, isAttendanceBased: false }] : []),
       ...(tdsDeduction > 0 ? [{ id: 'tds', name: 'TDS (Income Tax)', isCustom: false, calculationType: 'Fixed' as const, value: tdsDeduction, isAttendanceBased: false }] : []),
       ...(professionalTax > 0 ? [{ id: 'pt', name: 'Professional Tax', isCustom: false, calculationType: 'Fixed' as const, value: professionalTax, isAttendanceBased: false }] : []),
-      ...(advance > 0 ? [{ id: 'advance', name: 'Salary Advance Recovery', isCustom: false, calculationType: 'Fixed' as const, value: advance, isAttendanceBased: false }] : []),
-      ...(recovery > 0 ? [{ id: 'recovery', name: 'Recovery', isCustom: true, calculationType: 'Fixed' as const, value: recovery, isAttendanceBased: false }] : []),
+      ...(advanceDeduction > 0 ? [{ id: 'advance', name: 'Salary Advance Recovery', isCustom: false, calculationType: 'Fixed' as const, value: advanceDeduction, isAttendanceBased: false }] : []),
       ...(otherDeductions > 0 ? [{ id: 'other_ded', name: 'Other Deductions', isCustom: true, calculationType: 'Fixed' as const, value: otherDeductions, isAttendanceBased: false }] : []),
     ];
 
@@ -442,6 +535,7 @@ export function validateAndParseGoogleSheetRows(
       designation: designation || matchedEmployee?.designation,
       contractType: contractType || matchedEmployee?.contractType,
       groupName: groupName || (matchedEmployee as any)?.groupName,
+      appliedStructureName,
       totalDays,
       payableDays,
       cl,
@@ -461,11 +555,13 @@ export function validateAndParseGoogleSheetRows(
       esiDeduction,
       tdsDeduction,
       professionalTax,
-      recovery,
-      advance,
+      recovery: advanceDeduction,
+      advance: advanceDeduction,
       otherDeductions,
       deductions: deductionsList,
       totalDeductions,
+      outstandingAdvanceBalance: outstandingAdv,
+      balanceAdvanceAfterSalary: remAdvBalance,
       employerEpf,
       employerEsi,
       netSalary,
@@ -507,3 +603,510 @@ export function validateAndParseGoogleSheetRows(
     duplicateEmployeesInSheet,
   };
 }
+
+export interface GenerateLiveSalarySheetOptions {
+  employees: Employee[];
+  salaryStructures: SalaryStructure[];
+  advances?: Advance[];
+  salaries?: Salary[];
+  month: number;
+  year: number;
+  getGroupName?: (id?: string) => string;
+}
+
+/**
+ * Generates an Excel / Google Sheets workbook populated with CURRENT salary & active advance data,
+ * complete with live, working formulas tailored to the applied salary structures.
+ */
+export function generateLiveSalaryGoogleSheetWorkbook({
+  employees,
+  salaryStructures,
+  advances = [],
+  salaries = [],
+  month,
+  year,
+  getGroupName,
+}: GenerateLiveSalarySheetOptions): XLSX.WorkBook {
+  const totalDays = new Date(year, month, 0).getDate();
+  const staffToExport = (employees || []).filter(e => !e.status || e.status === 'Active');
+
+  // Map existing salary by employeeId for this month/year if already calculated/saved
+  const existingSalaryByEmpId = new Map<string, Salary>();
+  salaries.forEach(s => {
+    if (s.employeeId && s.month === month && s.year === year) {
+      existingSalaryByEmpId.set(s.employeeId, s);
+    }
+  });
+
+  // Collect relevant structures
+  const relevantStructureIds = new Set<string>();
+  staffToExport.forEach(emp => {
+    if (emp.salaryStructureId) relevantStructureIds.add(emp.salaryStructureId);
+  });
+  const activeStructures = (salaryStructures || []).filter(s => relevantStructureIds.has(s.id));
+
+  // Determine which components are applied
+  const hasEmployerEpf = staffToExport.some(emp => {
+    if (emp.calculationSource === 'Monthly Rent') return false;
+    const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+    if (struct) {
+      return (struct.earnings || []).some(
+        e => e.name.toLowerCase().includes('epf') && e.isApplicable !== false
+      );
+    }
+    return Number(emp.amount || 0) > 0;
+  });
+
+  const hasEmployerEsi = staffToExport.some(emp => {
+    if (emp.calculationSource === 'Monthly Rent') return false;
+    const base = Number(emp.amount || 0);
+    const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+    if (struct) {
+      return (struct.earnings || []).some(
+        e => e.name.toLowerCase().includes('esi') && e.isApplicable !== false
+      );
+    }
+    return base <= 21000 && base > 0;
+  });
+
+  const hasHra = staffToExport.some(emp => {
+    const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+    return struct
+      ? (struct.earnings || []).some(
+          e => e.name.toLowerCase().includes('hra') && e.isApplicable !== false && Number(e.value) > 0
+        )
+      : false;
+  });
+
+  const hasDa = staffToExport.some(emp => {
+    const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+    return struct
+      ? (struct.earnings || []).some(
+          e => e.name.toLowerCase().includes('da') && e.isApplicable !== false && Number(e.value) > 0
+        )
+      : false;
+  });
+
+  const hasMedical = staffToExport.some(emp => {
+    const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+    return struct
+      ? (struct.earnings || []).some(
+          e => e.name.toLowerCase().includes('medical') && e.isApplicable !== false && Number(e.value) > 0
+        )
+      : false;
+  });
+
+  const hasOtherAllowances = staffToExport.some(emp => {
+    const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+    return struct
+      ? (struct.earnings || []).some(
+          e =>
+            !['employer epf', 'employer esi', 'hra', 'da', 'medical', 'basic salary'].some(k =>
+              e.name.toLowerCase().includes(k)
+            ) &&
+            e.isApplicable !== false &&
+            Number(e.value) > 0
+        )
+      : false;
+  });
+
+  const hasEmployeeEpf =
+    hasEmployerEpf ||
+    staffToExport.some(emp => {
+      if (emp.calculationSource === 'Monthly Rent') return false;
+      const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+      return struct
+        ? (struct.deductions || []).some(
+            d => d.name.toLowerCase().includes('epf') && d.isApplicable !== false
+          )
+        : Number(emp.amount || 0) > 0;
+    });
+
+  const hasEmployeeEsi =
+    hasEmployerEsi ||
+    staffToExport.some(emp => {
+      if (emp.calculationSource === 'Monthly Rent') return false;
+      const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+      return struct
+        ? (struct.deductions || []).some(
+            d => d.name.toLowerCase().includes('esi') && d.isApplicable !== false
+          )
+        : Number(emp.amount || 0) <= 21000 && Number(emp.amount || 0) > 0;
+    });
+
+  const hasTds = staffToExport.some(emp => {
+    if (emp.calculationSource === 'Monthly Rent') return true;
+    const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+    return struct
+      ? (struct.deductions || []).some(
+          d => d.name.toLowerCase().includes('tds') && d.isApplicable !== false
+        )
+      : false;
+  });
+
+  const hasProfessionalTax = staffToExport.some(emp => {
+    const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+    return struct
+      ? (struct.deductions || []).some(
+          d =>
+            (d.name.toLowerCase().includes('professional') || d.name.toLowerCase().includes('pt')) &&
+            d.isApplicable !== false &&
+            Number(d.value) > 0
+        )
+      : false;
+  });
+
+  // Dynamic active columns definition
+  type ColDef = { id: string; header: string; width: number };
+  const activeCols: ColDef[] = [
+    { id: 'sr', header: 'SR.', width: 6 },
+    { id: 'empId', header: 'STAFF ID', width: 14 },
+    { id: 'name', header: 'STAFF NAME*', width: 26 },
+    { id: 'designation', header: 'DESIGNATION*', width: 20 },
+    { id: 'group', header: 'DEPARTMENT / GROUP', width: 22 },
+    { id: 'contract', header: 'CONTRACT TYPE*', width: 18 },
+    { id: 'contractUpto', header: 'CONTRACT UPTO', width: 16 },
+    { id: 'base', header: 'BASIC SALARY*', width: 16 },
+    { id: 'increment', header: 'INCREMENT', width: 12 },
+    { id: 'totalDays', header: 'TOTAL DAYS', width: 12 },
+    { id: 'cl', header: 'CL', width: 8 },
+    { id: 'ml', header: 'ML', width: 8 },
+    { id: 'breakDays', header: 'BREAK DAYS', width: 12 },
+    { id: 'lwp', header: 'LWP', width: 8 },
+    { id: 'payableDays', header: 'PAYABLE DAYS*', width: 15 },
+    { id: 'prorated', header: 'PRORATED SALARY', width: 18 },
+  ];
+
+  if (hasEmployerEpf) activeCols.push({ id: 'employerEpf', header: 'EMPLOYER EPF', width: 15 });
+  if (hasEmployerEsi) activeCols.push({ id: 'employerEsi', header: 'EMPLOYER ESI @ 3.25%', width: 18 });
+  if (hasHra) activeCols.push({ id: 'hra', header: 'HRA', width: 12 });
+  if (hasDa) activeCols.push({ id: 'da', header: 'DA', width: 12 });
+  if (hasMedical) activeCols.push({ id: 'medical', header: 'MEDICAL ALLOWANCE', width: 18 });
+  if (hasOtherAllowances) activeCols.push({ id: 'otherAllowances', header: 'OTHER ALLOWANCES', width: 18 });
+
+  // Gross Salary column
+  activeCols.push({ id: 'gross', header: 'GROSS SALARY', width: 16 });
+
+  // Deductions
+  if (hasEmployeeEpf) activeCols.push({ id: 'employeeEpf', header: 'EMPLOYEE EPF', width: 15 });
+  if (hasEmployeeEsi) activeCols.push({ id: 'employeeEsi', header: 'EMPLOYEE ESI @ 0.75%', width: 18 });
+  if (hasTds) activeCols.push({ id: 'tds', header: 'TDS DEDUCTION', width: 15 });
+  if (hasProfessionalTax) activeCols.push({ id: 'professionalTax', header: 'PROFESSIONAL TAX', width: 16 });
+
+  // ALWAYS INCLUDE RECOVERY / ADVANCE & OTHER DEDUCTIONS
+  activeCols.push(
+    { id: 'recovery', header: 'RECOVERY / ADVANCE', width: 20 },
+    { id: 'otherDeductions', header: 'OTHER DEDUCTIONS', width: 18 },
+    { id: 'totalDeductions', header: 'TOTAL DEDUCTIONS', width: 18 },
+    { id: 'net', header: 'NET PAY', width: 16 },
+    { id: 'outstandingAdv', header: 'ACTIVE ADVANCE BALANCE', width: 22 },
+    { id: 'remAdvBalance', header: 'BALANCE AFTER SALARY', width: 22 },
+    { id: 'structure', header: 'APPLIED SALARY STRUCTURE', width: 24 },
+    { id: 'remarks', header: 'REMARKS', width: 32 }
+  );
+
+  const colRef = (id: string, r: number): string => {
+    const idx = activeCols.findIndex(c => c.id === id);
+    if (idx === -1) return '';
+    return `${getColLetter(idx)}${r}`;
+  };
+
+  const grossIdx = activeCols.findIndex(c => c.id === 'gross');
+  const totDedIdx = activeCols.findIndex(c => c.id === 'totalDeductions');
+
+  const headers = activeCols.map(c => c.header);
+  const dataRows: any[] = [];
+
+  staffToExport.forEach((emp, i) => {
+    const r = i + 2; // Row index in spreadsheet (1-based, row 1 is header)
+    const existing = existingSalaryByEmpId.get(emp.id);
+
+    // Current basic pay: from existing salary or employee master
+    const base = Math.round(Number(existing?.baseAmount || emp.amount) || 25000);
+    const isDailyWage = emp.calculationSource === 'Daily Wage';
+    const isRent = emp.calculationSource === 'Monthly Rent';
+    const struct = activeStructures.find(s => s.id === emp.salaryStructureId);
+
+    // Active advance info
+    const advInfo = findActiveAdvancesForEmployee(emp, advances);
+    const outstandingAdvance = advInfo.outstandingBalance;
+
+    // Days & Attendance
+    const empCl = Number(existing?.cl || 0);
+    const empMl = Number(existing?.ml || 0);
+    const empBreakDays = Number(existing?.breakDays || 0);
+    const empLwp = Number(existing?.lwp || 0);
+    const empPayableDays = existing?.payableDays !== undefined ? Number(existing.payableDays) : Math.max(0, totalDays - empBreakDays - empLwp);
+
+    // Prorated Basic initial
+    const proratedInitial = isDailyWage
+      ? base * empPayableDays
+      : Math.round((base * empPayableDays) / totalDays);
+
+    // Allowances
+    const epfInitial = !isRent && base > 0 ? Math.round(Math.min(base, 15000) * 0.12) : 0;
+    const esiInitial = !isRent && base <= 21000 ? Math.round(base * 0.0325) : 0;
+
+    let hraInitial = existing?.hra !== undefined ? Number(existing.hra) : 0;
+    if (hasHra && struct && existing?.hra === undefined) {
+      const c = (struct.earnings || []).find(e => e.name.toLowerCase().includes('hra'));
+      if (c && c.isApplicable !== false) {
+        hraInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
+      }
+    }
+
+    let daInitial = existing?.da !== undefined ? Number(existing.da) : 0;
+    if (hasDa && struct && existing?.da === undefined) {
+      const c = (struct.earnings || []).find(e => e.name.toLowerCase().includes('da'));
+      if (c && c.isApplicable !== false) {
+        daInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
+      }
+    }
+
+    let medicalInitial = existing?.medicalAllowance !== undefined ? Number(existing.medicalAllowance) : 0;
+    if (hasMedical && struct && existing?.medicalAllowance === undefined) {
+      const c = (struct.earnings || []).find(e => e.name.toLowerCase().includes('medical'));
+      if (c && c.isApplicable !== false) {
+        medicalInitial = c.calculationType === 'Percentage' ? Math.round(base * (c.value / 100)) : Math.round(c.value);
+      }
+    }
+
+    let otherAllowancesInitial = existing?.otherAllowances !== undefined ? Number(existing.otherAllowances) : 0;
+
+    const grossInitial =
+      proratedInitial +
+      epfInitial +
+      esiInitial +
+      hraInitial +
+      daInitial +
+      medicalInitial +
+      otherAllowancesInitial;
+
+    // Deductions Initial
+    const empEpfInitial = epfInitial * 2;
+    const empEsiInitial = !isRent && base <= 21000 ? Math.round(base * 0.0075) : 0;
+    const tdsInitial = isRent ? Math.round(base * 0.01) : (existing?.tdsDeduction || 0);
+    const profTaxInitial = existing?.professionalTax || 0;
+
+    // Recovery / Advance Initial
+    let recoveryInitial = 0;
+    if (existing?.advance !== undefined && existing.advance > 0) {
+      recoveryInitial = Number(existing.advance);
+    } else if (existing?.recovery !== undefined && existing.recovery > 0) {
+      recoveryInitial = Number(existing.recovery);
+    } else if (outstandingAdvance > 0) {
+      // Suggest installment: min of outstanding advance or 25% of basic
+      recoveryInitial = Math.min(outstandingAdvance, Math.max(1000, Math.round(base * 0.25)));
+    }
+
+    const otherDedInitial = existing?.otherDeductions || 0;
+    const totalDedInitial =
+      empEpfInitial + empEsiInitial + tdsInitial + profTaxInitial + recoveryInitial + otherDedInitial;
+    const netInitial = Math.max(0, grossInitial - totalDedInitial);
+
+    const rowCells: any[] = [];
+
+    activeCols.forEach(col => {
+      switch (col.id) {
+        case 'sr':
+          rowCells.push(emp.srNo || i + 1);
+          break;
+        case 'empId':
+          rowCells.push(emp.id || emp.biometricId || '');
+          break;
+        case 'name':
+          rowCells.push(emp.name);
+          break;
+        case 'designation':
+          rowCells.push(emp.designation || 'Staff');
+          break;
+        case 'group':
+          rowCells.push(getGroupName ? getGroupName(emp.groupId) : ((emp as any).groupName || 'General'));
+          break;
+        case 'contract':
+          rowCells.push(emp.contractType || 'Regular');
+          break;
+        case 'contractUpto':
+          rowCells.push(emp.endOfContractDate || emp.contractEndDate || (emp.contractType === '89 Days' ? '89 Days Upto' : '-') || '-');
+          break;
+        case 'base':
+          rowCells.push(base);
+          break;
+        case 'increment':
+          rowCells.push(0);
+          break;
+        case 'totalDays':
+          rowCells.push(totalDays);
+          break;
+        case 'cl':
+          rowCells.push(empCl);
+          break;
+        case 'ml':
+          rowCells.push(empMl);
+          break;
+        case 'breakDays':
+          rowCells.push(empBreakDays);
+          break;
+        case 'lwp':
+          rowCells.push(empLwp);
+          break;
+        case 'payableDays':
+          rowCells.push({
+            t: 'n',
+            f: `MAX(0, ${colRef('totalDays', r)}-${colRef('breakDays', r)}-${colRef('lwp', r)})`,
+            v: empPayableDays,
+          });
+          break;
+        case 'prorated':
+          rowCells.push({
+            t: 'n',
+            f: isDailyWage
+              ? `ROUND((${colRef('base', r)}+${colRef('increment', r)})*${colRef('payableDays', r)}, 0)`
+              : `ROUND((${colRef('base', r)}+${colRef('increment', r)})*(${colRef('payableDays', r)}/${colRef('totalDays', r)}), 0)`,
+            v: proratedInitial,
+          });
+          break;
+        case 'employerEpf':
+          rowCells.push({
+            t: 'n',
+            f: isRent ? '0' : `IF(${colRef('base', r)}>=15000, 1800, ROUND(${colRef('prorated', r)}*0.12, 0))`,
+            v: epfInitial,
+          });
+          break;
+        case 'employerEsi':
+          rowCells.push({
+            t: 'n',
+            f: isRent || base > 21000
+              ? '0'
+              : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0325, 0), 0)`,
+            v: esiInitial,
+          });
+          break;
+        case 'hra':
+          rowCells.push(hraInitial);
+          break;
+        case 'da':
+          rowCells.push(daInitial);
+          break;
+        case 'medical':
+          rowCells.push(medicalInitial);
+          break;
+        case 'otherAllowances':
+          rowCells.push(otherAllowancesInitial);
+          break;
+        case 'gross': {
+          const firstEarningCol = colRef('prorated', r);
+          const lastEarningCol = getColLetter(grossIdx - 1) + r;
+          rowCells.push({
+            t: 'n',
+            f: `SUM(${firstEarningCol}:${lastEarningCol})`,
+            v: grossInitial,
+          });
+          break;
+        }
+        case 'employeeEpf':
+          rowCells.push({
+            t: 'n',
+            f: isRent
+              ? '0'
+              : hasEmployerEpf
+              ? `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}*2, 0)`
+              : `IF(${colRef('base', r)}>=15000, 3600, ROUND(${colRef('prorated', r)}*0.24, 0))`,
+            v: empEpfInitial,
+          });
+          break;
+        case 'employeeEsi':
+          rowCells.push({
+            t: 'n',
+            f: isRent || base > 21000
+              ? '0'
+              : hasEmployerEsi
+              ? `IF(${colRef('employerEsi', r)}>0, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`
+              : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`,
+            v: empEsiInitial,
+          });
+          break;
+        case 'tds':
+          rowCells.push(
+            isRent
+              ? { t: 'n', f: `ROUND(${colRef('prorated', r)}*0.01, 0)`, v: tdsInitial }
+              : tdsInitial
+          );
+          break;
+        case 'professionalTax':
+          rowCells.push(profTaxInitial);
+          break;
+        case 'recovery':
+          if (outstandingAdvance > 0) {
+            // Live formula capped at outstanding advance
+            rowCells.push({
+              t: 'n',
+              f: `MIN(${outstandingAdvance}, ${recoveryInitial})`,
+              v: recoveryInitial,
+            });
+          } else {
+            rowCells.push(recoveryInitial);
+          }
+          break;
+        case 'otherDeductions':
+          rowCells.push(otherDedInitial);
+          break;
+        case 'totalDeductions': {
+          const firstDedCol = getColLetter(grossIdx + 1) + r;
+          const lastDedCol = getColLetter(totDedIdx - 1) + r;
+          rowCells.push({
+            t: 'n',
+            f: `SUM(${firstDedCol}:${lastDedCol})`,
+            v: totalDedInitial,
+          });
+          break;
+        }
+        case 'net':
+          rowCells.push({
+            t: 'n',
+            f: `${colRef('gross', r)}-${colRef('totalDeductions', r)}`,
+            v: netInitial,
+          });
+          break;
+        case 'outstandingAdv':
+          rowCells.push(outstandingAdvance);
+          break;
+        case 'remAdvBalance':
+          rowCells.push({
+            t: 'n',
+            f: `MAX(0, ${colRef('outstandingAdv', r)}-${colRef('recovery', r)})`,
+            v: Math.max(0, outstandingAdvance - recoveryInitial),
+          });
+          break;
+        case 'structure':
+          rowCells.push(struct ? struct.name : 'Standard Payroll Structure');
+          break;
+        case 'remarks':
+          rowCells.push(
+            `Contract: ${emp.contractType || 'Regular'}${emp.endOfContractDate ? ` (Upto: ${emp.endOfContractDate})` : ''}${outstandingAdvance > 0 ? ` | Active Advance: ₹${outstandingAdvance}` : ''}`
+          );
+          break;
+        default:
+          rowCells.push('');
+      }
+    });
+
+    dataRows.push(rowCells);
+  });
+
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
+  ws['!cols'] = activeCols.map(c => ({ wch: c.width }));
+
+  const wb = XLSX.utils.book_new();
+  const monthName = format(new Date(year, month - 1), 'MMM_yyyy');
+  XLSX.utils.book_append_sheet(wb, ws, `Salary_${monthName}`);
+
+  return wb;
+}
+
+export function downloadLiveSalaryGoogleSheet(options: GenerateLiveSalarySheetOptions): void {
+  const wb = generateLiveSalaryGoogleSheetWorkbook(options);
+  const monthName = format(new Date(options.year, options.month - 1), 'MMM_yyyy');
+  XLSX.writeFile(wb, `SGPC_Salary_LiveSync_${monthName}.xlsx`);
+}
+

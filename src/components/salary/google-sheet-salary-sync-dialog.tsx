@@ -44,6 +44,10 @@ import {
   HelpCircle,
   Save,
   Check,
+  Download,
+  Upload,
+  HandCoins,
+  Layers,
 } from 'lucide-react';
 import {
   getSavedGoogleSheetConfig,
@@ -51,6 +55,8 @@ import {
   validateAndParseGoogleSheetRows,
   SheetValidationReport,
   ValidatedSalaryRecord,
+  downloadLiveSalaryGoogleSheet,
+  findActiveAdvancesForEmployee,
 } from '@/lib/google-sheets-salary';
 import type { Salary } from '@/lib/types';
 
@@ -74,6 +80,9 @@ export function GoogleSheetSalarySyncDialog({
   const {
     employees,
     salaries,
+    advances,
+    salaryStructures,
+    getGroupName,
     currentUser,
     currentUserProfile,
     currentBranchId,
@@ -82,6 +91,7 @@ export function GoogleSheetSalarySyncDialog({
 
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<'config' | 'validation'>('config');
+  const [activeTab, setActiveTab] = useState<'export' | 'sync'>('export');
 
   // Google Sheet Configuration
   const [sheetUrl, setSheetUrl] = useState<string>('');
@@ -108,6 +118,46 @@ export function GoogleSheetSalarySyncDialog({
       }
     }
   }, [open]);
+
+  // Aggregate active advance metrics
+  const advanceStats = useMemo(() => {
+    let countWithAdvance = 0;
+    let totalOutstanding = 0;
+    (employees || []).forEach(emp => {
+      const advInfo = findActiveAdvancesForEmployee(emp, advances);
+      if (advInfo.outstandingBalance > 0) {
+        countWithAdvance += 1;
+        totalOutstanding += advInfo.outstandingBalance;
+      }
+    });
+    return { countWithAdvance, totalOutstanding };
+  }, [employees, advances]);
+
+  // Download live sheet with formulas, active advances, and applied structures
+  const handleDownloadLiveSheet = () => {
+    try {
+      downloadLiveSalaryGoogleSheet({
+        employees: employees || [],
+        salaryStructures: salaryStructures || [],
+        advances: advances || [],
+        salaries: salaries || [],
+        month,
+        year,
+        getGroupName,
+      });
+
+      toast({
+        title: 'Live Salary & Advance Sheet Exported 🟢',
+        description: `Exported ${(employees || []).length} staff with real basic salaries, ${advanceStats.countWithAdvance} active advances (₹${advanceStats.totalOutstanding.toLocaleString('en-IN')}), and live formulas as per applied structures.`,
+      });
+    } catch (err: any) {
+      toast({
+        title: 'Export Failed',
+        description: err.message || 'Could not export live sheet.',
+        variant: 'destructive',
+      });
+    }
+  };
 
   // Fetch live Google Sheet data
   const handleFetchSheet = async () => {
@@ -144,7 +194,9 @@ export function GoogleSheetSalarySyncDialog({
         data.rawRows || [],
         employees || [],
         month,
-        year
+        year,
+        advances || [],
+        salaryStructures || []
       );
 
       setValidationReport(report);
@@ -236,6 +288,7 @@ export function GoogleSheetSalarySyncDialog({
       // 2. Perform atomic batch write
       const batch = writeBatch(firestore);
       let updatedCount = 0;
+      let totalAdvanceRecovered = 0;
 
       for (const rec of recordsToSync) {
         if (!rec.employeeId) continue;
@@ -283,6 +336,30 @@ export function GoogleSheetSalarySyncDialog({
         batch.set(salaryRef, salaryPayload, { merge: true });
         updatedCount += 1;
 
+        // Synchronize advance recovery directly with employee active advances
+        if (rec.advance > 0 && rec.matchedEmployee) {
+          totalAdvanceRecovered += rec.advance;
+          const advInfo = findActiveAdvancesForEmployee(rec.matchedEmployee, advances);
+          if (advInfo.activeAdvances.length > 0) {
+            let remainingToAdjust = rec.advance;
+            for (const adv of advInfo.activeAdvances) {
+              if (remainingToAdjust <= 0) break;
+              const currentAdjusted = Number(adv.adjustedAmount || 0);
+              const totalAdvance = Number(adv.approvedAmount ?? adv.amount ?? 0);
+              const remainingBalance = Math.max(0, totalAdvance - currentAdjusted);
+              if (remainingBalance > 0) {
+                const recoveryChunk = Math.min(remainingToAdjust, remainingBalance);
+                const advDocRef = doc(firestore, 'users', branchId, 'advances', adv.id);
+                batch.update(advDocRef, {
+                  adjustedAmount: currentAdjusted + recoveryChunk,
+                  status: currentAdjusted + recoveryChunk >= totalAdvance ? 'Closed' : 'Approved',
+                });
+                remainingToAdjust -= recoveryChunk;
+              }
+            }
+          }
+        }
+
         // Optionally update base salary in employee record
         if (updateEmployeeMaster && rec.matchedEmployee && rec.baseAmount > 0) {
           const empRef = doc(firestore, 'employees', rec.matchedEmployee.id);
@@ -308,8 +385,8 @@ export function GoogleSheetSalarySyncDialog({
       }
 
       toast({
-        title: 'Salary Successfully Synchronized 🟢',
-        description: `Updated ${updatedCount} employee salary record(s) from Google Sheet for ${month}/${year}. Flowed into Accounts & Budget actuals.`,
+        title: 'Salary & Advances Successfully Synchronized 🟢',
+        description: `Updated ${updatedCount} employee salary record(s)${totalAdvanceRecovered > 0 ? ` and synchronized ₹${totalAdvanceRecovered.toLocaleString('en-IN')} in active advance recoveries` : ''} from Google Sheet for ${month}/${year}. Flowed into Accounts & Budget actuals.`,
       });
 
       if (onSyncSuccess) {
@@ -374,147 +451,306 @@ export function GoogleSheetSalarySyncDialog({
 
         {/* STEP 1: CONFIGURATION & URL INPUT */}
         {step === 'config' && (
-          <div className="space-y-6 py-3">
-            <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-xs font-medium text-emerald-950 leading-relaxed">
-              <div className="flex items-start gap-2">
-                <Sparkles className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <span className="font-bold">How this works:</span> Salary data is <strong>already calculated and built inside this app</strong>. This tool reads a linked Google Sheet and updates those in-app records — keeping your sheet and the Ledger in sync. Formulas (Basic, HRA, DA, EPF, ESI, TDS, Net Salary) remain unchanged exactly as entered in the app. No data is imported from outside the system.
-                </div>
-              </div>
-            </div>
+          <div className="space-y-6 py-2">
+            <Tabs value={activeTab} onValueChange={(val: any) => setActiveTab(val)} className="w-full">
+              <TabsList className="grid grid-cols-2 p-1.5 h-12 bg-slate-100 rounded-2xl">
+                <TabsTrigger
+                  value="export"
+                  className="rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-950 data-[state=active]:shadow-sm flex items-center justify-center gap-2"
+                >
+                  <Download className="h-4 w-4 text-emerald-600" />
+                  <span>1. Export Live Sheet (Formulas)</span>
+                </TabsTrigger>
+                <TabsTrigger
+                  value="sync"
+                  className="rounded-xl font-black text-xs uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-950 data-[state=active]:shadow-sm flex items-center justify-center gap-2"
+                >
+                  <Upload className="h-4 w-4 text-emerald-600" />
+                  <span>2. Sync from Google Sheet</span>
+                </TabsTrigger>
+              </TabsList>
 
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="sheetUrl" className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center justify-between">
-                  <span>Google Sheet Shareable URL *</span>
-                  <span className="text-[10px] text-muted-foreground font-semibold">
-                    Requires "Anyone with the link can view"
-                  </span>
-                </Label>
-                <div className="relative">
-                  <Input
-                    id="sheetUrl"
-                    placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=0"
-                    value={sheetUrl}
-                    onChange={e => setSheetUrl(e.target.value)}
-                    className="h-12 rounded-2xl pl-4 pr-10 font-mono text-xs bg-slate-50 border-slate-300 focus:bg-white"
-                  />
-                  {sheetUrl && (
-                    <a
-                      href={sheetUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="absolute right-3 top-3.5 text-muted-foreground hover:text-primary"
-                      title="Open Google Sheet in new tab"
-                    >
-                      <ExternalLink className="h-4 w-4" />
-                    </a>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-500 font-medium">
-                  Paste the full link from your browser address bar or the Google Sheets "Share" button.
-                </p>
-              </div>
-
-              {/* Month and Year Selectors */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-black uppercase tracking-wider text-slate-700">
-                    ਤਨਖਾਹ ਮਹੀਨਾ • Salary Month
-                  </Label>
-                  <Select value={String(month)} onValueChange={val => setMonth(Number(val))}>
-                    <SelectTrigger className="h-11 rounded-2xl font-bold text-xs bg-slate-50 border-slate-300">
-                      <SelectValue placeholder="Select Month" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1" className="font-bold text-xs">January</SelectItem>
-                      <SelectItem value="2" className="font-bold text-xs">February</SelectItem>
-                      <SelectItem value="3" className="font-bold text-xs">March</SelectItem>
-                      <SelectItem value="4" className="font-bold text-xs">April</SelectItem>
-                      <SelectItem value="5" className="font-bold text-xs">May</SelectItem>
-                      <SelectItem value="6" className="font-bold text-xs">June</SelectItem>
-                      <SelectItem value="7" className="font-bold text-xs">July</SelectItem>
-                      <SelectItem value="8" className="font-bold text-xs">August</SelectItem>
-                      <SelectItem value="9" className="font-bold text-xs">September</SelectItem>
-                      <SelectItem value="10" className="font-bold text-xs">October</SelectItem>
-                      <SelectItem value="11" className="font-bold text-xs">November</SelectItem>
-                      <SelectItem value="12" className="font-bold text-xs">December</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-black uppercase tracking-wider text-slate-700">
-                    ਵਰ੍ਹਾ • Year
-                  </Label>
-                  <Select value={String(year)} onValueChange={val => setYear(Number(val))}>
-                    <SelectTrigger className="h-11 rounded-2xl font-bold text-xs bg-slate-50 border-slate-300">
-                      <SelectValue placeholder="Select Year" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="2027" className="font-bold text-xs">2027</SelectItem>
-                      <SelectItem value="2026" className="font-bold text-xs">2026</SelectItem>
-                      <SelectItem value="2025" className="font-bold text-xs">2025</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label className="text-xs font-black uppercase tracking-wider text-slate-700">
-                    ਸਥਿਤੀ • Sync Record Status
-                  </Label>
-                  <Select value={targetStatus} onValueChange={(val: any) => setTargetStatus(val)}>
-                    <SelectTrigger className="h-11 rounded-2xl font-bold text-xs bg-slate-50 border-slate-300">
-                      <SelectValue placeholder="Status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="submitted" className="font-bold text-xs">Submitted for Audit</SelectItem>
-                      <SelectItem value="approved" className="font-bold text-xs">Approved Disbursal</SelectItem>
-                      <SelectItem value="draft" className="font-bold text-xs">Draft Voucher</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {/* Validation Options */}
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">Update Employee Master Base Pay</div>
-                    <div className="text-[11px] text-muted-foreground">Keep employee master salary in sync with the sheet</div>
+              {/* TAB 1: EXPORT CURRENT DATA & EDITABLE FORMULAS */}
+              <TabsContent value="export" className="space-y-5 pt-3">
+                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs font-medium text-emerald-950 leading-relaxed space-y-1.5">
+                  <div className="flex items-center gap-2 font-black text-emerald-900 uppercase tracking-wide text-xs">
+                    <Sparkles className="h-4 w-4 text-emerald-600" />
+                    <span>Live Salary &amp; Advance Structure Engine</span>
                   </div>
-                  <Switch checked={updateEmployeeMaster} onCheckedChange={setUpdateEmployeeMaster} />
+                  <p>
+                    <strong>No blank outside template!</strong> This generates a complete spreadsheet loaded with your
+                    <strong> current active staff, actual basic salaries, and active advance balances</strong> with
+                    <strong> live working Excel/Google Sheets formulas</strong> tailored to each staff member&apos;s applied salary structure (EPF, ESI, HRA, DA, TDS, Advance Recovery, Net Pay).
+                  </p>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
-                  <div>
-                    <div className="text-xs font-bold text-slate-900">Exclude Unmatched Staff Automatically</div>
-                    <div className="text-[11px] text-muted-foreground">Prevent unmapped or foreign rows from corrupting payroll</div>
+                {/* Month and Year Selectors */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-black uppercase tracking-wider text-slate-700">
+                      ਤਨਖਾਹ ਮਹੀਨਾ • Salary Month
+                    </Label>
+                    <Select value={String(month)} onValueChange={val => setMonth(Number(val))}>
+                      <SelectTrigger className="h-11 rounded-2xl font-bold text-xs bg-slate-50 border-slate-300">
+                        <SelectValue placeholder="Select Month" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1" className="font-bold text-xs">January</SelectItem>
+                        <SelectItem value="2" className="font-bold text-xs">February</SelectItem>
+                        <SelectItem value="3" className="font-bold text-xs">March</SelectItem>
+                        <SelectItem value="4" className="font-bold text-xs">April</SelectItem>
+                        <SelectItem value="5" className="font-bold text-xs">May</SelectItem>
+                        <SelectItem value="6" className="font-bold text-xs">June</SelectItem>
+                        <SelectItem value="7" className="font-bold text-xs">July</SelectItem>
+                        <SelectItem value="8" className="font-bold text-xs">August</SelectItem>
+                        <SelectItem value="9" className="font-bold text-xs">September</SelectItem>
+                        <SelectItem value="10" className="font-bold text-xs">October</SelectItem>
+                        <SelectItem value="11" className="font-bold text-xs">November</SelectItem>
+                        <SelectItem value="12" className="font-bold text-xs">December</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-                  <Switch checked={skipUnmatched} onCheckedChange={setSkipUnmatched} />
+
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-black uppercase tracking-wider text-slate-700">
+                      ਵਰ੍ਹਾ • Year
+                    </Label>
+                    <Select value={String(year)} onValueChange={val => setYear(Number(val))}>
+                      <SelectTrigger className="h-11 rounded-2xl font-bold text-xs bg-slate-50 border-slate-300">
+                        <SelectValue placeholder="Select Year" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="2027" className="font-bold text-xs">2027</SelectItem>
+                        <SelectItem value="2026" className="font-bold text-xs">2026</SelectItem>
+                        <SelectItem value="2025" className="font-bold text-xs">2025</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
-              </div>
-            </div>
 
-            <DialogFooter className="gap-2 pt-2">
-              <Button
-                variant="outline"
-                onClick={() => setOpen(false)}
-                className="h-11 rounded-2xl font-black text-xs"
-              >
-                Cancel
-              </Button>
+                {/* CURRENT ROSTER & ADVANCE KPI METRICS */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-slate-600" />
+                      <span>Active Roster</span>
+                    </div>
+                    <div className="text-xl font-black text-slate-900 mt-1">
+                      {(employees || []).filter(e => !e.status || e.status === 'Active').length} Staff
+                    </div>
+                    <div className="text-[10px] text-muted-foreground mt-0.5">Pre-populated in sheet</div>
+                  </div>
 
-              <Button
-                onClick={handleFetchSheet}
-                disabled={isFetching || !sheetUrl.trim()}
-                className="h-11 px-6 rounded-2xl font-black text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-md gap-2"
-              >
-                {isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                {isFetching ? 'Fetching Live Sheet...' : 'Fetch & Validate Sheet'}
-              </Button>
-            </DialogFooter>
+                  <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200">
+                    <div className="text-[10px] font-black uppercase text-amber-800 flex items-center gap-1.5">
+                      <HandCoins className="h-3.5 w-3.5 text-amber-600" />
+                      <span>Active Staff Advances</span>
+                    </div>
+                    <div className="text-xl font-black text-amber-950 mt-1">
+                      ₹{advanceStats.totalOutstanding.toLocaleString('en-IN')}
+                    </div>
+                    <div className="text-[10px] text-amber-800/80 font-bold mt-0.5">
+                      {advanceStats.countWithAdvance} staff with recovery formulas
+                    </div>
+                  </div>
+
+                  <div className="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200">
+                    <div className="text-[10px] font-black uppercase text-indigo-800 flex items-center gap-1.5">
+                      <Layers className="h-3.5 w-3.5 text-indigo-600" />
+                      <span>Salary Structures</span>
+                    </div>
+                    <div className="text-xl font-black text-indigo-950 mt-1">
+                      {(salaryStructures || []).length} Applied
+                    </div>
+                    <div className="text-[10px] text-indigo-800/80 font-bold mt-0.5">
+                      Columns dynamic to staff groups
+                    </div>
+                  </div>
+                </div>
+
+                {/* EXPORT ACTION BUTTON */}
+                <div className="p-4 rounded-2xl border bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div>
+                    <h4 className="text-xs font-black uppercase text-emerald-950">
+                      Generate Live Spreadsheet
+                    </h4>
+                    <p className="text-[11px] text-emerald-900/80 font-medium mt-0.5">
+                      Includes current basic salaries, active advance balances, and editable formulas.
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handleDownloadLiveSheet}
+                    className="h-11 px-5 rounded-2xl font-black text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-md flex items-center gap-2 shrink-0"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>Download Live Sheet (.xlsx)</span>
+                  </Button>
+                </div>
+
+                {/* 3-STEP GUIDE FOR GOOGLE SHEETS */}
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                  <div className="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    How to use with Google Sheets:
+                  </div>
+                  <ol className="list-decimal pl-4 space-y-1.5 text-slate-700 text-[11px]">
+                    <li>
+                      Download the live spreadsheet above containing your current staff, salaries, and active advances.
+                    </li>
+                    <li>
+                      Go to <a href="https://sheets.google.com" target="_blank" rel="noreferrer" className="text-emerald-700 font-bold underline">Google Sheets</a>, click <strong>File &gt; Open &gt; Upload</strong>. Edit attendance, basic pay, or advance recoveries — all formulas update in real time.
+                    </li>
+                    <li>
+                      Click <strong>Share &gt; Anyone with the link can view</strong>, copy the link, and switch to <strong>&quot;2. Sync from Google Sheet&quot;</strong> to pull back into the Ledger.
+                    </li>
+                  </ol>
+                </div>
+
+                <div className="flex justify-end pt-2">
+                  <Button
+                    onClick={() => setActiveTab('sync')}
+                    className="h-11 px-5 rounded-2xl font-black text-xs bg-slate-900 hover:bg-slate-800 text-white shadow-sm flex items-center gap-2"
+                  >
+                    <span>Proceed to Sync from Google Sheet</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </TabsContent>
+
+              {/* TAB 2: URL INPUT & SYNC */}
+              <TabsContent value="sync" className="space-y-5 pt-3">
+                <div className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="sheetUrl" className="text-xs font-black uppercase tracking-wider text-slate-700 flex items-center justify-between">
+                      <span>Google Sheet Shareable URL *</span>
+                      <span className="text-[10px] text-muted-foreground font-semibold">
+                        Requires "Anyone with the link can view"
+                      </span>
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        id="sheetUrl"
+                        placeholder="https://docs.google.com/spreadsheets/d/.../edit#gid=0"
+                        value={sheetUrl}
+                        onChange={e => setSheetUrl(e.target.value)}
+                        className="h-12 rounded-2xl pl-4 pr-10 font-mono text-xs bg-slate-50 border-slate-300 focus:bg-white"
+                      />
+                      {sheetUrl && (
+                        <a
+                          href={sheetUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="absolute right-3 top-3.5 text-muted-foreground hover:text-primary"
+                          title="Open Google Sheet in new tab"
+                        >
+                          <ExternalLink className="h-4 w-4" />
+                        </a>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-500 font-medium">
+                      Paste the full link from your browser address bar or the Google Sheets "Share" button.
+                    </p>
+                  </div>
+
+                  {/* Month, Year and Status Selectors */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-black uppercase tracking-wider text-slate-700">
+                        ਤਨਖਾਹ ਮਹੀਨਾ • Salary Month
+                      </Label>
+                      <Select value={String(month)} onValueChange={val => setMonth(Number(val))}>
+                        <SelectTrigger className="h-11 rounded-2xl font-bold text-xs bg-slate-50 border-slate-300">
+                          <SelectValue placeholder="Select Month" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="1" className="font-bold text-xs">January</SelectItem>
+                          <SelectItem value="2" className="font-bold text-xs">February</SelectItem>
+                          <SelectItem value="3" className="font-bold text-xs">March</SelectItem>
+                          <SelectItem value="4" className="font-bold text-xs">April</SelectItem>
+                          <SelectItem value="5" className="font-bold text-xs">May</SelectItem>
+                          <SelectItem value="6" className="font-bold text-xs">June</SelectItem>
+                          <SelectItem value="7" className="font-bold text-xs">July</SelectItem>
+                          <SelectItem value="8" className="font-bold text-xs">August</SelectItem>
+                          <SelectItem value="9" className="font-bold text-xs">September</SelectItem>
+                          <SelectItem value="10" className="font-bold text-xs">October</SelectItem>
+                          <SelectItem value="11" className="font-bold text-xs">November</SelectItem>
+                          <SelectItem value="12" className="font-bold text-xs">December</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-black uppercase tracking-wider text-slate-700">
+                        ਵਰ੍ਹਾ • Year
+                      </Label>
+                      <Select value={String(year)} onValueChange={val => setYear(Number(val))}>
+                        <SelectTrigger className="h-11 rounded-2xl font-bold text-xs bg-slate-50 border-slate-300">
+                          <SelectValue placeholder="Select Year" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="2027" className="font-bold text-xs">2027</SelectItem>
+                          <SelectItem value="2026" className="font-bold text-xs">2026</SelectItem>
+                          <SelectItem value="2025" className="font-bold text-xs">2025</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-black uppercase tracking-wider text-slate-700">
+                        ਸਥਿਤੀ • Sync Record Status
+                      </Label>
+                      <Select value={targetStatus} onValueChange={(val: any) => setTargetStatus(val)}>
+                        <SelectTrigger className="h-11 rounded-2xl font-bold text-xs bg-slate-50 border-slate-300">
+                          <SelectValue placeholder="Status" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="submitted" className="font-bold text-xs">Submitted for Audit</SelectItem>
+                          <SelectItem value="approved" className="font-bold text-xs">Approved Disbursal</SelectItem>
+                          <SelectItem value="draft" className="font-bold text-xs">Draft Voucher</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  {/* Validation Options */}
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <div className="text-xs font-bold text-slate-900">Update Employee Master Base Pay</div>
+                        <div className="text-[11px] text-muted-foreground">Keep employee master salary in sync with the sheet</div>
+                      </div>
+                      <Switch checked={updateEmployeeMaster} onCheckedChange={setUpdateEmployeeMaster} />
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
+                      <div>
+                        <div className="text-xs font-bold text-slate-900">Exclude Unmatched Staff Automatically</div>
+                        <div className="text-[11px] text-muted-foreground">Prevent unmapped or foreign rows from corrupting payroll</div>
+                      </div>
+                      <Switch checked={skipUnmatched} onCheckedChange={setSkipUnmatched} />
+                    </div>
+                  </div>
+                </div>
+
+                <DialogFooter className="gap-2 pt-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => setOpen(false)}
+                    className="h-11 rounded-2xl font-black text-xs"
+                  >
+                    Cancel
+                  </Button>
+
+                  <Button
+                    onClick={handleFetchSheet}
+                    disabled={isFetching || !sheetUrl.trim()}
+                    className="h-11 px-6 rounded-2xl font-black text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-md gap-2"
+                  >
+                    {isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                    {isFetching ? 'Fetching Live Sheet...' : 'Fetch & Validate Sheet'}
+                  </Button>
+                </DialogFooter>
+              </TabsContent>
+            </Tabs>
           </div>
         )}
 
@@ -549,7 +785,7 @@ export function GoogleSheetSalarySyncDialog({
                   </h4>
                   <p className="text-xs font-medium mt-0.5">
                     {validationReport.isValid
-                      ? 'All employee entries match branch roster. Formulas and figures verified.'
+                      ? 'All employee entries match branch roster. Applied structures, advance recoveries, and formulas verified.'
                       : 'Errors detected that must be reviewed to prevent salary record corruption.'}
                   </p>
                 </div>
@@ -637,12 +873,13 @@ export function GoogleSheetSalarySyncDialog({
                 <TableHeader className="bg-slate-50 sticky top-0 z-10">
                   <TableRow className="text-[10px] font-black uppercase text-slate-500">
                     <TableHead className="pl-4">Staff Name</TableHead>
-                    <TableHead>Designation</TableHead>
+                    <TableHead>Designation &amp; Structure</TableHead>
                     <TableHead className="text-center">Days</TableHead>
                     <TableHead className="text-right">Basic</TableHead>
                     <TableHead className="text-right">Allowances</TableHead>
                     <TableHead className="text-right">Gross</TableHead>
-                    <TableHead className="text-right">Deductions</TableHead>
+                    <TableHead className="text-right">Advance Recovery</TableHead>
+                    <TableHead className="text-right">Total Ded.</TableHead>
                     <TableHead className="text-right pr-4">Net Salary</TableHead>
                     <TableHead className="text-center">Status</TableHead>
                   </TableRow>
@@ -650,7 +887,7 @@ export function GoogleSheetSalarySyncDialog({
                 <TableBody>
                   {filteredRecords.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="h-28 text-center text-xs text-muted-foreground font-medium">
+                      <TableCell colSpan={10} className="h-28 text-center text-xs text-muted-foreground font-medium">
                         No rows match current filter.
                       </TableCell>
                     </TableRow>
@@ -673,7 +910,12 @@ export function GoogleSheetSalarySyncDialog({
                           </div>
                         </TableCell>
                         <TableCell className="text-slate-600 text-[11px]">
-                          {rec.designation || 'Staff'}
+                          <div>{rec.designation || 'Staff'}</div>
+                          {rec.appliedStructureName && (
+                            <div className="text-[10px] font-bold text-indigo-700">
+                              {rec.appliedStructureName}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell className="text-center font-mono font-bold text-slate-700">
                           {rec.payableDays}/{rec.totalDays}
@@ -686,6 +928,20 @@ export function GoogleSheetSalarySyncDialog({
                         </TableCell>
                         <TableCell className="text-right font-mono font-bold text-slate-900">
                           {currencyFormatter.format(rec.grossSalary)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold">
+                          {rec.advance > 0 ? (
+                            <div className="flex flex-col items-end">
+                              <span className="text-amber-800">{currencyFormatter.format(rec.advance)}</span>
+                              {rec.outstandingAdvanceBalance !== undefined && rec.outstandingAdvanceBalance > 0 && (
+                                <span className="text-[9px] font-semibold text-muted-foreground">
+                                  Bal: ₹{rec.balanceAdvanceAfterSalary?.toLocaleString('en-IN')}
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">₹0</span>
+                          )}
                         </TableCell>
                         <TableCell className="text-right font-mono text-rose-700">
                           {currencyFormatter.format(rec.totalDeductions)}
