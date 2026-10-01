@@ -1,6 +1,6 @@
 import QRCode from 'qrcode';
 import { v4 as uuidv4 } from 'uuid';
-import { doc, setDoc, Firestore } from 'firebase/firestore';
+import { doc, getDoc, setDoc, Firestore } from 'firebase/firestore';
 import { SecureDocumentLog } from './types';
 
 // Utility to generate a SHA-256 hash of a string
@@ -9,6 +9,104 @@ export async function generateChecksum(text: string) {
   const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function isRawId(val?: string | null): boolean {
+  if (!val) return true;
+  const s = val.trim();
+  if (s === 'Unknown' || s === 'unknown' || s === 'system' || s === 'authorized-user' || s === 'central' || s === 'all') return true;
+  if (s.includes('@')) return true; // email address
+  if (s.length >= 20 && /^[a-zA-Z0-9_-]+$/.test(s) && !s.includes(' ')) return true; // Firebase UID
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) return true; // UUID
+  return false;
+}
+
+export async function resolveBranchName(
+  db: Firestore | null,
+  branchId?: string | null,
+  userId?: string | null,
+  explicitBranchName?: string | null
+): Promise<string> {
+  // 1. If explicit branch name is provided and is NOT a raw UID/email
+  if (explicitBranchName && !isRawId(explicitBranchName)) {
+    return explicitBranchName.trim();
+  }
+
+  // 2. Check known canonical branch identifiers (like Baba Ajapal Singh)
+  const isBabaAjapal = 
+    branchId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || 
+    userId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' ||
+    branchId === 'babaajapalsingh@gmail.com' ||
+    branchId === 'babaajapalsingh@gamil.com' ||
+    explicitBranchName === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' ||
+    explicitBranchName === 'babaajapalsingh@gmail.com';
+
+  if (isBabaAjapal) {
+    return 'Baba Ajapal Singh Branch Desk';
+  }
+
+  // 3. Check browser localStorage for active user profile or branch name
+  if (typeof window !== 'undefined') {
+    try {
+      const storedProfile = localStorage.getItem('currentUserProfile') || localStorage.getItem('userProfile');
+      if (storedProfile) {
+        const p = JSON.parse(storedProfile);
+        const candidate = p.branchName || (p.role === 'branch' ? p.displayName : null) || p.name;
+        if (candidate && !isRawId(candidate)) {
+          return candidate.trim();
+        }
+      }
+      const localBranch = localStorage.getItem('sgpc_branch_name') || localStorage.getItem('selectedBranchName');
+      if (localBranch && !isRawId(localBranch)) {
+        return localBranch.trim();
+      }
+    } catch {}
+  }
+
+  // 4. Query Firestore if available
+  if (db) {
+    // Check 'branches' collection
+    if (branchId && !isRawId(branchId) && branchId !== 'Unknown') {
+      return branchId;
+    }
+    if (branchId && branchId !== 'Unknown') {
+      try {
+        const branchSnap = await getDoc(doc(db, 'branches', branchId));
+        if (branchSnap.exists()) {
+          const bData = branchSnap.data();
+          const name = bData?.name || bData?.branchName;
+          if (name && !isRawId(name)) return name.trim();
+        }
+      } catch {}
+      try {
+        const userSnap = await getDoc(doc(db, 'users', branchId));
+        if (userSnap.exists()) {
+          const uData = userSnap.data();
+          const name = uData?.branchName || uData?.displayName || uData?.name;
+          if (name && !isRawId(name)) return name.trim();
+        }
+      } catch {}
+    }
+
+    if (userId && userId !== 'Unknown' && userId !== branchId) {
+      try {
+        const userSnap = await getDoc(doc(db, 'users', userId));
+        if (userSnap.exists()) {
+          const uData = userSnap.data();
+          const name = uData?.branchName || (uData?.role === 'branch' ? uData?.displayName : null) || uData?.name;
+          if (name && !isRawId(name)) return name.trim();
+        }
+      } catch {}
+    }
+  }
+
+  // 5. Fallback for central / all
+  if (branchId === 'central' || branchId === 'all') {
+    return 'SGPC Central Administration';
+  }
+
+  // 6. Generic friendly default
+  return 'SGPC Institutional Branch';
 }
 
 export interface SecurePdfOptions {
@@ -46,6 +144,9 @@ export async function generateSecurePdf(
     typeof optionsOrBaseUrl === 'string'
       ? { verificationBaseUrl: optionsOrBaseUrl }
       : optionsOrBaseUrl || {};
+  
+  // Resolve genuine human-readable Branch Name
+  const branchDisplay = await resolveBranchName(db, branchId, userId, options.branchName);
   
   // Use a sensible default if baseUrl is empty
   const baseUrl = options.verificationBaseUrl || (typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org');
@@ -92,12 +193,10 @@ export async function generateSecurePdf(
       docInstance.setFontSize(7.5);
       docInstance.setTextColor(70, 80, 95);
       
-      const creatorInfo = options.creatorName ? `${options.creatorName}${options.creatorRole ? ` (${options.creatorRole})` : ''}` : userId;
-      const branchDisplay = options.branchName ? options.branchName : branchId;
       const approvalTag = options.approvalStatus || (options.isApproved ? 'Branch Approved' : 'Real-Time Tracked');
       
       docInstance.text(`SGPC SECURE DOC ID: ${docId}`, 30, 20);
-      docInstance.text(`ISSUED BY: ${creatorInfo}  |  BRANCH: ${branchDisplay}`, 30, 29);
+      docInstance.text(`BRANCH: ${branchDisplay}`, 30, 29);
       docInstance.text(`STATUS: [${approvalTag}]  |  DATE: ${new Date(timestamp).toLocaleString('en-IN')}`, 30, 38);
     }
     
@@ -107,11 +206,11 @@ export async function generateSecurePdf(
       type: 'PDF',
       title,
       generatedBy: userId,
-      creatorName: options.creatorName || (typeof window !== 'undefined' ? (localStorage.getItem('rememberedEmail') || 'Branch Officer') : 'Branch Officer'),
+      creatorName: (!isRawId(options.creatorName) ? options.creatorName : null) || branchDisplay,
       creatorEmail: options.creatorEmail || (userId.includes('@') ? userId : undefined),
       creatorRole: options.creatorRole || 'Branch User',
       branchId,
-      branchName: options.branchName || branchId,
+      branchName: branchDisplay,
       timestamp,
       checksum,
       approvalStatus: options.approvalStatus || (options.isApproved ? 'Branch Approved' : 'Submitted'),
@@ -119,12 +218,12 @@ export async function generateSecurePdf(
         ? options.isApproved 
         : (options.approvalStatus === 'Approved' || options.approvalStatus === 'Admin Sanctioned' || options.approvalStatus === 'Branch Approved'),
       approvedBy: options.approvedBy || userId,
-      approverName: options.approverName || options.creatorName || 'Branch In-Charge',
+      approverName: options.approverName || (!isRawId(options.creatorName) ? options.creatorName : null) || branchDisplay,
       approverRole: options.approverRole || 'Branch Manager / Accounts Incharge',
       approverEmail: options.approverEmail,
       approvedAt: options.approvedAt || timestamp,
       signatoryAuthority: options.signatoryAuthority || 'SGPC Institutional Authority',
-      approvalRemarks: options.approvalRemarks || 'Certified authentic and registered in SGPC institutional ledger ledger stream.',
+      approvalRemarks: options.approvalRemarks || 'Certified authentic and registered in SGPC institutional ledger stream.',
       institutionName: options.institutionName || 'Shiromani Gurdwara Parbandhak Committee',
       metadata: options.metadata || {},
     };

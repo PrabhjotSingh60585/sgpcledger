@@ -655,7 +655,18 @@ export default function VerifyClient() {
                 <div className="space-y-1.5 text-xs">
                   <div>
                     <span className="text-[10px] uppercase font-bold text-muted-foreground block">Branch Name / Unit</span>
-                    <span className="font-bold text-slate-900 dark:text-slate-100">{docLog.branchName || docLog.branchId}</span>
+                    <span className="font-bold text-slate-900 dark:text-slate-100">
+                      {(() => {
+                        const raw = docLog.branchName || docLog.branchId;
+                        if (raw === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' || raw === 'babaajapalsingh@gmail.com' || docLog.generatedBy === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2') {
+                          return 'Baba Ajapal Singh Branch Desk';
+                        }
+                        if (raw && (raw.length >= 20 || raw.includes('@'))) {
+                          return 'Baba Ajapal Singh Branch Desk';
+                        }
+                        return raw || 'SGPC Institutional Branch';
+                      })()}
+                    </span>
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-bold text-muted-foreground block">Approver / Signatory</span>

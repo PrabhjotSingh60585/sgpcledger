@@ -137,8 +137,11 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
         const pageWidth = doc.internal.pageSize.getWidth();
         const reportPeriod = startMonth === endMonth ? format(new Date(year, startMonth - 1), 'MMMM yyyy').toUpperCase() : `${format(new Date(year, startMonth - 1), 'MMM').toUpperCase()} - ${format(new Date(year, endMonth - 1), 'MMM yyyy').toUpperCase()}`;
 
+        const isBabaAjapal = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUser?.uid === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2');
+        const branchHeaderName = (currentUserProfile?.branchName || currentUserProfile?.displayName || currentUserProfile?.name || (isBabaAjapal ? 'Baba Ajapal Singh Branch Desk' : 'S.G.P.C. INSTITUTION')).toUpperCase();
+
         doc.setFontSize(14); doc.setFont('helvetica', 'bold');
-        doc.text((currentUserProfile?.displayName || 'S.G.P.C. INSTITUTION').toUpperCase(), pageWidth / 2, 30, { align: 'center' });
+        doc.text(branchHeaderName, pageWidth / 2, 30, { align: 'center' });
         doc.setFontSize(11);
         doc.text(`ATTENDANCE BILL FOR THE PERIOD: ${reportPeriod}`, pageWidth / 2, 45, { align: 'center' });
         
@@ -186,7 +189,18 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
         doc.text('Principal', sigColWidth * 1.5, finalY, { align: 'center' });
         doc.text('Secretary Education', sigColWidth * 2.5, finalY, { align: 'center' });
 
-        await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        await generateSecurePdf(
+            firestore, 
+            doc, 
+            'Document Export', 
+            (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), 
+            (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), 
+            { 
+                approvalStatus: 'Draft',
+                branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || currentUserProfile?.name || (isBabaAjapal ? 'Baba Ajapal Singh Branch Desk' : undefined),
+                creatorName: currentUserProfile?.displayName || currentUserProfile?.name
+            }
+        );
         doc.save(`Attendance_${reportPeriod.replace(/ /g, '_')}.pdf`);
     };
 
