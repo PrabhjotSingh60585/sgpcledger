@@ -60,10 +60,10 @@ import {
   Layers,
   Check,
   Calendar,
+  Trash2,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import type { BiometricRecord, Salary, HolidayItem, HolidayCategory, AttendanceTimeLimits, AttendanceLog } from '@/lib/types';
-import HolidayCalendarTab from './holiday-calendar-tab';
 import DetailedAttendanceReport from './detailed-attendance-report';
 import { fetchBiometricLogsAction, syncGoogleCalendarHolidaysAction } from '@/app/actions';
 import { Calendar as DayPickerCalendar } from '@/components/ui/calendar';
@@ -744,6 +744,16 @@ function BiometricUploadCard() {
       }
     });
     await updateHolidays({ holidays: newDateStrings, holidayItems: updatedItems });
+  };
+
+  const handleRemoveHoliday = async (dateStr: string) => {
+    const updatedDates = (holidays?.holidays || []).filter(d => d !== dateStr);
+    const updatedItems = (holidays?.holidayItems || []).filter(i => i.date !== dateStr);
+    await updateHolidays({ holidays: updatedDates, holidayItems: updatedItems });
+    toast({
+      title: 'Holiday Removed',
+      description: `Removed holiday for ${dateStr}.`
+    });
   };
 
   const currentMonthHolidayItems = React.useMemo(() => {
@@ -1463,7 +1473,7 @@ function BiometricUploadCard() {
                             <span className="text-[10px] text-slate-500 block">{h.description || format(d, 'MMMM d, yyyy')}</span>
                           </div>
                         </div>
-                        <div>
+                        <div className="flex items-center gap-2">
                           {h.category === 'sgpc' ? (
                             <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[9px] font-bold">SGPC</Badge>
                           ) : h.category === 'punjab_govt' ? (
@@ -1473,6 +1483,16 @@ function BiometricUploadCard() {
                           ) : (
                             <Badge variant="outline" className="text-slate-700 text-[9px] font-bold">Institutional</Badge>
                           )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleRemoveHoliday(h.date)}
+                            className="h-6 w-6 text-muted-foreground hover:text-rose-600 rounded-full"
+                            title="Remove Holiday"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </Button>
                         </div>
                       </div>
                     );
@@ -2960,12 +2980,6 @@ export default function AttendanceManagementTab() {
             >
               <UserCheck className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Individual Biometric & Reports
             </TabsTrigger>
-            <TabsTrigger
-              value="holidays"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
-            >
-              <CalendarIcon className="mr-2 h-3.5 w-3.5" /> Institutional Calendar
-            </TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
@@ -2974,7 +2988,6 @@ export default function AttendanceManagementTab() {
         <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>
         <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
         <TabsContent value="individual"><IndividualAttendanceTab /></TabsContent>
-        <TabsContent value="holidays"><HolidayCalendarTab /></TabsContent>
       </Tabs>
     </div>
   );

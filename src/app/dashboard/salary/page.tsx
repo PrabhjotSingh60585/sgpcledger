@@ -65,7 +65,7 @@ export default function SalaryManagementPage() {
     if (isAdmin) {
       return [
         { value: 'employees', label: 'Staff Data', icon: Users },
-        { value: 'config', label: 'Logic Config', icon: Settings2 },
+        { value: 'config', label: 'Salary Structure', icon: Settings2 },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         { value: 'attendance', label: 'Attendance', icon: Clock },
@@ -78,27 +78,25 @@ export default function SalaryManagementPage() {
     } else if (isBranch || isBabaAjapalUser) {
       return [
         { value: 'employees', label: 'Staff Data', icon: Users },
-        { value: 'config', label: 'Logic Config', icon: Settings2 },
+        { value: 'config', label: 'Salary Structure', icon: Settings2 },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         { value: 'attendance', label: 'Attendance', icon: Clock },
 
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
         { value: 'adv-reports', label: 'Analytics & Reports', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
     } else {
       return [
         (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
-        can('canManageSalaryConfig') && { value: 'config', label: 'Logic Config', icon: Settings2 },
+        can('canManageSalaryConfig') && { value: 'config', label: 'Salary Structure', icon: Settings2 },
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
 
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
         can('canAccessSalaryReports') && { value: 'adv-reports', label: 'Reports', icon: BarChart3 },
-        can('canManageSalaryApprovals') && { value: 'approvals', label: 'Status Tracking', icon: ClipboardCheck },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
