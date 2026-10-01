@@ -718,50 +718,53 @@ export function LeaveHubClient() {
     return (
         <div className="space-y-10 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
             {/* Header */}
-            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-6">
                 <div className="space-y-1">
                     <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                         <CalendarDays className="h-3.5 w-3.5" />
                         Human Resource & Leave Authority
                     </div>
-                    <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
+                    <h1 className="text-3xl font-black tracking-tight md:text-4xl text-slate-900 dark:text-slate-50">
                         Leave Management Hub
                     </h1>
-                    <p className="text-muted-foreground font-medium text-base md:text-lg">
+                    <p className="text-muted-foreground font-medium text-xs md:text-sm">
                         Multi-tier workflow: Staff Requisition &rarr; HR/Payroll Verification (Stage 1) &rarr; Branch Final Authorization (Stage 2).
                     </p>
                 </div>
                 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2.5">
                     {(isAdmin || isBranch || isHR) && (
                         <>
                             <SetLeaveBalanceDialog />
                             <AddHistoricalLeaveDialog />
                             <Button 
                                 variant="outline" 
-                                className="rounded-2xl font-bold h-11 px-5 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 shadow-sm gap-2"
+                                size="sm"
+                                className="rounded-xl font-bold h-9 px-3.5 border-blue-200 text-blue-700 bg-blue-50/50 hover:bg-blue-100 shadow-sm gap-2 text-xs"
                                 onClick={handleSyncLeavesToAttendance}
                                 disabled={isSyncingWithPayroll}
                             >
-                                {isSyncingWithPayroll ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4 text-blue-600" />}
+                                {isSyncingWithPayroll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 text-blue-600" />}
                                 Sync Leaves to Payroll
                             </Button>
                         </>
                     )}
                     <Button 
                         variant="outline" 
-                        className="rounded-2xl font-bold h-11 px-4 border-green-200 text-green-700 bg-green-50/50 hover:bg-green-100 shadow-sm gap-2"
+                        size="sm"
+                        className="rounded-xl font-bold h-9 px-3.5 border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 shadow-sm gap-1.5 text-xs"
                         onClick={handleExportExcel}
                     >
-                        <FileSpreadsheet className="h-4 w-4 text-green-600" />
+                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
                         Export XLSX
                     </Button>
                     <Button 
                         variant="outline" 
-                        className="rounded-2xl font-bold h-11 px-4 border-slate-200 shadow-sm gap-2"
+                        size="sm"
+                        className="rounded-xl font-bold h-9 px-3.5 border-slate-200 shadow-sm gap-1.5 text-xs"
                         onClick={handleExportPdf}
                     >
-                        <Download className="h-4 w-4" />
+                        <Download className="h-3.5 w-3.5" />
                         PDF Report
                     </Button>
                     <RequestLeaveDialog />
@@ -826,24 +829,24 @@ export function LeaveHubClient() {
             </div>
 
             {/* Filter Controls Bar */}
-            <Card className="rounded-[2.5rem] border-none shadow-lg bg-white dark:bg-slate-900 p-6">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[280px]">
+            <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 p-3.5 backdrop-blur-md shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
                         <div className="relative flex-1 min-w-[200px] max-w-sm">
-                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                             <Input 
-                                placeholder="Search by staff name, ID or reason..." 
-                                className="pl-9 h-11 rounded-2xl bg-muted/50 border-none font-bold text-xs shadow-inner"
+                                placeholder="Search staff name, ID or reason..." 
+                                className="pl-9 h-9 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs"
                                 value={searchQuery}
                                 onChange={e => setSearchQuery(e.target.value)}
                             />
                         </div>
 
                         <Select value={statusFilter} onValueChange={setStatusFilter}>
-                            <SelectTrigger className="h-11 w-44 rounded-2xl bg-muted/50 border-none font-black text-xs">
+                            <SelectTrigger className="h-9 w-40 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs">
                                 <SelectValue placeholder="Status" />
                             </SelectTrigger>
-                            <SelectContent className="rounded-2xl shadow-2xl">
+                            <SelectContent className="rounded-xl shadow-xl">
                                 <SelectItem value="all" className="font-bold">All Statuses</SelectItem>
                                 <SelectItem value="Pending" className="font-bold text-amber-600">Pending (Stage 1)</SelectItem>
                                 <SelectItem value="HR_Verified" className="font-bold text-blue-600">HR Verified (Stage 2)</SelectItem>
@@ -853,10 +856,10 @@ export function LeaveHubClient() {
                         </Select>
 
                         <Select value={typeFilter} onValueChange={setTypeFilter}>
-                            <SelectTrigger className="h-11 w-36 rounded-2xl bg-muted/50 border-none font-black text-xs">
+                            <SelectTrigger className="h-9 w-36 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs">
                                 <SelectValue placeholder="Classification" />
                             </SelectTrigger>
-                            <SelectContent className="rounded-2xl shadow-2xl">
+                            <SelectContent className="rounded-xl shadow-xl">
                                 <SelectItem value="all" className="font-bold">All Categories</SelectItem>
                                 <SelectItem value="CL" className="font-bold text-green-700">Casual (CL)</SelectItem>
                                 <SelectItem value="ML" className="font-bold text-blue-700">Medical (ML)</SelectItem>
@@ -868,10 +871,10 @@ export function LeaveHubClient() {
 
                         {employeeGroups && employeeGroups.length > 0 && (
                             <Select value={groupFilter} onValueChange={setGroupFilter}>
-                                <SelectTrigger className="h-11 w-40 rounded-2xl bg-muted/50 border-none font-black text-xs">
+                                <SelectTrigger className="h-9 w-36 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs">
                                     <SelectValue placeholder="Department" />
                                 </SelectTrigger>
-                                <SelectContent className="rounded-2xl shadow-2xl">
+                                <SelectContent className="rounded-xl shadow-xl">
                                     <SelectItem value="all" className="font-bold">All Departments</SelectItem>
                                     {employeeGroups.map(g => (
                                         <SelectItem key={g.id} value={g.id} className="font-bold">{g.name}</SelectItem>
@@ -883,10 +886,10 @@ export function LeaveHubClient() {
 
                     <div className="flex items-center gap-2">
                         <Select value={String(selectedMonth)} onValueChange={v => setSelectedMonth(Number(v))}>
-                            <SelectTrigger className="h-11 w-32 rounded-2xl bg-muted/50 border-none font-black text-xs">
+                            <SelectTrigger className="h-9 w-28 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs">
                                 <SelectValue />
                             </SelectTrigger>
-                            <SelectContent className="rounded-2xl shadow-2xl">
+                            <SelectContent className="rounded-xl shadow-xl">
                                 {Array.from({ length: 12 }).map((_, i) => (
                                     <SelectItem key={i + 1} value={String(i + 1)} className="font-bold">
                                         {format(new Date(2026, i, 1), 'MMMM')}
@@ -896,10 +899,10 @@ export function LeaveHubClient() {
                         </Select>
 
                         <Select value={String(selectedYear)} onValueChange={v => setSelectedYear(Number(v))}>
-                            <SelectTrigger className="h-11 w-24 rounded-2xl bg-muted/50 border-none font-black text-xs">
+                            <SelectTrigger className="h-9 w-24 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 border-none font-bold text-xs">
                                 <SelectValue />
                             </SelectTrigger>
-                            <SelectContent className="rounded-2xl shadow-2xl">
+                            <SelectContent className="rounded-xl shadow-xl">
                                 {[2025, 2026, 2027].map(y => (
                                     <SelectItem key={y} value={String(y)} className="font-bold">{y}</SelectItem>
                                 ))}
@@ -909,14 +912,14 @@ export function LeaveHubClient() {
                         <Button 
                             variant="ghost" 
                             size="sm" 
-                            className="h-11 rounded-2xl text-xs font-bold text-muted-foreground hover:bg-muted/50 px-3"
+                            className="h-9 rounded-xl text-xs font-bold text-muted-foreground hover:bg-muted/50 px-2.5"
                             onClick={resetFilters}
                         >
                             Reset
                         </Button>
                     </div>
                 </div>
-            </Card>
+            </div>
 
             {/* Sticky Bulk Operations Banner */}
             {selectedRequestIds.size > 0 && (
@@ -959,13 +962,16 @@ export function LeaveHubClient() {
             )}
 
             {/* Navigation Tabs */}
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-8">
-                <div className="flex justify-center border-b">
-                    <TabsList className="bg-transparent h-auto p-0 gap-6 flex-wrap">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
+                <div className="w-full overflow-x-auto no-scrollbar py-1">
+                    <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
                         {(isHR || isAdmin || isBranch) && (
-                            <TabsTrigger value="stage1-hr" className="rounded-none border-b-2 border-transparent data-[state=active]:border-amber-500 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
-                                <UserCheck className="h-4 w-4 text-amber-500" />
-                                Stage 1: HR Verification
+                            <TabsTrigger 
+                                value="stage1-hr" 
+                                className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
+                            >
+                                <UserCheck className="h-3.5 w-3.5 text-amber-500" />
+                                <span>Stage 1: HR Review</span>
                                 {stage1Pending.length > 0 && (
                                     <Badge variant="destructive" className="ml-1 h-5 px-1.5 font-black text-[10px] bg-amber-500 text-white animate-pulse">
                                         {stage1Pending.length}
@@ -974,9 +980,12 @@ export function LeaveHubClient() {
                             </TabsTrigger>
                         )}
                         {(isAdmin || isBranch) && (
-                            <TabsTrigger value="stage2-branch" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
-                                <ShieldCheck className="h-4 w-4 text-blue-600" />
-                                Stage 2: Branch Approval
+                            <TabsTrigger 
+                                value="stage2-branch" 
+                                className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-blue-600 data-[state=active]:shadow-sm"
+                            >
+                                <ShieldCheck className="h-3.5 w-3.5 text-blue-600" />
+                                <span>Stage 2: Branch Approval</span>
                                 {stage2Pending.length > 0 && (
                                     <Badge variant="destructive" className="ml-1 h-5 px-1.5 font-black text-[10px] bg-blue-600 text-white animate-pulse">
                                         {stage2Pending.length}
@@ -984,21 +993,33 @@ export function LeaveHubClient() {
                                 )}
                             </TabsTrigger>
                         )}
-                        <TabsTrigger value="my-requests" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
-                            <Clock className="h-4 w-4" />
-                            My Applications &amp; Status ({myRequests.length})
+                        <TabsTrigger 
+                            value="my-requests" 
+                            className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                        >
+                            <Clock className="h-3.5 w-3.5" />
+                            <span>My Requests ({myRequests.length})</span>
                         </TabsTrigger>
-                        <TabsTrigger value="history" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
-                            <History className="h-4 w-4" />
-                            Audit History ({historyRequests.length})
+                        <TabsTrigger 
+                            value="history" 
+                            className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                        >
+                            <History className="h-3.5 w-3.5" />
+                            <span>Audit History ({historyRequests.length})</span>
                         </TabsTrigger>
-                        <TabsTrigger value="staff-balances" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
-                            <Users className="h-4 w-4" />
-                            Staff Quota &amp; Balances Ledger
+                        <TabsTrigger 
+                            value="staff-balances" 
+                            className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                        >
+                            <Users className="h-3.5 w-3.5" />
+                            <span>Staff Quotas &amp; Ledger</span>
                         </TabsTrigger>
-                        <TabsTrigger value="calendar" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
-                            <CalendarDays className="h-4 w-4" />
-                            Absence Calendar
+                        <TabsTrigger 
+                            value="calendar" 
+                            className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                        >
+                            <CalendarDays className="h-3.5 w-3.5" />
+                            <span>Absence Calendar</span>
                         </TabsTrigger>
                     </TabsList>
                 </div>

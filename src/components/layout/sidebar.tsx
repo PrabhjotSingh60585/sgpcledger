@@ -351,12 +351,11 @@ export function AppSidebar() {
       items: [
         {
           href: '/dashboard/dispatch',
-          label: isPunjabi ? 'ਡਾਕ' : 'DAK',
+          label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਡਾਕ' : 'Communication',
           icon: Send,
           color: 'bg-gradient-to-br from-sky-400 via-indigo-500 to-purple-700',
           featureId: 'communication',
         },
-        { href: '/dashboard/receipt', label: isPunjabi ? 'ਆਮਦ ਰਜਿਸਟਰ' : 'DAK In', icon: Inbox, color: 'bg-gradient-to-br from-teal-400 via-cyan-600 to-blue-700', featureId: 'communication' },
         { href: '/dashboard/parties', label: isPunjabi ? 'ਪਾਰਟੀਆਂ' : 'Vendors', icon: Users, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-700', roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'Workflows', icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', roles: ['admin'], featureId: 'workflows' },
         {

@@ -153,28 +153,29 @@ export function StaffDocumentsClient() {
   return (
     <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 dark:text-slate-100">
       {/* Page Header */}
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6">
-        <div className="space-y-1.5">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-6">
+        <div className="space-y-1">
           <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
-            <ShieldCheck className="h-4 w-4" />
+            <ShieldCheck className="h-3.5 w-3.5" />
             Human Resources & Personnel Records
           </div>
-          <h1 className="text-3xl font-black tracking-tight md:text-4xl lg:text-5xl text-foreground">
-            Staff Documents & Dossier Hub
+          <h1 className="text-3xl font-black tracking-tight md:text-4xl text-foreground">
+            Staff Documents &amp; Dossier Hub
           </h1>
-          <p className="text-muted-foreground font-medium text-sm md:text-base max-w-3xl">
+          <p className="text-muted-foreground font-medium text-xs md:text-sm max-w-3xl">
             Upload and audit official staff academic DMCs, joining reports, appointment orders, and institutional credential records.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <RequestProfileUpdateDialog />
           <Link href="/dashboard/user-management?tab=onboard">
             <Button
               variant="outline"
-              className="h-11 rounded-2xl font-black text-xs uppercase tracking-wider border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-2"
+              size="sm"
+              className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-1.5"
             >
-              <UserCheck className="h-4 w-4" />
+              <UserCheck className="h-3.5 w-3.5" />
               <span>Onboard Staff User</span>
             </Button>
           </Link>
@@ -269,17 +270,17 @@ export function StaffDocumentsClient() {
 
       {/* Tabs Layout */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b pb-4">
-          <TabsList className="bg-muted/60 p-1 rounded-2xl h-auto gap-1">
+        <div className="w-full overflow-x-auto no-scrollbar py-1">
+          <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
             {canVerify && (
               <TabsTrigger
                 value="verification-desk"
-                className="rounded-xl font-black text-xs uppercase px-4 py-2.5 data-[state=active]:bg-background data-[state=active]:shadow-md gap-2"
+                className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
               >
                 <Clock className="h-3.5 w-3.5 text-amber-500" />
                 <span>Verification Desk</span>
                 {pendingDocs.length > 0 && (
-                  <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full ml-1">
+                  <span className="bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full ml-1 animate-pulse">
                     {pendingDocs.length}
                   </span>
                 )}
@@ -288,7 +289,7 @@ export function StaffDocumentsClient() {
 
             <TabsTrigger
               value="all-documents"
-              className="rounded-xl font-black text-xs uppercase px-4 py-2.5 data-[state=active]:bg-background data-[state=active]:shadow-md gap-2"
+              className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
             >
               <FileText className="h-3.5 w-3.5 text-primary" />
               <span>All Documents ({allDocs.length})</span>
@@ -296,7 +297,7 @@ export function StaffDocumentsClient() {
 
             <TabsTrigger
               value="my-dossier"
-              className="rounded-xl font-black text-xs uppercase px-4 py-2.5 data-[state=active]:bg-background data-[state=active]:shadow-md gap-2"
+              className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm"
             >
               <User className="h-3.5 w-3.5 text-emerald-500" />
               <span>My Submissions ({myDocs.length})</span>
@@ -304,7 +305,7 @@ export function StaffDocumentsClient() {
 
             <TabsTrigger
               value="roster-dossier"
-              className="rounded-xl font-black text-xs uppercase px-4 py-2.5 data-[state=active]:bg-background data-[state=active]:shadow-md gap-2"
+              className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
             >
               <Users className="h-3.5 w-3.5 text-indigo-500" />
               <span>Staff Roster Matrix</span>
@@ -312,12 +313,12 @@ export function StaffDocumentsClient() {
 
             <TabsTrigger
               value="profile-updates"
-              className="rounded-xl font-black text-xs uppercase px-4 py-2.5 data-[state=active]:bg-background data-[state=active]:shadow-md gap-2"
+              className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
             >
               <UserCheck className="h-3.5 w-3.5 text-amber-500" />
               <span>Data Correction Requests</span>
               {(staffProfileUpdateRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length > 0 && (
-                <span className="bg-amber-500 text-white text-[9px] font-black px-1.5 py-0.2 rounded-full ml-1 animate-pulse">
+                <span className="bg-amber-500 text-white text-[10px] font-black px-1.5 py-0.5 rounded-full ml-1 animate-pulse">
                   {(staffProfileUpdateRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length}
                 </span>
               )}
@@ -457,23 +458,23 @@ export function StaffDocumentsClient() {
         {/* Tab 2: All Documents Master Registry */}
         <TabsContent value="all-documents" className="space-y-6 m-0">
           {/* Filters */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-card p-4 rounded-3xl border shadow-sm">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white/80 dark:bg-slate-900/80 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md">
             <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 placeholder="Search by staff name, document title, roll number..."
-                className="pl-10 rounded-2xl bg-muted/40 font-bold border-none h-11"
+                className="pl-9 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 font-bold border-none h-9 text-xs"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                <SelectTrigger className="rounded-2xl font-bold text-xs h-11 w-[180px]">
+                <SelectTrigger className="rounded-xl font-bold text-xs h-9 w-[180px] bg-slate-100/80 dark:bg-slate-800/80 border-none">
                   <SelectValue placeholder="All Categories" />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl">
+                <SelectContent className="rounded-xl shadow-xl">
                   <SelectItem value="all">All Categories</SelectItem>
                   <SelectItem value="DMC / Academic Transcript">DMC / Transcripts</SelectItem>
                   <SelectItem value="Joining Report / Joining Letter">Joining Reports</SelectItem>
@@ -488,10 +489,10 @@ export function StaffDocumentsClient() {
               </Select>
 
               <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-                <SelectTrigger className="rounded-2xl font-bold text-xs h-11 w-[150px]">
+                <SelectTrigger className="rounded-xl font-bold text-xs h-9 w-[140px] bg-slate-100/80 dark:bg-slate-800/80 border-none">
                   <SelectValue placeholder="All Status" />
                 </SelectTrigger>
-                <SelectContent className="rounded-2xl">
+                <SelectContent className="rounded-xl shadow-xl">
                   <SelectItem value="all">All Status</SelectItem>
                   <SelectItem value="Pending">Pending</SelectItem>
                   <SelectItem value="Verified">Verified</SelectItem>

@@ -548,127 +548,162 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
   }
 
   return (
-    <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-10 animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div className="relative">
-            <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
-            <TabsList className="bg-transparent h-auto p-0 gap-8">
-                <TabsTrigger value="members" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2">
-                    <Users className="h-3.5 w-3.5" />
-                    User Directory
-                </TabsTrigger>
-                <TabsTrigger value="onboard" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2 text-primary font-black">
-                    <UserPlus className="h-3.5 w-3.5" />
-                    Onboard User
-                </TabsTrigger>
-                {(isAdmin || isBranch) && (
-                    <TabsTrigger value="permissions" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2">
-                        <ShieldCheck className="h-3.5 w-3.5" />
-                        User Permissions
-                    </TabsTrigger>
-                )}
-                <TabsTrigger value="invites" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2">
-                    <Mail className="h-3.5 w-3.5" />
-                    Pending Invites
-                    {pendingInvites.length > 0 && (
-                      <Badge className="h-4 min-w-[16px] px-1 bg-amber-500 text-slate-950 font-black text-[8px] rounded-full">
-                        {pendingInvites.length}
-                      </Badge>
-                    )}
-                </TabsTrigger>
-                <TabsTrigger value="security-2fa" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2">
-                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-                    2FA OTP Security
-                    <Badge className="h-4 min-w-[16px] px-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-black text-[8px] rounded-full">
-                      {active2FACount}/{totalUsersCount}
-                    </Badge>
-                </TabsTrigger>
-                {(isAdmin || isBranch) && (
-                    <TabsTrigger value="roles" className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-[0.2em] flex items-center gap-2">
-                        <Briefcase className="h-3.5 w-3.5" />
-                        Designations
-                    </TabsTrigger>
-                )}
-            </TabsList>
+    <div className="w-full space-y-6 animate-in fade-in duration-500 text-slate-900 dark:text-slate-100">
+      {/* Refined Upper Header Layout */}
+      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 border-b pb-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Institutional Access & Security Control
+          </div>
+          <h1 className="text-2xl md:text-3xl font-black tracking-tight text-foreground">
+            {isAdmin ? 'User Management & Permissions' : 'Branch Staff & Clearances'}
+          </h1>
+          <p className="text-muted-foreground font-medium text-xs md:text-sm">
+            Institutional access control, staff onboarding, 2FA OTP policies, and duty assignments.
+          </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2.5rem] border shadow-xl text-slate-900 dark:text-slate-100">
-            <div className="grid gap-1.5 px-2">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Role Filter</Label>
-                <div className="flex items-center gap-2">
-                    <Filter className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary transition-colors" />
-                    <Select value={filterRole} onValueChange={setFilterRole}>
-                        <SelectTrigger className="h-10 border-none bg-muted/50 rounded-xl font-bold text-xs w-40 shadow-inner focus:ring-0 text-foreground">
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent className="rounded-2xl shadow-2xl text-foreground">
-                            <SelectItem value="all" className="font-bold">All Accounts</SelectItem>
-                            {isAdmin && <SelectItem value="admin" className="font-bold">Administrators</SelectItem>}
-                            {isAdmin && <SelectItem value="branch" className="font-bold">Branch Hubs</SelectItem>}
-                            <SelectItem value="user" className="font-bold">Staff Members</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-            </div>
-            <div className="grid gap-1.5 px-2 border-l">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Search Staff</Label>
-                <div className="relative">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input 
-                        placeholder="Name, email, or role..." 
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="h-10 pl-10 rounded-xl bg-muted/50 border-none font-bold text-xs w-48 shadow-inner"
-                    />
-                </div>
-            </div>
-            <div className="pl-2 border-l flex items-center gap-2">
-                {isAdmin && (
-                  <>
-                    <Bulk2FADialog
-                      activeCount={active2FACount}
-                      totalCount={totalUsersCount}
-                      onBulkUpdate={handleBulk2FA}
-                      isUpdating={isBulkUpdating2FA}
-                    />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleCleanupOrphans}
-                      disabled={isCleaningOrphans}
-                      className="h-10 rounded-xl font-black text-xs border border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 gap-1.5 shadow-sm"
-                      title="Delete users from Firebase Auth backend who were already removed from the app"
-                    >
-                      <RefreshCw className={cn("h-3.5 w-3.5", isCleaningOrphans && "animate-spin")} />
-                      {isCleaningOrphans ? 'Purging Backend...' : 'Purge Orphaned Auth Users'}
-                    </Button>
-                  </>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsSmtpDialogOpen(true)}
-                  className="h-10 rounded-xl font-black text-xs border border-primary/30 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
-                  title="Configure Gmail SMTP Gateway for automated live emails and invitations"
-                >
-                  <Settings className="h-3.5 w-3.5 text-primary" />
-                  <span>Gmail Gateway</span>
-                </Button>
-                <BackendAccountManagerDialog />
-                <BulkUploadUsersDialog />
-                <Button
-                  onClick={() => setActiveTab('onboard')}
-                  size="sm"
-                  className="h-10 rounded-xl font-black text-xs uppercase tracking-wider bg-primary text-white hover:bg-primary/90 shadow-md gap-1.5 px-4"
-                >
-                  <UserPlus className="h-3.5 w-3.5" />
-                  <span>Onboard User</span>
-                </Button>
-            </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {isAdmin && (
+            <>
+              <Bulk2FADialog
+                activeCount={active2FACount}
+                totalCount={totalUsersCount}
+                onBulkUpdate={handleBulk2FA}
+                isUpdating={isBulkUpdating2FA}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCleanupOrphans}
+                disabled={isCleaningOrphans}
+                className="h-9 rounded-xl font-bold text-xs border border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 gap-1.5 shadow-sm"
+                title="Delete users from Firebase Auth backend who were already removed from the app"
+              >
+                <RefreshCw className={cn("h-3.5 w-3.5", isCleaningOrphans && "animate-spin")} />
+                <span>Purge Orphans</span>
+              </Button>
+            </>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setIsSmtpDialogOpen(true)}
+            className="h-9 rounded-xl font-bold text-xs border border-primary/30 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
+            title="Configure Gmail SMTP Gateway for automated live emails and invitations"
+          >
+            <Settings className="h-3.5 w-3.5 text-primary" />
+            <span>Gmail Gateway</span>
+          </Button>
+          <BackendAccountManagerDialog />
+          <BulkUploadUsersDialog />
+          <Button
+            onClick={() => setActiveTab('onboard')}
+            size="sm"
+            className="h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-primary text-white hover:bg-primary/90 shadow-md gap-1.5 px-3.5"
+          >
+            <UserPlus className="h-3.5 w-3.5" />
+            <span>Onboard User</span>
+          </Button>
         </div>
       </div>
 
-      <TabsContent value="members" className="m-0 focus-visible:ring-0">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+        <div className="w-full overflow-x-auto no-scrollbar py-1">
+          <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
+            <TabsTrigger
+              value="members"
+              className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span>User Directory</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="onboard"
+              className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all text-primary data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>Onboard User</span>
+            </TabsTrigger>
+            {(isAdmin || isBranch) && (
+              <TabsTrigger
+                value="permissions"
+                className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <ShieldCheck className="h-3.5 w-3.5" />
+                <span>Permissions</span>
+              </TabsTrigger>
+            )}
+            <TabsTrigger
+              value="invites"
+              className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+            >
+              <Mail className="h-3.5 w-3.5" />
+              <span>Pending Invites</span>
+              {pendingInvites.length > 0 && (
+                <Badge className="h-4 min-w-[16px] px-1 bg-amber-500 text-slate-950 font-black text-[8px] rounded-full">
+                  {pendingInvites.length}
+                </Badge>
+              )}
+            </TabsTrigger>
+            <TabsTrigger
+              value="security-2fa"
+              className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+              <span>2FA Security</span>
+              <Badge className="h-4 min-w-[16px] px-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-black text-[8px] rounded-full">
+                {active2FACount}/{totalUsersCount}
+              </Badge>
+            </TabsTrigger>
+            {(isAdmin || isBranch) && (
+              <TabsTrigger
+                value="roles"
+                className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <Briefcase className="h-3.5 w-3.5" />
+                <span>Designations</span>
+              </TabsTrigger>
+            )}
+          </TabsList>
+        </div>
+
+        <TabsContent value="members" className="m-0 space-y-4 focus-visible:ring-0">
+          {/* Refined Directory Options & Filter Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border shadow-sm">
+            <div className="flex flex-wrap items-center gap-3 flex-1">
+              <div className="flex items-center gap-2 bg-muted/40 px-3 py-1.5 rounded-xl border border-muted-foreground/10">
+                <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+                <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Role:</span>
+                <Select value={filterRole} onValueChange={setFilterRole}>
+                  <SelectTrigger className="h-7 border-none bg-transparent font-bold text-xs w-36 shadow-none focus:ring-0 p-0 text-foreground">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl shadow-xl text-foreground">
+                    <SelectItem value="all" className="font-bold">All Accounts</SelectItem>
+                    {isAdmin && <SelectItem value="admin" className="font-bold">Administrators</SelectItem>}
+                    {isAdmin && <SelectItem value="branch" className="font-bold">Branch Hubs</SelectItem>}
+                    <SelectItem value="user" className="font-bold">Staff Members</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="relative min-w-[220px] max-w-sm flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  placeholder="Search staff name, email, or role..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-9 pl-9 rounded-xl bg-muted/40 border-muted-foreground/10 font-bold text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+              <span>{usersToDisplay.length} Accounts Listed</span>
+            </div>
+          </div>
         <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm text-foreground">
           <CardHeader className="flex flex-row items-center justify-between pb-8 border-b py-8 px-10 bg-muted/20">
             <div>
@@ -1090,6 +1125,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
       )}
       <SmtpQuickConfigDialog open={isSmtpDialogOpen} onOpenChange={setIsSmtpDialogOpen} />
     </Tabs>
+    </div>
   );
 }
 
