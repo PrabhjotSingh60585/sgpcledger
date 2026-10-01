@@ -31,7 +31,7 @@ import {
     ChevronRight, 
     Save, 
     LayoutGrid, 
-    Banknote, 
+    Wallet, 
     Receipt, 
     Package, 
     Loader2, 
@@ -56,7 +56,7 @@ import {
 
 const ICON_MAP: Record<string, React.ElementType> = {
   LayoutGrid,
-  Banknote,
+  Wallet,
   Receipt,
   ShieldCheck,
   Package,

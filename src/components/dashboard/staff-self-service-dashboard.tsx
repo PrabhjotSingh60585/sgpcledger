@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   UserCheck,
-  Banknote,
+  Wallet,
   HandCoins,
   CalendarDays,
   GraduationCap,
@@ -136,7 +136,7 @@ export function StaffSelfServiceDashboard() {
               </p>
             </div>
             <div className="h-12 w-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-              <Banknote className="h-6 w-6" />
+              <Wallet className="h-6 w-6" />
             </div>
           </CardContent>
         </Card>
@@ -203,7 +203,7 @@ export function StaffSelfServiceDashboard() {
           <CardHeader className="p-6 md:p-8 pb-4 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
             <div>
               <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-                <Banknote className="h-5 w-5 text-emerald-500" />
+                <Wallet className="h-5 w-5 text-emerald-500" />
                 <span>My Salary Dispatches</span>
               </CardTitle>
               <CardDescription className="text-xs">Recent monthly payroll dispatches and verified salary slips.</CardDescription>

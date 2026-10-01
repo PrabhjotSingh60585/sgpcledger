@@ -25,7 +25,7 @@ import {
   Bell,
   Mail,
   Users,
-  Banknote,
+  Wallet,
   HandCoins,
   FileCheck2,
   Clock,

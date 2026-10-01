@@ -13,7 +13,7 @@ import { useData } from '@/context/data-context';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import {
   Sliders,
-  Banknote,
+  Wallet,
   Receipt,
   ShoppingCart,
   Users,
@@ -339,7 +339,7 @@ export function RootWorkflowEngine() {
         <Card className="rounded-3xl border shadow-sm">
           <CardHeader className="p-5 pb-3 border-b flex flex-row items-center gap-3 space-y-0">
             <div className="h-9 w-9 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-              <Banknote className="h-5 w-5" />
+              <Wallet className="h-5 w-5" />
             </div>
             <div>
               <CardTitle className="text-sm font-black">Treasury & Advance Thresholds</CardTitle>

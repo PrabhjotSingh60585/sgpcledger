@@ -7,7 +7,7 @@ import type { Advance, Expense, BankDetail } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableFooter } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
-import { Download, Banknote, HandCoins, CalendarDays, Search, ChevronLeft } from 'lucide-react';
+import { Download, Wallet, HandCoins, CalendarDays, Search, ChevronLeft } from 'lucide-react';
 import { format, isWithinInterval, startOfDay, endOfDay, parseISO, startOfMonth } from 'date-fns';
 import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
@@ -293,7 +293,7 @@ function BankStatementContent() {
                         <TableRow>
                             <TableCell colSpan={5} className="h-64 text-center">
                                 <div className="flex flex-col items-center justify-center opacity-20 grayscale">
-                                    <Banknote className="h-16 w-16 mb-4" />
+                                    <Wallet className="h-16 w-16 mb-4" />
                                     <p className="font-black uppercase text-xs tracking-widest">No movements in this window</p>
                                 </div>
                             </TableCell>

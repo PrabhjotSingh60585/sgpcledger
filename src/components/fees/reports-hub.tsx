@@ -31,7 +31,7 @@ import {
     Calendar,
     Send,
     AlertCircle,
-    Banknote,
+    Wallet,
     ShieldAlert,
     Receipt,
     Wallet,
@@ -76,7 +76,7 @@ interface ReportDefinition {
 
 const reportDefs: ReportDefinition[] = [
     // Financial Reports
-    { id: 'cash-report', category: 'financial', title: 'CASH REPORT', description: 'Daily cash collections log.', purpose: 'To verify physical cash inventory against digital receipts for daily branch settlement.', icon: Banknote },
+    { id: 'cash-report', category: 'financial', title: 'CASH REPORT', description: 'Daily cash collections log.', purpose: 'To verify physical cash inventory against digital receipts for daily branch settlement.', icon: Wallet },
     { id: 'online-payment', category: 'financial', title: 'ONLINE PAYMENT', description: 'UPI / Card / NEFT transactions.', purpose: 'To reconcile digital gateway transactions with institutional bank statements.', icon: Globe },
     { id: 'cheque-report', category: 'financial', title: 'CHEQUE REPORT', description: 'Cheque inventory status.', purpose: 'To track pending clearances and bounce cases for physical cheques.', icon: FileCheck },
     { id: 'daily-collection', category: 'financial', title: 'DAILY COLLECTION', description: 'Mode-wise daily realizations.', purpose: 'Executive daily summary of institutional liquidity inflows.', icon: Calculator },

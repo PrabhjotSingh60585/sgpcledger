@@ -21,7 +21,7 @@ import {
     PackageCheck, 
     FileSearch, 
     ShieldCheck, 
-    Banknote, 
+    Wallet, 
     History, 
     Wallet, 
     X,
@@ -67,7 +67,7 @@ const steps: WorkflowStep[] = [
     { id: 'store', label: 'Store Receipt', description: 'Receive physical goods', icon: PackageCheck },
     { id: 'bill-review', label: 'Audit Hub', description: 'Audit verification', icon: FileSearch },
     { id: 'approval', label: 'Management', description: 'Final authorization', icon: ShieldCheck },
-    { id: 'payment', label: 'Disbursement', description: 'Release funds', icon: Banknote },
+    { id: 'payment', label: 'Disbursement', description: 'Release funds', icon: Wallet },
     { id: 'paid-history', label: 'Archive', description: 'Full audit log', icon: History },
 ];
 
@@ -396,7 +396,7 @@ export function PurchaseOrderClient() {
                         <Card className="rounded-[3.5rem] border-none shadow-2xl overflow-hidden bg-white">
                             <CardHeader className="border-b py-10 px-10 bg-green-600 text-white">
                                 <div className='flex items-center gap-4'>
-                                    <div className='h-12 w-12 rounded-2xl bg-white/20 text-white flex items-center justify-center shadow-lg'><Banknote className='h-6 w-6'/></div>
+                                    <div className='h-12 w-12 rounded-2xl bg-white/20 text-white flex items-center justify-center shadow-lg'><Wallet className='h-6 w-6'/></div>
                                     <div>
                                         <CardTitle className="text-2xl font-black">Payment Disbursement</CardTitle>
                                         <CardDescription className="font-medium text-white/80">Issue and log payment details for audited requisitions.</CardDescription>

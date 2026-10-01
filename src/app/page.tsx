@@ -12,7 +12,7 @@ import {
   Send,
   Inbox,
   PieChart,
-  Banknote,
+  Wallet,
   Users,
   Receipt,
   Scale,

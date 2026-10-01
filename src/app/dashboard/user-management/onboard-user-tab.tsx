@@ -37,7 +37,7 @@ import {
   Briefcase,
   Phone,
   LayoutGrid,
-  Banknote,
+  Wallet,
   Receipt,
   Package,
   Scale,
@@ -88,7 +88,7 @@ function cleanStringForEmail(name: string): string {
 
 const CATEGORY_ICONS: Record<string, React.ElementType> = {
   LayoutGrid,
-  Banknote,
+  Wallet,
   Receipt,
   ShieldCheck,
   Package,

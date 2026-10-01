@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Banknote, CreditCard, Send } from 'lucide-react';
+import { Wallet, CreditCard, Send } from 'lucide-react';
 import { PurchaseOrder } from '@/lib/types';
 
 const paymentFormSchema = z.object({
@@ -126,7 +126,7 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button className="rounded-xl font-bold h-9 bg-green-600 hover:bg-green-700 shadow-md">
-            <Banknote className="mr-2 h-4 w-4" /> Record Payment
+            <Wallet className="mr-2 h-4 w-4" /> Record Payment
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md rounded-[2rem] border-none shadow-2xl">

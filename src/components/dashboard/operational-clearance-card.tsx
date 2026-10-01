@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
   ShieldCheck,
-  Banknote,
+  Wallet,
   Receipt,
   Package,
   Mail,
@@ -34,7 +34,7 @@ import {
 
 const ICON_MAP: Record<string, React.ElementType> = {
   LayoutGrid,
-  Banknote,
+  Wallet,
   Receipt,
   ShieldCheck,
   Package,

@@ -1,5 +1,5 @@
 import {
-  Banknote,
+  Wallet,
   Receipt,
   ShieldCheck,
   Package,
@@ -42,7 +42,7 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
   {
     id: 'salary',
     label: 'Salary & Payroll Desk',
-    iconName: 'Banknote',
+    iconName: 'Wallet',
     items: [
       { id: 'canManageSalary', label: 'Salary Desk Access', description: 'Full access to salary calculation and ledger' },
       { id: 'canManageSalaryConfig', label: 'Salary Configuration', description: 'Configure pay scales, allowances and formulas' },
@@ -138,7 +138,7 @@ export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
     tagline: 'Salary, HR & Financial Treasury Specialist',
     description: 'Unified operational clearance for employee payroll, biometric logs, leave workflows, staff document audits, advances, cheques, budgets, grants, and treasury registries.',
     badgeColor: 'bg-emerald-600 text-white border-emerald-600',
-    iconName: 'Banknote',
+    iconName: 'Wallet',
     duties: {
       canAccessDashboard: true,
       canAccessReports: true,
@@ -252,7 +252,7 @@ export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
     tagline: 'Branch Salary & Payroll Operations',
     description: 'Custom preset for managing branch-level salary computing, arrears, and employee group configurations.',
     badgeColor: 'bg-indigo-600 text-white border-indigo-600',
-    iconName: 'Banknote',
+    iconName: 'Wallet',
     duties: {
       canAccessDashboard: true,
       canAccessReports: true,

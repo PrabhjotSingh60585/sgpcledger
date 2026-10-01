@@ -18,7 +18,7 @@ import {
   Filter,
   Download,
   ShieldCheck,
-  Banknote,
+  Wallet,
   Receipt,
   ShoppingCart,
   Users,
@@ -284,7 +284,7 @@ export function ActivityLogStream() {
   const getCategoryIcon = (category: AuditLogEntry['category']) => {
     switch (category) {
       case 'FINANCIAL':
-        return <Banknote className="h-4 w-4 text-emerald-500" />;
+        return <Wallet className="h-4 w-4 text-emerald-500" />;
       case 'PAYROLL_HR':
         return <Receipt className="h-4 w-4 text-purple-500" />;
       case 'PROCUREMENT':

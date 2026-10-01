@@ -18,7 +18,7 @@ import {
   Zap, 
   Maximize2, 
   Minimize, 
-  Banknote, 
+  Wallet, 
   Fingerprint, 
   FileText,
   Home,
@@ -317,7 +317,7 @@ export function Header() {
 
                                 <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
                                     <Link href="/dashboard/salary" className="flex items-center w-full">
-                                        <Banknote className="mr-3 h-4 w-4 text-emerald-500" />
+                                        <Wallet className="mr-3 h-4 w-4 text-emerald-500" />
                                         <span className="font-black uppercase text-[10px] tracking-wider">Staff & Salary Matrix</span>
                                     </Link>
                                 </DropdownMenuItem>

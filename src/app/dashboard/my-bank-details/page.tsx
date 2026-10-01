@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import type { BankDetail, UserProfile, Advance, Expense } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { Banknote, Edit, FileDown, PlusCircle, Trash2, Wallet, HandCoins, AlertCircle, Filter, Star, X } from 'lucide-react';
+import { Wallet, Edit, FileDown, PlusCircle, Trash2, Wallet, HandCoins, AlertCircle, Filter, Star, X } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -236,7 +236,7 @@ export default function MyBankDetailsPage() {
                 <CardContent className='space-y-4'>
                     {userBankDetails.length === 0 ? (
                         <div className='flex flex-col items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/30 p-8 text-center'>
-                            <Banknote className='h-12 w-12 text-muted-foreground/50' />
+                            <Wallet className='h-12 w-12 text-muted-foreground/50' />
                             <p className='mt-4 text-muted-foreground'>No bank accounts found.</p>
                         </div>
                     ) : (

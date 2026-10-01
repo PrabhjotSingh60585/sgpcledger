@@ -10,7 +10,7 @@ import {
   Clock,
   XCircle,
   ArrowUpRight,
-  Banknote,
+  Wallet,
   ShoppingCart,
   CalendarDays,
   Users,
@@ -221,7 +221,7 @@ export function BranchApprovalDispatch() {
   };
 
   const moduleIcons: Record<string, React.ElementType> = {
-    Advance: Banknote,
+    Advance: Wallet,
     Expenditure: FileText,
     Procurement: ShoppingCart,
     Salary: Users,

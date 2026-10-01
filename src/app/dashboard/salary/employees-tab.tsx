@@ -1275,7 +1275,7 @@ Identify any staff members with missing or invalid records and generate a struct
                               title="View & Audit Salary Dossier"
                               className="h-8 px-2.5 rounded-xl border-emerald-300/80 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center gap-1.5 shadow-sm"
                             >
-                              <Banknote className="h-3.5 w-3.5 text-emerald-600" />
+                              <Wallet className="h-3.5 w-3.5 text-emerald-600" />
                               <span>Salary Dossier</span>
                             </Button>
                           }

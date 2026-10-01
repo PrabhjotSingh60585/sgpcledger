@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { 
     Wallet, 
-    Banknote, 
+    Wallet, 
     HandCoins, 
     ShoppingCart, 
     TrendingUp, 
@@ -142,7 +142,7 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
         title="Payroll Matrix" 
         value={`₹${currencyFormatter.format(stats.payrollNet)}`} 
         subtext="Authorized Period Net" 
-        icon={Banknote} 
+        icon={Wallet} 
         color="bg-green-600 text-white" 
         footerLabel="State"
         footerValue="COMMITTED"
