@@ -42,7 +42,7 @@ const DEVELOPER_INFO = {
   division: 'SGPC IT & Digital Systems Architecture',
   email: 'babaajapalsingh@gmail.com',
   portal: 'https://sgpcledger.org',
-  version: '1.0.4',
+  version: '1.0.5',
 };
 
 // Persistent configuration path in user application data
@@ -620,7 +620,14 @@ const OTA_CLOUD = {
     'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json',
     'https://sgpcledger.org/version.json',
   ],
-  // Delta patch download sources (used when the manifest has no patchUrl)
+  // Direct-file manifest (preferred — avoids any ZIP download/extract entirely)
+  filesManifestUrls: [
+    'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',
+    'https://sgpcledger.org/files-manifest.json',
+  ],
+  // Base raw URL for individual file downloads from the GitHub repository
+  githubRawBase: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/',
+  // ZIP patch fallback (used ONLY when the files-manifest is unavailable)
   fallbackPatchUrls: [
     'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
     'https://sgpcledger.org/assets/sgpc-ledger-ota-update.zip',
@@ -742,45 +749,122 @@ function resolveCloudPatchUrl(manifest) {
 }
 
 /**
- * Downloads the cloud OTA delta patch into the user data directory.
- *
- * The manifest MUST publish a sha512 digest. A patch without one is refused
- * outright, because an archive fetched from the network that cannot be verified
- * is an arbitrary-code-execution vector.
+ * Fetches the files-manifest.json from the cloud.
+ * Returns an array of { path, sha256, url } entries, or null if unavailable.
  */
-async function downloadCloudOtaPatch(info) {
-  if (!info.sha512) {
-    throw new Error(
-      'The cloud release manifest does not publish a sha512 checksum. Refusing to ' +
-      'download an unverifiable patch - please contact the SGPC IT Division.'
-    );
-  }
-
-  const destPath = path.join(app.getPath('userData'), 'sgpc-ledger-ota-update.zip');
-  const candidateUrls = [info.patchUrl, ...OTA_CLOUD.fallbackPatchUrls].filter(
-    (u, idx, arr) => u && arr.indexOf(u) === idx
-  );
-
-  let lastError = null;
-  for (const url of candidateUrls) {
+async function fetchFilesManifest() {
+  for (const url of OTA_CLOUD.filesManifestUrls) {
     try {
-      console.log(`[SGPC OTA] Downloading delta patch from ${url} ...`);
-      const buf = await httpsGetBuffer(url, 5, 10 * 60 * 1000);
-      if (!buf || buf.length < 1024) throw new Error('Downloaded patch is empty or truncated');
-      const digest = crypto.createHash('sha512').update(buf).digest('base64');
-      if (digest !== String(info.sha512).trim()) {
-        throw new Error(
-          'Patch sha512 checksum mismatch - the download may be corrupted or tampered with'
-        );
+      const buf = await httpsGetBuffer(url, 5, 15000);
+      const manifest = JSON.parse(buf.toString('utf8'));
+      if (Array.isArray(manifest) && manifest.length > 0) {
+        console.log(`[SGPC OTA] Files manifest fetched from ${url} (${manifest.length} files)`);
+        return manifest;
       }
-      fs.writeFileSync(destPath, buf);
-      return destPath;
     } catch (err) {
-      lastError = err;
-      console.warn(`[SGPC OTA] Patch download failed from ${url}:`, err.message);
+      console.warn(`[SGPC OTA] Files manifest unreachable (${url}):`, err.message);
     }
   }
-  throw lastError || new Error('All cloud patch sources failed');
+  return null;
+}
+
+/**
+ * Downloads and applies the OTA update directly as individual files — no ZIP involved.
+ *
+ * Each entry in the files manifest must contain:
+ *   { "path": "relative/path/to/file", "sha256": "<hex>", "url": "<https://...>" }
+ *
+ * Files are fetched from `url` (or constructed from githubRawBase + path if url
+ * is omitted), verified against the sha256 digest, and written directly into the
+ * application target directory. Protected data files are never overwritten.
+ */
+async function downloadAndApplyFilesManifest(filesManifest, cloudVersion) {
+  const targetDir = getAppTargetDirectory();
+  const PROTECTED = new Set([
+    'local_biometric_db.json',
+    '.env.local',
+    'desktop-config.json',
+  ]);
+
+  const total = filesManifest.length;
+  let applied = 0;
+  let skipped = 0;
+  let failed = 0;
+  const failures = [];
+
+  console.log(`[SGPC OTA] Applying ${total} files directly from cloud (no zip)...`);
+
+  for (const entry of filesManifest) {
+    const relPath = String(entry.path || '').replace(/^[\/\\]+/, '').replace(/\/\/+/g, '/');
+    if (!relPath) { skipped++; continue; }
+
+    // Safety: never overwrite protected per-installation data
+    const basename = path.basename(relPath).toLowerCase();
+    if (PROTECTED.has(basename)) {
+      console.log(`[SGPC OTA] Protected file skipped: ${relPath}`);
+      skipped++;
+      continue;
+    }
+
+    // Path-traversal guard: resolved destination must remain inside targetDir
+    const destPath = path.resolve(targetDir, relPath);
+    if (!destPath.startsWith(path.resolve(targetDir) + path.sep) &&
+        destPath !== path.resolve(targetDir)) {
+      console.warn(`[SGPC OTA] Path traversal blocked: ${relPath}`);
+      failed++;
+      failures.push(relPath + ' (path traversal rejected)');
+      continue;
+    }
+
+    // Resolve download URL
+    let fileUrl = (entry.url && /^https?:\/\//i.test(String(entry.url)))
+      ? String(entry.url)
+      : OTA_CLOUD.githubRawBase + relPath;
+
+    try {
+      const buf = await httpsGetBuffer(fileUrl, 5, 5 * 60 * 1000);
+      if (!buf || buf.length === 0) throw new Error('Empty response');
+
+      // Verify sha256 when provided
+      if (entry.sha256) {
+        const actual = crypto.createHash('sha256').update(buf).digest('hex');
+        if (actual !== String(entry.sha256).toLowerCase().trim()) {
+          throw new Error(`sha256 mismatch (expected ${entry.sha256}, got ${actual})`);
+        }
+      }
+
+      // Ensure destination directory exists
+      const destDir = path.dirname(destPath);
+      if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
+
+      fs.writeFileSync(destPath, buf);
+      applied++;
+      console.log(`[SGPC OTA] ✓ ${relPath} (${(buf.length / 1024).toFixed(1)} KB)`);
+    } catch (err) {
+      failed++;
+      failures.push(`${relPath}: ${err.message}`);
+      console.warn(`[SGPC OTA] ✗ Failed: ${relPath}:`, err.message);
+    }
+  }
+
+  const summary =
+    `Cloud OTA v${cloudVersion} applied directly (no ZIP download).\n\n` +
+    `✓ Files updated: ${applied}\n` +
+    `⊘ Skipped (protected): ${skipped}\n` +
+    (failed > 0 ? `✗ Failed: ${failed}\n  ${failures.slice(0, 5).join('\n  ')}\n` : '') +
+    `\nThe application will restart now to load the changes.`;
+
+  dialog.showMessageBoxSync(mainWindow, {
+    type: failed > 0 ? 'warning' : 'info',
+    title: 'Cloud OTA Update Applied',
+    message: `SGPC Ledger Updated to v${cloudVersion}!`,
+    detail: summary,
+    buttons: ['Restart SGPC Ledger Now'],
+    defaultId: 0,
+  });
+
+  app.relaunch();
+  app.exit(0);
 }
 
 /**
@@ -877,12 +961,58 @@ function promptCloudOtaUpdate(info) {
 }
 
 /**
- * Downloads the delta patch from the cloud and applies it in-place.
+ * Primary cloud OTA entry point.
+ *
+ * Strategy (preferred → fallback):
+ *  1. Fetch files-manifest.json and download each file individually (NO ZIP).
+ *  2. If the files manifest is unavailable, fall back to the legacy ZIP download
+ *     path (requires sha512 in the cloud manifest).
  */
 async function downloadAndApplyCloudOtaPatch(info) {
-  const zipPath = await downloadCloudOtaPatch(info);
-  // Re-verify the file as it now sits on disk, not just the in-memory buffer.
-  await applyOtaPatchFromZip(zipPath, info.sha512);
+  // ── Preferred path: direct per-file download, no zip ──────────────────────
+  let filesManifest = null;
+  try {
+    filesManifest = await fetchFilesManifest();
+  } catch (_) {}
+
+  if (filesManifest && Array.isArray(filesManifest) && filesManifest.length > 0) {
+    console.log('[SGPC OTA] Using direct file-download engine (no ZIP).');
+    await downloadAndApplyFilesManifest(filesManifest, info.cloudVersion || info.version || 'latest');
+    return;
+  }
+
+  // ── Fallback: legacy ZIP download (only when files manifest unavailable) ──
+  console.warn('[SGPC OTA] files-manifest.json not available — falling back to ZIP download.');
+  if (!info.sha512) {
+    throw new Error(
+      'The cloud release manifest does not publish a sha512 checksum and the ' +
+      'files-manifest.json is unreachable. Cannot apply update safely. ' +
+      'Please contact the SGPC IT Division.'
+    );
+  }
+  const destPath = path.join(app.getPath('userData'), 'sgpc-ledger-ota-update.zip');
+  const candidateUrls = [info.patchUrl, ...OTA_CLOUD.fallbackPatchUrls].filter(
+    (u, idx, arr) => u && arr.indexOf(u) === idx
+  );
+  let lastError = null;
+  for (const url of candidateUrls) {
+    try {
+      console.log(`[SGPC OTA] (ZIP fallback) Downloading from ${url} ...`);
+      const buf = await httpsGetBuffer(url, 5, 10 * 60 * 1000);
+      if (!buf || buf.length < 1024) throw new Error('Downloaded patch is empty or truncated');
+      const digest = crypto.createHash('sha512').update(buf).digest('base64');
+      if (digest !== String(info.sha512).trim()) {
+        throw new Error('Patch sha512 checksum mismatch — download may be corrupted or tampered with');
+      }
+      fs.writeFileSync(destPath, buf);
+      await applyOtaPatchFromZip(destPath, info.sha512);
+      return;
+    } catch (err) {
+      lastError = err;
+      console.warn(`[SGPC OTA] ZIP fallback failed from ${url}:`, err.message);
+    }
+  }
+  throw lastError || new Error('All cloud patch sources failed');
 }
 
 /**

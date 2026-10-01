@@ -63,7 +63,9 @@ const versionMeta = {
     'Public web deployment now opens directly on the clearance portal'
   ],
   type: 'delta_patch',
-  // Where clients download the delta patch package (GitHub "latest release" asset)
+  // Where clients download the per-file manifest (preferred — no ZIP required)
+  filesManifestUrl: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/files-manifest.json',
+  // ZIP fallback (kept for compatibility with older installed clients)
   patchUrl: 'https://github.com/PrabhjotSingh60585/sgpcledger/releases/latest/download/sgpc-ledger-ota-update.zip',
   manifestUrl: 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/version.json'
 };
@@ -116,7 +118,43 @@ const stagingPkg = {
 };
 fs.writeFileSync(path.join(otaStagingDir, 'package.json'), JSON.stringify(stagingPkg, null, 2), 'utf8');
 
-// 4. Create delta zip package using PowerShell ZipFile
+// 4a. Generate files-manifest.json — lists every file in the OTA staging dir
+//     with its relative path, sha256 digest, GitHub raw URL, and byte size.
+//     Installed clients use this to download files individually (no ZIP needed).
+const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com/PrabhjotSingh60585/sgpcledger/main/';
+
+console.log('[1b] Building files-manifest.json for direct cloud file delivery...');
+const filesManifest = [];
+
+function buildFilesManifest(dir, baseDir) {
+  const items = fs.readdirSync(dir);
+  for (const item of items) {
+    const fullPath = path.join(dir, item);
+    const stat = fs.lstatSync(fullPath);
+    if (stat.isDirectory()) {
+      buildFilesManifest(fullPath, baseDir);
+    } else {
+      const relPath = path.relative(baseDir, fullPath).replace(/\\/g, '/');
+      const buf = fs.readFileSync(fullPath);
+      const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+      filesManifest.push({
+        path: relPath,
+        sha256,
+        url: GITHUB_RAW_BASE + relPath,
+        sizeBytes: stat.size,
+      });
+    }
+  }
+}
+
+buildFilesManifest(otaStagingDir, otaStagingDir);
+
+const filesManifestPath = path.join(rootDir, 'files-manifest.json');
+fs.writeFileSync(filesManifestPath, JSON.stringify(filesManifest, null, 2), 'utf8');
+fs.copyFileSync(filesManifestPath, path.join(otaStagingDir, 'files-manifest.json'));
+console.log(`Generated files-manifest.json with ${filesManifest.length} entries → ${filesManifestPath}`);
+
+// 4b. Create delta zip package using PowerShell ZipFile
 const zipPath = path.join(assetsDir, 'sgpc-ledger-ota-update.zip');
 if (fs.existsSync(zipPath)) {
   try { fs.unlinkSync(zipPath); } catch (_) {}
