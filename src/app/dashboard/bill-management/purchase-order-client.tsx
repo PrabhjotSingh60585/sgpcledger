@@ -177,53 +177,69 @@ export function PurchaseOrderClient() {
         }
     }, [filteredSteps, activeWorkflowTab]);
 
+    const stepCounts = React.useMemo(() => {
+        return {
+            'purchase-order': userFinanceItems.length,
+            'purchase-status': myCreatedPOs.filter(p => p.status !== 'Paid').length,
+            'purchase-committee': withPurchaseCommitteePOs.length,
+            'store': withStorePOs.length,
+            'bill-review': pendingBillReviewPOs.length,
+            'approval': awaitingFinalApprovalPOs.length,
+            'payment': approvedPOs.length,
+            'paid-history': paidPOs.length,
+        } as Record<string, number>;
+    }, [userFinanceItems, myCreatedPOs, withPurchaseCommitteePOs, withStorePOs, pendingBillReviewPOs, awaitingFinalApprovalPOs, approvedPOs, paidPOs]);
+
     return (
-        <div className="space-y-10 text-slate-900 animate-in fade-in duration-500">
+        <div className="space-y-6 text-slate-900 animate-in fade-in duration-500">
             <OrderFlowNetworkWarning />
-            <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8 no-print">
-                <div className="grid gap-2 w-full lg:w-[450px]">
-                    <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-muted-foreground ml-1">Search Purchase Matrix</Label>
-                    <div className="relative group">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground transition-colors group-hover:text-primary" />
-                        <Input 
-                            placeholder="Find by purpose, branch, or fund..." 
-                            value={searchQuery}
-                            onChange={e => setSearchQuery(e.target.value)}
-                            className="pl-12 h-14 rounded-3xl bg-white/60 backdrop-blur-xl dark:bg-slate-900/60 border border-white/40 shadow-[0_8px_30px_rgb(0,0,0,0.08)] font-bold text-base focus-visible:ring-primary/20 transition-all duration-300 hover:bg-white/80 hover:shadow-[0_8px_30px_rgb(0,0,0,0.12)]"
-                        />
-                    </div>
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 no-print bg-white/70 dark:bg-slate-900/70 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md">
+                <div className="relative w-full sm:w-96">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                        placeholder="Search requisition, branch, or head..." 
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                        className="pl-9 h-10 rounded-xl bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-sm focus-visible:ring-primary/20"
+                    />
                 </div>
                 {!isAdmin && canCreatePurchaseOrders && (
-                    <CreatePurchaseOrderDialog trigger={<Button size="lg" className="h-16 px-10 rounded-[2rem] font-black text-lg shadow-2xl active:scale-95 transition-all bg-primary text-white"><PlusCircle className="mr-2 h-6 w-6" /> New Requisition</Button>} />
+                    <CreatePurchaseOrderDialog trigger={
+                        <Button className="w-full sm:w-auto h-10 px-5 rounded-xl font-bold shadow-md active:scale-95 transition-all bg-primary hover:bg-primary/90 text-white">
+                            <PlusCircle className="mr-2 h-4 w-4" /> New Requisition
+                        </Button>
+                    } />
                 )}
             </div>
 
-            <Tabs value={activeWorkflowTab} onValueChange={(val) => { setActiveWorkflowTab(val); setSelectedPOId(null); }} className="space-y-12">
-                <div className="relative">
-                    <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10 hidden lg:block" />
-                    <TabsList className="bg-transparent h-auto w-full flex flex-col lg:flex-row justify-between gap-4 p-0">
-                        {filteredSteps.map((step, idx) => (
-                            <TabsTrigger 
-                                key={step.id} 
-                                value={step.id}
-                                className={cn(
-                                    "flex-1 flex flex-col items-center gap-3 bg-white/60 backdrop-blur-xl dark:bg-slate-900/60 border border-white/40 p-5 rounded-[1.5rem] transition-all duration-500 shadow-sm",
-                                    "data-[state=active]:border-primary data-[state=active]:bg-primary/10 data-[state=active]:shadow-2xl data-[state=active]:-translate-y-2",
-                                    "hover:border-primary/40 hover:shadow-lg hover:-translate-y-1"
-                                )}
-                            >
-                                <div className={cn(
-                                    "h-12 w-12 rounded-2xl flex items-center justify-center transition-all duration-500 shadow-inner",
-                                    activeWorkflowTab === step.id ? "bg-primary text-white scale-110 rotate-3 shadow-lg" : "bg-muted text-muted-foreground"
-                                )}>
-                                    <step.icon className="h-6 w-6" />
-                                </div>
-                                <div className="text-center space-y-1">
-                                    <p className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">Stage {idx + 1}</p>
-                                    <p className="text-xs font-black uppercase tracking-tight">{step.label}</p>
-                                </div>
-                            </TabsTrigger>
-                        ))}
+            <Tabs value={activeWorkflowTab} onValueChange={(val) => { setActiveWorkflowTab(val); setSelectedPOId(null); }} className="space-y-6">
+                <div className="w-full overflow-x-auto no-scrollbar py-1">
+                    <TabsList className="h-auto w-full min-w-[760px] bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
+                        {filteredSteps.map((step, idx) => {
+                            const count = stepCounts[step.id] || 0;
+                            return (
+                                <TabsTrigger 
+                                    key={step.id} 
+                                    value={step.id}
+                                    className={cn(
+                                        "flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl transition-all duration-200 text-xs font-bold text-slate-600 dark:text-slate-300",
+                                        "data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm data-[state=active]:border data-[state=active]:border-slate-200/80 dark:data-[state=active]:border-slate-700",
+                                        "hover:text-slate-900 dark:hover:text-white"
+                                    )}
+                                >
+                                    <step.icon className="h-4 w-4 shrink-0" />
+                                    <span className="truncate">{step.label}</span>
+                                    {count > 0 && (
+                                        <Badge variant="secondary" className={cn(
+                                            "h-5 min-w-[20px] px-1.5 rounded-full text-[10px] font-black shrink-0",
+                                            activeWorkflowTab === step.id ? "bg-primary/10 text-primary" : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300"
+                                        )}>
+                                            {count}
+                                        </Badge>
+                                    )}
+                                </TabsTrigger>
+                            );
+                        })}
                     </TabsList>
                 </div>
 

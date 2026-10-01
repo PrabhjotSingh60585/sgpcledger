@@ -1,5 +1,3 @@
-'use client';
-
 import * as React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AddExpenseDialog } from '@/components/expenses/add-expense-dialog';
@@ -9,11 +7,14 @@ import { ExpensesTable } from '@/components/expenses/expenses-table';
 import { EditExpenseDialog } from '@/components/expenses/edit-expense-dialog';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import { Trash2, ShoppingBag, Receipt, ArrowUpRight, Clock, CheckCircle2, Wallet, FileCheck, CalendarDays, Search, X } from 'lucide-react';
+import { Trash2, ShoppingBag, Receipt, ArrowUpRight, Clock, CheckCircle2, Wallet, FileCheck, CalendarDays, Search, X, Building2, PlusCircle, ShieldCheck } from 'lucide-react';
 import { format, startOfMonth, isWithinInterval, startOfDay, endOfDay, parseISO } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { PurchaseOrderClient } from './purchase-order-client';
+import { VendorDirectoryTab } from './vendor-directory-tab';
+import { CreatePurchaseOrderDialog } from './create-po-dialog';
+import { AddPartyDialog } from '@/components/parties/add-party-dialog';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import Image from 'next/image';
 import { SignatureMatrixTab } from './signature-matrix-tab';
@@ -46,6 +47,7 @@ export function BillManagementClient() {
   const canAccessPurchaseWorkflow = can('canAccessPurchaseWorkflow');
   const canAccessDirectExpense = can('canManageBills');
   const canManageSignatureMatrix = can('canManageStaffProfiles');
+  const canCreatePurchaseOrders = can('canCreatePurchaseOrders');
 
   const dateInterval = React.useMemo(() => ({
     start: startOfDay(parseISO(startDate)),
@@ -59,26 +61,32 @@ export function BillManagementClient() {
         .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [expenses, dateInterval]);
 
+  const vendorParties = React.useMemo(() => {
+    return (parties || []).filter(p => p.type !== 'Budget Head' && p.type !== 'Grant');
+  }, [parties]);
+
   const stats = React.useMemo(() => {
     const pos = purchaseOrders || [];
     const exps = expenses || [];
     
-    const openPOValue = pos
-        .filter(po => !['Paid', 'Closed', 'Rejected by Branch', 'Rejected by Admin'].includes(po.status))
+    const activePOs = pos.filter(po => !['Paid', 'Closed', 'Rejected by Branch', 'Rejected by Admin'].includes(po.status));
+    const openPOValue = activePOs
         .reduce((sum, po) => sum + (po.purchaseDetails?.items.reduce((s, i) => s + (i.quantity * i.rate), 0) || po.items.reduce((s, i) => s + i.estimatedAmount, 0)), 0);
 
-    const pendingCount = pos.filter(po => ['Submitted', 'Awaiting Final Approval'].includes(po.status)).length;
+    const pendingCount = pos.filter(po => ['Submitted', 'With Purchase Committee', 'With Store', 'Pending Bill Review', 'Awaiting Final Approval'].includes(po.status)).length;
     
     const rangeSpend = exps
         .filter(e => isWithinInterval(new Date(e.date), dateInterval))
         .reduce((sum, e) => sum + e.amount, 0);
 
     return {
+        activePOCount: activePOs.length,
         openPOValue,
         pendingCount,
-        rangeSpend
+        rangeSpend,
+        vendorCount: vendorParties.length
     };
-  }, [purchaseOrders, expenses, dateInterval]);
+  }, [purchaseOrders, expenses, dateInterval, vendorParties]);
 
   const expenseColumns = React.useMemo(() => [
     { accessorKey: 'date', header: 'Date', cell: ({ row }: any) => format(new Date(row.original.date), 'dd MMM, yyyy') },
@@ -168,91 +176,195 @@ export function BillManagementClient() {
   const pendingPaymentExpenses = React.useMemo(() => (directExpenses || []).filter(e => e.paymentMode === 'To be Paid'), [directExpenses]);
 
   return (
-    <div className="space-y-8 text-slate-900">
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-8">
-        <div>
-            <h1 className="text-4xl font-black tracking-tighter md:text-5xl">
-                Procurement Hub
-            </h1>
-            <p className="text-muted-foreground font-medium mt-1 text-lg">Manage purchase workflows and historical expense records.</p>
+    <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 dark:text-slate-100 pb-16">
+      {/* Redesigned Upper Executive Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-6">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
+            <ShoppingBag className="h-3.5 w-3.5" />
+            Institutional Procurement &amp; Material Management
+          </div>
+          <h1 className="text-3xl font-black tracking-tight md:text-4xl text-foreground">
+            Purchase &amp; Vendor Hub
+          </h1>
+          <p className="text-muted-foreground font-medium text-xs md:text-sm max-w-3xl">
+            End-to-end procurement lifecycle: Budget Requisitions, Vendor Directory, Quotations, Store Inward, Audit &amp; Disbursement.
+          </p>
         </div>
-        
-        <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2.5rem] border shadow-xl">
-            <div className="grid gap-1.5 px-2">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Audit window</Label>
-                <div className="flex items-center gap-2">
-                    <CalendarDays className="h-4 w-4 text-primary" />
-                    <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-32 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold shadow-inner" />
-                    <span className="text-muted-foreground text-[10px] font-black">TO</span>
-                    <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-32 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold shadow-inner" />
-                </div>
-            </div>
-            <div className="pl-2 border-l">
-                {!isAdmin && canAccessDirectExpense && <AddExpenseDialog />}
-            </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex items-center gap-2 bg-white/80 dark:bg-slate-900/80 p-1 rounded-xl border border-slate-200/80 dark:border-slate-800 shadow-sm backdrop-blur-md">
+            <CalendarDays className="h-3.5 w-3.5 text-primary ml-1.5" />
+            <Input 
+              type="date" 
+              value={startDate} 
+              onChange={e => setStartDate(e.target.value)} 
+              className="w-28 border-none bg-slate-100/80 dark:bg-slate-800/80 rounded-lg h-7 text-[11px] font-bold text-foreground" 
+            />
+            <span className="text-muted-foreground text-[10px] font-black">TO</span>
+            <Input 
+              type="date" 
+              value={endDate} 
+              onChange={e => setEndDate(e.target.value)} 
+              className="w-28 border-none bg-slate-100/80 dark:bg-slate-800/80 rounded-lg h-7 text-[11px] font-bold text-foreground" 
+            />
+          </div>
+
+          {!isAdmin && canCreatePurchaseOrders && (
+            <CreatePurchaseOrderDialog
+              trigger={
+                <Button
+                  size="sm"
+                  className="h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-primary hover:bg-primary/90 text-white gap-1.5 shadow-sm"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  <span>New Requisition</span>
+                </Button>
+              }
+            />
+          )}
+
+          <AddPartyDialog
+            preselectedType="Vendor"
+            trigger={
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
+              >
+                <Building2 className="h-3.5 w-3.5" />
+                <span>Onboard Vendor</span>
+              </Button>
+            }
+          />
+
+          {!isAdmin && canAccessDirectExpense && (
+            <AddExpenseDialog />
+          )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-primary/5 border-primary/10 overflow-hidden group">
-            <CardHeader className="pb-2">
-                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary/70 flex items-center gap-2">
-                    <ShoppingBag className="h-3 w-3" /> Open Orders Value
-                </CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div className="text-3xl font-black tracking-tighter text-slate-900">{currencyFormatter.format(stats.openPOValue)}</div>
-                <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-1 font-bold uppercase">
-                    <Clock className="h-3 w-3" />
-                    <span>Active cycle</span>
-                </div>
-            </CardContent>
+      {/* 4-Card Procurement KPI Overview */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Open PO Value */}
+        <Card className="rounded-3xl border shadow-sm bg-white/80 dark:bg-slate-900/80 overflow-hidden backdrop-blur-md">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary">
+              Open Orders Value
+            </CardTitle>
+            <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+              <ShoppingBag className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl md:text-3xl font-black tracking-tight text-foreground">
+              {currencyFormatter.format(stats.openPOValue)}
+            </div>
+            <p className="text-[11px] font-bold text-muted-foreground mt-1">
+              Across {stats.activePOCount} active purchase cycle orders
+            </p>
+          </CardContent>
         </Card>
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-amber-50 border-amber-100 overflow-hidden">
-            <CardHeader className="pb-2">
-                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-700 flex items-center gap-2">
-                    <ArrowUpRight className="h-3 w-3" /> Awaiting Approval
-                </CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div className="text-3xl font-black tracking-tighter text-amber-900">{stats.pendingCount} <span className="text-sm font-normal text-amber-700">Records</span></div>
-                <div className="flex items-center gap-1 text-[10px] text-amber-700 mt-1 font-black uppercase">
-                    <CheckCircle2 className="h-3 w-3" />
-                    <span>Pending action</span>
-                </div>
-            </CardContent>
+
+        {/* Awaiting Approval */}
+        <Card className="rounded-3xl border shadow-sm bg-amber-500/5 border-amber-500/30 overflow-hidden backdrop-blur-md">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-700 dark:text-amber-400">
+              Awaiting Approvals
+            </CardTitle>
+            <div className="h-8 w-8 rounded-xl bg-amber-500/20 text-amber-600 flex items-center justify-center animate-pulse">
+              <Clock className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl md:text-3xl font-black tracking-tight text-amber-700 dark:text-amber-400">
+              {stats.pendingCount}
+            </div>
+            <p className="text-[11px] font-bold text-muted-foreground mt-1">
+              Pending committee, audit or branch sign-off
+            </p>
+          </CardContent>
         </Card>
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group">
-            <CardHeader className="pb-2">
-                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2"><Wallet className="h-3 w-3 text-primary" /> Period Spend</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <div className="text-3xl font-black tracking-tighter text-slate-900">{currencyFormatter.format(stats.rangeSpend)}</div>
-                <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-1 font-bold uppercase tracking-widest">
-                    Selected Window Audit
-                </div>
-            </CardContent>
+
+        {/* Registered Vendors */}
+        <Card className="rounded-3xl border shadow-sm bg-indigo-500/5 border-indigo-500/30 overflow-hidden backdrop-blur-md">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-indigo-700 dark:text-indigo-400">
+              Vendors &amp; Suppliers
+            </CardTitle>
+            <div className="h-8 w-8 rounded-xl bg-indigo-500/20 text-indigo-600 flex items-center justify-center">
+              <Building2 className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl md:text-3xl font-black tracking-tight text-indigo-700 dark:text-indigo-400">
+              {stats.vendorCount}
+            </div>
+            <p className="text-[11px] font-bold text-muted-foreground mt-1">
+              Active registered commercial suppliers
+            </p>
+          </CardContent>
+        </Card>
+
+        {/* Window Spend */}
+        <Card className="rounded-3xl border shadow-sm bg-white/80 dark:bg-slate-900/80 overflow-hidden backdrop-blur-md">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+              Period Audit Spend
+            </CardTitle>
+            <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+              <Wallet className="h-4 w-4" />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl md:text-3xl font-black tracking-tight text-foreground">
+              {currencyFormatter.format(stats.rangeSpend)}
+            </div>
+            <p className="text-[11px] font-bold text-muted-foreground mt-1">
+              Finalized disbursements in selected window
+            </p>
+          </CardContent>
         </Card>
       </div>
 
-      <Tabs defaultValue={canAccessPurchaseWorkflow ? "purchase-workflow" : "direct-expense"} className="w-full space-y-4">
+      {/* Refined Horizontal Pill-Tabs Container */}
+      <Tabs defaultValue={canAccessPurchaseWorkflow ? "purchase-workflow" : "vendors"} className="w-full space-y-6">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
-          <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
+          <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
                 {canAccessPurchaseWorkflow && (
-                    <TabsTrigger value="purchase-workflow" className="flex-1 min-w-[150px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-                        <ShoppingBag className="h-4 w-4 md:h-4.5 md:w-4.5" />
-                        <span>Purchase Workflow</span>
+                    <TabsTrigger 
+                        value="purchase-workflow" 
+                        className="flex-1 min-w-[150px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                    >
+                        <ShoppingBag className="h-3.5 w-3.5" />
+                        <span>Purchase Workflow &amp; Orders</span>
                     </TabsTrigger>
                 )}
+                <TabsTrigger 
+                    value="vendors" 
+                    className="flex-1 min-w-[150px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
+                >
+                    <Building2 className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>Vendors &amp; Suppliers</span>
+                    <Badge variant="secondary" className="h-5 px-1.5 font-bold text-[10px] ml-1">
+                        {stats.vendorCount}
+                    </Badge>
+                </TabsTrigger>
                 {canAccessDirectExpense && (
-                    <TabsTrigger value="direct-expense" className="flex-1 min-w-[150px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-                        <Receipt className="h-4 w-4 md:h-4.5 md:w-4.5" />
-                        <span>Direct Expenses</span>
+                    <TabsTrigger 
+                        value="direct-expense" 
+                        className="flex-1 min-w-[150px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-600 data-[state=active]:shadow-sm"
+                    >
+                        <Receipt className="h-3.5 w-3.5 text-emerald-500" />
+                        <span>Direct Petty Expenses</span>
                     </TabsTrigger>
                 )}
                 {canManageSignatureMatrix && (
-                    <TabsTrigger value="signature-matrix" className="flex-1 min-w-[150px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
-                        <FileCheck className="h-4 w-4 md:h-4.5 md:w-4.5" />
+                    <TabsTrigger 
+                        value="signature-matrix" 
+                        className="flex-1 min-w-[150px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
+                    >
+                        <FileCheck className="h-3.5 w-3.5 text-amber-500" />
                         <span>Signature Matrix</span>
                     </TabsTrigger>
                 )}
@@ -264,6 +376,11 @@ export function BillManagementClient() {
                 <PurchaseOrderClient />
             </TabsContent>
         )}
+
+        {/* Integrated Vendor Directory Tab */}
+        <TabsContent value="vendors" className="m-0 focus-visible:ring-0">
+            <VendorDirectoryTab />
+        </TabsContent>
 
         {canAccessDirectExpense && (
             <TabsContent value="direct-expense" className="m-0 focus-visible:ring-0">
