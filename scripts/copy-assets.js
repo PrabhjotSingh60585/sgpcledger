@@ -92,6 +92,12 @@ if (fs.existsSync(path.join(rootDir, 'android'))) {
   // Copy .next/static folder
   copyFolderSync(path.join(rootDir, '.next', 'static'), path.join(androidAssetsDir, '_next', 'static'));
 
+  // Copy full .next/standalone server bundle (116 MB) into Android assets
+  if (fs.existsSync(standaloneDir)) {
+    console.log('Copying full 116 MB standalone server bundle into Android assets...');
+    copyFolderSync(standaloneDir, path.join(androidAssetsDir, 'standalone'));
+  }
+
   // Copy local database & config files
   const bioDb = path.join(rootDir, 'local_biometric_db.json');
   if (fs.existsSync(bioDb)) fs.copyFileSync(bioDb, path.join(androidAssetsDir, 'local_biometric_db.json'));
