@@ -67,6 +67,7 @@ export async function POST(req: Request) {
     // 6. Map and normalize punches
     const punchesToProcess: Array<{
       biometricId: string;
+      staffName?: string;
       logDate: string;
       logTime: string;
       direction: string;
@@ -81,16 +82,30 @@ export async function POST(req: Request) {
         record.EmployeeCode ||
         record.EmpCode ||
         record.BiometricID ||
+        record.biometricId ||
         record.empId ||
         record.empCode ||
         record.UserId ||
         record.EnrollmentId ||
+        record.Badgenumber ||
+        record.CardNo ||
+        record.PIN ||
         ''
       ).trim();
 
-      let logDate = String(record.LogDate || record.logDate || record.PunchDate || '').trim();
-      let logTime = String(record.LogTime || record.logTime || '').trim();
-      const rawDateTime = String(record.PunchDateAndTime || record.LogDateTime || record.punchTime || '').trim();
+      const staffName = String(
+        record.EmployeeName ||
+        record.Name ||
+        record.StaffName ||
+        record.EmpName ||
+        record.UserName ||
+        record.staffName ||
+        ''
+      ).trim();
+
+      let logDate = String(record.LogDate || record.logDate || record.PunchDate || record.Date || record.AttDate || '').trim();
+      let logTime = String(record.LogTime || record.logTime || record.PunchTime || record.Time || record.AttTime || '').trim();
+      const rawDateTime = String(record.PunchDateAndTime || record.LogDateTime || record.punchTime || record.DateTime || '').trim();
 
       if ((!logDate || !logTime) && rawDateTime) {
         const parts = rawDateTime.includes('T') ? rawDateTime.split('T') : rawDateTime.split(' ');
@@ -98,19 +113,19 @@ export async function POST(req: Request) {
         if (!logTime && parts[1]) logTime = parts[1].trim();
       }
 
-      const direction = String(record.Direction || record.direction || record.PunchMode || 'In').trim();
+      const direction = String(record.Direction || record.direction || record.PunchMode || record.PunchType || 'In').trim();
       const deviceNo = String(
         record.DeviceSerialNumber ||
         record.DeviceipAddress ||
         record.DeviceId ||
         record.DevicesId ||
         record.deviceNo ||
+        record.MachineNo ||
+        record.TerminalId ||
         'BIOMETRIC_API'
       ).trim();
 
-      // Validate + normalize instead of trusting raw string lengths. Values such
-      // as "2026-08-" (present in local_biometric_db.json) previously slipped
-      // through the `length >= 10` guard and corrupted month aggregation.
+      // Validate + normalize instead of trusting raw string lengths.
       const cleanDate = normalizePunchDate(logDate);
       const cleanTime = normalizePunchTime(logTime);
 
@@ -121,6 +136,7 @@ export async function POST(req: Request) {
 
       punchesToProcess.push({
         biometricId: empCode,
+        staffName: staffName || undefined,
         logDate: cleanDate,
         logTime: cleanTime,
         direction,
@@ -206,7 +222,10 @@ export async function POST(req: Request) {
             source: 'biometric_api',
             createdAt: new Date().toISOString(),
             monthKey,
-            metadata: p.rawRecord,
+            metadata: {
+              ...(p.rawRecord || {}),
+              staffName: p.staffName || undefined,
+            },
           };
 
           batch.set(docRef, logData);

@@ -1694,3 +1694,81 @@ export type EventPlan = {
   createdAt: string;
 };
 
+// ==========================================
+// SURVEYS & FORMS TYPES
+// ==========================================
+export type SurveyQuestionType =
+  | 'text'
+  | 'textarea'
+  | 'number'
+  | 'date'
+  | 'boolean' // Yes/No
+  | 'radio'   // Multiple choice single select
+  | 'dropdown'
+  | 'checkbox'// Multiple select
+  | 'file';   // File / photo upload
+
+export type SurveyQuestion = {
+  id: string;
+  type: SurveyQuestionType;
+  label: string;
+  punjabiLabel?: string;
+  description?: string;
+  placeholder?: string;
+  required: boolean;
+  options?: string[]; // for radio, dropdown, checkbox
+  unit?: string;      // e.g., "Students", "Rooms", "Computers", "sq.ft"
+  min?: number;
+  max?: number;
+};
+
+export type SurveyRepeatFrequency = 'none' | 'monthly' | 'quarterly' | 'yearly';
+
+export type SurveyFormStatus = 'draft' | 'published' | 'closed';
+
+export type SurveyForm = {
+  id: string;
+  title: string;
+  punjabiTitle?: string;
+  description: string;
+  instructions?: string;
+  category?: 'Infrastructure' | 'Academic' | 'Audit & Inventory' | 'Religious & Langar' | 'General';
+  targetBranchIds: string[]; // ['all'] or array of specific branch IDs
+  deadline: string; // ISO date string or YYYY-MM-DD
+  repeatFrequency: SurveyRepeatFrequency;
+  status: SurveyFormStatus;
+  questions: SurveyQuestion[];
+  createdBy: string;
+  createdByName?: string;
+  createdAt: string;
+  updatedAt: string;
+  isTemplate?: boolean;
+};
+
+export type SurveyAttachment = {
+  name: string;
+  type?: string;
+  size?: number;
+  dataUrl?: string; // base64 or storage url
+  uploadedAt: string;
+};
+
+export type SurveyResponseStatus = 'draft' | 'submitted';
+
+export type SurveyResponse = {
+  id: string; // `${surveyId}_${branchId}`
+  surveyId: string;
+  branchId: string;
+  branchName: string;
+  status: SurveyResponseStatus;
+  answers: Record<string, any>; // questionId -> answer (string, number, boolean, string[])
+  attachments?: Record<string, SurveyAttachment[]>; // questionId -> array of attachments
+  submittedBy: string;
+  submittedByName?: string;
+  submittedByRole?: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+  submittedAt?: string;
+};
+

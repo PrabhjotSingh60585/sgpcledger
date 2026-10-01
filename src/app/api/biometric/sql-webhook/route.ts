@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { authenticateBiometricRequest } from '@/lib/biometric-auth';
 import {
   normalizePunchDate,
   normalizePunchTime,
@@ -8,25 +7,18 @@ import {
   monthKeyFromDate,
 } from '@/lib/biometric-normalize';
 import { autoProcessAttendance } from '@/lib/attendance-auto-process';
-import { getLocalBiometricPunches, saveLocalBiometricPunch } from '@/lib/local-biometric-db';
+import {
+  getLocalBiometricPunches,
+  saveLocalBiometricPunch,
+  saveBiometricMapping,
+  fetchMysqlPunches,
+  getBiometricConfigPath,
+  type RawBiometricPunch,
+} from '@/lib/local-biometric-db';
+import { normalizeName } from '@/lib/attendance-parser';
 import fs from 'fs';
-import path from 'path';
 
 export const dynamic = 'force-dynamic';
-
-function getBiometricConfigPath(): string {
-  if (process.env.SGPC_USER_DATA_DIR) {
-    const userPath = path.join(process.env.SGPC_USER_DATA_DIR, 'biometric.config.json');
-    if (fs.existsSync(userPath)) return userPath;
-  }
-  const cwdPath = path.join(process.cwd(), 'biometric.config.json');
-  if (fs.existsSync(cwdPath)) return cwdPath;
-  if (process.env.APPDATA) {
-    const appDataPath = path.join(process.env.APPDATA, 'SGPC Ledger', 'biometric.config.json');
-    if (fs.existsSync(appDataPath)) return appDataPath;
-  }
-  return cwdPath;
-}
 
 function getResolvedSqlConfig() {
   let diskConfig: any = {};
@@ -47,6 +39,14 @@ function getResolvedSqlConfig() {
     apiKey: process.env.BIOMETRIC_API_KEY || diskConfig.apiKey || 'SGPC_LOCAL_BIO_SECRET_2025',
     machineIp: process.env.BIOMETRIC_DEVICE_IP || diskConfig.machine?.ip || '192.168.1.201',
     machinePort: Number(process.env.BIOMETRIC_DEVICE_PORT) || diskConfig.machine?.port || 4370,
+    columnMapping: diskConfig.columnMapping || {
+      biometricId: 'EmployeeCode',
+      staffName: 'EmployeeName',
+      logDate: 'LogDate',
+      logTime: 'LogTime',
+      direction: 'Direction',
+      deviceNo: 'DeviceId',
+    },
   };
 }
 
@@ -54,70 +54,56 @@ export async function GET(req: Request) {
   try {
     const sqlConfig = getResolvedSqlConfig();
     const { searchParams } = new URL(req.url);
-    const limit = Math.min(500, Math.max(10, Number(searchParams.get('limit')) || 100));
+    const limit = Math.min(2000, Math.max(10, Number(searchParams.get('limit')) || 200));
+    const startDate = searchParams.get('startDate') || undefined;
+    const endDate = searchParams.get('endDate') || undefined;
+    const branchId = searchParams.get('branchId') || undefined;
+    const targetTable = searchParams.get('table') || sqlConfig.table;
 
     let liveRows: any[] = [];
     let dataSource = 'firestore_and_local_cache';
     let sqlError: string | null = null;
 
-    // 1. Try pulling directly from SQL database if available
+    // 1. Try pulling directly from SQL database with date range
     if (sqlConfig.host && sqlConfig.user && sqlConfig.database) {
       try {
-        let mysql: any = null;
-        try {
-          mysql = require('mysql2/promise');
-        } catch (_) {}
+        const punches = await fetchMysqlPunches({
+          startDate,
+          endDate,
+          table: targetTable,
+          limit,
+          columnMapping: sqlConfig.columnMapping,
+        });
 
-        if (mysql) {
-          const conn = await mysql.createConnection({
-            host: sqlConfig.host,
-            user: sqlConfig.user,
-            password: sqlConfig.password || '',
-            database: sqlConfig.database,
-            port: sqlConfig.port,
-            connectTimeout: 4000,
-          });
-
-          const [rows]: any = await conn.execute(
-            `SELECT * FROM \`${sqlConfig.table}\` ORDER BY id DESC LIMIT ${limit}`
-          );
-          await conn.end();
-
-          if (Array.isArray(rows) && rows.length > 0) {
-            dataSource = 'live_sql_database';
-            liveRows = rows.map((r: any, idx: number) => {
-              const bId = String(r.EnrollmentId || r.BiometricID || r.UserId || r.EmployeeCode || r.EmpCode || r.biometricId || '');
-              const logDate = normalizePunchDate(String(r.LogDate || r.PunchDate || r.Date || ''));
-              const logTime = normalizePunchTime(String(r.LogTime || r.PunchTime || r.Time || ''));
-              return {
-                id: r.id || `sql_${idx}_${bId}`,
-                biometricId: bId,
-                employeeCode: String(r.EmployeeCode || r.EmpCode || bId),
-                staffName: String(r.EmployeeName || r.Name || r.StaffName || ''),
-                logDate,
-                logTime,
-                direction: normalizePunchType(String(r.Direction || r.PunchType || r.Type || 'IN')),
-                deviceNo: String(r.DeviceNo || r.MachineNo || r.TerminalId || '1'),
-                source: 'SQL Database',
-                status: 'Live',
-                raw: r,
-              };
-            });
-          }
+        if (punches && punches.length > 0) {
+          dataSource = 'live_sql_database';
+          liveRows = punches.map((p, idx) => ({
+            id: p.id || `sql_${idx}_${p.biometricId}`,
+            biometricId: p.biometricId,
+            employeeCode: p.employeeCode || p.biometricId,
+            staffName: p.staffName || '',
+            logDate: p.logDate,
+            logTime: p.logTime,
+            direction: p.direction || 'IN',
+            deviceNo: p.deviceNo || '1',
+            source: 'SQL Database',
+            status: 'Live',
+            raw: p,
+          }));
         }
       } catch (err: any) {
         sqlError = err.message;
       }
     }
 
-    // 2. Fallback to Firestore and local biometric db cache
+    // 2. Fallback to Firestore and local biometric cache if SQL returned nothing
     if (liveRows.length === 0) {
-      const cachedLogs = getLocalBiometricPunches(limit);
+      const cachedLogs = getLocalBiometricPunches(limit, { startDate, endDate });
       liveRows = cachedLogs.map((p, idx) => ({
         id: p.id || `cache_${idx}`,
         biometricId: p.biometricId,
-        employeeCode: p.biometricId,
-        staffName: '',
+        employeeCode: p.employeeCode || p.biometricId,
+        staffName: p.staffName || '',
         logDate: p.logDate,
         logTime: p.logTime,
         direction: p.direction || 'IN',
@@ -126,27 +112,30 @@ export async function GET(req: Request) {
         status: 'Synchronized',
       }));
 
-      // Merge with Firestore if available
+      // Merge with Firestore logs
       try {
         const adminDb = getAdminDb();
-        if (adminDb && liveRows.length < limit) {
-          const snap = await adminDb
-            .collection('attendance_logs')
-            .orderBy('createdAt', 'desc')
-            .limit(limit)
-            .get();
+        if (adminDb) {
+          let q: any = adminDb.collection('attendance_logs');
+          if (branchId) q = q.where('branchId', '==', branchId);
+          if (startDate) q = q.where('punchTime', '>=', startDate);
+          if (endDate) q = q.where('punchTime', '<=', `${endDate}T23:59:59`);
 
+          const snap = await q.orderBy('punchTime', 'desc').limit(limit).get();
           const firestoreLogs = snap.docs.map((docSnap: any) => {
             const data = docSnap.data();
+            const logDate = data.punchTime ? data.punchTime.substring(0, 10) : data.logDate || '';
+            const logTime = data.punchTime && data.punchTime.includes('T') ? data.punchTime.split('T')[1]?.substring(0, 8) : data.logTime || '';
             return {
               id: docSnap.id,
               biometricId: data.biometricId || '',
               employeeCode: data.employeeCode || data.biometricId || '',
-              staffName: data.staffName || '',
-              logDate: data.logDate || '',
-              logTime: data.logTime || '',
-              direction: data.direction || 'IN',
-              deviceNo: data.deviceNo || '1',
+              staffName: data.staffName || data.metadata?.EmployeeName || '',
+              employeeId: data.employeeId || null,
+              logDate,
+              logTime,
+              direction: data.punchType || data.direction || 'IN',
+              deviceNo: data.deviceId || data.deviceNo || '1',
               source: data.source || 'Firestore Cloud',
               status: 'Synchronized',
             };
@@ -160,27 +149,98 @@ export async function GET(req: Request) {
       } catch (_) {}
     }
 
-    // Generate external SQL sync powershell / python snippet
+    // 3. Employee cross-reference to compute Mapped vs Unmapped Biometric IDs
+    const adminDb = getAdminDb();
+    const employeeMap = new Map<string, any>(); // biometricId -> employee
+    const employeesList: any[] = [];
+
+    if (adminDb) {
+      try {
+        let empQuery: any = adminDb.collection('employees');
+        if (branchId) empQuery = empQuery.where('branchId', '==', branchId);
+        const empSnap = await empQuery.get();
+        empSnap.forEach((doc: any) => {
+          const emp = { id: doc.id, ...doc.data() };
+          employeesList.push(emp);
+          if (emp.biometricId) {
+            employeeMap.set(String(emp.biometricId).trim(), emp);
+          }
+          if (emp.employeeId) {
+            employeeMap.set(String(emp.employeeId).trim(), emp);
+          }
+        });
+      } catch (_) {}
+    }
+
+    // Group unmapped biometric IDs
+    const unmappedProfilesMap = new Map<string, {
+      biometricId: string;
+      employeeCode: string;
+      staffName?: string;
+      punchCount: number;
+      firstDate: string;
+      lastDate: string;
+      devices: Set<string>;
+      suggestedEmployee?: any;
+    }>();
+
+    liveRows.forEach((row) => {
+      const bId = String(row.biometricId || row.employeeCode || '').trim();
+      if (!bId) return;
+
+      const matchedEmp = row.employeeId
+        ? employeesList.find((e) => e.id === row.employeeId)
+        : employeeMap.get(bId);
+
+      if (matchedEmp) {
+        row.isMapped = true;
+        row.employeeId = matchedEmp.id;
+        row.matchedStaffName = matchedEmp.name;
+      } else {
+        row.isMapped = false;
+        row.employeeId = null;
+
+        let entry = unmappedProfilesMap.get(bId);
+        if (!entry) {
+          // Check for suggested employee (by name similarity or employee code)
+          let suggestion: any = null;
+          const cleanDetectedName = normalizeName(row.staffName || '');
+          if (cleanDetectedName) {
+            suggestion = employeesList.find((e) => normalizeName(e.name) === cleanDetectedName);
+          }
+          if (!suggestion) {
+            suggestion = employeesList.find((e) => String(e.id) === bId || String(e.employeeId) === bId);
+          }
+
+          entry = {
+            biometricId: bId,
+            employeeCode: row.employeeCode || bId,
+            staffName: row.staffName || undefined,
+            punchCount: 0,
+            firstDate: row.logDate,
+            lastDate: row.logDate,
+            devices: new Set<string>(),
+            suggestedEmployee: suggestion ? { id: suggestion.id, name: suggestion.name, designation: suggestion.designation } : undefined,
+          };
+          unmappedProfilesMap.set(bId, entry);
+        }
+
+        entry.punchCount++;
+        if (row.logDate < entry.firstDate) entry.firstDate = row.logDate;
+        if (row.logDate > entry.lastDate) entry.lastDate = row.logDate;
+        if (row.deviceNo) entry.devices.add(String(row.deviceNo));
+      }
+    });
+
+    const unmappedList = Array.from(unmappedProfilesMap.values()).map((item) => ({
+      ...item,
+      devices: Array.from(item.devices),
+    }));
+
+    const mappedCount = liveRows.filter((r) => r.isMapped).length;
+    const unmappedPunchesCount = liveRows.length - mappedCount;
+
     const webhookEndpoint = `${req.headers.get('origin') || 'https://sgpcledger.vercel.app'}/api/biometric/sql-webhook`;
-
-    const samplePowerShellScript = `# SGPC Biometric SQL Auto-Sync Agent (PowerShell)
-$ApiKey = "${sqlConfig.apiKey}"
-$WebhookUrl = "${webhookEndpoint}"
-
-# Query attendance records from local SQL Server / MySQL
-$SqlPunches = @(
-  # Example payload format pulled from SQL table
-  @{ EmployeeCode = "1042"; LogDate = (Get-Date -Format "yyyy-MM-dd"); LogTime = "09:05:22"; Direction = "IN"; DeviceNo = "1" }
-)
-
-$Body = @{
-  action = "webhook_push"
-  apiKey = $ApiKey
-  punches = $SqlPunches
-} | ConvertTo-Json
-
-Invoke-RestMethod -Uri $WebhookUrl -Method Post -Body $Body -ContentType "application/json" -Headers @{ "x-api-key" = $ApiKey }
-`;
 
     return NextResponse.json({
       success: true,
@@ -190,13 +250,17 @@ Invoke-RestMethod -Uri $WebhookUrl -Method Post -Body $Body -ContentType "applic
         host: sqlConfig.host,
         port: sqlConfig.port,
         database: sqlConfig.database,
-        table: sqlConfig.table,
+        table: targetTable,
         user: sqlConfig.user,
+        columnMapping: sqlConfig.columnMapping,
         apiKey: sqlConfig.apiKey ? `${sqlConfig.apiKey.substring(0, 4)}***` : 'None',
       },
       webhookEndpoint,
-      sampleScript: samplePowerShellScript,
       totalRecords: liveRows.length,
+      mappedCount,
+      unmappedPunchesCount,
+      unmappedCount: unmappedList.length,
+      unmappedList,
       dataTable: liveRows,
     });
   } catch (error: any) {
@@ -213,9 +277,9 @@ export async function POST(req: Request) {
 
     const { action = 'webhook_push' } = body;
 
-    // ACTION: SAVE SQL CONFIGURATION
+    // ─── ACTION: SAVE SQL CONFIGURATION ───────────────────────────
     if (action === 'save_sql_config') {
-      const { host, port, user, password, database, table, apiKey, machineIp, machinePort } = body;
+      const { host, port, user, password, database, table, apiKey, machineIp, machinePort, columnMapping } = body;
       const configPath = getBiometricConfigPath();
       let currentConfig: any = {};
 
@@ -237,8 +301,16 @@ export async function POST(req: Request) {
           port: Number(port) || currentConfig.mysql?.port || 3306,
           user: user || currentConfig.mysql?.user || 'root',
           password: password !== undefined ? password : currentConfig.mysql?.password || '',
-          database: database || currentConfig.mysql?.database || 'AttendanceLogs',
+          database: database || currentConfig.mysql?.database || 'Attendance_DB',
           table: table || currentConfig.mysql?.table || 'AttendanceLogs',
+        },
+        columnMapping: columnMapping || currentConfig.columnMapping || {
+          biometricId: 'EmployeeCode',
+          staffName: 'EmployeeName',
+          logDate: 'LogDate',
+          logTime: 'LogTime',
+          direction: 'Direction',
+          deviceNo: 'DeviceId',
         },
         updatedAt: new Date().toISOString(),
       };
@@ -247,7 +319,6 @@ export async function POST(req: Request) {
         fs.writeFileSync(configPath, JSON.stringify(updated, null, 2), 'utf-8');
       } catch (_) {}
 
-      // Persist to Firestore
       try {
         const adminDb = getAdminDb();
         if (adminDb) {
@@ -257,12 +328,12 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: 'Biometric SQL configuration saved and synchronized successfully.',
+        message: 'Biometric SQL & Column Configuration saved successfully.',
         data: updated,
       });
     }
 
-    // ACTION: TEST SQL CONNECTION
+    // ─── ACTION: TEST SQL CONNECTION ──────────────────────────────
     if (action === 'test_sql_connection') {
       const sqlConfig = getResolvedSqlConfig();
       const host = body.host || sqlConfig.host;
@@ -295,11 +366,15 @@ export async function POST(req: Request) {
         });
 
         const [rows]: any = await connection.execute(`SELECT * FROM \`${table}\` LIMIT 5`);
+        const [columns]: any = await connection.execute(`SHOW COLUMNS FROM \`${table}\``);
         await connection.end();
+
+        const columnNames = Array.isArray(columns) ? columns.map((c: any) => c.Field) : [];
 
         return NextResponse.json({
           success: true,
           message: `Successfully connected to SQL database '${database}' on ${host}:${port}. Verified table '${table}'.`,
+          columns: columnNames,
           sampleRows: rows,
           sampleCount: Array.isArray(rows) ? rows.length : 0,
         });
@@ -311,8 +386,226 @@ export async function POST(req: Request) {
       }
     }
 
-    // ACTION: WEBHOOK INGESTION (PUSHDATA FROM SQL AGENT OR TRIGGER)
-    // Authenticate API Key
+    // ─── ACTION: LIVE PULL FROM SQL WITH DATE RANGE ───────────────
+    if (action === 'live_pull_sql') {
+      const { startDate, endDate, table, limit = 1000, branchId } = body;
+      const punches = await fetchMysqlPunches({
+        startDate,
+        endDate,
+        table,
+        limit,
+      });
+
+      // Cross reference with Firestore employees
+      const adminDb = getAdminDb();
+      const employeeMap = new Map<string, any>();
+      const employeesList: any[] = [];
+
+      if (adminDb) {
+        try {
+          let empQuery: any = adminDb.collection('employees');
+          if (branchId) empQuery = empQuery.where('branchId', '==', branchId);
+          const empSnap = await empQuery.get();
+          empSnap.forEach((doc: any) => {
+            const emp = { id: doc.id, ...doc.data() };
+            employeesList.push(emp);
+            if (emp.biometricId) employeeMap.set(String(emp.biometricId).trim(), emp);
+            if (emp.employeeId) employeeMap.set(String(emp.employeeId).trim(), emp);
+          });
+        } catch (_) {}
+      }
+
+      const unmappedProfilesMap = new Map<string, any>();
+      const dataTable = punches.map((p) => {
+        const bId = String(p.biometricId || '').trim();
+        const matchedEmp = employeeMap.get(bId);
+
+        if (!matchedEmp) {
+          let entry = unmappedProfilesMap.get(bId);
+          if (!entry) {
+            const cleanName = normalizeName(p.staffName || '');
+            const suggestion = cleanName
+              ? employeesList.find((e) => normalizeName(e.name) === cleanName)
+              : employeesList.find((e) => String(e.id) === bId || String(e.employeeId) === bId);
+
+            entry = {
+              biometricId: bId,
+              employeeCode: p.employeeCode || bId,
+              staffName: p.staffName,
+              punchCount: 0,
+              firstDate: p.logDate,
+              lastDate: p.logDate,
+              devices: new Set<string>(),
+              suggestedEmployee: suggestion ? { id: suggestion.id, name: suggestion.name, designation: suggestion.designation } : undefined,
+            };
+            unmappedProfilesMap.set(bId, entry);
+          }
+          entry.punchCount++;
+          if (p.logDate < entry.firstDate) entry.firstDate = p.logDate;
+          if (p.logDate > entry.lastDate) entry.lastDate = p.logDate;
+          if (p.deviceNo) entry.devices.add(String(p.deviceNo));
+        }
+
+        return {
+          ...p,
+          isMapped: !!matchedEmp,
+          employeeId: matchedEmp?.id || null,
+          matchedStaffName: matchedEmp?.name || undefined,
+        };
+      });
+
+      const unmappedList = Array.from(unmappedProfilesMap.values()).map((item) => ({
+        ...item,
+        devices: Array.from(item.devices),
+      }));
+
+      return NextResponse.json({
+        success: true,
+        punches,
+        dataTable,
+        unmappedList,
+        totalCount: punches.length,
+        mappedCount: dataTable.filter((r) => r.isMapped).length,
+        unmappedCount: unmappedList.length,
+      });
+    }
+
+    // ─── ACTION: MAP UNMAPPED BIOMETRIC ID TO EMPLOYEE ─────────────
+    if (action === 'map_unmapped_biometric') {
+      const { biometricId, employeeId, branchId } = body;
+      if (!biometricId || !employeeId) {
+        return NextResponse.json({ success: false, error: 'biometricId and employeeId are required.' }, { status: 400 });
+      }
+
+      const adminDb = getAdminDb();
+      let updatedAttendanceLogs = 0;
+
+      if (adminDb) {
+        // 1. Update Employee document with this biometricId
+        await adminDb.collection('employees').doc(employeeId).set(
+          { biometricId: String(biometricId).trim() },
+          { merge: true }
+        );
+
+        // 2. Batch update historical attendance logs
+        try {
+          const logsQuery = adminDb
+            .collection('attendance_logs')
+            .where('biometricId', '==', String(biometricId).trim());
+
+          const snap = await logsQuery.get();
+          if (!snap.empty) {
+            const batch = adminDb.batch();
+            snap.forEach((docSnap: any) => {
+              batch.update(docSnap.ref, { employeeId });
+              updatedAttendanceLogs++;
+            });
+            await batch.commit();
+          }
+        } catch (e: any) {
+          console.warn('[Map Biometric ID] Attendance logs batch update notice:', e.message);
+        }
+      }
+
+      // 3. Update local biometric database
+      saveBiometricMapping(String(biometricId).trim(), employeeId);
+
+      // 4. Trigger auto-processing if branchId provided
+      if (branchId) {
+        try {
+          const now = new Date();
+          autoProcessAttendance(branchId, now.getMonth() + 1, now.getFullYear()).catch(() => {});
+        } catch (_) {}
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: `Successfully mapped Biometric ID ${biometricId} to staff member. Updated ${updatedAttendanceLogs} punch log records.`,
+        biometricId,
+        employeeId,
+        updatedAttendanceLogs,
+      });
+    }
+
+    // ─── ACTION: AUTO-MAP ALL UNMAPPED BIOMETRIC IDs ───────────────
+    if (action === 'auto_map_all') {
+      const { branchId } = body;
+      const adminDb = getAdminDb();
+      if (!adminDb) {
+        return NextResponse.json({ success: false, error: 'Database unavailable' }, { status: 500 });
+      }
+
+      let empQuery: any = adminDb.collection('employees');
+      if (branchId) empQuery = empQuery.where('branchId', '==', branchId);
+      const empSnap = await empQuery.get();
+      const employees: any[] = [];
+      empSnap.forEach((d: any) => employees.push({ id: d.id, ...d.data() }));
+
+      // Fetch unmapped attendance logs
+      const logsSnap = await adminDb
+        .collection('attendance_logs')
+        .where('employeeId', '==', null)
+        .limit(1000)
+        .get();
+
+      const unmappedLogs: any[] = [];
+      logsSnap.forEach((d: any) => unmappedLogs.push({ id: d.id, ...d.data() }));
+
+      let mappedCount = 0;
+      const mappedDetails: any[] = [];
+
+      for (const log of unmappedLogs) {
+        const bId = String(log.biometricId || '').trim();
+        if (!bId) continue;
+
+        // Try exact ID match, employeeId match, or normalized name match
+        const matched = employees.find(
+          (e) =>
+            String(e.biometricId).trim() === bId ||
+            String(e.employeeId).trim() === bId ||
+            String(e.id).trim() === bId ||
+            (log.metadata?.EmployeeName && normalizeName(e.name) === normalizeName(log.metadata.EmployeeName))
+        );
+
+        if (matched) {
+          await adminDb.collection('attendance_logs').doc(log.id).update({ employeeId: matched.id });
+          if (!matched.biometricId) {
+            await adminDb.collection('employees').doc(matched.id).update({ biometricId: bId });
+            matched.biometricId = bId;
+          }
+          saveBiometricMapping(bId, matched.id);
+          mappedCount++;
+          mappedDetails.push({ biometricId: bId, staffName: matched.name, employeeId: matched.id });
+        }
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: `Auto-mapped ${mappedCount} biometric log records.`,
+        mappedCount,
+        mappings: mappedDetails,
+      });
+    }
+
+    // ─── ACTION: UNMAP BIOMETRIC ID ───────────────────────────────
+    if (action === 'unmap_biometric') {
+      const { employeeId } = body;
+      if (!employeeId) {
+        return NextResponse.json({ success: false, error: 'employeeId is required.' }, { status: 400 });
+      }
+
+      const adminDb = getAdminDb();
+      if (adminDb) {
+        await adminDb.collection('employees').doc(employeeId).update({ biometricId: null });
+      }
+
+      return NextResponse.json({
+        success: true,
+        message: 'Biometric ID unmapped from employee.',
+      });
+    }
+
+    // ─── ACTION: WEBHOOK INGESTION (PUSHDATA) ──────────────────────
     const sqlConfig = getResolvedSqlConfig();
     const providedApiKey =
       req.headers.get('x-api-key') ||
@@ -321,7 +614,6 @@ export async function POST(req: Request) {
       new URL(req.url).searchParams.get('apiKey');
 
     if (!providedApiKey || providedApiKey !== sqlConfig.apiKey) {
-      // Check Firestore api_keys as fallback
       let authorized = false;
       try {
         const adminDb = getAdminDb();
@@ -339,7 +631,6 @@ export async function POST(req: Request) {
       }
     }
 
-    // Normalize incoming punches array
     let rawList: any[] = [];
     if (Array.isArray(body)) rawList = body;
     else if (Array.isArray(body.punches)) rawList = body.punches;
@@ -356,6 +647,19 @@ export async function POST(req: Request) {
     const adminDb = getAdminDb();
     const batch = adminDb ? adminDb.batch() : null;
 
+    // Cache employee mappings
+    const employeeMap = new Map<string, string>();
+    if (adminDb) {
+      try {
+        const empSnap = await adminDb.collection('employees').get();
+        empSnap.forEach((doc: any) => {
+          const d = doc.data();
+          if (d.biometricId) employeeMap.set(String(d.biometricId).trim(), doc.id);
+          if (d.employeeId) employeeMap.set(String(d.employeeId).trim(), doc.id);
+        });
+      } catch (_) {}
+    }
+
     for (const item of rawList) {
       const bId = String(
         item.biometricId ||
@@ -364,14 +668,25 @@ export async function POST(req: Request) {
         item.EmpCode ||
         item.EnrollmentId ||
         item.UserId ||
+        item.Badgenumber ||
+        item.CardNo ||
         item.empId ||
         ''
       ).trim();
 
-      const dateStr = normalizePunchDate(String(item.logDate || item.LogDate || item.PunchDate || item.Date || ''));
-      const timeStr = normalizePunchTime(String(item.logTime || item.LogTime || item.PunchTime || item.Time || ''));
-      const direction = normalizePunchType(String(item.direction || item.Direction || item.PunchType || 'IN'));
-      const deviceNo = String(item.deviceNo || item.DeviceNo || item.MachineNo || '1').trim();
+      const staffName = String(
+        item.EmployeeName ||
+        item.Name ||
+        item.StaffName ||
+        item.EmpName ||
+        item.staffName ||
+        ''
+      ).trim();
+
+      const dateStr = normalizePunchDate(String(item.logDate || item.LogDate || item.PunchDate || item.Date || item.AttDate || ''));
+      const timeStr = normalizePunchTime(String(item.logTime || item.LogTime || item.PunchTime || item.Time || item.AttTime || ''));
+      const direction = normalizePunchType(String(item.direction || item.Direction || item.PunchType || item.InOutMode || 'IN'));
+      const deviceNo = String(item.deviceNo || item.DeviceNo || item.DeviceId || item.MachineNo || '1').trim();
 
       if (!bId || !dateStr || !timeStr) {
         invalid++;
@@ -379,30 +694,40 @@ export async function POST(req: Request) {
       }
 
       const punchId = `${bId}_${dateStr}_${timeStr}_${deviceNo}`;
+      const matchedEmployeeId = employeeMap.get(bId) || null;
 
       // Save locally
       saveLocalBiometricPunch({
         id: punchId,
         biometricId: bId,
+        employeeCode: bId,
+        staffName: staffName || undefined,
+        employeeId: matchedEmployeeId || undefined,
         logDate: dateStr,
         logTime: timeStr,
         direction,
         deviceNo,
-        source: 'SQL Webhook',
+        source: 'SQL_WEBHOOK',
       });
 
-      // Save to Firestore batch
+      // Save to Firestore
       if (adminDb && batch) {
         const ref = adminDb.collection('attendance_logs').doc(punchId);
         batch.set(ref, {
           biometricId: bId,
           employeeCode: bId,
+          employeeId: matchedEmployeeId,
+          staffName: staffName || null,
           logDate: dateStr,
           logTime: timeStr,
+          punchTime: `${dateStr}T${timeStr}`,
           direction,
+          punchType: direction,
           deviceNo,
+          deviceId: deviceNo,
           source: 'sql_webhook',
           syncedAt: new Date().toISOString(),
+          metadata: item,
         }, { merge: true });
       }
 
@@ -411,6 +736,9 @@ export async function POST(req: Request) {
         id: punchId,
         biometricId: bId,
         employeeCode: bId,
+        staffName,
+        isMapped: !!matchedEmployeeId,
+        employeeId: matchedEmployeeId,
         logDate: dateStr,
         logTime: timeStr,
         direction,
@@ -427,15 +755,9 @@ export async function POST(req: Request) {
       }
     }
 
-    // Trigger auto-process for current month
-    try {
-      const currentMonth = new Date().toISOString().substring(0, 7);
-      await autoProcessAttendance(currentMonth);
-    } catch (_) {}
-
     return NextResponse.json({
       success: true,
-      message: `Processed ${rawList.length} biometric records from SQL Webhook.`,
+      message: `Processed ${rawList.length} biometric records from SQL Webhook (${saved} saved, ${invalid} invalid skipped).`,
       saved,
       duplicates,
       invalid,

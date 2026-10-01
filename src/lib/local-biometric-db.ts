@@ -16,16 +16,42 @@ try {
 export type RawBiometricPunch = {
   id: string; // SHA256 deterministic ID
   biometricId: string;
+  employeeCode?: string;
+  staffName?: string;
+  employeeId?: string;
   direction?: string;
   logDate: string; // YYYY-MM-DD
   logTime: string; // HH:mm:ss
   deviceNo?: string;
   deviceName?: string;
   receivedAt: string; // ISO
-  source: 'API_PUSH' | 'DIRECT_PULL' | 'MYSQL_DB';
+  source: 'API_PUSH' | 'DIRECT_PULL' | 'MYSQL_DB' | 'SQL_WEBHOOK';
 };
 
-function getBiometricDbPath(): string {
+export type FetchBiometricOptions = {
+  startDate?: string;
+  endDate?: string;
+  table?: string;
+  limit?: number;
+  config?: {
+    host?: string;
+    port?: number;
+    user?: string;
+    password?: string;
+    database?: string;
+    table?: string;
+  };
+  columnMapping?: {
+    biometricId?: string;
+    staffName?: string;
+    logDate?: string;
+    logTime?: string;
+    direction?: string;
+    deviceNo?: string;
+  };
+};
+
+export function getBiometricDbPath(): string {
   if (process.env.SGPC_USER_DATA_DIR) {
     const userDir = process.env.SGPC_USER_DATA_DIR;
     if (!fs.existsSync(userDir)) {
@@ -45,7 +71,7 @@ function getBiometricDbPath(): string {
   return cwdPath;
 }
 
-function getBiometricConfigPath(): string {
+export function getBiometricConfigPath(): string {
   if (process.env.SGPC_USER_DATA_DIR) {
     const userPath = path.join(process.env.SGPC_USER_DATA_DIR, 'biometric.config.json');
     if (fs.existsSync(userPath)) return userPath;
@@ -75,7 +101,7 @@ function initDb() {
     if (!fs.existsSync(targetPath)) {
       const dir = path.dirname(targetPath);
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(targetPath, JSON.stringify({ punches: [] }, null, 2), 'utf-8');
+      fs.writeFileSync(targetPath, JSON.stringify({ punches: [], mappings: {} }, null, 2), 'utf-8');
     }
   } catch (_) {
     // In read-only cloud filesystems (Vercel), ignore safely
@@ -86,7 +112,7 @@ function initDb() {
 // WEBHOOK (API PUSH) LOGIC
 // -------------------------------------------------------------
 export function saveLocalPunches(
-  newPunches: Omit<RawBiometricPunch, 'id' | 'receivedAt' | 'source'>[]
+  newPunches: (Omit<RawBiometricPunch, 'id' | 'receivedAt' | 'source'> & { source?: RawBiometricPunch['source'] })[]
 ): { saved: number; duplicates: number } {
   try {
     initDb();
@@ -105,7 +131,7 @@ export function saveLocalPunches(
           ...punch,
           id: hashId,
           receivedAt: new Date().toISOString(),
-          source: 'API_PUSH',
+          source: punch.source || 'API_PUSH',
         });
         existingIds.add(hashId);
         saved++;
@@ -130,7 +156,23 @@ export function saveLocalPunches(
   }
 }
 
-function getLocalJsonPunches(): RawBiometricPunch[] {
+export function saveLocalBiometricPunch(punch: Partial<RawBiometricPunch> & { biometricId: string; logDate: string; logTime: string }) {
+  return saveLocalPunches([
+    {
+      biometricId: punch.biometricId,
+      employeeCode: punch.employeeCode || punch.biometricId,
+      staffName: punch.staffName,
+      employeeId: punch.employeeId,
+      logDate: punch.logDate,
+      logTime: punch.logTime,
+      direction: punch.direction || 'IN',
+      deviceNo: punch.deviceNo || '1',
+      source: punch.source || 'SQL_WEBHOOK',
+    },
+  ]);
+}
+
+export function getLocalJsonPunches(): RawBiometricPunch[] {
   try {
     initDb();
     const targetPath = getBiometricDbPath();
@@ -145,13 +187,51 @@ function getLocalJsonPunches(): RawBiometricPunch[] {
   }
 }
 
-// -------------------------------------------------------------
-// DIRECT IP CONNECTION LOGIC
-// -------------------------------------------------------------
-async function fetchDirectMachinePunches(): Promise<RawBiometricPunch[]> {
+export function getLocalBiometricPunches(limit = 100, options?: FetchBiometricOptions): RawBiometricPunch[] {
+  let punches = getLocalJsonPunches();
+  if (options?.startDate) {
+    punches = punches.filter((p) => p.logDate >= options.startDate!);
+  }
+  if (options?.endDate) {
+    punches = punches.filter((p) => p.logDate <= options.endDate!);
+  }
+  return punches.slice(0, limit);
+}
+
+export function saveBiometricMapping(biometricId: string, employeeId: string): boolean {
   try {
-    let machineIp = process.env.BIOMETRIC_DEVICE_IP || process.env.BIOMETRIC_MACHINE_IP || '';
-    let machinePort = Number(process.env.BIOMETRIC_DEVICE_PORT || process.env.BIOMETRIC_MACHINE_PORT) || 4370;
+    initDb();
+    const targetPath = getBiometricDbPath();
+    if (fs.existsSync(targetPath)) {
+      const data = fs.readFileSync(targetPath, 'utf-8');
+      const parsed = JSON.parse(data);
+      const punches: RawBiometricPunch[] = parsed.punches || [];
+      const mappings: Record<string, string> = parsed.mappings || {};
+      mappings[biometricId] = employeeId;
+
+      punches.forEach((p) => {
+        if (p.biometricId === biometricId) {
+          p.employeeId = employeeId;
+        }
+      });
+
+      fs.writeFileSync(targetPath, JSON.stringify({ punches, mappings }, null, 2), 'utf-8');
+      return true;
+    }
+    return false;
+  } catch (e) {
+    console.warn('[Local Biometric DB] Mapping save error:', e);
+    return false;
+  }
+}
+
+// -------------------------------------------------------------
+// DIRECT IP CONNECTION LOGIC (ZKLib Pull)
+// -------------------------------------------------------------
+export async function fetchDirectMachinePunches(options?: FetchBiometricOptions): Promise<RawBiometricPunch[]> {
+  try {
+    let machineIp = options?.config?.host || process.env.BIOMETRIC_DEVICE_IP || process.env.BIOMETRIC_MACHINE_IP || '';
+    let machinePort = options?.config?.port || Number(process.env.BIOMETRIC_DEVICE_PORT || process.env.BIOMETRIC_MACHINE_PORT) || 4370;
 
     if (!machineIp) {
       const configPath = getBiometricConfigPath();
@@ -164,7 +244,6 @@ async function fetchDirectMachinePunches(): Promise<RawBiometricPunch[]> {
 
     if (!machineIp || !ZKLib) return [];
 
-    // If on Vercel/cloud and device is a private LAN IP, skip to avoid 5s socket timeout
     const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
     if (isCloud && isPrivateIp(machineIp)) {
       return [];
@@ -194,15 +273,26 @@ async function fetchDirectMachinePunches(): Promise<RawBiometricPunch[]> {
           const logDate = `${rt.getFullYear()}-${String(rt.getMonth() + 1).padStart(2, '0')}-${String(rt.getDate()).padStart(2, '0')}`;
           const logTime = `${String(rt.getHours()).padStart(2, '0')}:${String(rt.getMinutes()).padStart(2, '0')}:${String(rt.getSeconds()).padStart(2, '0')}`;
 
-          const rawString = `${record.deviceUserId}_${logDate}_${logTime}_${machineIp}`;
+          const cleanDate = normalizePunchDate(logDate);
+          const cleanTime = normalizePunchTime(logTime);
+
+          if (!cleanDate || !cleanTime) return;
+          if (options?.startDate && cleanDate < options.startDate) return;
+          if (options?.endDate && cleanDate > options.endDate) return;
+
+          const bId = String(record.deviceUserId || '').trim();
+          if (!bId) return;
+
+          const rawString = `${bId}_${cleanDate}_${cleanTime}_${machineIp}`;
           const hashId = crypto.createHash('sha256').update(rawString).digest('hex');
 
           pulls.push({
             id: hashId,
-            biometricId: String(record.deviceUserId || ''),
+            biometricId: bId,
+            employeeCode: bId,
             direction: 'In',
-            logDate: logDate,
-            logTime: logTime,
+            logDate: cleanDate,
+            logTime: cleanTime,
             deviceNo: machineIp,
             receivedAt: new Date().toISOString(),
             source: 'DIRECT_PULL',
@@ -219,16 +309,16 @@ async function fetchDirectMachinePunches(): Promise<RawBiometricPunch[]> {
 }
 
 // -------------------------------------------------------------
-// MYSQL DATABASE CONNECTION LOGIC (Parallel Database Export)
+// MYSQL DATABASE CONNECTION LOGIC (Configurable Columns & Date Range)
 // -------------------------------------------------------------
-async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
+export async function fetchMysqlPunches(options?: FetchBiometricOptions): Promise<RawBiometricPunch[]> {
   try {
-    let mysqlHost = process.env.BIOMETRIC_MYSQL_HOST || process.env.MYSQL_HOST || '';
-    let mysqlUser = process.env.BIOMETRIC_MYSQL_USER || process.env.MYSQL_USER || '';
-    let mysqlPassword = process.env.BIOMETRIC_MYSQL_PASSWORD || process.env.MYSQL_PASSWORD || '';
-    let mysqlDatabase = process.env.BIOMETRIC_MYSQL_DATABASE || process.env.MYSQL_DATABASE || '';
-    let mysqlPort = Number(process.env.BIOMETRIC_MYSQL_PORT || process.env.MYSQL_PORT) || 3306;
-    let mysqlTable = process.env.BIOMETRIC_MYSQL_TABLE || process.env.MYSQL_TABLE || 'AttendanceLogs';
+    let mysqlHost = options?.config?.host || process.env.BIOMETRIC_MYSQL_HOST || process.env.MYSQL_HOST || '';
+    let mysqlUser = options?.config?.user || process.env.BIOMETRIC_MYSQL_USER || process.env.MYSQL_USER || '';
+    let mysqlPassword = options?.config?.password !== undefined ? options.config.password : (process.env.BIOMETRIC_MYSQL_PASSWORD || process.env.MYSQL_PASSWORD || '');
+    let mysqlDatabase = options?.config?.database || process.env.BIOMETRIC_MYSQL_DATABASE || process.env.MYSQL_DATABASE || '';
+    let mysqlPort = options?.config?.port || Number(process.env.BIOMETRIC_MYSQL_PORT || process.env.MYSQL_PORT) || 3306;
+    let mysqlTable = options?.table || options?.config?.table || process.env.BIOMETRIC_MYSQL_TABLE || process.env.MYSQL_TABLE || 'AttendanceLogs';
 
     if (!mysqlHost) {
       const configPath = getBiometricConfigPath();
@@ -237,7 +327,7 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
         const mysqlConfig = config.mysql;
         if (mysqlConfig?.host) mysqlHost = mysqlConfig.host;
         if (mysqlConfig?.user) mysqlUser = mysqlConfig.user;
-        if (mysqlConfig?.password) mysqlPassword = mysqlConfig.password;
+        if (mysqlConfig?.password !== undefined) mysqlPassword = mysqlConfig.password;
         if (mysqlConfig?.database) mysqlDatabase = mysqlConfig.database;
         if (mysqlConfig?.port) mysqlPort = mysqlConfig.port;
         if (mysqlConfig?.table) mysqlTable = mysqlConfig.table;
@@ -251,7 +341,7 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
       return [];
     }
 
-    console.log(`[MySQL] Attempting pull from MySQL Database (${mysqlHost})...`);
+    console.log(`[MySQL] Querying MySQL Database (${mysqlHost}:${mysqlPort}/${mysqlDatabase}, table: ${mysqlTable})...`);
 
     const connection = await mysql.createConnection({
       host: mysqlHost,
@@ -259,79 +349,139 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
       password: mysqlPassword || '',
       database: mysqlDatabase,
       port: mysqlPort,
-      connectTimeout: 4000,
+      connectTimeout: 5000,
     });
 
-    const [rows]: any = await connection.execute(`SELECT * FROM \`${mysqlTable}\``);
+    const limitClause = options?.limit ? `LIMIT ${options.limit}` : 'LIMIT 5000';
+    let querySql = `SELECT * FROM \`${mysqlTable}\` ORDER BY id DESC ${limitClause}`;
+
+    let rows: any[] = [];
+    try {
+      const [result]: any = await connection.execute(querySql);
+      rows = Array.isArray(result) ? result : [];
+    } catch (queryErr) {
+      // Fallback query without ORDER BY id if table lacks id column
+      const [fallback]: any = await connection.execute(`SELECT * FROM \`${mysqlTable}\` ${limitClause}`);
+      rows = Array.isArray(fallback) ? fallback : [];
+    }
     await connection.end();
 
+    const colMap = options?.columnMapping || {};
     const pulls: RawBiometricPunch[] = [];
 
     rows.forEach((row: any) => {
-      const rawEmp = String(row.EmployeeCode || '').trim();
+      // Support custom column mapping + universal machine software column conventions
+      const rawEmp = String(
+        (colMap.biometricId && row[colMap.biometricId]) ||
+        row.EmployeeCode ||
+        row.EmpCode ||
+        row.BiometricID ||
+        row.EnrollmentId ||
+        row.UserId ||
+        row.empId ||
+        row.biometricId ||
+        row.Badgenumber ||
+        row.CardNo ||
+        row.PIN ||
+        ''
+      ).trim();
+
       if (!rawEmp || rawEmp === 'null' || rawEmp === 'undefined') return;
 
+      const staffName = String(
+        (colMap.staffName && row[colMap.staffName]) ||
+        row.EmployeeName ||
+        row.Name ||
+        row.StaffName ||
+        row.EmpName ||
+        row.UserName ||
+        ''
+      ).trim();
+
+      // Extract LogDate
       let formattedLogDate = '';
-      if (row.LogDate instanceof Date) {
-        const dateOffset = new Date(row.LogDate.getTime() - row.LogDate.getTimezoneOffset() * 60000);
+      const rawDateVal = (colMap.logDate && row[colMap.logDate]) || row.LogDate || row.PunchDate || row.Date || row.AttDate;
+      const rawDateTimeVal = row.LogDateTime || row.PunchDateAndTime || row.PunchTime || row.DateTime;
+
+      if (rawDateVal instanceof Date) {
+        const dateOffset = new Date(rawDateVal.getTime() - rawDateVal.getTimezoneOffset() * 60000);
         formattedLogDate = dateOffset.toISOString().split('T')[0];
-      } else if (typeof row.LogDate === 'string' && row.LogDate.trim() !== '') {
-        formattedLogDate = row.LogDate.trim().split(' ')[0];
-      } else if (row.LogDateTime) {
-        if (row.LogDateTime instanceof Date) {
-          const dateOffset = new Date(row.LogDateTime.getTime() - row.LogDateTime.getTimezoneOffset() * 60000);
+      } else if (typeof rawDateVal === 'string' && rawDateVal.trim() !== '') {
+        formattedLogDate = rawDateVal.trim().split(' ')[0];
+      } else if (rawDateTimeVal) {
+        if (rawDateTimeVal instanceof Date) {
+          const dateOffset = new Date(rawDateTimeVal.getTime() - rawDateTimeVal.getTimezoneOffset() * 60000);
           formattedLogDate = dateOffset.toISOString().split('T')[0];
-        } else if (typeof row.LogDateTime === 'string') {
-          formattedLogDate = row.LogDateTime.trim().split(' ')[0];
+        } else if (typeof rawDateTimeVal === 'string') {
+          formattedLogDate = rawDateTimeVal.trim().split(' ')[0];
         }
       }
-      if (formattedLogDate && formattedLogDate.length >= 10) {
-        formattedLogDate = formattedLogDate.substring(0, 10);
-      }
-      // Reject unusable dates such as the truncated "2026-08-" rows that were
-      // previously imported from MySQL and stored in local_biometric_db.json.
-      formattedLogDate = normalizePunchDate(formattedLogDate);
 
+      formattedLogDate = normalizePunchDate(formattedLogDate);
+      if (!formattedLogDate) return;
+
+      // Filter by Date Range if specified
+      if (options?.startDate && formattedLogDate < options.startDate) return;
+      if (options?.endDate && formattedLogDate > options.endDate) return;
+
+      // Extract LogTime
       let formattedLogTime = '';
-      if (row.LogTime instanceof Date) {
-        formattedLogTime = row.LogTime.toISOString().split('T')[1].substring(0, 8);
-      } else if (typeof row.LogTime === 'string' && row.LogTime.trim() !== '') {
-        const parts = row.LogTime.trim().split(' ');
-        formattedLogTime = parts.length > 1 ? parts[parts.length - 1] : row.LogTime.trim();
-      } else if (row.LogDateTime) {
-        if (row.LogDateTime instanceof Date) {
-          formattedLogTime = row.LogDateTime.toISOString().split('T')[1].substring(0, 8);
-        } else if (typeof row.LogDateTime === 'string') {
-          const parts = row.LogDateTime.trim().split(' ');
+      const rawTimeVal = (colMap.logTime && row[colMap.logTime]) || row.LogTime || row.PunchTime || row.Time || row.AttTime;
+
+      if (rawTimeVal instanceof Date) {
+        formattedLogTime = rawTimeVal.toISOString().split('T')[1]?.substring(0, 8) || '';
+      } else if (typeof rawTimeVal === 'string' && rawTimeVal.trim() !== '') {
+        const parts = rawTimeVal.trim().split(' ');
+        formattedLogTime = parts.length > 1 ? parts[parts.length - 1] : rawTimeVal.trim();
+      } else if (rawDateTimeVal) {
+        if (rawDateTimeVal instanceof Date) {
+          formattedLogTime = rawDateTimeVal.toISOString().split('T')[1]?.substring(0, 8) || '';
+        } else if (typeof rawDateTimeVal === 'string') {
+          const parts = rawDateTimeVal.trim().split(' ');
           if (parts.length > 1) {
             formattedLogTime = parts[parts.length - 1];
           }
         }
       }
-      if (formattedLogTime && formattedLogTime.length >= 8) {
-        formattedLogTime = formattedLogTime.substring(0, 8);
-      }
-      // Validate the time as well so partially parsed values never reach Firestore.
+
       formattedLogTime = normalizePunchTime(formattedLogTime);
+      if (!formattedLogTime) return;
 
-      const deviceNo = row.DeviceId || row.DeviceSerialNumber || 'MySQL';
-      const biometricId = rawEmp;
+      const deviceNo = String(
+        (colMap.deviceNo && row[colMap.deviceNo]) ||
+        row.DeviceId ||
+        row.DeviceNo ||
+        row.MachineNo ||
+        row.TerminalId ||
+        row.DeviceSerialNumber ||
+        'MySQL'
+      ).trim();
 
-      if (biometricId && formattedLogDate && formattedLogTime) {
-        const rawString = `${biometricId}_${formattedLogDate}_${formattedLogTime}_${deviceNo}`;
-        const hashId = crypto.createHash('sha256').update(rawString).digest('hex');
+      const direction = String(
+        (colMap.direction && row[colMap.direction]) ||
+        row.Direction ||
+        row.PunchType ||
+        row.Type ||
+        row.InOutMode ||
+        row.PunchMode ||
+        'In'
+      ).trim();
 
-        pulls.push({
-          id: hashId,
-          biometricId: biometricId,
-          direction: row.Direction || 'In',
-          logDate: formattedLogDate,
-          logTime: formattedLogTime,
-          deviceNo: deviceNo,
-          receivedAt: new Date().toISOString(),
-          source: 'MYSQL_DB',
-        });
-      }
+      const rawString = `${rawEmp}_${formattedLogDate}_${formattedLogTime}_${deviceNo}`;
+      const hashId = crypto.createHash('sha256').update(rawString).digest('hex');
+
+      pulls.push({
+        id: hashId,
+        biometricId: rawEmp,
+        employeeCode: rawEmp,
+        staffName: staffName || undefined,
+        direction,
+        logDate: formattedLogDate,
+        logTime: formattedLogTime,
+        deviceNo,
+        receivedAt: new Date().toISOString(),
+        source: 'MYSQL_DB',
+      });
     });
 
     return pulls;
@@ -342,14 +492,14 @@ async function fetchMysqlPunches(): Promise<RawBiometricPunch[]> {
 }
 
 // -------------------------------------------------------------
-// 3-WAY HYBRID AGGREGATOR
+// 3-WAY HYBRID AGGREGATOR WITH DATE RANGE
 // -------------------------------------------------------------
-export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
+export async function getLocalPunches(options?: FetchBiometricOptions): Promise<RawBiometricPunch[]> {
   const pushedLogs = getLocalJsonPunches();
   const existingIds = new Set(pushedLogs.map((p) => p.id));
 
-  const directLogs = await fetchDirectMachinePunches();
-  const mysqlLogs = await fetchMysqlPunches();
+  const directLogs = await fetchDirectMachinePunches(options);
+  const mysqlLogs = await fetchMysqlPunches(options);
 
   let newPullsToSave = 0;
 
@@ -376,10 +526,19 @@ export async function getLocalPunches(): Promise<RawBiometricPunch[]> {
     } catch (_) {}
   }
 
-  return pushedLogs.filter(
+  let filtered = pushedLogs.filter(
     (p) =>
       p.biometricId &&
       normalizePunchDate(p.logDate) !== '' &&
       normalizePunchTime(p.logTime) !== ''
   );
+
+  if (options?.startDate) {
+    filtered = filtered.filter((p) => p.logDate >= options.startDate!);
+  }
+  if (options?.endDate) {
+    filtered = filtered.filter((p) => p.logDate <= options.endDate!);
+  }
+
+  return filtered;
 }

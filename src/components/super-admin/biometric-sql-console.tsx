@@ -45,12 +45,30 @@ export function BiometricSqlConsole() {
   const [machineIp, setMachineIp] = useState('192.168.1.201');
   const [machinePort, setMachinePort] = useState('4370');
 
+  // Column Mapping states
+  const [colBiometricId, setColBiometricId] = useState('EmployeeCode');
+  const [colStaffName, setColStaffName] = useState('EmployeeName');
+  const [colLogDate, setColLogDate] = useState('LogDate');
+  const [colLogTime, setColLogTime] = useState('LogTime');
+  const [colDirection, setColDirection] = useState('Direction');
+  const [colDeviceNo, setColDeviceNo] = useState('DeviceId');
+
+  // Date Range states
+  const today = new Date();
+  const [startDate, setStartDate] = useState(
+    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
+  );
+  const [endDate, setEndDate] = useState(
+    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate().toString().padStart(2, '0')}`
+  );
+
   // Live Data Table State
   const [dataTable, setDataTable] = useState<any[]>([]);
   const [dataSource, setDataSource] = useState<string>('Loading...');
   const [sqlError, setSqlError] = useState<string | null>(null);
   const [webhookUrl, setWebhookUrl] = useState<string>('');
   const [sampleScript, setSampleScript] = useState<string>('');
+  const [unmappedCount, setUnmappedCount] = useState<number>(0);
 
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
@@ -59,7 +77,8 @@ export function BiometricSqlConsole() {
   const fetchLiveTable = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/biometric/sql-webhook?limit=150');
+      const url = `/api/biometric/sql-webhook?limit=500&startDate=${startDate}&endDate=${endDate}&table=${encodeURIComponent(sqlTable)}`;
+      const res = await fetch(url);
       const data = await res.json();
       if (data.success) {
         setDataTable(data.dataTable || []);
@@ -67,6 +86,7 @@ export function BiometricSqlConsole() {
         setSqlError(data.sqlError || null);
         setWebhookUrl(data.webhookEndpoint || '');
         setSampleScript(data.sampleScript || '');
+        setUnmappedCount(data.unmappedCount || 0);
 
         if (data.sqlConfig) {
           if (data.sqlConfig.host) setSqlHost(data.sqlConfig.host);
@@ -74,6 +94,14 @@ export function BiometricSqlConsole() {
           if (data.sqlConfig.user) setSqlUser(data.sqlConfig.user);
           if (data.sqlConfig.database) setSqlDatabase(data.sqlConfig.database);
           if (data.sqlConfig.table) setSqlTable(data.sqlConfig.table);
+          if (data.sqlConfig.columnMapping) {
+            if (data.sqlConfig.columnMapping.biometricId) setColBiometricId(data.sqlConfig.columnMapping.biometricId);
+            if (data.sqlConfig.columnMapping.staffName) setColStaffName(data.sqlConfig.columnMapping.staffName);
+            if (data.sqlConfig.columnMapping.logDate) setColLogDate(data.sqlConfig.columnMapping.logDate);
+            if (data.sqlConfig.columnMapping.logTime) setColLogTime(data.sqlConfig.columnMapping.logTime);
+            if (data.sqlConfig.columnMapping.direction) setColDirection(data.sqlConfig.columnMapping.direction);
+            if (data.sqlConfig.columnMapping.deviceNo) setColDeviceNo(data.sqlConfig.columnMapping.deviceNo);
+          }
         }
       }
     } catch (e: any) {
@@ -108,6 +136,14 @@ export function BiometricSqlConsole() {
           apiKey,
           machineIp,
           machinePort: Number(machinePort) || 4370,
+          columnMapping: {
+            biometricId: colBiometricId,
+            staffName: colStaffName,
+            logDate: colLogDate,
+            logTime: colLogTime,
+            direction: colDirection,
+            deviceNo: colDeviceNo,
+          },
         }),
       });
 
@@ -116,8 +152,8 @@ export function BiometricSqlConsole() {
         toast({
           title: isPunjabi ? 'SQL ਸੰਰਚਨਾ ਸੁਰੱਖਿਅਤ ਕੀਤੀ ਗਈ 🟢' : 'SQL Configuration Saved 🟢',
           description: isPunjabi
-            ? 'ਬਾਇਓਮੈਟ੍ਰਿਕ SQL ਵੈੱਬਹੁੱਕ ਅਤੇ ਮਸ਼ੀਨ ਪੈਰਾਮੀਟਰ ਅੱਪਡੇਟ ਹੋ ਗਏ ਹਨ।'
-            : 'Biometric SQL parameters updated in local config and Firestore.',
+            ? 'ਬਾਇਓਮੈਟ੍ਰਿਕ SQL ਵੈੱਬਹੁੱਕ, ਕਾਲਮ ਮੈਪਿੰਗ ਅਤੇ ਮਸ਼ੀਨ ਪੈਰਾਮੀਟਰ ਅੱਪਡੇਟ ਹੋ ਗਏ ਹਨ।'
+            : 'Biometric SQL parameters, table, and column mappings saved.',
         });
         fetchLiveTable();
       } else {
@@ -369,6 +405,37 @@ export function BiometricSqlConsole() {
               />
             </div>
 
+            {/* Column Mapping Section */}
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+              <span className="text-[10px] font-black uppercase text-slate-500 block">Required Column Mapping</span>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="space-y-0.5">
+                  <span className="text-[9px] text-muted-foreground block">Employee Code Col</span>
+                  <Input value={colBiometricId} onChange={e=>setColBiometricId(e.target.value)} className="h-7 text-[11px] font-mono" />
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[9px] text-muted-foreground block">Staff Name Col</span>
+                  <Input value={colStaffName} onChange={e=>setColStaffName(e.target.value)} className="h-7 text-[11px] font-mono" />
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[9px] text-muted-foreground block">Log Date Col</span>
+                  <Input value={colLogDate} onChange={e=>setColLogDate(e.target.value)} className="h-7 text-[11px] font-mono" />
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[9px] text-muted-foreground block">Log Time Col</span>
+                  <Input value={colLogTime} onChange={e=>setColLogTime(e.target.value)} className="h-7 text-[11px] font-mono" />
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[9px] text-muted-foreground block">Direction Col</span>
+                  <Input value={colDirection} onChange={e=>setColDirection(e.target.value)} className="h-7 text-[11px] font-mono" />
+                </div>
+                <div className="space-y-0.5">
+                  <span className="text-[9px] text-muted-foreground block">Device Col</span>
+                  <Input value={colDeviceNo} onChange={e=>setColDeviceNo(e.target.value)} className="h-7 text-[11px] font-mono" />
+                </div>
+              </div>
+            </div>
+
             <div className="pt-2 flex flex-col gap-2">
               <Button
                 variant="outline"
@@ -399,24 +466,56 @@ export function BiometricSqlConsole() {
           <CardHeader className="pb-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <CardTitle className="text-base font-black uppercase tracking-wider flex items-center gap-2">
-                  <Layers className="h-4 w-4 text-primary" />
-                  {isPunjabi ? 'ਲਾਈਵ ਬਾਇਓਮੈਟ੍ਰਿਕ ਡਾਟਾ ਟੇਬਲ' : 'Live Biometric Data Table'}
-                </CardTitle>
+                <div className="flex items-center gap-2">
+                  <CardTitle className="text-base font-black uppercase tracking-wider flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-primary" />
+                    {isPunjabi ? 'ਲਾਈਵ ਬਾਇਓਮੈਟ੍ਰਿਕ ਡਾਟਾ ਟੇਬਲ' : 'Live Biometric Data Table'}
+                  </CardTitle>
+                  {unmappedCount > 0 && (
+                    <Badge variant="outline" className="text-[10px] font-bold text-amber-700 border-amber-400 bg-amber-50">
+                      {unmappedCount} Unmapped IDs
+                    </Badge>
+                  )}
+                </div>
                 <CardDescription className="text-xs">
                   {filteredRows.length} attendance punch records fetched from {dataSource}.
                 </CardDescription>
               </div>
 
-              {/* Table search & direction filter */}
-              <div className="flex items-center gap-2">
+              {/* Date Pool & Table search & direction filter */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <Input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="h-8 text-xs font-mono w-[120px] rounded-lg"
+                  />
+                  <span className="text-muted-foreground text-xs">-</span>
+                  <Input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="h-8 text-xs font-mono w-[120px] rounded-lg"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={fetchLiveTable}
+                    disabled={isLoading}
+                    className="h-8 px-2 text-xs"
+                  >
+                    Filter
+                  </Button>
+                </div>
+
                 <div className="relative">
                   <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                   <Input
                     placeholder="Search ID, date..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="h-8 text-xs pl-8 w-[150px] rounded-lg"
+                    className="h-8 text-xs pl-8 w-[130px] rounded-lg"
                   />
                 </div>
 

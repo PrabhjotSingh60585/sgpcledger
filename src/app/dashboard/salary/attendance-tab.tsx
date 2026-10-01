@@ -48,7 +48,17 @@ import {
   Edit,
   Lock,
   Unlock,
-  Settings2
+  Settings2,
+  UserCheck,
+  UserX,
+  Database,
+  Search,
+  ArrowRight,
+  Zap,
+  AlertCircle,
+  Layers,
+  Check,
+  Calendar,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import type { BiometricRecord, Salary, HolidayItem, HolidayCategory, AttendanceTimeLimits, AttendanceLog } from '@/lib/types';
@@ -73,6 +83,9 @@ import {
 } from '@/components/ui/dialog';
 import {
   parseUniversalAttendanceFile,
+  aggregatePunchesIntoRecords,
+  evaluateAttendanceRules,
+  type AttendanceParseOptions,
   type AttendanceParseResult,
   type EmployeeAttendanceSummary
 } from '@/lib/attendance-parser';
@@ -135,7 +148,7 @@ function BiometricUploadCard() {
   const [minHalfDayHours, setMinHalfDayHours] = React.useState<number>(4);
   const [showTimeLimitsSettings, setShowTimeLimitsSettings] = React.useState<boolean>(false);
 
-  // Biometric Webhook Settings State
+  // Biometric Webhook & SQL Settings State
   const [biometricApiOpen, setBiometricApiOpen] = React.useState(false);
   const [localIp, setLocalIp] = React.useState('');
   const [localPort, setLocalPort] = React.useState('4370');
@@ -144,11 +157,27 @@ function BiometricUploadCard() {
   const [mysqlPassword, setMysqlPassword] = React.useState('');
   const [mysqlDatabase, setMysqlDatabase] = React.useState('');
   const [mysqlPort, setMysqlPort] = React.useState('3306');
+  const [mysqlTable, setMysqlTable] = React.useState('AttendanceLogs');
+  const [colBiometricId, setColBiometricId] = React.useState('EmployeeCode');
+  const [colStaffName, setColStaffName] = React.useState('EmployeeName');
+  const [colLogDate, setColLogDate] = React.useState('LogDate');
+  const [colLogTime, setColLogTime] = React.useState('LogTime');
+  const [colDirection, setColDirection] = React.useState('Direction');
+  const [colDeviceNo, setColDeviceNo] = React.useState('DeviceId');
   const [isSavingLocal, setIsSavingLocal] = React.useState(false);
   const [isTestingLocal, setIsTestingLocal] = React.useState(false);
   const [apiKey, setApiKey] = React.useState<any>(null);
   const [isGeneratingKey, setIsGeneratingKey] = React.useState(false);
   const [isTestingKey, setIsTestingKey] = React.useState(false);
+
+  // Live Pull Date Range State
+  const [liveStartDate, setLiveStartDate] = React.useState<string>(
+    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
+  );
+  const [liveEndDate, setLiveEndDate] = React.useState<string>(
+    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate().toString().padStart(2, '0')}`
+  );
+  const [isLivePulling, setIsLivePulling] = React.useState<boolean>(false);
 
   // Holiday Management & Calendar State
   const [holidayManagerOpen, setHolidayManagerOpen] = React.useState<boolean>(false);
@@ -308,36 +337,69 @@ function BiometricUploadCard() {
     
     fetchApiKey();
 
-    // Fetch Local Config
-    fetch('/api/biometric/config').then(r=>r.json()).then(res => {
+    // Synchronize live pull date range with selected month/year
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const mStr = String(month).padStart(2, '0');
+    setLiveStartDate(`${year}-${mStr}-01`);
+    setLiveEndDate(`${year}-${mStr}-${String(daysInMonth).padStart(2, '0')}`);
+
+    // Fetch SQL & Hardware Config from sql-webhook API
+    fetch('/api/biometric/sql-webhook').then(r=>r.json()).then(res => {
       if (!isMounted) return;
-      if (res.success && res.data) {
-        setLocalIp(res.data.machine?.ip || '');
-        setLocalPort(res.data.machine?.port?.toString() || '4370');
-        setMysqlHost(res.data.mysql?.host || '');
-        setMysqlUser(res.data.mysql?.user || '');
-        setMysqlDatabase(res.data.mysql?.database || '');
-        setMysqlPort(res.data.mysql?.port?.toString() || '3306');
+      if (res.success && res.sqlConfig) {
+        if (res.sqlConfig.host) setMysqlHost(res.sqlConfig.host);
+        if (res.sqlConfig.port) setMysqlPort(String(res.sqlConfig.port));
+        if (res.sqlConfig.user) setMysqlUser(res.sqlConfig.user);
+        if (res.sqlConfig.database) setMysqlDatabase(res.sqlConfig.database);
+        if (res.sqlConfig.table) setMysqlTable(res.sqlConfig.table);
+        if (res.sqlConfig.columnMapping) {
+          if (res.sqlConfig.columnMapping.biometricId) setColBiometricId(res.sqlConfig.columnMapping.biometricId);
+          if (res.sqlConfig.columnMapping.staffName) setColStaffName(res.sqlConfig.columnMapping.staffName);
+          if (res.sqlConfig.columnMapping.logDate) setColLogDate(res.sqlConfig.columnMapping.logDate);
+          if (res.sqlConfig.columnMapping.logTime) setColLogTime(res.sqlConfig.columnMapping.logTime);
+          if (res.sqlConfig.columnMapping.direction) setColDirection(res.sqlConfig.columnMapping.direction);
+          if (res.sqlConfig.columnMapping.deviceNo) setColDeviceNo(res.sqlConfig.columnMapping.deviceNo);
+        }
       }
     }).catch(console.error);
 
     return () => {
       isMounted = false;
     };
-  }, [currentBranchId, db, biometricApiOpen]);
+  }, [currentBranchId, db, biometricApiOpen, month, year]);
 
   const saveLocalConfig = async () => {
     setIsSavingLocal(true);
     try {
-      await fetch('/api/biometric/config', {
+      const res = await fetch('/api/biometric/sql-webhook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ip: localIp, port: parseInt(localPort),
-          mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort: parseInt(mysqlPort)
-        })
+          action: 'save_sql_config',
+          host: mysqlHost,
+          port: parseInt(mysqlPort),
+          user: mysqlUser,
+          password: mysqlPassword,
+          database: mysqlDatabase,
+          table: mysqlTable || 'AttendanceLogs',
+          machineIp: localIp,
+          machinePort: parseInt(localPort),
+          columnMapping: {
+            biometricId: colBiometricId,
+            staffName: colStaffName,
+            logDate: colLogDate,
+            logTime: colLogTime,
+            direction: colDirection,
+            deviceNo: colDeviceNo,
+          },
+        }),
       });
-      toast({ title: 'Saved', description: 'Hardware configuration saved successfully.' });
+      const data = await res.json();
+      if (data.success) {
+        toast({ title: 'Configuration Saved 🟢', description: 'Hardware, SQL database & column mappings updated.' });
+      } else {
+        throw new Error(data.error);
+      }
     } catch(e:any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
     } finally {
@@ -348,25 +410,146 @@ function BiometricUploadCard() {
   const testLocalConnection = async (type: 'tcp'|'mysql') => {
     setIsTestingLocal(true);
     try {
-      const res = await fetch('/api/biometric/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          type,
-          ip: localIp, port: parseInt(localPort),
-          mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort: parseInt(mysqlPort)
-        })
-      });
-      const data = await res.json();
-      if (data.success) {
-        toast({ title: 'Connection Successful', description: data.message });
+      if (type === 'mysql') {
+        const res = await fetch('/api/biometric/sql-webhook', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'test_sql_connection',
+            host: mysqlHost,
+            port: parseInt(mysqlPort),
+            user: mysqlUser,
+            password: mysqlPassword,
+            database: mysqlDatabase,
+            table: mysqlTable || 'AttendanceLogs',
+          }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          toast({ title: 'SQL Connection Verified 🟢', description: data.message });
+        } else {
+          toast({ variant: 'destructive', title: 'Connection Failed', description: data.error });
+        }
       } else {
-        toast({ variant: 'destructive', title: 'Connection Failed', description: data.error });
+        const res = await fetch('/api/biometric/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'tcp',
+            ip: localIp,
+            port: parseInt(localPort),
+          }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          toast({ title: 'Device Ping Successful 🟢', description: data.message });
+        } else {
+          toast({ variant: 'destructive', title: 'Ping Failed', description: data.error });
+        }
       }
     } catch (e:any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
     } finally {
       setIsTestingLocal(false);
+    }
+  };
+
+  // ⚡ Live Biometric Pull & Auto-Generate Attendance Sheet
+  const handleLiveBiometricPull = async () => {
+    if (!currentBranchId) {
+      toast({ variant: 'destructive', title: 'Branch Required', description: 'Please select a branch to pull biometric data.' });
+      return;
+    }
+    setIsLivePulling(true);
+    try {
+      const res = await fetch('/api/biometric/sql-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'live_pull_sql',
+          startDate: liveStartDate,
+          endDate: liveEndDate,
+          table: mysqlTable || 'AttendanceLogs',
+          branchId: currentBranchId,
+        }),
+      });
+
+      const data = await res.json();
+      if (!data.success) {
+        throw new Error(data.error || 'Failed to pull live biometric punches.');
+      }
+
+      const rawPunches = data.punches || [];
+      if (rawPunches.length === 0) {
+        toast({
+          variant: 'destructive',
+          title: 'No Punches Found',
+          description: `No biometric punches found between ${liveStartDate} and ${liveEndDate} in SQL / machine logs.`,
+        });
+        return;
+      }
+
+      const holidayDates = (holidays?.holidayItems || []).map((h) => h.date);
+      const options: AttendanceParseOptions = {
+        month,
+        year,
+        holidays: holidayDates,
+        employees,
+        shifts,
+        halfDayThresholdHours,
+        singlePunchPolicy,
+        considerSundaysAsOff,
+        includeHolidays,
+        timeLimits: {
+          enforceTimeLimits,
+          maxInTime,
+          halfDayInTimeCutoff,
+          minOutTime,
+          minFullDayHours,
+          minHalfDayHours,
+        },
+      };
+
+      const punchItems = rawPunches.map((p: any) => ({
+        employeeId: p.employeeCode || p.biometricId,
+        date: p.logDate,
+        time: p.logTime,
+        punchType: p.direction || 'IN',
+      }));
+
+      const records = aggregatePunchesIntoRecords(punchItems, employees, options);
+      const evalResult = evaluateAttendanceRules(records, options);
+
+      setParseResult({
+        records,
+        summaries: evalResult.summaries,
+        unmatchedRecords: evalResult.unmatchedRecords,
+        totalPunches: rawPunches.length,
+        fileType: 'machine_log',
+        stats: evalResult.stats,
+      });
+
+      setConfirmOpen(true);
+
+      toast({
+        title: 'Live Attendance Sheet Compiled 🟢',
+        description: `Loaded ${rawPunches.length} punches from SQL/machine. Generated attendance matrix for ${evalResult.summaries.length} staff members.`,
+      });
+
+      if (data.unmappedCount > 0) {
+        toast({
+          title: `${data.unmappedCount} Unmapped Biometric IDs Detected`,
+          description: 'Unmapped punch records detected. Switch to the Unmapped Biometric Data tab to link them to employees.',
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Live Pull Failed',
+        description: err.message,
+      });
+    } finally {
+      setIsLivePulling(false);
     }
   };
 
@@ -1299,76 +1482,202 @@ function BiometricUploadCard() {
           </div>
         </div>
 
-        {/* Universal Archive Upload (Machine logs, PDF, XLSX, Google Sheets) */}
-        <div className="pt-6 max-w-3xl mx-auto">
-          <div className="w-full flex flex-col items-center gap-4 p-8 rounded-3xl bg-indigo-50/70 border-2 border-dashed border-indigo-200 shadow-xl group text-center">
-            <div className="text-[10px] font-black uppercase tracking-widest text-indigo-700">Universal File & Sheet Processing</div>
-            <div className="h-20 w-20 rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-600 shadow-inner group-hover:scale-105 transition-transform">
-              <Upload className="w-8 h-8 text-indigo-600" />
-            </div>
-            <div className="space-y-1">
-              <p className="font-black text-base text-indigo-950">Attendance Logs, Excel Spreadsheet & Google Sheets</p>
-              <p className="text-[11px] text-indigo-700/80">Supports .dat, .txt, .log, .csv, .xlsx, .pdf, and Google Sheets live synchronization.</p>
-            </div>
+        {/* Dual Processing Cards: File Upload & Live Biometric Pull (Date Range Live Pool) */}
+        <div className="pt-6 max-w-5xl mx-auto space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Card 1: File Upload (Machine Logs, XLSX, PDF, CSV) */}
+            <div className="flex flex-col items-center justify-between p-6 rounded-3xl bg-indigo-50/70 border-2 border-dashed border-indigo-200 shadow-sm text-center">
+              <div className="w-full space-y-3">
+                <div className="text-[10px] font-black uppercase tracking-widest text-indigo-700">Option 1: File Upload</div>
+                <div className="h-16 w-16 mx-auto rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-600 shadow-inner">
+                  <Upload className="w-7 h-7 text-indigo-600" />
+                </div>
+                <div className="space-y-1">
+                  <p className="font-black text-sm text-indigo-950">Upload Attendance File</p>
+                  <p className="text-[11px] text-indigo-700/80">Supports .dat, .txt, .log, .csv, .xlsx, and .pdf attendance logs.</p>
+                </div>
 
-            <div className="w-full space-y-2 mt-2">
-              <div className="relative">
-                <Input
-                  type="file"
-                  accept=".dat,.txt,.log,.csv,.tsv,.xlsx,.xls,.pdf"
-                  onChange={handleFileChange}
-                  ref={fileInputRef}
-                  className="h-11 rounded-2xl bg-white border-indigo-200 font-bold pt-2.5 shadow-sm text-xs"
-                />
-                {file && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="absolute right-1 top-1.5 h-8 w-8 rounded-full"
-                    onClick={() => setFile(null)}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                )}
+                <div className="relative mt-2">
+                  <Input
+                    type="file"
+                    accept=".dat,.txt,.log,.csv,.tsv,.xlsx,.xls,.pdf"
+                    onChange={handleFileChange}
+                    ref={fileInputRef}
+                    className="h-10 rounded-xl bg-white border-indigo-200 font-bold pt-2 shadow-xs text-xs"
+                  />
+                  {file && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="absolute right-1 top-1 h-8 w-8 rounded-full"
+                      onClick={() => setFile(null)}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  )}
+                </div>
               </div>
 
-              <Button
-                className="w-full h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg"
-                onClick={handleProcessFile}
-                disabled={isProcessing || !file}
-              >
-                {isProcessing ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin mr-2" />
-                    Processing Machine Data...
-                  </>
-                ) : (
-                  <>
-                    <FileCheck className="h-4 w-4 mr-2" />
-                    Process & Audit Attendance
-                  </>
-                )}
-              </Button>
-
-              <Button
-                type="button"
-                className="w-full h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg gap-2"
-                onClick={() => setSpreadsheetDialogOpen(true)}
-              >
-                <FileSpreadsheet className="h-4 w-4" />
-                Open In-App Spreadsheet & Google Sheets
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full h-10 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-indigo-200 text-indigo-700 hover:bg-indigo-100/60 gap-1.5 shadow-sm"
-                onClick={handleDownloadAttendanceTemplate}
-              >
-                <Download className="h-3.5 w-3.5" />
-                Download Pre-Loaded Attendance Matrix (.xlsx)
-              </Button>
+              <div className="w-full pt-4">
+                <Button
+                  className="w-full h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-indigo-600 hover:bg-indigo-700 text-white shadow-md gap-2"
+                  onClick={handleProcessFile}
+                  disabled={isProcessing || !file}
+                >
+                  {isProcessing ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      Parsing File...
+                    </>
+                  ) : (
+                    <>
+                      <FileCheck className="h-4 w-4" />
+                      Process Uploaded File
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
+
+            {/* Card 2: ⚡ Live Pull from SQL Database & Machine (Date Range Live Pool) */}
+            <div className="flex flex-col items-center justify-between p-6 rounded-3xl bg-emerald-50/70 border-2 border-emerald-200 shadow-sm text-center relative overflow-hidden">
+              <div className="w-full space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700 flex items-center gap-1">
+                    <Zap className="h-3 w-3 text-amber-500 fill-amber-500" /> Option 2: Live Database & Machine Pull
+                  </span>
+                  <Badge variant="outline" className="text-[9px] font-mono border-emerald-300 text-emerald-800 bg-white">
+                    {mysqlTable || 'AttendanceLogs'}
+                  </Badge>
+                </div>
+
+                <div className="h-16 w-16 mx-auto rounded-2xl bg-emerald-100 flex items-center justify-center text-emerald-700 shadow-inner">
+                  <Database className="w-7 h-7 text-emerald-600" />
+                </div>
+
+                <div className="space-y-1">
+                  <p className="font-black text-sm text-emerald-950">Live Pull via SQL / Machine</p>
+                  <p className="text-[11px] text-emerald-700/80">
+                    Pull punches directly from connected MySQL / SQL Server table or ZKTeco machine.
+                  </p>
+                </div>
+
+                {/* Date Range Selectors for Live Pull */}
+                <div className="grid grid-cols-2 gap-2 text-left pt-1">
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-bold text-emerald-900 uppercase">Start Date</Label>
+                    <Input
+                      type="date"
+                      value={liveStartDate}
+                      onChange={(e) => setLiveStartDate(e.target.value)}
+                      className="h-9 text-xs rounded-xl bg-white border-emerald-200 font-mono shadow-xs"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[10px] font-bold text-emerald-900 uppercase">End Date</Label>
+                    <Input
+                      type="date"
+                      value={liveEndDate}
+                      onChange={(e) => setLiveEndDate(e.target.value)}
+                      className="h-9 text-xs rounded-xl bg-white border-emerald-200 font-mono shadow-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Quick Presets */}
+                <div className="flex items-center justify-center gap-1 text-[10px] text-emerald-700">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const d = new Date(year, month, 0).getDate();
+                      const mStr = String(month).padStart(2, '0');
+                      setLiveStartDate(`${year}-${mStr}-01`);
+                      setLiveEndDate(`${year}-${mStr}-${String(d).padStart(2, '0')}`);
+                    }}
+                    className="underline hover:text-emerald-900 font-bold"
+                  >
+                    Full Month
+                  </button>
+                  <span>•</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const mStr = String(month).padStart(2, '0');
+                      setLiveStartDate(`${year}-${mStr}-01`);
+                      setLiveEndDate(`${year}-${mStr}-15`);
+                    }}
+                    className="underline hover:text-emerald-900 font-bold"
+                  >
+                    1st-15th
+                  </button>
+                  <span>•</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const d = new Date(year, month, 0).getDate();
+                      const mStr = String(month).padStart(2, '0');
+                      setLiveStartDate(`${year}-${mStr}-16`);
+                      setLiveEndDate(`${year}-${mStr}-${String(d).padStart(2, '0')}`);
+                    }}
+                    className="underline hover:text-emerald-900 font-bold"
+                  >
+                    16th-End
+                  </button>
+                </div>
+              </div>
+
+              <div className="w-full pt-4 space-y-2">
+                <Button
+                  className="w-full h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-emerald-700 hover:bg-emerald-800 text-white shadow-md gap-2"
+                  onClick={handleLiveBiometricPull}
+                  disabled={isLivePulling}
+                >
+                  {isLivePulling ? (
+                    <>
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      Querying Database & Compiling...
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="h-4 w-4 text-amber-300" />
+                      ⚡ Pull Live Data & Generate Sheet
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Auxiliary Actions */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Button
+              type="button"
+              className="h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-slate-900 hover:bg-slate-800 text-white shadow-md gap-2"
+              onClick={() => setSpreadsheetDialogOpen(true)}
+            >
+              <FileSpreadsheet className="h-4 w-4 text-emerald-400" />
+              Open In-App Spreadsheet
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-slate-300 text-slate-700 hover:bg-slate-100 gap-1.5 shadow-xs"
+              onClick={handleDownloadAttendanceTemplate}
+            >
+              <Download className="h-3.5 w-3.5 text-indigo-600" />
+              Download Template (.xlsx)
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-emerald-300 text-emerald-800 hover:bg-emerald-50 gap-1.5 shadow-xs"
+              onClick={() => setBiometricApiOpen(true)}
+            >
+              <Settings2 className="h-3.5 w-3.5 text-emerald-600" />
+              SQL & Machine Settings
+            </Button>
           </div>
         </div>
       </CardContent>
@@ -1396,7 +1705,7 @@ function BiometricUploadCard() {
                   TCP/IP (ZKTeco)
                 </TabsTrigger>
                 <TabsTrigger value="mysql" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
-                  MySQL Server
+                  MySQL & SQL Table
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -1477,7 +1786,7 @@ function BiometricUploadCard() {
                 </div>
               </TabsContent>
 
-              {/* MySQL Tab */}
+              {/* MySQL Tab with Table Name & Column Mapping */}
               <TabsContent value="mysql" className="space-y-6 mt-0">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1">
@@ -1494,7 +1803,7 @@ function BiometricUploadCard() {
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs font-black uppercase text-slate-500">Table Name</Label>
-                    <Input value="AttendanceLogs (Auto)" disabled className="bg-slate-100 text-slate-400" />
+                    <Input value={mysqlTable} onChange={e=>setMysqlTable(e.target.value)} placeholder="AttendanceLogs" className="bg-slate-50 font-bold text-emerald-800" />
                   </div>
                   <div className="space-y-1">
                     <Label className="text-xs font-black uppercase text-slate-500">Username</Label>
@@ -1505,9 +1814,41 @@ function BiometricUploadCard() {
                     <Input type="password" value={mysqlPassword} onChange={e=>setMysqlPassword(e.target.value)} placeholder="Leave blank if unchanged" className="bg-slate-50" />
                   </div>
                 </div>
-                <div className="flex gap-3 pt-4">
+
+                {/* Column Mapping Section */}
+                <div className="pt-2 border-t">
+                  <Label className="text-xs font-black uppercase text-slate-600 block mb-2">Required Column Mapping</Label>
+                  <div className="grid grid-cols-3 gap-2.5 text-xs">
+                    <div className="space-y-1">
+                      <span className="text-[10px] text-muted-foreground block">Employee ID Column</span>
+                      <Input value={colBiometricId} onChange={e=>setColBiometricId(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-[10px] text-muted-foreground block">Staff Name Column</span>
+                      <Input value={colStaffName} onChange={e=>setColStaffName(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-[10px] text-muted-foreground block">Log Date Column</span>
+                      <Input value={colLogDate} onChange={e=>setColLogDate(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-[10px] text-muted-foreground block">Log Time Column</span>
+                      <Input value={colLogTime} onChange={e=>setColLogTime(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-[10px] text-muted-foreground block">Direction Column</span>
+                      <Input value={colDirection} onChange={e=>setColDirection(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
+                    </div>
+                    <div className="space-y-1">
+                      <span className="text-[10px] text-muted-foreground block">Device ID Column</span>
+                      <Input value={colDeviceNo} onChange={e=>setColDeviceNo(e.target.value)} className="h-8 text-xs font-mono bg-slate-50" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex gap-3 pt-2">
                   <Button onClick={saveLocalConfig} disabled={isSavingLocal} className="bg-emerald-600 hover:bg-emerald-700 text-white flex-1 h-11 font-black">
-                    {isSavingLocal ? 'Saving...' : 'Save Database'}
+                    {isSavingLocal ? 'Saving...' : 'Save SQL & Columns'}
                   </Button>
                   <Button onClick={() => testLocalConnection('mysql')} disabled={isTestingLocal} variant="outline" className="flex-1 h-11 font-black">
                     {isTestingLocal ? 'Testing...' : 'Test SQL Link'}
@@ -1817,6 +2158,617 @@ function BiometricUploadCard() {
   );
 }
 
+// ─────────────────────────────────────────────────────────────
+// DEDICATED TAB: UNMAPPED BIOMETRIC DATA & ID MAPPING CENTER
+// ─────────────────────────────────────────────────────────────
+function UnmappedBiometricTab() {
+  const { currentBranchId, employees, updateEmployee } = useData();
+  const { toast } = useToast();
+
+  const [isLoading, setIsLoading] = React.useState(true);
+  const [isAutoMapping, setIsAutoMapping] = React.useState(false);
+  const [mappingId, setMappingId] = React.useState<string | null>(null);
+  const [unmappedList, setUnmappedList] = React.useState<any[]>([]);
+  const [dataTable, setDataTable] = React.useState<any[]>([]);
+  const [searchTerm, setSearchTerm] = React.useState('');
+  const [totalRecords, setTotalRecords] = React.useState(0);
+  const [mappedCount, setMappedCount] = React.useState(0);
+  const [unmappedPunchesCount, setUnmappedPunchesCount] = React.useState(0);
+  const [selectedStaffMapping, setSelectedStaffMapping] = React.useState<Record<string, string>>({});
+  const [activeSubTab, setActiveSubTab] = React.useState<'unmapped' | 'mapped' | 'all-logs'>('unmapped');
+
+  const today = new Date();
+  const [startDate, setStartDate] = React.useState(
+    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
+  );
+  const [endDate, setEndDate] = React.useState(
+    `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate().toString().padStart(2, '0')}`
+  );
+
+  const fetchUnmappedData = React.useCallback(async () => {
+    if (!currentBranchId) return;
+    setIsLoading(true);
+    try {
+      const res = await fetch(
+        `/api/biometric/sql-webhook?branchId=${currentBranchId}&startDate=${startDate}&endDate=${endDate}&limit=1000`
+      );
+      const data = await res.json();
+      if (data.success) {
+        setUnmappedList(data.unmappedList || []);
+        setDataTable(data.dataTable || []);
+        setTotalRecords(data.totalRecords || 0);
+        setMappedCount(data.mappedCount || 0);
+        setUnmappedPunchesCount(data.unmappedPunchesCount || 0);
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Query Failed',
+        description: err.message,
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  }, [currentBranchId, startDate, endDate, toast]);
+
+  React.useEffect(() => {
+    fetchUnmappedData();
+  }, [fetchUnmappedData]);
+
+  const handleMapBiometricId = async (biometricId: string, employeeId: string) => {
+    if (!employeeId || !biometricId) return;
+    setMappingId(biometricId);
+    try {
+      // 1. Update employee in context & firestore
+      await updateEmployee(employeeId, { biometricId });
+
+      // 2. Call backend to update historical logs & local db
+      const res = await fetch('/api/biometric/sql-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'map_unmapped_biometric',
+          biometricId,
+          employeeId,
+          branchId: currentBranchId,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        const empName = employees.find((e) => e.id === employeeId)?.name || 'staff member';
+        toast({
+          title: 'Mapped Successfully 🟢',
+          description: `Biometric ID ${biometricId} linked to ${empName}. ${data.updatedAttendanceLogs || 0} historical punch records updated.`,
+        });
+        fetchUnmappedData();
+      } else {
+        throw new Error(data.error);
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Mapping Failed',
+        description: err.message,
+      });
+    } finally {
+      setMappingId(null);
+    }
+  };
+
+  const handleAutoMapAll = async () => {
+    setIsAutoMapping(true);
+    try {
+      const res = await fetch('/api/biometric/sql-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'auto_map_all',
+          branchId: currentBranchId,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast({
+          title: 'Auto-Match Completed 🟢',
+          description: data.message || `Auto-mapped ${data.mappedCount || 0} records.`,
+        });
+        fetchUnmappedData();
+      } else {
+        throw new Error(data.error);
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Auto-Match Failed',
+        description: err.message,
+      });
+    } finally {
+      setIsAutoMapping(false);
+    }
+  };
+
+  const handleUnmapEmployee = async (employeeId: string) => {
+    try {
+      await updateEmployee(employeeId, { biometricId: '' });
+      await fetch('/api/biometric/sql-webhook', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'unmap_biometric',
+          employeeId,
+          branchId: currentBranchId,
+        }),
+      });
+      toast({ title: 'Unmapped', description: 'Biometric ID detached from employee.' });
+      fetchUnmappedData();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Unmap Failed', description: err.message });
+    }
+  };
+
+  const filteredUnmapped = unmappedList.filter((item) => {
+    const q = searchTerm.toLowerCase();
+    return (
+      item.biometricId?.toLowerCase().includes(q) ||
+      item.employeeCode?.toLowerCase().includes(q) ||
+      item.staffName?.toLowerCase().includes(q) ||
+      (item.devices && item.devices.some((d: string) => d.toLowerCase().includes(q)))
+    );
+  });
+
+  const mappedEmployees = employees.filter((e) => Boolean(e.biometricId));
+
+  return (
+    <div className="space-y-6">
+      {/* Header Banner */}
+      <div className="rounded-3xl bg-slate-900 border border-slate-800 p-6 text-white shadow-xl">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5 max-w-2xl">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                Biometric Gateway & ID Resolver
+              </span>
+              <span className="text-white/20">•</span>
+              <span className="text-[10px] font-mono text-cyan-300">
+                Active Staff: {employees.length}
+              </span>
+            </div>
+            <h2 className="text-2xl font-black tracking-tight text-white flex items-center gap-2.5">
+              <Fingerprint className="h-6 w-6 text-amber-400" />
+              Unmapped Biometric Data & ID Mapping Center
+            </h2>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Resolve and map orphan biometric punch IDs from ZKTeco machines, MySQL/SQL databases, or webhook streams to institution employees. Once mapped, past and incoming punches automatically link to the staff member's attendance sheet.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleAutoMapAll}
+              disabled={isAutoMapping || isLoading}
+              className="text-xs bg-amber-500/10 border-amber-500/40 text-amber-300 hover:bg-amber-500/20 rounded-xl h-10 gap-1.5 font-bold"
+            >
+              <Zap className={`h-3.5 w-3.5 ${isAutoMapping ? 'animate-spin' : 'text-amber-400'}`} />
+              {isAutoMapping ? 'Auto-Matching...' : 'Auto-Match by Name & Code'}
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={fetchUnmappedData}
+              disabled={isLoading}
+              className="text-xs border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 rounded-xl h-10 gap-1.5"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+              Refresh Data
+            </Button>
+          </div>
+        </div>
+
+        {/* Date Filter & Search Row */}
+        <div className="mt-5 p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 text-xs text-slate-400">
+              <Calendar className="h-3.5 w-3.5 text-slate-400" />
+              <span className="text-[10px] font-bold uppercase tracking-wider">Date Pool:</span>
+            </div>
+            <Input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              className="h-8 text-xs font-mono w-[130px] rounded-lg bg-slate-900 border-slate-700 text-slate-200"
+            />
+            <span className="text-slate-500 text-xs">to</span>
+            <Input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="h-8 text-xs font-mono w-[130px] rounded-lg bg-slate-900 border-slate-700 text-slate-200"
+            />
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={fetchUnmappedData}
+              className="h-8 px-2.5 text-xs text-cyan-400 hover:text-cyan-300"
+            >
+              Apply Filter
+            </Button>
+          </div>
+
+          <div className="relative">
+            <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Input
+              placeholder="Search Biometric ID, name..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="h-8 text-xs pl-8 w-full md:w-[220px] rounded-lg bg-slate-900 border-slate-700 text-slate-200"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Metric Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="rounded-2xl border border-amber-200 bg-amber-50/50 shadow-xs">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-black uppercase text-amber-700 block">Unmapped Biometric IDs</span>
+              <span className="text-2xl font-black text-amber-900">{unmappedList.length}</span>
+              <span className="text-[10px] text-amber-600 block mt-0.5">Need employee assignment</span>
+            </div>
+            <div className="h-10 w-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700">
+              <AlertCircle className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl border border-rose-200 bg-rose-50/50 shadow-xs">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-black uppercase text-rose-700 block">Orphan Punches</span>
+              <span className="text-2xl font-black text-rose-900">{unmappedPunchesCount}</span>
+              <span className="text-[10px] text-rose-600 block mt-0.5">In selected date range</span>
+            </div>
+            <div className="h-10 w-10 rounded-xl bg-rose-100 flex items-center justify-center text-rose-700">
+              <Clock className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl border border-emerald-200 bg-emerald-50/50 shadow-xs">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-black uppercase text-emerald-700 block">Mapped Employees</span>
+              <span className="text-2xl font-black text-emerald-900">{mappedEmployees.length} / {employees.length}</span>
+              <span className="text-[10px] text-emerald-600 block mt-0.5">
+                {employees.length > 0 ? Math.round((mappedEmployees.length / employees.length) * 100) : 0}% coverage
+              </span>
+            </div>
+            <div className="h-10 w-10 rounded-xl bg-emerald-100 flex items-center justify-center text-emerald-700">
+              <UserCheck className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-2xl border shadow-xs">
+          <CardContent className="p-4 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-black uppercase text-muted-foreground block">Total Punches in Pool</span>
+              <span className="text-2xl font-black text-slate-900">{totalRecords}</span>
+              <span className="text-[10px] text-muted-foreground block mt-0.5">Normalized punches</span>
+            </div>
+            <div className="h-10 w-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700">
+              <Database className="h-5 w-5" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Sub Tabs: Unmapped vs Mapped vs Live Logs */}
+      <Tabs value={activeSubTab} onValueChange={(v: any) => setActiveSubTab(v)} className="w-full">
+        <TabsList className="bg-slate-100 p-1 rounded-xl">
+          <TabsTrigger value="unmapped" className="text-xs font-bold rounded-lg gap-1.5 data-[state=active]:bg-white data-[state=active]:text-amber-700">
+            <AlertCircle className="h-3.5 w-3.5 text-amber-500" />
+            Unmapped IDs Needing Mapping ({filteredUnmapped.length})
+          </TabsTrigger>
+          <TabsTrigger value="mapped" className="text-xs font-bold rounded-lg gap-1.5 data-[state=active]:bg-white data-[state=active]:text-emerald-700">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+            Mapped Staff List ({mappedEmployees.length})
+          </TabsTrigger>
+          <TabsTrigger value="all-logs" className="text-xs font-bold rounded-lg gap-1.5 data-[state=active]:bg-white">
+            <Layers className="h-3.5 w-3.5 text-slate-500" />
+            Live Punch Stream ({dataTable.length})
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Tab 1: Unmapped IDs */}
+        <TabsContent value="unmapped" className="mt-4">
+          <Card className="rounded-3xl border shadow-sm">
+            <CardHeader className="pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-base font-black uppercase tracking-wider flex items-center gap-2">
+                    <Fingerprint className="h-4 w-4 text-amber-600" />
+                    Unmapped Hardware Biometric IDs
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Assign each biometric ID to an existing employee profile below.
+                  </CardDescription>
+                </div>
+                {filteredUnmapped.length > 0 && (
+                  <Badge variant="outline" className="font-bold text-amber-700 border-amber-300 bg-amber-50">
+                    {filteredUnmapped.length} unmapped profiles
+                  </Badge>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {isLoading ? (
+                <div className="py-12 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2">
+                  <Loader2 className="h-6 w-6 animate-spin text-amber-500" />
+                  <span>Loading biometric punch records...</span>
+                </div>
+              ) : filteredUnmapped.length === 0 ? (
+                <div className="py-12 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2">
+                  <CheckCircle2 className="h-8 w-8 text-emerald-500" />
+                  <span className="font-bold text-slate-900 text-sm">All Biometric IDs Are Fully Mapped!</span>
+                  <p className="text-slate-500 max-w-md">
+                    No orphan biometric IDs detected in the selected date range. All punches belong to registered institution staff members.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <Table className="text-xs">
+                    <TableHeader>
+                      <TableRow className="bg-slate-50 font-bold text-slate-700">
+                        <TableHead className="w-12 text-center">#</TableHead>
+                        <TableHead>Biometric ID / Code</TableHead>
+                        <TableHead>Detected Staff Name</TableHead>
+                        <TableHead className="text-center">Punch Count</TableHead>
+                        <TableHead className="text-center">Date Range</TableHead>
+                        <TableHead className="text-center">Devices</TableHead>
+                        <TableHead>Suggested Match</TableHead>
+                        <TableHead className="w-[300px]">Assign to Employee</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {filteredUnmapped.map((item, idx) => {
+                        const targetEmpId = selectedStaffMapping[item.biometricId] || item.suggestedEmployee?.id || '';
+                        const isThisMapping = mappingId === item.biometricId;
+
+                        return (
+                          <TableRow key={item.biometricId} className="hover:bg-amber-50/30 transition-colors">
+                            <TableCell className="text-center font-mono text-slate-400">{idx + 1}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="font-mono font-bold text-slate-900 bg-slate-50 border-slate-300">
+                                {item.biometricId}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              {item.staffName ? (
+                                <span className="font-bold text-slate-800">{item.staffName}</span>
+                              ) : (
+                                <span className="text-muted-foreground italic text-[11px]">Not provided</span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-center font-mono font-bold text-amber-700">
+                              {item.punchCount}
+                            </TableCell>
+                            <TableCell className="text-center font-mono text-[11px] text-slate-600">
+                              {item.firstDate} to {item.lastDate}
+                            </TableCell>
+                            <TableCell className="text-center font-mono text-[11px] text-slate-500">
+                              {item.devices?.length > 0 ? item.devices.join(', ') : 'Default'}
+                            </TableCell>
+                            <TableCell>
+                              {item.suggestedEmployee ? (
+                                <div className="flex items-center gap-1.5">
+                                  <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                                  <span className="font-bold text-slate-800 text-[11px]">
+                                    {item.suggestedEmployee.name}
+                                  </span>
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground text-[10px]">--</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <Select
+                                value={targetEmpId}
+                                onValueChange={(val) =>
+                                  setSelectedStaffMapping((prev) => ({ ...prev, [item.biometricId]: val }))
+                                }
+                              >
+                                <SelectTrigger className="h-8 text-xs bg-white border-amber-300">
+                                  <SelectValue placeholder="Select Staff Member..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {employees.map((emp) => (
+                                    <SelectItem key={emp.id} value={emp.id} className="text-xs">
+                                      {emp.name} ({emp.designation || 'Staff'}) {emp.biometricId ? `• Current Bio: ${emp.biometricId}` : ''}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <Button
+                                size="sm"
+                                onClick={() => handleMapBiometricId(item.biometricId, targetEmpId)}
+                                disabled={!targetEmpId || isThisMapping}
+                                className="h-8 px-3 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white gap-1"
+                              >
+                                {isThisMapping ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" />
+                                ) : (
+                                  <Check className="h-3 w-3" />
+                                )}
+                                Map ID
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 2: Currently Mapped Staff */}
+        <TabsContent value="mapped" className="mt-4">
+          <Card className="rounded-3xl border shadow-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-black uppercase tracking-wider flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-emerald-600" />
+                Staff Members with Mapped Biometric IDs
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {mappedEmployees.length} staff members have active hardware biometric IDs linked.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <Table className="text-xs">
+                  <TableHeader>
+                    <TableRow className="bg-slate-50 font-bold text-slate-700">
+                      <TableHead className="w-12 text-center">#</TableHead>
+                      <TableHead>Staff Name</TableHead>
+                      <TableHead>Designation / Department</TableHead>
+                      <TableHead>Mapped Biometric ID</TableHead>
+                      <TableHead>Contract</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {mappedEmployees.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                          No employees have been mapped to biometric IDs yet.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      mappedEmployees.map((emp, idx) => (
+                        <TableRow key={emp.id} className="hover:bg-slate-50 transition-colors">
+                          <TableCell className="text-center font-mono text-slate-400">{idx + 1}</TableCell>
+                          <TableCell>
+                            <span className="font-bold text-slate-900">{emp.name}</span>
+                          </TableCell>
+                          <TableCell className="text-slate-600">
+                            {emp.designation || 'Staff'}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="font-mono font-bold text-emerald-800 bg-emerald-50 border-emerald-300">
+                              {emp.biometricId}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="text-[10px]">
+                              {emp.contractType || 'Regular'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleUnmapEmployee(emp.id)}
+                              className="h-7 text-xs text-rose-600 hover:text-rose-700 hover:bg-rose-50 font-bold"
+                            >
+                              Unmap ID
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 3: All Live Logs */}
+        <TabsContent value="all-logs" className="mt-4">
+          <Card className="rounded-3xl border shadow-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base font-black uppercase tracking-wider flex items-center gap-2">
+                <Layers className="h-4 w-4 text-primary" />
+                Raw Biometric Punch Logs Stream
+              </CardTitle>
+              <CardDescription className="text-xs">
+                {dataTable.length} punch records retrieved from current date range pool.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto rounded-xl border border-slate-200 max-h-[500px]">
+                <Table className="text-xs">
+                  <TableHeader>
+                    <TableRow className="bg-slate-50 font-bold text-slate-700 sticky top-0">
+                      <TableHead className="w-12 text-center">#</TableHead>
+                      <TableHead>Biometric ID</TableHead>
+                      <TableHead>Staff Name / Code</TableHead>
+                      <TableHead className="text-center">Date</TableHead>
+                      <TableHead className="text-center">Time</TableHead>
+                      <TableHead className="text-center">Direction</TableHead>
+                      <TableHead className="text-center">Device</TableHead>
+                      <TableHead className="text-center">Mapping Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {dataTable.slice(0, 100).map((r, idx) => (
+                      <TableRow key={r.id || idx}>
+                        <TableCell className="text-center font-mono text-slate-400">{idx + 1}</TableCell>
+                        <TableCell className="font-mono font-bold">{r.biometricId}</TableCell>
+                        <TableCell>
+                          {r.matchedStaffName || r.staffName || r.employeeCode || '--'}
+                        </TableCell>
+                        <TableCell className="text-center font-mono">{r.logDate}</TableCell>
+                        <TableCell className="text-center font-mono font-semibold">{r.logTime}</TableCell>
+                        <TableCell className="text-center">
+                          <Badge
+                            variant="outline"
+                            className={`text-[9px] font-bold ${
+                              r.direction === 'IN'
+                                ? 'border-emerald-500 text-emerald-600 bg-emerald-50'
+                                : 'border-rose-500 text-rose-600 bg-rose-50'
+                            }`}
+                          >
+                            {r.direction}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-[11px] text-slate-500">
+                          #{r.deviceNo}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          {r.isMapped ? (
+                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 text-[10px]">
+                              Mapped
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-amber-100 text-amber-800 border-amber-200 text-[10px]">
+                              Unmapped
+                            </Badge>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}
+
 function LiveLogsTab() {
   const { currentBranchId, employees } = useData();
   const firestore = useFirestore();
@@ -1859,17 +2811,13 @@ function LiveLogsTab() {
   const handleMapBiometricId = async (logId: string, biometricId: string, employeeId: string) => {
     if (!db || !employeeId) return;
     try {
-      // 1. Update the Employee with the new biometric ID
       const empRef = doc(db, 'employees', employeeId);
       await updateDoc(empRef, { biometricId });
 
-      // 2. Update the specific log to show it mapped
       const logRef = doc(db, 'attendance_logs', logId);
       await updateDoc(logRef, { employeeId });
 
       toast({ title: 'Mapped Successfully', description: `Assigned Biometric ID ${biometricId} to staff member.` });
-      
-      // Update local state to reflect mapping
       setLogs(logs.map(l => l.id === logId ? { ...l, employeeId } : l));
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Mapping Failed', description: err.message });
@@ -1880,8 +2828,8 @@ function LiveLogsTab() {
     <Card className="border shadow-sm mt-6">
       <CardHeader className="flex flex-row items-center justify-between pb-2 border-b">
         <div>
-          <CardTitle className="text-lg font-black tracking-tighter">Live Biometric Logs</CardTitle>
-          <CardDescription>Recent punches received from devices. Unmapped IDs can be assigned below.</CardDescription>
+          <CardTitle className="text-lg font-black tracking-tighter">Live Biometric Logs Feed</CardTitle>
+          <CardDescription>Recent raw punches received from hardware devices.</CardDescription>
         </div>
         <Button variant="outline" size="sm" onClick={() => window.location.reload()}>Refresh Feed</Button>
       </CardHeader>
@@ -1949,28 +2897,55 @@ function LiveLogsTab() {
 }
 
 export default function AttendanceManagementTab() {
+  const { currentBranchId } = useData();
+  const [unmappedBadgeCount, setUnmappedBadgeCount] = React.useState<number>(0);
+
+  React.useEffect(() => {
+    if (!currentBranchId) return;
+    fetch(`/api/biometric/sql-webhook?branchId=${currentBranchId}&limit=500`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.success && res.unmappedCount !== undefined) {
+          setUnmappedBadgeCount(res.unmappedCount);
+        }
+      })
+      .catch(() => {});
+  }, [currentBranchId]);
+
   return (
     <div className="space-y-10">
       <Tabs defaultValue="biometric-upload" className="w-full space-y-10">
         <div className="flex justify-center border-b">
-          <TabsList className="bg-transparent h-auto p-0 gap-10">
+          <TabsList className="bg-transparent h-auto p-0 gap-6 flex-wrap">
             <TabsTrigger
               value="biometric-upload"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
             >
-              <Server className="mr-2 h-3.5 w-3.5" /> Processor
+              <Server className="mr-2 h-3.5 w-3.5" /> Processor & Live Pull
+            </TabsTrigger>
+            <TabsTrigger
+              value="unmapped-mapping"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-amber-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-amber-700 data-[state=active]:text-amber-700"
+            >
+              <Fingerprint className="mr-2 h-3.5 w-3.5 text-amber-600" />
+              Unmapped Biometric Data
+              {unmappedBadgeCount > 0 && (
+                <span className="ml-1 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-amber-500 text-white shadow-xs animate-pulse">
+                  {unmappedBadgeCount}
+                </span>
+              )}
             </TabsTrigger>
             <TabsTrigger
               value="live-logs"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
             >
-              <Fingerprint className="mr-2 h-3.5 w-3.5" /> Live Logs & Map
+              <Activity className="mr-2 h-3.5 w-3.5" /> Live Logs Feed
             </TabsTrigger>
             <TabsTrigger
               value="spreadsheet"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-emerald-700 data-[state=active]:text-emerald-700"
             >
-              <FileSpreadsheet className="mr-2 h-3.5 w-3.5" /> Interactive Spreadsheet & Google Sheets
+              <FileSpreadsheet className="mr-2 h-3.5 w-3.5" /> Interactive Spreadsheet
             </TabsTrigger>
             <TabsTrigger
               value="detailed-report"
@@ -1980,9 +2955,9 @@ export default function AttendanceManagementTab() {
             </TabsTrigger>
             <TabsTrigger
               value="individual"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-emerald-700 data-[state=active]:text-emerald-700"
             >
-              <RefreshCw className="mr-2 h-3.5 w-3.5" /> Manual Journal
+              <UserCheck className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Individual Biometric & Reports
             </TabsTrigger>
             <TabsTrigger
               value="holidays"
@@ -1993,6 +2968,7 @@ export default function AttendanceManagementTab() {
           </TabsList>
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
+        <TabsContent value="unmapped-mapping"><UnmappedBiometricTab /></TabsContent>
         <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
         <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>
         <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
