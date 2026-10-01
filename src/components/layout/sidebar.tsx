@@ -79,14 +79,14 @@ function Icon3D({
   return (
     <div
       className={cn(
-        'relative flex items-center justify-center p-1 rounded-2xl mr-2.5 shrink-0 transition-all duration-300',
+        'relative flex items-center justify-center p-1 rounded-2xl mr-3 shrink-0 transition-all duration-300',
         'bg-slate-900/40 border border-white/10 shadow-[inset_0_1px_2px_rgba(255,255,255,0.1),0_2px_6px_rgba(0,0,0,0.3)]',
         isActive ? 'bg-white/20 border-white/30 shadow-[0_0_15px_rgba(255,255,255,0.2)]' : 'hover:bg-white/10'
       )}
     >
       <div
         className={cn(
-          'relative flex items-center justify-center h-8 w-8 rounded-xl shrink-0 transition-all duration-300',
+          'relative flex items-center justify-center h-9 w-9 rounded-xl shrink-0 transition-all duration-300',
           gradient,
           'shadow-[0_4px_10px_rgba(0,0,0,0.35),inset_0_1px_1.5px_rgba(255,255,255,0.45),inset_0_-2px_4px_rgba(0,0,0,0.35)]',
           isActive
@@ -95,8 +95,8 @@ function Icon3D({
         )}
       >
         {/* 3D Glass Light Sheen */}
-        <div className="absolute inset-x-1.5 top-0.5 h-2 rounded-t-lg bg-white/35 blur-[0.4px] pointer-events-none" />
-        <Icon className="h-4 w-4 text-white drop-shadow-[0_1.5px_2.5px_rgba(0,0,0,0.7)]" />
+        <div className="absolute inset-x-1.5 top-0.5 h-2.5 rounded-t-lg bg-white/35 blur-[0.4px] pointer-events-none" />
+        <Icon className="h-5 w-5 text-white drop-shadow-[0_1.5px_2.5px_rgba(0,0,0,0.7)]" />
       </div>
     </div>
   );
@@ -426,7 +426,7 @@ export function AppSidebar() {
                 isActive={isParentActive}
                 tooltip={label}
                 className={cn(
-                  'relative h-11 px-3 rounded-2xl transition-all duration-300 group',
+                  'relative h-12 px-3.5 rounded-2xl transition-all duration-300 group',
                   isParentActive
                     ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
                     : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
@@ -434,7 +434,7 @@ export function AppSidebar() {
               >
                 <Icon3D icon={Icon} colorGradient={color} isActive={isParentActive} />
                 <div className="flex flex-col min-w-0 flex-1">
-                  <span className="font-bold text-[11px] tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
+                  <span className="font-bold text-xs md:text-[13px] tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
                 </div>
               </SidebarMenuButton>
             </Link>
@@ -457,13 +457,13 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       isActive={isSubActive}
                       className={cn(
-                        'h-8 px-3 rounded-xl transition-all',
+                        'h-9 px-3.5 rounded-xl transition-all',
                         isSubActive
                           ? 'bg-white/15 text-white font-bold'
                           : 'text-white/60 hover:text-white hover:bg-white/10',
                       )}
                     >
-                      <span className="font-semibold text-[10px] tracking-wide">{sub.label}</span>
+                      <span className="font-semibold text-xs tracking-wide">{sub.label}</span>
                     </SidebarMenuButton>
                   </Link>
                 );
@@ -481,7 +481,7 @@ export function AppSidebar() {
             isActive={isActive}
             tooltip={label}
             className={cn(
-              'relative h-11 px-3 rounded-2xl transition-all duration-300 group',
+              'relative h-12 px-3.5 rounded-2xl transition-all duration-300 group',
               isActive
                 ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
                 : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
@@ -489,7 +489,7 @@ export function AppSidebar() {
           >
             <Icon3D icon={Icon} colorGradient={color} isActive={isActive} />
             <div className="flex flex-col min-w-0 flex-1">
-              <span className="font-bold text-[11px] tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
+              <span className="font-bold text-xs md:text-[13px] tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
             </div>
             {notificationCount && notificationCount > 0 && (
               <span className={cn(

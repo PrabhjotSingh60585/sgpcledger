@@ -237,23 +237,23 @@ export function BillManagementClient() {
 
       <Tabs defaultValue={canAccessPurchaseWorkflow ? "purchase-workflow" : "direct-expense"} className="w-full space-y-4">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
-          <TabsList className="h-11 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
+          <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
                 {canAccessPurchaseWorkflow && (
-                    <TabsTrigger value="purchase-workflow" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black flex items-center gap-2">
-                        <ShoppingBag className="h-3.5 w-3.5" />
-                        Purchase Workflow
+                    <TabsTrigger value="purchase-workflow" className="flex-1 min-w-[150px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+                        <ShoppingBag className="h-4 w-4 md:h-4.5 md:w-4.5" />
+                        <span>Purchase Workflow</span>
                     </TabsTrigger>
                 )}
                 {canAccessDirectExpense && (
-                    <TabsTrigger value="direct-expense" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black flex items-center gap-2">
-                        <Receipt className="h-3.5 w-3.5" />
-                        Direct Expenses
+                    <TabsTrigger value="direct-expense" className="flex-1 min-w-[150px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+                        <Receipt className="h-4 w-4 md:h-4.5 md:w-4.5" />
+                        <span>Direct Expenses</span>
                     </TabsTrigger>
                 )}
                 {canManageSignatureMatrix && (
-                    <TabsTrigger value="signature-matrix" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black flex items-center gap-2">
-                        <FileCheck className="h-3.5 w-3.5" />
-                        Signature Matrix
+                    <TabsTrigger value="signature-matrix" className="flex-1 min-w-[150px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+                        <FileCheck className="h-4 w-4 md:h-4.5 md:w-4.5" />
+                        <span>Signature Matrix</span>
                     </TabsTrigger>
                 )}
           </TabsList>

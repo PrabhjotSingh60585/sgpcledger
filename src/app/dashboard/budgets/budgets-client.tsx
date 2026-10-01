@@ -583,26 +583,26 @@ export function BudgetsClient() {
       {/* Main Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
-          <TabsList className="h-11 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-start gap-1 backdrop-blur-md shadow-sm">
-            <TabsTrigger value="builder" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black gap-2">
-              <Layers className="w-4 h-4 text-brand-600" />
-              {isPunjabi ? '੧. ਬਜਟ ਬਿਲਡਰ' : '1. Budget Builder'}
+          <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
+            <TabsTrigger value="builder" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+              <Layers className="w-4 h-4 md:w-5 md:h-5 text-brand-600" />
+              <span>{isPunjabi ? '੧. ਬਜਟ ਬਿਲਡਰ' : '1. Budget Builder'}</span>
             </TabsTrigger>
-            <TabsTrigger value="registry" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black gap-2">
-              <Landmark className="w-4 h-4 text-emerald-600" />
-              {isPunjabi ? `੨. ਰਜਿਸਟਰ (${registryEntries.length})` : `2. Registry (${registryEntries.length})`}
+            <TabsTrigger value="registry" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+              <Landmark className="w-4 h-4 md:w-5 md:h-5 text-emerald-600" />
+              <span>{isPunjabi ? `੨. ਰਜਿਸਟਰ (${registryEntries.length})` : `2. Registry (${registryEntries.length})`}</span>
             </TabsTrigger>
-            <TabsTrigger value="actuals" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black gap-2">
-              <TrendingUp className="w-4 h-4 text-blue-600" />
-              {isPunjabi ? '੩. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '3. Actual vs Budget'}
+            <TabsTrigger value="actuals" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+              <TrendingUp className="w-4 h-4 md:w-5 md:h-5 text-blue-600" />
+              <span>{isPunjabi ? '੩. ਅਸਲ ਬਨਾਮ ਬਜਟ' : '3. Actual vs Budget'}</span>
             </TabsTrigger>
-            <TabsTrigger value="report" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black gap-2">
-              <Printer className="w-4 h-4 text-purple-600" />
-              {isPunjabi ? '੪. ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '4. Report & Export'}
+            <TabsTrigger value="report" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+              <Printer className="w-4 h-4 md:w-5 md:h-5 text-purple-600" />
+              <span>{isPunjabi ? '੪. ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '4. Report & Export'}</span>
             </TabsTrigger>
-            <TabsTrigger value="master_heads" className="h-9 px-4 rounded-xl text-xs font-bold data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md font-black gap-2">
-              <BookOpen className="w-4 h-4 text-amber-600" />
-              {isPunjabi ? '੫. ਖਾਤਾ ਮੱਦਾਂ (੭੭)' : '5. Master Heads (77)'}
+            <TabsTrigger value="master_heads" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+              <BookOpen className="w-4 h-4 md:w-5 md:h-5 text-amber-600" />
+              <span>{isPunjabi ? '੫. ਖਾਤਾ ਮੱਦਾਂ (੭੭)' : '5. Master Heads (77)'}</span>
             </TabsTrigger>
           </TabsList>
         </div>
