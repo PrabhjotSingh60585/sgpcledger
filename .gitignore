@@ -46,10 +46,39 @@ next-env.d.ts
 firebase-debug.log
 firestore-debug.log
 
-# electron builds
+# electron builds & installers
 /dist/
 /dist
+
+# compiled binaries & release artifacts (never commit these)
 *.exe
 *.apk
 *.zip
+*.cer
+*.bat
+
+# assets folder: only ignore generated binaries, keep icons/images
+/assets/*.exe
+/assets/*.zip
+/assets/*.cer
+/assets/*.bat
+
+# android build outputs
+/android/app/build/
+/android/.gradle/
+/android/build/
+/android/local.properties
+
+# capacitor
+/android/app/src/main/assets/public/
+
+# local data files (per-installation, never commit)
+local_biometric_db.json
+
+# patches folder (electron patches auto-generated)
+/patches/
+
+# log files
+*.log
+
 Attendance.in/
