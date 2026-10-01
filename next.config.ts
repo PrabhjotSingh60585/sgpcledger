@@ -33,7 +33,6 @@ const nextConfig: NextConfig = {
       ],
     },
     optimizePackageImports: [
-      'lucide-react',
       'date-fns',
       'recharts',
       'cmdk',
