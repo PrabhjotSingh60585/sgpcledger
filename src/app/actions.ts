@@ -2229,8 +2229,9 @@ export async function sendTwoFactorGmailOtpAction(params: {
     twoFactorOtpStore.set(normalizedEmail, newEntry);
     await saveTwoFactorOtpToCloud(normalizedEmail, newEntry);
 
-    const officialSender = 'babaajapalsingh@gmail.com';
-    const effectiveSender = 'babaajapalsingh@gmail.com';
+    const creds = await getActiveSmtpCredentialsAsync();
+    const officialSender = creds.user || creds.fromEmail || 'babaajapalsingh@gmail.com';
+    const effectiveFromName = creds.fromName || 'SGPC LEDGER';
     const subject = `SGPC LEDGER: 2-Step Verification Authorization Code: ${otp}`;
     const messageId = `<SGPC-2FA-${Date.now()}.${Math.floor(100000 + Math.random() * 900000)}@gmail.com>`;
 
@@ -2315,7 +2316,7 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
       subject,
       html: htmlBody,
       text: plainTextBody,
-      fromName: 'SGPC LEDGER',
+      fromName: effectiveFromName,
       fromEmail: officialSender,
       accessToken: senderGmailAccessToken,
     });

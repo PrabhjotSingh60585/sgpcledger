@@ -269,10 +269,23 @@ html[data-sgpc-fullscreen='1'] {
   background-color: hsl(var(--background));
 }
 
+/* Ultrawide 21:9 (34-inch displays) and 4K displays support: let slides breathe edge-to-edge */
+@media (min-width: 1720px), (min-aspect-ratio: 19/10) {
+  .app-content-shell,
+  .app-content-shell > div {
+    max-width: none !important;
+    width: 100% !important;
+  }
+}
+
 :fullscreen .app-content-shell,
 :-webkit-full-screen .app-content-shell,
 html[data-sgpc-fullscreen='1'] .app-content-shell,
-html[data-sgpc-immersive='1'] .app-content-shell {
+html[data-sgpc-immersive='1'] .app-content-shell,
+:fullscreen .app-content-shell > div,
+:-webkit-full-screen .app-content-shell > div,
+html[data-sgpc-fullscreen='1'] .app-content-shell > div,
+html[data-sgpc-immersive='1'] .app-content-shell > div {
   max-width: none !important;
   width: 100% !important;
   min-width: 0 !important;
@@ -284,7 +297,11 @@ html[data-sgpc-immersive='1'] .app-content-shell {
   :fullscreen .app-content-shell,
   :-webkit-full-screen .app-content-shell,
   html[data-sgpc-fullscreen='1'] .app-content-shell,
-  html[data-sgpc-immersive='1'] .app-content-shell {
+  html[data-sgpc-immersive='1'] .app-content-shell,
+  :fullscreen .app-content-shell > div,
+  :-webkit-full-screen .app-content-shell > div,
+  html[data-sgpc-fullscreen='1'] .app-content-shell > div,
+  html[data-sgpc-immersive='1'] .app-content-shell > div {
     padding-left: 2rem !important;
     padding-right: 2rem !important;
   }

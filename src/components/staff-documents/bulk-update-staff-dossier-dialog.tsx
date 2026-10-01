@@ -308,7 +308,7 @@ export function BulkUpdateStaffDossierDialog({ trigger }: { trigger?: React.Reac
             className="h-11 rounded-2xl font-black text-xs uppercase tracking-wider border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-2"
           >
             <Layers className="h-4 w-4" />
-            <span>Bulk Dossier Update</span>
+            <span>Bulk Staff Data Update</span>
           </Button>
         )}
       </DialogTrigger>

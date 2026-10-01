@@ -501,7 +501,7 @@ export function BranchOverlordManager() {
                 { id: 'budget', label: 'Budget Builder' },
                 { id: 'fee', label: 'Fee Management' },
                 { id: 'communication', label: 'Communication Hub' },
-                { id: 'staff_dossiers', label: 'Staff Dossier' },
+                { id: 'staff_dossiers', label: 'Staff Data' },
                 { id: 'fleet', label: 'Fleet & Transport' },
                 { id: 'workflows', label: 'Approval Workflows' },
               ];

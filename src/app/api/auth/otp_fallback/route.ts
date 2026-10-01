@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { dispatchRealLiveEmail } from '@/lib/smtp';
+import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp';
 import { firebaseConfig } from '@/firebase/config';
 import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
 
@@ -100,7 +100,9 @@ export async function POST(req: Request) {
       }
 
       // 4. Send Email via Universal SMTP
-      const officialSender = 'babaajapalsingh@gmail.com';
+      const creds = await getActiveSmtpCredentialsAsync();
+      const officialSender = creds.user || creds.fromEmail || 'babaajapalsingh@gmail.com';
+      const effectiveFromName = creds.fromName || 'SGPC LEDGER';
       const label = action === 'send_2fa_otp' ? '2-STEP VERIFICATION' : 'PASSWORD RESET';
       const subject = `SGPC LEDGER: ${label} Authorization Code: ${generatedOtp}`;
       
@@ -138,7 +140,7 @@ export async function POST(req: Request) {
         subject,
         html: htmlBody,
         text: `Code: ${generatedOtp}`,
-        fromName: 'SGPC LEDGER',
+        fromName: effectiveFromName,
         fromEmail: officialSender,
         accessToken: senderGmailAccessToken,
       });

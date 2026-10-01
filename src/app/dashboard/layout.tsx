@@ -242,7 +242,12 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
             {!isImmersive && <Header />}
             <GlobalBroadcastBanner />
             <main className="flex-1 overflow-auto custom-scrollbar min-h-0 relative">
-                <div className="app-content-shell container mx-auto p-4 md:p-6 lg:p-10 pb-32 max-w-[1600px] animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out">
+                <div className={cn(
+                    "app-content-shell w-full mx-auto pb-32 animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out",
+                    isImmersive 
+                        ? "p-2 md:p-4 lg:p-6 max-w-none" 
+                        : "p-4 md:p-6 lg:p-8 2xl:p-10 max-w-none 3xl:max-w-none"
+                )}>
                     {children}
                 </div>
             </main>

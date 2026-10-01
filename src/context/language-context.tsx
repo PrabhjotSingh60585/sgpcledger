@@ -63,7 +63,7 @@ const DICTIONARY: Record<string, { en: string; pa: string }> = {
 
   'slide.salary': { en: 'Salary', pa: 'ਤਨਖਾਹ' },
   'slide.leave': { en: 'Leaves', pa: 'ਛੁੱਟੀਆਂ' },
-  'slide.staff_dossiers': { en: 'Staff Dossier', pa: 'ਸਟਾਫ਼ ਰਿਕਾਰਡ' },
+  'slide.staff_dossiers': { en: 'Staff Data', pa: 'ਸਟਾਫ਼ ਡਾਟਾ' },
   'slide.procurement': { en: 'Purchases', pa: 'ਖ਼ਰੀਦ' },
   'slide.inventory': { en: 'Inventory', pa: 'ਸਟਾਕ' },
 

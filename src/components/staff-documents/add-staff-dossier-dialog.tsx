@@ -665,7 +665,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
         {trigger || (
           <Button className="rounded-2xl font-black h-11 px-6 shadow-lg bg-primary hover:bg-primary/90 text-white gap-2">
             <PlusCircle className="h-4 w-4" />
-            <span>Enroll Staff Dossier</span>
+            <span>Enroll Staff Data</span>
           </Button>
         )}
       </DialogTrigger>

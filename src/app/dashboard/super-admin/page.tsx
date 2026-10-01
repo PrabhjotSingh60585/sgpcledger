@@ -333,7 +333,7 @@ export function SuperAdminPageContent() {
                     { id: 'budgets', label: 'Budget Builder' },
                     { id: 'fee', label: 'Fee Management' },
                     { id: 'communication', label: 'Communication Hub' },
-                    { id: 'staff_dossiers', label: 'Staff Dossier' },
+                    { id: 'staff_dossiers', label: 'Staff Data' },
                     { id: 'user_permissions', label: 'User Permissions' },
                     { id: 'beneficiaries', label: 'Beneficiaries (Parties)' },
                     { id: 'configuration', label: 'Configuration (Settings)' },

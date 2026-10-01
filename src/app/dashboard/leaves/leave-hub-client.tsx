@@ -716,7 +716,7 @@ export function LeaveHubClient() {
     };
 
     return (
-        <div className="space-y-10 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-20">
+        <div className="space-y-10 animate-in fade-in duration-500 w-full max-w-none text-slate-900 pb-20">
             {/* Header */}
             <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-6">
                 <div className="space-y-1">

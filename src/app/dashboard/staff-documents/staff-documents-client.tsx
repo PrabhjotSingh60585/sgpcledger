@@ -151,7 +151,7 @@ export function StaffDocumentsClient() {
   };
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 dark:text-slate-100">
+    <div className="space-y-8 animate-in fade-in duration-500 w-full max-w-none text-slate-900 dark:text-slate-100">
       {/* Page Header */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-6">
         <div className="space-y-1">
@@ -160,7 +160,7 @@ export function StaffDocumentsClient() {
             Human Resources & Personnel Records
           </div>
           <h1 className="text-3xl font-black tracking-tight md:text-4xl text-foreground">
-            Staff Documents &amp; Dossier Hub
+            Staff Documents &amp; Data Hub
           </h1>
           <p className="text-muted-foreground font-medium text-xs md:text-sm max-w-3xl">
             Upload and audit official staff academic DMCs, joining reports, appointment orders, and institutional credential records.
@@ -191,7 +191,7 @@ export function StaffDocumentsClient() {
         <Card className="rounded-3xl border shadow-md bg-card overflow-hidden">
           <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-              Total Dossier Records
+              Total Staff Records
             </CardTitle>
             <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
               <FileText className="h-4 w-4" />
