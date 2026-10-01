@@ -53,6 +53,7 @@ import {
   UserX,
   Database,
   Search,
+  LayoutGrid,
   ArrowRight,
   Zap,
   AlertCircle,
@@ -2949,9 +2950,9 @@ export default function AttendanceManagementTab() {
             </TabsTrigger>
             <TabsTrigger
               value="detailed-report"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-indigo-700 data-[state=active]:text-indigo-700"
             >
-              <FileText className="mr-2 h-3.5 w-3.5" /> Detailed Audit
+              <LayoutGrid className="mr-2 h-3.5 w-3.5 text-indigo-600" /> Attendance Matrix
             </TabsTrigger>
             <TabsTrigger
               value="individual"

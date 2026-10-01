@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Employee, Salary, PdfSettings, Shift, BiometricRecord, HolidayData } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, X, FileText, ChevronRight, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { Search, X, FileText, ChevronRight, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -196,6 +196,16 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
     const daysArray = Array.from({ length: totalDaysInMonth }, (_, i) => i + 1);
     const salaryRecord = employee ? salaries.find(s => s.employeeId === employee.id && s.month === month && s.year === year) : null;
     
+    const [dayOverrides, setDayOverrides] = React.useState<Record<number, string>>({});
+
+    const cycleDayStatus = (day: number, currentStatus: string) => {
+        const cycle = ['P', 'HD', 'OD', 'WO', 'H', 'A', 'CL', 'ML'];
+        const active = dayOverrides[day] || currentStatus;
+        const currentIdx = cycle.indexOf(active);
+        const nextStatus = cycle[(currentIdx + 1) % cycle.length];
+        setDayOverrides(prev => ({ ...prev, [day]: nextStatus }));
+    };
+
     let pCount = 0, hdCount = 0, odCount = 0, hCount = 0, wCount = 0, workMins = 0, lateMins = 0, overMins = 0;
     
     const employeeShift = employee ? shifts.find(s => s.id === employee.shiftId) : null;
@@ -208,29 +218,33 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
         const record = biometricData.find(r => r.date === dateStr);
         const isH = (holidays?.holidays || []).includes(dateStr);
         const isW = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
-        let s = 'A';
-        if (isW) { 
-            s = 'WO'; 
-            wCount++; 
-        } else if (isH) { 
-            s = 'H'; 
-            hCount++; 
-        } else if (record) {
-            if (record.isOnDuty || record.status === 'OD') {
-                s = 'OD';
-                odCount++;
-                pCount++;
-            } else if (record.isHalfDay || record.status === 'HD') {
-                s = 'HD';
-                hdCount++;
-                pCount += 0.5;
-            } else if (record.status === 'CL' || record.status === 'ML') {
-                s = record.status;
-            } else {
-                s = record.status || 'P';
-                pCount++;
+        let s = dayOverrides[day] || 'A';
+        
+        if (!dayOverrides[day]) {
+            if (isW) { 
+                s = 'WO'; 
+            } else if (isH) { 
+                s = 'H'; 
+            } else if (record) {
+                if (record.isOnDuty || record.status === 'OD') {
+                    s = 'OD';
+                } else if (record.isHalfDay || record.status === 'HD') {
+                    s = 'HD';
+                } else if (record.status === 'CL' || record.status === 'ML') {
+                    s = record.status;
+                } else {
+                    s = record.status || 'P';
+                }
             }
         }
+
+        // Tally statistics based on active status
+        if (s === 'P') pCount++;
+        else if (s === 'HD') { hdCount++; pCount += 0.5; }
+        else if (s === 'OD') { odCount++; pCount++; }
+        else if (s === 'WO') wCount++;
+        else if (s === 'H') hCount++;
+
         let inT = '00:00', outT = '00:00', durT = '00:00', ovT = '00:00';
         if (record) {
             inT = formatTimeValue(record.inTime); outT = formatTimeValue(record.outTime);
@@ -288,7 +302,59 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                 </div>
             </div>
             <div className="p-0 overflow-hidden">
-                <ScrollArea className="w-full"><div className="min-w-[1200px]"><Table><TableHeader className="bg-slate-900 border-none"><TableRow className="hover:bg-slate-900 border-none text-white"><TableHead className="w-28 sticky left-0 z-20 bg-slate-900 text-white font-black text-[10px] uppercase text-center py-4 border-r border-white/10 shadow-xl">LOG METRIC</TableHead>{daysArray.map(day => (<TableHead key={day} className="text-white text-[10px] font-black text-center p-2 border-r border-white/10 min-w-[40px]">{day.toString().padStart(2, '0')}</TableHead>))}</TableRow></TableHeader><TableBody>{[{ label: 'Arrived Time', data: dailyData.map(d => d.inTime), color: 'text-green-600' }, { label: 'Dept. Time', data: dailyData.map(d => d.outTime), color: 'text-red-600' }, { label: 'Working Hrs.', data: dailyData.map(d => d.workingHrs), color: 'text-slate-900' }, { label: 'O. Times Hrs.', data: dailyData.map(d => d.overTimeHrs), color: 'text-amber-600' }, { label: 'Status', data: dailyData.map(d => d.status), bold: true }, { label: 'Shift', data: dailyData.map(d => d.shift), font: 'font-mono opacity-50' }].map((row, rIdx) => (<TableRow key={rIdx} className="hover:bg-primary/5 border-muted/50"><TableCell className="sticky left-0 z-10 bg-slate-50 font-black text-[9px] uppercase py-3 border-r shadow-lg">{row.label}</TableCell>{row.data.map((val, i) => (<TableCell key={i} className={cn("text-center p-2 font-mono text-[10px] border-r border-muted/30", row.bold && "font-black text-xs", val === 'P' && "text-green-600 bg-green-50/30", val === 'HD' && "text-amber-700 bg-amber-100/70 font-black", val === 'OD' && "text-sky-700 bg-sky-100/70 font-black", val === 'A' && "text-red-600 bg-red-50/30", (val === 'WO' || val === 'H') && "text-blue-600 bg-blue-50/30", (val === 'CL' || val === 'ML') && "text-teal-700 bg-teal-100/70 font-black", !row.bold && row.color, row.font)}>{val}</TableCell>))}</TableRow>))}</TableBody></Table></div></ScrollArea>
+                <ScrollArea className="w-full">
+                    <div className="min-w-[1200px]">
+                        <Table>
+                            <TableHeader className="bg-slate-900 border-none">
+                                <TableRow className="hover:bg-slate-900 border-none text-white">
+                                    <TableHead className="w-28 sticky left-0 z-20 bg-slate-900 text-white font-black text-[10px] uppercase text-center py-4 border-r border-white/10 shadow-xl">LOG METRIC</TableHead>
+                                    {daysArray.map(day => (
+                                        <TableHead key={day} className="text-white text-[10px] font-black text-center p-2 border-r border-white/10 min-w-[40px]">{day.toString().padStart(2, '0')}</TableHead>
+                                    ))}
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {[
+                                    { label: 'Arrived Time', data: dailyData.map(d => d.inTime), color: 'text-green-600' },
+                                    { label: 'Dept. Time', data: dailyData.map(d => d.outTime), color: 'text-red-600' },
+                                    { label: 'Working Hrs.', data: dailyData.map(d => d.workingHrs), color: 'text-slate-900' },
+                                    { label: 'O. Times Hrs.', data: dailyData.map(d => d.overTimeHrs), color: 'text-amber-600' },
+                                    { label: 'Status', data: dailyData.map(d => d.status), bold: true },
+                                    { label: 'Shift', data: dailyData.map(d => d.shift), font: 'font-mono opacity-50' }
+                                ].map((row, rIdx) => (
+                                    <TableRow key={rIdx} className="hover:bg-primary/5 border-muted/50">
+                                        <TableCell className="sticky left-0 z-10 bg-slate-50 font-black text-[9px] uppercase py-3 border-r shadow-lg">{row.label}</TableCell>
+                                        {row.data.map((val, i) => (
+                                            <TableCell key={i} className={cn("text-center p-1 font-mono text-[10px] border-r border-muted/30", row.bold && "font-black text-xs", !row.bold && row.color, row.font)}>
+                                                {row.label === 'Status' ? (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => cycleDayStatus(i + 1, val)}
+                                                        title={`Day ${i + 1} (${val}): Click to cycle (P -> HD -> OD -> WO -> H -> A -> CL -> ML)`}
+                                                        className={cn(
+                                                            "w-full h-7 rounded-lg text-center font-mono font-black text-xs transition-transform active:scale-90 hover:ring-2 hover:ring-primary/40 flex items-center justify-center",
+                                                            val === 'P' && "text-emerald-700 bg-emerald-100/90",
+                                                            val === 'HD' && "text-amber-800 bg-amber-200 font-black",
+                                                            val === 'OD' && "text-sky-800 bg-sky-200 font-black",
+                                                            val === 'A' && "text-rose-700 bg-rose-100/90",
+                                                            (val === 'WO' || val === 'H') && "text-indigo-800 bg-indigo-100",
+                                                            (val === 'CL' || val === 'ML') && "text-teal-800 bg-teal-200 font-black",
+                                                            dayOverrides[i + 1] && "ring-2 ring-amber-500 shadow-sm"
+                                                        )}
+                                                    >
+                                                        {val}
+                                                    </button>
+                                                ) : (
+                                                    val
+                                                )}
+                                            </TableCell>
+                                        ))}
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                </ScrollArea>
             </div>
             <CardFooter className="p-6 bg-slate-50/50 border-t flex justify-end gap-3">{!employee ? (<LinkEmployeeDialog biometricId={String(biometricData[0]?.employeeId)} nameFromFile={biometricData[0]?.name || 'Unknown'} />) : (<ConfirmAttendanceDialog employee={employee} month={month} year={year} biometricRecords={biometricData} holidays={holidays?.holidays || []} salaries={salaries} onConfirm={async (c, l) => onConfirm(employee.id, c, l)} />)}</CardFooter>
         </Card>
@@ -308,27 +374,103 @@ export default function DetailedAttendanceReport() {
     const [searchEmp, setSearchEmp] = React.useState('');
     const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
     const [isMassProcessing, setIsMassProcessing] = React.useState(false);
+    const [livePunches, setLivePunches] = React.useState<any[]>([]);
+    const [isSyncing, setIsSyncing] = React.useState(false);
     const isAdmin = currentUserRole === 'admin';
+
+    // Active month for matrix calculation
+    const activeMonth = startMonth;
+
+    // Sync live/webhook punches from SQL machine database
+    const syncLivePunches = React.useCallback(async () => {
+        setIsSyncing(true);
+        try {
+            const branchParam = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
+            const res = await fetch(`/api/biometric/sync?branchId=${branchParam}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (Array.isArray(data.records) && data.records.length > 0) {
+                    setLivePunches(data.records);
+                    toast({
+                        title: "Machine Logs Synced",
+                        description: `Loaded ${data.records.length} punches from machine database.`
+                    });
+                }
+            }
+        } catch (e) {
+            console.warn("Could not sync live punches:", e);
+        } finally {
+            setIsSyncing(false);
+        }
+    }, [selectedUserIdForAdmin, currentUserProfile, toast]);
+
+    React.useEffect(() => {
+        syncLivePunches();
+    }, [syncLivePunches]);
 
     const employeesInReport = React.useMemo(() => {
         const userEmployees = employees.filter(e => isAdmin ? (selectedUserIdForAdmin === null || e.branchId === selectedUserIdForAdmin) : e.branchId === currentUserProfile?.branchId);
         let filtered = userEmployees;
         if (groupFilter !== 'all') filtered = groupFilter === 'unassigned' ? userEmployees.filter(e => !e.groupId) : userEmployees.filter(e => e.groupId === groupFilter);
         if (selectedEmployeeIds.length > 0) filtered = filtered.filter(e => selectedEmployeeIds.includes(e.id));
-        if (searchEmp) filtered = filtered.filter(e => e.name.toLowerCase().includes(searchEmp.toLowerCase()));
+        if (searchEmp.trim()) {
+            const q = searchEmp.toLowerCase().trim();
+            filtered = filtered.filter(e => 
+                e.name.toLowerCase().includes(q) || 
+                (e.srNo && String(e.srNo).includes(q)) ||
+                (e.biometricId && String(e.biometricId).toLowerCase().includes(q))
+            );
+        }
         return filtered.sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999));
     }, [employees, groupFilter, selectedUserIdForAdmin, isAdmin, currentUserProfile, searchEmp, selectedEmployeeIds]);
 
-    // Use current month for daily matrix logic
-    const activeMonth = startMonth;
-
     const machineDataGrouped = React.useMemo(() => {
-        const data = biometricData?.data || [];
-        const filtered = data.filter(r => { try { const d = new Date(r.date.replace(/-/g, '/')); return d.getUTCFullYear() === year && d.getUTCMonth() + 1 === activeMonth; } catch(e) { return false; } });
+        const data = [...(biometricData?.data || [])];
+        
+        // Merge in live punches if not already in Firestore
+        if (livePunches.length > 0) {
+            const punchByEmpDate = new Map<string, any[]>();
+            livePunches.forEach(p => {
+                const empCode = String(p.employeeCode || p.biometricId || p.employeeId);
+                const key = `${empCode}_${p.logDate}`;
+                if (!punchByEmpDate.has(key)) punchByEmpDate.set(key, []);
+                punchByEmpDate.get(key)!.push(p);
+            });
+
+            punchByEmpDate.forEach((punches, key) => {
+                const [empCode, logDate] = key.split('_');
+                const alreadyInFirestore = data.some(r => String(r.employeeId) === empCode && r.date === logDate);
+                if (!alreadyInFirestore) {
+                    punches.sort((a, b) => (a.logTime || '').localeCompare(b.logTime || ''));
+                    const firstIn = punches[0]?.logTime || '00:00';
+                    const lastOut = punches[punches.length - 1]?.logTime || firstIn;
+                    data.push({
+                        employeeId: empCode,
+                        date: logDate,
+                        inTime: firstIn,
+                        outTime: lastOut,
+                        status: 'P',
+                    } as BiometricRecord);
+                }
+            });
+        }
+
+        const filtered = data.filter(r => { 
+            try { 
+                const d = new Date(r.date.replace(/-/g, '/')); 
+                return d.getFullYear() === year && d.getMonth() + 1 === activeMonth; 
+            } catch(e) { 
+                return false; 
+            } 
+        });
         const grouped: Record<string, BiometricRecord[]> = {};
-        filtered.forEach(r => { const id = String(r.employeeId); if (!grouped[id]) grouped[id] = []; grouped[id].push(r); });
+        filtered.forEach(r => { 
+            const id = String(r.employeeId); 
+            if (!grouped[id]) grouped[id] = []; 
+            grouped[id].push(r); 
+        });
         return grouped;
-    }, [biometricData, activeMonth, year]);
+    }, [biometricData, livePunches, activeMonth, year]);
 
     const handleCommit = async (eid: string, cl: number, lwp: number) => {
         const existing = salaries.find(s => s.employeeId === eid && s.month === activeMonth && s.year === year);
@@ -361,18 +503,125 @@ export default function DetailedAttendanceReport() {
         } finally { setIsMassProcessing(false); }
     };
 
+    // Export entire attendance matrix to CSV
+    const handleExportMatrixCSV = () => {
+        const totalDays = new Date(year, activeMonth, 0).getDate();
+        const daysHeader = Array.from({ length: totalDays }, (_, i) => `Day ${i + 1}`);
+        const headers = ['SR No', 'Employee Name', 'Biometric ID', 'Department', 'Designation', ...daysHeader, 'Present', 'Half Days', 'Absents', 'LWP', 'Paid Days'];
+        
+        const rows = employeesInReport.map(emp => {
+            const logs = machineDataGrouped[String(emp.biometricId)] || [];
+            const holidaysList = holidays?.holidays || [];
+            let pCount = 0, hdCount = 0, absCount = 0;
+            
+            const dayStatuses = Array.from({ length: totalDays }, (_, i) => {
+                const d = i + 1;
+                const dateStr = `${year}-${activeMonth.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+                const isW = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
+                const isH = holidaysList.includes(dateStr);
+                if (isW) return 'WO';
+                if (isH) return 'H';
+                const r = logs.find(l => l.date === dateStr);
+                if (!r) {
+                    absCount++;
+                    return 'A';
+                }
+                if (r.isHalfDay || r.status === 'HD') {
+                    hdCount++;
+                    pCount += 0.5;
+                    return 'HD';
+                }
+                if (r.isOnDuty || r.status === 'OD') {
+                    pCount++;
+                    return 'OD';
+                }
+                pCount++;
+                return r.status || 'P';
+            });
+
+            const effectiveAbs = Math.max(0, absCount + (hdCount * 0.5));
+            const lwp = Math.max(0, effectiveAbs - (emp.allowedLeavesPerMonth || 0));
+            const paidDays = totalDays - lwp;
+
+            return [
+                emp.srNo || '',
+                `"${emp.name.replace(/"/g, '""')}"`,
+                emp.biometricId || '',
+                `"${getGroupName(emp.groupId).replace(/"/g, '""')}"`,
+                `"${(emp.designation || '').replace(/"/g, '""')}"`,
+                ...dayStatuses,
+                pCount,
+                hdCount,
+                absCount,
+                lwp,
+                paidDays
+            ].join(',');
+        });
+
+        const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows].join('\n');
+        const link = document.createElement('a');
+        link.setAttribute('href', encodeURI(csvContent));
+        link.setAttribute('download', `Attendance_Matrix_${year}_${activeMonth.toString().padStart(2, '0')}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    };
+
     return (
         <div className="space-y-10 animate-in fade-in duration-500 text-slate-900">
             <Card className="no-print rounded-[3rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
                 <CardHeader className="bg-primary/5 border-b py-8 flex-row items-center justify-between flex-wrap gap-6 px-10 text-slate-900">
-                    <div><CardTitle className="text-3xl font-black tracking-tighter text-slate-900 uppercase">Attendance Matrix</CardTitle><CardDescription className="font-medium text-slate-600">High-speed verification of biometric logs.</CardDescription></div>
-                    <div className="flex gap-3">
-                        <Button variant="outline" className="rounded-2xl font-bold h-12 border-primary/20 text-primary hover:bg-primary/5 shadow-sm" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" /> Print Batch</Button>
-                        <Button className="rounded-2xl font-black h-12 px-10 shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleMassCommit} disabled={isMassProcessing || employeesInReport.length === 0}>{isMassProcessing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Calculator className="h-5 w-5 mr-2 text-amber-400" />}Auto Commit</Button>
+                    <div>
+                        <div className="flex items-center gap-2">
+                            <CardTitle className="text-3xl font-black tracking-tighter text-slate-900 uppercase">Attendance Matrix</CardTitle>
+                            <Badge className="bg-indigo-600 text-white font-extrabold text-[10px] uppercase">
+                                {format(new Date(year, activeMonth - 1, 1), 'MMMM yyyy')}
+                            </Badge>
+                        </div>
+                        <CardDescription className="font-medium text-slate-600">
+                            High-speed verification and real-time editing of biometric logs across all staff.
+                        </CardDescription>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <Button 
+                            variant="outline" 
+                            size="sm"
+                            className="rounded-2xl font-bold h-11 border-primary/20 text-primary hover:bg-primary/5 shadow-sm gap-1.5" 
+                            onClick={syncLivePunches}
+                            disabled={isSyncing}
+                        >
+                            <RefreshCw className={cn("h-4 w-4", isSyncing && "animate-spin text-amber-500")} /> 
+                            {isSyncing ? "Syncing..." : "Sync Logs"}
+                        </Button>
+                        <Button 
+                            variant="outline" 
+                            size="sm"
+                            className="rounded-2xl font-bold h-11 border-emerald-500/30 text-emerald-700 hover:bg-emerald-50 shadow-sm gap-1.5" 
+                            onClick={handleExportMatrixCSV}
+                        >
+                            <Download className="h-4 w-4 text-emerald-600" /> Export CSV
+                        </Button>
+                        <Button 
+                            variant="outline" 
+                            size="sm"
+                            className="rounded-2xl font-bold h-11 border-primary/20 text-primary hover:bg-primary/5 shadow-sm gap-1.5" 
+                            onClick={() => window.print()}
+                        >
+                            <Printer className="h-4 w-4" /> Print Batch
+                        </Button>
+                        <Button 
+                            size="sm"
+                            className="rounded-2xl font-black h-11 px-8 shadow-xl bg-primary text-white active:scale-95 transition-all gap-1.5" 
+                            onClick={handleMassCommit} 
+                            disabled={isMassProcessing || employeesInReport.length === 0}
+                        >
+                            {isMassProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Calculator className="h-4 w-4 text-amber-400" />}
+                            Auto Commit
+                        </Button>
                     </div>
                 </CardHeader>
                 <CardContent className="p-8 px-10 text-slate-900">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8 text-slate-900">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-6 text-slate-900">
                         {isAdmin && (
                             <div className="grid gap-2 text-slate-900">
                                 <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Branch Focus</Label>
@@ -394,12 +643,6 @@ export default function DetailedAttendanceReport() {
                                         {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold">{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
                                     </SelectContent>
                                 </Select>
-                                <Select value={String(endMonth)} onValueChange={v => setEndMonth(Number(v))}>
-                                    <SelectTrigger className="h-12 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-slate-900"><SelectValue /></SelectTrigger>
-                                    <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                        {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold" disabled={m < startMonth}>{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
-                                    </SelectContent>
-                                </Select>
                                 <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
                                     <SelectTrigger className="h-12 rounded-2xl bg-white border-none font-bold w-28 shadow-inner text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
@@ -408,6 +651,21 @@ export default function DetailedAttendanceReport() {
                                 </Select>
                             </div>
                         </div>
+
+                        {/* Search staff by Name, SR, or Machine ID */}
+                        <div className="grid gap-2 text-slate-900">
+                            <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Search Staff</Label>
+                            <div className="relative">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                                <Input 
+                                    placeholder="Name, SR, ID..." 
+                                    value={searchEmp} 
+                                    onChange={e => setSearchEmp(e.target.value)} 
+                                    className="h-12 pl-9 rounded-2xl bg-white border-none font-bold shadow-inner text-slate-900 text-xs" 
+                                />
+                            </div>
+                        </div>
+
                         <div className="grid gap-2 text-slate-900">
                             <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Staff Precision</Label>
                             <DropdownMenu>
