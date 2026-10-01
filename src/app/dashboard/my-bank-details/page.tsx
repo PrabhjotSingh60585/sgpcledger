@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import type { BankDetail, UserProfile, Advance, Expense } from '@/lib/types';
 import { Button } from '@/components/ui/button';
-import { Wallet, Edit, FileDown, PlusCircle, Trash2, Wallet, HandCoins, AlertCircle, Filter, Star, X } from 'lucide-react';
+import { Wallet, Edit, FileDown, PlusCircle, Trash2, HandCoins, AlertCircle, Filter, Star, X } from 'lucide-react';
 import {
   Dialog,
   DialogContent,

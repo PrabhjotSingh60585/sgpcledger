@@ -23,7 +23,6 @@ import {
     ShieldCheck, 
     Wallet, 
     History, 
-    Wallet, 
     X,
     PlusCircle,
     CheckCircle2,

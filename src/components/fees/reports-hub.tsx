@@ -34,7 +34,6 @@ import {
     Wallet,
     ShieldAlert,
     Receipt,
-    Wallet,
     ArrowUpRight,
     Users,
     TicketPercent,
