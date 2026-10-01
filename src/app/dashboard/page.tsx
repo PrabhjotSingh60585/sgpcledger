@@ -18,8 +18,9 @@ import { BudgetsHub } from '@/components/budgets/budgets-hub';
 import { FeesHub } from '@/components/fees/fees-hub';
 import { BranchApprovalDispatch } from '@/components/dashboard/branch-approval-dispatch';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
+import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Wallet, GraduationCap } from 'lucide-react';
+import { Wallet, GraduationCap, BookOpen } from 'lucide-react';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -142,6 +143,9 @@ export default function DashboardPage() {
             <TabsTrigger value="overview" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                 <LayoutGrid className="h-4 w-4" /> Overview
             </TabsTrigger>
+            <TabsTrigger value="description" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                <BookOpen className="h-4 w-4" /> Description &amp; Guide
+            </TabsTrigger>
             {(isAdmin || isBranch) && canSeeSlide('budget') && (
                 <TabsTrigger value="budgets" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                     <Wallet className="h-4 w-4" /> Budget Builder
@@ -251,6 +255,10 @@ export default function DashboardPage() {
                 </AccordionContent>
             </AccordionItem>
         </Accordion>
+      </TabsContent>
+
+      <TabsContent value="description" className="mt-0">
+          <SystemDescriptionHub />
       </TabsContent>
 
       {(isAdmin || isBranch) && canSeeSlide('budget') && (
