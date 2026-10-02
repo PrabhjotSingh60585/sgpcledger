@@ -87,6 +87,7 @@ export function GoogleSheetSalarySyncDialog({
     currentUserProfile,
     currentBranchId,
     syncAllCloudDataToOffline,
+    biometricData,
   } = useData();
 
   const [open, setOpen] = useState(false);
@@ -108,6 +109,11 @@ export function GoogleSheetSalarySyncDialog({
   const [validationReport, setValidationReport] = useState<SheetValidationReport | null>(null);
   const [previewFilter, setPreviewFilter] = useState<'all' | 'valid' | 'invalid'>('all');
   const [previewSearch, setPreviewSearch] = useState('');
+
+  // Individual Salary Component Override State
+  const [editingRecord, setEditingRecord] = useState<ValidatedSalaryRecord | null>(null);
+  const [editFormData, setEditFormData] = useState<any>({});
+  const [isOverrideModalOpen, setIsOverrideModalOpen] = useState(false);
 
   // Load saved config on open
   useEffect(() => {
@@ -133,7 +139,67 @@ export function GoogleSheetSalarySyncDialog({
     return { countWithAdvance, totalOutstanding };
   }, [employees, advances]);
 
-  // Download live sheet with formulas, active advances, and applied structures
+  // Recalculate row override with statutory EPF at 24%
+  const handleRecalculateRowOverride = () => {
+    const prorated = Number(editFormData.proratedBasic ?? editFormData.baseAmount ?? 0);
+    const hra = Number(editFormData.hra || 0);
+    const da = Number(editFormData.da || 0);
+    const medical = Number(editFormData.medicalAllowance || 0);
+    const otherEarn = Number(editFormData.otherAllowances || 0);
+    const gross = prorated + hra + da + medical + otherEarn;
+
+    // Statutory EPF deduction: 24% with ceiling cap 15000 (max 3600)
+    const epf = Math.round(Math.min(prorated, 15000) * 0.24);
+    const esi = prorated <= 21000 ? Math.round(prorated * 0.04) : 0;
+    const tds = Number(editFormData.tdsDeduction || 0);
+    const pt = Number(editFormData.professionalTax || 0);
+    const adv = Number(editFormData.advance || 0);
+    const otherDed = Number(editFormData.otherDeductions || 0);
+    const totalDed = epf + esi + tds + pt + adv + otherDed;
+    const net = Math.max(0, gross - totalDed);
+
+    setEditFormData((prev: any) => ({
+      ...prev,
+      grossSalary: gross,
+      epfDeduction: epf,
+      esiDeduction: esi,
+      totalDeductions: totalDed,
+      netSalary: net,
+    }));
+  };
+
+  const handleSaveRowOverride = () => {
+    if (!editingRecord || !validationReport) return;
+    const updated = validationReport.records.map(r => {
+      if (r.rowIndex === editingRecord.rowIndex) {
+        return {
+          ...r,
+          ...editFormData,
+          proratedBasic: Number(editFormData.proratedBasic ?? r.proratedBasic),
+          grossSalary: Number(editFormData.grossSalary ?? r.grossSalary),
+          epfDeduction: Number(editFormData.epfDeduction ?? r.epfDeduction),
+          esiDeduction: Number(editFormData.esiDeduction ?? r.esiDeduction),
+          totalDeductions: Number(editFormData.totalDeductions ?? r.totalDeductions),
+          netSalary: Number(editFormData.netSalary ?? r.netSalary),
+          isOverridden: true,
+        };
+      }
+      return r;
+    });
+
+    setValidationReport({
+      ...validationReport,
+      records: updated,
+    });
+    setIsOverrideModalOpen(false);
+    setEditingRecord(null);
+    toast({
+      title: 'Salary Components Overridden ⚡',
+      description: `Updated salary figures and recalculated formulas (EPF 24%) for ${editingRecord.name}.`,
+    });
+  };
+
+  // Download live sheet with formulas, biometric attendance, active advances, and applied structures
   const handleDownloadLiveSheet = () => {
     try {
       downloadLiveSalaryGoogleSheet({
@@ -141,14 +207,15 @@ export function GoogleSheetSalarySyncDialog({
         salaryStructures: salaryStructures || [],
         advances: advances || [],
         salaries: salaries || [],
+        biometricRecords: biometricData?.data || [],
         month,
         year,
         getGroupName,
       });
 
       toast({
-        title: 'Live Salary & Advance Sheet Exported 🟢',
-        description: `Exported ${(employees || []).length} staff with real basic salaries, ${advanceStats.countWithAdvance} active advances (₹${advanceStats.totalOutstanding.toLocaleString('en-IN')}), and live formulas as per applied structures.`,
+        title: 'Live Salary & Biometric Sheet Exported 🟢',
+        description: `Exported ${(employees || []).length} staff with biometric attendance, active advances (₹${advanceStats.totalOutstanding.toLocaleString('en-IN')}), and live formulas (EPF 24%).`,
       });
     } catch (err: any) {
       toast({
@@ -880,14 +947,15 @@ export function GoogleSheetSalarySyncDialog({
                     <TableHead className="text-right">Gross</TableHead>
                     <TableHead className="text-right">Advance Recovery</TableHead>
                     <TableHead className="text-right">Total Ded.</TableHead>
-                    <TableHead className="text-right pr-4">Net Salary</TableHead>
+                    <TableHead className="text-right">Net Salary</TableHead>
                     <TableHead className="text-center">Status</TableHead>
+                    <TableHead className="text-center pr-4">Action</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredRecords.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={10} className="h-28 text-center text-xs text-muted-foreground font-medium">
+                      <TableCell colSpan={11} className="h-28 text-center text-xs text-muted-foreground font-medium">
                         No rows match current filter.
                       </TableCell>
                     </TableRow>
@@ -901,7 +969,14 @@ export function GoogleSheetSalarySyncDialog({
                       >
                         <TableCell className="pl-4 font-bold text-slate-900">
                           <div className="flex flex-col">
-                            <span>{rec.name}</span>
+                            <div className="flex items-center gap-1.5">
+                              <span>{rec.name}</span>
+                              {(rec as any).isOverridden && (
+                                <Badge className="bg-amber-100 text-amber-900 border border-amber-300 text-[8px] font-black px-1 py-0">
+                                  Override
+                                </Badge>
+                              )}
+                            </div>
                             {rec.employeeId && (
                               <span className="font-mono text-[10px] text-muted-foreground">
                                 {rec.employeeId}
@@ -946,7 +1021,7 @@ export function GoogleSheetSalarySyncDialog({
                         <TableCell className="text-right font-mono text-rose-700">
                           {currencyFormatter.format(rec.totalDeductions)}
                         </TableCell>
-                        <TableCell className="text-right pr-4 font-mono font-black text-emerald-800">
+                        <TableCell className="text-right font-mono font-black text-emerald-800">
                           {currencyFormatter.format(rec.netSalary)}
                         </TableCell>
                         <TableCell className="text-center">
@@ -959,6 +1034,23 @@ export function GoogleSheetSalarySyncDialog({
                               Error
                             </Badge>
                           )}
+                        </TableCell>
+                        <TableCell className="text-center pr-4">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingRecord(rec);
+                              setEditFormData({
+                                ...rec,
+                                proratedBasic: rec.proratedBasic || rec.baseAmount,
+                              });
+                              setIsOverrideModalOpen(true);
+                            }}
+                            className="h-7 px-2.5 text-[10px] font-black uppercase text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border-indigo-200 rounded-lg gap-1"
+                          >
+                            <span>Override</span>
+                          </Button>
                         </TableCell>
                       </TableRow>
                     ))
@@ -1014,6 +1106,189 @@ export function GoogleSheetSalarySyncDialog({
           </div>
         )}
       </DialogContent>
+
+      {/* Individual Row Override Dialog */}
+      <Dialog open={isOverrideModalOpen} onOpenChange={setIsOverrideModalOpen}>
+        <DialogContent className="max-w-xl rounded-3xl p-6 bg-white border-slate-200">
+          <DialogHeader className="border-b pb-3">
+            <div className="flex items-center gap-2">
+              <Badge className="bg-indigo-100 text-indigo-800 text-[10px] font-black uppercase">
+                Override &amp; Recalculate
+              </Badge>
+            </div>
+            <DialogTitle className="text-lg font-black text-slate-900 mt-1">
+              Override Salary Components: {editingRecord?.name}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 font-medium">
+              Adjust any component value or recalculate using statutory formulas (EPF @ 24%).
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-3 max-h-[60vh] overflow-y-auto">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-[10px] font-black uppercase text-slate-500">Payable Days</Label>
+                <Input
+                  type="number"
+                  value={editFormData.payableDays ?? ''}
+                  onChange={e => setEditFormData({ ...editFormData, payableDays: Number(e.target.value) })}
+                  className="h-9 rounded-xl font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[10px] font-black uppercase text-slate-500">Prorated Basic (₹)</Label>
+                <Input
+                  type="number"
+                  value={editFormData.proratedBasic ?? ''}
+                  onChange={e => setEditFormData({ ...editFormData, proratedBasic: Number(e.target.value) })}
+                  className="h-9 rounded-xl font-mono text-xs font-bold text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 bg-slate-50 rounded-2xl border space-y-2">
+              <div className="text-[10px] font-black uppercase text-emerald-800 tracking-wider">Earnings / Allowances</div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold text-slate-600">HRA</Label>
+                  <Input
+                    type="number"
+                    value={editFormData.hra ?? ''}
+                    onChange={e => setEditFormData({ ...editFormData, hra: Number(e.target.value) })}
+                    className="h-8 rounded-lg font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold text-slate-600">DA</Label>
+                  <Input
+                    type="number"
+                    value={editFormData.da ?? ''}
+                    onChange={e => setEditFormData({ ...editFormData, da: Number(e.target.value) })}
+                    className="h-8 rounded-lg font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold text-slate-600">Medical</Label>
+                  <Input
+                    type="number"
+                    value={editFormData.medicalAllowance ?? ''}
+                    onChange={e => setEditFormData({ ...editFormData, medicalAllowance: Number(e.target.value) })}
+                    className="h-8 rounded-lg font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[9px] font-bold text-slate-600">Other Allowances</Label>
+                <Input
+                  type="number"
+                  value={editFormData.otherAllowances ?? ''}
+                  onChange={e => setEditFormData({ ...editFormData, otherAllowances: Number(e.target.value) })}
+                  className="h-8 rounded-lg font-mono text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="p-3 bg-rose-50/50 rounded-2xl border border-rose-200 space-y-2">
+              <div className="text-[10px] font-black uppercase text-rose-800 tracking-wider flex items-center justify-between">
+                <span>Deductions</span>
+                <span className="text-[9px] font-mono text-rose-600">EPF is 24% (Max ₹3,600)</span>
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold text-slate-600">EPF (24%)</Label>
+                  <Input
+                    type="number"
+                    value={editFormData.epfDeduction ?? ''}
+                    onChange={e => setEditFormData({ ...editFormData, epfDeduction: Number(e.target.value) })}
+                    className="h-8 rounded-lg font-mono text-xs font-bold text-rose-800"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold text-slate-600">ESI (4%)</Label>
+                  <Input
+                    type="number"
+                    value={editFormData.esiDeduction ?? ''}
+                    onChange={e => setEditFormData({ ...editFormData, esiDeduction: Number(e.target.value) })}
+                    className="h-8 rounded-lg font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold text-slate-600">Advance Rec.</Label>
+                  <Input
+                    type="number"
+                    value={editFormData.advance ?? ''}
+                    onChange={e => setEditFormData({ ...editFormData, advance: Number(e.target.value) })}
+                    className="h-8 rounded-lg font-mono text-xs"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold text-slate-600">TDS / IT</Label>
+                  <Input
+                    type="number"
+                    value={editFormData.tdsDeduction ?? ''}
+                    onChange={e => setEditFormData({ ...editFormData, tdsDeduction: Number(e.target.value) })}
+                    className="h-8 rounded-lg font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[9px] font-bold text-slate-600">Other Deductions</Label>
+                  <Input
+                    type="number"
+                    value={editFormData.otherDeductions ?? ''}
+                    onChange={e => setEditFormData({ ...editFormData, otherDeductions: Number(e.target.value) })}
+                    className="h-8 rounded-lg font-mono text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Live Recalculate Button */}
+            <div className="flex items-center justify-between p-3 bg-indigo-50/70 rounded-2xl border border-indigo-200">
+              <div>
+                <div className="text-xs font-black text-indigo-950">Statutory Recalculator</div>
+                <div className="text-[10px] text-indigo-800">Recalculate Gross, Deductions (EPF 24%), and Net Pay</div>
+              </div>
+              <Button
+                size="sm"
+                type="button"
+                onClick={handleRecalculateRowOverride}
+                className="h-8 px-3 rounded-xl font-black text-xs bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>Recalculate</span>
+              </Button>
+            </div>
+
+            {/* Summary Totals */}
+            <div className="grid grid-cols-3 gap-2 text-center p-3 bg-slate-100 rounded-2xl">
+              <div>
+                <span className="text-[9px] font-black uppercase text-slate-500 block">Gross Salary</span>
+                <span className="text-xs font-black text-slate-900">₹{(Number(editFormData.grossSalary) || 0).toLocaleString('en-IN')}</span>
+              </div>
+              <div>
+                <span className="text-[9px] font-black uppercase text-rose-600 block">Total Deductions</span>
+                <span className="text-xs font-black text-rose-700">₹{(Number(editFormData.totalDeductions) || 0).toLocaleString('en-IN')}</span>
+              </div>
+              <div>
+                <span className="text-[9px] font-black uppercase text-emerald-700 block">Net Salary</span>
+                <span className="text-xs font-black text-emerald-800">₹{(Number(editFormData.netSalary) || 0).toLocaleString('en-IN')}</span>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 border-t pt-3">
+            <Button variant="ghost" onClick={() => setIsOverrideModalOpen(false)} className="rounded-xl text-xs font-bold">
+              Cancel
+            </Button>
+            <Button onClick={handleSaveRowOverride} className="rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5">
+              <Check className="h-4 w-4" />
+              Apply &amp; Save Override
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }

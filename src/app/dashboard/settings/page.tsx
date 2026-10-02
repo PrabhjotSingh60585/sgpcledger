@@ -174,9 +174,7 @@ function BranchExecutiveOverrideCard() {
   const [hrEmail, setHrEmail] = React.useState<string>('babaajapalsingh@gmail.com');
   const [isSaving, setIsSaving] = React.useState(false);
   const [isTestingAlert, setIsTestingAlert] = React.useState(false);
-  const [isTestingUniversal, setIsTestingUniversal] = React.useState(false);
-  const [universalResult, setUniversalResult] = React.useState<UniversalSmtpTestResponse | null>(null);
-  const [isDetailsOpen, setIsDetailsOpen] = React.useState(false);
+
 
   // Load configuration from Firestore and localStorage
   React.useEffect(() => {
@@ -289,37 +287,7 @@ function BranchExecutiveOverrideCard() {
     }
   };
 
-  const handleTestUniversalSmtp = async () => {
-    setIsTestingUniversal(true);
-    setUniversalResult(null);
-    try {
-      const res = await testUniversalSmtpAction({
-        targetEmail: 'babaajapalsingh@gmail.com',
-        mode: 'demo',
-      });
-      setUniversalResult(res);
-      if (res.success) {
-        toast({
-          title: 'Universal SMTP Demo Sent! 🟢',
-          description: `Live demo dispatched to ${res.targetEmail} (${res.passedCount}/${res.totalFunctionsTested} functions verified).`,
-        });
-      } else {
-        toast({
-          variant: 'destructive',
-          title: 'Universal SMTP Test Notice',
-          description: res.error || 'Failed to dispatch demo email.',
-        });
-      }
-    } catch (err: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Execution Error',
-        description: err.message || 'Error occurred while contacting SMTP gateway.',
-      });
-    } finally {
-      setIsTestingUniversal(false);
-    }
-  };
+
 
   return (
     <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
@@ -458,118 +426,7 @@ function BranchExecutiveOverrideCard() {
           </Button>
         </div>
 
-        <Separator />
 
-        {/* Dedicated Universal SMTP Test for Branch */}
-        <div className="p-5 rounded-3xl bg-gradient-to-br from-sky-500/10 via-indigo-500/5 to-purple-500/10 border border-sky-500/25 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-sky-500/20 text-sky-600 flex items-center justify-center font-bold shrink-0">
-                <Zap className="h-4 w-4" />
-              </div>
-              <div>
-                <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">
-                  Universal Branch SMTP Testing Suite
-                </h4>
-                <p className="text-[11px] text-muted-foreground font-medium">
-                  Verified across all 24 institutional workflows (PO, HR, Grants, Inventory, 2FA)
-                </p>
-              </div>
-            </div>
-            <Badge className="bg-sky-600 text-white text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full shrink-0">
-              Universal Engine
-            </Badge>
-          </div>
-
-          <div className="p-3.5 rounded-2xl bg-white/70 dark:bg-slate-900/70 border border-slate-200/80 dark:border-slate-800 text-xs space-y-1">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase text-muted-foreground">Demo Target Address:</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white text-xs">babaajapalsingh@gmail.com</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase text-muted-foreground">Gateway Transport:</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300 text-[11px]">smtp.gmail.com:587 (TLS)</span>
-            </div>
-          </div>
-
-          <Button
-            type="button"
-            id="test-universal-smtp-branch-btn"
-            onClick={handleTestUniversalSmtp}
-            disabled={isTestingUniversal}
-            className="w-full h-12 rounded-2xl font-black uppercase text-xs tracking-wider bg-gradient-to-r from-sky-600 via-blue-600 to-indigo-600 hover:from-sky-700 hover:to-indigo-700 text-white shadow-lg shadow-sky-500/20 active:scale-[0.99] gap-2 transition-all"
-          >
-            {isTestingUniversal ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Dispatching Demo to babaajapalsingh@gmail.com...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4 text-amber-300" />
-                Test Universal SMTP (Send Demo to babaajapalsingh@gmail.com)
-              </>
-            )}
-          </Button>
-
-          {/* Test Diagnostic Result */}
-          {universalResult && (
-            <div className={cn(
-              "p-4 rounded-2xl border text-xs space-y-3 animate-in fade-in transition-all",
-              universalResult.success
-                ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-950 dark:text-emerald-200"
-                : "bg-destructive/10 border-destructive/30 text-destructive"
-            )}>
-              <div className="flex items-center justify-between font-bold">
-                <span className="flex items-center gap-1.5 text-xs">
-                  {universalResult.success ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-destructive" />}
-                  {universalResult.success ? `Universal Demo Accepted (${universalResult.passedCount}/${universalResult.totalFunctionsTested} Verified)` : 'Universal Demo Dispatch Incomplete'}
-                </span>
-                <span className="font-mono text-[10px] opacity-80">{universalResult.transport || 'smtp.gmail.com'}</span>
-              </div>
-
-              {universalResult.messageId && (
-                <div className="font-mono text-[10px] text-slate-600 dark:text-slate-300 truncate">
-                  Message ID: {universalResult.messageId}
-                </div>
-              )}
-
-              {universalResult.error && (
-                <p className="text-[11px] font-semibold">{universalResult.error}</p>
-              )}
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => setIsDetailsOpen(!isDetailsOpen)}
-                className="h-8 w-full rounded-xl text-[10px] font-black uppercase tracking-wider text-muted-foreground hover:text-foreground flex items-center justify-center gap-1.5 border"
-              >
-                <span>{isDetailsOpen ? 'Hide Verified Modules' : `View All ${universalResult.totalFunctionsTested} Verified Workflows`}</span>
-                {isDetailsOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-              </Button>
-
-              {isDetailsOpen && (
-                <div className="p-3 bg-white dark:bg-slate-950 rounded-xl border max-h-48 overflow-y-auto space-y-1.5 shadow-inner">
-                  {universalResult.functions.map((fn) => (
-                    <div key={fn.id} className="flex items-center justify-between text-[11px] py-1 border-b border-slate-100 dark:border-slate-900 last:border-0">
-                      <div>
-                        <span className="font-bold text-slate-800 dark:text-slate-200">{fn.name}</span>
-                        <span className="ml-1.5 text-[9px] uppercase px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-500">{fn.category}</span>
-                      </div>
-                      <span className={cn(
-                        "font-mono font-bold text-[10px]",
-                        fn.status === 'passed' ? "text-emerald-600" : "text-destructive"
-                      )}>
-                        {fn.status === 'passed' ? '✔ OK' : '✖ ERR'}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
       </CardContent>
     </Card>
   );

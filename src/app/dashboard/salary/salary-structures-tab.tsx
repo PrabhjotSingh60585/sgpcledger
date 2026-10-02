@@ -109,7 +109,7 @@ const defaultEarnings: EarningComponent[] = [
 ];
 
 const defaultDeductions: DeductionComponent[] = [
-    { id: uuidv4(), name: 'EPF', isCustom: false, calculationType: 'Percentage', value: 12, isAttendanceBased: true, hasCeiling: true, ceilingCap: 15000 },
+    { id: uuidv4(), name: 'EPF', isCustom: false, calculationType: 'Percentage', value: 24, isAttendanceBased: true, hasCeiling: true, ceilingCap: 15000 },
     { id: uuidv4(), name: 'ESI', isCustom: false, calculationType: 'Percentage', value: 0.75, isAttendanceBased: true, hasCeiling: true, ceilingCap: 21000 },
     { id: uuidv4(), name: 'Professional Tax', isCustom: false, calculationType: 'Fixed', value: 0, isAttendanceBased: false },
     { id: uuidv4(), name: 'TDS', isCustom: false, calculationType: 'Fixed', value: 0, isAttendanceBased: false },

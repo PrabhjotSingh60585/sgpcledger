@@ -9,7 +9,7 @@ import { useData } from '@/context/data-context';
 import FullReviewTab from './full-review-tab';
 import ApplyTab from './apply-tab';
 import AttendanceTab from './attendance-tab';
-import AdvanceSalaryManagementTab from './advance-salary-management-tab';
+import SalaryAuditTab from './salary-audit-tab';
 import { UserProfile, Salary } from '@/lib/types';
 import ApprovalsTab from './approvals-tab';
 import DraftsTab from './drafts-tab';
@@ -33,7 +33,7 @@ export default function SalaryManagementPage() {
   const { currentUserRole, allUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, currentUserProfile, salaries, getEntityName, getUserName, isLoading, currentUser } = useData();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
-  // Admin defaults to Authorization Desk; branch/staff to Staff Data
+  // Admin defaults to Approval Desk; branch/staff to Staff Data
   const [activeTab, setActiveTab] = React.useState(isAdmin ? 'approvals' : 'employees');
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   
@@ -61,42 +61,39 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => !currentUserProfile?.assignedDuties || currentUserProfile?.assignedDuties[perm] !== false;
 
-    // Only central administrators have access to Authorization Desk
+    // Central administrators: Data Approval Desk, Salary Audit (with Matched/Mismatch toggle), Staff Data, Structure, Bulk Update, Attendance, Calculator, Drafts, Final Review
     if (isAdmin) {
       return [
+        { value: 'approvals', label: 'Data Approval Desk', icon: ShieldCheck },
+        { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'config', label: 'Salary Structure', icon: Settings2 },
-        { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         { value: 'attendance', label: 'Attendance', icon: Clock },
-
+        { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'approvals', label: 'Authorization Desk', icon: ShieldCheck },
-        { value: 'adv-reports', label: 'Analytics & Adv.', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
     } else if (isBranch || isBabaAjapalUser) {
       return [
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'config', label: 'Salary Structure', icon: Settings2 },
-        { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         { value: 'attendance', label: 'Attendance', icon: Clock },
-
+        { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'adv-reports', label: 'Analytics & Reports', icon: BarChart3 },
+        { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
     } else {
       return [
         (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
         can('canManageSalaryConfig') && { value: 'config', label: 'Salary Structure', icon: Settings2 },
-        can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
-
+        can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
-        can('canAccessSalaryReports') && { value: 'adv-reports', label: 'Reports', icon: BarChart3 },
+        can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
@@ -255,8 +252,8 @@ export default function SalaryManagementPage() {
                   <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
                 </div>
             </TabsContent>
-            <TabsContent value="adv-reports" className="m-0 focus-visible:ring-0">
-                <AdvanceSalaryManagementTab />
+            <TabsContent value="audit" className="m-0 focus-visible:ring-0">
+                <SalaryAuditTab />
             </TabsContent>
         </div>
       </Tabs>

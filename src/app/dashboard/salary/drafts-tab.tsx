@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, ArrowRight, Upload, Camera, FileText, CheckCircle2, Search, FileSearch, ChevronRight, RefreshCw } from 'lucide-react';
+import { Trash2, Send, ArrowRight, Upload, Camera, FileText, CheckCircle2, Search, FileSearch, ChevronRight, RefreshCw, Landmark, FileSpreadsheet, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -34,7 +34,9 @@ import { format } from 'date-fns';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
-
+import { DraftSalaryOverrideDialog } from '@/components/salary/draft-salary-override-dialog';
+import { StatutoryPaymentDialog } from '@/components/salary/statutory-payment-dialog';
+import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
 
 import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
 
@@ -44,6 +46,9 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   const [groupFilter, setGroupFilter] = React.useState('all');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
+  const [overrideSalaryId, setOverrideSalaryId] = React.useState<string | null>(null);
+  const [statutoryDialogOpen, setStatutoryDialogOpen] = React.useState(false);
+  const [spreadsheetOpen, setSpreadsheetOpen] = React.useState(false);
   const isAdmin = currentUserRole === 'admin';
 
   const today = new Date();
@@ -90,7 +95,10 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
 
   const handleAction = async (salaryId: string, action: string, reason?: string) => {
     try {
-        if (action === 'edit' && onEdit) {
+        if (action === 'override') {
+            setOverrideSalaryId(salaryId);
+            return;
+        } else if (action === 'edit' && onEdit) {
             onEdit(salaryId);
         } else if (action === 'submit') {
             await updateSalaryStatus(salaryId, 'submitted');
@@ -106,7 +114,17 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
   
   const selectedGroup = React.useMemo(() => employeeGroups.find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
 
-  const actions = ['edit', 'submit', 'delete'];
+  const actions = ['override', 'edit', 'submit', 'delete'];
+
+  const salaryToOverride = React.useMemo(() => {
+    if (!overrideSalaryId) return null;
+    return (salaries || []).find(s => s.id === overrideSalaryId) || null;
+  }, [overrideSalaryId, salaries]);
+
+  const employeeToOverride = React.useMemo(() => {
+    if (!salaryToOverride) return null;
+    return (employees || []).find(e => e.id === salaryToOverride.employeeId) || null;
+  }, [salaryToOverride, employees]);
 
   const handleSubmitAllForApproval = async () => {
     try {
@@ -160,6 +178,25 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                   </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setStatutoryDialogOpen(true)}
+                  className="h-10 rounded-2xl font-black text-xs gap-1.5 bg-gradient-to-r from-purple-700 via-indigo-700 to-slate-900 hover:from-purple-800 hover:to-indigo-800 text-white shadow-md active:scale-95 transition-all"
+                >
+                  <Landmark className="h-4 w-4 text-amber-300" />
+                  Pay ESI, EPF & TDS
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setSpreadsheetOpen(true)}
+                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 shadow-xs active:scale-95 transition-all"
+                >
+                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                  Formula Spreadsheet
+                </Button>
                 {selectedGroup && <GroupEvidenceHub group={selectedGroup} />}
                 <ImportSalaryDialog
                   onImportSuccess={(importedMonth, importedYear) => {
@@ -278,6 +315,32 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
             </AccordionItem>
         </Accordion>
       </CardContent>
+
+      <DraftSalaryOverrideDialog
+        open={overrideSalaryId !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setOverrideSalaryId(null);
+        }}
+        salary={salaryToOverride}
+        employee={employeeToOverride}
+      />
+
+      <StatutoryPaymentDialog
+        open={statutoryDialogOpen}
+        onOpenChange={setStatutoryDialogOpen}
+        salaries={userSalaries}
+        month={startMonth}
+        year={year}
+      />
+
+      {spreadsheetOpen && (
+        <AttendanceSpreadsheetDialog
+          initialMonth={startMonth}
+          initialYear={year}
+          open={spreadsheetOpen}
+          onOpenChange={setSpreadsheetOpen}
+        />
+      )}
     </Card>
   );
 }

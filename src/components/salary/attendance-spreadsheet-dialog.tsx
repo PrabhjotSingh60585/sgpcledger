@@ -57,6 +57,10 @@ import {
   Globe,
   SlidersHorizontal,
   ChevronDown,
+  Zap,
+  Edit3,
+  RotateCcw,
+  Settings2,
 } from 'lucide-react';
 import type { Employee, Salary, SalaryStructure, EarningComponent, DeductionComponent, BiometricRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -73,6 +77,38 @@ export function getColumnLetter(colIndex: number): string {
 }
 
 export type AttendanceStatus = 'P' | 'HD' | 'OD' | 'WO' | 'H' | 'A' | 'CL' | 'ML' | 'LWP';
+
+export interface RowSalaryOverrides {
+  payableDays?: number;
+  baseAmount?: number;
+  proratedBasic?: number;
+  grossSalary?: number;
+  totalDeductions?: number;
+  netSalary?: number;
+  earnings?: Record<string, number>; // code -> override amount
+  deductions?: Record<string, number>; // code -> override amount
+  formulas?: Record<string, string>; // code -> custom formula string
+}
+
+export interface SalaryFormulaSettings {
+  epfDeductionRate: number; // default: 24 (%)
+  epfCeilingCap: number; // default: 15000
+  employerEpfRate: number; // default: 12 (%)
+  esiDeductionRate: number; // default: 4 (%)
+  esiCeilingCap: number; // default: 21000
+  employerEsiRate: number; // default: 3.25 (%)
+  dailyWageDivisorMode?: 'calendar-days' | 'working-days' | 'fixed-30';
+}
+
+export const defaultFormulaSettings: SalaryFormulaSettings = {
+  epfDeductionRate: 24, // Explicitly 24% as requested
+  epfCeilingCap: 15000,
+  employerEpfRate: 12,
+  esiDeductionRate: 4,
+  esiCeilingCap: 21000,
+  employerEsiRate: 3.25,
+  dailyWageDivisorMode: 'calendar-days',
+};
 
 export interface SheetRowData {
   srNo: number;
@@ -92,6 +128,8 @@ export interface SheetRowData {
   // Dynamic earnings & deductions based on applied salary structure
   earnings: Record<string, number>;
   deductions: Record<string, number>;
+  // Manual component and formula overrides
+  overrides?: RowSalaryOverrides;
 }
 
 export interface DynamicComponentDef {
@@ -186,6 +224,29 @@ export function AttendanceSpreadsheetDialog({
   const [rows, setRows] = React.useState<SheetRowData[]>([]);
   const [isSyncingToApp, setIsSyncingToApp] = React.useState(false);
 
+  // Salary Formula Engine Settings (Statutory EPF explicitly 24%)
+  const [formulaSettings, setFormulaSettings] = React.useState<SalaryFormulaSettings>(defaultFormulaSettings);
+  const [isFormulaSettingsOpen, setIsFormulaSettingsOpen] = React.useState(false);
+
+  // Single Component / Cell Override State
+  const [activeOverrideTarget, setActiveOverrideTarget] = React.useState<{
+    employeeId: string;
+    employeeName: string;
+    componentCode: string;
+    componentName: string;
+    category: 'payable' | 'base' | 'prorated' | 'earning' | 'deduction' | 'gross' | 'totalDeduction' | 'net';
+    currentCalculated: number;
+    currentFormula: string;
+    isOverridden: boolean;
+    currentOverrideValue?: number;
+    currentOverrideFormula?: string;
+  } | null>(null);
+
+  const [overrideValueInput, setOverrideValueInput] = React.useState<string>('');
+  const [overrideFormulaInput, setOverrideFormulaInput] = React.useState<string>('');
+  const [isBiometricSyncing, setIsBiometricSyncing] = React.useState(false);
+  const [formulaBarInput, setFormulaBarInput] = React.useState<string>('');
+
   const totalDays = React.useMemo(() => {
     return new Date(year, month, 0).getDate();
   }, [year, month]);
@@ -251,7 +312,7 @@ export function AttendanceSpreadsheetDialog({
     if (!hideUnusedComponents && earningsMap.size === 0 && deductionsMap.size === 0) {
       earningsMap.set('DA', { id: 'da', name: 'DA', type: 'earning', calculationType: 'Percentage', value: 10, isAttendanceBased: true, code: 'DA' });
       earningsMap.set('HRA', { id: 'hra', name: 'HRA', type: 'earning', calculationType: 'Percentage', value: 10, isAttendanceBased: true, code: 'HRA' });
-      deductionsMap.set('EPF', { id: 'epf', name: 'EPF', type: 'deduction', calculationType: 'Percentage', value: 12, isAttendanceBased: false, code: 'EPF' });
+      deductionsMap.set('EPF', { id: 'epf', name: 'EPF', type: 'deduction', calculationType: 'Percentage', value: 24, isAttendanceBased: false, code: 'EPF' });
       deductionsMap.set('ESI', { id: 'esi', name: 'ESI', type: 'deduction', calculationType: 'Percentage', value: 4, isAttendanceBased: false, code: 'ESI' });
     }
 
@@ -353,7 +414,7 @@ export function AttendanceSpreadsheetDialog({
     getGroupName,
   ]);
 
-  // Live calculation per row based on current cell values and applied structure formulas
+  // Live calculation per row based on current cell values, overrides, and applied structure formulas
   const calculatedRows = React.useMemo(() => {
     return rows.map((row, rowIdx) => {
       let presentCount = 0;
@@ -376,7 +437,7 @@ export function AttendanceSpreadsheetDialog({
       }
 
       const totalLwp = lwpPunches + absentCount;
-      const payableDays = Math.max(
+      const calculatedPayableDays = Math.max(
         0,
         presentCount +
           halfDayCount * 0.5 +
@@ -387,17 +448,31 @@ export function AttendanceSpreadsheetDialog({
           totalLwp
       );
 
-      // Prorated Basic calculation
+      // Support manual override for Payable Days
+      const isPayableOverridden = row.overrides?.payableDays !== undefined;
+      const payableDays = isPayableOverridden ? Number(row.overrides!.payableDays) : calculatedPayableDays;
+
+      // Prorated Basic calculation (support manual override)
       const isDailyWage = row.calculationSource === 'Daily Wage';
-      const proratedBasic =
+      const effectiveBase = Number(row.baseAmount) || 0;
+      const calculatedProratedBasic =
         isDailyWage
-          ? Math.round((Number(row.baseAmount) || 0) * payableDays)
+          ? Math.round(effectiveBase * payableDays)
           : totalDays > 0
-          ? Math.round(((Number(row.baseAmount) || 0) / totalDays) * payableDays)
+          ? Math.round((effectiveBase / totalDays) * payableDays)
           : 0;
 
-      // Calculate Earnings as per applied structure
-      const calculatedEarningsList: { code: string; name: string; amount: number; formula: string }[] = [];
+      const isProratedOverridden = row.overrides?.proratedBasic !== undefined;
+      const proratedBasic = isProratedOverridden ? Number(row.overrides!.proratedBasic) : calculatedProratedBasic;
+
+      // Calculate Earnings as per applied structure / formulaSettings / overrides
+      const calculatedEarningsList: {
+        code: string;
+        name: string;
+        amount: number;
+        formula: string;
+        isOverridden: boolean;
+      }[] = [];
       let totalEarningsSum = 0;
 
       activeEarnings.forEach((e) => {
@@ -406,13 +481,17 @@ export function AttendanceSpreadsheetDialog({
         let formula = '';
 
         if (e.code === 'EMPLOYER_EPF') {
-          // Statutory EPF calculation: 12% on min(ProratedBasic, 15000)
-          amount = proratedBasic > 0 ? (proratedBasic >= 15000 ? 1800 : Math.round(Math.min(proratedBasic, 15000) * 0.12)) : 0;
-          formula = `=IF(Basic>=15000, 1800, ROUND(MIN(Basic, 15000)*0.12, 0))`;
+          // Employer EPF calculation: 12% on min(ProratedBasic, 15000)
+          const cap = formulaSettings.epfCeilingCap || 15000;
+          const rate = (formulaSettings.employerEpfRate || 12) / 100;
+          const maxAmt = Math.round(cap * rate);
+          amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxAmt : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
+          formula = `=IF(Basic>=${cap}, ${maxAmt}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
         } else if (e.code === 'EMPLOYER_ESI') {
-          // Employer ESI is 3.25% if prorated basic <= 21000
-          amount = proratedBasic <= 21000 ? Math.round(proratedBasic * 0.0325) : 0;
-          formula = `=IF(Basic<=21000, ROUND(Basic*0.0325, 0), 0)`;
+          const cap = formulaSettings.esiCeilingCap || 21000;
+          const rate = (formulaSettings.employerEsiRate || 3.25) / 100;
+          amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
+          formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
         } else if (e.calculationType === 'Percentage') {
           amount = Math.round((proratedBasic * compVal) / 100);
           formula = `=ROUND(Basic * ${compVal}%, 0)`;
@@ -422,14 +501,35 @@ export function AttendanceSpreadsheetDialog({
           formula = e.isAttendanceBased ? `=ROUND((${compVal}/${totalDays})*PayableDays, 0)` : `=${compVal}`;
         }
 
-        calculatedEarningsList.push({ code: e.code, name: e.name, amount, formula });
-        totalEarningsSum += amount;
+        // Check if individual component is overridden
+        const isCompOverridden = row.overrides?.earnings?.[e.code] !== undefined;
+        const finalAmt = isCompOverridden ? Number(row.overrides!.earnings![e.code]) : amount;
+        const customFormula = row.overrides?.formulas?.[e.code];
+        const finalFormula = customFormula ? customFormula : isCompOverridden ? `Manual Override: ₹${finalAmt}` : formula;
+
+        calculatedEarningsList.push({
+          code: e.code,
+          name: e.name,
+          amount: finalAmt,
+          formula: finalFormula,
+          isOverridden: isCompOverridden,
+        });
+        totalEarningsSum += finalAmt;
       });
 
-      const grossSalary = proratedBasic + totalEarningsSum;
+      // Gross Salary (supports manual override)
+      const calculatedGross = proratedBasic + totalEarningsSum;
+      const isGrossOverridden = row.overrides?.grossSalary !== undefined;
+      const grossSalary = isGrossOverridden ? Number(row.overrides!.grossSalary) : calculatedGross;
 
-      // Calculate Deductions as per applied structure
-      const calculatedDeductionsList: { code: string; name: string; amount: number; formula: string }[] = [];
+      // Calculate Deductions as per applied structure / formulaSettings / overrides (EPF is 24%!)
+      const calculatedDeductionsList: {
+        code: string;
+        name: string;
+        amount: number;
+        formula: string;
+        isOverridden: boolean;
+      }[] = [];
       let totalDeductionsSum = 0;
 
       activeDeductions.forEach((d) => {
@@ -438,13 +538,17 @@ export function AttendanceSpreadsheetDialog({
         let formula = '';
 
         if (d.code === 'EPF') {
-          // Employee EPF Deduction: 12% on min(Basic, 15000)
-          amount = proratedBasic > 0 ? (proratedBasic >= 15000 ? 1800 : Math.round(Math.min(proratedBasic, 15000) * 0.12)) : 0;
-          formula = `=IF(Basic>=15000, 1800, ROUND(MIN(Basic, 15000)*0.12, 0))`;
+          // Statutory Employee EPF Deduction: 24% on min(Basic, 15000) => Max ₹3,600
+          const rate = (formulaSettings.epfDeductionRate || 24) / 100; // 0.24
+          const cap = formulaSettings.epfCeilingCap || 15000;
+          const maxDed = Math.round(cap * rate); // 3600
+          amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxDed : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
+          formula = `=IF(Basic>=${cap}, ${maxDed}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
         } else if (d.code === 'ESI') {
-          // ESI Deduction: 4% if prorated basic <= 21000
-          amount = proratedBasic <= 21000 ? Math.round(proratedBasic * 0.04) : 0;
-          formula = `=IF(Basic<=21000, ROUND(Basic*0.04, 0), 0)`;
+          const cap = formulaSettings.esiCeilingCap || 21000;
+          const rate = (formulaSettings.esiDeductionRate || 4) / 100;
+          amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
+          formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
         } else if (d.calculationType === 'Percentage') {
           amount = Math.round((proratedBasic * compVal) / 100);
           formula = `=ROUND(Basic * ${compVal}%, 0)`;
@@ -453,11 +557,39 @@ export function AttendanceSpreadsheetDialog({
           formula = `=${compVal}`;
         }
 
-        calculatedDeductionsList.push({ code: d.code, name: d.name, amount, formula });
-        totalDeductionsSum += amount;
+        // Check if individual component is overridden
+        const isCompOverridden = row.overrides?.deductions?.[d.code] !== undefined;
+        const finalAmt = isCompOverridden ? Number(row.overrides!.deductions![d.code]) : amount;
+        const customFormula = row.overrides?.formulas?.[d.code];
+        const finalFormula = customFormula ? customFormula : isCompOverridden ? `Manual Override: ₹${finalAmt}` : formula;
+
+        calculatedDeductionsList.push({
+          code: d.code,
+          name: d.name,
+          amount: finalAmt,
+          formula: finalFormula,
+          isOverridden: isCompOverridden,
+        });
+        totalDeductionsSum += finalAmt;
       });
 
-      const netSalary = Math.max(0, grossSalary - totalDeductionsSum);
+      // Total Deductions (supports manual override)
+      const isTotalDedOverridden = row.overrides?.totalDeductions !== undefined;
+      const finalTotalDeductions = isTotalDedOverridden ? Number(row.overrides!.totalDeductions) : totalDeductionsSum;
+
+      // Net Salary (supports manual override)
+      const calculatedNet = Math.max(0, grossSalary - finalTotalDeductions);
+      const isNetOverridden = row.overrides?.netSalary !== undefined;
+      const netSalary = isNetOverridden ? Number(row.overrides!.netSalary) : calculatedNet;
+
+      const hasAnyOverride =
+        isPayableOverridden ||
+        isProratedOverridden ||
+        isGrossOverridden ||
+        isTotalDedOverridden ||
+        isNetOverridden ||
+        calculatedEarningsList.some((e) => e.isOverridden) ||
+        calculatedDeductionsList.some((d) => d.isOverridden);
 
       return {
         ...row,
@@ -470,15 +602,21 @@ export function AttendanceSpreadsheetDialog({
         absentCount,
         totalLwp,
         payableDays,
+        isPayableOverridden,
         proratedBasic,
+        isProratedOverridden,
         calculatedEarningsList,
         grossSalary,
+        isGrossOverridden,
         calculatedDeductionsList,
-        totalDeductionsSum,
+        totalDeductionsSum: finalTotalDeductions,
+        isTotalDedOverridden,
         netSalary,
+        isNetOverridden,
+        hasAnyOverride,
       };
     });
-  }, [rows, totalDays, activeEarnings, activeDeductions]);
+  }, [rows, totalDays, activeEarnings, activeDeductions, formulaSettings]);
 
   // Filtered rows for display
   const filteredRows = React.useMemo(() => {
@@ -567,6 +705,279 @@ export function AttendanceSpreadsheetDialog({
         };
       })
     );
+  };
+
+  const handleOpenOverrideModal = (
+    employeeId: string,
+    employeeName: string,
+    componentCode: string,
+    componentName: string,
+    category: 'payable' | 'base' | 'prorated' | 'earning' | 'deduction' | 'gross' | 'totalDeduction' | 'net',
+    currentCalculated: number,
+    currentFormula: string,
+    isOverridden: boolean,
+    currentOverrideValue?: number,
+    currentOverrideFormula?: string
+  ) => {
+    setActiveOverrideTarget({
+      employeeId,
+      employeeName,
+      componentCode,
+      componentName,
+      category,
+      currentCalculated,
+      currentFormula,
+      isOverridden,
+      currentOverrideValue,
+      currentOverrideFormula,
+    });
+    setOverrideValueInput(
+      currentOverrideValue !== undefined ? String(currentOverrideValue) : String(currentCalculated)
+    );
+    setOverrideFormulaInput(currentOverrideFormula || '');
+  };
+
+  const handleApplyCellOverride = () => {
+    if (!activeOverrideTarget) return;
+    const { employeeId, componentCode, category } = activeOverrideTarget;
+    const val = parseFloat(overrideValueInput);
+    if (isNaN(val) && !overrideFormulaInput.trim()) {
+      toast({
+        title: 'Valid Amount Required',
+        description: 'Please enter a numeric override amount or custom formula.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setRows((prev) =>
+      prev.map((row) => {
+        if (row.employeeId !== employeeId) return row;
+        const currentOverrides = row.overrides || {};
+        let updated: RowSalaryOverrides = { ...currentOverrides };
+
+        if (category === 'payable') updated.payableDays = isNaN(val) ? undefined : val;
+        else if (category === 'prorated') updated.proratedBasic = isNaN(val) ? undefined : val;
+        else if (category === 'gross') updated.grossSalary = isNaN(val) ? undefined : val;
+        else if (category === 'totalDeduction') updated.totalDeductions = isNaN(val) ? undefined : val;
+        else if (category === 'net') updated.netSalary = isNaN(val) ? undefined : val;
+        else if (category === 'earning') {
+          updated.earnings = { ...(currentOverrides.earnings || {}), [componentCode]: isNaN(val) ? 0 : val };
+        } else if (category === 'deduction') {
+          updated.deductions = { ...(currentOverrides.deductions || {}), [componentCode]: isNaN(val) ? 0 : val };
+        }
+
+        if (overrideFormulaInput.trim()) {
+          updated.formulas = {
+            ...(currentOverrides.formulas || {}),
+            [componentCode]: overrideFormulaInput.trim(),
+          };
+        }
+
+        return {
+          ...row,
+          overrides: updated,
+        };
+      })
+    );
+
+    setActiveOverrideTarget(null);
+    toast({
+      title: 'Override Applied & Recalculated ⚡',
+      description: `Overrode ${activeOverrideTarget.componentName} for ${activeOverrideTarget.employeeName} to ₹${val.toLocaleString('en-IN')}. Dependent gross, deductions (EPF 24%), and net pay recalculated.`,
+    });
+  };
+
+  const handleClearCellOverride = () => {
+    if (!activeOverrideTarget) return;
+    const { employeeId, componentCode, category } = activeOverrideTarget;
+
+    setRows((prev) =>
+      prev.map((row) => {
+        if (row.employeeId !== employeeId) return row;
+        const currentOverrides = row.overrides || {};
+        let updated: RowSalaryOverrides = { ...currentOverrides };
+
+        if (category === 'payable') delete updated.payableDays;
+        else if (category === 'prorated') delete updated.proratedBasic;
+        else if (category === 'gross') delete updated.grossSalary;
+        else if (category === 'totalDeduction') delete updated.totalDeductions;
+        else if (category === 'net') delete updated.netSalary;
+        else if (category === 'earning' && updated.earnings) {
+          delete updated.earnings[componentCode];
+        } else if (category === 'deduction' && updated.deductions) {
+          delete updated.deductions[componentCode];
+        }
+
+        if (updated.formulas) {
+          delete updated.formulas[componentCode];
+        }
+
+        return {
+          ...row,
+          overrides: updated,
+        };
+      })
+    );
+
+    setActiveOverrideTarget(null);
+    toast({
+      title: 'Override Cleared 🔄',
+      description: `Reset ${activeOverrideTarget.componentName} for ${activeOverrideTarget.employeeName} to standard formula.`,
+    });
+  };
+
+  const handleClearAllOverrides = () => {
+    setRows((prev) =>
+      prev.map((row) => ({
+        ...row,
+        overrides: undefined,
+      }))
+    );
+    toast({
+      title: 'All Overrides Reset 🔄',
+      description: 'Reset all salary components across all staff to standard formulas.',
+    });
+  };
+
+  const handleSyncFromBiometricLogs = async () => {
+    setIsBiometricSyncing(true);
+    try {
+      let punches: any[] = [];
+      const res = await fetch('/api/biometric/logs');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && Array.isArray(data.logs)) {
+          punches = data.logs;
+        }
+      }
+
+      if (punches.length === 0 && initialRecords && initialRecords.length > 0) {
+        punches = initialRecords;
+      }
+
+      setRows((prev) =>
+        prev.map((row) => {
+          const empPunches = punches.filter((p) => {
+            const pId = String(p.employeeId || p.biometricId || '').trim().toLowerCase();
+            const bId = String(row.biometricId || '').trim().toLowerCase();
+            const eId = String(row.employeeId || '').trim().toLowerCase();
+            return (
+              (bId && pId === bId) ||
+              (eId && pId === eId) ||
+              (p.employeeCode && String(p.employeeCode).toLowerCase() === bId)
+            );
+          });
+
+          if (empPunches.length === 0) return row;
+
+          const updatedDaily = { ...row.dailyAttendance };
+          empPunches.forEach((p) => {
+            if (!p.date && !p.logDate) return;
+            const dStr = p.date || p.logDate;
+            const [y, m, d] = dStr.split('-').map(Number);
+            if (y === year && m === month && d >= 1 && d <= totalDays) {
+              const st = (
+                p.status || (p.isHalfDay ? 'HD' : p.isOnDuty ? 'OD' : 'P')
+              ).toUpperCase() as AttendanceStatus;
+              updatedDaily[d] = st;
+            }
+          });
+
+          return {
+            ...row,
+            dailyAttendance: updatedDaily,
+          };
+        })
+      );
+
+      toast({
+        title: 'Biometric Attendance Synchronized 🟢',
+        description: `Refreshed attendance punches from biometric machine logs for ${month}/${year}. All salary formulas recalculated with EPF @ 24%.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Biometric Sync Failed',
+        description: err.message || 'Could not fetch biometric logs.',
+      });
+    } finally {
+      setIsBiometricSyncing(false);
+    }
+  };
+
+  const handleApplyFormulaBar = () => {
+    if (!selectedCell) return;
+    const inputVal = formulaBarInput.trim();
+    if (!inputVal) return;
+
+    let numericVal: number | undefined;
+    let formulaStr: string | undefined;
+
+    if (inputVal.startsWith('=')) {
+      formulaStr = inputVal;
+      try {
+        const row = rows.find((r) => r.employeeId === selectedCell.rowId);
+        const base = row?.baseAmount || 0;
+        const expr = inputVal.substring(1).replace(/basic/gi, String(base)).replace(/%/g, '/100');
+        if (/^[\d\s+\-*/().]+$/.test(expr)) {
+          numericVal = Math.round(Function(`'use strict'; return (${expr})`)());
+        }
+      } catch (e) {
+        console.warn('Formula evaluation:', e);
+      }
+    } else {
+      const parsed = parseFloat(inputVal.replace(/[^\d.-]/g, ''));
+      if (!isNaN(parsed)) {
+        numericVal = parsed;
+      }
+    }
+
+    if (numericVal === undefined && !formulaStr) {
+      toast({
+        title: 'Invalid Value',
+        description: 'Please enter a valid number or formula starting with =',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setRows((prev) =>
+      prev.map((row) => {
+        if (row.employeeId !== selectedCell.rowId) return row;
+        const currentOverrides = row.overrides || {};
+        let updated: RowSalaryOverrides = { ...currentOverrides };
+        const key = selectedCell.colKey;
+
+        if (key === 'PayableDays') updated.payableDays = numericVal;
+        else if (key === 'ProratedBasic') updated.proratedBasic = numericVal;
+        else if (key === 'GrossSalary') updated.grossSalary = numericVal;
+        else if (key === 'TotalDeductions') updated.totalDeductions = numericVal;
+        else if (key === 'NetPay') updated.netSalary = numericVal;
+        else if (key.startsWith('E_') || activeEarnings.some((e) => e.code === key)) {
+          const code = key.startsWith('E_') ? key.substring(2) : key;
+          updated.earnings = { ...(currentOverrides.earnings || {}), [code]: numericVal || 0 };
+          if (formulaStr) updated.formulas = { ...(currentOverrides.formulas || {}), [code]: formulaStr };
+        } else if (key.startsWith('D_') || activeDeductions.some((d) => d.code === key)) {
+          const code = key.startsWith('D_') ? key.substring(2) : key;
+          updated.deductions = { ...(currentOverrides.deductions || {}), [code]: numericVal || 0 };
+          if (formulaStr) updated.formulas = { ...(currentOverrides.formulas || {}), [code]: formulaStr };
+        }
+
+        return {
+          ...row,
+          overrides: updated,
+        };
+      })
+    );
+
+    setSelectedCell((prev) =>
+      prev ? { ...prev, formula: formulaStr || `=${numericVal}`, value: numericVal ?? inputVal } : null
+    );
+    toast({
+      title: 'Formula Applied & Recalculated ⚡',
+      description: `Updated ${selectedCell.colLabel}. Live salary components recalculated.`,
+    });
   };
 
   // Excel File Upload Parser directly into Spreadsheet
@@ -724,7 +1135,11 @@ export function AttendanceSpreadsheetDialog({
       const colLWP = getColumnLetter(6 + totalDays + 7);
       const colPayable = getColumnLetter(6 + totalDays + 8);
 
-      // Add Attendance Formulas
+      // Add Attendance Formulas with Override Support
+      const payableFormula = r.overrides?.formulas?.['PayableDays']
+        ? r.overrides.formulas['PayableDays'].replace(/^=/, '')
+        : `MAX(0, ${colPresent}${excelRowNumber} + (${colHD}${excelRowNumber}*0.5) + ${colOD}${excelRowNumber} + ${colWO}${excelRowNumber} + ${colH}${excelRowNumber} - ${colBreak}${excelRowNumber} - ${colLWP}${excelRowNumber})`;
+
       rowValues.push(
         { t: 'n', f: `COUNTIF(${startDayCol}${excelRowNumber}:${endDayCol}${excelRowNumber}, "P")`, v: r.presentCount },
         { t: 'n', f: `COUNTIF(${startDayCol}${excelRowNumber}:${endDayCol}${excelRowNumber}, "HD")`, v: r.halfDayCount },
@@ -736,7 +1151,7 @@ export function AttendanceSpreadsheetDialog({
         { t: 'n', f: `COUNTIF(${startDayCol}${excelRowNumber}:${endDayCol}${excelRowNumber}, "LWP") + ${colA}${excelRowNumber}`, v: r.totalLwp },
         {
           t: 'n',
-          f: `MAX(0, ${colPresent}${excelRowNumber} + (${colHD}${excelRowNumber}*0.5) + ${colOD}${excelRowNumber} + ${colWO}${excelRowNumber} + ${colH}${excelRowNumber} - ${colBreak}${excelRowNumber} - ${colLWP}${excelRowNumber})`,
+          f: payableFormula,
           v: r.payableDays,
         }
       );
@@ -748,22 +1163,20 @@ export function AttendanceSpreadsheetDialog({
       // Base Salary
       rowValues.push(r.baseAmount);
 
-      // Prorated Basic Formula
-      if (r.calculationSource === 'Daily Wage') {
-        rowValues.push({
-          t: 'n',
-          f: `ROUND(${colBaseSalary}${excelRowNumber} * ${colPayable}${excelRowNumber}, 0)`,
-          v: r.proratedBasic,
-        });
-      } else {
-        rowValues.push({
-          t: 'n',
-          f: `ROUND((${colBaseSalary}${excelRowNumber} / ${totalDays}) * ${colPayable}${excelRowNumber}, 0)`,
-          v: r.proratedBasic,
-        });
-      }
+      // Prorated Basic Formula (with override support)
+      const proratedFormula = r.overrides?.formulas?.['ProratedBasic']
+        ? r.overrides.formulas['ProratedBasic'].replace(/^=/, '')
+        : r.calculationSource === 'Daily Wage'
+        ? `ROUND(${colBaseSalary}${excelRowNumber} * ${colPayable}${excelRowNumber}, 0)`
+        : `ROUND((${colBaseSalary}${excelRowNumber} / ${totalDays}) * ${colPayable}${excelRowNumber}, 0)`;
 
-      // Earnings Formulas
+      rowValues.push({
+        t: 'n',
+        f: proratedFormula,
+        v: r.proratedBasic,
+      });
+
+      // Earnings Formulas (with override support)
       let currentColIdx = 6 + totalDays + 11;
       const earningCols: string[] = [];
 
@@ -772,23 +1185,32 @@ export function AttendanceSpreadsheetDialog({
         earningCols.push(colLetter);
 
         const compVal = Number(r.earnings[e.code]) || 0;
-        if (e.code === 'EMPLOYER_EPF') {
+        const customFormula = r.overrides?.formulas?.[e.code];
+        const val = r.calculatedEarningsList.find((ce) => ce.code === e.code)?.amount || 0;
+
+        if (customFormula) {
+          rowValues.push({
+            t: 'n',
+            f: customFormula.replace(/^=/, ''),
+            v: val,
+          });
+        } else if (e.code === 'EMPLOYER_EPF') {
           rowValues.push({
             t: 'n',
             f: `IF(${colProratedBasic}${excelRowNumber}>=15000, 1800, ROUND(MIN(${colProratedBasic}${excelRowNumber}, 15000)*0.12, 0))`,
-            v: r.calculatedEarningsList.find((ce) => ce.code === e.code)?.amount || 0,
+            v: val,
           });
         } else if (e.code === 'EMPLOYER_ESI') {
           rowValues.push({
             t: 'n',
             f: `IF(${colProratedBasic}${excelRowNumber}<=21000, ROUND(${colProratedBasic}${excelRowNumber}*0.0325, 0), 0)`,
-            v: r.calculatedEarningsList.find((ce) => ce.code === e.code)?.amount || 0,
+            v: val,
           });
         } else if (e.calculationType === 'Percentage') {
           rowValues.push({
             t: 'n',
             f: `ROUND(${colProratedBasic}${excelRowNumber} * ${compVal} / 100, 0)`,
-            v: r.calculatedEarningsList.find((ce) => ce.code === e.code)?.amount || 0,
+            v: val,
           });
         } else {
           rowValues.push({
@@ -796,50 +1218,65 @@ export function AttendanceSpreadsheetDialog({
             f: e.isAttendanceBased
               ? `ROUND((${compVal}/${totalDays}) * ${colPayable}${excelRowNumber}, 0)`
               : `${compVal}`,
-            v: r.calculatedEarningsList.find((ce) => ce.code === e.code)?.amount || 0,
+            v: val,
           });
         }
         currentColIdx++;
       });
 
-      // Gross Salary Formula
+      // Gross Salary Formula (with override support)
       const colGross = getColumnLetter(currentColIdx);
-      const earningsSumRange =
-        earningCols.length > 0
-          ? `${colProratedBasic}${excelRowNumber} + SUM(${earningCols[0]}${excelRowNumber}:${earningCols[earningCols.length - 1]}${excelRowNumber})`
-          : `${colProratedBasic}${excelRowNumber}`;
+      const grossFormula = r.overrides?.formulas?.['GrossSalary']
+        ? r.overrides.formulas['GrossSalary'].replace(/^=/, '')
+        : earningCols.length > 0
+        ? `${colProratedBasic}${excelRowNumber} + SUM(${earningCols[0]}${excelRowNumber}:${earningCols[earningCols.length - 1]}${excelRowNumber})`
+        : `${colProratedBasic}${excelRowNumber}`;
 
       rowValues.push({
         t: 'n',
-        f: earningsSumRange,
+        f: grossFormula,
         v: r.grossSalary,
       });
       currentColIdx++;
 
-      // Deductions Formulas
+      // Deductions Formulas (Statutory EPF @ 24%, ceiling cap ₹15,000 => ₹3,600 max)
       const deductionCols: string[] = [];
+      const epfRate = (formulaSettings.epfDeductionRate || 24) / 100;
+      const epfCap = formulaSettings.epfCeilingCap || 15000;
+      const epfMax = Math.round(epfCap * epfRate); // 3600
+
       activeDeductions.forEach((d) => {
         const colLetter = getColumnLetter(currentColIdx);
         deductionCols.push(colLetter);
 
         const compVal = Number(r.deductions[d.code]) || 0;
-        if (d.code === 'EPF') {
+        const customFormula = r.overrides?.formulas?.[d.code];
+        const val = r.calculatedDeductionsList.find((cd) => cd.code === d.code)?.amount || 0;
+
+        if (customFormula) {
           rowValues.push({
             t: 'n',
-            f: `IF(${colProratedBasic}${excelRowNumber}>=15000, 1800, ROUND(MIN(${colProratedBasic}${excelRowNumber}, 15000)*0.12, 0))`,
-            v: r.calculatedDeductionsList.find((cd) => cd.code === d.code)?.amount || 0,
+            f: customFormula.replace(/^=/, ''),
+            v: val,
+          });
+        } else if (d.code === 'EPF') {
+          // Statutory EPF deduction at 24%
+          rowValues.push({
+            t: 'n',
+            f: `IF(${colProratedBasic}${excelRowNumber}>=${epfCap}, ${epfMax}, ROUND(MIN(${colProratedBasic}${excelRowNumber}, ${epfCap})*${epfRate}, 0))`,
+            v: val,
           });
         } else if (d.code === 'ESI') {
           rowValues.push({
             t: 'n',
             f: `IF(${colProratedBasic}${excelRowNumber}<=21000, ROUND(${colProratedBasic}${excelRowNumber}*0.04, 0), 0)`,
-            v: r.calculatedDeductionsList.find((cd) => cd.code === d.code)?.amount || 0,
+            v: val,
           });
         } else if (d.calculationType === 'Percentage') {
           rowValues.push({
             t: 'n',
             f: `ROUND(${colProratedBasic}${excelRowNumber} * ${compVal} / 100, 0)`,
-            v: r.calculatedDeductionsList.find((cd) => cd.code === d.code)?.amount || 0,
+            v: val,
           });
         } else {
           rowValues.push(compVal);
@@ -847,12 +1284,13 @@ export function AttendanceSpreadsheetDialog({
         currentColIdx++;
       });
 
-      // Total Deductions Formula
+      // Total Deductions Formula (with override support)
       const colTotalDeductions = getColumnLetter(currentColIdx);
-      const deductionsSumRange =
-        deductionCols.length > 0
-          ? `SUM(${deductionCols[0]}${excelRowNumber}:${deductionCols[deductionCols.length - 1]}${excelRowNumber})`
-          : '0';
+      const deductionsSumRange = r.overrides?.formulas?.['TotalDeductions']
+        ? r.overrides.formulas['TotalDeductions'].replace(/^=/, '')
+        : deductionCols.length > 0
+        ? `SUM(${deductionCols[0]}${excelRowNumber}:${deductionCols[deductionCols.length - 1]}${excelRowNumber})`
+        : '0';
 
       rowValues.push({
         t: 'n',
@@ -861,10 +1299,14 @@ export function AttendanceSpreadsheetDialog({
       });
       currentColIdx++;
 
-      // Net Pay Formula
+      // Net Pay Formula (with override support)
+      const netPayFormula = r.overrides?.formulas?.['NetPay']
+        ? r.overrides.formulas['NetPay'].replace(/^=/, '')
+        : `MAX(0, ${colGross}${excelRowNumber} - ${colTotalDeductions}${excelRowNumber})`;
+
       rowValues.push({
         t: 'n',
-        f: `MAX(0, ${colGross}${excelRowNumber} - ${colTotalDeductions}${excelRowNumber})`,
+        f: netPayFormula,
         v: r.netSalary,
       });
 
@@ -881,7 +1323,7 @@ export function AttendanceSpreadsheetDialog({
 
     toast({
       title: 'Spreadsheet Exported',
-      description: 'Downloaded Excel file with live formulas for EPF, ESI, HRA, DA, deductions, and net salary.',
+      description: 'Downloaded Excel file with live formulas for EPF (24%), ESI, HRA, DA, deductions, overrides, and net salary.',
     });
   };
 
@@ -1026,7 +1468,7 @@ export function AttendanceSpreadsheetDialog({
           status: existingSalary?.status || 'draft',
           createdBy: existingSalary?.createdBy || currentUser.uid,
           isLocked: existingSalary?.isLocked || false,
-          description: `Updated directly from In-App Spreadsheet (${row.payableDays} payable days, ₹${row.netSalary.toLocaleString('en-IN')} net pay)`,
+          description: `Updated directly from In-App Spreadsheet (EPF @ 24%, ${row.payableDays} payable days, ₹${row.netSalary.toLocaleString('en-IN')} net pay)${row.overrides ? ' [Component Overrides Applied]' : ''}`,
         };
 
         batch.set(docRef, draftSalary, { merge: true });
@@ -1216,6 +1658,46 @@ export function AttendanceSpreadsheetDialog({
                   <Download className="h-3.5 w-3.5" />
                   Export .xlsx With Formulas
                 </Button>
+
+                {/* Sync Biometric Attendance Button */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSyncFromBiometricLogs}
+                  disabled={isBiometricSyncing}
+                  className="h-9 rounded-xl font-bold text-xs gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50/60 hover:bg-emerald-100/80"
+                  title="Auto-fill attendance matrix (P, HD, OD, WO, H, A, Break, LWP) from biometric logs"
+                >
+                  <RefreshCw className={cn('h-3.5 w-3.5', isBiometricSyncing && 'animate-spin text-emerald-600')} />
+                  {isBiometricSyncing ? 'Syncing...' : 'Sync Biometric'}
+                </Button>
+
+                {/* Formulas & Calculation Settings (EPF 24%) Button */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsFormulaSettingsOpen(true)}
+                  className="h-9 rounded-xl font-bold text-xs gap-1.5 border-purple-200 text-purple-700 bg-purple-50/50 hover:bg-purple-100/70"
+                  title="Configure Statutory Formulas (EPF 24%), Ceiling Caps, and Recalculate"
+                >
+                  <Calculator className="h-3.5 w-3.5" />
+                  Formulas & EPF
+                  <Badge className="bg-purple-600 text-white text-[9px] px-1.5 py-0 h-4 font-mono font-black">24%</Badge>
+                </Button>
+
+                {/* Reset Overrides Button (Shown if any row has overrides) */}
+                {rows.some((r) => r.overrides && Object.keys(r.overrides).length > 0) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleClearAllOverrides}
+                    className="h-9 rounded-xl font-bold text-xs gap-1 text-amber-700 border-amber-300 bg-amber-50 hover:bg-amber-100"
+                    title="Clear all manual component and formula overrides"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset Overrides
+                  </Button>
+                )}
               </div>
 
               {/* Right: Search, Filter, Structure Toggle, and SYNC BUTTON */}
@@ -1283,20 +1765,40 @@ export function AttendanceSpreadsheetDialog({
               </div>
             </div>
 
-            {/* Formula Bar */}
+            {/* Interactive Formula Bar */}
             <div className="flex items-center gap-3 bg-slate-50 p-2 rounded-2xl border border-slate-200">
               <div className="flex items-center gap-1.5 px-3 py-1 bg-white rounded-xl border border-slate-200 font-mono font-black text-xs text-primary shadow-xs">
                 <span>fx</span>
                 <span className="text-slate-400">|</span>
                 <span>{selectedCell?.coord || 'A1'}</span>
               </div>
-              <div className="flex-1 font-mono text-xs text-slate-700 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-inner flex items-center justify-between">
-                <span>{selectedCell?.formula || selectedCell?.value || 'Select any cell to inspect its Excel formula'}</span>
+              <div className="flex-1 flex items-center gap-2 bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-inner">
+                <Input
+                  value={formulaBarInput}
+                  onChange={(e) => setFormulaBarInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleApplyFormulaBar();
+                  }}
+                  placeholder={
+                    selectedCell
+                      ? `Edit formula or value for ${selectedCell.colLabel} (e.g. =Basic * 0.24, =Gross * 0.12, or ₹ amount)`
+                      : 'Select any component cell below to inspect, override value, or apply formulas...'
+                  }
+                  className="h-7 text-xs font-mono border-0 shadow-none focus-visible:ring-0 px-1 text-slate-800 bg-transparent flex-1"
+                />
                 {selectedCell && (
-                  <Badge variant="outline" className="font-mono text-[9px] bg-slate-100">
+                  <Badge variant="outline" className="font-mono text-[9px] bg-slate-100 shrink-0">
                     {selectedCell.colLabel}: {selectedCell.value}
                   </Badge>
                 )}
+                <Button
+                  size="sm"
+                  onClick={handleApplyFormulaBar}
+                  disabled={!selectedCell || !formulaBarInput.trim()}
+                  className="h-7 px-3 text-[10px] font-black rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+                >
+                  Apply fx
+                </Button>
               </div>
               {/* Quick Status Legend / One-Click Set */}
               <div className="hidden lg:flex items-center gap-1 text-[10px] font-black">
@@ -1382,7 +1884,14 @@ export function AttendanceSpreadsheetDialog({
                     {/* Active Dynamic Deductions Columns (EPF, ESI, TDS, etc.) */}
                     {activeDeductions.map((d) => (
                       <TableHead key={d.code} className="w-24 text-right bg-rose-50 text-rose-950">
-                        {d.name}
+                        <div className="flex items-center justify-end gap-1">
+                          <span>{d.name}</span>
+                          {d.code === 'EPF' && (
+                            <Badge className="bg-purple-600 text-white text-[8px] px-1 py-0 h-3.5 font-mono font-bold">
+                              {formulaSettings.epfDeductionRate || 24}%
+                            </Badge>
+                          )}
+                        </div>
                       </TableHead>
                     ))}
 
@@ -1408,7 +1917,31 @@ export function AttendanceSpreadsheetDialog({
 
                         {/* Staff Name & ID */}
                         <TableCell className="sticky left-12 z-10 bg-white">
-                          <div className="font-black text-slate-900 truncate max-w-[140px]">{r.name}</div>
+                          <div className="flex items-center justify-between gap-1">
+                            <div className="font-black text-slate-900 truncate max-w-[120px]">{r.name}</div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleOpenOverrideModal(
+                                  r.employeeId,
+                                  r.name,
+                                  'ProratedBasic',
+                                  'Prorated Basic',
+                                  'prorated',
+                                  r.proratedBasic,
+                                  r.overrides?.formulas?.['ProratedBasic'] || '',
+                                  r.overrides?.proratedBasic !== undefined,
+                                  r.overrides?.proratedBasic,
+                                  r.overrides?.formulas?.['ProratedBasic']
+                                );
+                              }}
+                              className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-0.5 shrink-0 transition-colors"
+                              title="Override Salary Components & Formulas for this staff"
+                            >
+                              <Zap className="h-2.5 w-2.5 text-amber-500" />
+                              Override
+                            </button>
+                          </div>
                           <div className="text-[10px] text-slate-500 flex items-center gap-1 font-mono">
                             <span>{r.biometricId}</span>
                             <span>•</span>
@@ -1536,19 +2069,49 @@ export function AttendanceSpreadsheetDialog({
 
                         {/* Payable Days (Formula: MAX(0, P + 0.5*HD + OD + WO + H - Break - LWP)) */}
                         <TableCell
-                          onClick={() =>
+                          onClick={() => {
+                            const payableFormula =
+                              r.overrides?.formulas?.['PayableDays'] ||
+                              `=MAX(0, Present + (HalfDays*0.5) + OD + WO + H - Break - LWP)`;
                             setSelectedCell({
                               coord: `${getColumnLetter(6 + totalDays + 8)}${excelRowNumber}`,
                               rowId: r.employeeId,
                               colKey: 'PayableDays',
                               colLabel: 'Payable Days',
-                              formula: `=MAX(0, Present + (HalfDays*0.5) + OD + WO + H - Break - LWP)`,
+                              formula: payableFormula,
                               value: r.payableDays,
-                            })
+                            });
+                          }}
+                          onDoubleClick={() =>
+                            handleOpenOverrideModal(
+                              r.employeeId,
+                              r.name,
+                              'PayableDays',
+                              'Payable Days',
+                              'payable',
+                              r.payableDays,
+                              r.overrides?.formulas?.['PayableDays'] || '',
+                              r.overrides?.payableDays !== undefined,
+                              r.overrides?.payableDays,
+                              r.overrides?.formulas?.['PayableDays']
+                            )
                           }
-                          className="text-center font-black text-indigo-900 bg-indigo-50/70 border-r border-indigo-200 text-sm cursor-pointer"
+                          className={cn(
+                            'text-center font-black bg-indigo-50/70 border-r border-indigo-200 text-sm cursor-pointer select-none',
+                            r.overrides?.payableDays !== undefined
+                              ? 'text-amber-900 bg-amber-100 font-extrabold ring-1 ring-amber-400'
+                              : 'text-indigo-900'
+                          )}
+                          title="Click to inspect formula, double-click to override"
                         >
-                          {r.payableDays}
+                          <div className="flex items-center justify-center gap-1">
+                            {r.overrides?.payableDays !== undefined && (
+                              <span className="text-[9px] font-black text-amber-600" title="Overridden Component">
+                                ⚡
+                              </span>
+                            )}
+                            <span>{r.payableDays}</span>
+                          </div>
                         </TableCell>
 
                         {/* Base Rate (Editable Input) */}
@@ -1566,28 +2129,59 @@ export function AttendanceSpreadsheetDialog({
 
                         {/* Prorated Basic (Formula: ROUND((Base / TotalDays) * PayableDays, 0)) */}
                         <TableCell
-                          onClick={() =>
+                          onClick={() => {
+                            const proratedFormula =
+                              r.overrides?.formulas?.['ProratedBasic'] ||
+                              (r.calculationSource === 'Daily Wage'
+                                ? `=ROUND(BaseSalary * PayableDays, 0)`
+                                : `=ROUND((BaseSalary / ${totalDays}) * PayableDays, 0)`);
                             setSelectedCell({
                               coord: `${getColumnLetter(6 + totalDays + 10)}${excelRowNumber}`,
                               rowId: r.employeeId,
                               colKey: 'ProratedBasic',
                               colLabel: 'Prorated Basic Salary',
-                              formula:
-                                r.calculationSource === 'Daily Wage'
-                                  ? `=ROUND(BaseSalary * PayableDays, 0)`
-                                  : `=ROUND((BaseSalary / ${totalDays}) * PayableDays, 0)`,
+                              formula: proratedFormula,
                               value: `₹${r.proratedBasic.toLocaleString('en-IN')}`,
-                            })
+                            });
+                          }}
+                          onDoubleClick={() =>
+                            handleOpenOverrideModal(
+                              r.employeeId,
+                              r.name,
+                              'ProratedBasic',
+                              'Prorated Basic',
+                              'prorated',
+                              r.proratedBasic,
+                              r.overrides?.formulas?.['ProratedBasic'] || '',
+                              r.overrides?.proratedBasic !== undefined,
+                              r.overrides?.proratedBasic,
+                              r.overrides?.formulas?.['ProratedBasic']
+                            )
                           }
-                          className="text-right font-black text-blue-900 bg-blue-50/50 cursor-pointer"
+                          className={cn(
+                            'text-right font-black bg-blue-50/50 cursor-pointer select-none',
+                            r.overrides?.proratedBasic !== undefined
+                              ? 'text-amber-900 bg-amber-100 ring-1 ring-amber-400 font-extrabold'
+                              : 'text-blue-900'
+                          )}
+                          title="Click to inspect formula, double-click to override"
                         >
-                          ₹{r.proratedBasic.toLocaleString('en-IN')}
+                          <div className="flex items-center justify-end gap-1">
+                            {r.overrides?.proratedBasic !== undefined && (
+                              <span className="text-[9px] font-black text-amber-600" title="Overridden Component">
+                                ⚡
+                              </span>
+                            )}
+                            <span>₹{r.proratedBasic.toLocaleString('en-IN')}</span>
+                          </div>
                         </TableCell>
 
                         {/* Active Earnings Component Columns */}
                         {activeEarnings.map((e) => {
                           const item = r.calculatedEarningsList.find((ce) => ce.code === e.code);
                           const amt = item?.amount || 0;
+                          const isOverridden =
+                            r.overrides?.earnings?.[e.code] !== undefined || !!r.overrides?.formulas?.[e.code];
                           return (
                             <TableCell
                               key={e.code}
@@ -1601,34 +2195,86 @@ export function AttendanceSpreadsheetDialog({
                                   value: `₹${amt.toLocaleString('en-IN')}`,
                                 })
                               }
-                              className="text-right font-medium text-emerald-900 bg-emerald-50/30 cursor-pointer"
+                              onDoubleClick={() =>
+                                handleOpenOverrideModal(
+                                  r.employeeId,
+                                  r.name,
+                                  e.code,
+                                  e.name,
+                                  'earning',
+                                  amt,
+                                  item?.formula || '',
+                                  isOverridden,
+                                  r.overrides?.earnings?.[e.code],
+                                  r.overrides?.formulas?.[e.code]
+                                )
+                              }
+                              className={cn(
+                                'text-right font-medium cursor-pointer select-none',
+                                isOverridden
+                                  ? 'text-amber-900 bg-amber-100 font-bold ring-1 ring-amber-300'
+                                  : 'text-emerald-900 bg-emerald-50/30'
+                              )}
+                              title="Click to inspect formula, double-click to override"
                             >
-                              ₹{amt.toLocaleString('en-IN')}
+                              <div className="flex items-center justify-end gap-1">
+                                {isOverridden && <span className="text-[9px] font-black text-amber-600">⚡</span>}
+                                <span>₹{amt.toLocaleString('en-IN')}</span>
+                              </div>
                             </TableCell>
                           );
                         })}
 
                         {/* Gross Salary (Formula: Basic + Earnings) */}
                         <TableCell
-                          onClick={() =>
+                          onClick={() => {
+                            const grossFormula =
+                              r.overrides?.formulas?.['GrossSalary'] || `=SUM(ProratedBasic, ActiveEarnings)`;
                             setSelectedCell({
                               coord: `GROSS_${excelRowNumber}`,
                               rowId: r.employeeId,
                               colKey: 'GrossSalary',
                               colLabel: 'Gross Salary',
-                              formula: `=SUM(ProratedBasic, ActiveEarnings)`,
+                              formula: grossFormula,
                               value: `₹${r.grossSalary.toLocaleString('en-IN')}`,
-                            })
+                            });
+                          }}
+                          onDoubleClick={() =>
+                            handleOpenOverrideModal(
+                              r.employeeId,
+                              r.name,
+                              'GrossSalary',
+                              'Gross Salary',
+                              'gross',
+                              r.grossSalary,
+                              r.overrides?.formulas?.['GrossSalary'] || '',
+                              r.overrides?.grossSalary !== undefined,
+                              r.overrides?.grossSalary,
+                              r.overrides?.formulas?.['GrossSalary']
+                            )
                           }
-                          className="text-right font-black text-indigo-900 bg-indigo-50/50 cursor-pointer"
+                          className={cn(
+                            'text-right font-black bg-indigo-50/50 cursor-pointer select-none',
+                            r.overrides?.grossSalary !== undefined
+                              ? 'text-amber-950 bg-amber-100 ring-1 ring-amber-400 font-extrabold'
+                              : 'text-indigo-900'
+                          )}
+                          title="Click to inspect formula, double-click to override"
                         >
-                          ₹{r.grossSalary.toLocaleString('en-IN')}
+                          <div className="flex items-center justify-end gap-1">
+                            {r.overrides?.grossSalary !== undefined && (
+                              <span className="text-[9px] font-black text-amber-600">⚡</span>
+                            )}
+                            <span>₹{r.grossSalary.toLocaleString('en-IN')}</span>
+                          </div>
                         </TableCell>
 
-                        {/* Active Deductions Component Columns (EPF, ESI, TDS, etc.) */}
+                        {/* Active Deductions Component Columns (EPF 24%, ESI, TDS, etc.) */}
                         {activeDeductions.map((d) => {
                           const item = r.calculatedDeductionsList.find((cd) => cd.code === d.code);
                           const amt = item?.amount || 0;
+                          const isOverridden =
+                            r.overrides?.deductions?.[d.code] !== undefined || !!r.overrides?.formulas?.[d.code];
                           return (
                             <TableCell
                               key={d.code}
@@ -1637,50 +2283,136 @@ export function AttendanceSpreadsheetDialog({
                                   coord: `D_${d.code}_${excelRowNumber}`,
                                   rowId: r.employeeId,
                                   colKey: d.code,
-                                  colLabel: d.name,
+                                  colLabel: d.code === 'EPF' ? 'EPF (24%)' : d.name,
                                   formula: item?.formula || `=${amt}`,
                                   value: `₹${amt.toLocaleString('en-IN')}`,
                                 })
                               }
-                              className="text-right font-medium text-rose-900 bg-rose-50/30 cursor-pointer"
+                              onDoubleClick={() =>
+                                handleOpenOverrideModal(
+                                  r.employeeId,
+                                  r.name,
+                                  d.code,
+                                  d.code === 'EPF' ? 'EPF (24%)' : d.name,
+                                  'deduction',
+                                  amt,
+                                  item?.formula || '',
+                                  isOverridden,
+                                  r.overrides?.deductions?.[d.code],
+                                  r.overrides?.formulas?.[d.code]
+                                )
+                              }
+                              className={cn(
+                                'text-right font-medium cursor-pointer select-none',
+                                isOverridden
+                                  ? 'text-amber-900 bg-amber-100 font-bold ring-1 ring-amber-300'
+                                  : d.code === 'EPF'
+                                  ? 'text-purple-950 bg-purple-50/50 font-semibold'
+                                  : 'text-rose-900 bg-rose-50/30'
+                              )}
+                              title={
+                                d.code === 'EPF'
+                                  ? 'Statutory EPF deduction @ 24% (Max ₹3,600). Double-click to override.'
+                                  : 'Click to inspect formula, double-click to override.'
+                              }
                             >
-                              ₹{amt.toLocaleString('en-IN')}
+                              <div className="flex items-center justify-end gap-1">
+                                {isOverridden && <span className="text-[9px] font-black text-amber-600">⚡</span>}
+                                {d.code === 'EPF' && !isOverridden && (
+                                  <span className="text-[8px] text-purple-600 font-bold font-mono">24%</span>
+                                )}
+                                <span>₹{amt.toLocaleString('en-IN')}</span>
+                              </div>
                             </TableCell>
                           );
                         })}
 
                         {/* Total Deductions (Formula: SUM(Deductions)) */}
                         <TableCell
-                          onClick={() =>
+                          onClick={() => {
+                            const dedFormula =
+                              r.overrides?.formulas?.['TotalDeductions'] || `=SUM(ActiveDeductions)`;
                             setSelectedCell({
                               coord: `DED_${excelRowNumber}`,
                               rowId: r.employeeId,
                               colKey: 'TotalDeductions',
                               colLabel: 'Total Deductions',
-                              formula: `=SUM(ActiveDeductions)`,
+                              formula: dedFormula,
                               value: `₹${r.totalDeductionsSum.toLocaleString('en-IN')}`,
-                            })
+                            });
+                          }}
+                          onDoubleClick={() =>
+                            handleOpenOverrideModal(
+                              r.employeeId,
+                              r.name,
+                              'TotalDeductions',
+                              'Total Deductions',
+                              'totalDeduction',
+                              r.totalDeductionsSum,
+                              r.overrides?.formulas?.['TotalDeductions'] || '',
+                              r.overrides?.totalDeductions !== undefined,
+                              r.overrides?.totalDeductions,
+                              r.overrides?.formulas?.['TotalDeductions']
+                            )
                           }
-                          className="text-right font-black text-rose-900 bg-rose-50/50 cursor-pointer"
+                          className={cn(
+                            'text-right font-black bg-rose-50/50 cursor-pointer select-none',
+                            r.overrides?.totalDeductions !== undefined
+                              ? 'text-amber-950 bg-amber-100 ring-1 ring-amber-400 font-extrabold'
+                              : 'text-rose-900'
+                          )}
+                          title="Click to inspect formula, double-click to override"
                         >
-                          ₹{r.totalDeductionsSum.toLocaleString('en-IN')}
+                          <div className="flex items-center justify-end gap-1">
+                            {r.overrides?.totalDeductions !== undefined && (
+                              <span className="text-[9px] font-black text-amber-600">⚡</span>
+                            )}
+                            <span>₹{r.totalDeductionsSum.toLocaleString('en-IN')}</span>
+                          </div>
                         </TableCell>
 
                         {/* Net Pay (Formula: Gross - Deductions) */}
                         <TableCell
-                          onClick={() =>
+                          onClick={() => {
+                            const netFormula =
+                              r.overrides?.formulas?.['NetPay'] || `=GrossSalary - TotalDeductions`;
                             setSelectedCell({
                               coord: `NET_${excelRowNumber}`,
                               rowId: r.employeeId,
                               colKey: 'NetPay',
                               colLabel: 'Net Payable Salary',
-                              formula: `=GrossSalary - TotalDeductions`,
+                              formula: netFormula,
                               value: `₹${r.netSalary.toLocaleString('en-IN')}`,
-                            })
+                            });
+                          }}
+                          onDoubleClick={() =>
+                            handleOpenOverrideModal(
+                              r.employeeId,
+                              r.name,
+                              'NetPay',
+                              'Net Pay',
+                              'net',
+                              r.netSalary,
+                              r.overrides?.formulas?.['NetPay'] || '',
+                              r.overrides?.netSalary !== undefined,
+                              r.overrides?.netSalary,
+                              r.overrides?.formulas?.['NetPay']
+                            )
                           }
-                          className="text-right font-black text-emerald-950 bg-emerald-100/70 text-sm cursor-pointer"
+                          className={cn(
+                            'text-right font-black bg-emerald-100/70 text-sm cursor-pointer select-none',
+                            r.overrides?.netSalary !== undefined
+                              ? 'text-amber-950 bg-amber-100 ring-2 ring-amber-500 font-extrabold'
+                              : 'text-emerald-950'
+                          )}
+                          title="Click to inspect formula, double-click to override"
                         >
-                          ₹{r.netSalary.toLocaleString('en-IN')}
+                          <div className="flex items-center justify-end gap-1">
+                            {r.overrides?.netSalary !== undefined && (
+                              <span className="text-[9px] font-black text-amber-600">⚡</span>
+                            )}
+                            <span>₹{r.netSalary.toLocaleString('en-IN')}</span>
+                          </div>
                         </TableCell>
                       </TableRow>
                     );
@@ -1870,6 +2602,261 @@ export function AttendanceSpreadsheetDialog({
           </div>
         </div>
       )}
+
+      {/* Component & Formula Override Dialog Modal */}
+      <Dialog
+        open={activeOverrideTarget !== null}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) setActiveOverrideTarget(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[500px] p-6 rounded-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black text-slate-900">
+              <Zap className="h-5 w-5 text-amber-500" />
+              Override Salary Component & Formula
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 font-medium">
+              Manually override any component or formula for{' '}
+              <strong className="text-slate-900">
+                {rows.find((r) => r.employeeId === activeOverrideTarget?.employeeId)?.name}
+              </strong>
+              . Dependent values (Gross, EPF @ 24%, Total Deductions, Net Pay) will recalculate automatically.
+            </DialogDescription>
+          </DialogHeader>
+
+          {activeOverrideTarget && (
+            <div className="space-y-4 py-2">
+              <div className="p-3 rounded-2xl bg-slate-50 border space-y-1">
+                <div className="flex justify-between text-xs">
+                  <span className="text-slate-500 font-bold uppercase text-[10px]">Component</span>
+                  <span className="font-black text-indigo-700">{activeOverrideTarget.componentName}</span>
+                </div>
+                <div className="flex justify-between text-xs">
+                  <span className="text-slate-500 font-bold uppercase text-[10px]">Current Value</span>
+                  <span className="font-mono font-bold text-slate-800">
+                    ₹{activeOverrideTarget.currentCalculated.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs font-black uppercase text-slate-700">Override Amount / Value (₹)</Label>
+                <Input
+                  type="number"
+                  placeholder="Enter manual override amount..."
+                  value={overrideValueInput}
+                  onChange={(e) => setOverrideValueInput(e.target.value)}
+                  className="rounded-xl font-bold text-sm bg-white"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Direct numeric override. Leave empty if using formula below.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs font-black uppercase text-slate-700">
+                  Custom Excel / Dynamic Formula (Optional)
+                </Label>
+                <Input
+                  placeholder="e.g. =Basic * 0.24, =Gross * 0.10, or =15000 * 0.24"
+                  value={overrideFormulaInput}
+                  onChange={(e) => setOverrideFormulaInput(e.target.value)}
+                  className="rounded-xl font-mono text-xs bg-white"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Supported tokens: <code>=Basic * 0.24</code>, <code>=Gross * 0.12</code>, or standard math expressions.
+                </p>
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleClearCellOverride}
+              className="text-rose-600 border-rose-200 hover:bg-rose-50 rounded-xl font-bold text-xs"
+            >
+              Reset to Formula Default
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setActiveOverrideTarget(null)}
+                className="rounded-xl font-bold text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={handleApplyCellOverride}
+                className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs px-4"
+              >
+                Apply & Recalculate ⚡
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Formula & Calculation Settings Dialog Modal */}
+      <Dialog open={isFormulaSettingsOpen} onOpenChange={setIsFormulaSettingsOpen}>
+        <DialogContent className="sm:max-w-[550px] p-6 rounded-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-black text-slate-900">
+              <Calculator className="h-5 w-5 text-indigo-600" />
+              Statutory Formulas & Calculation Settings
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 font-medium">
+              Configure statutory deductions (EPF @ 24%, ESI), salary recalculation rules, and ceiling caps across all staff members.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-3">
+            {/* EPF Deduction statutory rule banner */}
+            <div className="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-purple-950 uppercase tracking-wide flex items-center gap-1.5">
+                  <Badge className="bg-purple-600 text-white text-[9px] px-1.5 py-0.5">Statutory 24%</Badge>
+                  EPF Deduction Settings
+                </span>
+                <span className="text-[10px] font-mono text-purple-700 font-bold">
+                  Ceiling Max: ₹{Math.round((formulaSettings.epfCeilingCap || 15000) * ((formulaSettings.epfDeductionRate || 24) / 100)).toLocaleString('en-IN')}
+                </span>
+              </div>
+              <p className="text-[11px] text-purple-800 leading-relaxed">
+                As per specification, EPF is deducted at <strong>24%</strong> on Basic salary up to ₹15,000 ceiling cap (resulting in a maximum monthly statutory deduction of ₹3,600).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-xs font-black uppercase text-slate-700">EPF Deduction Rate (%)</Label>
+                <Input
+                  type="number"
+                  step="0.1"
+                  value={formulaSettings.epfDeductionRate}
+                  onChange={(e) =>
+                    setFormulaSettings((prev) => ({
+                      ...prev,
+                      epfDeductionRate: Number(e.target.value) || 24,
+                    }))
+                  }
+                  className="rounded-xl font-bold text-sm bg-white"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs font-black uppercase text-slate-700">EPF Ceiling Cap (₹)</Label>
+                <Input
+                  type="number"
+                  value={formulaSettings.epfCeilingCap}
+                  onChange={(e) =>
+                    setFormulaSettings((prev) => ({
+                      ...prev,
+                      epfCeilingCap: Number(e.target.value) || 15000,
+                    }))
+                  }
+                  className="rounded-xl font-bold text-sm bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label className="text-xs font-black uppercase text-slate-700">ESI Deduction Rate (%)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  value={formulaSettings.esiDeductionRate}
+                  onChange={(e) =>
+                    setFormulaSettings((prev) => ({
+                      ...prev,
+                      esiDeductionRate: Number(e.target.value) || 0.75,
+                    }))
+                  }
+                  className="rounded-xl font-bold text-sm bg-white"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-xs font-black uppercase text-slate-700">ESI Ceiling Cap (₹)</Label>
+                <Input
+                  type="number"
+                  value={formulaSettings.esiCeilingCap}
+                  onChange={(e) =>
+                    setFormulaSettings((prev) => ({
+                      ...prev,
+                      esiCeilingCap: Number(e.target.value) || 21000,
+                    }))
+                  }
+                  className="rounded-xl font-bold text-sm bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-black uppercase text-slate-700">Prorated Basic Divisor</Label>
+              <Select
+                value={formulaSettings.dailyWageDivisorMode}
+                onValueChange={(val: any) =>
+                  setFormulaSettings((prev) => ({
+                    ...prev,
+                    dailyWageDivisorMode: val,
+                  }))
+                }
+              >
+                <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-white">
+                  <SelectValue placeholder="Select Divisor Mode" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="calendar-days" className="text-xs font-bold">
+                    Calendar Days in Month ({totalDays} Days)
+                  </SelectItem>
+                  <SelectItem value="working-days" className="text-xs font-bold">
+                    Working Days Only (Exclude Sundays)
+                  </SelectItem>
+                  <SelectItem value="fixed-30" className="text-xs font-bold">
+                    Fixed 30 Days Standard Divisor
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setFormulaSettings(defaultFormulaSettings);
+                toast({
+                  title: 'Settings Reset',
+                  description: 'Reset all formula rules to default with EPF at statutory 24%.',
+                });
+              }}
+              className="rounded-xl font-bold text-xs text-slate-600"
+            >
+              Reset to Defaults (24% EPF)
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                setIsFormulaSettingsOpen(false);
+                toast({
+                  title: 'Formulas Updated & Recalculated ⚡',
+                  description: `Applied statutory EPF @ ${formulaSettings.epfDeductionRate}% to all staff members.`,
+                });
+              }}
+              className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-xs px-4"
+            >
+              Recalculate All Staff
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 

@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert } from 'lucide-react';
+import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -518,6 +518,16 @@ export const SalaryTable = ({
                                 {actions.includes('reject') && <Button variant="destructive" size="sm" className="h-8 rounded-xl font-black text-[10px] uppercase shadow-md" onClick={() => onAction(salary.id, 'reject')}><X className="mr-2 h-3.5 w-3.5" /> Reject</Button>}
                                 {actions.includes('hold') && <HoldSalaryDialog salary={salary} onConfirm={(reason) => onAction(salary.id, 'hold', reason)} />}
                                 {actions.includes('retract') && <Button variant="outline" size="sm" className="h-8 rounded-xl font-bold h-8 text-[10px] uppercase text-muted-foreground hover:bg-muted" onClick={() => onAction(salary.id, 'retract')}><Undo className="mr-2 h-4 w-4" /> Retract</Button>}
+                                {actions.includes('override') && (
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 rounded-xl font-black text-[9px] uppercase border-amber-300 text-amber-700 bg-amber-50/70 hover:bg-amber-100 gap-1.5 shadow-xs"
+                                    onClick={() => onAction(salary.id, 'override')}
+                                  >
+                                    <Zap className="h-3.5 w-3.5 text-amber-500 fill-amber-500" /> Overrides
+                                  </Button>
+                                )}
                                 {actions.includes('edit') && <Button variant="outline" size="sm" className="h-8 rounded-xl font-black text-[9px] uppercase border-amber-200 text-amber-600 hover:bg-amber-50" onClick={() => onAction(salary.id, 'edit')}><Edit className="mr-2 h-3.5 w-3.5" /> Modify</Button>}
                                 {actions.includes('delete') && <AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-full text-destructive hover:bg-destructive/10" disabled={salary.isLocked}><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Record?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm">Action is irreversible.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => onAction(salary.id, 'delete')} className="rounded-2xl font-black bg-destructive text-white shadow-lg">Delete Record</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>}
                             </div>

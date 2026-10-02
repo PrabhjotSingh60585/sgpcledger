@@ -341,9 +341,18 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਬੈਂਕਿੰਗ' : 'BANKING',
       items: [
-        { href: '/dashboard/brs', label: isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ' : 'BRS', icon: Scale, color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-blue-700', duty: 'canManageBRS', featureId: 'brs' },
-        { href: '/dashboard/cheque-register', label: isPunjabi ? 'ਚੈੱਕ ਰਜਿਸਟਰ' : 'Cheques', icon: FileCheck2, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-red-800', duty: 'canManageCheques', featureId: 'cheque' },
-        { href: '/dashboard/my-bank-details', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts', icon: Landmark, color: 'bg-gradient-to-br from-blue-400 via-indigo-600 to-blue-800', duty: 'canManageBankDetails', featureId: 'bank' },
+        {
+          href: '/dashboard/banking',
+          label: isPunjabi ? 'ਬੈਂਕਿੰਗ' : 'Banking',
+          icon: Landmark,
+          color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-blue-800',
+          featureId: 'bank',
+          subItems: [
+            { href: '/dashboard/banking?tab=brs', label: isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ' : 'BRS Reconciliation', icon: Scale },
+            { href: '/dashboard/banking?tab=cheques', label: isPunjabi ? 'ਚੈੱਕ ਰਜਿਸਟਰ' : 'Cheques', icon: FileCheck2 },
+            { href: '/dashboard/banking?tab=accounts', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts', icon: Landmark },
+          ]
+        },
       ]
     },
     {
@@ -356,7 +365,6 @@ export function AppSidebar() {
           color: 'bg-gradient-to-br from-sky-400 via-indigo-500 to-purple-700',
           featureId: 'communication',
         },
-        { href: '/dashboard/parties', label: isPunjabi ? 'ਪਾਰਟੀਆਂ' : 'Vendors', icon: Users, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-700', roles: ['admin', 'branch'], duty: 'canManageParties', featureId: 'beneficiaries' },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'Workflows', icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', roles: ['admin'], featureId: 'workflows' },
         {
           href: '/dashboard/surveys',

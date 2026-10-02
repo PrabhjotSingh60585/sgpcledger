@@ -110,6 +110,7 @@ function BiometricUploadCard() {
     currentUserProfile,
     employeeGroups,
     getGroupName,
+    isSuperAdmin,
   } = useData();
   const firestore = useFirestore();
   const db = firestore;
@@ -1690,15 +1691,17 @@ function BiometricUploadCard() {
               Download Template (.xlsx)
             </Button>
 
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-emerald-300 text-emerald-800 hover:bg-emerald-50 gap-1.5 shadow-xs"
-              onClick={() => setBiometricApiOpen(true)}
-            >
-              <Settings2 className="h-3.5 w-3.5 text-emerald-600" />
-              SQL & Machine Settings
-            </Button>
+            {isSuperAdmin && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-11 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-emerald-300 text-emerald-800 hover:bg-emerald-50 gap-1.5 shadow-xs"
+                onClick={() => setBiometricApiOpen(true)}
+              >
+                <Settings2 className="h-3.5 w-3.5 text-emerald-600" />
+                SQL & Machine Settings
+              </Button>
+            )}
           </div>
         </div>
       </CardContent>

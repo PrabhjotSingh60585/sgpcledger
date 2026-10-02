@@ -32,7 +32,7 @@ const paymentFormSchema = z.object({
 type FormValues = z.infer<typeof paymentFormSchema>;
 
 export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
-  const { updatePurchaseOrder, addExpense, bankDetails, parties, currentUser, currentUserProfile, allUsers, employees, getUserName } = useData();
+  const { updatePurchaseOrder, addExpense, addCheque, bankDetails, parties, currentUser, currentUserProfile, allUsers, employees, getUserName } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
 
@@ -51,7 +51,7 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
       // 1. Calculate total amount
       const totalAmount = (po.purchaseDetails?.items || []).reduce((sum, item) => sum + (item.quantity * item.rate), 0);
       
-      // 2. Add to Expenses Ledger (this will also trigger Cheque Register if mode is Cheque)
+      // 2. Add to Expenses Ledger
       const budgetHead = parties.find(p => p.id === po.budgetHeadId);
       
       const billDocs = po.documents.filter(d => d.type === 'Vendor Bill');
@@ -77,7 +77,23 @@ export function RecordPaymentDialog({ po }: { po: PurchaseOrder }) {
           sourceBank: data.sourceBank,
       } as any, budgetHead || null);
 
-      // 3. Mark PO as Paid
+      // 3. Automatically synchronize to Cheque Register if mode is Cheque
+      if (data.mode === 'Cheque') {
+        const bank = bankDetails?.find((b: any) => b.id === data.bankAccountId);
+        const bankName = data.sourceBank || bank?.bankName || 'Institutional Bank';
+        await addCheque({
+          type: 'Outbound',
+          chequeNo: data.transactionRef || 'N/A',
+          date: new Date(data.paidAt).toISOString(),
+          amount: totalAmount,
+          partyId: po.budgetHeadId || '',
+          bankName: bankName,
+          status: 'Cleared',
+          description: `Disbursement for Purchase Order: ${po.purpose || 'Vendor Payment'} (PO: ${po.id.slice(0, 8).toUpperCase()})`,
+        } as any);
+      }
+
+      // 4. Mark PO as Paid
       await updatePurchaseOrder(po.id, po.branchId, {
         status: 'Paid',
         paymentDetails: {

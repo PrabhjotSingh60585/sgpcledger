@@ -58,18 +58,18 @@ const expenseItemSchema = z.object({
 });
 
 const expenseFormSchema = z.object({
-  paymentMode: z.enum(['Bank', 'Cash', 'To be Paid']),
+  paymentMode: z.enum(['Bank', 'Cash', 'To be Paid', 'Cheque']),
   billStatus: z.enum(['Passed Bill', 'Unpassed Bill']),
   bankAccountId: z.string().optional(),
   items: z.array(expenseItemSchema).min(1, 'You must add at least one expense item.'),
   autoAdjust: z.boolean().default(true).optional(),
 }).refine(data => {
-    if (data.paymentMode === 'Bank') {
+    if (data.paymentMode === 'Bank' || data.paymentMode === 'Cheque') {
         return !!data.bankAccountId;
     }
     return true;
 }, {
-    message: "Bank account is required for bank payments.",
+    message: "Bank account is required for bank/cheque payments.",
     path: ["bankAccountId"],
 });
 
@@ -77,7 +77,7 @@ type ExpenseFormValues = z.infer<typeof expenseFormSchema>;
 
 export function AddExpenseDialog() {
   const { user: currentUser } = useUser();
-  const { addExpense, parties, currentUserRole, bankDetails } = useData();
+  const { addExpense, addCheque, parties, currentUserRole, bankDetails } = useData();
   const { toast } = useToast();
   
   const [open, setOpen] = React.useState(false);
@@ -197,11 +197,26 @@ export function AddExpenseDialog() {
             amount: item.amount,
             description: item.description,
             billIds: item.bills as any,
-            paymentMode: data.paymentMode,
+            paymentMode: data.paymentMode === 'Cheque' ? 'Bank' : data.paymentMode,
             billStatus: data.billStatus,
             bankAccountId: data.bankAccountId || null,
             autoAdjust: data.autoAdjust,
         }, party || null);
+
+        if (data.paymentMode === 'Cheque') {
+          const bank = bankDetails?.find((b: any) => b.id === data.bankAccountId);
+          await addCheque({
+            type: 'Outbound',
+            chequeNo: 'N/A',
+            date: new Date(dateWithTime).toISOString(),
+            amount: item.amount,
+            partyId: item.partyId,
+            bankName: bank?.bankName || 'Institutional Bank Account',
+            status: 'Cleared',
+            description: item.description || 'Expense disbursement via cheque',
+          } as any);
+        }
+
         totalAmount += item.amount;
     }
 
@@ -237,13 +252,14 @@ export function AddExpenseDialog() {
                             <FormControl><SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold shadow-inner"><SelectValue /></SelectTrigger></FormControl>
                             <SelectContent className="rounded-2xl">
                                 <SelectItem value="Bank" className="font-bold">Bank Transfer</SelectItem>
+                                <SelectItem value="Cheque" className="font-bold">Institutional Cheque</SelectItem>
                                 <SelectItem value="Cash" className="font-bold">Cash Payment</SelectItem>
                                 <SelectItem value="To be Paid" className="font-bold text-destructive">Credit (Pay Later)</SelectItem>
                             </SelectContent>
                         </Select><FormMessage />
                     </FormItem>
                 )} />
-                 {paymentMode === 'Bank' && (
+                 {(paymentMode === 'Bank' || paymentMode === 'Cheque') && (
                     <FormField control={form.control} name="bankAccountId" render={({ field }) => (
                     <FormItem>
                         <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Source Account</FormLabel>

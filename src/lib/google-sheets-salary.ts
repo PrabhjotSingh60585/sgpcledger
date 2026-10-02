@@ -1,6 +1,6 @@
 'use client';
 
-import { Employee, Salary, EarningComponent, DeductionComponent, SalaryStructure, Advance } from '@/lib/types';
+import { Employee, Salary, EarningComponent, DeductionComponent, SalaryStructure, Advance, BiometricRecord } from '@/lib/types';
 import * as XLSX from 'xlsx';
 import { format } from 'date-fns';
 
@@ -609,6 +609,7 @@ export interface GenerateLiveSalarySheetOptions {
   salaryStructures: SalaryStructure[];
   advances?: Advance[];
   salaries?: Salary[];
+  biometricRecords?: BiometricRecord[];
   month: number;
   year: number;
   getGroupName?: (id?: string) => string;
@@ -623,6 +624,7 @@ export function generateLiveSalaryGoogleSheetWorkbook({
   salaryStructures,
   advances = [],
   salaries = [],
+  biometricRecords = [],
   month,
   year,
   getGroupName,
@@ -831,12 +833,43 @@ export function generateLiveSalaryGoogleSheetWorkbook({
     const advInfo = findActiveAdvancesForEmployee(emp, advances);
     const outstandingAdvance = advInfo.outstandingBalance;
 
-    // Days & Attendance
-    const empCl = Number(existing?.cl || 0);
-    const empMl = Number(existing?.ml || 0);
-    const empBreakDays = Number(existing?.breakDays || 0);
-    const empLwp = Number(existing?.lwp || 0);
-    const empPayableDays = existing?.payableDays !== undefined ? Number(existing.payableDays) : Math.max(0, totalDays - empBreakDays - empLwp);
+    // Days & Attendance (computed from biometric punches if available, or existing record)
+    let empCl = Number(existing?.cl || 0);
+    let empMl = Number(existing?.ml || 0);
+    let empBreakDays = Number(existing?.breakDays || 0);
+    let empLwp = Number(existing?.lwp || 0);
+    let empPayableDays = existing?.payableDays !== undefined ? Number(existing.payableDays) : undefined;
+
+    if (biometricRecords && biometricRecords.length > 0) {
+      const empPunches = biometricRecords.filter(r => {
+        const matchesEmp =
+          r.employeeId === emp.id ||
+          (r as any).biometricId === emp.biometricId ||
+          (emp.biometricId && String(r.employeeId) === String(emp.biometricId));
+        if (!matchesEmp) return false;
+        if (!r.date) return false;
+        const [yStr, mStr] = r.date.split('-');
+        return Number(yStr) === year && Number(mStr) === month;
+      });
+
+      if (empPunches.length > 0) {
+        let lwpCount = 0;
+        let absentCount = 0;
+        empPunches.forEach(p => {
+          if (p.status === 'LWP') lwpCount++;
+          else if (p.status === 'A') absentCount++;
+          else if (p.status === 'CL') empCl++;
+          else if (p.status === 'ML') empMl++;
+        });
+        empLwp = lwpCount + absentCount;
+        if (empPayableDays === undefined) {
+          empPayableDays = Math.max(0, totalDays - empBreakDays - empLwp);
+        }
+      }
+    }
+    if (empPayableDays === undefined) {
+      empPayableDays = Math.max(0, totalDays - empBreakDays - empLwp);
+    }
 
     // Prorated Basic initial
     const proratedInitial = isDailyWage

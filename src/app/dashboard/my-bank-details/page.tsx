@@ -142,7 +142,7 @@ function AddBankDetailDialog() {
 }
 
 
-export default function MyBankDetailsPage() {
+export function MyBankDetailsPage() {
     const { bankDetails, deleteBankDetail, currentUser, currentUserProfile, advances, expenses, currentUserRole, updateUserProfile, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin } = useData();
     const { toast } = useToast();
     
@@ -298,3 +298,6 @@ export default function MyBankDetailsPage() {
         </div>
     );
 }
+
+export { MyBankDetailsPage as MyBankDetailsClient };
+export default MyBankDetailsPage;

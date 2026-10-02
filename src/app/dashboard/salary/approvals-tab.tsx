@@ -19,19 +19,20 @@ import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { SalaryTable, GroupEvidenceHub } from './full-review-tab';
-import { ShieldCheck, CheckCircle2, Search, ChevronRight, RefreshCw, Send, Undo, Trash2 } from 'lucide-react';
+import { SalaryTable, GroupEvidenceHub, getAuditStatus } from './full-review-tab';
+import { ShieldCheck, CheckCircle2, Search, ChevronRight, RefreshCw, Send, Undo, Trash2, AlertTriangle } from 'lucide-react';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
-
+import { cn } from '@/lib/utils';
 
 import { sendSalaryRejectionNotificationAction, sendPayrollBatchDisbursalNotificationAction } from '@/app/actions';
 
 export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId }: { navigateToTab: (tab: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
-  const { salaries, employees, allUsers, deleteSalary, updateSalaryStatus, employeeGroups, currentUserRole, currentUser, currentUserProfile, executeSecureAction } = useData();
+  const { salaries, employees, allUsers, deleteSalary, updateSalaryStatus, employeeGroups, currentUserRole, currentUser, currentUserProfile, executeSecureAction, salaryStructures } = useData();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
+  const [matchFilter, setMatchFilter] = React.useState<'all' | 'matched' | 'mismatched'>('all');
   
   const today = new Date();
   const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
@@ -48,6 +49,26 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
   const sortedGroups = React.useMemo(() => [...(employeeGroups || [])].sort((a,b) => (Number(a.srNo) || 999) - (Number(b.srNo) || 999)), [employeeGroups]);
 
   const branchSalariesBase = React.useMemo(() => (salaries || []).sort((a, b) => (Number(getEmployee(a.employeeId)?.srNo) || 9999) - (Number(getEmployee(b.employeeId)?.srNo) || 9999)), [salaries, employees]);
+
+  const checkMismatch = React.useCallback((salary: Salary) => {
+    const emp = getEmployee(salary.employeeId);
+    const prevMonth = salary.month === 1 ? 12 : salary.month - 1;
+    const prevYear = salary.month === 1 ? salary.year - 1 : salary.year;
+    const prevSal = (salaries || []).find(s => s.employeeId === salary.employeeId && s.month === prevMonth && s.year === prevYear && s.status === 'approved');
+    const auditState = getAuditStatus(salary, prevSal, emp, salaryStructures);
+    const isNetDiff = prevSal ? Math.round(Number(salary.netSalary) || 0) !== Math.round(Number(prevSal.netSalary) || 0) : false;
+    return auditState.status === 'UNMATCHED' || auditState.status === 'SUSPECTED' || isNetDiff;
+  }, [salaries, getEmployee, salaryStructures]);
+
+  const matchCounts = React.useMemo(() => {
+    let matched = 0;
+    let mismatched = 0;
+    for (const s of branchSalariesBase) {
+      if (checkMismatch(s)) mismatched++;
+      else matched++;
+    }
+    return { all: branchSalariesBase.length, matched, mismatched };
+  }, [branchSalariesBase, checkMismatch]);
 
   const filteredSalaries = React.useMemo(() => {
     let results = branchSalariesBase;
@@ -78,8 +99,15 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
       const q = searchQuery.toLowerCase();
       results = results.filter(salary => { const emp = getEmployee(salary.employeeId); return emp?.name.toLowerCase().includes(q) || emp?.srNo?.toString().includes(q); });
     }
+
+    if (matchFilter === 'matched') {
+      results = results.filter(s => !checkMismatch(s));
+    } else if (matchFilter === 'mismatched') {
+      results = results.filter(s => checkMismatch(s));
+    }
+
     return results;
-  }, [branchSalariesBase, searchQuery, employees, groupFilter, startMonth, endMonth, year, selectedEmployeeIds, currentUser, currentUserRole]);
+  }, [branchSalariesBase, searchQuery, employees, groupFilter, startMonth, endMonth, year, selectedEmployeeIds, currentUser, currentUserRole, matchFilter, checkMismatch]);
   
   const submittedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'submitted'), [filteredSalaries]);
   const approvedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'approved'), [filteredSalaries]);
@@ -167,9 +195,54 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
     <div className="space-y-10 text-slate-900">
         <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden text-slate-900">
         <CardHeader className="bg-primary/5 border-b py-8 px-10 text-slate-900">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 text-slate-900">
-                <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Audit Status Hub</CardTitle>
-                <div className="flex items-center gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 text-slate-900">
+                <div>
+                  <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Salary Authorization & Audit Queue</CardTitle>
+                  <p className="text-xs text-muted-foreground font-medium mt-1">Review submitted salary batches with one-click Matched vs Mismatch audit validation.</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {/* Matched vs Mismatched Toggle */}
+                    <div className="flex items-center gap-1 p-1 bg-white/80 dark:bg-slate-800/80 rounded-2xl border shadow-sm">
+                      <button
+                        type="button"
+                        onClick={() => setMatchFilter('all')}
+                        className={cn(
+                          "px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all",
+                          matchFilter === 'all'
+                            ? "bg-slate-900 text-white shadow-sm"
+                            : "text-slate-600 hover:text-slate-900 dark:text-slate-400"
+                        )}
+                      >
+                        All ({matchCounts.all})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMatchFilter('matched')}
+                        className={cn(
+                          "px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-1",
+                          matchFilter === 'matched'
+                            ? "bg-emerald-600 text-white shadow-sm"
+                            : "text-emerald-700 hover:text-emerald-900 dark:text-emerald-400"
+                        )}
+                      >
+                        <CheckCircle2 className="h-3 w-3" />
+                        Matched ({matchCounts.matched})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setMatchFilter('mismatched')}
+                        className={cn(
+                          "px-3 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-1",
+                          matchFilter === 'mismatched'
+                            ? "bg-rose-600 text-white shadow-sm"
+                            : "text-rose-700 hover:text-rose-900 dark:text-rose-400"
+                        )}
+                      >
+                        <AlertTriangle className="h-3 w-3" />
+                        Mismatched ({matchCounts.mismatched})
+                      </button>
+                    </div>
+
                     {selectedGroup && <GroupEvidenceHub group={selectedGroup} />}
                 </div>
             </div>

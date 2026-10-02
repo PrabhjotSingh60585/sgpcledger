@@ -52,6 +52,7 @@ export function BiometricSqlConsole() {
   const [colLogTime, setColLogTime] = useState('LogTime');
   const [colDirection, setColDirection] = useState('Direction');
   const [colDeviceNo, setColDeviceNo] = useState('DeviceId');
+  const [colPunchPhoto, setColPunchPhoto] = useState('PunchPhoto');
 
   // Date Range states
   const today = new Date();
@@ -101,6 +102,7 @@ export function BiometricSqlConsole() {
             if (data.sqlConfig.columnMapping.logTime) setColLogTime(data.sqlConfig.columnMapping.logTime);
             if (data.sqlConfig.columnMapping.direction) setColDirection(data.sqlConfig.columnMapping.direction);
             if (data.sqlConfig.columnMapping.deviceNo) setColDeviceNo(data.sqlConfig.columnMapping.deviceNo);
+            if (data.sqlConfig.columnMapping.punchPhoto) setColPunchPhoto(data.sqlConfig.columnMapping.punchPhoto);
           }
         }
       }
@@ -143,6 +145,7 @@ export function BiometricSqlConsole() {
             logTime: colLogTime,
             direction: colDirection,
             deviceNo: colDeviceNo,
+            punchPhoto: colPunchPhoto,
           },
         }),
       });
@@ -433,6 +436,10 @@ export function BiometricSqlConsole() {
                   <span className="text-[9px] text-muted-foreground block">Device Col</span>
                   <Input value={colDeviceNo} onChange={e=>setColDeviceNo(e.target.value)} className="h-7 text-[11px] font-mono" />
                 </div>
+                <div className="space-y-0.5">
+                  <span className="text-[9px] text-muted-foreground block">Attended Pic / Photo Col</span>
+                  <Input value={colPunchPhoto} onChange={e=>setColPunchPhoto(e.target.value)} className="h-7 text-[11px] font-mono" placeholder="PunchPhoto" />
+                </div>
               </div>
             </div>
 
@@ -567,13 +574,14 @@ export function BiometricSqlConsole() {
                     <th className="p-2 text-center">Time</th>
                     <th className="p-2 text-center">Direction</th>
                     <th className="p-2 text-center">Device</th>
+                    <th className="p-2 text-center">Attended Pic</th>
                     <th className="p-2 text-center">Status</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredRows.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="p-6 text-center text-xs text-muted-foreground">
+                      <td colSpan={9} className="p-6 text-center text-xs text-muted-foreground">
                         No biometric punch records found matching your filters.
                       </td>
                     </tr>
@@ -610,6 +618,19 @@ export function BiometricSqlConsole() {
                         </td>
                         <td className="p-2 text-center font-mono text-[10px] text-slate-500">
                           #{row.deviceNo}
+                        </td>
+                        <td className="p-2 text-center">
+                          {row.punchPhoto || row.photoUrl ? (
+                            <img
+                              src={row.punchPhoto || row.photoUrl}
+                              alt="Attended"
+                              className="w-7 h-7 rounded-full object-cover mx-auto border border-slate-300 dark:border-slate-700 shadow-xs"
+                            />
+                          ) : (
+                            <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto text-[8px] font-bold">
+                              N/A
+                            </div>
+                          )}
                         </td>
                         <td className="p-2 text-center">
                           <span className="text-[10px] font-bold text-emerald-600 flex items-center justify-center gap-1">

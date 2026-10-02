@@ -78,10 +78,12 @@ export function SurveysClient() {
   } = useData();
 
   // Role detection
-  const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
-  const isSuper = isSuperAdmin || effectiveRole === 'super-admin';
-  const isAdmin = isSuper || effectiveRole === 'admin';
-  const isBranchUser = effectiveRole === 'branch' || effectiveRole === 'user';
+  const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
+  const isCentralAdmin = userEmail === 'iadesgpc@gmail.com';
+  const effectiveRole = currentUserRole || currentUserProfile?.role || (isCentralAdmin ? 'admin' : 'user');
+  const isSuper = isSuperAdmin || (effectiveRole as string) === 'superadmin' || (effectiveRole as string) === 'super-admin';
+  const isAdmin = isSuper || effectiveRole === 'admin' || isCentralAdmin;
+  const isBranchUser = !isAdmin && (effectiveRole === 'branch' || effectiveRole === 'user');
 
   // Resolved branch ID for current user
   const currentBranchId =
