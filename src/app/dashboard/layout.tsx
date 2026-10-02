@@ -18,6 +18,8 @@ import { FloatingChatbot } from '@/components/chat/floating-chatbot';
 import { KeyboardShortcuts } from '@/components/layout/keyboard-shortcuts';
 import { ForcePasswordChangeDialog } from '@/components/auth/force-password-change-dialog';
 import { InactivityGuard } from '@/components/auth/inactivity-guard';
+import { MobileNavDock } from '@/components/layout/mobile-nav-dock';
+import { MobileQuickActionBar } from '@/components/layout/mobile-quick-actions';
 import { cn } from '@/lib/utils';
 import { prefetchCoreRoutes } from '@/lib/cache-boost';
 import { GlobalBroadcastBanner } from '@/components/layout/global-broadcast-banner';
@@ -254,6 +256,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
             <ClientOnly>
               <InactivityGuard />
               <ForcePasswordChangeDialog />
+              <MobileNavDock />
+              <MobileQuickActionBar />
               {/* Immersive mode hides the header, so keep an always-reachable exit */}
               {isImmersive && (
                 <Button

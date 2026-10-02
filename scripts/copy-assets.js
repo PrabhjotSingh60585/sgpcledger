@@ -83,6 +83,12 @@ const androidAssetsDir = path.join(rootDir, 'android', 'app', 'src', 'main', 'as
 if (fs.existsSync(path.join(rootDir, 'android'))) {
   console.log('Bundling full offline web & desktop resources into Android assets...');
 
+  // Clean assets folder first
+  if (fs.existsSync(androidAssetsDir)) {
+    fs.rmSync(androidAssetsDir, { recursive: true, force: true });
+  }
+  fs.mkdirSync(androidAssetsDir, { recursive: true });
+
   // Copy public folder
   copyFolderSync(path.join(rootDir, 'public'), androidAssetsDir);
 
@@ -92,10 +98,9 @@ if (fs.existsSync(path.join(rootDir, 'android'))) {
   // Copy .next/static folder
   copyFolderSync(path.join(rootDir, '.next', 'static'), path.join(androidAssetsDir, '_next', 'static'));
 
-  // Copy full .next/standalone server bundle (116 MB) into Android assets
-  if (fs.existsSync(standaloneDir)) {
-    console.log('Copying full 116 MB standalone server bundle into Android assets...');
-    copyFolderSync(standaloneDir, path.join(androidAssetsDir, 'standalone'));
+  // Copy .next/server folder from standalone
+  if (fs.existsSync(path.join(standaloneDir, '.next', 'server'))) {
+    copyFolderSync(path.join(standaloneDir, '.next', 'server'), path.join(androidAssetsDir, 'server_bundle'));
   }
 
   // Copy local database & config files
@@ -116,9 +121,6 @@ if (fs.existsSync(path.join(rootDir, 'android'))) {
 
   const attDir = path.join(rootDir, 'Attendance.in');
   if (fs.existsSync(attDir)) copyFolderSync(attDir, path.join(androidAssetsDir, 'Attendance.in'));
-
-  const apiDir = path.join(rootDir, 'Api_Realtime.com');
-  if (fs.existsSync(apiDir)) copyFolderSync(apiDir, path.join(androidAssetsDir, 'Api_Realtime.com'));
 }
 
 console.log('Full offline desktop & Android asset bundle prepared successfully!');

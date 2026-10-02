@@ -13,4 +13,5 @@ ext {
     androidxJunitVersion = '1.2.1'
     androidxEspressoCoreVersion = '3.6.1'
     cordovaAndroidVersion = '13.0.0'
+    kotlinVersion = '1.9.22'
 }

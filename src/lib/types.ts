@@ -120,7 +120,7 @@ export type UserProfile = {
   photoURL?: string;
   signatureURL?: string;
   subheader?: string;
-  role?: 'superadmin' | 'super-admin' | 'admin' | 'branch' | 'user' | 'hr' | 'payroll_officer';
+  role?: 'superadmin' | 'super-admin' | 'admin' | 'branch' | 'user' | 'hr' | 'payroll_officer' | 'staff';
   designation?: string;
   employeeId?: string;
   branchId?: string;
@@ -246,6 +246,7 @@ export type Advance = {
   partyId: string;
   date: string;
   budget: string;
+  purpose?: string;
   description: string;
   budgetHeadId?: string;
   amount: number;
@@ -319,6 +320,8 @@ export type EarningComponent = {
   value: number;
   isAttendanceBased: boolean;
   isApplicable?: boolean;
+  hasCeiling?: boolean;
+  ceilingCap?: number;
 };
 
 export type DeductionComponent = {
@@ -329,6 +332,8 @@ export type DeductionComponent = {
   value: number;
   isAttendanceBased: boolean;
   isApplicable?: boolean;
+  hasCeiling?: boolean;
+  ceilingCap?: number;
 };
 
 export type ContractType = string;
@@ -461,6 +466,7 @@ export type Employee = {
   shiftId?: string;
   designation: string;
   salaryStructureId?: string;
+  salaryStructureEffectiveDate?: string;
   appointmentDate?: string;
   dateOfBirth?: string;
   endOfContractDate?: string;

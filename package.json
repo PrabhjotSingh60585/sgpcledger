@@ -13,6 +13,7 @@
     "test:rbac": "node --test scripts/rbac-migration.test.js",
     "provision:superadmin": "node scripts/provision-super-admin.js",
     "electron-dev": "electron .",
+    "setup:mysql": "node scripts/setup-portable-mysql.js",
     "electron-build": "node scripts/build-desktop-app.js",
     "ota:build": "node scripts/build-ota-patch.js",
     "sign:all": "powershell -ExecutionPolicy Bypass -File scripts/sign-executables.ps1",

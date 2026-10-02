@@ -844,8 +844,18 @@ export function generateLiveSalaryGoogleSheetWorkbook({
       : Math.round((base * empPayableDays) / totalDays);
 
     // Allowances
-    const epfInitial = !isRent && base > 0 ? Math.round(Math.min(base, 15000) * 0.12) : 0;
-    const esiInitial = !isRent && base <= 21000 ? Math.round(base * 0.0325) : 0;
+    const structEpfEarning = (struct?.earnings || []).find(e => e.name.toLowerCase().includes('epf'));
+    const structEpfDed = (struct?.deductions || []).find(d => d.name.toLowerCase().includes('epf'));
+    const epfCeiling = structEpfDed?.ceilingCap || structEpfEarning?.ceilingCap || 15000;
+    const epfMax = Math.round(epfCeiling * 0.12);
+    const epfDedMax = Math.round(epfCeiling * 0.24);
+
+    const structEsiEarning = (struct?.earnings || []).find(e => e.name.toLowerCase().includes('esi'));
+    const structEsiDed = (struct?.deductions || []).find(d => d.name.toLowerCase().includes('esi'));
+    const esiCeiling = structEsiDed?.ceilingCap || structEsiEarning?.ceilingCap || 21000;
+
+    const epfInitial = !isRent && base > 0 ? Math.round(Math.min(base, epfCeiling) * 0.12) : 0;
+    const esiInitial = !isRent && base <= esiCeiling ? Math.round(base * 0.0325) : 0;
 
     let hraInitial = existing?.hra !== undefined ? Number(existing.hra) : 0;
     if (hasHra && struct && existing?.hra === undefined) {
@@ -969,16 +979,16 @@ export function generateLiveSalaryGoogleSheetWorkbook({
         case 'employerEpf':
           rowCells.push({
             t: 'n',
-            f: isRent ? '0' : `IF(${colRef('base', r)}>=15000, 1800, ROUND(${colRef('prorated', r)}*0.12, 0))`,
+            f: isRent ? '0' : `IF(${colRef('base', r)}>=${epfCeiling}, ${epfMax}, ROUND(${colRef('prorated', r)}*0.12, 0))`,
             v: epfInitial,
           });
           break;
         case 'employerEsi':
           rowCells.push({
             t: 'n',
-            f: isRent || base > 21000
+            f: isRent || base > esiCeiling
               ? '0'
-              : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0325, 0), 0)`,
+              : `IF(${colRef('base', r)}<=${esiCeiling}, ROUND(${colRef('prorated', r)}*0.0325, 0), 0)`,
             v: esiInitial,
           });
           break;
@@ -1011,18 +1021,18 @@ export function generateLiveSalaryGoogleSheetWorkbook({
               ? '0'
               : hasEmployerEpf
               ? `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}*2, 0)`
-              : `IF(${colRef('base', r)}>=15000, 3600, ROUND(${colRef('prorated', r)}*0.24, 0))`,
+              : `IF(${colRef('base', r)}>=${epfCeiling}, ${epfDedMax}, ROUND(${colRef('prorated', r)}*0.24, 0))`,
             v: empEpfInitial,
           });
           break;
         case 'employeeEsi':
           rowCells.push({
             t: 'n',
-            f: isRent || base > 21000
+            f: isRent || base > esiCeiling
               ? '0'
               : hasEmployerEsi
               ? `IF(${colRef('employerEsi', r)}>0, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`
-              : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`,
+              : `IF(${colRef('base', r)}<=${esiCeiling}, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`,
             v: empEsiInitial,
           });
           break;

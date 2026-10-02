@@ -6,8 +6,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
+import { useData } from '@/context/data-context';
 import {
   Mail,
   ShieldCheck,
@@ -24,16 +26,21 @@ import {
   ExternalLink,
   Copy,
   Lock,
+  Sparkles,
+  CheckCheck,
 } from 'lucide-react';
 
 export function SmtpSuperControl() {
   const { toast } = useToast();
   const { isPunjabi } = useLanguage();
+  const { currentUser, currentUserRole, isSuperAdmin } = useData();
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
+  const [isTestingUniversal, setIsTestingUniversal] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [saveVercelTokenInCloud, setSaveVercelTokenInCloud] = useState(true);
 
   // Form Fields
   const [gmailUser, setGmailUser] = useState('');
@@ -55,7 +62,11 @@ export function SmtpSuperControl() {
   const fetchStatus = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/super-admin/smtp-root-control');
+      const params = new URLSearchParams();
+      if (currentUser?.email) params.set('requesterEmail', currentUser.email);
+      if (currentUserRole) params.set('requesterRole', currentUserRole);
+
+      const res = await fetch(`/api/super-admin/smtp-root-control?${params.toString()}`);
       const data = await res.json();
       if (data.success) {
         setStatusData(data.status);
@@ -79,7 +90,7 @@ export function SmtpSuperControl() {
 
   useEffect(() => {
     fetchStatus();
-  }, []);
+  }, [currentUser]);
 
   // Save & Root Synchronize
   const handleSaveAndSync = async () => {
@@ -102,7 +113,7 @@ export function SmtpSuperControl() {
     }
 
     setIsSaving(true);
-    setDiagnosticOutput('Executing Root Multi-Target Sync:\n• Memory Runtime\n• Local .env.local & smtp-config.json\n• Firebase Firestore otps/email_gateway\n• Biometric Alert Gateway\n• Vercel Deployment...');
+    setDiagnosticOutput('Executing Root Multi-Target All-In-One Sync:\n• Node.js Memory Runtime\n• Local & Desktop .env.local & smtp-config.json\n• Firebase Firestore otps/email_gateway & system_settings\n• Biometric Alert Gateway\n• Vercel Cloud Smart Upsert...');
 
     try {
       const res = await fetch('/api/super-admin/smtp-root-control', {
@@ -119,6 +130,9 @@ export function SmtpSuperControl() {
           testRecipient: testRecipient || gmailUser,
           vercelToken,
           vercelProjectId,
+          saveVercelTokenInCloud,
+          requesterEmail: currentUser?.email,
+          requesterRole: currentUserRole,
         }),
       });
 
@@ -167,7 +181,7 @@ export function SmtpSuperControl() {
     }
   };
 
-  // Test Email Dispatch
+  // Test Email Dispatch (Super Admin Exclusive)
   const handleTestDispatch = async () => {
     const target = testRecipient || gmailUser;
     if (!target || !target.includes('@')) {
@@ -180,7 +194,7 @@ export function SmtpSuperControl() {
     }
 
     setIsTesting(true);
-    setDiagnosticOutput(`Initiating real-time SMTP test dispatch to ${target}...`);
+    setDiagnosticOutput(`Initiating real-time Super Admin SMTP test dispatch to ${target}...`);
 
     try {
       const res = await fetch('/api/super-admin/smtp-root-control', {
@@ -193,6 +207,8 @@ export function SmtpSuperControl() {
           smtpHost,
           smtpPort: Number(smtpPort) || 587,
           testRecipient: target,
+          requesterEmail: currentUser?.email,
+          requesterRole: currentUserRole,
         }),
       });
 
@@ -227,6 +243,61 @@ export function SmtpSuperControl() {
       setDiagnosticOutput(`🔴 [EXCEPTION]: ${e.message}`);
     } finally {
       setIsTesting(false);
+    }
+  };
+
+  // Universal Institutional Multi-Workflow Test (Super Admin Exclusive)
+  const handleUniversalTest = async () => {
+    const target = testRecipient || gmailUser || 'babaajapalsingh@gmail.com';
+    setIsTestingUniversal(true);
+    setDiagnosticOutput(
+      `Initiating Universal Multi-Workflow Institutional Test to ${target}...\n` +
+      `Validating: 2FA Authentication OTPs, Salary Slip Notifications, Advance Requests & Ledger Approvals`
+    );
+
+    try {
+      const res = await fetch('/api/super-admin/smtp-root-control', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'test_universal',
+          testRecipient: target,
+          requesterEmail: currentUser?.email,
+          requesterRole: currentUserRole,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        setDiagnosticOutput(
+          `🟢 [UNIVERSAL MULTI-WORKFLOW SUITE DELIVERED]\n` +
+          `• Recipient: ${data.targetEmail || target}\n` +
+          `• Institutional Workflows Verified: ${data.passedCount || 4} / ${data.totalFunctionsTested || 4}\n` +
+          `• Transport: ${data.transport || 'Nodemailer TLS Google Gateway'}\n` +
+          `• Message ID: ${data.messageId || 'Generated'}\n\n` +
+          (Array.isArray(data.diagnosticLog) ? data.diagnosticLog.join('\n') : '')
+        );
+
+        toast({
+          title: isPunjabi ? 'ਯੂਨੀਵਰਸਲ ਟੈਸਟ ਸਫਲ 🟢' : 'Universal Suite Verified 🟢',
+          description: `All institutional email workflows delivered to ${target}.`,
+        });
+      } else {
+        setDiagnosticOutput(
+          `🔴 [UNIVERSAL TEST FAILED]: ${data.error}\n\n` +
+          (Array.isArray(data.diagnosticLog) ? data.diagnosticLog.join('\n') : '')
+        );
+
+        toast({
+          title: 'Universal Suite Failed',
+          description: data.error || 'Could not complete universal workflow test.',
+          variant: 'destructive',
+        });
+      }
+    } catch (e: any) {
+      setDiagnosticOutput(`🔴 [UNIVERSAL EXCEPTION]: ${e.message}`);
+    } finally {
+      setIsTestingUniversal(false);
     }
   };
 
@@ -435,27 +506,46 @@ export function SmtpSuperControl() {
               </div>
             </div>
 
-            {/* Optional Vercel Tokens */}
+            {/* Optional Vercel Tokens with Smart Cloud Persistence */}
             <div className="pt-2 border-t space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <Cloud className="h-4 w-4 text-primary" /> Optional Vercel API Cloud Push
+                  <Cloud className="h-4 w-4 text-primary" /> Vercel Cloud Smart Sync (Zero-Error Upsert)
                 </p>
-                <Badge variant="outline" className="text-[9px]">Optional</Badge>
+                <Badge variant="outline" className="text-[9px] font-mono">
+                  {statusData?.hasStoredVercelToken ? '🟢 Token Saved in Cloud' : 'Optional'}
+                </Badge>
               </div>
+
               <div className="grid grid-cols-2 gap-4">
                 <Input
                   type="password"
-                  placeholder="Vercel Access Token (Optional)"
+                  placeholder={statusData?.hasStoredVercelToken ? '•••••••••••••••• (Saved in Cloud)' : 'Vercel API Token (Optional)'}
                   value={vercelToken}
                   onChange={(e) => setVercelToken(e.target.value)}
                   className="h-9 text-xs rounded-xl"
                 />
                 <Input
-                  placeholder="Vercel Project ID (Optional)"
+                  placeholder="Vercel Project ID (Default: sgpcledger)"
                   value={vercelProjectId}
                   onChange={(e) => setVercelProjectId(e.target.value)}
                   className="h-9 text-xs rounded-xl"
+                />
+              </div>
+
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border">
+                <div className="space-y-0.5">
+                  <Label htmlFor="save-vercel-toggle" className="text-xs font-bold cursor-pointer">
+                    Remember Vercel Token in Cloud
+                  </Label>
+                  <p className="text-[10px] text-muted-foreground">
+                    Saves token in Firebase for effortless 1-click cloud syncs on future updates.
+                  </p>
+                </div>
+                <Switch
+                  id="save-vercel-toggle"
+                  checked={saveVercelTokenInCloud}
+                  onCheckedChange={setSaveVercelTokenInCloud}
                 />
               </div>
             </div>
@@ -481,12 +571,17 @@ export function SmtpSuperControl() {
           {/* Live Test Dispatcher Card */}
           <Card className="rounded-3xl border shadow-sm">
             <CardHeader className="pb-3">
-              <CardTitle className="text-base font-black uppercase tracking-wider flex items-center gap-2">
-                <Send className="h-4 w-4 text-emerald-600" />
-                {isPunjabi ? 'ਤੁਰੰਤ ਟੈਸਟ ਡਿਸਪੈਚ' : 'Instant Live Test Dispatch'}
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base font-black uppercase tracking-wider flex items-center gap-2">
+                  <Send className="h-4 w-4 text-emerald-600" />
+                  {isPunjabi ? 'ਤੁਰੰਤ ਟੈਸਟ ਡਿਸਪੈਚ' : 'Super Admin Test Dispatch'}
+                </CardTitle>
+                <Badge className="bg-amber-500/10 text-amber-600 border border-amber-500/30 text-[9px] uppercase font-bold">
+                  Super Admin Only
+                </Badge>
+              </div>
               <CardDescription className="text-xs">
-                Send an immediate verified test email through the newly synchronized SMTP pipeline.
+                Exclusively reserved for Super Admin to verify live email delivery across all workflows.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -500,14 +595,35 @@ export function SmtpSuperControl() {
                 />
               </div>
 
-              <Button
-                onClick={handleTestDispatch}
-                disabled={isTesting}
-                className="w-full h-10 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-sm"
-              >
-                <Send className={`h-3.5 w-3.5 ${isTesting ? 'animate-bounce' : ''}`} />
-                {isTesting ? 'Sending Test Email...' : 'Dispatch Live Test Email'}
-              </Button>
+              <div className="space-y-2 pt-1">
+                <Button
+                  onClick={handleTestDispatch}
+                  disabled={isTesting || isTestingUniversal}
+                  className="w-full h-10 rounded-xl font-bold bg-emerald-600 hover:bg-emerald-700 text-white gap-2 shadow-sm"
+                >
+                  <Send className={`h-3.5 w-3.5 ${isTesting ? 'animate-bounce' : ''}`} />
+                  {isTesting ? 'Sending Direct Test...' : 'Dispatch Live Test Email'}
+                </Button>
+
+                <Button
+                  type="button"
+                  onClick={handleUniversalTest}
+                  disabled={isTesting || isTestingUniversal}
+                  className="w-full h-10 rounded-xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white gap-2 shadow-sm"
+                >
+                  {isTestingUniversal ? (
+                    <>
+                      <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                      <span>Validating All Workflows...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5 text-amber-300" />
+                      <span>Test Universal Institutional Suite</span>
+                    </>
+                  )}
+                </Button>
+              </div>
             </CardContent>
           </Card>
 

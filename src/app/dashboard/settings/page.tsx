@@ -1780,97 +1780,46 @@ function InstitutionalEmailSmtpCard() {
 
         <Separator />
 
-
-        {/* Live Delivery Inbox Test Tool */}
-        <div className="space-y-3 pt-1">
-          <div className="flex items-center gap-2">
-            <Send className="h-4 w-4 text-primary" />
-            <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
-              Test Live Email Delivery to Primary Inbox
-            </h4>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-center gap-3">
-            <div className="relative flex-1 w-full">
-              <Input
-                type="email"
-                placeholder="Enter your Gmail address to receive test message..."
-                value={testEmail}
-                onChange={(e) => setTestEmail(e.target.value)}
-                className="h-11 pl-10 rounded-2xl bg-muted/40 border-slate-200 dark:border-slate-800 text-xs font-bold"
-              />
-              <Mail className="absolute left-3.5 top-3 h-4 w-4 text-muted-foreground" />
-            </div>
-            <Button
-              type="button"
-              onClick={handleRunTest}
-              disabled={isTesting || !testEmail.trim()}
-              className="h-11 px-6 rounded-2xl font-black uppercase tracking-wider text-xs shadow-md bg-sky-600 hover:bg-sky-700 text-white active:scale-[0.98] transition-all shrink-0 flex items-center gap-2 w-full sm:w-auto"
-            >
-              {isTesting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Testing Dispatch...</span>
-                </>
-              ) : (
-                <>
-                  <Send className="h-4 w-4" />
-                  <span>Send Live Test Email</span>
-                </>
-              )}
-            </Button>
-
-            <Button
-              type="button"
-              id="test-universal-smtp-gateway-btn"
-              onClick={handleTestUniversalGateway}
-              disabled={isTestingUniversalGateway}
-              className="h-11 px-5 rounded-2xl font-black uppercase tracking-wider text-xs shadow-md bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white active:scale-[0.98] transition-all shrink-0 flex items-center gap-2 w-full sm:w-auto"
-            >
-              {isTestingUniversalGateway ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Testing All Workflows...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="h-4 w-4 text-amber-300" />
-                  <span>Test Universal Suite (babaajapalsingh@gmail.com)</span>
-                </>
-              )}
-            </Button>
-          </div>
-
-          {/* Test Diagnostic Log Output */}
-          {testResult && (
-            <div className={cn(
-              'p-4 rounded-2xl border text-xs space-y-2 animate-in fade-in',
-              testResult.isLiveEmailSent
-                ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-950 dark:text-emerald-200'
-                : 'bg-destructive/10 border-destructive/30 text-destructive'
-            )}>
-              <div className="flex items-center justify-between font-bold">
-                <span className="flex items-center gap-1.5">
-                  {testResult.isLiveEmailSent ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 text-destructive" />}
-                  {testResult.isLiveEmailSent ? 'Email Delivery Confirmed' : 'Delivery Incomplete'}
+        {/* Super Admin Access Control for SMTP Setup & Testing */}
+        {isSuperAdmin ? (
+          <div className="p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-purple-500/10 to-indigo-500/10 border border-amber-500/30 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-400">
+                  Super Admin Root Authority
                 </span>
-                <span className="font-mono text-[10px] opacity-80">{testResult.transport || 'unknown'}</span>
               </div>
-
-              {testResult.error && (
-                <p className="text-[11px] font-semibold">{testResult.error}</p>
-              )}
-
-              {testResult.diagnosticLog && testResult.diagnosticLog.length > 0 && (
-                <div className="p-3 bg-slate-950 text-emerald-400 font-mono text-[10px] rounded-xl overflow-x-auto max-h-36 space-y-0.5 shadow-inner">
-                  {testResult.diagnosticLog.map((logLine, idx) => (
-                    <div key={idx}>{logLine}</div>
-                  ))}
-                </div>
-              )}
+              <Badge className="bg-amber-600 text-white text-[9px] font-black uppercase px-2 py-0.5">
+                Full Root Control
+              </Badge>
             </div>
-          )}
-        </div>
+            <p className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
+              You are recognized as the <strong>Supreme Super Administrator</strong>. To configure credentials, execute atomic multi-target synchronization (Local, Cloud Firestore, and Vercel), or run verified delivery tests, use the Central Super Admin SMTP Control Plane.
+            </p>
+            <div className="pt-1">
+              <Link href="/dashboard/super-admin">
+                <Button className="h-11 px-6 rounded-2xl font-black uppercase tracking-wider text-xs shadow-md bg-amber-600 hover:bg-amber-700 text-white active:scale-[0.98] transition-all flex items-center gap-2">
+                  <Server className="h-4 w-4" />
+                  <span>Open Super Admin Root SMTP Hub</span>
+                  <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="p-5 rounded-2xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
+            <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              <Lock className="h-4 w-4 text-amber-500" />
+              Root Security Policy — Super Admin Exclusive
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              SMTP gateway credentials, Vercel cloud environment synchronization, and live email test dispatches are restricted exclusively to the <strong>Super Administrator</strong> (<code>prabhjotsinghmusic@gmail.com</code>).
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Branch operators and Central Administrators cannot modify credentials or dispatch test messages. All background transactional workflows continue running automatically.
+            </p>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

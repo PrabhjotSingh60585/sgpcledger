@@ -59,6 +59,8 @@ const earningComponentSchema = z.object({
     calculationType: z.enum(['Fixed', 'Percentage']),
     value: z.coerce.number().min(0, 'Value must be non-negative.'),
     isAttendanceBased: z.boolean(),
+    hasCeiling: z.boolean().optional(),
+    ceilingCap: z.coerce.number().min(0).optional(),
 });
 
 const deductionComponentSchema = z.object({
@@ -68,6 +70,8 @@ const deductionComponentSchema = z.object({
     calculationType: z.enum(['Fixed', 'Percentage']),
     value: z.coerce.number().min(0, 'Value must be non-negative.'),
     isAttendanceBased: z.boolean(),
+    hasCeiling: z.boolean().optional(),
+    ceilingCap: z.coerce.number().min(0).optional(),
 });
 
 const contractIncrementRuleSchema = z.object({
@@ -95,8 +99,8 @@ const structureFormSchema = z.object({
 type StructureFormValues = z.infer<typeof structureFormSchema>;
 
 const defaultEarnings: EarningComponent[] = [
-    { id: uuidv4(), name: 'Employer EPF', isCustom: false, calculationType: 'Percentage', value: 12, isAttendanceBased: true },
-    { id: uuidv4(), name: 'Employer ESI', isCustom: false, calculationType: 'Percentage', value: 4, isAttendanceBased: true },
+    { id: uuidv4(), name: 'Employer EPF', isCustom: false, calculationType: 'Percentage', value: 12, isAttendanceBased: true, hasCeiling: true, ceilingCap: 15000 },
+    { id: uuidv4(), name: 'Employer ESI', isCustom: false, calculationType: 'Percentage', value: 4, isAttendanceBased: true, hasCeiling: true, ceilingCap: 21000 },
     { id: uuidv4(), name: 'HRA', isCustom: false, calculationType: 'Percentage', value: 0, isAttendanceBased: true },
     { id: uuidv4(), name: 'DA', isCustom: false, calculationType: 'Percentage', value: 0, isAttendanceBased: true },
     { id: uuidv4(), name: 'Medical Allowance', isCustom: false, calculationType: 'Fixed', value: 0, isAttendanceBased: false },
@@ -105,8 +109,8 @@ const defaultEarnings: EarningComponent[] = [
 ];
 
 const defaultDeductions: DeductionComponent[] = [
-    { id: uuidv4(), name: 'EPF', isCustom: false, calculationType: 'Percentage', value: 12, isAttendanceBased: true },
-    { id: uuidv4(), name: 'ESI', isCustom: false, calculationType: 'Percentage', value: 0.75, isAttendanceBased: true },
+    { id: uuidv4(), name: 'EPF', isCustom: false, calculationType: 'Percentage', value: 12, isAttendanceBased: true, hasCeiling: true, ceilingCap: 15000 },
+    { id: uuidv4(), name: 'ESI', isCustom: false, calculationType: 'Percentage', value: 0.75, isAttendanceBased: true, hasCeiling: true, ceilingCap: 21000 },
     { id: uuidv4(), name: 'Professional Tax', isCustom: false, calculationType: 'Fixed', value: 0, isAttendanceBased: false },
     { id: uuidv4(), name: 'TDS', isCustom: false, calculationType: 'Fixed', value: 0, isAttendanceBased: false },
 ];
@@ -318,17 +322,35 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                                     ) : <p className='font-medium text-sm'>{field.name}</p>}
                                     {field.isCustom && <Button type="button" variant="ghost" size="icon" className='h-8 w-8 ml-2' onClick={() => removeEarning(index)}><Trash2 className='h-4 w-4 text-destructive'/></Button>}
                                 </div>
-                                <div className='grid grid-cols-2 md:grid-cols-4 gap-4 items-end'>
-                                    <FormField control={form.control} name={`earnings.${index}.calculationType`} render={({ field }) => (<FormItem><FormLabel>Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Fixed">Fixed Amount</SelectItem><SelectItem value="Percentage">Percentage of Basic</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name={`earnings.${index}.value`} render={({ field }) => (<FormItem><FormLabel>Value</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <div className='grid grid-cols-2 md:grid-cols-5 gap-3 items-end'>
+                                    <FormField control={form.control} name={`earnings.${index}.calculationType`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger className="h-9"><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Fixed">Fixed Amount</SelectItem><SelectItem value="Percentage">Percentage of Basic</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name={`earnings.${index}.value`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Value ({form.watch(`earnings.${index}.calculationType`) === 'Percentage' ? '%' : '₹'})</FormLabel><FormControl><Input type="number" className="h-9" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name={`earnings.${index}.ceilingCap`} render={({ field }) => (
+                                        <FormItem>
+                                            <div className="flex items-center justify-between">
+                                                <FormLabel className="text-xs">Ceiling Cap (₹)</FormLabel>
+                                                <span className="text-[9px] text-muted-foreground font-semibold">Optional</span>
+                                            </div>
+                                            <FormControl>
+                                                <Input 
+                                                    type="number" 
+                                                    placeholder="e.g. 15000" 
+                                                    className="h-9"
+                                                    value={field.value ?? ''} 
+                                                    onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} 
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
                                     <FormField control={form.control} name={`earnings.${index}.isAttendanceBased`} render={({ field }) => (
-                                        <FormItem className="flex items-center space-x-2 pb-1.5">
+                                        <FormItem className="flex items-center space-x-2 pb-2">
                                             <FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl>
                                             <div className='flex items-center gap-1'>
-                                                <FormLabel className='font-normal'>Prorate?</FormLabel>
+                                                <FormLabel className='font-normal text-xs'>Prorate?</FormLabel>
                                                 <TooltipProvider>
                                                     <Tooltip>
-                                                        <TooltipTrigger type='button'><HelpCircle className='h-4 w-4 text-muted-foreground' /></TooltipTrigger>
+                                                        <TooltipTrigger type='button'><HelpCircle className='h-3.5 w-3.5 text-muted-foreground' /></TooltipTrigger>
                                                         <TooltipContent><p className='max-w-xs'>If checked, this component will be prorated based on attendance. Uncheck for fixed monthly amounts.</p></TooltipContent>
                                                     </Tooltip>
                                                 </TooltipProvider>
@@ -357,10 +379,41 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                                     ) : <p className='font-medium text-sm'>{field.name}</p>}
                                     {field.isCustom && <Button type="button" variant="ghost" size="icon" className='h-8 w-8 ml-2' onClick={() => removeDeduction(index)}><Trash2 className='h-4 w-4 text-destructive'/></Button>}
                                 </div>
-                                <div className='grid grid-cols-2 md:grid-cols-4 gap-4 items-end'>
-                                    <FormField control={form.control} name={`deductions.${index}.calculationType`} render={({ field }) => (<FormItem><FormLabel>Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Fixed">Fixed Amount</SelectItem><SelectItem value="Percentage">Percentage of Basic</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name={`deductions.${index}.value`} render={({ field }) => (<FormItem><FormLabel>Value</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                    <FormField control={form.control} name={`deductions.${index}.isAttendanceBased`} render={({ field }) => (<FormItem className="flex items-center space-x-2 pb-1.5"><FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl><div className='flex items-center gap-1'><FormLabel className='font-normal'>Prorate?</FormLabel><TooltipProvider><Tooltip><TooltipTrigger type='button'><HelpCircle className='h-4 w-4 text-muted-foreground' /></TooltipTrigger><TooltipContent><p className='max-w-xs'>If checked, this deduction will be prorated based on attendance.</p></TooltipContent></Tooltip></TooltipProvider></div></FormItem>)} />
+                                <div className='grid grid-cols-2 md:grid-cols-5 gap-3 items-end'>
+                                    <FormField control={form.control} name={`deductions.${index}.calculationType`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger className="h-9"><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Fixed">Fixed Amount</SelectItem><SelectItem value="Percentage">Percentage of Basic</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name={`deductions.${index}.value`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Value ({form.watch(`deductions.${index}.calculationType`) === 'Percentage' ? '%' : '₹'})</FormLabel><FormControl><Input type="number" className="h-9" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                    <FormField control={form.control} name={`deductions.${index}.ceilingCap`} render={({ field }) => (
+                                        <FormItem>
+                                            <div className="flex items-center justify-between">
+                                                <FormLabel className="text-xs">Ceiling Cap (₹)</FormLabel>
+                                                <span className="text-[9px] text-muted-foreground font-semibold">Optional</span>
+                                            </div>
+                                            <FormControl>
+                                                <Input 
+                                                    type="number" 
+                                                    placeholder="e.g. 15000" 
+                                                    className="h-9"
+                                                    value={field.value ?? ''} 
+                                                    onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} 
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )} />
+                                    <FormField control={form.control} name={`deductions.${index}.isAttendanceBased`} render={({ field }) => (
+                                        <FormItem className="flex items-center space-x-2 pb-2">
+                                            <FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                                            <div className='flex items-center gap-1'>
+                                                <FormLabel className='font-normal text-xs'>Prorate?</FormLabel>
+                                                <TooltipProvider>
+                                                    <Tooltip>
+                                                        <TooltipTrigger type='button'><HelpCircle className='h-3.5 w-3.5 text-muted-foreground' /></TooltipTrigger>
+                                                        <TooltipContent><p className='max-w-xs'>If checked, this deduction will be prorated based on attendance.</p></TooltipContent>
+                                                    </Tooltip>
+                                                </TooltipProvider>
+                                            </div>
+                                        </FormItem>
+                                    )} />
                                 </div>
                             </div>
                         ))}
@@ -521,6 +574,16 @@ export default function SalaryStructuresTab() {
                                         Increments: Regular, Contract
                                     </Badge>
                                 )}
+                                {structure.earnings?.filter(e => Boolean(e.ceilingCap && e.ceilingCap > 0)).map(e => (
+                                    <Badge key={e.id} variant="outline" className="text-[10px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-300 font-semibold">
+                                        Cap {e.name}: ₹{e.ceilingCap?.toLocaleString('en-IN')}
+                                    </Badge>
+                                ))}
+                                {structure.deductions?.filter(d => Boolean(d.ceilingCap && d.ceilingCap > 0)).map(d => (
+                                    <Badge key={d.id} variant="outline" className="text-[10px] bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-300 font-semibold">
+                                        Cap {d.name}: ₹{d.ceilingCap?.toLocaleString('en-IN')}
+                                    </Badge>
+                                ))}
                             </div>
                         </div>
                         <div className="flex items-center gap-2">

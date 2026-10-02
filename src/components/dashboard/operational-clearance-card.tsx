@@ -65,10 +65,10 @@ export function OperationalClearanceCard() {
   const matchedPreset = React.useMemo(() => {
     if (isAdmin) {
       return {
-        id: 'admin_super',
-        name: 'Super Administrator',
-        tagline: 'Full Institutional Authority',
-        description: 'Global authority over all branches, accounting ledgers, and institutional configurations.',
+        id: 'admin_auditor',
+        name: 'Central Administrator / Auditor',
+        tagline: 'Branch Data Approvals & Consolidated Audit',
+        description: 'Authority to verify and approve branch data submissions (salaries, advances, bills, leaves) and view consolidated institutional reports.',
         badgeColor: 'bg-primary text-white border-primary',
       };
     }
@@ -134,7 +134,7 @@ export function OperationalClearanceCard() {
                 {currentUserProfile?.displayName || currentUserProfile?.email || 'Active User'}
               </CardTitle>
               <CardDescription className="text-xs font-medium text-muted-foreground">
-                {currentUserProfile?.designation || (isAdmin ? 'Chief System Administrator' : 'Branch Officer')} • {matchedPreset.tagline}
+                {currentUserProfile?.designation || (isAdmin ? 'Internal Auditor & Central Administrator' : 'Branch Officer')} • {matchedPreset.tagline}
               </CardDescription>
             </div>
           </div>

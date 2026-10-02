@@ -58,6 +58,13 @@ copyFolderSync(path.join(rootDir, 'build'), path.join(stagingDir, 'build'));
 // Copy public directory
 copyFolderSync(path.join(rootDir, 'public'), path.join(stagingDir, 'public'));
 
+// Copy bin folder (bundled portable tools such as MySQL binaries if present)
+const binSrc = path.join(rootDir, 'bin');
+if (fs.existsSync(binSrc)) {
+  console.log('Copying bundled bin/ utilities (portable MySQL)...');
+  copyFolderSync(binSrc, path.join(stagingDir, 'bin'));
+}
+
 // Copy complete standalone runtime (including all traced production node_modules)
 console.log('Copying Next.js standalone runtime with complete node_modules packages...');
 copyFolderSync(standaloneDir, path.join(stagingDir, '.next', 'standalone'));
@@ -181,6 +188,7 @@ const builderConfig = {
     '.next/**/*',
     'public/**/*',
     'build/**/*',
+    'bin/**/*',
     'local_biometric_db.json',
     'biometric.config.json',
   ],

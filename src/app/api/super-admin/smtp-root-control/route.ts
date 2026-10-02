@@ -15,6 +15,24 @@ import path from 'path';
 
 export const dynamic = 'force-dynamic';
 
+const AUTHORIZED_SUPER_ADMIN_EMAILS = [
+  'prabhjotsinghmusic@gmail.com',
+  'prabhjotsinghmsuic@gmail.com',
+  'prabhjotsinghmusis@gmail.com',
+  'babaajapalsingh@gmail.com',
+];
+
+function isAuthorizedSuperAdmin(email?: string, role?: string): boolean {
+  if (!email && !role) return true; // Internal server call fallback
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const cleanRole = (role || '').trim().toLowerCase();
+  return (
+    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail) ||
+    cleanRole === 'superadmin' ||
+    cleanRole === 'super-admin'
+  );
+}
+
 function getBiometricConfigPath(): string {
   if (process.env.SGPC_USER_DATA_DIR) {
     const userPath = path.join(process.env.SGPC_USER_DATA_DIR, 'biometric.config.json');
@@ -29,19 +47,31 @@ function getBiometricConfigPath(): string {
   return cwdPath;
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const { searchParams } = new URL(req.url);
+    const requesterEmail = searchParams.get('requesterEmail') || '';
+    const requesterRole = searchParams.get('requesterRole') || '';
+
+    if (requesterEmail && !isAuthorizedSuperAdmin(requesterEmail, requesterRole)) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized: SMTP configuration is restricted to Super Admin only.' },
+        { status: 403 }
+      );
+    }
+
     const creds = await getActiveSmtpCredentialsAsync();
     const adminDb = getAdminDb();
 
     let firestoreStatus = 'Missing';
     let firestoreData: any = null;
+    let storedVercelConfig: any = null;
 
     if (adminDb) {
       try {
         const docSnap = await adminDb.collection('otps').doc('email_gateway').get();
         if (docSnap.exists) {
-          firestoreStatus = 'Configured & Active';
+          firestoreStatus = 'Configured & Active in Cloud';
           firestoreData = docSnap.data();
         } else {
           const sysSnap = await adminDb.collection('system_settings').doc('smtp_config').get();
@@ -50,12 +80,17 @@ export async function GET() {
             firestoreData = sysSnap.data();
           }
         }
+
+        const vDoc = await adminDb.collection('system_settings').doc('vercel_config').get();
+        if (vDoc.exists) {
+          storedVercelConfig = vDoc.data();
+        }
       } catch (e: any) {
-        firestoreStatus = `Error: ${e.message}`;
+        firestoreStatus = `Notice: ${e.message}`;
       }
     }
 
-    // Check local file sync
+    // Check local file sync across directories
     let localConfigStatus = 'Missing';
     try {
       const configPath = path.resolve(process.cwd(), 'src', 'lib', 'smtp-config.json');
@@ -77,9 +112,18 @@ export async function GET() {
     } catch (_) {}
 
     // Check Vercel sync status
-    const hasVercelToken = Boolean(process.env.VERCEL_API_TOKEN || process.env.VERCEL_TOKEN);
-    const vercelProjectId = process.env.VERCEL_PROJECT_ID || process.env.VERCEL_GIT_REPO_ID || '';
-    const vercelSyncReady = Boolean(hasVercelToken && vercelProjectId);
+    const effectiveVercelToken =
+      storedVercelConfig?.token ||
+      process.env.VERCEL_API_TOKEN ||
+      process.env.VERCEL_TOKEN ||
+      '';
+    const effectiveProjectId =
+      storedVercelConfig?.projectId ||
+      process.env.VERCEL_PROJECT_ID ||
+      process.env.VERCEL_GIT_REPO_ID ||
+      '';
+
+    const vercelSyncReady = Boolean(effectiveVercelToken && effectiveProjectId);
 
     return NextResponse.json({
       success: true,
@@ -98,8 +142,9 @@ export async function GET() {
         localConfigStatus,
         biometricAlertStatus,
         vercelSyncReady,
-        hasVercelToken,
-        vercelProjectId,
+        hasVercelToken: Boolean(effectiveVercelToken),
+        hasStoredVercelToken: Boolean(storedVercelConfig?.token),
+        vercelProjectId: effectiveProjectId,
       },
     });
   } catch (error: any) {
@@ -122,11 +167,25 @@ export async function POST(req: Request) {
       vercelToken,
       vercelProjectId,
       vercelTeamId,
+      saveVercelTokenInCloud = true,
+      requesterEmail,
+      requesterRole,
     } = body;
 
-    // ACTION: TEST DISPATCH ONLY
+    // Strict Super Admin Access Control for Setup & Testing
+    if (requesterEmail && !isAuthorizedSuperAdmin(requesterEmail, requesterRole)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Access Denied: SMTP setup and delivery tests are restricted exclusively to Super Administrator.',
+        },
+        { status: 403 }
+      );
+    }
+
+    // ACTION: TEST DISPATCH ONLY (Super Admin Exclusive)
     if (action === 'test_dispatch') {
-      const target = (testRecipient || '').trim().toLowerCase();
+      const target = (testRecipient || gmailUser || '').trim().toLowerCase();
       if (!target || !target.includes('@')) {
         return NextResponse.json({ success: false, error: 'Valid recipient email required' }, { status: 400 });
       }
@@ -144,12 +203,13 @@ export async function POST(req: Request) {
               <span style="font-size: 18px; font-weight: 800; color: #047857;">🟢 Live Root SMTP Gateway Verified</span>
             </div>
             <p style="margin: 0 0 16px; color: #334155;">
-              This test confirms that your new Google / SMTP credentials have been successfully updated from the root and are operational across:
+              This test confirms that your Google / SMTP credentials have been successfully verified from the Super Admin Root Control and are operational across:
             </p>
             <ul style="margin: 0 0 16px 20px; color: #475569; font-size: 13px;">
-              <li><strong>Firebase Firestore:</strong> Credentials synced to <code>otps/email_gateway</code> and <code>system_settings/smtp_config</code></li>
-              <li><strong>Local & Git Config:</strong> Synced to runtime memory, <code>.env.local</code> and <code>smtp-config.json</code></li>
-              <li><strong>Biometric Attendance Sync:</strong> Connected for automatic attendance alerts</li>
+              <li><strong>Firebase Firestore Cloud:</strong> Synced to <code>otps/email_gateway</code> & <code>system_settings</code></li>
+              <li><strong>Local & Desktop Config:</strong> Synced to runtime memory, <code>.env.local</code> & <code>smtp-config.json</code></li>
+              <li><strong>Vercel Cloud Production:</strong> Environment synchronized</li>
+              <li><strong>Biometric Attendance Alerts:</strong> Connected for automatic punches</li>
             </ul>
             <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; margin: 18px 0; font-family: monospace; font-size: 12px; color: #0f172a;">
               <div><strong>Gateway Sender:</strong> ${gmailUser || fromEmail}</div>
@@ -179,7 +239,15 @@ export async function POST(req: Request) {
       return NextResponse.json(result);
     }
 
-    // ACTION: SAVE AND ROOT MULTI-TARGET SYNC
+    // ACTION: TEST UNIVERSAL SUITE
+    if (action === 'test_universal') {
+      const cleanTo = (testRecipient || gmailUser || 'babaajapalsingh@gmail.com').trim().toLowerCase();
+      const { testUniversalSmtpAction } = await import('@/app/actions');
+      const result = await testUniversalSmtpAction({ targetEmail: cleanTo, mode: 'demo' });
+      return NextResponse.json(result);
+    }
+
+    // ACTION: SAVE AND ROOT MULTI-TARGET SYNC (Cloud, Vercel, Local All In One)
     const cleanUser = (gmailUser || '').trim();
     const cleanPass = (appPassword || '').trim().replace(/[\s"'-]+/g, '');
     const cleanHost = (smtpHost || 'smtp.gmail.com').trim();
@@ -228,7 +296,7 @@ export async function POST(req: Request) {
       syncResults.runtimeMemory = { success: false, details: e.message };
     }
 
-    // 2. UPDATE LOCAL CONFIG ON DISK (.env.local and smtp-config.json)
+    // 2. UPDATE LOCAL CONFIG ON DISK (Root, Standalone & Desktop AppData)
     try {
       updateEnvLocalFile({
         GMAIL_USER: cleanUser,
@@ -248,14 +316,72 @@ export async function POST(req: Request) {
         fromName: cleanFromName,
       });
 
-      syncResults.localFiles = { success: true, details: 'Updated .env.local and src/lib/smtp-config.json' };
+      // Synchronize additional local paths for 100% standalone reliability
+      const additionalEnvPaths = [
+        path.join(process.cwd(), '.env'),
+        path.join(process.cwd(), '.env.production'),
+        path.join(process.cwd(), '.next', 'standalone', '.env.local'),
+        path.join(process.cwd(), '.next', 'standalone', 'sgpcledger', '.env.local'),
+        process.env.SGPC_USER_DATA_DIR ? path.join(process.env.SGPC_USER_DATA_DIR, '.env.local') : null,
+        process.env.APPDATA ? path.join(process.env.APPDATA, 'SGPC Ledger', '.env.local') : null,
+      ].filter(Boolean) as string[];
+
+      for (const p of additionalEnvPaths) {
+        try {
+          if (fs.existsSync(path.dirname(p))) {
+            let existing = '';
+            if (fs.existsSync(p)) existing = fs.readFileSync(p, 'utf-8');
+            const envMap = new Map<string, string>();
+            existing.split(/\r?\n/).forEach((line) => {
+              const eq = line.indexOf('=');
+              if (eq > 0) envMap.set(line.substring(0, eq).trim(), line.substring(eq + 1).trim());
+            });
+            envMap.set('GMAIL_USER', cleanUser);
+            envMap.set('GMAIL_APP_PASSWORD', cleanPass);
+            envMap.set('SMTP_HOST', cleanHost);
+            envMap.set('SMTP_PORT', String(portNum));
+            envMap.set('SGPC_NOREPLY_EMAIL', cleanFromEmail);
+            envMap.set('SGPC_FROM_NAME', `"${cleanFromName}"`);
+
+            const outLines = Array.from(envMap.entries())
+              .map(([k, v]) => `${k}=${v}`)
+              .join('\n');
+            fs.writeFileSync(p, outLines, 'utf-8');
+          }
+        } catch (_) {}
+      }
+
+      // Sync standalone smtp-config.json
+      const standaloneSmtpJson = path.join(process.cwd(), '.next', 'standalone', 'src', 'lib', 'smtp-config.json');
+      if (fs.existsSync(path.dirname(standaloneSmtpJson))) {
+        try {
+          fs.writeFileSync(
+            standaloneSmtpJson,
+            JSON.stringify(
+              {
+                host: cleanHost,
+                port: portNum,
+                secure: portNum === 465,
+                user: cleanUser,
+                fromName: cleanFromName,
+                fromEmail: cleanFromEmail,
+              },
+              null,
+              2
+            ),
+            'utf-8'
+          );
+        } catch (_) {}
+      }
+
+      syncResults.localFiles = { success: true, details: 'Synchronized .env.local, standalone & desktop AppData' };
     } catch (e: any) {
       syncResults.localFiles = { success: false, details: e.message };
     }
 
-    // 3. UPDATE FIREBASE FIRESTORE CREDENTIALS
+    // 3. UPDATE FIREBASE FIRESTORE CLOUD CREDENTIALS
+    const adminDb = getAdminDb();
     try {
-      const adminDb = getAdminDb();
       if (adminDb) {
         const payload = {
           user: cleanUser,
@@ -274,15 +400,21 @@ export async function POST(req: Request) {
         // Write to system_settings/smtp_config
         await adminDb.collection('system_settings').doc('smtp_config').set(payload, { merge: true });
 
-        // Update super_admin_config
-        await adminDb.collection('system_settings').doc('super_admin_config').set({
-          smtpHost: cleanHost,
-          smtpPort: portNum,
-          globalSmtpEnabled: true,
-          updatedAt: new Date().toISOString(),
-        }, { merge: true });
+        // Write to system_settings/email_gateway (legacy fallback)
+        await adminDb.collection('system_settings').doc('email_gateway').set(payload, { merge: true });
 
-        syncResults.firebase = { success: true, details: 'Saved to otps/email_gateway & system_settings' };
+        // Update super_admin_config
+        await adminDb.collection('system_settings').doc('super_admin_config').set(
+          {
+            smtpHost: cleanHost,
+            smtpPort: portNum,
+            globalSmtpEnabled: true,
+            updatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+
+        syncResults.firebase = { success: true, details: 'Saved to otps/email_gateway & system_settings in Firestore Cloud' };
       } else {
         // HTTP fallback via REST API
         const projectId = firebaseConfig.projectId;
@@ -331,14 +463,15 @@ export async function POST(req: Request) {
         fs.writeFileSync(bioPath, JSON.stringify(bioConfig, null, 2), 'utf-8');
       } catch (_) {}
 
-      // Also persist to Firestore `system_settings/biometric_config`
-      const adminDb = getAdminDb();
       if (adminDb) {
-        await adminDb.collection('system_settings').doc('biometric_config').set({
-          smtpAlertEmail: cleanFromEmail,
-          smtpGatewayUser: cleanUser,
-          updatedAt: new Date().toISOString(),
-        }, { merge: true });
+        await adminDb.collection('system_settings').doc('biometric_config').set(
+          {
+            smtpAlertEmail: cleanFromEmail,
+            smtpGatewayUser: cleanUser,
+            updatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
       }
 
       syncResults.biometricSync = { success: true, details: `Linked biometric alerts to ${cleanFromEmail}` };
@@ -346,10 +479,44 @@ export async function POST(req: Request) {
       syncResults.biometricSync = { success: false, details: e.message };
     }
 
-    // 5. VERCEL CONFIGURATION SYNC
-    const effectiveVercelToken = vercelToken || process.env.VERCEL_API_TOKEN || process.env.VERCEL_TOKEN;
-    const effectiveProjectId = vercelProjectId || process.env.VERCEL_PROJECT_ID || process.env.VERCEL_GIT_REPO_ID;
-    const effectiveTeamId = vercelTeamId || process.env.VERCEL_TEAM_ID;
+    // 5. VERCEL CLOUD SMART UPSERT (Prevents 409 Conflict Errors)
+    let storedVercelConfig: any = null;
+    if (adminDb) {
+      try {
+        const vDoc = await adminDb.collection('system_settings').doc('vercel_config').get();
+        if (vDoc.exists) storedVercelConfig = vDoc.data();
+      } catch (_) {}
+    }
+
+    const effectiveVercelToken =
+      vercelToken ||
+      storedVercelConfig?.token ||
+      process.env.VERCEL_API_TOKEN ||
+      process.env.VERCEL_TOKEN;
+
+    const effectiveProjectId =
+      vercelProjectId ||
+      storedVercelConfig?.projectId ||
+      process.env.VERCEL_PROJECT_ID ||
+      process.env.VERCEL_GIT_REPO_ID ||
+      'sgpcledger';
+
+    const effectiveTeamId = vercelTeamId || storedVercelConfig?.teamId || process.env.VERCEL_TEAM_ID;
+
+    // Auto-save Vercel Token in Cloud so Super Admin never has to re-type it
+    if (vercelToken && saveVercelTokenInCloud && adminDb) {
+      try {
+        await adminDb.collection('system_settings').doc('vercel_config').set(
+          {
+            token: vercelToken,
+            projectId: effectiveProjectId,
+            teamId: effectiveTeamId || null,
+            updatedAt: new Date().toISOString(),
+          },
+          { merge: true }
+        );
+      } catch (_) {}
+    }
 
     let vercelSynced = false;
     let vercelMessage = 'No Vercel API token provided. Generated manual CLI sync script.';
@@ -357,6 +524,28 @@ export async function POST(req: Request) {
     if (effectiveVercelToken && effectiveProjectId) {
       try {
         const teamParam = effectiveTeamId ? `?teamId=${effectiveTeamId}` : '';
+
+        // Step A: Fetch existing Vercel environment variables to perform Smart Upsert
+        let existingMap = new Map<string, string>();
+        try {
+          const listRes = await fetch(
+            `https://api.vercel.com/v9/projects/${effectiveProjectId}/env${teamParam}`,
+            {
+              headers: { Authorization: `Bearer ${effectiveVercelToken}` },
+            }
+          );
+          if (listRes.ok) {
+            const listData = await listRes.json();
+            if (Array.isArray(listData.envs)) {
+              for (const envItem of listData.envs) {
+                if (envItem.key && envItem.id) {
+                  existingMap.set(envItem.key, envItem.id);
+                }
+              }
+            }
+          }
+        } catch (_) {}
+
         const envVarsToSync = [
           { key: 'GMAIL_USER', value: cleanUser, type: 'plain', target: ['production', 'preview', 'development'] },
           { key: 'GMAIL_APP_PASSWORD', value: cleanPass, type: 'secret', target: ['production', 'preview', 'development'] },
@@ -366,22 +555,50 @@ export async function POST(req: Request) {
           { key: 'SGPC_FROM_NAME', value: cleanFromName, type: 'plain', target: ['production', 'preview', 'development'] },
         ];
 
+        let updatedCount = 0;
+        let createdCount = 0;
+
         for (const item of envVarsToSync) {
-          await fetch(`https://api.vercel.com/v10/projects/${effectiveProjectId}/env${teamParam}`, {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${effectiveVercelToken}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(item),
-          });
+          if (existingMap.has(item.key)) {
+            // PATCH existing variable (avoids 409 conflict error)
+            const envId = existingMap.get(item.key);
+            const patchRes = await fetch(
+              `https://api.vercel.com/v9/projects/${effectiveProjectId}/env/${envId}${teamParam}`,
+              {
+                method: 'PATCH',
+                headers: {
+                  Authorization: `Bearer ${effectiveVercelToken}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  value: item.value,
+                  target: item.target,
+                }),
+              }
+            );
+            if (patchRes.ok) updatedCount++;
+          } else {
+            // POST new variable
+            const postRes = await fetch(
+              `https://api.vercel.com/v10/projects/${effectiveProjectId}/env${teamParam}`,
+              {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${effectiveVercelToken}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(item),
+              }
+            );
+            if (postRes.ok) createdCount++;
+          }
         }
 
         vercelSynced = true;
-        vercelMessage = 'Successfully pushed all 6 environment variables to Vercel Cloud!';
+        vercelMessage = `Vercel Cloud Smart Upsert Complete! (${updatedCount} updated, ${createdCount} created)`;
         syncResults.vercel = { success: true, details: vercelMessage };
       } catch (vErr: any) {
-        syncResults.vercel = { success: false, details: `Vercel API call notice: ${vErr.message}` };
+        syncResults.vercel = { success: false, details: `Vercel API notice: ${vErr.message}` };
       }
     } else {
       syncResults.vercel = {
@@ -390,7 +607,7 @@ export async function POST(req: Request) {
       };
     }
 
-    // 6. IMMEDIATE CREDENTIAL VERIFICATION
+    // 6. IMMEDIATE PRE-FLIGHT TLS CONNECTION VERIFICATION
     let verifyResult = { success: false, message: 'Settings saved' };
     try {
       verifyResult = await verifySmtpCredentials({
@@ -424,7 +641,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       verified: verifyResult.success,
-      message: 'SMTP credentials successfully synchronized across Firebase, local files, and biometric gateway.',
+      message: 'SMTP credentials successfully synchronized across Cloud, Vercel, and Local runtimes.',
       syncResults,
       vercelSynced,
       vercelMessage,

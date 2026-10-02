@@ -24,11 +24,13 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 
 export default function ApplyStructuresTab() {
   const { salaryStructures, employees, applyStructureToEmployees, isLoading, employeeGroups } = useData();
   const { toast } = useToast();
   const [selectedStructureId, setSelectedStructureId] = React.useState('');
+  const [effectiveDate, setEffectiveDate] = React.useState<string>(new Date().toISOString().split('T')[0]);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [groupFilter, setGroupFilter] = React.useState('all');
@@ -56,7 +58,11 @@ export default function ApplyStructuresTab() {
     setIsSubmitting(true);
     try {
       const structureIdToApply = selectedStructureId === 'unassign' ? null : selectedStructureId;
-      await applyStructureToEmployees(structureIdToApply, selectedEmployeeIds);
+      await applyStructureToEmployees(structureIdToApply, selectedEmployeeIds, effectiveDate);
+      toast({
+        title: 'Structure Applied',
+        description: `Successfully applied structure with effective date: ${effectiveDate}`,
+      });
       setSelectedEmployeeIds([]);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
@@ -104,6 +110,16 @@ export default function ApplyStructuresTab() {
               </SelectContent>
             </Select>
           </div>
+          <div className="grid gap-2 w-full sm:w-48">
+            <Label htmlFor="effective-date">Apply From Date</Label>
+            <Input
+              id="effective-date"
+              type="date"
+              value={effectiveDate}
+              onChange={(e) => setEffectiveDate(e.target.value)}
+              className="h-10 font-bold"
+            />
+          </div>
           <Button onClick={handleApply} disabled={isSubmitting || !selectedStructureId || selectedEmployeeIds.length === 0}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Apply to {selectedEmployeeIds.length} Employee(s)
@@ -141,12 +157,13 @@ export default function ApplyStructuresTab() {
                 <TableHead>Employee Name</TableHead>
                 <TableHead>Designation</TableHead>
                 <TableHead>Current Structure</TableHead>
+                <TableHead>Effective Date</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">Loading employees...</TableCell>
+                  <TableCell colSpan={6} className="h-24 text-center">Loading employees...</TableCell>
                 </TableRow>
               ) : filteredEmployees.length > 0 ? (
                 filteredEmployees.map(employee => {
@@ -166,15 +183,18 @@ export default function ApplyStructuresTab() {
                         />
                       </TableCell>
                       <TableCell>{employee.srNo}</TableCell>
-                      <TableCell>{employee.name}</TableCell>
+                      <TableCell className="font-semibold">{employee.name}</TableCell>
                       <TableCell>{employee.designation}</TableCell>
-                      <TableCell className='text-muted-foreground'>{currentStructureName}</TableCell>
+                      <TableCell className='text-muted-foreground font-medium'>{currentStructureName}</TableCell>
+                      <TableCell className='text-xs font-bold text-emerald-700 dark:text-emerald-400'>
+                        {employee.salaryStructureEffectiveDate || 'Immediate'}
+                      </TableCell>
                     </TableRow>
                   );
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-24 text-center">No employees found.</TableCell>
+                  <TableCell colSpan={6} className="h-24 text-center">No employees found.</TableCell>
                 </TableRow>
               )}
             </TableBody>

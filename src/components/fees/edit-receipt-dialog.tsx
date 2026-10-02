@@ -52,7 +52,7 @@ export function EditReceiptDialog({ receipt }: { receipt: StudentReceipt }) {
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
-  const form = useForm<FormValues>({
+  const form = useForm<any>({
     resolver: zodResolver(receiptFormSchema),
     defaultValues: {
       receiptNo: receipt.receiptNo,
@@ -169,7 +169,7 @@ export function EditReceiptDialog({ receipt }: { receipt: StudentReceipt }) {
                 <Label className="text-[10px] font-black uppercase text-muted-foreground">Itemized Components</Label>
                 <ScrollArea className="h-48 border rounded-2xl bg-muted/20 p-4">
                   <div className="space-y-3">
-                    {fields.map((field, index) => (
+                    {fields.map((field: any, index) => (
                       <div key={field.id} className="flex items-center justify-between gap-4 p-3 bg-background rounded-xl border">
                         <span className="text-xs font-bold text-slate-600 truncate flex-1">{field.headName}</span>
                         <FormField control={form.control} name={`items.${index}.paidAmount`} render={({ field: inputField }) => (

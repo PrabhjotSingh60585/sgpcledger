@@ -210,7 +210,7 @@ export function AppSidebar() {
     ];
 
     return (
-      <Sidebar className="border-r-0">
+      <Sidebar className="hidden md:flex border-r-0">
         <SidebarHeader className="p-6 md:p-8">
           <Link href="/dashboard/super-admin" className="block">
             <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
@@ -493,7 +493,7 @@ export function AppSidebar() {
   };
 
   return (
-    <Sidebar className="border-r-0">
+    <Sidebar className="hidden md:flex border-r-0">
       <SidebarHeader className="p-6 md:p-8">
         <Link href="/dashboard" className="block">
           <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />

@@ -32,6 +32,23 @@ export async function GET() {
   }
 }
 
+const AUTHORIZED_SUPER_ADMIN_EMAILS = [
+  'prabhjotsinghmusic@gmail.com',
+  'prabhjotsinghmsuic@gmail.com',
+  'prabhjotsinghmusis@gmail.com',
+  'babaajapalsingh@gmail.com',
+];
+
+function isAuthorizedSuperAdmin(email?: string, role?: string): boolean {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const cleanRole = (role || '').trim().toLowerCase();
+  return (
+    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail) ||
+    cleanRole === 'superadmin' ||
+    cleanRole === 'super-admin'
+  );
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -44,7 +61,21 @@ export async function POST(req: Request) {
       accessToken,
       email,
       toEmail,
+      requesterEmail,
+      requesterRole,
     } = body;
+
+    // Strict Super Admin Access Control for Setup & Testing
+    const effectiveEmail = requesterEmail || email || gmailUser;
+    if (effectiveEmail && !isAuthorizedSuperAdmin(effectiveEmail, requesterRole)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Access Denied: SMTP setup and email tests are restricted exclusively to Super Administrator.',
+        },
+        { status: 403 }
+      );
+    }
 
     // Test Email Dispatch action
     if (action === 'test' || action === 'dispatch_test') {

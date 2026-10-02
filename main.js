@@ -9,6 +9,7 @@ const crypto = require('crypto');
 let mainWindow = null;
 let splashWindow = null;
 let serverProcess = null;
+let embeddedMysqlProcess = null;
 let activeEngineMode = 'local'; // Always default to 100% offline standalone engine
 let isLocalServerRunning = false;
 
@@ -287,26 +288,8 @@ function setupBiometricStorage() {
     } catch (_) {}
   }
 
-  // Auto-start MySQL if XAMPP is installed and port 3306 not yet listening
-  try {
-    const xamppStart = 'C:\\xampp\\mysql_start.bat';
-    if (fs.existsSync(xamppStart)) {
-      const net = require('net');
-      const testSocket = new net.Socket();
-      testSocket.setTimeout(500);
-      testSocket.on('connect', () => { testSocket.destroy(); });
-      testSocket.on('error', () => {
-        testSocket.destroy();
-        const cp = require('child_process');
-        cp.spawn('cmd.exe', ['/c', 'cd /d C:\\xampp && mysql_start.bat'], {
-          detached: true,
-          stdio: 'ignore',
-          windowsHide: true,
-        }).unref();
-      });
-      testSocket.connect(3306, '127.0.0.1');
-    }
-  } catch (_) {}
+  // Start embedded/portable MySQL service without requiring XAMPP
+  initEmbeddedMySQLService();
 
   // Also ensure standalone directory has access to biometric configs
   const standaloneDir = path.join(__dirname, '.next', 'standalone');
@@ -319,6 +302,169 @@ function setupBiometricStorage() {
     if (fs.existsSync(userBioDb)) {
       try { fs.copyFileSync(userBioDb, standaloneBioDb); } catch (_) {}
     }
+  }
+}
+
+/**
+ * ---------------------------------------------------------------------------
+ * ZERO-XAMPP EMBEDDED MYSQL AUTO-INITIALIZATION & DAEMON SERVICE
+ * ---------------------------------------------------------------------------
+ * Checks if MySQL port 3306 is active. If not, auto-detects bundled portable
+ * MySQL (mysqld.exe) in bin/mysql or app resources, initializes datadir at
+ * %APPDATA%/SGPC Ledger/mysql_data, and runs it silently in the background.
+ * Automatically provisions Attendance_DB and AttendanceLogs table on start.
+ * ---------------------------------------------------------------------------
+ */
+function initEmbeddedMySQLService() {
+  const net = require('net');
+  const userDataDir = app.getPath('userData');
+  const mysqlDataDir = path.join(userDataDir, 'mysql_data');
+
+  const candidateMysqldPaths = [
+    path.join(__dirname, 'bin', 'mysql', 'bin', 'mysqld.exe'),
+    path.join(process.resourcesPath || __dirname, 'bin', 'mysql', 'bin', 'mysqld.exe'),
+    path.join(process.resourcesPath || __dirname, 'mysql', 'bin', 'mysqld.exe'),
+    path.join(__dirname, 'mysql', 'bin', 'mysqld.exe'),
+    path.join(userDataDir, 'mysql', 'bin', 'mysqld.exe'),
+    'C:\\xampp\\mysql\\bin\\mysqld.exe',
+  ];
+
+  let selectedMysqld = null;
+  for (const p of candidateMysqldPaths) {
+    if (fs.existsSync(p)) {
+      selectedMysqld = p;
+      break;
+    }
+  }
+
+  // Probe port 3306
+  const testSocket = new net.Socket();
+  testSocket.setTimeout(600);
+
+  testSocket.on('connect', () => {
+    testSocket.destroy();
+    console.log('[SGPC Desktop] MySQL port 3306 is active. Ensuring attendance schema exists...');
+    provisionAttendanceDatabaseTables();
+  });
+
+  testSocket.on('error', () => {
+    testSocket.destroy();
+    if (selectedMysqld) {
+      console.log(`[SGPC Desktop] Port 3306 not active. Launching embedded MySQL from: ${selectedMysqld}`);
+      try {
+        if (!fs.existsSync(mysqlDataDir)) {
+          fs.mkdirSync(mysqlDataDir, { recursive: true });
+          console.log('[SGPC Desktop] Initializing fresh MySQL data directory...');
+          const { spawnSync } = require('child_process');
+          spawnSync(selectedMysqld, ['--initialize-insecure', `--datadir=${mysqlDataDir}`, '--console'], {
+            windowsHide: true,
+            timeout: 30000,
+          });
+        }
+
+        embeddedMysqlProcess = spawn(
+          selectedMysqld,
+          [
+            `--datadir=${mysqlDataDir}`,
+            '--port=3306',
+            '--bind-address=127.0.0.1',
+            '--skip-networking=0',
+            '--console',
+          ],
+          {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+          }
+        );
+
+        embeddedMysqlProcess.unref();
+
+        embeddedMysqlProcess.on('error', (err) => {
+          console.warn('[SGPC Desktop] Embedded MySQL spawn notice:', err.message);
+        });
+
+        setTimeout(() => {
+          provisionAttendanceDatabaseTables();
+        }, 3000);
+      } catch (err) {
+        console.warn('[SGPC Desktop] Could not start embedded MySQL:', err.message);
+      }
+    } else {
+      // Fallback: Check if XAMPP batch file exists
+      const xamppStart = 'C:\\xampp\\mysql_start.bat';
+      if (fs.existsSync(xamppStart)) {
+        try {
+          const cp = require('child_process');
+          cp.spawn('cmd.exe', ['/c', 'cd /d C:\\xampp && mysql_start.bat'], {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+          }).unref();
+          setTimeout(() => {
+            provisionAttendanceDatabaseTables();
+          }, 3000);
+        } catch (_) {}
+      } else {
+        console.log('[SGPC Desktop] Standalone mode: using internal local biometric engine.');
+      }
+    }
+  });
+
+  testSocket.connect(3306, '127.0.0.1');
+}
+
+/**
+ * Ensures Attendance_DB and AttendanceLogs table exist automatically on 127.0.0.1:3306
+ */
+async function provisionAttendanceDatabaseTables() {
+  try {
+    let mysql2;
+    try {
+      mysql2 = require('mysql2/promise');
+    } catch (_) {
+      try {
+        mysql2 = require(path.join(__dirname, '.next', 'standalone', 'node_modules', 'mysql2', 'promise'));
+      } catch (_) {}
+    }
+
+    if (!mysql2) return;
+
+    const conn = await mysql2.createConnection({
+      host: '127.0.0.1',
+      user: 'root',
+      password: '',
+      port: 3306,
+      connectTimeout: 2000,
+    });
+
+    await conn.query("CREATE DATABASE IF NOT EXISTS `sgpc ledger`");
+    await conn.query("CREATE DATABASE IF NOT EXISTS `Attendance_DB`");
+
+    const createTableSql = `
+      CREATE TABLE IF NOT EXISTS AttendanceLogs (
+        Id INT AUTO_INCREMENT PRIMARY KEY,
+        EmployeeCode VARCHAR(50) NOT NULL,
+        EmployeeName VARCHAR(100) DEFAULT NULL,
+        LogDate DATE NOT NULL,
+        LogTime TIME NOT NULL,
+        Direction VARCHAR(10) DEFAULT 'In',
+        DeviceId VARCHAR(50) DEFAULT '1',
+        CreatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_emp_date (EmployeeCode, LogDate)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    `;
+
+    await conn.query("USE `sgpc ledger`");
+    await conn.query(createTableSql);
+
+    await conn.query("USE `Attendance_DB`");
+    await conn.query(createTableSql);
+
+    await conn.end();
+    console.log('[SGPC Desktop] MySQL Attendance databases and tables verified & ready on port 3306.');
+  } catch (err) {
+    console.log('[SGPC Desktop] Auto-provision attendance tables status:', err && err.message ? err.message : err);
   }
 }
 
@@ -1783,6 +1929,11 @@ app.on('before-quit', () => {
   if (serverProcess) {
     try {
       serverProcess.kill();
+    } catch (_) {}
+  }
+  if (embeddedMysqlProcess) {
+    try {
+      embeddedMysqlProcess.kill();
     } catch (_) {}
   }
 });

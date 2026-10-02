@@ -824,10 +824,10 @@ export function computeBudgetVsActual(
     const q3Actual = matchingTx.filter(t => t.quarter === 'Q3').reduce((s, t) => s + t.amount, 0);
     const q4Actual = matchingTx.filter(t => t.quarter === 'Q4').reduce((s, t) => s + t.amount, 0);
 
-    const q1Limit = b.quarterlyLimits?.[0] || Math.round(plannedAmount * 0.25);
-    const q2Limit = b.quarterlyLimits?.[1] || Math.round(plannedAmount * 0.25);
-    const q3Limit = b.quarterlyLimits?.[2] || Math.round(plannedAmount * 0.25);
-    const q4Limit = b.quarterlyLimits?.[3] || Math.round(plannedAmount * 0.25);
+    const q1Limit = b.quarterlyLimits?.q1 ?? Math.round(plannedAmount * 0.25);
+    const q2Limit = b.quarterlyLimits?.q2 ?? Math.round(plannedAmount * 0.25);
+    const q3Limit = b.quarterlyLimits?.q3 ?? Math.round(plannedAmount * 0.25);
+    const q4Limit = b.quarterlyLimits?.q4 ?? Math.round(plannedAmount * 0.25);
 
     // Determine head type
     const isIncome = normHeadName.includes('fee') || normHeadName.includes('ਫੀਸ') || normHeadName.includes('income') || normHeadName.includes('ਆਮਦਨ') || normHeadName.includes('donation') || normHeadName.includes('ਦਾਨ') || normHeadCode.startsWith('sgpc-inc');
