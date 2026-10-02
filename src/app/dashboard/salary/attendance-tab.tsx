@@ -61,6 +61,8 @@ import {
   Check,
   Calendar,
   Trash2,
+  Save,
+  Filter,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import type { BiometricRecord, Salary, HolidayItem, HolidayCategory, AttendanceTimeLimits, AttendanceLog } from '@/lib/types';
@@ -90,7 +92,7 @@ import {
   type AttendanceParseResult,
   type EmployeeAttendanceSummary
 } from '@/lib/attendance-parser';
-import { writeBatch, doc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc, onSnapshot, orderBy, limit } from 'firebase/firestore';
+import { writeBatch, doc, setDoc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc, onSnapshot, orderBy, limit } from 'firebase/firestore';
 import { isGenuineUid } from '@/lib/user-identity-resolver';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
@@ -102,6 +104,7 @@ function BiometricUploadCard() {
     saveBiometricData,
     employees,
     salaries,
+    salaryStructures,
     holidays,
     updateHolidays,
     shifts,
@@ -129,6 +132,13 @@ function BiometricUploadCard() {
   const [currentSyncFile, setCurrentSyncFile] = React.useState<File | null>(null);
   const [localMapping, setLocalMapping] = React.useState<Record<string, string>>({});
   const [isSavingMapping, setIsSavingMapping] = React.useState(false);
+
+  // Pre-Commit Audit Modal Filters & Individual Actions State
+  const [auditGroupFilter, setAuditGroupFilter] = React.useState<string>('all');
+  const [auditSearchQuery, setAuditSearchQuery] = React.useState<string>('');
+  const [auditStatusFilter, setAuditStatusFilter] = React.useState<'all' | 'matched' | 'unmatched' | 'has_absent'>('all');
+  const [isUpdatingSingleEmp, setIsUpdatingSingleEmp] = React.useState<string | null>(null);
+  const [savedEmpIds, setSavedEmpIds] = React.useState<Set<string>>(new Set());
 
   // Target Period Configuration
   const today = new Date();
@@ -304,6 +314,230 @@ function BiometricUploadCard() {
       };
     });
     setParseResult({ ...parseResult, summaries: updatedSummaries });
+  };
+
+  // Reconstruct biometric punch records from audit day matrix
+  const buildBiometricRecordsForSummary = React.useCallback((summary: EmployeeAttendanceSummary) => {
+    const records: BiometricRecord[] = [];
+    for (let d = 1; d <= summary.totalDays; d++) {
+      const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const stObj = summary.dailyStatus[d];
+      const st = stObj?.status || 'A';
+      const inTime = stObj?.inTime || (st === 'P' || st === 'HD' ? '09:00' : '00:00');
+      const outTime = stObj?.outTime || (st === 'P' ? '17:00' : st === 'HD' ? '13:00' : '00:00');
+
+      records.push({
+        employeeId: summary.employee.id,
+        name: summary.employee.name,
+        date: dateStr,
+        inTime,
+        outTime,
+        status: st,
+        isHalfDay: st === 'HD',
+        isOnDuty: st === 'OD',
+        remarks: stObj?.remarks || `Audit sync (${st})`,
+      });
+    }
+    return records;
+  }, [month, year]);
+
+  // Compute draft salary document with structure formulas for an employee summary
+  const computeDraftSalaryFromSummary = React.useCallback((summary: EmployeeAttendanceSummary, branchId: string) => {
+    const empId = summary.employee.id;
+    const existingSalary = (salaries || []).find(
+      (s) => s.employeeId === empId && s.month === month && s.year === year
+    );
+    const sid = existingSalary ? existingSalary.id : uuidv4();
+
+    const empStructure = summary.employee.salaryStructureId
+      ? (salaryStructures || []).find((s) => s.id === summary.employee.salaryStructureId)
+      : null;
+
+    const payableDays = summary.payableDays;
+    const proratedBasic = summary.proratedBasic;
+    const totalDays = summary.totalDays;
+
+    let salaryEarnings = existingSalary?.earnings || [];
+    let salaryDeductions = existingSalary?.deductions || [];
+    let epfVal = existingSalary?.epfDeduction || 0;
+    let esiVal = existingSalary?.esiDeduction || 0;
+    let otherDedVal = existingSalary?.otherDeductions || 0;
+    let grossSalary = existingSalary?.grossSalary || proratedBasic;
+    let netSalary = existingSalary?.netSalary || proratedBasic;
+
+    if (empStructure) {
+      let totalEarningsSum = 0;
+      const newEarnings: any[] = [];
+      (empStructure.earnings || []).forEach((e) => {
+        let amt = 0;
+        if (e.calculationType === 'Percentage') {
+          amt = Math.round((proratedBasic * (Number(e.value) || 0)) / 100);
+        } else {
+          amt = (e as any).isAttendanceBased && totalDays > 0
+            ? Math.round(((Number(e.value) || 0) / totalDays) * payableDays)
+            : (Number(e.value) || 0);
+        }
+        newEarnings.push({ name: e.name, value: amt, isApplicable: amt > 0 });
+        totalEarningsSum += amt;
+      });
+
+      grossSalary = proratedBasic + totalEarningsSum;
+
+      let totalDedSum = 0;
+      const newDeductions: any[] = [];
+      (empStructure.deductions || []).forEach((d) => {
+        let amt = 0;
+        if (d.name.toLowerCase().includes('epf')) {
+          amt = proratedBasic > 0 ? (proratedBasic >= 15000 ? 3600 : Math.round(Math.min(proratedBasic, 15000) * 0.24)) : 0;
+          epfVal = amt;
+        } else if (d.name.toLowerCase().includes('esi')) {
+          amt = proratedBasic <= 21000 ? Math.round(proratedBasic * 0.0075) : 0;
+          esiVal = amt;
+        } else if (d.calculationType === 'Percentage') {
+          amt = Math.round((proratedBasic * (Number(d.value) || 0)) / 100);
+        } else {
+          amt = Number(d.value) || 0;
+        }
+        newDeductions.push({ name: d.name, value: amt, isApplicable: amt > 0 });
+        totalDedSum += amt;
+      });
+
+      salaryEarnings = newEarnings;
+      salaryDeductions = newDeductions;
+      otherDedVal = Math.max(0, totalDedSum - epfVal - esiVal);
+      netSalary = Math.max(0, grossSalary - totalDedSum);
+    } else if (!existingSalary) {
+      grossSalary = proratedBasic;
+      netSalary = proratedBasic;
+    } else {
+      const totalDed = (existingSalary.deductions || []).reduce((sum, d: any) => sum + (Number(d.value) || 0), 0);
+      grossSalary = proratedBasic + (existingSalary.earnings || []).reduce((sum, e: any) => sum + (Number(e.value) || 0), 0);
+      netSalary = Math.max(0, grossSalary - totalDed);
+    }
+
+    const draftSalary: Partial<Salary> = {
+      id: sid,
+      employeeId: empId,
+      branchId,
+      month,
+      year,
+      totalDays,
+      payableDays,
+      breakDays: summary.breakDays || 0,
+      lwp: summary.lwp || 0,
+      cl: summary.casualLeaves || 0,
+      ml: summary.medicalLeaves || 0,
+      baseAmount: Number(summary.employee.amount) || 0,
+      basicSalary: proratedBasic,
+      grossSalary,
+      epfDeduction: epfVal,
+      esiDeduction: esiVal,
+      otherDeductions: otherDedVal,
+      netSalary,
+      earnings: salaryEarnings as any,
+      deductions: salaryDeductions as any,
+      status: existingSalary?.status || 'draft',
+      createdBy: existingSalary?.createdBy || currentUser?.uid || 'system',
+      isLocked: existingSalary?.isLocked || false,
+      description: `Institutional Attendance Audit (${payableDays}/${totalDays} days, ₹${netSalary.toLocaleString('en-IN')})`,
+    };
+
+    return { sid, draftSalary };
+  }, [salaries, salaryStructures, month, year, currentUser]);
+
+  // Distinct groups for Audit filter
+  const distinctGroups = React.useMemo(() => {
+    if (!parseResult) return [];
+    const groupMap = new Map<string, string>();
+    parseResult.summaries.forEach((s) => {
+      const gid = s.employee.groupId || 'ungrouped';
+      const gname = s.employee.groupId && getGroupName ? getGroupName(s.employee.groupId) : 'General / Ungrouped';
+      groupMap.set(gid, gname);
+    });
+    return Array.from(groupMap.entries()).map(([id, name]) => ({ id, name }));
+  }, [parseResult, getGroupName]);
+
+  // Filtered summaries according to Group filter, Status filter, and Search Query
+  const filteredSummaries = React.useMemo(() => {
+    if (!parseResult) return [];
+    return parseResult.summaries.filter((s) => {
+      // Group Filter
+      if (auditGroupFilter !== 'all') {
+        const empGroupId = s.employee.groupId || 'ungrouped';
+        if (empGroupId !== auditGroupFilter) return false;
+      }
+
+      // Status Filter
+      if (auditStatusFilter === 'matched' && !s.isMatched) return false;
+      if (auditStatusFilter === 'unmatched' && s.isMatched) return false;
+      if (auditStatusFilter === 'has_absent' && (s.unexcusedAbsents || 0) === 0 && (s.lwp || 0) === 0) return false;
+
+      // Search Query
+      if (auditSearchQuery.trim()) {
+        const query = auditSearchQuery.toLowerCase();
+        const name = (s.employee.name || '').toLowerCase();
+        const bio = (s.employee.biometricId || '').toLowerCase();
+        const des = (s.employee.designation || '').toLowerCase();
+        return name.includes(query) || bio.includes(query) || des.includes(query);
+      }
+
+      return true;
+    });
+  }, [parseResult, auditGroupFilter, auditStatusFilter, auditSearchQuery]);
+
+  // Save/Update individual employee attendance and draft salary
+  const handleUpdateSingleStaff = async (summary: EmployeeAttendanceSummary) => {
+    if (!firestore || !currentUser) {
+      toast({
+        variant: 'destructive',
+        title: 'Authentication Error',
+        description: 'Please sign in to update employee attendance.',
+      });
+      return;
+    }
+
+    const empId = summary.employee.id;
+    setIsUpdatingSingleEmp(empId);
+
+    try {
+      const branchId = branchRootId || currentUserProfile?.branchId || currentUser.uid;
+      const monthPrefix = `${year}-${String(month).padStart(2, '0')}`;
+
+      // 1. Reconstruct and save biometric records for this employee
+      const empRecords = buildBiometricRecordsForSummary(summary);
+      const existingRecords = parseResult?.records || [];
+      const otherRecords = existingRecords.filter(
+        (r) => !(r.employeeId === empId && r.date.startsWith(monthPrefix))
+      );
+      const updatedRecords = [...otherRecords, ...empRecords];
+      await saveBiometricData(updatedRecords);
+
+      if (parseResult) {
+        setParseResult({
+          ...parseResult,
+          records: updatedRecords,
+        });
+      }
+
+      // 2. Compute and save Draft Salary to Firestore `salaries`
+      const { sid, draftSalary } = computeDraftSalaryFromSummary(summary, branchId);
+      await setDoc(doc(firestore, 'salaries', sid), draftSalary, { merge: true });
+
+      setSavedEmpIds((prev) => new Set(prev).add(empId));
+
+      toast({
+        title: 'Attendance & Salary Updated 🟢',
+        description: `Saved attendance & draft salary for ${summary.employee.name} (${summary.payableDays}/${summary.totalDays} payable days, ₹${(draftSalary.netSalary || 0).toLocaleString('en-IN')}).`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Update Failed',
+        description: err.message || 'Could not update employee attendance.',
+      });
+    } finally {
+      setIsUpdatingSingleEmp(null);
+    }
   };
 
   React.useEffect(() => {
@@ -1106,12 +1340,28 @@ function BiometricUploadCard() {
     try {
       const branchId = branchRootId || currentUserProfile?.branchId || currentUser.uid;
 
-      // 1. Save all biometric records to biometricData/{branchId}
-      await saveBiometricData(parseResult.records);
+      // 1. Reconstruct all biometric records from all summaries (including user corrections to dailyStatus)
+      const allBiometricRecords: BiometricRecord[] = [];
+      parseResult.summaries.forEach((summary) => {
+        allBiometricRecords.push(...buildBiometricRecordsForSummary(summary));
+      });
+
+      await saveBiometricData(allBiometricRecords);
+
+      // 2. Batch commit Draft Salaries to Firestore `salaries`
+      const batch = writeBatch(firestore);
+
+      parseResult.summaries.forEach((summary) => {
+        const { sid, draftSalary } = computeDraftSalaryFromSummary(summary, branchId);
+        const docRef = doc(firestore, 'salaries', sid);
+        batch.set(docRef, draftSalary, { merge: true });
+      });
+
+      await batch.commit();
 
       toast({
-        title: "Audit Sync Complete",
-        description: `Successfully synchronized raw biometric attendance records for ${parseResult.stats.matchedStaff} staff members.`,
+        title: "Audit Sync Complete 🟢",
+        description: `Successfully synchronized biometric attendance & updated draft salaries for all ${parseResult.summaries.length} staff members.`,
       });
 
       setConfirmOpen(false);
@@ -1929,6 +2179,94 @@ function BiometricUploadCard() {
                 </div>
               </div>
 
+              {/* Group & Staff Filter Toolbar */}
+              <div className="px-4 py-3 md:px-6 bg-white border-b flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[280px]">
+                  {/* Group Filter */}
+                  <div className="flex items-center gap-1.5 min-w-[170px]">
+                    <Filter className="h-3.5 w-3.5 text-slate-500 shrink-0" />
+                    <Select value={auditGroupFilter} onValueChange={setAuditGroupFilter}>
+                      <SelectTrigger className="h-8 text-xs font-semibold rounded-xl bg-slate-50 border-slate-200">
+                        <SelectValue placeholder="All Groups" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All Groups ({parseResult.summaries.length})</SelectItem>
+                        {distinctGroups.map((g) => (
+                          <SelectItem key={g.id} value={g.id}>
+                            {g.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Search Input */}
+                  <div className="relative flex-1 min-w-[180px] max-w-sm">
+                    <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                    <Input
+                      placeholder="Search staff by name or Bio ID..."
+                      value={auditSearchQuery}
+                      onChange={(e) => setAuditSearchQuery(e.target.value)}
+                      className="h-8 pl-8 pr-7 text-xs rounded-xl bg-slate-50 border-slate-200"
+                    />
+                    {auditSearchQuery && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6 p-0 hover:bg-transparent"
+                        onClick={() => setAuditSearchQuery('')}
+                      >
+                        <X className="h-3 w-3 text-muted-foreground" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Quick Status Filter Pills */}
+                <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setAuditStatusFilter('all')}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg transition-all",
+                      auditStatusFilter === 'all' ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"
+                    )}
+                  >
+                    All ({parseResult.summaries.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuditStatusFilter('matched')}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg transition-all",
+                      auditStatusFilter === 'matched' ? "bg-white text-emerald-700 shadow-xs" : "text-slate-600 hover:text-emerald-700"
+                    )}
+                  >
+                    Matched ({parseResult.stats.matchedStaff})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuditStatusFilter('unmatched')}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg transition-all",
+                      auditStatusFilter === 'unmatched' ? "bg-white text-rose-700 shadow-xs" : "text-slate-600 hover:text-rose-700"
+                    )}
+                  >
+                    Unmatched ({parseResult.stats.unmatchedStaff})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAuditStatusFilter('has_absent')}
+                    className={cn(
+                      "px-2.5 py-1 rounded-lg transition-all",
+                      auditStatusFilter === 'has_absent' ? "bg-white text-amber-700 shadow-xs" : "text-slate-600 hover:text-amber-700"
+                    )}
+                  >
+                    Absents / LWP
+                  </button>
+                </div>
+              </div>
+
               {/* Detailed Staff Table */}
               <ScrollArea className="flex-1 p-4 md:p-6">
                 <Table className="text-xs">
@@ -1944,100 +2282,156 @@ function BiometricUploadCard() {
                       <TableHead className="text-center">LWP</TableHead>
                       <TableHead className="text-center font-black text-primary">Payable Days</TableHead>
                       <TableHead className="text-right font-black">Prorated Basic</TableHead>
-                      <TableHead className="text-center">Punches</TableHead>
+                      <TableHead className="text-right font-black">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {parseResult.summaries.map((summary, idx) => {
-                      const emp = summary.employee;
-                      const isExpanded = expandedEmployeeId === emp.id;
+                    {filteredSummaries.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={11} className="h-32 text-center text-muted-foreground font-medium">
+                          No staff members found matching the selected group or filter criteria.
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      filteredSummaries.map((summary, idx) => {
+                        const emp = summary.employee;
+                        const isExpanded = expandedEmployeeId === emp.id;
+                        const isSaved = savedEmpIds.has(emp.id);
 
-                      return (
-                        <React.Fragment key={emp.id}>
-                          <TableRow className="hover:bg-slate-50 transition-colors font-medium">
-                            <TableCell className="font-bold text-muted-foreground">{emp.srNo || idx + 1}</TableCell>
-                            <TableCell>
-                              <div className="font-black text-slate-900">{emp.name}</div>
-                              <div className="text-[10px] text-muted-foreground flex items-center gap-1.5">
-                                <span>{emp.designation}</span>
-                                <span>•</span>
-                                <span>Bio: {emp.biometricId || 'N/A'}</span>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-center font-bold text-emerald-600">{summary.presentDays}</TableCell>
-                            <TableCell className="text-center font-bold text-amber-600">{summary.halfDays}</TableCell>
-                            <TableCell className="text-center font-bold text-sky-600">{summary.onDutyDays}</TableCell>
-                            <TableCell className="text-center font-bold text-purple-600">
-                              {summary.sundaysOff + summary.holidaysOff}
-                            </TableCell>
-                            <TableCell className="text-center font-bold text-rose-500">{summary.unexcusedAbsents}</TableCell>
-                            <TableCell className="text-center font-black text-rose-600">{summary.lwp}</TableCell>
-                            <TableCell className="text-center font-black text-primary text-sm bg-primary/5">
-                              {summary.payableDays} / {summary.totalDays}
-                            </TableCell>
-                            <TableCell className="text-right font-black text-slate-900">
-                              ₹{Number(summary.proratedBasic || 0).toLocaleString('en-IN')}
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 text-[10px] font-black uppercase rounded-lg gap-1"
-                                onClick={() => setExpandedEmployeeId(isExpanded ? null : emp.id)}
-                              >
-                                {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-                                Days
-                              </Button>
-                            </TableCell>
-                          </TableRow>
+                        return (
+                          <React.Fragment key={emp.id}>
+                            <TableRow className="hover:bg-slate-50 transition-colors font-medium">
+                              <TableCell className="font-bold text-muted-foreground">{emp.srNo || idx + 1}</TableCell>
+                              <TableCell>
+                                <div className="font-black text-slate-900">{emp.name}</div>
+                                <div className="text-[10px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
+                                  <span>{emp.designation}</span>
+                                  <span>•</span>
+                                  <span>Bio: {emp.biometricId || 'N/A'}</span>
+                                  {emp.groupId && (
+                                    <>
+                                      <span>•</span>
+                                      <span className="font-semibold text-primary">{getGroupName ? getGroupName(emp.groupId) : ''}</span>
+                                    </>
+                                  )}
+                                  {!summary.isMatched && (
+                                    <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 border-rose-300 text-rose-700 bg-rose-50">
+                                      Unmatched
+                                    </Badge>
+                                  )}
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-center font-bold text-emerald-600">{summary.presentDays}</TableCell>
+                              <TableCell className="text-center font-bold text-amber-600">{summary.halfDays}</TableCell>
+                              <TableCell className="text-center font-bold text-sky-600">{summary.onDutyDays}</TableCell>
+                              <TableCell className="text-center font-bold text-purple-600">
+                                {summary.sundaysOff + summary.holidaysOff}
+                              </TableCell>
+                              <TableCell className="text-center font-bold text-rose-500">{summary.unexcusedAbsents}</TableCell>
+                              <TableCell className="text-center font-black text-rose-600">{summary.lwp}</TableCell>
+                              <TableCell className="text-center font-black text-primary text-sm bg-primary/5">
+                                {summary.payableDays} / {summary.totalDays}
+                              </TableCell>
+                              <TableCell className="text-right font-black text-slate-900">
+                                ₹{Number(summary.proratedBasic || 0).toLocaleString('en-IN')}
+                              </TableCell>
+                              <TableCell className="text-right whitespace-nowrap">
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <Button
+                                    size="sm"
+                                    className={cn(
+                                      "h-7 text-[10px] font-black uppercase rounded-lg gap-1 transition-all",
+                                      isSaved
+                                        ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                                        : "bg-slate-900 hover:bg-slate-800 text-white"
+                                    )}
+                                    disabled={isUpdatingSingleEmp === emp.id || isCommitting}
+                                    onClick={() => handleUpdateSingleStaff(summary)}
+                                    title={`Update attendance & draft salary for ${emp.name}`}
+                                  >
+                                    {isUpdatingSingleEmp === emp.id ? (
+                                      <Loader2 className="h-3 w-3 animate-spin" />
+                                    ) : isSaved ? (
+                                      <Check className="h-3 w-3" />
+                                    ) : (
+                                      <Save className="h-3 w-3" />
+                                    )}
+                                    {isSaved ? 'Saved' : 'Update'}
+                                  </Button>
 
-                          {/* Expanded 31-Day Calendar View */}
-                          {isExpanded && (
-                            <TableRow className="bg-slate-50/80">
-                              <TableCell colSpan={11} className="p-4">
-                                <div className="space-y-3">
-                                  <div className="flex items-center justify-between">
-                                    <div className="text-[10px] font-black uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
-                                      <span>Day-by-Day Attendance Matrix for {emp.name}:</span>
-                                      <span className="text-primary font-bold">(Click any cell to correct status: P ➔ HD ➔ OD ➔ WO ➔ H ➔ A ➔ LWP)</span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      <Label className="text-[10px] font-black uppercase text-slate-500">Break Days:</Label>
-                                      <Input
-                                        type="number"
-                                        min="0"
-                                        value={summary.breakDays || 0}
-                                        onChange={(e) => handleUpdateAuditBreakDays(emp.id, Number(e.target.value))}
-                                        className="h-7 w-16 text-center font-bold text-xs bg-white rounded-lg border-indigo-200"
-                                      />
-                                    </div>
-                                  </div>
-                                  <div className="flex flex-wrap gap-1.5">
-                                    {Array.from({ length: summary.totalDays }, (_, i) => i + 1).map(d => {
-                                      const st = summary.dailyStatus[d];
-                                      return (
-                                        <div
-                                          key={d}
-                                          onClick={() => handleToggleAuditDayStatus(emp.id, d)}
-                                          className="p-1.5 rounded-xl bg-white border shadow-xs flex flex-col items-center w-12 text-center cursor-pointer hover:border-primary hover:shadow-md active:scale-95 transition-all select-none group"
-                                          title={`Day ${d} (${st?.status || 'A'}) - Click to cycle status (P -> HD -> OD -> WO -> H -> A -> LWP)`}
-                                        >
-                                          <span className="text-[9px] font-bold text-muted-foreground group-hover:text-primary">{d}</span>
-                                          <div className="my-0.5">{getStatusBadge(st?.status || 'A')}</div>
-                                          <span className="text-[8px] font-medium text-slate-600 truncate max-w-full">
-                                            {st?.inTime && st.inTime !== '00:00' ? st.inTime.substring(0, 5) : '--:--'}
-                                          </span>
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 text-[10px] font-black uppercase rounded-lg gap-1 border-slate-200"
+                                    onClick={() => setExpandedEmployeeId(isExpanded ? null : emp.id)}
+                                  >
+                                    {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                                    Days
+                                  </Button>
                                 </div>
                               </TableCell>
                             </TableRow>
-                          )}
-                        </React.Fragment>
-                      );
-                    })}
+
+                            {/* Expanded 31-Day Calendar View */}
+                            {isExpanded && (
+                              <TableRow className="bg-slate-50/80">
+                                <TableCell colSpan={11} className="p-4">
+                                  <div className="space-y-3">
+                                    <div className="flex items-center justify-between flex-wrap gap-2">
+                                      <div className="text-[10px] font-black uppercase text-muted-foreground tracking-wider flex items-center gap-1.5">
+                                        <span>Day-by-Day Attendance Matrix for {emp.name}:</span>
+                                        <span className="text-primary font-bold">(Click any cell to correct status: P ➔ HD ➔ OD ➔ WO ➔ H ➔ A ➔ LWP)</span>
+                                      </div>
+                                      <div className="flex items-center gap-2">
+                                        <Label className="text-[10px] font-black uppercase text-slate-500">Break Days:</Label>
+                                        <Input
+                                          type="number"
+                                          min="0"
+                                          value={summary.breakDays || 0}
+                                          onChange={(e) => handleUpdateAuditBreakDays(emp.id, Number(e.target.value))}
+                                          className="h-7 w-16 text-center font-bold text-xs bg-white rounded-lg border-indigo-200"
+                                        />
+                                        <Button
+                                          size="sm"
+                                          className={cn(
+                                            "h-7 text-[10px] font-black uppercase rounded-lg gap-1",
+                                            isSaved ? "bg-emerald-600 text-white" : "bg-primary text-white"
+                                          )}
+                                          disabled={isUpdatingSingleEmp === emp.id}
+                                          onClick={() => handleUpdateSingleStaff(summary)}
+                                        >
+                                          {isUpdatingSingleEmp === emp.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Save className="h-3 w-3" />}
+                                          {isSaved ? 'Saved' : 'Save'}
+                                        </Button>
+                                      </div>
+                                    </div>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {Array.from({ length: summary.totalDays }, (_, i) => i + 1).map(d => {
+                                        const st = summary.dailyStatus[d];
+                                        return (
+                                          <div
+                                            key={d}
+                                            onClick={() => handleToggleAuditDayStatus(emp.id, d)}
+                                            className="p-1.5 rounded-xl bg-white border shadow-xs flex flex-col items-center w-12 text-center cursor-pointer hover:border-primary hover:shadow-md active:scale-95 transition-all select-none group"
+                                            title={`Day ${d} (${st?.status || 'A'}) - Click to cycle status (P -> HD -> OD -> WO -> H -> A -> LWP)`}
+                                          >
+                                            <span className="text-[9px] font-bold text-muted-foreground group-hover:text-primary">{d}</span>
+                                            <div className="my-0.5">{getStatusBadge(st?.status || 'A')}</div>
+                                            <span className="text-[8px] font-medium text-slate-600 truncate max-w-full">
+                                              {st?.inTime && st.inTime !== '00:00' ? st.inTime.substring(0, 5) : '--:--'}
+                                            </span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                </TableCell>
+                              </TableRow>
+                            )}
+                          </React.Fragment>
+                        );
+                      })
+                    )}
                   </TableBody>
                 </Table>
               </ScrollArea>
@@ -2053,7 +2447,7 @@ function BiometricUploadCard() {
                 onClick={() => setSpreadsheetDialogOpen(true)}
               >
                 <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                Open In-App Spreadsheet (Formulas & Google Sheets)
+                Open In-App Spreadsheet
               </Button>
 
               <Button
