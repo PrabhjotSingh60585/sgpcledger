@@ -495,6 +495,10 @@ export type Employee = {
   openingMLBalance?: number;
   openingLWPBalance?: number;
   carriedForwardLeaves?: number;
+  usedCL?: number;
+  usedML?: number;
+  remainingCL?: number;
+  remainingML?: number;
   leaveBalanceYear?: number;
   leaveNotes?: string;
   description?: string;

@@ -16,6 +16,11 @@ import { cn } from '@/lib/utils';
 export function MobileNavDock() {
   const pathname = usePathname();
 
+  // Hide dock menu in banking & treasury pages
+  if (pathname?.startsWith('/dashboard/banking') || pathname?.startsWith('/dashboard/brs') || pathname?.startsWith('/dashboard/cheque-register')) {
+    return null;
+  }
+
   const navItems = [
     { href: '/dashboard', label: 'Home', icon: Home },
     { href: '/dashboard/salary', label: 'Salary', icon: Wallet },

@@ -1203,9 +1203,70 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const lockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: true })); await batch.commit(); } }, [db, employees]);
   const unlockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: false })); await batch.commit(); } }, [db, employees]);
   const deleteSalary = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salaries', id)); }, [db]);
-  const updateSalaryStatus = React.useCallback(async (id: string, s: any, u?: any) => { if (db) await updateDoc(doc(db, 'salaries', id), { ...u, status: s }); }, [db]);
+  const updateSalaryStatus = React.useCallback(async (id: string, s: any, u?: any) => {
+    if (!db) return;
+    await updateDoc(doc(db, 'salaries', id), { ...u, status: s });
+    if (s === 'approved' && salaries && employees) {
+      const sal = salaries.find(item => item.id === id);
+      if (sal) {
+        const emp = employees.find(e => e.id === sal.employeeId);
+        const clTaken = Number(sal.cl) || 0;
+        const mlTaken = Number(sal.ml) || 0;
+        if (emp && (clTaken > 0 || mlTaken > 0)) {
+          const newUsedCL = (emp.usedCL || 0) + clTaken;
+          const newUsedML = (emp.usedML || 0) + mlTaken;
+          const totalAllowedCL = (emp.allowedCL ?? 12) + (emp.carriedForwardLeaves ?? 0);
+          const totalAllowedML = emp.allowedML ?? 10;
+          await updateDoc(doc(db, 'employees', emp.id), {
+            usedCL: newUsedCL,
+            usedML: newUsedML,
+            remainingCL: Math.max(0, totalAllowedCL - newUsedCL),
+            remainingML: Math.max(0, totalAllowedML - newUsedML),
+          });
+        }
+      }
+    }
+  }, [db, salaries, employees]);
   const lockSalary = React.useCallback(async (id: string) => { if (db) await updateDoc(doc(db, 'salaries', id), { isLocked: true }); }, [db]);
-  const approveAllSalaries = React.useCallback(async () => { if (db && salaries) { const batch = writeBatch(db); salaries.filter(s => s.status === 'submitted').forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'approved' })); await batch.commit(); } }, [db, salaries]);
+  const approveAllSalaries = React.useCallback(async () => {
+    if (db && salaries) {
+      const batch = writeBatch(db);
+      const submitted = salaries.filter(s => s.status === 'submitted');
+      submitted.forEach(s => batch.update(doc(db, 'salaries', s.id), { status: 'approved' }));
+
+      if (employees) {
+        const empLeaveDeductionMap: Record<string, { cl: number; ml: number }> = {};
+        for (const s of submitted) {
+          const cl = Number(s.cl) || 0;
+          const ml = Number(s.ml) || 0;
+          if (cl > 0 || ml > 0) {
+            if (!empLeaveDeductionMap[s.employeeId]) {
+              empLeaveDeductionMap[s.employeeId] = { cl: 0, ml: 0 };
+            }
+            empLeaveDeductionMap[s.employeeId].cl += cl;
+            empLeaveDeductionMap[s.employeeId].ml += ml;
+          }
+        }
+
+        for (const [empId, ded] of Object.entries(empLeaveDeductionMap)) {
+          const emp = employees.find(e => e.id === empId);
+          if (emp) {
+            const newUsedCL = (emp.usedCL || 0) + ded.cl;
+            const newUsedML = (emp.usedML || 0) + ded.ml;
+            const totalAllowedCL = (emp.allowedCL ?? 12) + (emp.carriedForwardLeaves ?? 0);
+            const totalAllowedML = emp.allowedML ?? 10;
+            batch.update(doc(db, 'employees', emp.id), {
+              usedCL: newUsedCL,
+              usedML: newUsedML,
+              remainingCL: Math.max(0, totalAllowedCL - newUsedCL),
+              remainingML: Math.max(0, totalAllowedML - newUsedML),
+            });
+          }
+        }
+      }
+      await batch.commit();
+    }
+  }, [db, salaries, employees]);
   const submitAllDraftsForApproval = React.useCallback(async () => {
     if (db && salaries && user) {
       const batch = writeBatch(db);

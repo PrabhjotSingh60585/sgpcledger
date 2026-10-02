@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useFirestore } from '@/firebase/provider';
+import { doc, writeBatch } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import {
   Dialog,
@@ -30,6 +32,7 @@ interface SetLeaveBalanceDialogProps {
 
 export function SetLeaveBalanceDialog({ initialEmployeeId, triggerButton }: SetLeaveBalanceDialogProps) {
   const { employees, updateEmployee, employeeGroups, currentUserRole } = useData();
+  const db = useFirestore();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -80,19 +83,29 @@ export function SetLeaveBalanceDialog({ initialEmployeeId, triggerButton }: SetL
 
     setIsSubmitting(true);
     try {
+      const clQuota = Number(allowedCL) || 0;
+      const mlQuota = Number(allowedML) || 0;
+      const carried = Number(carriedForwardLeaves) || 0;
+      const usedCl = selectedEmployee?.usedCL ?? 0;
+      const usedMl = selectedEmployee?.usedML ?? 0;
+      const remCl = Math.max(0, (clQuota + carried) - usedCl);
+      const remMl = Math.max(0, mlQuota - usedMl);
+
       await updateEmployee(selectedEmpId, {
-        allowedCL: Number(allowedCL) || 0,
-        allowedML: Number(allowedML) || 0,
+        allowedCL: clQuota,
+        allowedML: mlQuota,
         allowedOtherLeaves: Number(allowedOtherLeaves) || 0,
         allowedLeavesPerMonth: Number(allowedLeavesPerMonth) || 0,
-        carriedForwardLeaves: Number(carriedForwardLeaves) || 0,
+        carriedForwardLeaves: carried,
+        remainingCL: remCl,
+        remainingML: remMl,
         leaveBalanceYear: Number(leaveBalanceYear) || new Date().getFullYear(),
         leaveNotes: (leaveNotes || '').trim(),
       });
 
       toast({
         title: 'Leave Balances Updated! 🟢',
-        description: `Successfully configured leave quotas for ${selectedEmployee?.name || 'Staff'}.`,
+        description: `Successfully configured leave quotas (CL: ${clQuota}, ML: ${mlQuota}) for ${selectedEmployee?.name || 'Staff'}.`,
       });
       setOpen(false);
     } catch (err: any) {
@@ -114,22 +127,64 @@ export function SetLeaveBalanceDialog({ initialEmployeeId, triggerButton }: SetL
         return;
       }
 
-      for (const emp of targetEmployees) {
-        await updateEmployee(emp.id, {
-          allowedCL: Number(bulkCL) || 12,
-          allowedML: Number(bulkML) || 10,
-          allowedLeavesPerMonth: Number(bulkMonthlyLimit) || 1,
-          leaveBalanceYear: Number(bulkYear) || new Date().getFullYear(),
-        });
+      const clQuota = Number(bulkCL) || 12;
+      const mlQuota = Number(bulkML) || 10;
+      const monthlyLimit = Number(bulkMonthlyLimit) || 1;
+      const quotaYear = Number(bulkYear) || new Date().getFullYear();
+
+      if (db) {
+        // Chunk into batches of 400 (Firestore limit is 500)
+        const CHUNK_SIZE = 400;
+        for (let i = 0; i < targetEmployees.length; i += CHUNK_SIZE) {
+          const chunk = targetEmployees.slice(i, i + CHUNK_SIZE);
+          const batch = writeBatch(db);
+
+          for (const emp of chunk) {
+            const carried = emp.carriedForwardLeaves ?? 0;
+            const usedCl = emp.usedCL ?? 0;
+            const usedMl = emp.usedML ?? 0;
+            const remCl = Math.max(0, (clQuota + carried) - usedCl);
+            const remMl = Math.max(0, mlQuota - usedMl);
+
+            const ref = doc(db, 'employees', emp.id);
+            batch.update(ref, {
+              allowedCL: clQuota,
+              allowedML: mlQuota,
+              allowedLeavesPerMonth: monthlyLimit,
+              leaveBalanceYear: quotaYear,
+              remainingCL: remCl,
+              remainingML: remMl,
+              updatedAt: new Date().toISOString(),
+            });
+          }
+
+          await batch.commit();
+        }
+      } else {
+        // Fallback if db instance is loading
+        for (const emp of targetEmployees) {
+          const carried = emp.carriedForwardLeaves ?? 0;
+          const usedCl = emp.usedCL ?? 0;
+          const usedMl = emp.usedML ?? 0;
+          await updateEmployee(emp.id, {
+            allowedCL: clQuota,
+            allowedML: mlQuota,
+            allowedLeavesPerMonth: monthlyLimit,
+            leaveBalanceYear: quotaYear,
+            remainingCL: Math.max(0, (clQuota + carried) - usedCl),
+            remainingML: Math.max(0, mlQuota - usedMl),
+          });
+        }
       }
 
       toast({
-        title: 'Bulk Quotas Applied! 🟢',
-        description: `Updated leave quotas (CL: ${bulkCL}, ML: ${bulkML}) for ${targetEmployees.length} staff members.`,
+        title: 'Bulk Quotas Applied Successfully! 🟢',
+        description: `Updated leave quotas (CL: ${clQuota}, ML: ${mlQuota}) for ${targetEmployees.length} staff members.`,
       });
       setOpen(false);
     } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Bulk Update Failed', description: err.message });
+      console.error('[Bulk Leave Update Error]:', err);
+      toast({ variant: 'destructive', title: 'Bulk Update Failed', description: err.message || 'Error executing batch update.' });
     } finally {
       setIsSubmitting(false);
     }

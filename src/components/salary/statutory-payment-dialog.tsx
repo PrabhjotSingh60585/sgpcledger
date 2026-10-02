@@ -124,8 +124,8 @@ export function StatutoryPaymentDialog({
     },
     esi: {
       title: "ESIC Online Monthly Contribution Payment Gateway",
-      url: "https://www.esic.in/",
-      altUrl: "https://www.esic.gov.in/",
+      url: "https://esic.gov.in/",
+      altUrl: "https://www.esic.in/",
       refLabel: "ESIC Challan Number (14 Digits)",
       challanName: "ESIC Monthly Contribution",
     },

@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, usePathname } from 'next/navigation';
 import {
   Plus,
   Send,
@@ -24,6 +24,12 @@ import { cn } from '@/lib/utils';
 export function MobileQuickActionBar() {
   const [isOpen, setIsOpen] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
+
+  // Hide on banking and brs pages
+  if (pathname?.startsWith('/dashboard/banking') || pathname?.startsWith('/dashboard/brs') || pathname?.startsWith('/dashboard/cheque-register')) {
+    return null;
+  }
 
   const quickActions = [
     { label: 'New Journal Voucher', href: '/dashboard/accounts/journal-vouchers', icon: Scale, color: 'text-amber-400 bg-amber-500/20' },

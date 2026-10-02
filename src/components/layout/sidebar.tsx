@@ -322,7 +322,7 @@ export function AppSidebar() {
       ]
     },
     {
-      label: isPunjabi ? 'ਵਿੱਤ ਅਤੇ ਲੇਖਾ' : 'FINANCE & ACCOUNTS',
+      label: isPunjabi ? 'ਵਿੱਤ, ਲੇਖਾ ਅਤੇ ਬੈਂਕਿੰਗ' : 'FINANCE, ACCOUNTS & BANKING',
       items: [
         {
           href: '/dashboard/accounts',
@@ -331,16 +331,6 @@ export function AppSidebar() {
           color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
           featureId: 'accounts',
         },
-        { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ' : (isAdmin ? 'Advance Audit' : 'Advances'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
-        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ' : 'Fleet', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', featureId: 'fleet' },
-        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', featureId: 'fee' },
-        { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ' : 'Budgets', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', featureId: 'budgets' },
-        { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ' : 'Grants', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
-      ]
-    },
-    {
-      label: isPunjabi ? 'ਬੈਂਕਿੰਗ' : 'BANKING',
-      items: [
         {
           href: '/dashboard/banking',
           label: isPunjabi ? 'ਬੈਂਕਿੰਗ' : 'Banking',
@@ -353,6 +343,11 @@ export function AppSidebar() {
             { href: '/dashboard/banking?tab=accounts', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts', icon: Landmark },
           ]
         },
+        { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ' : (isAdmin ? 'Advance Audit' : 'Advances'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
+        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ' : 'Fleet', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', featureId: 'fleet' },
+        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', featureId: 'fee' },
+        { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ' : 'Budgets', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', featureId: 'budgets' },
+        { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ' : 'Grants', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
       ]
     },
     {

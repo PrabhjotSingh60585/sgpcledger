@@ -260,17 +260,19 @@ export function LeaveHubClient() {
                 }
             });
 
-            const totalLeaves = clDays + mlDays + lwpDays + odDays;
             const carriedForward = emp.carriedForwardLeaves ?? 0;
             const allowedCl = (emp.allowedCL ?? 12) + carriedForward;
             const allowedMl = emp.allowedML ?? 10;
-            const remainingCl = Math.max(0, allowedCl - clDays);
-            const remainingMl = Math.max(0, allowedMl - mlDays);
+            const totalClTaken = Math.max(clDays, emp.usedCL ?? 0);
+            const totalMlTaken = Math.max(mlDays, emp.usedML ?? 0);
+            const remainingCl = Math.max(0, allowedCl - totalClTaken);
+            const remainingMl = Math.max(0, allowedMl - totalMlTaken);
+            const totalLeaves = totalClTaken + totalMlTaken + lwpDays + odDays;
 
             return {
                 employee: emp,
-                clDays,
-                mlDays,
+                clDays: totalClTaken,
+                mlDays: totalMlTaken,
                 lwpDays,
                 odDays,
                 totalLeaves,
