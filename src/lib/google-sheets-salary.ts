@@ -419,11 +419,20 @@ export function validateAndParseGoogleSheetRows(
       rowErrors.push(`Invalid payable days (${payableDays}). Cannot be negative.`);
     }
 
-    // Earnings Components (Preserve exact sheet formulas)
-    const baseAmount = parseNum(
+    // Earnings Components (Preserve exact sheet formulas with locked basic)
+    const masterBase = matchedEmployee?.amount;
+    const sheetBase = parseNum(
       cleanRow.basic || cleanRow.basicsalary || cleanRow.baseamount || cleanRow.basicpay,
-      matchedEmployee?.amount || 0
+      masterBase || 0
     );
+    // Institutional Rule: Basic salary is locked to Employee Master record
+    const baseAmount = masterBase !== undefined && masterBase > 0 ? masterBase : sheetBase;
+    if (masterBase && Math.abs(sheetBase - masterBase) > 1) {
+      rowWarnings.push(
+        `Staff "${name || matchedEmployee?.name}": Sheet basic (₹${sheetBase}) differed from locked master basic (₹${masterBase}). Locked master rate enforced.`
+      );
+    }
+
     const increment = parseNum(cleanRow.increment || cleanRow.annualincrement, 0);
     const proratedBasic = parseNum(
       cleanRow.proratedbasic || cleanRow.calculatedbasic,
@@ -439,11 +448,33 @@ export function validateAndParseGoogleSheetRows(
       proratedBasic + hra + da + medicalAllowance + otherAllowances
     );
 
-    // Deductions Components
-    const epfDeduction = parseNum(cleanRow.epf || cleanRow.epfdeduction || cleanRow.pf, 0);
-    const esiDeduction = parseNum(cleanRow.esi || cleanRow.esideduction, 0);
+    // Structure lookup for statutory deductions
+    const empStructId = matchedEmployee?.salaryStructureId;
+    const foundStruct = empStructId && salaryStructures ? salaryStructures.find(s => s.id === empStructId) : null;
+    const hasAppliedStructure = Boolean(foundStruct);
+    const hasEpfInStruct = hasAppliedStructure && Boolean(
+      (foundStruct?.deductions || []).some(d => d.name.toLowerCase().includes('epf')) ||
+      (foundStruct?.earnings || []).some(e => e.name.toLowerCase().includes('epf'))
+    );
+    const hasEsiInStruct = hasAppliedStructure && Boolean(
+      (foundStruct?.deductions || []).some(d => d.name.toLowerCase().includes('esi')) ||
+      (foundStruct?.earnings || []).some(e => e.name.toLowerCase().includes('esi'))
+    );
+
+    // Deductions Components (Institutional Rule: If no structure applied, employee salary MUST NOT have EPF/ESI!)
+    const rawEpf = parseNum(cleanRow.epf || cleanRow.epfdeduction || cleanRow.pf, 0);
+    const rawEsi = parseNum(cleanRow.esi || cleanRow.esideduction, 0);
+
+    const epfDeduction = hasEpfInStruct ? rawEpf : 0;
+    const esiDeduction = hasEsiInStruct ? rawEsi : 0;
     const tdsDeduction = parseNum(cleanRow.tds || cleanRow.tdsdeduction || cleanRow.incometax, 0);
     const professionalTax = parseNum(cleanRow.pt || cleanRow.professionaltax, 0);
+
+    if (!hasAppliedStructure && (rawEpf > 0 || rawEsi > 0)) {
+      rowWarnings.push(
+        `Staff "${name || matchedEmployee?.name}": No salary structure applied. EPF and ESI deductions overridden to ₹0.`
+      );
+    }
 
     // Robust mapping for "RECOVERY / ADVANCE" and advance recovery fields
     const rawRecovery = parseNum(cleanRow.recovery, 0);
@@ -464,9 +495,9 @@ export function validateAndParseGoogleSheetRows(
       epfDeduction + esiDeduction + tdsDeduction + professionalTax + advanceDeduction + otherDeductions
     );
 
-    // Employer Welfare
-    const employerEpf = parseNum(cleanRow.employerepf || cleanRow.epfemployer, 0);
-    const employerEsi = parseNum(cleanRow.employeresi || cleanRow.esiemployer, 0);
+    // Employer Welfare (0 if no structure applied)
+    const employerEpf = hasEpfInStruct ? parseNum(cleanRow.employerepf || cleanRow.epfemployer, 0) : 0;
+    const employerEsi = hasEsiInStruct ? parseNum(cleanRow.employeresi || cleanRow.esiemployer, 0) : 0;
 
     // Net Salary
     const netSalary = parseNum(
@@ -502,11 +533,7 @@ export function validateAndParseGoogleSheetRows(
     const remAdvBalance = Math.max(0, outstandingAdv - advanceDeduction);
 
     // Applied Structure lookup
-    let appliedStructureName = matchedEmployee?.salaryStructureId;
-    if (matchedEmployee?.salaryStructureId && salaryStructures) {
-      const foundStruct = salaryStructures.find(s => s.id === matchedEmployee.salaryStructureId);
-      if (foundStruct) appliedStructureName = foundStruct.name;
-    }
+    let appliedStructureName = foundStruct ? foundStruct.name : (matchedEmployee?.salaryStructureId || 'Direct Pay (No Structure)');
 
     const earningsList: EarningComponent[] = [
       { id: 'basic', name: 'Basic Salary', isCustom: false, calculationType: 'Fixed', value: baseAmount, isAttendanceBased: true },
@@ -768,7 +795,7 @@ export function generateLiveSalaryGoogleSheetWorkbook({
     { id: 'group', header: 'DEPARTMENT / GROUP', width: 22 },
     { id: 'contract', header: 'CONTRACT TYPE*', width: 18 },
     { id: 'contractUpto', header: 'CONTRACT UPTO', width: 16 },
-    { id: 'base', header: 'BASIC SALARY*', width: 16 },
+    { id: 'base', header: 'BASIC SALARY (LOCKED)*', width: 22 },
     { id: 'increment', header: 'INCREMENT', width: 12 },
     { id: 'totalDays', header: 'TOTAL DAYS', width: 12 },
     { id: 'cl', header: 'CL', width: 8 },
@@ -876,19 +903,24 @@ export function generateLiveSalaryGoogleSheetWorkbook({
       ? base * empPayableDays
       : Math.round((base * empPayableDays) / totalDays);
 
-    // Allowances
+    // Strict Institutional Rule: If no structure applied to employee, NO EPF and NO ESI!
+    const hasAppliedStructure = Boolean(struct);
     const structEpfEarning = (struct?.earnings || []).find(e => e.name.toLowerCase().includes('epf'));
     const structEpfDed = (struct?.deductions || []).find(d => d.name.toLowerCase().includes('epf'));
+    const hasEpfInStruct = hasAppliedStructure && Boolean(structEpfDed || structEpfEarning);
+
+    const structEsiEarning = (struct?.earnings || []).find(e => e.name.toLowerCase().includes('esi'));
+    const structEsiDed = (struct?.deductions || []).find(d => d.name.toLowerCase().includes('esi'));
+    const hasEsiInStruct = hasAppliedStructure && Boolean(structEsiDed || structEsiEarning);
+
     const epfCeiling = structEpfDed?.ceilingCap || structEpfEarning?.ceilingCap || 15000;
     const epfMax = Math.round(epfCeiling * 0.12);
     const epfDedMax = Math.round(epfCeiling * 0.24);
 
-    const structEsiEarning = (struct?.earnings || []).find(e => e.name.toLowerCase().includes('esi'));
-    const structEsiDed = (struct?.deductions || []).find(d => d.name.toLowerCase().includes('esi'));
     const esiCeiling = structEsiDed?.ceilingCap || structEsiEarning?.ceilingCap || 21000;
 
-    const epfInitial = !isRent && base > 0 ? Math.round(Math.min(base, epfCeiling) * 0.12) : 0;
-    const esiInitial = !isRent && base <= esiCeiling ? Math.round(base * 0.0325) : 0;
+    const epfInitial = hasEpfInStruct && !isRent && base > 0 ? Math.round(Math.min(base, epfCeiling) * 0.12) : 0;
+    const esiInitial = hasEsiInStruct && !isRent && base <= esiCeiling ? Math.round(base * 0.0325) : 0;
 
     let hraInitial = existing?.hra !== undefined ? Number(existing.hra) : 0;
     if (hasHra && struct && existing?.hra === undefined) {
@@ -925,9 +957,9 @@ export function generateLiveSalaryGoogleSheetWorkbook({
       medicalInitial +
       otherAllowancesInitial;
 
-    // Deductions Initial
-    const empEpfInitial = epfInitial * 2;
-    const empEsiInitial = !isRent && base <= 21000 ? Math.round(base * 0.0075) : 0;
+    // Deductions Initial (0 if no structure applied)
+    const empEpfInitial = hasEpfInStruct ? epfInitial * 2 : 0;
+    const empEsiInitial = hasEsiInStruct && !isRent && base <= 21000 ? Math.round(base * 0.0075) : 0;
     const tdsInitial = isRent ? Math.round(base * 0.01) : (existing?.tdsDeduction || 0);
     const profTaxInitial = existing?.professionalTax || 0;
 
@@ -973,7 +1005,11 @@ export function generateLiveSalaryGoogleSheetWorkbook({
           rowCells.push(emp.endOfContractDate || emp.contractEndDate || (emp.contractType === '89 Days' ? '89 Days Upto' : '-') || '-');
           break;
         case 'base':
-          rowCells.push(base);
+          rowCells.push({
+            t: 'n',
+            v: base,
+            s: { locked: true },
+          });
           break;
         case 'increment':
           rowCells.push(0);
@@ -1012,14 +1048,16 @@ export function generateLiveSalaryGoogleSheetWorkbook({
         case 'employerEpf':
           rowCells.push({
             t: 'n',
-            f: isRent ? '0' : `IF(${colRef('base', r)}>=${epfCeiling}, ${epfMax}, ROUND(${colRef('prorated', r)}*0.12, 0))`,
+            f: (!hasEpfInStruct || isRent)
+              ? '0'
+              : `IF(${colRef('base', r)}>=${epfCeiling}, ${epfMax}, ROUND(${colRef('prorated', r)}*0.12, 0))`,
             v: epfInitial,
           });
           break;
         case 'employerEsi':
           rowCells.push({
             t: 'n',
-            f: isRent || base > esiCeiling
+            f: (!hasEsiInStruct || isRent || base > esiCeiling)
               ? '0'
               : `IF(${colRef('base', r)}<=${esiCeiling}, ROUND(${colRef('prorated', r)}*0.0325, 0), 0)`,
             v: esiInitial,
@@ -1050,7 +1088,7 @@ export function generateLiveSalaryGoogleSheetWorkbook({
         case 'employeeEpf':
           rowCells.push({
             t: 'n',
-            f: isRent
+            f: (!hasEpfInStruct || isRent)
               ? '0'
               : hasEmployerEpf
               ? `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}*2, 0)`
@@ -1061,7 +1099,7 @@ export function generateLiveSalaryGoogleSheetWorkbook({
         case 'employeeEsi':
           rowCells.push({
             t: 'n',
-            f: isRent || base > esiCeiling
+            f: (!hasEsiInStruct || isRent || base > esiCeiling)
               ? '0'
               : hasEmployerEsi
               ? `IF(${colRef('employerEsi', r)}>0, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`
@@ -1122,7 +1160,7 @@ export function generateLiveSalaryGoogleSheetWorkbook({
           });
           break;
         case 'structure':
-          rowCells.push(struct ? struct.name : 'Standard Payroll Structure');
+          rowCells.push(struct ? struct.name : 'No Structure (Direct Pay - No EPF/ESI)');
           break;
         case 'remarks':
           rowCells.push(

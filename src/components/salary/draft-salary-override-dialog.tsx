@@ -29,6 +29,8 @@ import {
   RefreshCw,
   AlertCircle,
   HelpCircle,
+  Lock,
+  ShieldCheck,
 } from 'lucide-react';
 import type { Salary, Employee, EarningComponent, DeductionComponent } from '@/lib/types';
 
@@ -169,13 +171,20 @@ export function DraftSalaryOverrideDialog({
     }
   }, [totalDays, lwp, breakDays, baseAmount, isManualBasicOverride]);
 
+  const hasAppliedStructure = Boolean(employee?.salaryStructureId || (salary as any)?.salaryStructureId);
+
   // Recalculate EPF @ 24% when proratedBasic changes (unless manual override active)
   React.useEffect(() => {
+    if (!hasAppliedStructure) {
+      setEpfValue(0);
+      setEsiValue(0);
+      return;
+    }
     if (!isManualEpf) {
       const eligibleWage = Math.min(proratedBasic, epfCeiling);
       setEpfValue(Math.round((eligibleWage * epfRate) / 100));
     }
-  }, [proratedBasic, epfRate, epfCeiling, isManualEpf]);
+  }, [proratedBasic, epfRate, epfCeiling, isManualEpf, hasAppliedStructure]);
 
   // Live totals calculation
   const totalEarnings = React.useMemo(() => {
@@ -420,22 +429,26 @@ export function DraftSalaryOverrideDialog({
           {/* Statutory 24% EPF Rule Bar */}
           <div className="p-3.5 rounded-2xl bg-purple-50 border border-purple-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Badge className="bg-purple-600 text-white text-[10px] font-black uppercase">
-                EPF 24% Rule
+              <Badge className={hasAppliedStructure ? "bg-purple-600 text-white text-[10px] font-black uppercase" : "bg-amber-600 text-white text-[10px] font-black uppercase"}>
+                {hasAppliedStructure ? "EPF 24% Rule" : "No Structure Applied"}
               </Badge>
               <span className="text-xs text-purple-900 font-bold">
-                Statutory EPF calculated at 24% on Basic (Ceiling: ₹{epfCeiling.toLocaleString('en-IN')})
+                {hasAppliedStructure
+                  ? `Statutory EPF calculated at 24% on Basic (Ceiling: ₹${epfCeiling.toLocaleString('en-IN')})`
+                  : 'Employee has no salary structure applied. EPF and ESI are strictly exempt (₹0).'}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-mono font-black text-purple-950">
                 ₹{epfValue.toLocaleString('en-IN')}
               </span>
-              <Switch
-                checked={isManualEpf}
-                onCheckedChange={setIsManualEpf}
-                title="Toggle manual EPF override"
-              />
+              {hasAppliedStructure && (
+                <Switch
+                  checked={isManualEpf}
+                  onCheckedChange={setIsManualEpf}
+                  title="Toggle manual EPF override"
+                />
+              )}
             </div>
           </div>
 
@@ -494,14 +507,20 @@ export function DraftSalaryOverrideDialog({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div className="space-y-1">
-                <Label className="text-[10px] font-bold text-slate-600 uppercase">
-                  Master Base Amount (₹)
-                </Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-bold text-slate-600 uppercase flex items-center gap-1">
+                    <Lock className="h-3 w-3 text-slate-400" />
+                    Master Base Salary (Locked)
+                  </Label>
+                  <span className="text-[9px] text-slate-400 font-medium">Master Rate</span>
+                </div>
                 <Input
                   type="number"
                   value={baseAmount}
-                  onChange={(e) => setBaseAmount(Number(e.target.value) || 0)}
-                  className="h-9 text-xs font-bold rounded-xl"
+                  disabled
+                  readOnly
+                  className="h-9 text-xs font-bold bg-slate-100 text-slate-700 cursor-not-allowed rounded-xl border-slate-300"
+                  title="Basic salary is locked per institutional rules. Change in Staff Data master record."
                 />
               </div>
               <div className="space-y-1">
@@ -622,26 +641,37 @@ export function DraftSalaryOverrideDialog({
               <div className="space-y-1">
                 <div className="flex items-center justify-between">
                   <Label className="text-[10px] font-bold text-slate-600 uppercase">EPF (@ 24%)</Label>
-                  <span className="text-[8px] font-bold text-purple-700">₹{epfValue}</span>
+                  <span className="text-[8px] font-bold text-purple-700">
+                    {hasAppliedStructure ? `₹${epfValue}` : 'Exempt'}
+                  </span>
                 </div>
                 <Input
                   type="number"
                   value={epfValue}
+                  disabled={!hasAppliedStructure && !isManualEpf}
                   onChange={(e) => {
                     setIsManualEpf(true);
                     setEpfValue(Number(e.target.value) || 0);
                   }}
                   className="h-9 text-xs font-bold text-purple-900 rounded-xl"
+                  title={!hasAppliedStructure ? 'Employee has no salary structure applied (EPF exempt)' : undefined}
                 />
               </div>
 
               <div className="space-y-1">
-                <Label className="text-[10px] font-bold text-slate-600 uppercase">ESI (₹)</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-bold text-slate-600 uppercase">ESI (₹)</Label>
+                  <span className="text-[8px] font-bold text-rose-700">
+                    {hasAppliedStructure ? `₹${esiValue}` : 'Exempt'}
+                  </span>
+                </div>
                 <Input
                   type="number"
                   value={esiValue}
+                  disabled={!hasAppliedStructure}
                   onChange={(e) => setEsiValue(Number(e.target.value) || 0)}
                   className="h-9 text-xs font-bold text-rose-700 rounded-xl"
+                  title={!hasAppliedStructure ? 'Employee has no salary structure applied (ESI exempt)' : undefined}
                 />
               </div>
 

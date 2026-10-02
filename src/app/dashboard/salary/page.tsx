@@ -15,7 +15,6 @@ import ApprovalsTab from './approvals-tab';
 import DraftsTab from './drafts-tab';
 import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
-import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
 import Link from 'next/link';
 import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet, Fingerprint } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -141,22 +140,11 @@ export default function SalaryManagementPage() {
         </div>
         
         <div className="flex flex-wrap items-center gap-2.5">
-            <GoogleSheetSalarySyncDialog
-                onSyncSuccess={() => {
-                    setActiveTab('drafts');
-                }}
-            />
             <ImportSalaryDialog
                 onImportSuccess={() => {
                     setActiveTab('drafts');
                 }}
             />
-            <Link href="/dashboard/salary/salary-bill">
-                <Button variant="outline" className="h-9 rounded-xl border-emerald-300/60 bg-emerald-50/60 hover:bg-emerald-100/80 text-emerald-900 dark:text-emerald-300 font-bold text-xs flex items-center gap-1.5 shadow-sm">
-                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                    <span>Salary Bill (PDF / Excel)</span>
-                </Button>
-            </Link>
             {isAdmin && (
                 <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1 rounded-xl border shadow-sm group">
                     <div className="flex items-center gap-1 px-1.5">

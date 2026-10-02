@@ -61,6 +61,7 @@ import {
   Edit3,
   RotateCcw,
   Settings2,
+  Lock,
 } from 'lucide-react';
 import type { Employee, Salary, SalaryStructure, EarningComponent, DeductionComponent, BiometricRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -371,12 +372,12 @@ export function AttendanceSpreadsheetDialog({
 
       activeEarnings.forEach((e) => {
         const found = structure?.earnings.find((se) => se.name.toLowerCase() === e.name.toLowerCase());
-        earningsVals[e.code] = found ? Number(found.value) || 0 : e.value;
+        earningsVals[e.code] = found ? Number(found.value) || 0 : 0;
       });
 
       activeDeductions.forEach((d) => {
         const found = structure?.deductions.find((sd) => sd.name.toLowerCase() === d.name.toLowerCase());
-        deductionsVals[d.code] = found ? Number(found.value) || 0 : d.value;
+        deductionsVals[d.code] = found ? Number(found.value) || 0 : 0;
       });
 
       return {
@@ -465,6 +466,22 @@ export function AttendanceSpreadsheetDialog({
       const isProratedOverridden = row.overrides?.proratedBasic !== undefined;
       const proratedBasic = isProratedOverridden ? Number(row.overrides!.proratedBasic) : calculatedProratedBasic;
 
+      // Applied structure detection for this staff member
+      const empStructure = row.salaryStructureId
+        ? (salaryStructures || []).find((s) => s.id === row.salaryStructureId)
+        : null;
+      const hasStructure = Boolean(empStructure);
+
+      const hasEpfInStructure = hasStructure && Boolean(
+        (empStructure?.deductions || []).some((d) => d.name.toLowerCase().includes('epf')) ||
+        (empStructure?.earnings || []).some((e) => e.name.toLowerCase().includes('epf'))
+      );
+
+      const hasEsiInStructure = hasStructure && Boolean(
+        (empStructure?.deductions || []).some((d) => d.name.toLowerCase().includes('esi')) ||
+        (empStructure?.earnings || []).some((e) => e.name.toLowerCase().includes('esi'))
+      );
+
       // Calculate Earnings as per applied structure / formulaSettings / overrides
       const calculatedEarningsList: {
         code: string;
@@ -480,18 +497,38 @@ export function AttendanceSpreadsheetDialog({
         let amount = 0;
         let formula = '';
 
-        if (e.code === 'EMPLOYER_EPF') {
-          // Employer EPF calculation: 12% on min(ProratedBasic, 15000)
-          const cap = formulaSettings.epfCeilingCap || 15000;
-          const rate = (formulaSettings.employerEpfRate || 12) / 100;
-          const maxAmt = Math.round(cap * rate);
-          amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxAmt : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
-          formula = `=IF(Basic>=${cap}, ${maxAmt}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
+        const isEarningInStructure = hasStructure && Boolean(
+          (empStructure?.earnings || []).some((se) => se.name.toLowerCase() === e.name.toLowerCase())
+        );
+
+        if (!hasStructure && row.overrides?.earnings?.[e.code] === undefined) {
+          amount = 0;
+          formula = '=0 (No Structure Applied)';
+        } else if (e.code === 'EMPLOYER_EPF') {
+          if (!hasEpfInStructure && row.overrides?.earnings?.[e.code] === undefined) {
+            amount = 0;
+            formula = hasStructure ? '=0 (EPF Not in Structure)' : '=0 (No Structure Applied)';
+          } else {
+            // Employer EPF calculation: 12% on min(ProratedBasic, 15000)
+            const cap = formulaSettings.epfCeilingCap || 15000;
+            const rate = (formulaSettings.employerEpfRate || 12) / 100;
+            const maxAmt = Math.round(cap * rate);
+            amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxAmt : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
+            formula = `=IF(Basic>=${cap}, ${maxAmt}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
+          }
         } else if (e.code === 'EMPLOYER_ESI') {
-          const cap = formulaSettings.esiCeilingCap || 21000;
-          const rate = (formulaSettings.employerEsiRate || 3.25) / 100;
-          amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
-          formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
+          if (!hasEsiInStructure && row.overrides?.earnings?.[e.code] === undefined) {
+            amount = 0;
+            formula = hasStructure ? '=0 (ESI Not in Structure)' : '=0 (No Structure Applied)';
+          } else {
+            const cap = formulaSettings.esiCeilingCap || 21000;
+            const rate = (formulaSettings.employerEsiRate || 3.25) / 100;
+            amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
+            formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
+          }
+        } else if (!isEarningInStructure && row.overrides?.earnings?.[e.code] === undefined) {
+          amount = 0;
+          formula = '=0 (Not in Applied Structure)';
         } else if (e.calculationType === 'Percentage') {
           amount = Math.round((proratedBasic * compVal) / 100);
           formula = `=ROUND(Basic * ${compVal}%, 0)`;
@@ -538,17 +575,30 @@ export function AttendanceSpreadsheetDialog({
         let formula = '';
 
         if (d.code === 'EPF') {
-          // Statutory Employee EPF Deduction: 24% on min(Basic, 15000) => Max ₹3,600
-          const rate = (formulaSettings.epfDeductionRate || 24) / 100; // 0.24
-          const cap = formulaSettings.epfCeilingCap || 15000;
-          const maxDed = Math.round(cap * rate); // 3600
-          amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxDed : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
-          formula = `=IF(Basic>=${cap}, ${maxDed}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
+          if ((!hasStructure || !hasEpfInStructure) && row.overrides?.deductions?.[d.code] === undefined) {
+            amount = 0;
+            formula = hasStructure ? '=0 (EPF Not in Structure)' : '=0 (No Structure Applied - Exempt)';
+          } else {
+            // Statutory Employee EPF Deduction: 24% on min(Basic, 15000) => Max ₹3,600
+            const rate = (formulaSettings.epfDeductionRate || 24) / 100; // 0.24
+            const cap = formulaSettings.epfCeilingCap || 15000;
+            const maxDed = Math.round(cap * rate); // 3600
+            amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxDed : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
+            formula = `=IF(Basic>=${cap}, ${maxDed}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
+          }
         } else if (d.code === 'ESI') {
-          const cap = formulaSettings.esiCeilingCap || 21000;
-          const rate = (formulaSettings.esiDeductionRate || 4) / 100;
-          amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
-          formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
+          if ((!hasStructure || !hasEsiInStructure) && row.overrides?.deductions?.[d.code] === undefined) {
+            amount = 0;
+            formula = hasStructure ? '=0 (ESI Not in Structure)' : '=0 (No Structure Applied - Exempt)';
+          } else {
+            const cap = formulaSettings.esiCeilingCap || 21000;
+            const rate = (formulaSettings.esiDeductionRate || 4) / 100;
+            amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
+            formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
+          }
+        } else if (!hasStructure && d.code !== 'TDS' && d.code !== 'PT' && d.code !== 'ADVANCE' && row.overrides?.deductions?.[d.code] === undefined) {
+          amount = 0;
+          formula = '=0 (No Structure Applied)';
         } else if (d.calculationType === 'Percentage') {
           amount = Math.round((proratedBasic * compVal) / 100);
           formula = `=ROUND(Basic * ${compVal}%, 0)`;
@@ -1160,8 +1210,28 @@ export function AttendanceSpreadsheetDialog({
       const colBaseSalary = getColumnLetter(6 + totalDays + 9);
       const colProratedBasic = getColumnLetter(6 + totalDays + 10);
 
-      // Base Salary
-      rowValues.push(r.baseAmount);
+      // Applied Structure Detection for Excel Export
+      const empStructure = r.salaryStructureId
+        ? (salaryStructures || []).find((s) => s.id === r.salaryStructureId)
+        : null;
+      const hasStructure = Boolean(empStructure);
+
+      const hasEpfInStructure = hasStructure && Boolean(
+        (empStructure?.deductions || []).some((d) => d.name.toLowerCase().includes('epf')) ||
+        (empStructure?.earnings || []).some((e) => e.name.toLowerCase().includes('epf'))
+      );
+
+      const hasEsiInStructure = hasStructure && Boolean(
+        (empStructure?.deductions || []).some((d) => d.name.toLowerCase().includes('esi')) ||
+        (empStructure?.earnings || []).some((e) => e.name.toLowerCase().includes('esi'))
+      );
+
+      // Base Salary (Locked Master)
+      rowValues.push({
+        t: 'n',
+        v: r.baseAmount,
+        s: { locked: true },
+      });
 
       // Prorated Basic Formula (with override support)
       const proratedFormula = r.overrides?.formulas?.['ProratedBasic']
@@ -1195,17 +1265,25 @@ export function AttendanceSpreadsheetDialog({
             v: val,
           });
         } else if (e.code === 'EMPLOYER_EPF') {
-          rowValues.push({
-            t: 'n',
-            f: `IF(${colProratedBasic}${excelRowNumber}>=15000, 1800, ROUND(MIN(${colProratedBasic}${excelRowNumber}, 15000)*0.12, 0))`,
-            v: val,
-          });
+          if (!hasEpfInStructure) {
+            rowValues.push({ t: 'n', f: '0', v: 0 });
+          } else {
+            rowValues.push({
+              t: 'n',
+              f: `IF(${colProratedBasic}${excelRowNumber}>=15000, 1800, ROUND(MIN(${colProratedBasic}${excelRowNumber}, 15000)*0.12, 0))`,
+              v: val,
+            });
+          }
         } else if (e.code === 'EMPLOYER_ESI') {
-          rowValues.push({
-            t: 'n',
-            f: `IF(${colProratedBasic}${excelRowNumber}<=21000, ROUND(${colProratedBasic}${excelRowNumber}*0.0325, 0), 0)`,
-            v: val,
-          });
+          if (!hasEsiInStructure) {
+            rowValues.push({ t: 'n', f: '0', v: 0 });
+          } else {
+            rowValues.push({
+              t: 'n',
+              f: `IF(${colProratedBasic}${excelRowNumber}<=21000, ROUND(${colProratedBasic}${excelRowNumber}*0.0325, 0), 0)`,
+              v: val,
+            });
+          }
         } else if (e.calculationType === 'Percentage') {
           rowValues.push({
             t: 'n',
@@ -1260,18 +1338,26 @@ export function AttendanceSpreadsheetDialog({
             v: val,
           });
         } else if (d.code === 'EPF') {
-          // Statutory EPF deduction at 24%
-          rowValues.push({
-            t: 'n',
-            f: `IF(${colProratedBasic}${excelRowNumber}>=${epfCap}, ${epfMax}, ROUND(MIN(${colProratedBasic}${excelRowNumber}, ${epfCap})*${epfRate}, 0))`,
-            v: val,
-          });
+          if (!hasEpfInStructure) {
+            rowValues.push({ t: 'n', f: '0', v: 0 });
+          } else {
+            // Statutory EPF deduction at 24%
+            rowValues.push({
+              t: 'n',
+              f: `IF(${colProratedBasic}${excelRowNumber}>=${epfCap}, ${epfMax}, ROUND(MIN(${colProratedBasic}${excelRowNumber}, ${epfCap})*${epfRate}, 0))`,
+              v: val,
+            });
+          }
         } else if (d.code === 'ESI') {
-          rowValues.push({
-            t: 'n',
-            f: `IF(${colProratedBasic}${excelRowNumber}<=21000, ROUND(${colProratedBasic}${excelRowNumber}*0.04, 0), 0)`,
-            v: val,
-          });
+          if (!hasEsiInStructure) {
+            rowValues.push({ t: 'n', f: '0', v: 0 });
+          } else {
+            rowValues.push({
+              t: 'n',
+              f: `IF(${colProratedBasic}${excelRowNumber}<=21000, ROUND(${colProratedBasic}${excelRowNumber}*0.04, 0), 0)`,
+              v: val,
+            });
+          }
         } else if (d.calculationType === 'Percentage') {
           rowValues.push({
             t: 'n',
@@ -1865,7 +1951,12 @@ export function AttendanceSpreadsheetDialog({
                     </TableHead>
 
                     {/* Salary Formula Columns */}
-                    <TableHead className="w-24 text-right bg-slate-50">Base Rate</TableHead>
+                    <TableHead className="w-28 text-right bg-slate-100 font-black">
+                      <div className="flex items-center justify-end gap-1 text-slate-800">
+                        <Lock className="h-2.5 w-2.5 text-slate-500" />
+                        <span>Basic (Locked)</span>
+                      </div>
+                    </TableHead>
                     <TableHead className="w-28 text-right bg-blue-50 text-blue-950 font-black">
                       Prorated Basic
                     </TableHead>
@@ -1946,6 +2037,23 @@ export function AttendanceSpreadsheetDialog({
                             <span>{r.biometricId}</span>
                             <span>•</span>
                             <span className="truncate">{r.designation}</span>
+                          </div>
+                          <div className="mt-1 flex items-center">
+                            {r.salaryStructureId ? (
+                              <span
+                                className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 truncate max-w-[140px]"
+                                title={`Applied Salary Structure: ${(salaryStructures || []).find(s => s.id === r.salaryStructureId)?.name || 'Custom'}`}
+                              >
+                                🏛️ {(salaryStructures || []).find(s => s.id === r.salaryStructureId)?.name || 'Structure'}
+                              </span>
+                            ) : (
+                              <span
+                                className="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200"
+                                title="No Salary Structure Applied — EPF and ESI are strictly Exempt (₹0)"
+                              >
+                                ⚠ No Structure (Direct Pay)
+                              </span>
+                            )}
                           </div>
                         </TableCell>
 
@@ -2114,17 +2222,25 @@ export function AttendanceSpreadsheetDialog({
                           </div>
                         </TableCell>
 
-                        {/* Base Rate (Editable Input) */}
-                        <TableCell className="p-1 bg-slate-50">
-                          <Input
-                            type="number"
-                            min="0"
-                            value={r.baseAmount || 0}
-                            onChange={(e) =>
-                              handleUpdateNumericField(r.employeeId, 'baseAmount', Number(e.target.value))
-                            }
-                            className="h-7 w-20 text-right font-bold text-xs rounded-lg border-slate-300 bg-white ml-auto"
-                          />
+                        {/* Base Rate (LOCKED Master Rate) */}
+                        <TableCell
+                          onClick={() => {
+                            setSelectedCell({
+                              coord: `${getColumnLetter(6 + totalDays + 9)}${excelRowNumber}`,
+                              rowId: r.employeeId,
+                              colKey: 'BaseSalary',
+                              colLabel: 'Basic Salary (Locked Master)',
+                              formula: `=LOCKED_MASTER_RECORD("${r.baseAmount}")`,
+                              value: `₹${(r.baseAmount || 0).toLocaleString('en-IN')}`,
+                            });
+                          }}
+                          className="p-1 bg-slate-100/70 select-none cursor-pointer"
+                          title="Basic Salary is locked per institutional rules. Change in Staff Data master profile."
+                        >
+                          <div className="h-7 px-2 rounded-lg bg-slate-200/70 border border-slate-300 text-right font-bold text-xs text-slate-700 ml-auto flex items-center justify-end gap-1.5 w-24">
+                            <Lock className="h-3 w-3 text-slate-400 shrink-0" />
+                            <span>{(r.baseAmount || 0).toLocaleString('en-IN')}</span>
+                          </div>
                         </TableCell>
 
                         {/* Prorated Basic (Formula: ROUND((Base / TotalDays) * PayableDays, 0)) */}

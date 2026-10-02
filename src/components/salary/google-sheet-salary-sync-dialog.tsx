@@ -148,9 +148,10 @@ export function GoogleSheetSalarySyncDialog({
     const otherEarn = Number(editFormData.otherAllowances || 0);
     const gross = prorated + hra + da + medical + otherEarn;
 
-    // Statutory EPF deduction: 24% with ceiling cap 15000 (max 3600)
-    const epf = Math.round(Math.min(prorated, 15000) * 0.24);
-    const esi = prorated <= 21000 ? Math.round(prorated * 0.04) : 0;
+    const hasAppliedStructure = Boolean(editingRecord?.matchedEmployee?.salaryStructureId);
+    // Statutory EPF deduction: 24% with ceiling cap 15000 (max 3600) - Only if structure applied
+    const epf = hasAppliedStructure ? Math.round(Math.min(prorated, 15000) * 0.24) : 0;
+    const esi = hasAppliedStructure && prorated <= 21000 ? Math.round(prorated * 0.04) : 0;
     const tds = Number(editFormData.tdsDeduction || 0);
     const pt = Number(editFormData.professionalTax || 0);
     const adv = Number(editFormData.advance || 0);
@@ -1120,7 +1121,10 @@ export function GoogleSheetSalarySyncDialog({
               Override Salary Components: {editingRecord?.name}
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500 font-medium">
-              Adjust any component value or recalculate using statutory formulas (EPF @ 24%).
+              Structure: <span className="font-bold text-slate-800">{editingRecord?.appliedStructureName || 'No Structure (Direct Pay)'}</span>
+              {!editingRecord?.matchedEmployee?.salaryStructureId && (
+                <span className="ml-2 text-rose-600 font-bold">• EPF & ESI Exempt (No Structure)</span>
+              )}
             </DialogDescription>
           </DialogHeader>
 
