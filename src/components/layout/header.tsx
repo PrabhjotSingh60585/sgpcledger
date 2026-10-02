@@ -28,12 +28,15 @@ import {
   Terminal,
   Cpu,
   Languages,
+  RefreshCw,
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { useAuth } from '@/firebase';
 import * as React from 'react';
 import { useTheme } from 'next-themes';
 import { useLanguage } from '@/context/language-context';
+import { useRouter } from 'next/navigation';
+import { clearGlobalQueryCache } from '@/firebase/firestore/use-collection';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -71,7 +74,26 @@ export function Header() {
     const isAdmin = currentUserRole === 'admin';
     const [isClearCacheOpen, setIsClearCacheOpen] = React.useState(false);
     const [isFullscreen, setIsFullscreen] = React.useState(false);
+    const [isRefreshing, setIsRefreshing] = React.useState(false);
     const { isImmersive, toggleImmersive } = useImmersiveMode();
+    const router = useRouter();
+
+    const handleRefreshSlide = React.useCallback(async () => {
+        if (isRefreshing) return;
+        setIsRefreshing(true);
+        // Clear L1 in-memory cache + L2 localStorage cache for all queries
+        clearGlobalQueryCache();
+        // Flush relevant localStorage cache keys
+        if (typeof window !== 'undefined') {
+            try {
+                const keysToRemove = Object.keys(localStorage).filter(k => k.startsWith('sgpc_l2_q_'));
+                keysToRemove.forEach(k => localStorage.removeItem(k));
+            } catch (_) {}
+        }
+        // Soft router refresh re-fetches server components and re-mounts onSnapshot listeners
+        router.refresh();
+        setTimeout(() => setIsRefreshing(false), 1200);
+    }, [isRefreshing, router]);
 
     // Full-screen state must reflect BOTH activation paths:
     //  1. Browser/DOM fullscreen (web deployment + header toggle) -> fullscreenchange
@@ -191,6 +213,23 @@ export function Header() {
                     <Badge variant="secondary" className="text-[9px] px-1 py-0 h-4 uppercase font-mono ml-0.5 bg-primary/10 text-primary border-none">
                         {isPunjabi ? 'PA' : 'EN'}
                     </Badge>
+                </Button>
+
+                {/* 5c. REFRESH SLIDE — clears cache and re-fetches all data on this slide */}
+                <Button
+                    variant="outline"
+                    size="icon"
+                    onClick={handleRefreshSlide}
+                    disabled={isRefreshing}
+                    className={cn(
+                        "h-10 w-10 rounded-2xl border transition-all",
+                        isRefreshing
+                            ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-500"
+                            : "border-primary/20 bg-card hover:bg-emerald-500/10 hover:border-emerald-400/40 text-slate-700 dark:text-slate-200"
+                    )}
+                    title="Refresh Slide — clear cache & re-fetch all data on this page"
+                >
+                    <RefreshCw className={cn("h-4 w-4", isRefreshing && "animate-spin text-emerald-500")} />
                 </Button>
 
                 {/* 6. FULLSCREEN TOGGLE */}
