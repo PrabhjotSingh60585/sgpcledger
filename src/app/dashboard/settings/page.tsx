@@ -1244,7 +1244,7 @@ function InstitutionalEmailSmtpCard() {
 
   const isAdmin = currentUserRole === 'admin' || currentUserProfile?.role === 'admin' || isSuperAdmin;
   const isBranch = currentUserRole === 'branch';
-  const canManageSmtp = isAdmin || isBranch || isSuperAdmin;
+  const canManageSmtp = isAdmin || isSuperAdmin; // Branch users cannot manage SMTP settings
 
   // Active integration state
   const [isConfigured, setIsConfigured] = React.useState(false);
