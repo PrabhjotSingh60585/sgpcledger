@@ -29,7 +29,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase';
-import { writeBatch, doc } from 'firebase/firestore';
+import { writeBatch, doc, setDoc } from 'firebase/firestore';
 import * as XLSX from 'xlsx';
 import { v4 as uuidv4 } from 'uuid';
 import { format } from 'date-fns';
@@ -62,6 +62,15 @@ import {
   RotateCcw,
   Settings2,
   Lock,
+  Fingerprint,
+  Calendar,
+  Clock,
+  UserCheck,
+  Users,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Minus,
 } from 'lucide-react';
 import type { Employee, Salary, SalaryStructure, EarningComponent, DeductionComponent, BiometricRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -198,13 +207,15 @@ export function AttendanceSpreadsheetDialog({
   const [year, setYear] = React.useState<number>(initialYear || today.getFullYear());
   const [isFullscreen, setIsFullscreen] = React.useState(false);
 
-  // Active Tab: 'excel' | 'google-sheets'
-  const [activeTab, setActiveTab] = React.useState<'excel' | 'google-sheets'>('excel');
-
-  // Google Sheets state
-  const [googleSheetUrl, setGoogleSheetUrl] = React.useState('');
-  const [googleSheetEmbedUrl, setGoogleSheetEmbedUrl] = React.useState('');
-  const [isGoogleSheetLoaded, setIsGoogleSheetLoaded] = React.useState(false);
+  // Individual Attendance Record Inspection & Update Modal State
+  const [isIndividualModalOpen, setIsIndividualModalOpen] = React.useState(false);
+  const [selectedIndividualEmpId, setSelectedIndividualEmpId] = React.useState('');
+  const [individualSourceNotice, setIndividualSourceNotice] = React.useState('');
+  const [isUpdatingIndividual, setIsUpdatingIndividual] = React.useState(false);
+  const [individualDayFilter, setIndividualDayFilter] = React.useState<'all' | 'non-present' | 'absent' | 'half-day' | 'weekends'>('all');
+  const [individualPunchDetails, setIndividualPunchDetails] = React.useState<
+    Record<string, { inTime?: string; outTime?: string; remarks?: string }>
+  >({});
 
   // Search & Filter
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -740,6 +751,59 @@ export function AttendanceSpreadsheetDialog({
     );
   };
 
+  // Directly set status for a specific day in an employee's attendance record
+  const handleSetDayStatus = (employeeId: string, day: number, status: AttendanceStatus) => {
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.employeeId !== employeeId) return r;
+        return {
+          ...r,
+          dailyAttendance: {
+            ...r.dailyAttendance,
+            [day]: status,
+          },
+        };
+      })
+    );
+  };
+
+  // Bulk update all working days for an employee to a status (preserving Sundays as WO and holidays as H)
+  const handleSetAllDaysForEmployee = (employeeId: string, status: AttendanceStatus) => {
+    const holidaysList = holidays?.holidays || [];
+    setRows((prev) =>
+      prev.map((r) => {
+        if (r.employeeId !== employeeId) return r;
+        const updated = { ...r.dailyAttendance };
+        for (let d = 1; d <= totalDays; d++) {
+          const dateStr = `${year}-${month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+          const isSun = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
+          const isHol = holidaysList.includes(dateStr);
+          if (isSun) {
+            updated[d] = 'WO';
+          } else if (isHol) {
+            updated[d] = 'H';
+          } else {
+            updated[d] = status;
+          }
+        }
+        return {
+          ...r,
+          dailyAttendance: updated,
+        };
+      })
+    );
+  };
+
+  // Open Individual Attendance Modal for a specific employee
+  const handleOpenIndividualModal = (employeeId?: string, sourceNotice?: string) => {
+    const targetId = employeeId || (rows[0] ? rows[0].employeeId : '');
+    setSelectedIndividualEmpId(targetId);
+    if (sourceNotice !== undefined) {
+      setIndividualSourceNotice(sourceNotice);
+    }
+    setIsIndividualModalOpen(true);
+  };
+
   // Update base amount or break days
   const handleUpdateNumericField = (
     employeeId: string,
@@ -906,6 +970,9 @@ export function AttendanceSpreadsheetDialog({
         punches = initialRecords;
       }
 
+      let matchedCount = 0;
+      let firstMatchedEmpId = '';
+
       setRows((prev) =>
         prev.map((row) => {
           const empPunches = punches.filter((p) => {
@@ -920,6 +987,9 @@ export function AttendanceSpreadsheetDialog({
           });
 
           if (empPunches.length === 0) return row;
+
+          matchedCount++;
+          if (!firstMatchedEmpId) firstMatchedEmpId = row.employeeId;
 
           const updatedDaily = { ...row.dailyAttendance };
           empPunches.forEach((p) => {
@@ -941,9 +1011,15 @@ export function AttendanceSpreadsheetDialog({
         })
       );
 
+      // Automatically open Individual Attendance modal to review and update individual records
+      handleOpenIndividualModal(
+        firstMatchedEmpId || (rows[0] ? rows[0].employeeId : ''),
+        `Live Biometric Machine Pull: Synced ${punches.length} punches for ${matchedCount} staff members (${month}/${year}). Review individual records and click "Update Attendance in Individual Record" to commit.`
+      );
+
       toast({
         title: 'Biometric Attendance Synchronized 🟢',
-        description: `Refreshed attendance punches from biometric machine logs for ${month}/${year}. All salary formulas recalculated with EPF @ 24%.`,
+        description: `Refreshed punches for ${matchedCount} staff members from biometric machine. Opening Individual Attendance view.`,
       });
     } catch (err: any) {
       toast({
@@ -1061,6 +1137,7 @@ export function AttendanceSpreadsheetDialog({
       });
 
       let updatedCount = 0;
+      let firstUpdatedEmpId = '';
       setRows((prevRows) => {
         return prevRows.map((row) => {
           // Look for matching row in excel
@@ -1076,6 +1153,7 @@ export function AttendanceSpreadsheetDialog({
           if (!matchedRow) return row;
 
           updatedCount++;
+          if (!firstUpdatedEmpId) firstUpdatedEmpId = row.employeeId;
           const updatedAttendance = { ...row.dailyAttendance };
 
           dayColIndices.forEach(({ day, colIdx }) => {
@@ -1092,9 +1170,15 @@ export function AttendanceSpreadsheetDialog({
         });
       });
 
+      // Automatically open Individual Attendance modal to review and update individual records
+      handleOpenIndividualModal(
+        firstUpdatedEmpId || (rows[0] ? rows[0].employeeId : ''),
+        `Excel Upload: Imported attendance matrix for ${updatedCount} staff members from "${file.name}". Review individual records below and click "Update Attendance in Individual Record" to commit.`
+      );
+
       toast({
-        title: 'Excel Imported to Spreadsheet',
-        description: `Successfully loaded attendance data for ${updatedCount} staff members from ${file.name}.`,
+        title: 'Excel Imported to Spreadsheet 🟢',
+        description: `Successfully loaded attendance data for ${updatedCount} staff members from ${file.name}. Opening Individual Attendance view.`,
       });
     } catch (err: any) {
       toast({
@@ -1413,52 +1497,108 @@ export function AttendanceSpreadsheetDialog({
     });
   };
 
-  // Google Sheets Embed Processor
-  // ⚠️ KEY FIX: Use /pub?output=html instead of /htmlembed
-  // /htmlembed requires Google account sign-in.
-  // /pub?output=html works publicly as long as the sheet is:
-  //   1. Published to web (File → Share → Publish to web), OR
-  //   2. Shared as "Anyone with the link can view"
-  const handleLoadGoogleSheet = () => {
-    if (!googleSheetUrl) return;
+  // Update Attendance in Individual Record (Single Employee)
+  const handleUpdateSingleIndividualAttendance = async (empId: string) => {
+    if (!empId) return;
+    const targetRow = calculatedRows.find((r) => r.employeeId === empId);
+    if (!targetRow) return;
 
+    setIsUpdatingIndividual(true);
     try {
-      let embed = googleSheetUrl.trim();
+      const branchId = branchRootId || currentUserProfile?.branchId || currentUser?.uid;
+      const monthPrefix = `${year}-${month.toString().padStart(2, '0')}`;
 
-      // Case 1: Already a /pub embed URL — use as-is
-      if (embed.includes('/pub')) {
-        setGoogleSheetEmbedUrl(embed);
-        setIsGoogleSheetLoaded(true);
-        toast({ title: 'Google Sheet Connected', description: 'Published sheet loaded — no sign-in required.' });
-        return;
-      }
+      // 1. Build BiometricRecord[] for this employee for all days of the month
+      const empBiometricRecords: BiometricRecord[] = [];
+      for (let d = 1; d <= totalDays; d++) {
+        const dateStr = `${monthPrefix}-${d.toString().padStart(2, '0')}`;
+        const st = targetRow.dailyAttendance[d] || 'A';
+        const punchDetail = individualPunchDetails[dateStr] || {};
 
-      // Case 2: Standard edit/view link — extract sheet ID and convert to /pub?output=html
-      const match = embed.match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-      if (match && match[1]) {
-        const sheetId = match[1];
-        // /pub?output=html loads WITHOUT requiring Google sign-in
-        // Requires: File → Share → "Anyone with the link" OR File → Publish to web
-        embed = `https://docs.google.com/spreadsheets/d/${sheetId}/pub?output=html&widget=true`;
-        setGoogleSheetEmbedUrl(embed);
-        setIsGoogleSheetLoaded(true);
-        toast({
-          title: 'Google Sheet Connected',
-          description: 'Sheet loading — make sure it is shared as "Anyone with the link can view".',
+        empBiometricRecords.push({
+          employeeId: targetRow.employeeId,
+          name: targetRow.name,
+          date: dateStr,
+          inTime: punchDetail.inTime || (st === 'P' || st === 'HD' ? '09:00' : '00:00'),
+          outTime: punchDetail.outTime || (st === 'P' ? '17:00' : st === 'HD' ? '13:00' : '00:00'),
+          status: st,
+          isHalfDay: st === 'HD',
+          isOnDuty: st === 'OD',
+          remarks: punchDetail.remarks || `Individual attendance update (${st})`,
         });
-        return;
       }
 
-      // Case 3: Unknown URL format — try loading as-is
-      setGoogleSheetEmbedUrl(embed);
-      setIsGoogleSheetLoaded(true);
-      toast({ title: 'Sheet URL Loaded', description: 'Attempting to display the provided URL.' });
-    } catch (e: any) {
+      // Merge with existing biometric data so other employees/months are preserved
+      const existingRecords = initialRecords || [];
+      const otherRecords = existingRecords.filter(
+        (r) => !(r.employeeId === targetRow.employeeId && r.date.startsWith(monthPrefix))
+      );
+      await saveBiometricData([...otherRecords, ...empBiometricRecords]);
+
+      // 2. Also update/create this employee's draft salary record in Firestore
+      if (firestore && currentUser) {
+        const existingSalary = (salaries || []).find(
+          (s) => s.employeeId === targetRow.employeeId && s.month === month && s.year === year
+        );
+        const sid = existingSalary ? existingSalary.id : uuidv4();
+        const docRef = doc(firestore, 'salaries', sid);
+
+        const salaryEarnings = targetRow.calculatedEarningsList.map((ce) => ({
+          name: ce.name,
+          value: ce.amount,
+          isApplicable: ce.amount > 0,
+        }));
+        const salaryDeductions = targetRow.calculatedDeductionsList.map((cd) => ({
+          name: cd.name,
+          value: cd.amount,
+          isApplicable: cd.amount > 0,
+        }));
+        const epfVal = targetRow.calculatedDeductionsList.find((d) => d.code === 'EPF')?.amount || 0;
+        const esiVal = targetRow.calculatedDeductionsList.find((d) => d.code === 'ESI')?.amount || 0;
+        const otherDedVal = Math.max(0, targetRow.totalDeductionsSum - epfVal - esiVal);
+
+        const draftSalary: Partial<Salary> = {
+          id: sid,
+          employeeId: targetRow.employeeId,
+          branchId,
+          month,
+          year,
+          totalDays,
+          payableDays: targetRow.payableDays,
+          breakDays: targetRow.breakDays,
+          lwp: targetRow.totalLwp,
+          cl: 0,
+          ml: 0,
+          baseAmount: targetRow.baseAmount,
+          basicSalary: targetRow.proratedBasic,
+          grossSalary: targetRow.grossSalary,
+          epfDeduction: epfVal,
+          esiDeduction: esiVal,
+          otherDeductions: otherDedVal,
+          netSalary: targetRow.netSalary,
+          earnings: salaryEarnings as any,
+          deductions: salaryDeductions as any,
+          status: existingSalary?.status || 'draft',
+          createdBy: existingSalary?.createdBy || currentUser.uid,
+          isLocked: existingSalary?.isLocked || false,
+          description: `Individual attendance updated (${targetRow.payableDays} payable days, ₹${targetRow.netSalary.toLocaleString('en-IN')} net pay)${targetRow.overrides ? ' [Overrides Active]' : ''}`,
+        };
+
+        await setDoc(docRef, draftSalary, { merge: true });
+      }
+
+      toast({
+        title: 'Individual Attendance Record Updated! 🟢',
+        description: `Updated attendance record and draft salary for ${targetRow.name} (${targetRow.payableDays} payable days, ₹${targetRow.netSalary.toLocaleString('en-IN')} net pay).`,
+      });
+    } catch (err: any) {
       toast({
         variant: 'destructive',
-        title: 'Invalid URL',
-        description: 'Please provide a valid Google Sheets URL.',
+        title: 'Update Failed',
+        description: err.message || 'Could not update individual attendance record.',
       });
+    } finally {
+      setIsUpdatingIndividual(false);
     }
   };
 
@@ -1614,46 +1754,29 @@ export function AttendanceSpreadsheetDialog({
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="text-xl font-black tracking-tight">Interactive Spreadsheet & Google Sheets</h2>
+              <h2 className="text-xl font-black tracking-tight">Interactive Attendance & Salary Spreadsheet</h2>
               <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 font-black text-[9px] uppercase px-2 py-0.5">
                 Formula Engine Active
               </Badge>
             </div>
             <p className="text-xs text-slate-400 font-medium">
-              Editable Attendance • Applied Salary Structure Formulas (EPF, ESI, HRA, DA) • Direct Sync to App
+              Editable Attendance Matrix • Biometric & Excel Sync • Applied Salary Structure Formulas (EPF @ 24%, ESI, HRA, DA)
             </p>
           </div>
         </div>
 
-        {/* Tab & Fullscreen / Exit Actions */}
+        {/* Actions */}
         <div className="flex items-center gap-2">
-          {/* Tab Selector */}
-          <div className="flex bg-slate-800/80 p-1 rounded-xl border border-slate-700/60">
-            <button
-              onClick={() => setActiveTab('excel')}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-black transition-all flex items-center gap-1.5',
-                activeTab === 'excel'
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              )}
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              In-App Excel Matrix
-            </button>
-            <button
-              onClick={() => setActiveTab('google-sheets')}
-              className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-black transition-all flex items-center gap-1.5',
-                activeTab === 'google-sheets'
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-white'
-              )}
-            >
-              <Globe className="h-3.5 w-3.5" />
-              Google Sheets Live Hub
-            </button>
-          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => handleOpenIndividualModal()}
+            className="h-9 rounded-xl font-bold text-xs gap-1.5 border-teal-500/50 text-teal-300 bg-teal-950/40 hover:bg-teal-900/60 hover:text-white transition-all shadow-xs"
+            title="View and update individual staff attendance records"
+          >
+            <Fingerprint className="h-3.5 w-3.5 text-teal-400" />
+            Individual Attendance
+          </Button>
 
           <Button
             variant="ghost"
@@ -1679,9 +1802,7 @@ export function AttendanceSpreadsheetDialog({
         </div>
       </div>
 
-      {activeTab === 'excel' ? (
-        <>
-          {/* Controls & Formula Bar Toolbar */}
+      {/* Controls & Formula Bar Toolbar */}
           <div className="bg-white border-b px-6 py-3 space-y-3 shrink-0 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-4">
               {/* Left: Period & File Operations */}
@@ -1756,6 +1877,18 @@ export function AttendanceSpreadsheetDialog({
                 >
                   <RefreshCw className={cn('h-3.5 w-3.5', isBiometricSyncing && 'animate-spin text-emerald-600')} />
                   {isBiometricSyncing ? 'Syncing...' : 'Sync Biometric'}
+                </Button>
+
+                {/* Individual Staff Attendance Record Modal */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenIndividualModal()}
+                  className="h-9 rounded-xl font-bold text-xs gap-1.5 border-teal-300 text-teal-800 bg-teal-50/70 hover:bg-teal-100/90 shadow-2xs"
+                  title="Inspect and update individual staff attendance records"
+                >
+                  <Fingerprint className="h-3.5 w-3.5 text-teal-600" />
+                  Individual Attendance
                 </Button>
 
                 {/* Formulas & Calculation Settings (EPF 24%) Button */}
@@ -2010,28 +2143,41 @@ export function AttendanceSpreadsheetDialog({
                         <TableCell className="sticky left-12 z-10 bg-white">
                           <div className="flex items-center justify-between gap-1">
                             <div className="font-black text-slate-900 truncate max-w-[120px]">{r.name}</div>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleOpenOverrideModal(
-                                  r.employeeId,
-                                  r.name,
-                                  'ProratedBasic',
-                                  'Prorated Basic',
-                                  'prorated',
-                                  r.proratedBasic,
-                                  r.overrides?.formulas?.['ProratedBasic'] || '',
-                                  r.overrides?.proratedBasic !== undefined,
-                                  r.overrides?.proratedBasic,
-                                  r.overrides?.formulas?.['ProratedBasic']
-                                );
-                              }}
-                              className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-0.5 shrink-0 transition-colors"
-                              title="Override Salary Components & Formulas for this staff"
-                            >
-                              <Zap className="h-2.5 w-2.5 text-amber-500" />
-                              Override
-                            </button>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenIndividualModal(r.employeeId);
+                                }}
+                                className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200 flex items-center gap-0.5 shrink-0 transition-colors shadow-2xs"
+                                title="View & update individual attendance record"
+                              >
+                                <Fingerprint className="h-2.5 w-2.5 text-teal-600" />
+                                Attendance
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleOpenOverrideModal(
+                                    r.employeeId,
+                                    r.name,
+                                    'ProratedBasic',
+                                    'Prorated Basic',
+                                    'prorated',
+                                    r.proratedBasic,
+                                    r.overrides?.formulas?.['ProratedBasic'] || '',
+                                    r.overrides?.proratedBasic !== undefined,
+                                    r.overrides?.proratedBasic,
+                                    r.overrides?.formulas?.['ProratedBasic']
+                                  );
+                                }}
+                                className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-0.5 shrink-0 transition-colors"
+                                title="Override Salary Components & Formulas for this staff"
+                              >
+                                <Zap className="h-2.5 w-2.5 text-amber-500" />
+                                Override
+                              </button>
+                            </div>
                           </div>
                           <div className="text-[10px] text-slate-500 flex items-center gap-1 font-mono">
                             <span>{r.biometricId}</span>
@@ -2588,136 +2734,12 @@ export function AttendanceSpreadsheetDialog({
                 ) : (
                   <>
                     <Save className="h-4 w-4" />
-                    Update App Directly From Sheet
+                    Save & Sync to App Ledger
                   </>
                 )}
               </Button>
             </div>
           </div>
-        </>
-      ) : (
-        /* Google Sheets Embedded Live Hub */
-        <div className="flex-1 flex flex-col p-6 space-y-4 bg-slate-100 overflow-hidden">
-
-          {/* ✅ How-to notice — explains why sign-in was needed and how to fix it */}
-          <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200">
-            <div className="shrink-0 mt-0.5 h-5 w-5 rounded-full bg-amber-400 flex items-center justify-center">
-              <span className="text-white text-[10px] font-black">!</span>
-            </div>
-            <div>
-              <p className="text-[11px] font-black text-amber-800 uppercase tracking-wide">No Google Sign-In Required — One-time Sheet Setup</p>
-              <p className="text-[11px] text-amber-700 mt-0.5 leading-relaxed">
-                To embed your sheet without logging in, open your Google Sheet → <strong>Share</strong> → set to{' '}
-                <strong>&quot;Anyone with the link — Viewer&quot;</strong>. Then paste the link below.
-                The app auto-converts it to a public embed URL.
-              </p>
-              <p className="text-[10px] text-amber-600 mt-1">
-                💡 Tip: For salary/attendance, use <strong>Export Matrix (.xlsx)</strong> below to upload a pre-filled sheet to Google Sheets instantly.
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-2xl shadow-xs border flex flex-wrap items-center justify-between gap-4">
-            <div className="flex-1 min-w-[280px] space-y-1">
-              <Label className="text-[10px] font-black uppercase text-slate-500">
-                Google Sheets Link{' '}
-                <span className="text-emerald-600 normal-case font-semibold">(Paste edit/view link — no sign-in needed if shared publicly)</span>
-              </Label>
-              <div className="flex gap-2">
-                <Input
-                  placeholder="https://docs.google.com/spreadsheets/d/.../edit"
-                  value={googleSheetUrl}
-                  onChange={(e) => setGoogleSheetUrl(e.target.value)}
-                  className="h-10 rounded-xl bg-slate-50 font-medium text-xs"
-                />
-                <Button
-                  onClick={handleLoadGoogleSheet}
-                  className="h-10 px-5 rounded-xl font-black text-xs uppercase bg-emerald-600 hover:bg-emerald-700 text-white shrink-0"
-                >
-                  Load Sheet
-                </Button>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {googleSheetUrl && (
-                <Button
-                  variant="outline"
-                  onClick={() => window.open(googleSheetUrl, '_blank')}
-                  className="h-10 rounded-xl font-bold text-xs gap-1.5 border-slate-200"
-                >
-                  <ExternalLink className="h-4 w-4" />
-                  Open in Google Sheets
-                </Button>
-              )}
-              <Button
-                variant="outline"
-                onClick={handleDownloadExcel}
-                className="h-10 rounded-xl font-bold text-xs gap-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-              >
-                <Download className="h-4 w-4" />
-                Export Matrix (.xlsx) for Google Sheets
-              </Button>
-              {!isEmbedded && (
-                <Button
-                  variant="ghost"
-                  onClick={() => setOpen(false)}
-                  className="h-10 rounded-xl font-bold text-xs text-rose-600 hover:bg-rose-50"
-                >
-                  Exit Sheet
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {/* Iframe Viewport */}
-          <div className="flex-1 rounded-2xl overflow-hidden border shadow-inner bg-white relative">
-            {googleSheetEmbedUrl ? (
-              <iframe
-                src={googleSheetEmbedUrl}
-                className="w-full h-full border-none"
-                title="Google Sheets View"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              />
-            ) : (
-              <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-4">
-                <div className="p-4 rounded-3xl bg-emerald-50 text-emerald-600 border border-emerald-100">
-                  <Globe className="h-10 w-10" />
-                </div>
-                <div className="max-w-md space-y-2">
-                  <h3 className="text-lg font-black text-slate-800">No Google Sheet Loaded</h3>
-                  <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                    Paste your Google Sheets link above to view, edit, or collaborate on your attendance and salary
-                    sheets live inside LedgerLink without leaving the application.
-                  </p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Button
-                    onClick={() => {
-                      setGoogleSheetUrl(
-                        'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit'
-                      );
-                      setGoogleSheetEmbedUrl(
-                        'https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/htmlembed?widget=true&headers=false'
-                      );
-                    }}
-                    variant="outline"
-                    className="rounded-xl font-bold text-xs"
-                  >
-                    Load Sample Sheet
-                  </Button>
-                  <Button
-                    onClick={() => setActiveTab('excel')}
-                    className="rounded-xl font-black text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
-                  >
-                    Switch to In-App Excel Matrix
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Component & Formula Override Dialog Modal */}
       <Dialog
@@ -2971,6 +2993,439 @@ export function AttendanceSpreadsheetDialog({
               Recalculate All Staff
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Individual Staff Attendance Record Modal */}
+      <Dialog open={isIndividualModalOpen} onOpenChange={setIsIndividualModalOpen}>
+        <DialogContent className="max-w-4xl w-[95vw] h-[92vh] max-h-[92vh] p-0 rounded-3xl border-none shadow-2xl overflow-hidden bg-white flex flex-col">
+          {(() => {
+            const currentIndivRow =
+              calculatedRows.find((r) => r.employeeId === selectedIndividualEmpId) || calculatedRows[0];
+            if (!currentIndivRow) {
+              return (
+                <div className="p-8 text-center text-slate-500 font-bold">
+                  No staff member selected.
+                </div>
+              );
+            }
+
+            const currentIndex = calculatedRows.findIndex((r) => r.employeeId === currentIndivRow.employeeId);
+            const prevEmp = currentIndex > 0 ? calculatedRows[currentIndex - 1] : null;
+            const nextEmp = currentIndex >= 0 && currentIndex < calculatedRows.length - 1 ? calculatedRows[currentIndex + 1] : null;
+
+            const holidaysList = holidays?.holidays || [];
+
+            // Compute counts for this staff
+            let pCount = 0;
+            let hdCount = 0;
+            let odCount = 0;
+            let woCount = 0;
+            let hCount = 0;
+            let aCount = 0;
+            let lwpCount = 0;
+            let clCount = 0;
+            let mlCount = 0;
+
+            for (let d = 1; d <= totalDays; d++) {
+              const st = currentIndivRow.dailyAttendance[d] || 'A';
+              if (st === 'P') pCount++;
+              else if (st === 'HD') hdCount++;
+              else if (st === 'OD') odCount++;
+              else if (st === 'WO') woCount++;
+              else if (st === 'H') hCount++;
+              else if (st === 'A') aCount++;
+              else if (st === 'LWP') lwpCount++;
+              else if (st === 'CL') clCount++;
+              else if (st === 'ML') mlCount++;
+            }
+
+            // Filter days
+            const daysToDisplay = Array.from({ length: totalDays }, (_, i) => i + 1).filter((d) => {
+              const dateStr = `${year}-${month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+              const isSun = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
+              const isHol = holidaysList.includes(dateStr);
+              const st = currentIndivRow.dailyAttendance[d] || 'A';
+
+              if (individualDayFilter === 'all') return true;
+              if (individualDayFilter === 'non-present') return st !== 'P';
+              if (individualDayFilter === 'absent') return st === 'A' || st === 'LWP';
+              if (individualDayFilter === 'half-day') return st === 'HD';
+              if (individualDayFilter === 'weekends') return isSun || isHol || st === 'WO' || st === 'H';
+              return true;
+            });
+
+            return (
+              <div className="flex flex-col h-full overflow-hidden bg-slate-50">
+                {/* Modal Header */}
+                <div className="bg-slate-900 text-white p-5 border-b border-slate-800 shrink-0">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 rounded-2xl bg-teal-500/20 border border-teal-500/30 text-teal-400">
+                        <Fingerprint className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-lg font-black text-white tracking-tight">
+                            Individual Attendance Record
+                          </h3>
+                          <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/30 font-black text-[9px] uppercase px-2 py-0.5">
+                            Live Punch Editor
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-slate-400 font-medium">
+                          Review daily punches, adjust attendance status, and update employee attendance records.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Staff Selector & Navigation */}
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={!prevEmp}
+                        onClick={() => prevEmp && setSelectedIndividualEmpId(prevEmp.employeeId)}
+                        className="text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl h-9 w-9 disabled:opacity-30"
+                        title="Previous Staff Member"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </Button>
+
+                      <Select
+                        value={currentIndivRow.employeeId}
+                        onValueChange={(val) => setSelectedIndividualEmpId(val)}
+                      >
+                        <SelectTrigger className="h-9 w-64 rounded-xl font-black text-xs bg-slate-800 text-white border-slate-700">
+                          <SelectValue placeholder="Select Staff" />
+                        </SelectTrigger>
+                        <SelectContent className="max-h-72">
+                          {calculatedRows.map((cr) => (
+                            <SelectItem key={cr.employeeId} value={cr.employeeId} className="text-xs font-medium">
+                              {cr.srNo}. {cr.name} ({cr.biometricId}) — {cr.payableDays}d
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        disabled={!nextEmp}
+                        onClick={() => nextEmp && setSelectedIndividualEmpId(nextEmp.employeeId)}
+                        className="text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl h-9 w-9 disabled:opacity-30"
+                        title="Next Staff Member"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setIsIndividualModalOpen(false)}
+                        className="text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl h-9 w-9"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* Staff Info Banner */}
+                  <div className="mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2 font-mono">
+                      <span className="font-bold text-white text-sm">{currentIndivRow.name}</span>
+                      <span className="text-slate-400">•</span>
+                      <span className="text-teal-400 font-bold">{currentIndivRow.biometricId}</span>
+                      <span className="text-slate-400">•</span>
+                      <span className="text-slate-300">{currentIndivRow.designation}</span>
+                      <span className="text-slate-400">•</span>
+                      <span className="text-slate-400">{currentIndivRow.groupName}</span>
+                    </div>
+                    <div className="text-slate-400 font-medium">
+                      Period: <strong className="text-white">{format(new Date(year, month - 1, 1), 'MMMM yyyy')}</strong> ({totalDays} Days)
+                    </div>
+                  </div>
+                </div>
+
+                {/* Source Notice Banner (if triggered by Excel Upload or Biometric Pull) */}
+                {individualSourceNotice && (
+                  <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border-b border-emerald-200 px-6 py-2.5 flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-emerald-950">
+                      <Sparkles className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>{individualSourceNotice}</span>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setIndividualSourceNotice('')}
+                      className="h-6 px-2 text-[10px] text-emerald-800 hover:bg-emerald-100 rounded-md font-bold"
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
+                )}
+
+                {/* Monthly Summary Statistics Grid */}
+                <div className="p-4 bg-white border-b shrink-0 shadow-2xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-9 gap-2 text-center">
+                    <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
+                      <span className="text-[10px] font-black uppercase text-emerald-700 block">Present (P)</span>
+                      <span className="text-lg font-black text-emerald-900">{pCount}</span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-amber-50 border border-amber-200">
+                      <span className="text-[10px] font-black uppercase text-amber-700 block">Half Day (HD)</span>
+                      <span className="text-lg font-black text-amber-900">{hdCount}</span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-sky-50 border border-sky-200">
+                      <span className="text-[10px] font-black uppercase text-sky-700 block">On Duty (OD)</span>
+                      <span className="text-lg font-black text-sky-900">{odCount}</span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-slate-100 border border-slate-200">
+                      <span className="text-[10px] font-black uppercase text-slate-600 block">Weekly Off</span>
+                      <span className="text-lg font-black text-slate-800">{woCount}</span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-purple-50 border border-purple-200">
+                      <span className="text-[10px] font-black uppercase text-purple-700 block">Holiday (H)</span>
+                      <span className="text-lg font-black text-purple-900">{hCount}</span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-red-50 border border-red-200">
+                      <span className="text-[10px] font-black uppercase text-red-700 block">Absent (A)</span>
+                      <span className="text-lg font-black text-red-900">{aCount}</span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-rose-50 border border-rose-200">
+                      <span className="text-[10px] font-black uppercase text-rose-700 block">LWP / Leaves</span>
+                      <span className="text-lg font-black text-rose-900">{lwpCount + clCount + mlCount}</span>
+                    </div>
+                    <div className="p-2 rounded-xl bg-indigo-50 border border-indigo-200">
+                      <span className="text-[10px] font-black uppercase text-indigo-700 block">Break Days</span>
+                      <div className="flex items-center justify-center gap-1 mt-0.5">
+                        <button
+                          onClick={() => handleUpdateNumericField(currentIndivRow.employeeId, 'breakDays', Math.max(0, currentIndivRow.breakDays - 1))}
+                          className="h-5 w-5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-black text-xs"
+                        >
+                          -
+                        </button>
+                        <span className="text-sm font-black text-indigo-900 px-1">{currentIndivRow.breakDays}</span>
+                        <button
+                          onClick={() => handleUpdateNumericField(currentIndivRow.employeeId, 'breakDays', currentIndivRow.breakDays + 1)}
+                          className="h-5 w-5 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-black text-xs"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                    <div className="p-2 rounded-xl bg-emerald-600 text-white shadow-sm flex flex-col justify-center">
+                      <span className="text-[9px] font-black uppercase tracking-wider text-emerald-100 block">Payable Days</span>
+                      <span className="text-xl font-black">{currentIndivRow.payableDays}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Sub-bar: Filter & Quick Bulk Status Tools */}
+                <div className="px-5 py-2.5 bg-slate-100/90 border-b flex flex-wrap items-center justify-between gap-3 shrink-0">
+                  {/* Filter Pills */}
+                  <div className="flex items-center gap-1 text-xs">
+                    <span className="text-[10px] font-black uppercase text-slate-500 mr-1 flex items-center gap-1">
+                      <Filter className="h-3 w-3" /> View:
+                    </span>
+                    {(['all', 'non-present', 'absent', 'half-day', 'weekends'] as const).map((filterKey) => (
+                      <button
+                        key={filterKey}
+                        onClick={() => setIndividualDayFilter(filterKey)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-lg text-xs font-bold capitalize transition-colors',
+                          individualDayFilter === filterKey
+                            ? 'bg-white text-indigo-700 shadow-2xs border border-indigo-200 font-black'
+                            : 'text-slate-600 hover:bg-slate-200'
+                        )}
+                      >
+                        {filterKey === 'all' ? `All (${totalDays})` : filterKey.replace('-', ' ')}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Bulk Actions for This Staff */}
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-black uppercase text-slate-500 mr-1">Quick Fill:</span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleSetAllDaysForEmployee(currentIndivRow.employeeId, 'P')}
+                      className="h-7 px-2 text-[10px] font-bold rounded-lg bg-white hover:bg-emerald-50 hover:text-emerald-700 border-slate-200"
+                    >
+                      All Weekdays P
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleSetAllDaysForEmployee(currentIndivRow.employeeId, 'A')}
+                      className="h-7 px-2 text-[10px] font-bold rounded-lg bg-white hover:bg-red-50 hover:text-red-700 border-slate-200"
+                    >
+                      Clear to Absent
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Day-by-Day Table & Punch List */}
+                <ScrollArea className="flex-1 p-5">
+                  <div className="space-y-2">
+                    {daysToDisplay.map((d) => {
+                      const dateStr = `${year}-${month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+                      const dateObj = new Date(dateStr.replace(/-/g, '/'));
+                      const dayName = format(dateObj, 'EEE');
+                      const isSun = dateObj.getDay() === 0;
+                      const isHol = holidaysList.includes(dateStr);
+                      const currentStatus = currentIndivRow.dailyAttendance[d] || 'A';
+                      const punchInfo = individualPunchDetails[dateStr];
+
+                      const statusOptions: AttendanceStatus[] = ['P', 'HD', 'OD', 'WO', 'H', 'A', 'CL', 'ML', 'LWP'];
+
+                      return (
+                        <div
+                          key={d}
+                          className={cn(
+                            'p-3 rounded-2xl border transition-all flex flex-wrap items-center justify-between gap-3',
+                            currentStatus === 'P'
+                              ? 'bg-white border-slate-200'
+                              : currentStatus === 'HD'
+                              ? 'bg-amber-50/50 border-amber-200'
+                              : currentStatus === 'OD'
+                              ? 'bg-sky-50/50 border-sky-200'
+                              : currentStatus === 'WO'
+                              ? 'bg-slate-100/70 border-slate-200'
+                              : currentStatus === 'H'
+                              ? 'bg-purple-50/50 border-purple-200'
+                              : currentStatus === 'LWP'
+                              ? 'bg-rose-50/50 border-rose-200'
+                              : 'bg-red-50/50 border-red-200'
+                          )}
+                        >
+                          {/* Day & Date Details */}
+                          <div className="flex items-center gap-3 min-w-[150px]">
+                            <div className={cn(
+                              'h-9 w-9 rounded-xl flex flex-col items-center justify-center font-black text-xs shrink-0',
+                              isSun
+                                ? 'bg-slate-200 text-slate-800'
+                                : isHol
+                                ? 'bg-purple-100 text-purple-800'
+                                : 'bg-slate-900 text-white'
+                            )}>
+                              <span>{d}</span>
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-xs font-black text-slate-900 font-mono">
+                                  {format(dateObj, 'dd MMM yyyy')}
+                                </span>
+                                <Badge className={cn(
+                                  'text-[9px] font-bold px-1.5 py-0 h-4 border-none',
+                                  isSun
+                                    ? 'bg-slate-200 text-slate-700'
+                                    : isHol
+                                    ? 'bg-purple-100 text-purple-700'
+                                    : 'bg-slate-100 text-slate-600'
+                                )}>
+                                  {dayName}
+                                  {isSun && ' (Sunday)'}
+                                  {isHol && ' (Holiday)'}
+                                </Badge>
+                              </div>
+                              <span className="text-[10px] text-slate-500 font-medium">
+                                Status: <strong className="uppercase">{currentStatus}</strong> • In: {punchInfo?.inTime || (currentStatus === 'P' || currentStatus === 'HD' ? '09:00' : '--:--')} • Out: {punchInfo?.outTime || (currentStatus === 'P' ? '17:00' : currentStatus === 'HD' ? '13:00' : '--:--')}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* Interactive Status Pill Buttons */}
+                          <div className="flex flex-wrap items-center gap-1">
+                            {statusOptions.map((st) => {
+                              const isActive = currentStatus === st;
+                              return (
+                                <button
+                                  key={st}
+                                  onClick={() => handleSetDayStatus(currentIndivRow.employeeId, d, st)}
+                                  className={cn(
+                                    'h-7 px-2.5 rounded-lg text-xs font-black transition-all shadow-2xs',
+                                    isActive
+                                      ? getStatusBadgeClass(st) + ' ring-2 ring-offset-1 ring-slate-900 scale-105'
+                                      : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                                  )}
+                                  title={`Set Day ${d} to ${st}`}
+                                >
+                                  {st}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+
+                {/* Modal Footer with Actions */}
+                <div className="bg-white border-t px-6 py-4 flex flex-wrap items-center justify-between gap-4 shrink-0 shadow-xs">
+                  <div className="text-xs text-slate-500 font-medium">
+                    <div>
+                      Calculated Pay: <strong className="text-slate-900">{currentIndivRow.payableDays} Days</strong> • Gross: <strong className="text-slate-900">₹{currentIndivRow.grossSalary.toLocaleString('en-IN')}</strong> • Net: <strong className="text-emerald-700 font-bold">₹{currentIndivRow.netSalary.toLocaleString('en-IN')}</strong>
+                    </div>
+                    <span className="text-[11px] text-slate-400">
+                      Updating saves biometric punches and updates draft salary in database.
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      onClick={() => setIsIndividualModalOpen(false)}
+                      className="rounded-xl font-bold text-xs h-10 px-4 text-slate-600 hover:bg-slate-100"
+                    >
+                      Close / Done
+                    </Button>
+
+                    {/* Single Employee Update Option */}
+                    <Button
+                      onClick={() => handleUpdateSingleIndividualAttendance(currentIndivRow.employeeId)}
+                      disabled={isUpdatingIndividual}
+                      className="h-10 px-5 rounded-xl font-black text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-md hover:shadow-emerald-200 gap-1.5 transition-all"
+                    >
+                      {isUpdatingIndividual ? (
+                        <>
+                          <RefreshCw className="h-4 w-4 animate-spin mr-1" />
+                          Updating Employee...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-4 w-4" />
+                          Update Attendance in Individual Record
+                        </>
+                      )}
+                    </Button>
+
+                    {/* Batch Save Option for All Staff */}
+                    <Button
+                      onClick={handleUpdateAppDirectlyFromSheet}
+                      disabled={isSyncingToApp}
+                      className="h-10 px-5 rounded-xl font-black text-xs bg-slate-900 hover:bg-slate-800 text-white shadow-md gap-1.5"
+                      title="Commit all staff attendance records and draft salaries to the application database"
+                    >
+                      {isSyncingToApp ? (
+                        <>
+                          <RefreshCw className="h-4 w-4 animate-spin mr-1" />
+                          Saving All...
+                        </>
+                      ) : (
+                        <>
+                          <Save className="h-4 w-4" />
+                          Save All Staff to App Ledger
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>
