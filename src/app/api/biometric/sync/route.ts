@@ -282,3 +282,52 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, error: error.message || 'Internal Server Error' }, { status: 500 });
   }
 }
+
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const branchId = searchParams.get('branchId') || undefined;
+    const limit = Math.min(2000, Number(searchParams.get('limit')) || 500);
+
+    let db: any = null;
+    try {
+      db = getAdminDb();
+    } catch (_) {}
+
+    let records: any[] = [];
+    if (db) {
+      if (branchId) {
+        const bioDoc = await db.collection('biometricData').doc(branchId).get();
+        if (bioDoc.exists && Array.isArray(bioDoc.data()?.data)) {
+          records = bioDoc.data().data;
+        }
+      }
+      if (records.length === 0) {
+        let q: any = db.collection('attendance_logs');
+        if (branchId) q = q.where('branchId', '==', branchId);
+        const snap = await q.limit(limit).get();
+        snap.forEach((d: any) => {
+          const log = d.data();
+          records.push({
+            id: d.id,
+            employeeCode: log.biometricId || log.employeeCode,
+            biometricId: log.biometricId,
+            employeeId: log.employeeId,
+            logDate: log.punchTime?.substring(0, 10) || log.logDate,
+            logTime: log.punchTime?.split('T')[1]?.substring(0, 8) || log.logTime,
+            direction: log.punchType || log.direction || 'IN',
+          });
+        });
+      }
+    }
+
+    return NextResponse.json({
+      success: true,
+      records,
+      dataTable: records,
+      count: records.length,
+    });
+  } catch (error: any) {
+    return NextResponse.json({ success: false, records: [], dataTable: [], error: error.message }, { status: 200 });
+  }
+}

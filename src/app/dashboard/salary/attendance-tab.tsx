@@ -234,6 +234,15 @@ function BiometricUploadCard() {
   const [month, setMonth] = React.useState<number>(today.getMonth() + 1);
   const [year, setYear] = React.useState<number>(today.getFullYear());
 
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('sgpc_selected_attendance_month', String(month));
+        localStorage.setItem('sgpc_selected_attendance_year', String(year));
+      } catch (_) {}
+    }
+  }, [month, year]);
+
   // Attendance & Calculation Rules
   const [halfDayThresholdHours, setHalfDayThresholdHours] = React.useState<number>(4);
   const [singlePunchPolicy, setSinglePunchPolicy] = React.useState<'half_day' | 'present' | 'absent'>('half_day');
@@ -1070,7 +1079,14 @@ function BiometricUploadCard() {
           liveRecords.push(...buildBiometricRecordsForSummary(summary));
         });
         if (liveRecords.length > 0) {
-          saveBiometricData(liveRecords).catch((e) => console.warn('Background live attendance matrix sync notice:', e));
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem('sgpc_latest_attendance_records', JSON.stringify(liveRecords));
+              localStorage.setItem('sgpc_biometric_data_latest', JSON.stringify(liveRecords));
+            } catch (_) {}
+          }
+          const targetBranch = branchRootId || currentUserProfile?.branchId || currentUser?.uid;
+          saveBiometricData(liveRecords, targetBranch).catch((e) => console.warn('Background live attendance matrix sync notice:', e));
         }
       } catch (_) {}
 
@@ -1542,7 +1558,14 @@ function BiometricUploadCard() {
           fileRecords.push(...buildBiometricRecordsForSummary(summary));
         });
         if (fileRecords.length > 0) {
-          saveBiometricData(fileRecords).catch((e) => console.warn('Background file attendance matrix sync notice:', e));
+          if (typeof window !== 'undefined') {
+            try {
+              localStorage.setItem('sgpc_latest_attendance_records', JSON.stringify(fileRecords));
+              localStorage.setItem('sgpc_biometric_data_latest', JSON.stringify(fileRecords));
+            } catch (_) {}
+          }
+          const targetBranch = branchRootId || currentUserProfile?.branchId || currentUser?.uid;
+          saveBiometricData(fileRecords, targetBranch).catch((e) => console.warn('Background file attendance matrix sync notice:', e));
         }
       } catch (_) {}
 
@@ -3909,7 +3932,7 @@ export default function AttendanceManagementTab() {
         <TabsContent value="unmapped-mapping"><UnmappedBiometricTab /></TabsContent>
         <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
         <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>
-        <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
+        <TabsContent value="detailed-report"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} latestParseResult={parseResult} /></TabsContent>
         <TabsContent value="individual"><IndividualAttendanceTab /></TabsContent>
         <TabsContent value="sql-api-console"><BiometricSqlConsole /></TabsContent>
       </Tabs>

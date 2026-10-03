@@ -4817,10 +4817,29 @@ export async function saveBiometricDataAction(
     // Clean undefined values to prevent Firestore serialization errors
     const cleanData = JSON.parse(JSON.stringify(data || []));
 
+    // Fetch existing records to merge so multi-month and previous days are preserved
+    let finalData = cleanData;
+    try {
+      const docSnap = await db.collection('biometricData').doc(branchId).get();
+      if (docSnap.exists) {
+        const existing = docSnap.data()?.data;
+        if (Array.isArray(existing) && existing.length > 0) {
+          const map = new Map<string, any>();
+          existing.forEach((r: any) => {
+            if (r.employeeId && r.date) map.set(`${String(r.employeeId).trim()}_${r.date}`, r);
+          });
+          cleanData.forEach((r: any) => {
+            if (r.employeeId && r.date) map.set(`${String(r.employeeId).trim()}_${r.date}`, r);
+          });
+          finalData = Array.from(map.values());
+        }
+      }
+    } catch (_) {}
+
     await db.collection('biometricData').doc(branchId).set({
       userId: userId || 'system',
       branchId,
-      data: cleanData,
+      data: finalData,
       updatedAt: new Date().toISOString(),
     }, { merge: true });
 

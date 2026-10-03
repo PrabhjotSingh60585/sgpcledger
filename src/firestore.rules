@@ -212,7 +212,7 @@ service cloud.firestore {
     // --- Hardware & Utility Hubs ---
 
     match /biometricData/{docId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if true;
     }
 
     match /holidays/{docId} {

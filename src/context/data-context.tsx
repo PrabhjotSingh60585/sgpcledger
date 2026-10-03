@@ -149,7 +149,7 @@ interface DataContextType {
   markNotificationAsRead: (notificationId: string) => Promise<void>;
   deleteNotification: (notificationId: string) => Promise<void>;
   addSystemNotification: (title: string, message: string, type: NotificationType, targetUserId?: string) => Promise<void>;
-  saveBiometricData: (data: BiometricRecord[]) => Promise<void>;
+  saveBiometricData: (data: BiometricRecord[], branchIdOverride?: string) => Promise<void>;
   isLoading: boolean;
   isProfileLoading: boolean;
   isSalariesLoading: boolean;
@@ -705,7 +705,33 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: reconciliationEntries } = useCollection<ReconciliationEntry>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'reconciliationEntries') : null, [db, branchRootId]));
   const { data: reconciliationItems } = useCollection<ReconciliationItem>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'reconciliationItems') : null, [db, branchRootId]));
 
-  const { data: biometricData } = useDoc<BiometricData>(useMemoFirebase(() => (db && branchRootId) ? doc(db, 'biometricData', branchRootId) : null, [db, branchRootId]));
+  const targetBiometricDocId = branchRootId || selectedUserIdForAdmin || currentUserProfile?.branchId || user?.uid || null;
+  const { data: scopedBiometricDoc } = useDoc<BiometricData>(useMemoFirebase(() => (db && targetBiometricDocId) ? doc(db, 'biometricData', targetBiometricDocId) : null, [db, targetBiometricDocId]));
+  const { data: allBiometricDocs } = useCollection<BiometricData>(useMemoFirebase(() => (db && isAdmin && !targetBiometricDocId) ? collection(db, 'biometricData') : null, [db, isAdmin, targetBiometricDocId]));
+
+  const biometricData: BiometricData | null = React.useMemo(() => {
+    if (targetBiometricDocId && scopedBiometricDoc) return scopedBiometricDoc;
+    if (isAdmin && !targetBiometricDocId && allBiometricDocs && allBiometricDocs.length > 0) {
+      const mergedMap = new Map<string, BiometricRecord>();
+      allBiometricDocs.forEach((d) => {
+        if (Array.isArray(d.data)) {
+          d.data.forEach((r) => {
+            if (r.employeeId && r.date) {
+              mergedMap.set(`${String(r.employeeId).trim()}_${r.date}`, r);
+            }
+          });
+        }
+      });
+      return {
+        userId: user?.uid || 'admin',
+        branchId: 'all',
+        data: Array.from(mergedMap.values()),
+        updatedAt: new Date().toISOString(),
+      };
+    }
+    return scopedBiometricDoc || null;
+  }, [targetBiometricDocId, scopedBiometricDoc, isAdmin, allBiometricDocs, user]);
+
   const { data: holidays } = useDoc<HolidayData>(useMemoFirebase(() => (db && branchRootId) ? doc(db, 'holidays', branchRootId) : null, [db, branchRootId]));
 
   const isSuperAdminUser = React.useCallback((u?: Partial<UserProfile> | null) => {
@@ -1022,24 +1048,48 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       });
     }
   }, [user, db]);
-  const saveBiometricData = React.useCallback(async (d: BiometricRecord[]) => {
-    if (!branchRootId) return;
-    const cleanData = JSON.parse(JSON.stringify(d || []));
+  const saveBiometricData = React.useCallback(async (d: BiometricRecord[], branchIdOverride?: string) => {
+    const targetBranch = branchIdOverride || branchRootId || selectedUserIdForAdmin || currentUserProfile?.branchId || user?.uid || 'default_branch';
+    const cleanData: BiometricRecord[] = JSON.parse(JSON.stringify(d || []));
+
+    // Merge incoming records with existing records keyed by `${employeeId}_${date}`
+    const existing = biometricData?.data || [];
+    const mergedMap = new Map<string, BiometricRecord>();
+    existing.forEach((r) => {
+      if (r.employeeId && r.date) {
+        mergedMap.set(`${String(r.employeeId).trim()}_${r.date}`, r);
+      }
+    });
+    cleanData.forEach((r: BiometricRecord) => {
+      if (r.employeeId && r.date) {
+        mergedMap.set(`${String(r.employeeId).trim()}_${r.date}`, r);
+      }
+    });
+    const mergedData = Array.from(mergedMap.values());
+
+    // Cache locally for immediate zero-latency UI reactivity
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`sgpc_biometric_data_${targetBranch}`, JSON.stringify(mergedData));
+        localStorage.setItem('sgpc_biometric_data_latest', JSON.stringify(mergedData));
+      } catch (_) {}
+    }
+
     try {
       if (user && db) {
-        await setDoc(doc(db, 'biometricData', branchRootId), {
+        await setDoc(doc(db, 'biometricData', targetBranch), {
           userId: user.uid,
-          branchId: branchRootId,
-          data: cleanData,
+          branchId: targetBranch,
+          data: mergedData,
           updatedAt: new Date().toISOString()
-        });
+        }, { merge: true });
         return;
       }
     } catch (clientErr: any) {
       console.warn('Client saveBiometricData warning, falling back to server action:', clientErr);
     }
-    await saveBiometricDataAction(branchRootId, user?.uid || 'branch_user', cleanData);
-  }, [user, db, branchRootId]);
+    await saveBiometricDataAction(targetBranch, user?.uid || 'branch_user', mergedData);
+  }, [user, db, branchRootId, selectedUserIdForAdmin, currentUserProfile, biometricData]);
   const getEntityName = React.useCallback((pid: string) => parties?.find(x => x.id === pid)?.name || allUsers.find(x => x.uid === pid)?.displayName || pid, [parties, allUsers]);
   const getUserName = React.useCallback((uid: string) => allUsers.find(x => x.uid === uid)?.displayName || uid, [allUsers]);
   const getGroupName = React.useCallback((gid?: string) => gid ? employeeGroups?.find(x => x.id === gid)?.name || 'Unknown' : 'N/A', [employeeGroups]);

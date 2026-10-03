@@ -19,7 +19,44 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { matchEmployee, timeStringToMinutes } from '@/lib/attendance-parser';
+import { matchEmployee, timeStringToMinutes, type AttendanceParseResult } from '@/lib/attendance-parser';
+
+function normalizeDateStr(d: string): string {
+    if (!d) return '';
+    const clean = d.trim().replace(/\//g, '-');
+    const parts = clean.split('-');
+    if (parts.length === 3) {
+        // YYYY-MM-DD
+        if (parts[0].length === 4) {
+            return `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+        }
+        // DD-MM-YYYY
+        if (parts[2].length === 4) {
+            return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+        }
+    }
+    return clean;
+}
+
+function parseRecordYearMonth(dateStr: string): { year: number; month: number } | null {
+    if (!dateStr) return null;
+    const clean = dateStr.trim();
+    if (/^\d{4}[-/]\d{1,2}[-/]\d{1,2}/.test(clean)) {
+        const parts = clean.split(/[-/]/);
+        return { year: parseInt(parts[0], 10), month: parseInt(parts[1], 10) };
+    }
+    if (/^\d{1,2}[-/]\d{1,2}[-/]\d{4}/.test(clean)) {
+        const parts = clean.split(/[-/]/);
+        return { year: parseInt(parts[2], 10), month: parseInt(parts[1], 10) };
+    }
+    try {
+        const d = new Date(clean.replace(/-/g, '/'));
+        if (!isNaN(d.getTime())) {
+            return { year: d.getFullYear(), month: d.getMonth() + 1 };
+        }
+    } catch (_) {}
+    return null;
+}
 
 function AttendanceMatrixSideRibbon({
     totalRows,
@@ -208,7 +245,7 @@ function ConfirmAttendanceDialog({
         for (let d = 1; d <= totalDays; d++) {
             const dateStr = `${year}-${month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
             if (new Date(dateStr.replace(/-/g, '/')).getDay() === 0 || (holidays || []).includes(dateStr)) continue;
-            const rec = biometricRecords.find(r => r.date === dateStr);
+            const rec = biometricRecords.find(r => normalizeDateStr(r.date) === dateStr);
             if (!rec) {
                 absents++;
             } else if (rec.isHalfDay || rec.status === 'HD') {
@@ -278,7 +315,7 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
 
     const dailyData = daysArray.map(day => {
         const dateStr = `${year}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}`;
-        const record = biometricData.find(r => r.date === dateStr);
+        const record = biometricData.find(r => normalizeDateStr(r.date) === dateStr);
         const isH = (holidays?.holidays || []).includes(dateStr);
         const isW = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
         let s = dayOverrides[day] || 'A';
@@ -424,15 +461,42 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
     );
 };
 
-export default function DetailedAttendanceReport() {
-    const { employees, salaries, currentUserRole, employeeGroups, getGroupName, currentUserProfile, biometricData, holidays, shifts, getShiftName, setSelectedUserIdForAdmin, selectedUserIdForAdmin, safeNonAdminUsers, saveBiometricAttendance } = useData();
+export interface DetailedAttendanceReportProps {
+    activeTabMonth?: number;
+    activeTabYear?: number;
+    latestParseResult?: AttendanceParseResult | null;
+}
+
+export default function DetailedAttendanceReport({
+    activeTabMonth,
+    activeTabYear,
+    latestParseResult,
+}: DetailedAttendanceReportProps = {}) {
+    const { employees, salaries, currentUserRole, employeeGroups, getGroupName, currentUserProfile, biometricData, holidays, shifts, getShiftName, setSelectedUserIdForAdmin, selectedUserIdForAdmin, safeNonAdminUsers, saveBiometricAttendance, saveBiometricData } = useData();
     const { toast } = useToast();
     const router = useRouter();
     const today = new Date();
-    const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    const [startMonth, setStartMonth] = React.useState<number>(prevMonthDate.getMonth() + 1);
+
+    const getInitialMonth = () => {
+        if (activeTabMonth && activeTabMonth >= 1 && activeTabMonth <= 12) return activeTabMonth;
+        if (typeof window !== 'undefined') {
+            const stored = localStorage.getItem('sgpc_selected_attendance_month');
+            if (stored && Number(stored) >= 1 && Number(stored) <= 12) return Number(stored);
+        }
+        return today.getMonth() + 1;
+    };
+    const getInitialYear = () => {
+        if (activeTabYear && activeTabYear >= 2000) return activeTabYear;
+        if (typeof window !== 'undefined') {
+            const stored = localStorage.getItem('sgpc_selected_attendance_year');
+            if (stored && Number(stored) >= 2000) return Number(stored);
+        }
+        return today.getFullYear();
+    };
+
+    const [startMonth, setStartMonth] = React.useState<number>(getInitialMonth);
     const [endMonth, setEndMonth] = React.useState<number>(today.getMonth() + 1); 
-    const [year, setYear] = React.useState<number>(today.getFullYear());
+    const [year, setYear] = React.useState<number>(getInitialYear);
     const [groupFilter, setGroupFilter] = React.useState('all');
     const [searchEmp, setSearchEmp] = React.useState('');
     const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
@@ -441,23 +505,63 @@ export default function DetailedAttendanceReport() {
     const [isSyncing, setIsSyncing] = React.useState(false);
     const isAdmin = currentUserRole === 'admin';
 
+    // Synchronize with parent tabs when activeTabMonth or activeTabYear changes
+    React.useEffect(() => {
+        if (activeTabMonth && activeTabMonth >= 1 && activeTabMonth <= 12) {
+            setStartMonth(activeTabMonth);
+        }
+    }, [activeTabMonth]);
+
+    React.useEffect(() => {
+        if (activeTabYear && activeTabYear >= 2000) {
+            setYear(activeTabYear);
+        }
+    }, [activeTabYear]);
+
     // Active month for matrix calculation
     const activeMonth = startMonth;
+
+    const handleMonthChange = (newMonth: number) => {
+        setStartMonth(newMonth);
+        if (typeof window !== 'undefined') {
+            try {
+                localStorage.setItem('sgpc_selected_attendance_month', String(newMonth));
+            } catch (_) {}
+        }
+    };
+
+    const handleYearChange = (newYear: number) => {
+        setYear(newYear);
+        if (typeof window !== 'undefined') {
+            try {
+                localStorage.setItem('sgpc_selected_attendance_year', String(newYear));
+            } catch (_) {}
+        }
+    };
 
     // Sync live/webhook punches from SQL machine database
     const syncLivePunches = React.useCallback(async () => {
         setIsSyncing(true);
         try {
             const branchParam = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
-            const res = await fetch(`/api/biometric/sync?branchId=${branchParam}`);
+            const res = await fetch(`/api/biometric/sql-webhook?branchId=${branchParam}&limit=2000`);
             if (res.ok) {
                 const data = await res.json();
-                if (Array.isArray(data.records) && data.records.length > 0) {
-                    setLivePunches(data.records);
+                const list = data.dataTable || data.records || data.punches || [];
+                if (Array.isArray(list) && list.length > 0) {
+                    setLivePunches(list);
                     toast({
                         title: "Machine Logs Synced",
-                        description: `Loaded ${data.records.length} punches from machine database.`
+                        description: `Loaded ${list.length} punches from machine database.`
                     });
+                }
+            } else {
+                const fallbackRes = await fetch(`/api/biometric/sync?branchId=${branchParam}&limit=2000`);
+                if (fallbackRes.ok) {
+                    const fallbackData = await fallbackRes.json();
+                    if (Array.isArray(fallbackData.records) && fallbackData.records.length > 0) {
+                        setLivePunches(fallbackData.records);
+                    }
                 }
             }
         } catch (e) {
@@ -488,8 +592,41 @@ export default function DetailedAttendanceReport() {
     }, [employees, groupFilter, selectedUserIdForAdmin, isAdmin, currentUserProfile, searchEmp, selectedEmployeeIds]);
 
     const machineDataGrouped = React.useMemo(() => {
-        const data = [...(biometricData?.data || [])];
+        const data: BiometricRecord[] = [...(biometricData?.data || [])];
         
+        // 1. Incorporate any fresh records from the currently active parsed file or live pull
+        if (latestParseResult?.records && latestParseResult.records.length > 0) {
+            latestParseResult.records.forEach((r) => {
+                const exists = data.some(
+                    (d) => String(d.employeeId) === String(r.employeeId) && normalizeDateStr(d.date) === normalizeDateStr(r.date)
+                );
+                if (!exists) {
+                    data.push(r);
+                }
+            });
+        }
+
+        // 2. Incorporate local storage cached records if data array is still empty
+        if (typeof window !== 'undefined') {
+            try {
+                const branchParam = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
+                const cached = localStorage.getItem(`sgpc_biometric_data_${branchParam}`) || 
+                               localStorage.getItem('sgpc_biometric_data_latest') ||
+                               localStorage.getItem('sgpc_latest_attendance_records');
+                if (cached) {
+                    const parsed = JSON.parse(cached);
+                    if (Array.isArray(parsed)) {
+                        parsed.forEach((r: BiometricRecord) => {
+                            const exists = data.some(
+                                (d) => String(d.employeeId) === String(r.employeeId) && normalizeDateStr(d.date) === normalizeDateStr(r.date)
+                            );
+                            if (!exists) data.push(r);
+                        });
+                    }
+                }
+            } catch (_) {}
+        }
+
         // Load branch time limit policy from cache if available
         let branchTimeLimits: any = null;
         try {
@@ -502,8 +639,10 @@ export default function DetailedAttendanceReport() {
         if (livePunches.length > 0) {
             const punchByEmpDate = new Map<string, any[]>();
             livePunches.forEach(p => {
-                const empCode = String(p.employeeCode || p.biometricId || p.employeeId);
-                const key = `${empCode}_${p.logDate}`;
+                const empCode = String(p.employeeCode || p.biometricId || p.employeeId || '');
+                const logDate = p.logDate || (p.punchTime ? p.punchTime.substring(0, 10) : '');
+                if (!empCode || !logDate) return;
+                const key = `${empCode}_${logDate}`;
                 if (!punchByEmpDate.has(key)) punchByEmpDate.set(key, []);
                 punchByEmpDate.get(key)!.push(p);
             });
@@ -512,7 +651,7 @@ export default function DetailedAttendanceReport() {
                 const [rawCode, logDate] = key.split('_');
                 const matched = matchEmployee(rawCode, punches[0]?.name || punches[0]?.employeeName, employees);
                 const empCode = matched ? matched.id : rawCode;
-                const alreadyInFirestore = data.some(r => (String(r.employeeId) === empCode || String(r.employeeId) === rawCode) && r.date === logDate);
+                const alreadyInFirestore = data.some(r => (String(r.employeeId) === empCode || String(r.employeeId) === rawCode) && normalizeDateStr(r.date) === normalizeDateStr(logDate));
                 if (!alreadyInFirestore) {
                     punches.sort((a, b) => (a.logTime || '').localeCompare(b.logTime || ''));
                     const firstIn = punches[0]?.logTime || '00:00';
@@ -562,52 +701,81 @@ export default function DetailedAttendanceReport() {
         }
 
         const filtered = data.filter(r => { 
-            try { 
-                const d = new Date(r.date.replace(/-/g, '/')); 
-                return d.getFullYear() === year && d.getMonth() + 1 === activeMonth; 
-            } catch(e) { 
-                return false; 
-            } 
+            const parsed = parseRecordYearMonth(r.date);
+            return parsed !== null && parsed.year === year && parsed.month === activeMonth;
         });
+
         const grouped: Record<string, BiometricRecord[]> = {};
         filtered.forEach(r => { 
             const id = String(r.employeeId || ''); 
             if (!grouped[id]) grouped[id] = []; 
-            grouped[id].push(r); 
+            if (!grouped[id].some(existing => normalizeDateStr(existing.date) === normalizeDateStr(r.date))) {
+                grouped[id].push(r);
+            }
 
             // Index without leading zeros if numeric
             const stripped = id.replace(/^0+/, '');
             if (stripped && stripped !== id) {
                 if (!grouped[stripped]) grouped[stripped] = [];
-                grouped[stripped].push(r);
+                if (!grouped[stripped].some(existing => normalizeDateStr(existing.date) === normalizeDateStr(r.date))) {
+                    grouped[stripped].push(r);
+                }
             }
 
             // Also cross-index by employee id, biometricId, srNo
             const emp = employees.find(e => e.id === id || String(e.biometricId) === id || String(e.biometricId) === stripped || String(e.srNo) === id);
             if (emp) {
-                if (emp.id && !grouped[emp.id]) grouped[emp.id] = grouped[id];
-                if (emp.biometricId && !grouped[String(emp.biometricId)]) grouped[String(emp.biometricId)] = grouped[id];
-                if (emp.srNo && !grouped[String(emp.srNo)]) grouped[String(emp.srNo)] = grouped[id];
+                if (emp.id && emp.id !== id) {
+                    if (!grouped[emp.id]) grouped[emp.id] = [];
+                    if (!grouped[emp.id].some(existing => normalizeDateStr(existing.date) === normalizeDateStr(r.date))) {
+                        grouped[emp.id].push(r);
+                    }
+                }
+                if (emp.biometricId) {
+                    const bioKey = String(emp.biometricId);
+                    if (bioKey !== id) {
+                        if (!grouped[bioKey]) grouped[bioKey] = [];
+                        if (!grouped[bioKey].some(existing => normalizeDateStr(existing.date) === normalizeDateStr(r.date))) {
+                            grouped[bioKey].push(r);
+                        }
+                    }
+                }
+                if (emp.srNo !== undefined) {
+                    const srKey = String(emp.srNo);
+                    if (srKey !== id) {
+                        if (!grouped[srKey]) grouped[srKey] = [];
+                        if (!grouped[srKey].some(existing => normalizeDateStr(existing.date) === normalizeDateStr(r.date))) {
+                            grouped[srKey].push(r);
+                        }
+                    }
+                }
             }
         });
         return grouped;
-    }, [biometricData, livePunches, activeMonth, year, employees]);
+    }, [biometricData, latestParseResult, livePunches, activeMonth, year, employees, selectedUserIdForAdmin, currentUserProfile]);
 
     const getLogsForEmployee = React.useCallback((emp: Employee): BiometricRecord[] => {
         if (!emp) return [];
         const candidates = [
+            emp.id ? String(emp.id) : '',
             emp.biometricId ? String(emp.biometricId) : '',
             emp.biometricId ? String(emp.biometricId).replace(/^0+/, '') : '',
-            emp.id ? String(emp.id) : '',
             emp.srNo !== undefined ? String(emp.srNo) : '',
         ].filter(Boolean);
 
+        const logsMap = new Map<string, BiometricRecord>();
         for (const c of candidates) {
-            if (machineDataGrouped[c] && machineDataGrouped[c].length > 0) {
-                return machineDataGrouped[c];
+            const list = machineDataGrouped[c];
+            if (Array.isArray(list)) {
+                list.forEach(r => {
+                    const normalized = normalizeDateStr(r.date);
+                    if (normalized && !logsMap.has(normalized)) {
+                        logsMap.set(normalized, r);
+                    }
+                });
             }
         }
-        return [];
+        return Array.from(logsMap.values());
     }, [machineDataGrouped]);
 
     const handleScrollMatrixTop = () => {
@@ -674,7 +842,7 @@ export default function DetailedAttendanceReport() {
                 const isH = holidaysList.includes(dateStr);
                 if (isW) return 'WO';
                 if (isH) return 'H';
-                const r = logs.find(l => l.date === dateStr);
+                const r = logs.find(l => normalizeDateStr(l.date) === dateStr);
                 if (!r) {
                     absCount++;
                     return 'A';
@@ -790,13 +958,13 @@ export default function DetailedAttendanceReport() {
                         <div className="grid gap-2 lg:col-span-2 text-slate-900">
                             <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Period Range</Label>
                             <div className="flex gap-2 text-slate-900">
-                                <Select value={String(startMonth)} onValueChange={v => setStartMonth(Number(v))}>
+                                <Select value={String(startMonth)} onValueChange={v => handleMonthChange(Number(v))}>
                                     <SelectTrigger className="h-12 rounded-2xl bg-white border-none shadow-inner flex-1 text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
                                         {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold">{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
                                     </SelectContent>
                                 </Select>
-                                <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
+                                <Select value={String(year)} onValueChange={(v) => handleYearChange(Number(v))}>
                                     <SelectTrigger className="h-12 rounded-2xl bg-white border-none font-bold w-28 shadow-inner text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
                                         {[2024, 2025, 2026].map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
