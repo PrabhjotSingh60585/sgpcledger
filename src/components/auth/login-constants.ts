@@ -1,4 +1,29 @@
-import { Building2, ShieldCheck, Users, ShieldAlert, Layers, UserCheck, CalendarCheck, Clock, Package, GraduationCap, HeartPulse, FolderLock } from 'lucide-react';
+import { 
+  Building2, 
+  ShieldCheck, 
+  Users, 
+  ShieldAlert, 
+  Layers, 
+  UserCheck, 
+  CalendarCheck, 
+  Clock, 
+  Package, 
+  GraduationCap, 
+  HeartPulse, 
+  FolderLock,
+  Truck,
+  FileSpreadsheet,
+  Building,
+  Wallet,
+  Landmark,
+  FileText,
+  Boxes,
+  SlidersHorizontal,
+  ClipboardList,
+  ArrowLeftRight,
+  Fingerprint,
+  Globe
+} from 'lucide-react';
 
 export type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin';
 
@@ -137,5 +162,77 @@ export const EXTENDED_FEATURES = [
     title: 'Multi-Branch & Super Admin Governance',
     desc: 'Granular role isolation across branches (Super Admin, Branch Admin, Staff), branch switching, activity audit logs, and global SMTP controls.',
     isAdvanced: true,
+  },
+  {
+    icon: Truck,
+    title: 'School Fleet & Student Transport',
+    desc: 'Bus route stops, monthly fares, vehicle RC & pollution trackers, driver license compliance, and one-side/both-side student allocations.',
+    isAdvanced: true,
+  },
+  {
+    icon: FileSpreadsheet,
+    title: 'Bulk Fee Operations & Excel Ingress',
+    desc: 'Bulk apply fee structures across classes, assign custom/percentage discount concessions, and import offline historical collection reports via Excel.',
+    isAdvanced: true,
+  },
+  {
+    icon: Building,
+    title: 'Sarai & Guest Lodging Registry',
+    desc: 'Room inventory, guest KYC verification, token advance deposits, check-in/out logs, and Gurdwara visitor lodging registers.',
+    isAdvanced: true,
+  },
+  {
+    icon: Wallet,
+    title: 'Fiscal Budgets & Capital Outlay',
+    desc: 'Annual head-wise budget builders, approved grant limits, automated spending caps, and variance forecasting with visual burn charts.',
+    isAdvanced: true,
+  },
+  {
+    icon: Landmark,
+    title: 'Bank Reconciliation (BRS) & Cheques',
+    desc: 'Multi-bank statement uploads, automated cheque clearing registry, reconciliation matching, and variance audit reports.',
+    isAdvanced: false,
+  },
+  {
+    icon: FileText,
+    title: 'Certified Gurmukhi Communications',
+    desc: 'Bilingual certified dispatch/receipt letters with cryptographic QR verification, document seals, and Unicode Gurmukhi text support.',
+    isAdvanced: false,
+  },
+  {
+    icon: Boxes,
+    title: 'Fixed Asset Capitalization & Scrap',
+    desc: 'Campus land, buildings, lab equipment, furniture assets, QR tags, maintenance logs, and asset scrap/disposal tracking.',
+    isAdvanced: true,
+  },
+  {
+    icon: SlidersHorizontal,
+    title: 'Multi-Tier Sequential Workflows',
+    desc: 'Custom multi-stage approval hierarchies (Draft → HR Review → Branch Head → Central Sanction) with sequential signature trail.',
+    isAdvanced: true,
+  },
+  {
+    icon: ClipboardList,
+    title: 'Institutional Surveys & Form Builder',
+    desc: 'Dynamic question builders, staff feedback collection, multi-branch audit questionnaires, and instant CSV/Excel survey analytics.',
+    isAdvanced: false,
+  },
+  {
+    icon: ArrowLeftRight,
+    title: 'Tally ERP XML Integration',
+    desc: 'One-click export to Tally Prime XML, standardized institutional chart of accounts, and automated day-book synchronization.',
+    isAdvanced: false,
+  },
+  {
+    icon: Fingerprint,
+    title: 'Dual-Policy Action Safeguards',
+    desc: 'High-stakes operations (salary authorization, financial deletions, password resets) protected with TOTP and Gmail OTP dual verification.',
+    isAdvanced: true,
+  },
+  {
+    icon: Globe,
+    title: 'Universal Bilingual UI (English & Punjabi)',
+    desc: 'Native Gurmukhi typeface typography, instant language switching, Gurmukhi receipt printing, and cultural reverence.',
+    isAdvanced: false,
   },
 ];

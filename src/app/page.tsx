@@ -75,7 +75,7 @@ export default function HomePage() {
       {/* Top Banner for Active User Session */}
       {!loading && user && (
         <div className="relative z-50 bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 border-b border-amber-500/30 px-4 py-2.5 backdrop-blur-md">
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+          <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
               <span className="font-semibold text-amber-200">
@@ -93,7 +93,7 @@ export default function HomePage() {
 
       {/* Global Navigation Bar */}
       <header className="sticky top-0 z-40 w-full backdrop-blur-xl bg-[#00171f]/85 border-b border-amber-500/15">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 h-20 flex items-center justify-between gap-4">
           
           {/* Brand Logo with Protected Size and Glow */}
           <Link href="/" className="shrink-0 transition-transform hover:scale-[1.02]">
@@ -169,7 +169,7 @@ export default function HomePage() {
       </header>
 
       {/* Hero Section */}
-      <section id="overview" className="relative z-10 pt-16 pb-20 lg:pt-24 lg:pb-32 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto flex flex-col items-center text-center">
+      <section id="overview" className="relative z-10 pt-16 pb-20 lg:pt-24 lg:pb-32 px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto flex flex-col items-center text-center">
         
         {/* Supreme Institutional Header Badge */}
         <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-amber-500/15 border border-amber-500/30 text-amber-300 shadow-xl backdrop-blur-md mb-8 animate-in fade-in slide-in-from-bottom-3 duration-700">
@@ -245,7 +245,7 @@ export default function HomePage() {
 
       {/* FEATURE SPOTLIGHT: COMMUNICATION & DAK HUB */}
       <section id="communication-hub" className="relative z-10 py-20 bg-gradient-to-b from-[#00171f] via-[#00222e] to-[#00171f] border-y border-amber-500/20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
           <div className="flex flex-col lg:flex-row items-center justify-between gap-12">
             
             <div className="space-y-6 lg:max-w-xl">
@@ -368,7 +368,7 @@ export default function HomePage() {
       </section>
 
       {/* FEATURE SPOTLIGHT: SGPC STANDARD BUDGET NORMS (46 HEADS & AUTO-SYNC) */}
-      <section id="budget-norms" className="relative z-10 py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section id="budget-norms" className="relative z-10 py-20 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
         <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
           <div className="flex items-center justify-center gap-2 flex-wrap">
             <Badge className="bg-amber-500/15 border-amber-500/30 text-amber-300 uppercase tracking-widest text-[10px] py-1 px-3">
@@ -505,7 +505,7 @@ export default function HomePage() {
 
       {/* CORE ERP SUITE MODULES SHOWCASE */}
       <section id="modules" className="relative z-10 py-20 bg-slate-950/60 border-t border-white/10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
           <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
             <Badge className="bg-orange-500/15 border-orange-500/30 text-orange-300 uppercase tracking-widest text-[10px] py-1 px-3">
               Complete Institutional Enterprise Stack
@@ -518,7 +518,7 @@ export default function HomePage() {
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-4 3xl:grid-cols-8 gap-6">
             
             {/* 1. Accounts & Ledgers */}
             <div className="p-6 rounded-3xl bg-slate-900/70 border border-white/10 hover:border-amber-400/50 transition-all group">
@@ -613,7 +613,7 @@ export default function HomePage() {
       </section>
 
       {/* PORTALS & CLEARANCE ACCESS SECTION */}
-      <section id="portals" className="relative z-10 py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <section id="portals" className="relative z-10 py-20 w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
         <div className="text-center space-y-4 max-w-3xl mx-auto mb-16">
           <Badge className="bg-amber-500/15 border-amber-500/30 text-amber-300 uppercase tracking-widest text-[10px] py-1 px-3">
             Role-Based Clearance Engine
@@ -696,7 +696,7 @@ export default function HomePage() {
 
       {/* INSTITUTIONAL FOOTER */}
       <footer className="relative z-10 border-t border-amber-500/20 bg-[#001117] pt-16 pb-12 text-slate-400 text-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 space-y-12">
           
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div className="space-y-4 md:col-span-2">

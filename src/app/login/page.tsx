@@ -51,7 +51,7 @@ export default function LoginLandingPage() {
 
       {/* Top Institutional Header Navbar */}
       <header className="sticky top-0 z-40 w-full bg-[#020813]/85 backdrop-blur-xl border-b border-white/5">
-        <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-20 h-20 flex items-center justify-between gap-4">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 h-20 flex items-center justify-between gap-4">
           <Link href="/" className="shrink-0 transition-transform hover:scale-[1.02]">
             <Logo size="md" subtitleText="ESTD. 1920 · SRI AMRITSAR SAHIB" />
           </Link>
@@ -72,9 +72,9 @@ export default function LoginLandingPage() {
       </header>
 
       <section id="hero" className="relative pt-10 pb-12 lg:pt-14 lg:pb-16 flex-1 flex flex-col justify-center min-h-[80vh]">
-        <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-20 relative z-10 space-y-12">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 relative z-10 space-y-12">
           {/* Main Hero Header */}
-          <div className="max-w-4xl xl:max-w-5xl space-y-6">
+          <div className="max-w-4xl xl:max-w-5xl 2xl:max-w-6xl space-y-6">
             <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-full bg-amber-500/10 border border-amber-500/20 backdrop-blur-md">
               <span className="h-2 w-2 rounded-full bg-amber-400 animate-pulse" />
               <span className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-300">
@@ -82,11 +82,11 @@ export default function LoginLandingPage() {
               </span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl font-black tracking-tight text-white leading-[1.08] uppercase">
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl xl:text-7xl 2xl:text-8xl font-black tracking-tight text-white leading-[1.08] uppercase">
               The Ultimate <span className="text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-amber-400">School Management</span> & Accounting ERP
             </h1>
 
-            <p className="text-sm sm:text-base lg:text-lg xl:text-xl text-slate-200 font-medium leading-relaxed max-w-3xl">
+            <p className="text-sm sm:text-base lg:text-lg xl:text-xl 2xl:text-2xl text-slate-200 font-medium leading-relaxed max-w-4xl">
               Since 2025 SGPC Ledger empowers schools with audit-ready double-entry accounting, automated staff payroll, student fee tracking, biometric sync, and high-end security—all tailored for educational excellence.
             </p>
 
@@ -108,7 +108,7 @@ export default function LoginLandingPage() {
           </div>
 
           {/* PROMINENT FLOATING PORTAL CARDS */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 pt-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3 gap-6 2xl:gap-8 pt-4">
             {visibleRoles.map((roleKey) => {
               const portal = ROLE_PORTAL_DETAILS[roleKey];
               const Icon = portal.icon;
@@ -155,23 +155,28 @@ export default function LoginLandingPage() {
 
 
       <section className="relative py-24 bg-slate-900/80 border-y border-white/10 z-10 backdrop-blur-2xl">
-        <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-20">
+        <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24">
           <div className="flex flex-col md:flex-row items-center justify-between mb-16 gap-6">
-            <div className="max-w-3xl space-y-4">
-              <h2 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-tight">
+            <div className="max-w-4xl space-y-4">
+              <h2 className="text-3xl sm:text-4xl 2xl:text-5xl font-black text-white uppercase tracking-tight">
                 Designed for <span className="text-orange-400">Educational Excellence</span>
               </h2>
-              <p className="text-slate-400 font-medium text-lg">Everything a school needs to operate transparently, securely, and efficiently.</p>
+              <p className="text-slate-400 font-medium text-lg 2xl:text-xl">Everything a school needs to operate transparently, securely, and efficiently across all branches.</p>
+            </div>
+            <div className="flex items-center gap-3">
+              <Badge variant="outline" className="border-orange-500/40 text-orange-400 bg-orange-500/10 px-3.5 py-1 text-xs font-black uppercase tracking-wider">
+                20 Specialized Modules
+              </Badge>
             </div>
           </div>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 3xl:grid-cols-6 gap-6">
             {EXTENDED_FEATURES.map((feat, idx) => {
               const Icon = feat.icon;
               return (
-                <div key={idx} className="group relative p-6 rounded-3xl bg-slate-800/50 border border-white/5 hover:bg-slate-800 transition-colors flex flex-col h-full">
+                <div key={idx} className="group relative p-6 rounded-3xl bg-slate-800/50 border border-white/5 hover:bg-slate-800/90 hover:border-orange-500/30 transition-all duration-300 flex flex-col h-full shadow-lg hover:shadow-orange-500/5 hover:-translate-y-1">
                   <div className="flex items-center justify-between mb-4">
-                    <div className="h-12 w-12 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner">
+                    <div className="h-12 w-12 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner group-hover:border-orange-500/40">
                       <Icon className="h-5 w-5 text-orange-400" />
                     </div>
                     {feat.isAdvanced ? (
@@ -181,7 +186,7 @@ export default function LoginLandingPage() {
                     )}
                   </div>
                   <div className="flex-1">
-                    <h4 className="text-sm font-black text-white uppercase tracking-tight leading-snug mb-2">{feat.title}</h4>
+                    <h4 className="text-sm font-black text-white uppercase tracking-tight leading-snug mb-2 group-hover:text-orange-300 transition-colors">{feat.title}</h4>
                     <p className="text-xs text-slate-400 font-medium leading-relaxed">{feat.desc}</p>
                   </div>
                 </div>
@@ -192,8 +197,8 @@ export default function LoginLandingPage() {
       </section>
 
       {/* Developer Contact Footer */}
-      <footer className="relative bg-[#020813] border-t border-white/5 z-10 py-6 mt-auto shrink-0">
-         <div className="w-full max-w-[1920px] mx-auto px-4 sm:px-8 lg:px-12 2xl:px-20 flex flex-col md:flex-row items-center justify-between gap-6">
+      <footer className="relative bg-[#020813] border-t border-white/5 z-10 py-8 mt-auto shrink-0">
+         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 flex flex-col md:flex-row items-center justify-between gap-6">
             <div className="flex items-center gap-4">
               <div className="h-12 w-12 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center">
                 <Code2 className="h-5 w-5 text-slate-400" />
