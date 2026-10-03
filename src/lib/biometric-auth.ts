@@ -167,6 +167,14 @@ export async function authenticateBiometricRequest(req: Request): Promise<Biomet
           const apiKeyDoc = apiKeysSnapshot.docs[0];
           branchId = apiKeyDoc.data().branchId || branchId;
           apiKeyDoc.ref.update({ lastUsedAt: new Date().toISOString() }).catch(() => {});
+        } else {
+          // Check system_settings if collection lookup had no match
+          const bioConfigSnap = await db.collection('system_settings').doc('biometric_config').get();
+          if (bioConfigSnap.exists && bioConfigSnap.data()?.apiKey === providedKey) {
+            authenticated = true;
+            via = 'firestore_api_key';
+            branchId = bioConfigSnap.data()?.branchId || branchId;
+          }
         }
       }
     } catch (e: any) {

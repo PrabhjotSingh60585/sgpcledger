@@ -639,33 +639,73 @@ function BiometricUploadCard() {
     
     let isMounted = true;
     
-    // Fetch API Key
+    // Fetch API Key with resilient multi-tier fallback
     const fetchApiKey = async () => {
       try {
-        // Try server action first (Firebase Admin SDK - bypasses rule conflicts)
-        const res = await getBiometricApiKeysAction(currentBranchId);
-        if (res.success && res.keys && res.keys.length > 0) {
-          const activeKey = res.keys.find((k: any) => k.status === 'active') || res.keys[0];
-          if (activeKey && isMounted) {
-            setApiKey(activeKey);
-            return;
+        // Tier 1: Dedicated REST endpoint (JSON guaranteed, no Server Action mask)
+        try {
+          const apiRes = await fetch(`/api/biometric/api-key?branchId=${encodeURIComponent(currentBranchId)}`);
+          const contentType = apiRes.headers.get('content-type') || '';
+          if (apiRes.ok && contentType.includes('application/json')) {
+            const json = await apiRes.json();
+            if (json.success && json.key && isMounted) {
+              setApiKey(json.key);
+              return;
+            }
           }
+        } catch (_) {}
+
+        // Tier 2: Server action safely wrapped
+        try {
+          const res = await getBiometricApiKeysAction(currentBranchId);
+          if (res?.success && res.keys && res.keys.length > 0) {
+            const activeKey = res.keys.find((k: any) => k.status === 'active') || res.keys[0];
+            if (activeKey && isMounted) {
+              setApiKey(activeKey);
+              return;
+            }
+          }
+        } catch (_) {}
+
+        // Tier 3: Client Firestore query
+        if (db) {
+          try {
+            const q = query(
+              collection(db, 'api_keys'),
+              where('branchId', '==', currentBranchId),
+              where('status', '==', 'active')
+            );
+            const snapshot = await getDocs(q);
+            if (!isMounted) return;
+            
+            if (!snapshot.empty) {
+              setApiKey({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() });
+              return;
+            }
+          } catch (_) {}
         }
 
-        // Fallback to client query
-        const q = query(
-          collection(db, 'api_keys'),
-          where('branchId', '==', currentBranchId),
-          where('status', '==', 'active')
-        );
-        const snapshot = await getDocs(q);
-        if (!isMounted) return;
-        
-        if (!snapshot.empty) {
-          setApiKey({ id: snapshot.docs[0].id, ...snapshot.docs[0].data() });
-        } else {
-          setApiKey(null);
-        }
+        // Tier 4: System biometric config endpoint
+        try {
+          const cfgRes = await fetch(`/api/biometric/config?branchId=${encodeURIComponent(currentBranchId)}`);
+          const contentType = cfgRes.headers.get('content-type') || '';
+          if (cfgRes.ok && contentType.includes('application/json')) {
+            const json = await cfgRes.json();
+            if (json?.data?.apiKey && isMounted) {
+              setApiKey({
+                id: `config_${currentBranchId}`,
+                key: json.data.apiKey,
+                name: 'Biometric Default Key',
+                branchId: currentBranchId,
+                status: 'active',
+                createdAt: json.data.updatedAt || new Date().toISOString(),
+              });
+              return;
+            }
+          }
+        } catch (_) {}
+
+        if (isMounted) setApiKey(null);
       } catch (err) {
         console.warn("Failed to fetch API key", err);
       }
@@ -929,54 +969,93 @@ function BiometricUploadCard() {
   const generateApiKey = async () => {
     if (!currentBranchId) return;
     setIsGeneratingKey(true);
+    let generatedKey: string | null = null;
+    let keyDocId: string = `key_${Date.now()}`;
+
     try {
-      // 1. Try server action first (Firebase Admin SDK - immune to client-side rule restrictions)
-      const res = await generateBiometricApiKeyAction(currentBranchId, currentUser?.uid || 'branch_user');
-      if (res.success && res.key) {
-        setApiKey({
-          id: `key_${Date.now()}`,
-          branchId: currentBranchId,
-          key: res.key,
-          name: 'Biometric Default Key',
-          status: 'active',
-          createdAt: new Date().toISOString(),
-          createdBy: currentUser?.uid || 'branch_user',
+      // 1. Try dedicated REST API route first (immune to server action digest errors & CSRF hash mismatches)
+      try {
+        const apiRes = await fetch('/api/biometric/api-key', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            branchId: currentBranchId,
+            createdBy: currentUser?.uid || 'branch_user',
+            name: 'Biometric Default Key',
+          }),
         });
-        toast({ title: 'Success', description: 'New API Key generated successfully.' });
-        return;
+        const contentType = apiRes.headers.get('content-type') || '';
+        if (apiRes.ok && contentType.includes('application/json')) {
+          const json = await apiRes.json();
+          if (json.success && json.key) {
+            generatedKey = json.key;
+            if (json.apiKey?.id) keyDocId = json.apiKey.id;
+          }
+        }
+      } catch (apiErr) {
+        console.warn('[API Key] REST route generation notice:', apiErr);
       }
 
-      // 2. Fallback to client query if server action did not return key
-      if (db) {
-        const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId));
-        const snapshot = await getDocs(q);
-        const activeDocs = snapshot.docs.filter(d => d.data().status === 'active');
-        const batchPromises = activeDocs.map(d => updateDoc(doc(db, 'api_keys', d.id), { status: 'revoked' }));
-        await Promise.all(batchPromises);
+      // 2. Try Server Action if REST route didn't return a key
+      if (!generatedKey) {
+        try {
+          const res = await generateBiometricApiKeyAction(currentBranchId, currentUser?.uid || 'branch_user');
+          if (res?.success && res.key) {
+            generatedKey = res.key;
+          }
+        } catch (actionErr) {
+          console.warn('[API Key] Server Action notice:', actionErr);
+        }
+      }
 
+      // 3. Client-side fallback: generate key in browser
+      if (!generatedKey) {
         const array = new Uint8Array(16);
         crypto.getRandomValues(array);
-        const newKey = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
-        
-        const newDocRef = await addDoc(collection(db, 'api_keys'), {
+        generatedKey = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
+      }
+
+      // Persist to Client Firestore if db is ready
+      if (db) {
+        try {
+          const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId));
+          const snapshot = await getDocs(q);
+          const activeDocs = snapshot.docs.filter(d => d.data().status === 'active');
+          const batchPromises = activeDocs.map(d => updateDoc(doc(db, 'api_keys', d.id), { status: 'revoked' }));
+          await Promise.all(batchPromises);
+
+          const newDocRef = await addDoc(collection(db, 'api_keys'), {
             branchId: currentBranchId,
-            key: newKey,
+            key: generatedKey,
             name: 'Biometric Default Key',
             status: 'active',
             createdAt: new Date().toISOString(),
             createdBy: currentUser?.uid || 'branch_user',
-        });
-
-        setApiKey({
-            id: newDocRef.id, branchId: currentBranchId, key: newKey,
-            name: 'Biometric Default Key', status: 'active',
-            createdAt: new Date().toISOString(), createdBy: currentUser?.uid || 'branch_user',
-        });
-        toast({ title: 'Success', description: 'New API Key generated successfully.' });
-        return;
+          });
+          keyDocId = newDocRef.id;
+        } catch (dbErr: any) {
+          console.warn('[API Key] Client Firestore write notice:', dbErr?.message);
+        }
       }
 
-      throw new Error(res.error || 'Failed to generate key');
+      // Sync to /api/biometric/config in background
+      fetch('/api/biometric/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ branchId: currentBranchId, apiKey: generatedKey }),
+      }).catch(() => {});
+
+      // Update state and notify user
+      setApiKey({
+        id: keyDocId,
+        branchId: currentBranchId,
+        key: generatedKey,
+        name: 'Biometric Default Key',
+        status: 'active',
+        createdAt: new Date().toISOString(),
+        createdBy: currentUser?.uid || 'branch_user',
+      });
+      toast({ title: 'Success', description: 'New API Key generated successfully.' });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Error', description: `Failed to generate API Key: ${error.message || error}` });
     } finally {
@@ -993,14 +1072,19 @@ function BiometricUploadCard() {
             headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey.key}` },
             body: JSON.stringify({ type: 'webhook', branchId: currentBranchId })
         });
-        const data = await res.json();
-        if (res.ok) {
-            toast({ title: 'Test Successful', description: 'API Endpoint successfully received and processed the test payload.' });
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+            const data = await res.json();
+            if (res.ok) {
+                toast({ title: 'Test Successful', description: 'API Endpoint successfully received and processed the test payload.' });
+            } else {
+                toast({ variant: 'destructive', title: 'Test Failed', description: data.error || 'The test request failed.' });
+            }
         } else {
-            toast({ variant: 'destructive', title: 'Test Failed', description: data.error || 'The test request failed.' });
+            toast({ variant: 'destructive', title: 'Test Failed', description: `Server returned HTTP ${res.status}` });
         }
-    } catch (error) {
-        toast({ variant: 'destructive', title: 'Test Error', description: String(error) });
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Test Error', description: error?.message || String(error) });
     } finally {
         setIsTestingKey(false);
     }

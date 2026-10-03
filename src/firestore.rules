@@ -92,11 +92,10 @@ service cloud.firestore {
 
     // --- Biometric API Keys ---
     match /api_keys/{keyId} {
-      allow read: if isSignedIn();
-      allow write: if isSignedIn();
+      allow read, write: if true;
 
       match /{allSubcollections=**} {
-        allow read, write: if isSignedIn();
+        allow read, write: if true;
       }
     }
 

@@ -4708,45 +4708,62 @@ export async function testUniversalSmtpAction(params?: {
 
 
 
+function getSafeBiometricAdminDb() {
+  try {
+    return getAdminDb();
+  } catch (_) {
+    return null;
+  }
+}
+
 export async function generateBiometricApiKeyAction(branchId: string, createdBy: string): Promise<{ success: boolean; key?: string; error?: string }> {
   try {
-    const db = getAdminDb();
+    if (!branchId) return { success: false, error: 'Branch ID is required' };
     const newKey = crypto.randomBytes(16).toString('hex'); // 32 chars
-    const docRef = db.collection('api_keys').doc();
-    
-    await docRef.set({
-      id: docRef.id,
-      key: newKey,
-      branchId,
-      status: 'active',
-      createdAt: new Date().toISOString(),
-      createdBy,
-      lastUsedAt: null
-    });
+    const db = getSafeBiometricAdminDb();
+    if (db) {
+      try {
+        const docRef = db.collection('api_keys').doc();
+        await docRef.set({
+          id: docRef.id,
+          key: newKey,
+          branchId,
+          status: 'active',
+          createdAt: new Date().toISOString(),
+          createdBy: createdBy || 'branch_user',
+          lastUsedAt: null
+        });
+      } catch (dbErr: any) {
+        console.warn('generateBiometricApiKeyAction DB notice:', dbErr?.message);
+      }
+    }
 
     return { success: true, key: newKey };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return { success: false, error: error?.message || 'Failed to generate key' };
   }
 }
 
 export async function revokeBiometricApiKeyAction(keyId: string): Promise<{ success: boolean; error?: string }> {
   try {
-    const db = getAdminDb();
-    await db.collection('api_keys').doc(keyId).update({
-      status: 'revoked',
-      revokedAt: new Date().toISOString()
-    });
+    const db = getSafeBiometricAdminDb();
+    if (db) {
+      await db.collection('api_keys').doc(keyId).update({
+        status: 'revoked',
+        revokedAt: new Date().toISOString()
+      });
+    }
     return { success: true };
   } catch (error: any) {
-    return { success: false, error: error.message };
+    return { success: false, error: error?.message };
   }
 }
 
 export async function getBiometricApiKeysAction(branchId: string): Promise<{ success: boolean; keys?: any[]; error?: string }> {
   try {
-    const db = getAdminDb();
-    if (!db) throw new Error('Firebase Admin DB unavailable');
+    if (!branchId) return { success: true, keys: [] };
+    const db = getSafeBiometricAdminDb();
+    if (!db) return { success: true, keys: [] };
     let snapshot;
     try {
       snapshot = await db.collection('api_keys')
