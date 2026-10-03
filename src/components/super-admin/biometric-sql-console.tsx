@@ -8,6 +8,14 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
+import { useData } from '@/context/data-context';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   Fingerprint,
   Database,
@@ -23,12 +31,21 @@ import {
   Code2,
   Calendar,
   Layers,
+  Building2,
 } from 'lucide-react';
 
 export function BiometricSqlConsole() {
   const { toast } = useToast();
   const { isPunjabi } = useLanguage();
+  const {
+    safeNonAdminUsers = [],
+    currentBranchId,
+    currentUserProfile,
+    isSuperAdmin,
+    currentUserRole
+  } = useData();
 
+  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
@@ -75,10 +92,12 @@ export function BiometricSqlConsole() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterDirection, setFilterDirection] = useState<'ALL' | 'IN' | 'OUT'>('ALL');
 
-  const fetchLiveTable = async () => {
+  const fetchLiveTable = async (overrideBranchId?: string) => {
     setIsLoading(true);
     try {
-      const url = `/api/biometric/sql-webhook?limit=500&startDate=${startDate}&endDate=${endDate}&table=${encodeURIComponent(sqlTable)}`;
+      const activeBranch = overrideBranchId !== undefined ? overrideBranchId : selectedBranchId;
+      const branchParam = activeBranch && activeBranch !== 'all' ? `&branchId=${encodeURIComponent(activeBranch)}` : '';
+      const url = `/api/biometric/sql-webhook?limit=500&startDate=${startDate}&endDate=${endDate}&table=${encodeURIComponent(sqlTable)}${branchParam}`;
       const res = await fetch(url);
       const data = await res.json();
       if (data.success) {
@@ -119,7 +138,7 @@ export function BiometricSqlConsole() {
 
   useEffect(() => {
     fetchLiveTable();
-  }, []);
+  }, [selectedBranchId, startDate, endDate]);
 
   const handleSaveSqlConfig = async () => {
     setIsSaving(true);
@@ -129,6 +148,7 @@ export function BiometricSqlConsole() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'save_sql_config',
+          branchId: selectedBranchId !== 'all' ? selectedBranchId : (currentBranchId || ''),
           host: sqlHost,
           port: Number(sqlPort) || 3306,
           user: sqlUser,
@@ -261,7 +281,7 @@ export function BiometricSqlConsole() {
             <Button
               variant="outline"
               size="sm"
-              onClick={fetchLiveTable}
+              onClick={() => fetchLiveTable()}
               disabled={isLoading}
               className="text-xs border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 rounded-xl h-10 gap-1.5"
             >
@@ -271,15 +291,40 @@ export function BiometricSqlConsole() {
           </div>
         </div>
 
+        {/* Branch Scope Selector Bar */}
+        <div className="mt-4 p-3 rounded-2xl bg-slate-900/90 border border-slate-800 flex flex-wrap items-center justify-between gap-3 shadow-inner">
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-emerald-400" />
+            <span className="text-xs font-bold text-slate-300">
+              {isPunjabi ? 'ਸ਼ਾਖਾ ਚੁਣੋ (ਸਾਰੀਆਂ ਸ਼ਾਖਾਵਾਂ ਲਈ ਉਪਲਬਧ):' : 'Branch Scope (Biometric Console for All Branches):'}
+            </span>
+          </div>
+          <div className="w-72">
+            <Select value={selectedBranchId} onValueChange={(val) => setSelectedBranchId(val)}>
+              <SelectTrigger className="h-8 text-xs font-bold bg-slate-950 border-slate-700 text-white rounded-xl">
+                <SelectValue placeholder="All Branches" />
+              </SelectTrigger>
+              <SelectContent className="bg-slate-900 border-slate-700 text-white">
+                <SelectItem value="all">🌐 All Branches (Global Master)</SelectItem>
+                {safeNonAdminUsers.map((u) => (
+                  <SelectItem key={u.uid} value={u.uid}>
+                    🏢 {u.displayName || u.branchName || u.email}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
         {/* Webhook Quick Box */}
-        <div className="mt-5 p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="mt-4 p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <Terminal className="h-4 w-4 text-cyan-400 shrink-0" />
             <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0">
               Webhook Push Endpoint:
             </span>
             <code className="text-[11px] font-mono text-cyan-300 truncate">
-              {webhookUrl || '/api/biometric/sql-webhook'}
+              {webhookUrl ? (selectedBranchId !== 'all' ? `${webhookUrl}?branchId=${selectedBranchId}` : webhookUrl) : `/api/biometric/sql-webhook${selectedBranchId !== 'all' ? `?branchId=${selectedBranchId}` : ''}`}
             </code>
           </div>
           <div className="flex items-center gap-2 shrink-0">

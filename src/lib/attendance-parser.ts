@@ -65,12 +65,21 @@ export interface AttendanceParseResult {
 
 /**
  * Normalizes strings by removing honorifics and non-alphanumeric characters.
+ * Handles common Punjabi/Indian and English honorifics (S., Sardar, Bhai, Giani, Bibi, Dr., etc.)
  */
 export function normalizeName(name: string): string {
   if (!name) return '';
-  return name
-    .toLowerCase()
-    .replace(/^(mr\.|mrs\.|ms\.|dr\.|sardar|s\.|bhai|bibi|master|prof\.)\s+/i, '')
+  let cleaned = name.trim().toLowerCase();
+  
+  // Repeatedly strip leading honorifics (e.g., "Bhai Giani Gurpreet Singh" or "S. Gurpreet")
+  const honorificRegex = /^(s\b|sardar\b|sardarni\b|bhai\b|giani\b|gyani\b|g\b|bibi\b|sant\b|mr\b|mrs\b|ms\b|miss\b|master\b|prof\b|dr\b|pt\b|pandit\b)\.?\s*/i;
+  let prev = '';
+  while (cleaned !== prev && honorificRegex.test(cleaned)) {
+    prev = cleaned;
+    cleaned = cleaned.replace(honorificRegex, '').trim();
+  }
+  
+  return cleaned
     .replace(/[^a-z0-9]/g, '')
     .trim();
 }
@@ -100,12 +109,13 @@ export function getLevenshteinDistance(a: string, b: string): number {
  * Uses exact match, substring match (for partial names), and typo tolerance.
  */
 export function isNameMatch(recordName: string, empName: string): boolean {
+  if (!recordName || !empName) return false;
   const r = normalizeName(recordName);
   const e = normalizeName(empName);
   if (!r || !e) return false;
   if (r === e) return true;
   
-  // Substring match (e.g. "Nitu" matches "Nitu Goel")
+  // Substring match (e.g. "Gurpreet" matches "Gurpreet Singh")
   if (r.length >= 4 && e.includes(r)) return true;
   if (e.length >= 4 && r.includes(e)) return true;
 
@@ -116,6 +126,66 @@ export function isNameMatch(recordName: string, empName: string): boolean {
     if (distance <= (Math.min(r.length, e.length) > 5 ? 2 : 1)) return true;
   }
   return false;
+}
+
+/**
+ * Robustly matches an incoming biometric/Excel record to an Employee record:
+ * 1. Exact string match against employee.id, employee.biometricId, or employee.employeeId
+ * 2. Numeric / leading-zero equivalence (e.g., "001" == "1", or machine ID matching srNo)
+ * 3. Exact and fuzzy name match with honorifics removed
+ */
+export function matchEmployee(
+  rawId: string | number | undefined,
+  name: string | undefined,
+  employees: Employee[]
+): Employee | undefined {
+  if (!employees || employees.length === 0) return undefined;
+
+  const cleanId = String(rawId || '').trim();
+  const idNum = parseInt(cleanId, 10);
+  const isIdNumeric = !isNaN(idNum) && cleanId !== '';
+
+  // 1. Direct string match on ID, Biometric ID, or employeeId
+  if (cleanId) {
+    const idLower = cleanId.toLowerCase();
+    for (const emp of employees) {
+      if (emp.id && emp.id.toLowerCase() === idLower) return emp;
+      if (emp.biometricId && String(emp.biometricId).trim().toLowerCase() === idLower) return emp;
+      if (emp.employeeId && String(emp.employeeId).trim().toLowerCase() === idLower) return emp;
+    }
+  }
+
+  // 2. Numeric / leading-zero equivalence or SrNo match
+  if (isIdNumeric) {
+    for (const emp of employees) {
+      if (emp.biometricId) {
+        const bioNum = parseInt(String(emp.biometricId).trim(), 10);
+        if (!isNaN(bioNum) && bioNum === idNum) return emp;
+      }
+      if (emp.employeeId) {
+        const empNum = parseInt(String(emp.employeeId).trim(), 10);
+        if (!isNaN(empNum) && empNum === idNum) return emp;
+      }
+      if (emp.srNo !== undefined && emp.srNo === idNum) return emp;
+    }
+  }
+
+  // 3. Name matching (exact normalized, substring, or typo-tolerant)
+  if (name && name.trim()) {
+    const cleanRecordName = normalizeName(name);
+    if (cleanRecordName) {
+      // First pass: exact normalized name
+      for (const emp of employees) {
+        if (normalizeName(emp.name) === cleanRecordName) return emp;
+      }
+      // Second pass: fuzzy / substring match
+      for (const emp of employees) {
+        if (isNameMatch(name, emp.name)) return emp;
+      }
+    }
+  }
+
+  return undefined;
 }
 
 /**
@@ -314,9 +384,7 @@ export function aggregatePunchesIntoRecords(
       .filter((t): t is { raw: string; mins: number } => t.mins !== null)
       .sort((a, b) => a.mins - b.mins);
 
-    const emp = employees.find(
-      e => e.id === item.employeeId || (e.biometricId && String(e.biometricId).trim() === item.employeeId)
-    );
+    const emp = matchEmployee(item.employeeId, undefined, employees);
     const empName = emp?.name || `Staff ID ${item.employeeId}`;
 
     if (minutesList.length === 0) continue;
@@ -576,10 +644,8 @@ export function evaluateAttendanceRules(
 
   for (const r of records) {
     const rawId = String(r.employeeId).trim();
-    // Find matching employee
-    const matchedEmp = employees.find(
-      e => e.id === rawId || (e.biometricId && String(e.biometricId).trim() === rawId) || isNameMatch(r.name, e.name)
-    );
+    // Find matching employee using multi-tier ID and name matching
+    const matchedEmp = matchEmployee(rawId, r.name, employees);
 
     if (matchedEmp) {
       const eid = matchedEmp.id;
@@ -876,9 +942,15 @@ export async function parseUniversalAttendanceFile(
         // Calendar matrix sheet (EmpID, Name, 1..31)
         const totalDays = new Date(options.year, options.month, 0).getDate();
         for (const row of normalizedData) {
-          const empId = String(row.userid || row.id || row.biometricid || row.empid || row.employeeid || row.employeecode || row.empcode || '').trim();
-          const empName = String(row.name || row.staffname || row.employeename || '').trim();
+          let empId = String(row.userid || row.id || row.biometricid || row.empid || row.employeeid || row.employeecode || row.empcode || row.srno || row.sr || row.no || row.code || '').trim();
+          const empName = String(row.name || row.staffname || row.employeename || row.nameoftheemployee || row.fullname || '').trim();
           if (!empId && !empName) continue;
+
+          // Attempt early resolution to ensure known employee identity is preserved
+          const matched = matchEmployee(empId, empName, options.employees);
+          if (matched) {
+            empId = matched.id;
+          }
 
           for (let d = 1; d <= totalDays; d++) {
             const dayKey = Object.keys(row).find(k => k === String(d) || k === `day${d}`);
@@ -890,7 +962,7 @@ export async function parseUniversalAttendanceFile(
 
               records.push({
                 employeeId: empId,
-                name: empName,
+                name: matched?.name || empName,
                 date: dateStr,
                 status: rawCode,
                 isHalfDay: isHD,
@@ -905,11 +977,14 @@ export async function parseUniversalAttendanceFile(
         // Row by row transaction sheet
         const punches: { employeeId: string; date: string; time: string }[] = [];
         for (const row of normalizedData) {
-          const empId = String(row.userid || row.id || row.biometricid || row.empid || row.employeeid || row.employeecode || row.empcode || '').trim();
+          let empId = String(row.userid || row.id || row.biometricid || row.empid || row.employeeid || row.employeecode || row.empcode || row.srno || row.sr || row.no || row.code || '').trim();
+          const empName = String(row.name || row.staffname || row.employeename || row.nameoftheemployee || row.fullname || '').trim();
           const rawDate = row.date || row.datetime || row.logdate || row.punchdate || row.attendancedate;
           const dStr = rawDate ? parseDateString(String(rawDate)) : null;
 
-          if (empId && dStr) {
+          if ((empId || empName) && dStr) {
+            const matched = matchEmployee(empId, empName, options.employees);
+            if (matched) empId = matched.id;
             const inT = String(row.intime || row.checkin || row.time || row.punchtime || row.timein || '09:00');
             const outT = String(row.outtime || row.checkout || row.timeout || '');
 

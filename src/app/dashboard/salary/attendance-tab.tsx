@@ -98,6 +98,69 @@ import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
+import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
+
+function AttendanceSideRibbon({
+  totalItems,
+  onScrollToTop,
+  onScrollToBottom,
+  onJumpToIndex,
+}: {
+  totalItems: number;
+  onScrollToTop: () => void;
+  onScrollToBottom: () => void;
+  onJumpToIndex: (index: number) => void;
+}) {
+  const step = totalItems > 60 ? 10 : totalItems > 25 ? 5 : 2;
+  const bookmarks: number[] = [];
+  for (let i = 1; i <= totalItems; i += step) {
+    bookmarks.push(i);
+  }
+  if (bookmarks.length > 0 && bookmarks[bookmarks.length - 1] !== totalItems && totalItems > 1) {
+    bookmarks.push(totalItems);
+  }
+
+  return (
+    <div
+      className="w-12 bg-slate-900 text-white flex flex-col items-center py-2 px-1 select-none shrink-0 shadow-xl border-l border-slate-700 justify-between transition-all z-20"
+      title="Attendance Quick Scroll Ribbon"
+    >
+      <button
+        type="button"
+        onClick={onScrollToTop}
+        className="h-7 w-7 rounded-lg bg-slate-800 hover:bg-cyan-400 hover:text-slate-950 flex items-center justify-center transition-colors text-slate-300"
+        title="Scroll to Top"
+      >
+        <ChevronUp className="h-4 w-4" />
+      </button>
+
+      {/* Index Jump Ribbon Pills */}
+      <div className="flex flex-col gap-1 my-2 overflow-y-auto max-h-[460px] scrollbar-none items-center w-full py-1">
+        <span className="text-[8px] font-black uppercase text-slate-400 mb-0.5 tracking-tighter">JUMP</span>
+        {bookmarks.map((idx) => (
+          <button
+            key={idx}
+            type="button"
+            onClick={() => onJumpToIndex(idx - 1)}
+            className="w-8 h-5 rounded text-[9px] font-black font-mono bg-slate-800/90 hover:bg-cyan-400 hover:text-slate-950 text-cyan-300 transition-all flex items-center justify-center shadow-xs"
+            title={`Jump to Staff #${idx}`}
+          >
+            #{idx}
+          </button>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        onClick={onScrollToBottom}
+        className="h-7 w-7 rounded-lg bg-slate-800 hover:bg-cyan-400 hover:text-slate-950 flex items-center justify-center transition-colors text-slate-300"
+        title="Scroll to Bottom"
+      >
+        <ChevronDown className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
 
 function BiometricUploadCard() {
   const {
@@ -139,6 +202,27 @@ function BiometricUploadCard() {
   const [auditStatusFilter, setAuditStatusFilter] = React.useState<'all' | 'matched' | 'unmatched' | 'has_absent'>('all');
   const [isUpdatingSingleEmp, setIsUpdatingSingleEmp] = React.useState<string | null>(null);
   const [savedEmpIds, setSavedEmpIds] = React.useState<Set<string>>(new Set());
+  const [expandAllDays, setExpandAllDays] = React.useState<boolean>(false);
+  const auditScrollRef = React.useRef<HTMLDivElement>(null);
+
+  const handleScrollAuditTop = () => {
+    if (auditScrollRef.current) {
+      auditScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleScrollAuditBottom = () => {
+    if (auditScrollRef.current) {
+      auditScrollRef.current.scrollTo({ top: auditScrollRef.current.scrollHeight, behavior: 'smooth' });
+    }
+  };
+
+  const handleJumpToStaffIndex = (index: number) => {
+    const el = document.getElementById(`audit-staff-row-${index}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
   // Target Period Configuration
   const today = new Date();
@@ -747,7 +831,8 @@ function BiometricUploadCard() {
       };
 
       const punchItems = rawPunches.map((p: any) => ({
-        employeeId: p.employeeCode || p.biometricId,
+        employeeId: p.employeeId || p.employeeCode || p.biometricId || p.userId || p.badgeNumber,
+        name: p.matchedStaffName || p.staffName || p.name,
         date: p.logDate,
         time: p.logTime,
         punchType: p.direction || 'IN',
@@ -755,6 +840,16 @@ function BiometricUploadCard() {
 
       const records = aggregatePunchesIntoRecords(punchItems, employees, options);
       const evalResult = evaluateAttendanceRules(records, options);
+
+      if (evalResult.unmatchedRecords && evalResult.unmatchedRecords.length > 0) {
+        const unmatchedMap = new Map<string, string>();
+        evalResult.unmatchedRecords.forEach((r: any) => {
+          if (!unmatchedMap.has(r.employeeId)) {
+            unmatchedMap.set(r.employeeId, r.name || `Unknown ID: ${r.employeeId}`);
+          }
+        });
+        setUnmatchedProfiles(Array.from(unmatchedMap.entries()).map(([id, name]) => ({ id, name })));
+      }
 
       setParseResult({
         records,
@@ -1157,18 +1252,19 @@ function BiometricUploadCard() {
         }
       });
 
-      if (!skipMapping && unmatchedMap.size > 0) {
+      // Always populate parseResult and open the attendance review audit dialog so all attendance is visible
+      setParseResult(result);
+      setConfirmOpen(true);
+
+      if (unmatchedMap.size > 0) {
         setUnmatchedProfiles(Array.from(unmatchedMap.entries()).map(([id, name]) => ({ id, name })));
         setLocalMapping({});
-        setMappingOpen(true);
-      } else {
-        setParseResult(result);
-        setConfirmOpen(true);
-        toast({
-          title: "Attendance Processed",
-          description: `Recognized ${result.totalPunches} punch records across ${result.stats.matchedStaff} matched staff.`,
-        });
       }
+
+      toast({
+        title: "Attendance Processed 🟢",
+        description: `Recognized ${result.totalPunches} punch records across ${result.stats.matchedStaff} matched staff.${unmatchedMap.size > 0 ? ` (${unmatchedMap.size} unknown hardware IDs detected)` : ''}`,
+      });
     } catch (err: any) {
       toast({
         variant: 'destructive',
@@ -2265,42 +2361,77 @@ function BiometricUploadCard() {
                     Absents / LWP
                   </button>
                 </div>
+
+                <div className="flex items-center gap-2">
+                  {unmatchedProfiles.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setMappingOpen(true)}
+                      className="h-8 text-xs font-bold text-amber-800 bg-amber-50 border-amber-300 hover:bg-amber-100 gap-1 rounded-xl shadow-xs"
+                    >
+                      <LinkIcon className="h-3.5 w-3.5 text-amber-600" />
+                      Map {unmatchedProfiles.length} Unknown IDs
+                    </Button>
+                  )}
+
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setExpandAllDays(!expandAllDays)}
+                    className={cn(
+                      "h-8 text-xs font-bold gap-1 rounded-xl transition-all shadow-xs",
+                      expandAllDays
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
+                    )}
+                  >
+                    <Calendar className="h-3.5 w-3.5" />
+                    {expandAllDays ? "Collapse Days" : "Expand All Days"}
+                  </Button>
+                </div>
               </div>
 
-              {/* Detailed Staff Table */}
-              <ScrollArea className="flex-1 p-4 md:p-6">
-                <Table className="text-xs">
-                  <TableHeader className="bg-slate-100 sticky top-0 z-10 font-black">
-                    <TableRow>
-                      <TableHead className="w-10">Sr.</TableHead>
-                      <TableHead>Staff Name</TableHead>
-                      <TableHead className="text-center">Present</TableHead>
-                      <TableHead className="text-center">Half Day</TableHead>
-                      <TableHead className="text-center">On Duty</TableHead>
-                      <TableHead className="text-center">Sun/Hol</TableHead>
-                      <TableHead className="text-center">Absents</TableHead>
-                      <TableHead className="text-center">LWP</TableHead>
-                      <TableHead className="text-center font-black text-primary">Payable Days</TableHead>
-                      <TableHead className="text-right font-black">Prorated Basic</TableHead>
-                      <TableHead className="text-right font-black">Actions</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {filteredSummaries.length === 0 ? (
+              {/* Detailed Staff Table with Side Scroll Ribbon */}
+              <div className="flex-1 flex min-h-0 overflow-hidden relative border-t">
+                <div
+                  ref={auditScrollRef}
+                  className="flex-1 p-4 md:p-6 overflow-y-auto overflow-x-auto scrollbar-thin scrollbar-thumb-indigo-300 scrollbar-track-slate-100"
+                >
+                  <Table className="text-xs">
+                    <TableHeader className="bg-slate-100 sticky top-0 z-10 font-black">
                       <TableRow>
-                        <TableCell colSpan={11} className="h-32 text-center text-muted-foreground font-medium">
-                          No staff members found matching the selected group or filter criteria.
-                        </TableCell>
+                        <TableHead className="w-10">Sr.</TableHead>
+                        <TableHead>Staff Name</TableHead>
+                        <TableHead className="text-center">Present</TableHead>
+                        <TableHead className="text-center">Half Day</TableHead>
+                        <TableHead className="text-center">On Duty</TableHead>
+                        <TableHead className="text-center">Sun/Hol</TableHead>
+                        <TableHead className="text-center">Absents</TableHead>
+                        <TableHead className="text-center">LWP</TableHead>
+                        <TableHead className="text-center font-black text-primary">Payable Days</TableHead>
+                        <TableHead className="text-right font-black">Prorated Basic</TableHead>
+                        <TableHead className="text-right font-black">Actions</TableHead>
                       </TableRow>
-                    ) : (
-                      filteredSummaries.map((summary, idx) => {
-                        const emp = summary.employee;
-                        const isExpanded = expandedEmployeeId === emp.id;
-                        const isSaved = savedEmpIds.has(emp.id);
+                    </TableHeader>
+                    <TableBody>
+                      {filteredSummaries.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={11} className="h-32 text-center text-muted-foreground font-medium">
+                            No staff members found matching the selected group or filter criteria.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        filteredSummaries.map((summary, idx) => {
+                          const emp = summary.employee;
+                          const isExpanded = expandAllDays || expandedEmployeeId === emp.id;
+                          const isSaved = savedEmpIds.has(emp.id);
 
-                        return (
-                          <React.Fragment key={emp.id}>
-                            <TableRow className="hover:bg-slate-50 transition-colors font-medium">
+                          return (
+                            <React.Fragment key={emp.id}>
+                              <TableRow id={`audit-staff-row-${idx}`} className="hover:bg-slate-50 transition-colors font-medium">
                               <TableCell className="font-bold text-muted-foreground">{emp.srNo || idx + 1}</TableCell>
                               <TableCell>
                                 <div className="font-black text-slate-900">{emp.name}</div>
@@ -2434,8 +2565,15 @@ function BiometricUploadCard() {
                     )}
                   </TableBody>
                 </Table>
-              </ScrollArea>
+              </div>
+              <AttendanceSideRibbon
+                totalItems={filteredSummaries.length}
+                onScrollToTop={handleScrollAuditTop}
+                onScrollToBottom={handleScrollAuditBottom}
+                onJumpToIndex={handleJumpToStaffIndex}
+              />
             </div>
+          </div>
           )}
 
           <DialogFooter className="p-4 md:p-6 bg-slate-50 border-t shrink-0 flex flex-wrap items-center justify-between gap-3">
@@ -3377,6 +3515,12 @@ export default function AttendanceManagementTab() {
             >
               <UserCheck className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Individual Biometric & Reports
             </TabsTrigger>
+            <TabsTrigger
+              value="sql-api-console"
+              className="rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-500 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-cyan-700 data-[state=active]:text-cyan-700"
+            >
+              <Database className="mr-2 h-3.5 w-3.5 text-cyan-600" /> Biometric SQL & API Console
+            </TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
@@ -3385,6 +3529,7 @@ export default function AttendanceManagementTab() {
         <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>
         <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
         <TabsContent value="individual"><IndividualAttendanceTab /></TabsContent>
+        <TabsContent value="sql-api-console"><BiometricSqlConsole /></TabsContent>
       </Tabs>
     </div>
   );

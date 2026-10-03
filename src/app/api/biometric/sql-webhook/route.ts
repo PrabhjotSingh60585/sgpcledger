@@ -15,7 +15,7 @@ import {
   getBiometricConfigPath,
   type RawBiometricPunch,
 } from '@/lib/local-biometric-db';
-import { normalizeName } from '@/lib/attendance-parser';
+import { normalizeName, matchEmployee } from '@/lib/attendance-parser';
 import fs from 'fs';
 
 export const dynamic = 'force-dynamic';
@@ -190,7 +190,7 @@ export async function GET(req: Request) {
 
       const matchedEmp = row.employeeId
         ? employeesList.find((e) => e.id === row.employeeId)
-        : employeeMap.get(bId);
+        : (employeeMap.get(bId) || matchEmployee(bId, row.staffName, employeesList));
 
       if (matchedEmp) {
         row.isMapped = true;
@@ -417,8 +417,8 @@ export async function POST(req: Request) {
 
       const unmappedProfilesMap = new Map<string, any>();
       const dataTable = punches.map((p) => {
-        const bId = String(p.biometricId || '').trim();
-        const matchedEmp = employeeMap.get(bId);
+        const bId = String(p.biometricId || p.employeeCode || '').trim();
+        const matchedEmp = employeeMap.get(bId) || matchEmployee(bId, p.staffName, employeesList);
 
         if (!matchedEmp) {
           let entry = unmappedProfilesMap.get(bId);

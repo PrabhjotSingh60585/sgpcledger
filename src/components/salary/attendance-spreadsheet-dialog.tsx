@@ -74,6 +74,69 @@ import {
 } from 'lucide-react';
 import type { Employee, Salary, SalaryStructure, EarningComponent, DeductionComponent, BiometricRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { normalizeName, isNameMatch, matchEmployee } from '@/lib/attendance-parser';
+
+function AttendanceSpreadsheetSideRibbon({
+  totalRows,
+  onScrollToTop,
+  onScrollToBottom,
+  onJumpToIndex,
+}: {
+  totalRows: number;
+  onScrollToTop: () => void;
+  onScrollToBottom: () => void;
+  onJumpToIndex: (index: number) => void;
+}) {
+  const step = totalRows > 60 ? 10 : totalRows > 25 ? 5 : 2;
+  const bookmarks: number[] = [];
+  for (let i = 1; i <= totalRows; i += step) {
+    bookmarks.push(i);
+  }
+  if (bookmarks.length > 0 && bookmarks[bookmarks.length - 1] !== totalRows && totalRows > 1) {
+    bookmarks.push(totalRows);
+  }
+
+  return (
+    <div
+      className="w-12 bg-slate-900 text-white flex flex-col items-center py-2 px-1 select-none shrink-0 shadow-xl border-l border-slate-700 justify-between transition-all z-30"
+      title="Staff Row Quick-Scroll Ribbon"
+    >
+      <button
+        type="button"
+        onClick={onScrollToTop}
+        className="h-7 w-7 rounded-lg bg-slate-800 hover:bg-emerald-400 hover:text-slate-950 flex items-center justify-center transition-colors text-slate-300"
+        title="Scroll to Top"
+      >
+        <ChevronUp className="h-4 w-4" />
+      </button>
+
+      {/* Index Jump Ribbon Pills */}
+      <div className="flex flex-col gap-1 my-2 overflow-y-auto max-h-[460px] scrollbar-none items-center w-full py-1">
+        <span className="text-[8px] font-black uppercase text-slate-400 mb-0.5 tracking-tighter">ROW</span>
+        {bookmarks.map((idx) => (
+          <button
+            key={idx}
+            type="button"
+            onClick={() => onJumpToIndex(idx - 1)}
+            className="w-8 h-5 rounded text-[9px] font-black font-mono bg-slate-800/90 hover:bg-emerald-400 hover:text-slate-950 text-emerald-300 transition-all flex items-center justify-center shadow-xs"
+            title={`Jump to Row #${idx}`}
+          >
+            #{idx}
+          </button>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        onClick={onScrollToBottom}
+        className="h-7 w-7 rounded-lg bg-slate-800 hover:bg-emerald-400 hover:text-slate-950 flex items-center justify-center transition-colors text-slate-300"
+        title="Scroll to Bottom"
+      >
+        <ChevronDown className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
 
 // Helper to convert 0-indexed column index to Excel letter (A, B, ..., Z, AA, AB, ...)
 export function getColumnLetter(colIndex: number): string {
@@ -257,7 +320,26 @@ export function AttendanceSpreadsheetDialog({
   const [overrideValueInput, setOverrideValueInput] = React.useState<string>('');
   const [overrideFormulaInput, setOverrideFormulaInput] = React.useState<string>('');
   const [isBiometricSyncing, setIsBiometricSyncing] = React.useState(false);
-  const [formulaBarInput, setFormulaBarInput] = React.useState<string>('');
+  const spreadsheetScrollRef = React.useRef<HTMLDivElement>(null);
+
+  const handleScrollSpreadsheetTop = () => {
+    if (spreadsheetScrollRef.current) {
+      spreadsheetScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleScrollSpreadsheetBottom = () => {
+    if (spreadsheetScrollRef.current) {
+      spreadsheetScrollRef.current.scrollTo({ top: spreadsheetScrollRef.current.scrollHeight, behavior: 'smooth' });
+    }
+  };
+
+  const handleJumpSpreadsheetRow = (index: number) => {
+    const el = document.getElementById(`spreadsheet-row-${index}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
 
   const totalDays = React.useMemo(() => {
     return new Date(year, month, 0).getDate();
@@ -976,13 +1058,18 @@ export function AttendanceSpreadsheetDialog({
       setRows((prev) =>
         prev.map((row) => {
           const empPunches = punches.filter((p) => {
-            const pId = String(p.employeeId || p.biometricId || '').trim().toLowerCase();
+            const pId = String(p.employeeId || p.biometricId || p.employeeCode || '').trim().toLowerCase();
             const bId = String(row.biometricId || '').trim().toLowerCase();
             const eId = String(row.employeeId || '').trim().toLowerCase();
+            const pNum = parseInt(pId, 10);
+            const bNum = parseInt(bId, 10);
+            const isNumericMatch = !isNaN(pNum) && !isNaN(bNum) && pNum === bNum;
+            const nameMatch = p.staffName ? isNameMatch(p.staffName, row.name) : false;
             return (
               (bId && pId === bId) ||
               (eId && pId === eId) ||
-              (p.employeeCode && String(p.employeeCode).toLowerCase() === bId)
+              isNumericMatch ||
+              nameMatch
             );
           });
 
@@ -1011,15 +1098,9 @@ export function AttendanceSpreadsheetDialog({
         })
       );
 
-      // Automatically open Individual Attendance modal to review and update individual records
-      handleOpenIndividualModal(
-        firstMatchedEmpId || (rows[0] ? rows[0].employeeId : ''),
-        `Live Biometric Machine Pull: Synced ${punches.length} punches for ${matchedCount} staff members (${month}/${year}). Review individual records and click "Update Attendance in Individual Record" to commit.`
-      );
-
       toast({
         title: 'Biometric Attendance Synchronized 🟢',
-        description: `Refreshed punches for ${matchedCount} staff members from biometric machine. Opening Individual Attendance view.`,
+        description: `Refreshed punches for ${matchedCount} staff members from biometric machine. Scroll through the spreadsheet below.`,
       });
     } catch (err: any) {
       toast({
@@ -1140,14 +1221,39 @@ export function AttendanceSpreadsheetDialog({
       let firstUpdatedEmpId = '';
       setRows((prevRows) => {
         return prevRows.map((row) => {
-          // Look for matching row in excel
+          // Look for matching row in excel using multi-column and fuzzy check
           const matchedRow = data.slice(1).find((excelRow) => {
-            const idCell = String(excelRow[0] || '').trim();
-            const nameCell = String(excelRow[1] || '').trim().toLowerCase();
-            return (
-              (idCell && (idCell === row.biometricId || idCell === row.employeeId)) ||
-              (nameCell && nameCell.includes(row.name.toLowerCase()))
-            );
+            const c0 = String(excelRow[0] || '').trim();
+            const c1 = String(excelRow[1] || '').trim();
+            const c2 = String(excelRow[2] || '').trim();
+            const c3 = String(excelRow[3] || '').trim();
+
+            const bId = String(row.biometricId || '').trim().toLowerCase();
+            const eId = String(row.employeeId || '').trim().toLowerCase();
+            const srStr = String(row.srNo || '').trim();
+
+            const cellValues = [c0, c1, c2, c3].filter(Boolean);
+            const idsLower = cellValues.map((s) => s.toLowerCase());
+
+            // 1. Direct ID match
+            if (bId && idsLower.includes(bId)) return true;
+            if (eId && idsLower.includes(eId)) return true;
+            if (srStr && idsLower.includes(srStr)) return true;
+
+            // 2. Numeric / leading zero match
+            const bNum = parseInt(bId, 10);
+            for (const colVal of cellValues) {
+              const colNum = parseInt(colVal, 10);
+              if (!isNaN(colNum) && !isNaN(bNum) && colNum === bNum) return true;
+              if (row.srNo !== undefined && colNum === row.srNo) return true;
+            }
+
+            // 3. Name Match
+            for (const colVal of cellValues) {
+              if (colVal.length >= 3 && isNameMatch(colVal, row.name)) return true;
+            }
+
+            return false;
           });
 
           if (!matchedRow) return row;
@@ -1170,15 +1276,9 @@ export function AttendanceSpreadsheetDialog({
         });
       });
 
-      // Automatically open Individual Attendance modal to review and update individual records
-      handleOpenIndividualModal(
-        firstUpdatedEmpId || (rows[0] ? rows[0].employeeId : ''),
-        `Excel Upload: Imported attendance matrix for ${updatedCount} staff members from "${file.name}". Review individual records below and click "Update Attendance in Individual Record" to commit.`
-      );
-
       toast({
         title: 'Excel Imported to Spreadsheet 🟢',
-        description: `Successfully loaded attendance data for ${updatedCount} staff members from ${file.name}. Opening Individual Attendance view.`,
+        description: `Successfully loaded attendance data for ${updatedCount} staff members from ${file.name}. Review and scroll through all staff below.`,
       });
     } catch (err: any) {
       toast({
@@ -2034,9 +2134,9 @@ export function AttendanceSpreadsheetDialog({
             </div>
           </div>
 
-          {/* Main Spreadsheet Grid */}
-          <div className="flex-1 overflow-auto bg-white p-2">
-            <ScrollArea className="h-full w-full">
+          {/* Main Spreadsheet Grid with Side Ribbon */}
+          <div className="flex-1 flex overflow-hidden bg-white relative">
+            <div ref={spreadsheetScrollRef} className="flex-1 overflow-auto p-2 scrollbar-thin scrollbar-thumb-emerald-400 scrollbar-track-slate-100">
               <Table className="text-xs border-collapse font-medium">
                 <TableHeader className="sticky top-0 z-20 bg-slate-100 font-black shadow-xs">
                   <TableRow className="border-b-2 border-slate-300">
@@ -2133,7 +2233,11 @@ export function AttendanceSpreadsheetDialog({
                     const excelRowNumber = rowIdx + 2;
 
                     return (
-                      <TableRow key={r.employeeId} className="hover:bg-slate-50/80 transition-colors">
+                      <TableRow
+                        id={`spreadsheet-row-${rowIdx}`}
+                        key={r.employeeId}
+                        className="hover:bg-slate-50/80 transition-colors"
+                      >
                         {/* Sr */}
                         <TableCell className="text-center font-bold text-slate-500 sticky left-0 z-10 bg-white">
                           {r.srNo}
@@ -2681,8 +2785,13 @@ export function AttendanceSpreadsheetDialog({
                   })}
                 </TableBody>
               </Table>
-              <ScrollBar orientation="horizontal" />
-            </ScrollArea>
+            </div>
+            <AttendanceSpreadsheetSideRibbon
+              totalRows={filteredRows.length}
+              onScrollToTop={handleScrollSpreadsheetTop}
+              onScrollToBottom={handleScrollSpreadsheetBottom}
+              onJumpToIndex={handleJumpSpreadsheetRow}
+            />
           </div>
 
           {/* Bottom Summary Bar */}

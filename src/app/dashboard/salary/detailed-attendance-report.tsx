@@ -5,7 +5,7 @@ import { useData } from '@/context/data-context';
 import type { Employee, Salary, PdfSettings, Shift, BiometricRecord, HolidayData } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Search, X, FileText, ChevronRight, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles } from 'lucide-react';
+import { Search, X, FileText, ChevronRight, ChevronUp, ChevronDown, Calculator, Printer, Clock, LayoutGrid, Loader2, ShieldCheck, FileSearch, Link as LinkIcon, AlertCircle, CheckCircle2, Download, RefreshCw, FileSpreadsheet, Sparkles } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
@@ -19,6 +19,69 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { matchEmployee } from '@/lib/attendance-parser';
+
+function AttendanceMatrixSideRibbon({
+    totalRows,
+    onScrollToTop,
+    onScrollToBottom,
+    onJumpToIndex,
+}: {
+    totalRows: number;
+    onScrollToTop: () => void;
+    onScrollToBottom: () => void;
+    onJumpToIndex: (index: number) => void;
+}) {
+    if (totalRows <= 1) return null;
+    const step = totalRows > 40 ? 10 : totalRows > 15 ? 5 : 2;
+    const bookmarks: number[] = [];
+    for (let i = 1; i <= totalRows; i += step) {
+        bookmarks.push(i);
+    }
+    if (bookmarks.length > 0 && bookmarks[bookmarks.length - 1] !== totalRows) {
+        bookmarks.push(totalRows);
+    }
+
+    return (
+        <div
+            className="fixed right-3 top-32 z-40 bg-slate-900/95 text-white flex flex-col items-center py-2 px-1 rounded-2xl shadow-2xl border border-slate-700 select-none"
+            title="Attendance Matrix Quick-Scroll Ribbon"
+        >
+            <button
+                type="button"
+                onClick={onScrollToTop}
+                className="h-7 w-7 rounded-lg bg-slate-800 hover:bg-emerald-400 hover:text-slate-950 flex items-center justify-center transition-colors text-slate-300"
+                title="Scroll to Top"
+            >
+                <ChevronUp className="h-4 w-4" />
+            </button>
+
+            <div className="flex flex-col gap-1 my-2 overflow-y-auto max-h-[380px] scrollbar-none items-center w-full py-1">
+                <span className="text-[7px] font-black uppercase text-slate-400 mb-0.5 tracking-tighter">STAFF</span>
+                {bookmarks.map((idx) => (
+                    <button
+                        key={idx}
+                        type="button"
+                        onClick={() => onJumpToIndex(idx - 1)}
+                        className="w-8 h-5 rounded text-[9px] font-black font-mono bg-slate-800/90 hover:bg-emerald-400 hover:text-slate-950 text-emerald-300 transition-all flex items-center justify-center shadow-xs"
+                        title={`Jump to Staff #${idx}`}
+                    >
+                        #{idx}
+                    </button>
+                ))}
+            </div>
+
+            <button
+                type="button"
+                onClick={onScrollToBottom}
+                className="h-7 w-7 rounded-lg bg-slate-800 hover:bg-emerald-400 hover:text-slate-950 flex items-center justify-center transition-colors text-slate-300"
+                title="Scroll to Bottom"
+            >
+                <ChevronDown className="h-4 w-4" />
+            </button>
+        </div>
+    );
+}
 
 const parseTime = (timeStr: string | undefined): Date | null => {
     if (!timeStr || timeStr === '00:00') return null;
@@ -438,8 +501,10 @@ export default function DetailedAttendanceReport() {
             });
 
             punchByEmpDate.forEach((punches, key) => {
-                const [empCode, logDate] = key.split('_');
-                const alreadyInFirestore = data.some(r => String(r.employeeId) === empCode && r.date === logDate);
+                const [rawCode, logDate] = key.split('_');
+                const matched = matchEmployee(rawCode, punches[0]?.name || punches[0]?.employeeName, employees);
+                const empCode = matched ? matched.id : rawCode;
+                const alreadyInFirestore = data.some(r => (String(r.employeeId) === empCode || String(r.employeeId) === rawCode) && r.date === logDate);
                 if (!alreadyInFirestore) {
                     punches.sort((a, b) => (a.logTime || '').localeCompare(b.logTime || ''));
                     const firstIn = punches[0]?.logTime || '00:00';
@@ -465,12 +530,59 @@ export default function DetailedAttendanceReport() {
         });
         const grouped: Record<string, BiometricRecord[]> = {};
         filtered.forEach(r => { 
-            const id = String(r.employeeId); 
+            const id = String(r.employeeId || ''); 
             if (!grouped[id]) grouped[id] = []; 
             grouped[id].push(r); 
+
+            // Index without leading zeros if numeric
+            const stripped = id.replace(/^0+/, '');
+            if (stripped && stripped !== id) {
+                if (!grouped[stripped]) grouped[stripped] = [];
+                grouped[stripped].push(r);
+            }
+
+            // Also cross-index by employee id, biometricId, srNo
+            const emp = employees.find(e => e.id === id || String(e.biometricId) === id || String(e.biometricId) === stripped || String(e.srNo) === id);
+            if (emp) {
+                if (emp.id && !grouped[emp.id]) grouped[emp.id] = grouped[id];
+                if (emp.biometricId && !grouped[String(emp.biometricId)]) grouped[String(emp.biometricId)] = grouped[id];
+                if (emp.srNo && !grouped[String(emp.srNo)]) grouped[String(emp.srNo)] = grouped[id];
+            }
         });
         return grouped;
-    }, [biometricData, livePunches, activeMonth, year]);
+    }, [biometricData, livePunches, activeMonth, year, employees]);
+
+    const getLogsForEmployee = React.useCallback((emp: Employee): BiometricRecord[] => {
+        if (!emp) return [];
+        const candidates = [
+            emp.biometricId ? String(emp.biometricId) : '',
+            emp.biometricId ? String(emp.biometricId).replace(/^0+/, '') : '',
+            emp.id ? String(emp.id) : '',
+            emp.srNo !== undefined ? String(emp.srNo) : '',
+        ].filter(Boolean);
+
+        for (const c of candidates) {
+            if (machineDataGrouped[c] && machineDataGrouped[c].length > 0) {
+                return machineDataGrouped[c];
+            }
+        }
+        return [];
+    }, [machineDataGrouped]);
+
+    const handleScrollMatrixTop = () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    const handleScrollMatrixBottom = () => {
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    };
+
+    const handleJumpToCard = (index: number) => {
+        const el = document.getElementById(`attendance-emp-card-${index}`);
+        if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+    };
 
     const handleCommit = async (eid: string, cl: number, lwp: number) => {
         const existing = salaries.find(s => s.employeeId === eid && s.month === activeMonth && s.year === year);
@@ -482,7 +594,7 @@ export default function DetailedAttendanceReport() {
         try {
             let count = 0; const holidaysList = holidays?.holidays || []; const totalDays = new Date(year, activeMonth, 0).getDate();
             for (const emp of employeesInReport) {
-                const logs = machineDataGrouped[String(emp.biometricId)] || [];
+                const logs = getLogsForEmployee(emp);
                 let absents = 0;
                 let halfDays = 0;
                 for (let d = 1; d <= totalDays; d++) {
@@ -510,7 +622,7 @@ export default function DetailedAttendanceReport() {
         const headers = ['SR No', 'Employee Name', 'Biometric ID', 'Department', 'Designation', ...daysHeader, 'Present', 'Half Days', 'Absents', 'LWP', 'Paid Days'];
         
         const rows = employeesInReport.map(emp => {
-            const logs = machineDataGrouped[String(emp.biometricId)] || [];
+            const logs = getLogsForEmployee(emp);
             const holidaysList = holidays?.holidays || [];
             let pCount = 0, hdCount = 0, absCount = 0;
             
@@ -701,7 +813,38 @@ export default function DetailedAttendanceReport() {
                     </div>
                 </CardContent>
             </Card>
-            <div className="space-y-10">{employeesInReport.length > 0 ? (employeesInReport.map(emp => (<EmployeePerformanceCard key={emp.id} employee={emp} salaries={salaries} biometricData={machineDataGrouped[String(emp.biometricId)] || []} shifts={shifts} holidays={holidays} year={year} month={activeMonth} getGroupName={getGroupName} getShiftName={getShiftName} onConfirm={handleCommit} />))) : (<div className="p-32 text-center text-muted-foreground border-4 border-dashed rounded-[4rem] bg-muted/5"><FileSearch className="h-20 w-20 mx-auto opacity-10 mb-6" /><p className="text-2xl font-black uppercase tracking-tight text-slate-400">Registry Scope Empty</p></div>)}</div>
+            <div className="space-y-10">
+                {employeesInReport.length > 0 ? (
+                    employeesInReport.map((emp, idx) => (
+                        <div key={emp.id} id={`attendance-emp-card-${idx}`} className="scroll-mt-24">
+                            <EmployeePerformanceCard
+                                employee={emp}
+                                salaries={salaries}
+                                biometricData={getLogsForEmployee(emp)}
+                                shifts={shifts}
+                                holidays={holidays}
+                                year={year}
+                                month={activeMonth}
+                                getGroupName={getGroupName}
+                                getShiftName={getShiftName}
+                                onConfirm={handleCommit}
+                            />
+                        </div>
+                    ))
+                ) : (
+                    <div className="p-32 text-center text-muted-foreground border-4 border-dashed rounded-[4rem] bg-muted/5">
+                        <FileSearch className="h-20 w-20 mx-auto opacity-10 mb-6" />
+                        <p className="text-2xl font-black uppercase tracking-tight text-slate-400">Registry Scope Empty</p>
+                    </div>
+                )}
+            </div>
+
+            <AttendanceMatrixSideRibbon
+                totalRows={employeesInReport.length}
+                onScrollToTop={handleScrollMatrixTop}
+                onScrollToBottom={handleScrollMatrixBottom}
+                onJumpToIndex={handleJumpToCard}
+            />
         </div>
     );
 }
