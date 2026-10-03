@@ -774,9 +774,14 @@ export function StaffDocumentsClient() {
                           s/o or w/o {emp.fatherOrHusbandName}
                         </div>
                       )}
-                      {emp.primarySubject && (
+                      {(emp.facultyType === 'Teaching' || (!emp.facultyType && emp.primarySubject && !emp.isDriver)) && emp.primarySubject && (
                         <div className="text-[10px] text-primary font-bold">
                           Subject: {emp.primarySubject}
+                        </div>
+                      )}
+                      {(emp.facultyType === 'Driver' || emp.isDriver || emp.designation?.toLowerCase().includes('driver')) && (
+                        <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1">
+                          🚐 Van: {emp.assignedVehicleRegistration || 'Assigned Driver'} {emp.assignedVehicleModel ? `(${emp.assignedVehicleModel})` : ''}
                         </div>
                       )}
                     </CardDescription>

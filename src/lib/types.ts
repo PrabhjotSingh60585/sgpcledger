@@ -548,11 +548,17 @@ export type Employee = {
   officialEmail?: string;
   email?: string;
   currentAddress?: string;
-  facultyType?: 'Teaching' | 'Non-Teaching' | 'Administrative' | 'Support';
+  facultyType?: 'Teaching' | 'Non-Teaching' | 'Administrative' | 'Support' | 'Driver';
   appointmentType?: 'Regular' | 'Contract' | 'Adhoc' | 'Part-Time' | '89 Days' | 'Guest' | 'Temporary';
   employmentNature?: 'Permanent' | 'Probation' | 'Temporary' | 'Contractual' | 'Tenure';
   subjects?: string[];
   primarySubject?: string;
+  isDriver?: boolean;
+  drivingLicenseNumber?: string;
+  assignedVehicleId?: string;
+  assignedVehicleRegistration?: string;
+  assignedVehicleModel?: string;
+  assignedRoute?: string;
   previousExperience?: string;
   remarks?: string;
   dossierStatus?: 'Draft' | 'Submitted' | 'Approved' | 'Review';

@@ -605,7 +605,7 @@ export async function POST(req: Request) {
       const { branchId } = body;
       const adminDb = getAdminDb();
       if (!adminDb) {
-        return NextResponse.json({ success: false, error: 'Database unavailable' }, { status: 500 });
+        return NextResponse.json({ success: false, error: 'Database unavailable' }, { status: 200 });
       }
 
       let empQuery: any = adminDb.collection('employees');
@@ -838,6 +838,6 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error('SQL Webhook Ingest Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 200 });
   }
 }

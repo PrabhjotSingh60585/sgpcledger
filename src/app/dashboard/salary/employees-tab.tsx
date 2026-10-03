@@ -1204,9 +1204,14 @@ Identify any staff members with missing or invalid records and generate a struct
                               {incCount} {incCount === 1 ? 'Inc' : 'Incs'}
                             </Badge>
                           )}
-                          {employee.primarySubject && (
+                          {(employee.facultyType === 'Teaching' || (!employee.facultyType && employee.primarySubject && !employee.isDriver)) && employee.primarySubject && (
                             <Badge variant="outline" className="text-[8px] font-bold text-primary border-primary/30 bg-primary/5 h-4 px-1.5">
                               {employee.primarySubject}
+                            </Badge>
+                          )}
+                          {(employee.facultyType === 'Driver' || employee.isDriver || employee.designation?.toLowerCase().includes('driver')) && (
+                            <Badge className="text-[8px] font-black uppercase bg-emerald-600 hover:bg-emerald-700 text-white h-4 px-1.5 shadow-sm flex items-center gap-1">
+                              🚐 Driver {employee.assignedVehicleRegistration ? `• ${employee.assignedVehicleRegistration}` : ''}
                             </Badge>
                           )}
                           {employee.contractType === '89 Days' && (

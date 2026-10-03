@@ -50,6 +50,7 @@ import {
   Crop,
   Check,
   UserCheck,
+  Truck,
 } from 'lucide-react';
 import { DesignationSelect } from '@/components/common/designation-select';
 import { ContractTypeSelect } from '@/components/common/contract-type-select';
@@ -120,7 +121,7 @@ interface AddStaffDossierDialogProps {
 }
 
 export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: AddStaffDossierDialogProps) {
-  const { employees, addEmployeesBatch, updateEmployee, employeeGroups, salaryStructures, shifts, roles } = useData();
+  const { employees, addEmployeesBatch, updateEmployee, employeeGroups, salaryStructures, shifts, roles, vehicles } = useData();
   const { toast } = useToast();
 
   const [open, setOpen] = React.useState(false);
@@ -164,7 +165,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
     panNumber: '',
 
     // Employment & Assignment
-    facultyType: 'Teaching' as 'Teaching' | 'Non-Teaching' | 'Administrative' | 'Support',
+    facultyType: 'Teaching' as 'Teaching' | 'Non-Teaching' | 'Administrative' | 'Support' | 'Driver',
     appointmentType: 'Regular' as 'Regular' | 'Contract' | 'Adhoc' | 'Part-Time' | '89 Days' | 'Guest' | 'Temporary',
     contractStartDate: new Date().toISOString().split('T')[0],
     contractEndDate: calculate89DayEndDate(new Date()),
@@ -174,6 +175,14 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
     customDesignation: '',
     subjects: [] as string[],
     primarySubject: '',
+
+    // Driver & Van Assignment
+    isDriver: false,
+    drivingLicenseNumber: '',
+    assignedVehicleId: '',
+    assignedVehicleRegistration: '',
+    assignedVehicleModel: '',
+    assignedRoute: '',
 
     // Qualification & Experience
     highestQualification: '',
@@ -251,7 +260,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
       aadhaarNumber: emp.aadhaarNumber || '',
       panNumber: emp.panNumber || '',
 
-      facultyType: emp.facultyType || 'Teaching',
+      facultyType: (emp.facultyType as any) || (emp.isDriver || emp.designation?.toLowerCase().includes('driver') ? 'Driver' : 'Teaching'),
       appointmentType: (emp.appointmentType as any) || (emp.contractType as any) || 'Regular',
       contractStartDate: emp.contractStartDate ? emp.contractStartDate.split('T')[0] : '',
       contractEndDate: emp.contractEndDate ? emp.contractEndDate.split('T')[0] : '',
@@ -261,6 +270,13 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
       customDesignation: '',
       subjects: emp.subjects || [],
       primarySubject: emp.primarySubject || '',
+
+      isDriver: !!(emp.isDriver || emp.facultyType === 'Driver' || emp.designation?.toLowerCase().includes('driver')),
+      drivingLicenseNumber: emp.drivingLicenseNumber || '',
+      assignedVehicleId: emp.assignedVehicleId || '',
+      assignedVehicleRegistration: emp.assignedVehicleRegistration || '',
+      assignedVehicleModel: emp.assignedVehicleModel || '',
+      assignedRoute: emp.assignedRoute || '',
 
       highestQualification: emp.highestQualification || '',
       qualificationDetails: emp.qualificationDetails || '',
@@ -336,6 +352,13 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
           subjects: [],
           primarySubject: '',
 
+          isDriver: false,
+          drivingLicenseNumber: '',
+          assignedVehicleId: '',
+          assignedVehicleRegistration: '',
+          assignedVehicleModel: '',
+          assignedRoute: '',
+
           highestQualification: '',
           qualificationDetails: '',
           previousExperience: '',
@@ -405,6 +428,13 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
         customDesignation: '',
         subjects: [],
         primarySubject: '',
+
+        isDriver: false,
+        drivingLicenseNumber: '',
+        assignedVehicleId: '',
+        assignedVehicleRegistration: '',
+        assignedVehicleModel: '',
+        assignedRoute: '',
 
         highestQualification: '',
         qualificationDetails: '',
@@ -591,8 +621,15 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
         joiningDate: formData.joiningDate ? new Date(formData.joiningDate).toISOString() : undefined,
         appointmentDate: formData.joiningDate ? new Date(formData.joiningDate).toISOString() : (matchedEmp?.appointmentDate || undefined),
         designation: finalDesignation,
-        subjects: formData.subjects,
-        primarySubject: formData.primarySubject || (formData.subjects[0] || undefined),
+        subjects: formData.facultyType === 'Teaching' ? formData.subjects : [],
+        primarySubject: formData.facultyType === 'Teaching' ? (formData.primarySubject || (formData.subjects[0] || undefined)) : undefined,
+
+        isDriver: formData.facultyType === 'Driver' || formData.isDriver || finalDesignation.toLowerCase().includes('driver'),
+        drivingLicenseNumber: formData.drivingLicenseNumber?.trim() || undefined,
+        assignedVehicleId: formData.assignedVehicleId || undefined,
+        assignedVehicleRegistration: formData.assignedVehicleRegistration?.trim() || undefined,
+        assignedVehicleModel: formData.assignedVehicleModel?.trim() || undefined,
+        assignedRoute: formData.assignedRoute?.trim() || undefined,
 
         highestQualification: formData.highestQualification.trim() || undefined,
         qualificationDetails: formData.qualificationDetails.trim() || undefined,
@@ -1352,16 +1389,27 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">Faculty Type</Label>
                     <Select
                       value={formData.facultyType}
-                      onValueChange={(val: any) => setFormData({ ...formData, facultyType: val })}
+                      onValueChange={(val: any) => {
+                        const updates: any = { facultyType: val };
+                        if (val === 'Driver') {
+                          updates.isDriver = true;
+                          if (!formData.schoolDesignation) updates.schoolDesignation = 'Bus / Van Driver';
+                        } else if (val !== 'Teaching') {
+                          updates.subjects = [];
+                          updates.primarySubject = '';
+                        }
+                        setFormData({ ...formData, ...updates });
+                      }}
                     >
                       <SelectTrigger className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent className="rounded-2xl">
-                        <SelectItem value="Teaching" className="font-bold">Teaching</SelectItem>
-                        <SelectItem value="Non-Teaching" className="font-bold">Non-Teaching</SelectItem>
+                        <SelectItem value="Teaching" className="font-bold">Teaching Faculty</SelectItem>
+                        <SelectItem value="Non-Teaching" className="font-bold">Non-Teaching Staff</SelectItem>
                         <SelectItem value="Administrative" className="font-bold">Administrative</SelectItem>
                         <SelectItem value="Support" className="font-bold">Support Staff</SelectItem>
+                        <SelectItem value="Driver" className="font-bold">🚐 Driver / Transport</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -1478,72 +1526,166 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                     </Label>
                     <DesignationSelect
                       value={formData.schoolDesignation}
-                      onValueChange={(val) => setFormData({ ...formData, schoolDesignation: val, customDesignation: '' })}
+                      onValueChange={(val) => {
+                        const updates: any = { schoolDesignation: val, customDesignation: '' };
+                        if (val === 'Bus / Van Driver') {
+                          updates.facultyType = 'Driver';
+                          updates.isDriver = true;
+                        }
+                        setFormData({ ...formData, ...updates });
+                      }}
                       className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold"
                     />
                   </div>
                 </div>
 
-                {/* Subjects Grid */}
-                <div className="space-y-3 pt-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
-                      Subjects <span className="text-destructive">*</span>
-                    </Label>
-                    <span className="text-[10px] text-muted-foreground font-semibold">
-                      Select all subjects assigned to this faculty member ({formData.subjects.length} selected)
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/50 border">
-                    {SUBJECT_OPTIONS.map((sub) => {
-                      const isSelected = formData.subjects.includes(sub);
-                      return (
-                        <label
-                          key={sub}
-                          className={`flex items-center gap-2.5 p-2 rounded-xl cursor-pointer transition-all border ${
-                            isSelected
-                              ? 'bg-primary/10 border-primary text-primary font-black shadow-sm'
-                              : 'bg-white dark:bg-slate-900 border-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium'
-                          }`}
+                {/* Van & Vehicle Assignment Card (Dedicated for Drivers) */}
+                {(formData.facultyType === 'Driver' || formData.schoolDesignation === 'Bus / Van Driver' || formData.isDriver) && (
+                  <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-4">
+                    <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-black text-xs uppercase tracking-wider">
+                      <Truck className="h-4 w-4" /> Driver Van & Vehicle Details
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Select Registered Van / Vehicle</Label>
+                        <Select
+                          value={formData.assignedVehicleId || 'none'}
+                          onValueChange={(val) => {
+                            if (val === 'none') {
+                              setFormData({ ...formData, assignedVehicleId: '', assignedVehicleRegistration: '', assignedVehicleModel: '' });
+                            } else {
+                              const matchedVeh = vehicles?.find(v => v.id === val);
+                              setFormData({
+                                ...formData,
+                                assignedVehicleId: val,
+                                assignedVehicleRegistration: matchedVeh?.registrationNumber || '',
+                                assignedVehicleModel: matchedVeh?.makeModel || '',
+                                assignedRoute: matchedVeh?.routeAssigned || formData.assignedRoute,
+                              });
+                            }
+                          }}
                         >
-                          <Checkbox
-                            checked={isSelected}
-                            onCheckedChange={() => handleSubjectToggle(sub)}
-                            className="rounded-md"
-                          />
-                          <span className="text-xs select-none">{sub}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
+                          <SelectTrigger className="h-11 rounded-2xl bg-white dark:bg-slate-800 font-bold">
+                            <SelectValue placeholder="Select Vehicle" />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-2xl">
+                            <SelectItem value="none">-- No Linked Vehicle / Manual Entry --</SelectItem>
+                            {(vehicles || []).map(v => (
+                              <SelectItem key={v.id} value={v.id} className="font-bold">
+                                {v.registrationNumber} - {v.makeModel} ({v.type || 'Van'})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
 
-                {/* Primary Subject Selection */}
-                <div className="space-y-1.5 max-w-md">
-                  <Label className="text-[10px] font-black uppercase text-muted-foreground">Primary Subject</Label>
-                  <Select
-                    value={formData.primarySubject}
-                    onValueChange={(val) => setFormData({ ...formData, primarySubject: val })}
-                  >
-                    <SelectTrigger className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold">
-                      <SelectValue placeholder="Auto-select first subject" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-2xl">
-                      {formData.subjects.length > 0 ? (
-                        formData.subjects.map((s) => (
-                          <SelectItem key={s} value={s} className="font-bold">
-                            {s}
-                          </SelectItem>
-                        ))
-                      ) : (
-                        <SelectItem value="none" disabled>
-                          Select subjects above first
-                        </SelectItem>
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Van Registration No.</Label>
+                        <Input
+                          placeholder="e.g. PB-02-AB-1234"
+                          value={formData.assignedVehicleRegistration}
+                          onChange={(e) => setFormData({ ...formData, assignedVehicleRegistration: e.target.value.toUpperCase() })}
+                          className="h-11 rounded-2xl bg-white dark:bg-slate-800 font-bold"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Van / Vehicle Model</Label>
+                        <Input
+                          placeholder="e.g. Force Traveller 24-Seater"
+                          value={formData.assignedVehicleModel}
+                          onChange={(e) => setFormData({ ...formData, assignedVehicleModel: e.target.value })}
+                          className="h-11 rounded-2xl bg-white dark:bg-slate-800 font-bold"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Driving License (DL No.)</Label>
+                        <Input
+                          placeholder="e.g. DL-0420110012345"
+                          value={formData.drivingLicenseNumber}
+                          onChange={(e) => setFormData({ ...formData, drivingLicenseNumber: e.target.value.toUpperCase() })}
+                          className="h-11 rounded-2xl bg-white dark:bg-slate-800 font-bold"
+                        />
+                      </div>
+
+                      <div className="space-y-1.5 sm:col-span-2 lg:col-span-4">
+                        <Label className="text-[10px] font-black uppercase text-muted-foreground">Assigned Transport Route</Label>
+                        <Input
+                          placeholder="e.g. Route 4: Amritsar Bus Stand -> Golden Temple -> School Campus"
+                          value={formData.assignedRoute}
+                          onChange={(e) => setFormData({ ...formData, assignedRoute: e.target.value })}
+                          className="h-11 rounded-2xl bg-white dark:bg-slate-800 font-bold"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Subjects Grid & Primary Subject (ONLY for Teaching Faculty) */}
+                {formData.facultyType === 'Teaching' && (
+                  <>
+                    <div className="space-y-3 pt-2">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-[11px] font-black uppercase tracking-wider text-slate-800 dark:text-slate-200">
+                          Subjects <span className="text-destructive">*</span>
+                        </Label>
+                        <span className="text-[10px] text-muted-foreground font-semibold">
+                          Select all subjects assigned to this teaching faculty member ({formData.subjects.length} selected)
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 p-4 rounded-2xl bg-slate-50/70 dark:bg-slate-800/50 border">
+                        {SUBJECT_OPTIONS.map((sub) => {
+                          const isSelected = formData.subjects.includes(sub);
+                          return (
+                            <label
+                              key={sub}
+                              className={`flex items-center gap-2.5 p-2 rounded-xl cursor-pointer transition-all border ${
+                                isSelected
+                                  ? 'bg-primary/10 border-primary text-primary font-black shadow-sm'
+                                  : 'bg-white dark:bg-slate-900 border-transparent hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium'
+                              }`}
+                            >
+                              <Checkbox
+                                checked={isSelected}
+                                onCheckedChange={() => handleSubjectToggle(sub)}
+                                className="rounded-md"
+                              />
+                              <span className="text-xs select-none">{sub}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Primary Subject Selection */}
+                    <div className="space-y-1.5 max-w-md">
+                      <Label className="text-[10px] font-black uppercase text-muted-foreground">Primary Subject</Label>
+                      <Select
+                        value={formData.primarySubject}
+                        onValueChange={(val) => setFormData({ ...formData, primarySubject: val })}
+                      >
+                        <SelectTrigger className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold">
+                          <SelectValue placeholder="Auto-select first subject" />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-2xl">
+                          {formData.subjects.length > 0 ? (
+                            formData.subjects.map((s) => (
+                              <SelectItem key={s} value={s} className="font-bold">
+                                {s}
+                              </SelectItem>
+                            ))
+                          ) : (
+                            <SelectItem value="none" disabled>
+                              Select subjects above first
+                            </SelectItem>
+                          )}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </>
+                )}
               </CardContent>
             </Card>
 

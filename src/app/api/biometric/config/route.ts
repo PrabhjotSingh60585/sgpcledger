@@ -174,7 +174,8 @@ export async function GET(req: Request) {
       data: baseConfig,
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.error('Failed to get biometric config:', error);
+    return NextResponse.json({ success: false, data: getResolvedConfig(), error: error.message }, { status: 200 });
   }
 }
 
@@ -234,6 +235,6 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error('Failed to save biometric config:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 200 });
   }
 }

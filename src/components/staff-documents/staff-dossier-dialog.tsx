@@ -533,10 +533,14 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
             <td class="val"><b>${currentEmp.facultyType || 'Teaching'}</b> (${currentEmp.contractType || 'Regular'})</td>
           </tr>
           <tr>
-            <th>Assigned Subjects</th>
+            <th>${(currentEmp.facultyType === 'Driver' || currentEmp.isDriver) ? 'Assigned Vehicle / Van' : currentEmp.facultyType === 'Teaching' ? 'Assigned Subjects' : 'Staff Role / Wing'}</th>
             <td colspan="3" class="val">
-              <b>Primary: ${currentEmp.primarySubject || 'N/A'}</b>
-              ${currentEmp.subjects && currentEmp.subjects.length > 0 ? ` | All: ${currentEmp.subjects.join(', ')}` : ''}
+              ${(currentEmp.facultyType === 'Driver' || currentEmp.isDriver)
+                ? `<b>Registration: ${currentEmp.assignedVehicleRegistration || 'Assigned Driver'}</b>${currentEmp.assignedVehicleModel ? ` | Model: ${currentEmp.assignedVehicleModel}` : ''}${currentEmp.drivingLicenseNumber ? ` | DL No: ${currentEmp.drivingLicenseNumber}` : ''}${currentEmp.assignedRoute ? ` | Route: ${currentEmp.assignedRoute}` : ''}`
+                : currentEmp.facultyType === 'Teaching'
+                ? `<b>Primary: ${currentEmp.primarySubject || 'N/A'}</b>${currentEmp.subjects && currentEmp.subjects.length > 0 ? ` | All: ${currentEmp.subjects.join(', ')}` : ''}`
+                : `<b>${currentEmp.facultyType || 'Non-Teaching'} Staff Member</b>`
+              }
             </td>
           </tr>
           <tr>

@@ -132,7 +132,7 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, key: null, keys: [] });
   } catch (error: any) {
     console.error('[Biometric API Key GET Error]:', error);
-    return NextResponse.json({ success: false, error: error?.message || 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ success: false, key: null, keys: [], error: error?.message || 'Internal server error' }, { status: 200 });
   }
 }
 
@@ -223,6 +223,6 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error('[Biometric API Key POST Error]:', error);
-    return NextResponse.json({ success: false, error: error?.message || 'Failed to generate key' }, { status: 500 });
+    return NextResponse.json({ success: false, error: error?.message || 'Failed to generate key' }, { status: 200 });
   }
 }

@@ -134,7 +134,7 @@ export async function GET() {
     });
   } catch (error: any) {
     console.error('API Test Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 200 });
   }
 }
 
@@ -212,6 +212,6 @@ export async function POST(req: Request) {
     }, { status: 200 });
   } catch (error: any) {
     console.error('Test API Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message }, { status: 200 });
   }
 }
