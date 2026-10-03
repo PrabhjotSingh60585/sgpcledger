@@ -3932,7 +3932,7 @@ export default function AttendanceManagementTab() {
         <TabsContent value="unmapped-mapping"><UnmappedBiometricTab /></TabsContent>
         <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
         <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>
-        <TabsContent value="detailed-report"><DetailedAttendanceReport activeTabMonth={month} activeTabYear={year} latestParseResult={parseResult} /></TabsContent>
+        <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
         <TabsContent value="individual"><IndividualAttendanceTab /></TabsContent>
         <TabsContent value="sql-api-console"><BiometricSqlConsole /></TabsContent>
       </Tabs>
