@@ -12,21 +12,21 @@ import { z } from 'zod';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
 } from '@/components/ui/dialog';
 import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
+    Form,
+    FormControl,
+    FormField,
+    FormItem,
+    FormLabel,
+    FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { ALL_CONTRACT_TYPES, type SalaryStructure, type EarningComponent, type DeductionComponent, type ContractType } from '@/lib/types';
@@ -35,15 +35,15 @@ import { DEFAULT_ELIGIBLE_INCREMENT_CONTRACT_TYPES } from '@/lib/salary-incremen
 import { Checkbox } from '@/components/ui/checkbox';
 import { Switch } from '@/components/ui/switch';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -75,25 +75,25 @@ const deductionComponentSchema = z.object({
 });
 
 const contractIncrementRuleSchema = z.object({
-  enabled: z.boolean().default(true),
-  type: z.enum(['Percentage', 'Fixed']).default('Percentage'),
-  value: z.coerce.number().min(0).default(0),
+    enabled: z.boolean().default(true),
+    type: z.enum(['Percentage', 'Fixed']).default('Percentage'),
+    value: z.coerce.number().min(0).default(0),
 });
 
 const structureFormSchema = z.object({
-  name: z.string().min(1, 'Structure name is required.'),
-  paymentMode: z.enum(['Fully SGPC Paid', 'Grant-in-Aid', 'Bill Mukta']),
-  predefinedGovernmentShare: z.coerce.number().optional(),
-  predefinedSgpcShare: z.coerce.number().optional(),
-  adjustableGovernmentShare: z.coerce.number().optional(),
-  adjustableSgpcShare: z.coerce.number().optional(),
-  liabilityPercentage: z.coerce.number().optional(),
-  applyMaxSgpcShareToAll: z.boolean().optional(),
-  enableContractTypeIncrements: z.boolean().default(true).optional(),
-  eligibleContractTypesForIncrement: z.array(z.string()).default(DEFAULT_ELIGIBLE_INCREMENT_CONTRACT_TYPES).optional(),
-  contractTypeIncrementRules: z.record(contractIncrementRuleSchema).optional(),
-  earnings: z.array(earningComponentSchema),
-  deductions: z.array(deductionComponentSchema),
+    name: z.string().min(1, 'Structure name is required.'),
+    paymentMode: z.enum(['Fully SGPC Paid', 'Grant-in-Aid', 'Bill Mukta']),
+    predefinedGovernmentShare: z.coerce.number().optional(),
+    predefinedSgpcShare: z.coerce.number().optional(),
+    adjustableGovernmentShare: z.coerce.number().optional(),
+    adjustableSgpcShare: z.coerce.number().optional(),
+    liabilityPercentage: z.coerce.number().optional(),
+    applyMaxSgpcShareToAll: z.boolean().optional(),
+    enableContractTypeIncrements: z.boolean().default(true).optional(),
+    eligibleContractTypesForIncrement: z.array(z.string()).default(DEFAULT_ELIGIBLE_INCREMENT_CONTRACT_TYPES).optional(),
+    contractTypeIncrementRules: z.record(contractIncrementRuleSchema).optional(),
+    earnings: z.array(earningComponentSchema),
+    deductions: z.array(deductionComponentSchema),
 });
 
 type StructureFormValues = z.infer<typeof structureFormSchema>;
@@ -152,31 +152,31 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                     <FormField control={form.control} name="paymentMode" render={({ field }) => (<FormItem><FormLabel>Payment Mode</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Fully SGPC Paid">Fully SGPC Paid</SelectItem><SelectItem value="Grant-in-Aid">Grant-in-Aid</SelectItem><SelectItem value="Bill Mukta">Bill Mukta</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
                 </div>
                 {paymentMode === 'Grant-in-Aid' && (
-                     <Card>
+                    <Card>
                         <CardHeader><CardTitle className='text-base'>Grant-in-Aid Split</CardTitle></CardHeader>
                         <CardContent className="space-y-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                              <FormField control={form.control} name="predefinedGovernmentShare" render={({ field }) => (<FormItem><FormLabel>Predefined Govt Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                              <FormField control={form.control} name="predefinedSgpcShare" render={({ field }) => (<FormItem><FormLabel>Predefined SGPC Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                              <FormField control={form.control} name="liabilityPercentage" render={({ field }) => (<FormItem><FormLabel>Liability (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                              <FormField control={form.control} name="adjustableGovernmentShare" render={({ field }) => (<FormItem><FormLabel>Adjustable Govt Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                              <FormField control={form.control} name="adjustableSgpcShare" render={({ field }) => (<FormItem><FormLabel>Adjustable SGPC Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                          </div>
-                           <FormField
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                                <FormField control={form.control} name="predefinedGovernmentShare" render={({ field }) => (<FormItem><FormLabel>Predefined Govt Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="predefinedSgpcShare" render={({ field }) => (<FormItem><FormLabel>Predefined SGPC Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="liabilityPercentage" render={({ field }) => (<FormItem><FormLabel>Liability (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="adjustableGovernmentShare" render={({ field }) => (<FormItem><FormLabel>Adjustable Govt Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                <FormField control={form.control} name="adjustableSgpcShare" render={({ field }) => (<FormItem><FormLabel>Adjustable SGPC Share (%)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                            </div>
+                            <FormField
                                 control={form.control}
                                 name="applyMaxSgpcShareToAll"
                                 render={({ field }) => (
-                                <FormItem className="flex items-center space-x-2 pt-2">
-                                    <FormControl>
-                                    <Checkbox
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                    />
-                                    </FormControl>
-                                    <FormLabel className="font-normal">
-                                        Automatically Apply Liability to All Employees
-                                    </FormLabel>
-                                </FormItem>
+                                    <FormItem className="flex items-center space-x-2 pt-2">
+                                        <FormControl>
+                                            <Checkbox
+                                                checked={field.value}
+                                                onCheckedChange={field.onChange}
+                                            />
+                                        </FormControl>
+                                        <FormLabel className="font-normal">
+                                            Automatically Apply Liability to All Employees
+                                        </FormLabel>
+                                    </FormItem>
                                 )}
                             />
                         </CardContent>
@@ -320,7 +320,7 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                                     {field.isCustom ? (
                                         <FormField control={form.control} name={`earnings.${index}.name`} render={({ field }) => (<FormItem className='flex-1'><FormControl><Input placeholder='Custom Earning Name' {...field} /></FormControl><FormMessage /></FormItem>)} />
                                     ) : <p className='font-medium text-sm'>{field.name}</p>}
-                                    {field.isCustom && <Button type="button" variant="ghost" size="icon" className='h-8 w-8 ml-2' onClick={() => removeEarning(index)}><Trash2 className='h-4 w-4 text-destructive'/></Button>}
+                                    {field.isCustom && <Button type="button" variant="ghost" size="icon" className='h-8 w-8 ml-2' onClick={() => removeEarning(index)}><Trash2 className='h-4 w-4 text-destructive' /></Button>}
                                 </div>
                                 <div className='grid grid-cols-2 md:grid-cols-5 gap-3 items-end'>
                                     <FormField control={form.control} name={`earnings.${index}.calculationType`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger className="h-9"><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Fixed">Fixed Amount</SelectItem><SelectItem value="Percentage">Percentage of Basic</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
@@ -332,12 +332,12 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                                                 <span className="text-[9px] text-muted-foreground font-semibold">Optional</span>
                                             </div>
                                             <FormControl>
-                                                <Input 
-                                                    type="number" 
-                                                    placeholder="e.g. 15000" 
+                                                <Input
+                                                    type="number"
+                                                    placeholder="e.g. 15000"
                                                     className="h-9"
-                                                    value={field.value ?? ''} 
-                                                    onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} 
+                                                    value={field.value ?? ''}
+                                                    onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
                                                 />
                                             </FormControl>
                                             <FormMessage />
@@ -377,7 +377,7 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                                     {field.isCustom ? (
                                         <FormField control={form.control} name={`deductions.${index}.name`} render={({ field }) => (<FormItem className='flex-1'><FormControl><Input placeholder='Custom Deduction Name' {...field} /></FormControl><FormMessage /></FormItem>)} />
                                     ) : <p className='font-medium text-sm'>{field.name}</p>}
-                                    {field.isCustom && <Button type="button" variant="ghost" size="icon" className='h-8 w-8 ml-2' onClick={() => removeDeduction(index)}><Trash2 className='h-4 w-4 text-destructive'/></Button>}
+                                    {field.isCustom && <Button type="button" variant="ghost" size="icon" className='h-8 w-8 ml-2' onClick={() => removeDeduction(index)}><Trash2 className='h-4 w-4 text-destructive' /></Button>}
                                 </div>
                                 <div className='grid grid-cols-2 md:grid-cols-5 gap-3 items-end'>
                                     <FormField control={form.control} name={`deductions.${index}.calculationType`} render={({ field }) => (<FormItem><FormLabel className="text-xs">Type</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger className="h-9"><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="Fixed">Fixed Amount</SelectItem><SelectItem value="Percentage">Percentage of Basic</SelectItem></SelectContent></Select><FormMessage /></FormItem>)} />
@@ -389,12 +389,12 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                                                 <span className="text-[9px] text-muted-foreground font-semibold">Optional</span>
                                             </div>
                                             <FormControl>
-                                                <Input 
-                                                    type="number" 
-                                                    placeholder="e.g. 15000" 
+                                                <Input
+                                                    type="number"
+                                                    placeholder="e.g. 15000"
                                                     className="h-9"
-                                                    value={field.value ?? ''} 
-                                                    onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))} 
+                                                    value={field.value ?? ''}
+                                                    onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
                                                 />
                                             </FormControl>
                                             <FormMessage />
@@ -430,41 +430,41 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
 }
 
 function AddStructureDialog() {
-  const { user } = useUser();
-  const { toast } = useToast();
-  const { addSalaryStructure } = useData();
-  const [open, setOpen] = React.useState(false);
+    const { user } = useUser();
+    const { toast } = useToast();
+    const { addSalaryStructure } = useData();
+    const [open, setOpen] = React.useState(false);
 
-  async function onSubmit(data: StructureFormValues) {
-    if (!user) return;
-    try {
-      await addSalaryStructure({ ...data, userId: user.uid } as any);
-      toast({ title: 'Success', description: 'New salary structure has been created.' });
-      setOpen(false);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    async function onSubmit(data: StructureFormValues) {
+        if (!user) return;
+        try {
+            await addSalaryStructure({ ...data, userId: user.uid } as any);
+            toast({ title: 'Success', description: 'New salary structure has been created.' });
+            setOpen(false);
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Error', description: e.message });
+        }
     }
-  }
 
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <PlusCircle className="mr-2 h-4 w-4" />
-          Create Structure
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Create New Salary Structure</DialogTitle>
-          <DialogDescription>
-            Define a new reusable set of rules for calculating salaries.
-          </DialogDescription>
-        </DialogHeader>
-        <StructureForm onSubmit={onSubmit} onCancel={() => setOpen(false)} submitText="Create Structure" />
-      </DialogContent>
-    </Dialog>
-  );
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button>
+                    <PlusCircle className="mr-2 h-4 w-4" />
+                    Create Structure
+                </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+                <DialogHeader>
+                    <DialogTitle>Create New Salary Structure</DialogTitle>
+                    <DialogDescription>
+                        Define a new reusable set of rules for calculating salaries.
+                    </DialogDescription>
+                </DialogHeader>
+                <StructureForm onSubmit={onSubmit} onCancel={() => setOpen(false)} submitText="Create Structure" />
+            </DialogContent>
+        </Dialog>
+    );
 }
 
 function EditStructureDialog({ structure }: { structure: SalaryStructure }) {
@@ -501,138 +501,138 @@ function EditStructureDialog({ structure }: { structure: SalaryStructure }) {
 }
 
 export default function SalaryStructuresTab() {
-  const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, currentUser, lockAllSalaryStructures, unlockAllSalaryStructures, isSuperAdmin } = useData();
-  const { toast } = useToast();
+    const { salaryStructures, isLoading, deleteSalaryStructure, updateSalaryStructure, currentUser, lockAllSalaryStructures, unlockAllSalaryStructures, isSuperAdmin } = useData();
+    const { toast } = useToast();
 
-  const handleToggleActive = async (structureId: string, isActive: boolean) => {
-    try {
-      await updateSalaryStructure(structureId, { isActive });
-      toast({ title: 'Success', description: `Structure has been ${isActive ? 'enabled' : 'disabled'}.` });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to update status.' });
-    }
-  };
+    const handleToggleActive = async (structureId: string, isActive: boolean) => {
+        try {
+            await updateSalaryStructure(structureId, { isActive });
+            toast({ title: 'Success', description: `Structure has been ${isActive ? 'enabled' : 'disabled'}.` });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to update status.' });
+        }
+    };
 
-  const handleLock = async (structureId: string, lock: boolean) => {
-    try {
-      await updateSalaryStructure(structureId, { isLocked: lock });
-      toast({ title: 'Success', description: `Structure has been ${lock ? 'locked' : 'unlocked'}.` });
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to update lock status.' });
-    }
-  };
+    const handleLock = async (structureId: string, lock: boolean) => {
+        try {
+            await updateSalaryStructure(structureId, { isLocked: lock });
+            toast({ title: 'Success', description: `Structure has been ${lock ? 'locked' : 'unlocked'}.` });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Error', description: 'Failed to update lock status.' });
+        }
+    };
 
 
-  return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <CardTitle>Salary Structures</CardTitle>
-            <CardDescription>
-              Create and manage templates for salary calculation. Inactive structures won't appear in processing forms.
-            </CardDescription>
-          </div>
-          <div className='flex items-center gap-2 mt-4 sm:mt-0'>
-             {isSuperAdmin && (
-                <>
-                    <Button size="sm" variant="destructive" onClick={lockAllSalaryStructures}><Lock className="mr-2 h-4 w-4" /> Lock All</Button>
-                    <Button size="sm" variant="outline" onClick={unlockAllSalaryStructures}><Unlock className="mr-2 h-4 w-4" /> Unlock All</Button>
-                </>
-             )}
-            <AddStructureDialog />
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <div className="space-y-4">
-            {isLoading ? <p>Loading structures...</p> 
-             : salaryStructures && salaryStructures.length > 0 ? (
-                salaryStructures.map(structure => (
-                    <div key={structure.id} className={cn("border p-4 rounded-md flex items-start justify-between transition-opacity", !(structure.isActive ?? true) && "opacity-60 bg-muted/30")}>
-                        <div className="flex-1">
-                            <div className="flex items-center gap-2">
-                                <p className="font-semibold flex items-center gap-2">{structure.isLocked && <Lock className='h-3 w-3 text-destructive' />} {structure.name}</p>
-                                {!(structure.isActive ?? true) && <Badge variant="outline">Disabled</Badge>}
-                            </div>
-                            <div className="flex items-center gap-2 flex-wrap mt-2">
-                                <Badge variant={structure.paymentMode === 'Grant-in-Aid' ? 'destructive' : 'secondary'}>{structure.paymentMode}</Badge>
-                                {structure.paymentMode === 'Grant-in-Aid' && (
-                                    <div className='flex items-center gap-1 text-xs text-muted-foreground'>
-                                        <span>Govt: {structure.predefinedGovernmentShare}%</span>
-                                        <ArrowRight className='h-3 w-3'/>
-                                        <span>SGPC: {structure.predefinedSgpcShare}%</span>
-                                    </div>
-                                )}
-                                {structure.enableContractTypeIncrements !== false && structure.eligibleContractTypesForIncrement && structure.eligibleContractTypesForIncrement.length > 0 ? (
-                                    <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 gap-1 font-semibold">
-                                        <TrendingUp className="h-3 w-3" />
-                                        Increments: {structure.eligibleContractTypesForIncrement.join(', ')}
-                                    </Badge>
-                                ) : (
-                                    <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-600 border-slate-200">
-                                        Increments: Regular, Contract
-                                    </Badge>
-                                )}
-                                {structure.earnings?.filter(e => Boolean(e.ceilingCap && e.ceilingCap > 0)).map(e => (
-                                    <Badge key={e.id} variant="outline" className="text-[10px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-300 font-semibold">
-                                        Cap {e.name}: ₹{e.ceilingCap?.toLocaleString('en-IN')}
-                                    </Badge>
-                                ))}
-                                {structure.deductions?.filter(d => Boolean(d.ceilingCap && d.ceilingCap > 0)).map(d => (
-                                    <Badge key={d.id} variant="outline" className="text-[10px] bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-300 font-semibold">
-                                        Cap {d.name}: ₹{d.ceilingCap?.toLocaleString('en-IN')}
-                                    </Badge>
-                                ))}
-                            </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                             <div className="flex items-center space-x-2 mr-4 bg-muted/50 p-1.5 px-3 rounded-full border">
-                                <Switch 
-                                    id={`active-${structure.id}`} 
-                                    checked={structure.isActive ?? true} 
-                                    onCheckedChange={(checked) => handleToggleActive(structure.id, checked)}
-                                    disabled={structure.isLocked}
-                                />
-                                <Label htmlFor={`active-${structure.id}`} className="text-xs font-bold cursor-pointer">
-                                    {(structure.isActive ?? true) ? 'Enabled' : 'Disabled'}
-                                </Label>
-                            </div>
-                             {isSuperAdmin && (
-                                structure.isLocked ? (
-                                    <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleLock(structure.id, false)}><Unlock className="h-4 w-4" /></Button>
-                                ) : (
-                                    <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleLock(structure.id, true)}><Lock className="h-4 w-4" /></Button>
-                                )
-                            )}
-                            <EditStructureDialog structure={structure} />
-                            <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                    <Button variant="destructive" size="icon" className="h-8 w-8" disabled={structure.isLocked}>
-                                        <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                            This will permanently delete the "{structure.name}" structure. This cannot be undone.
-                                        </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction onClick={() => deleteSalaryStructure(structure.id)}>Delete</AlertDialogAction>
-                                    </AlertDialogFooter>
-                                </AlertDialogContent>
-                            </AlertDialog>
-                        </div>
+    return (
+        <Card>
+            <CardHeader>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <CardTitle>Salary Structures</CardTitle>
+                        <CardDescription>
+                            Create and manage templates for salary calculation. Inactive structures won't appear in processing forms.
+                        </CardDescription>
                     </div>
-                ))
-            ) : (
-                <p className="text-sm text-muted-foreground text-center py-8">No salary structures created yet.</p>
-            )}
-        </div>
-      </CardContent>
-    </Card>
-  );
+                    <div className='flex items-center gap-2 mt-4 sm:mt-0'>
+                        {isSuperAdmin && (
+                            <>
+                                <Button size="sm" variant="destructive" onClick={lockAllSalaryStructures}><Lock className="mr-2 h-4 w-4" /> Lock All</Button>
+                                <Button size="sm" variant="outline" onClick={unlockAllSalaryStructures}><Unlock className="mr-2 h-4 w-4" /> Unlock All</Button>
+                            </>
+                        )}
+                        <AddStructureDialog />
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <div className="space-y-4">
+                    {isLoading ? <p>Loading structures...</p>
+                        : salaryStructures && salaryStructures.length > 0 ? (
+                            salaryStructures.map(structure => (
+                                <div key={structure.id} className={cn("border p-4 rounded-md flex items-start justify-between transition-opacity", !(structure.isActive ?? true) && "opacity-60 bg-muted/30")}>
+                                    <div className="flex-1">
+                                        <div className="flex items-center gap-2">
+                                            <p className="font-semibold flex items-center gap-2">{structure.isLocked && <Lock className='h-3 w-3 text-destructive' />} {structure.name}</p>
+                                            {!(structure.isActive ?? true) && <Badge variant="outline">Disabled</Badge>}
+                                        </div>
+                                        <div className="flex items-center gap-2 flex-wrap mt-2">
+                                            <Badge variant={structure.paymentMode === 'Grant-in-Aid' ? 'destructive' : 'secondary'}>{structure.paymentMode}</Badge>
+                                            {structure.paymentMode === 'Grant-in-Aid' && (
+                                                <div className='flex items-center gap-1 text-xs text-muted-foreground'>
+                                                    <span>Govt: {structure.predefinedGovernmentShare}%</span>
+                                                    <ArrowRight className='h-3 w-3' />
+                                                    <span>SGPC: {structure.predefinedSgpcShare}%</span>
+                                                </div>
+                                            )}
+                                            {structure.enableContractTypeIncrements !== false && structure.eligibleContractTypesForIncrement && structure.eligibleContractTypesForIncrement.length > 0 ? (
+                                                <Badge variant="outline" className="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200 gap-1 font-semibold">
+                                                    <TrendingUp className="h-3 w-3" />
+                                                    Increments: {structure.eligibleContractTypesForIncrement.join(', ')}
+                                                </Badge>
+                                            ) : (
+                                                <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-600 border-slate-200">
+                                                    Increments: Regular, Contract
+                                                </Badge>
+                                            )}
+                                            {structure.earnings?.filter(e => Boolean(e.ceilingCap && e.ceilingCap > 0)).map(e => (
+                                                <Badge key={e.id} variant="outline" className="text-[10px] bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-300 font-semibold">
+                                                    Cap {e.name}: ₹{e.ceilingCap?.toLocaleString('en-IN')}
+                                                </Badge>
+                                            ))}
+                                            {structure.deductions?.filter(d => Boolean(d.ceilingCap && d.ceilingCap > 0)).map(d => (
+                                                <Badge key={d.id} variant="outline" className="text-[10px] bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-300 font-semibold">
+                                                    Cap {d.name}: ₹{d.ceilingCap?.toLocaleString('en-IN')}
+                                                </Badge>
+                                            ))}
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <div className="flex items-center space-x-2 mr-4 bg-muted/50 p-1.5 px-3 rounded-full border">
+                                            <Switch
+                                                id={`active-${structure.id}`}
+                                                checked={structure.isActive ?? true}
+                                                onCheckedChange={(checked) => handleToggleActive(structure.id, checked)}
+                                                disabled={structure.isLocked}
+                                            />
+                                            <Label htmlFor={`active-${structure.id}`} className="text-xs font-bold cursor-pointer">
+                                                {(structure.isActive ?? true) ? 'Enabled' : 'Disabled'}
+                                            </Label>
+                                        </div>
+                                        {isSuperAdmin && (
+                                            structure.isLocked ? (
+                                                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleLock(structure.id, false)}><Unlock className="h-4 w-4" /></Button>
+                                            ) : (
+                                                <Button variant="destructive" size="icon" className="h-8 w-8" onClick={() => handleLock(structure.id, true)}><Lock className="h-4 w-4" /></Button>
+                                            )
+                                        )}
+                                        <EditStructureDialog structure={structure} />
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="destructive" size="icon" className="h-8 w-8" disabled={structure.isLocked}>
+                                                    <Trash2 className="h-4 w-4" />
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                        This will permanently delete the "{structure.name}" structure. This cannot be undone.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => deleteSalaryStructure(structure.id)}>Delete</AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </div>
+                                </div>
+                            ))
+                        ) : (
+                            <p className="text-sm text-muted-foreground text-center py-8">No salary structures created yet.</p>
+                        )}
+                </div>
+            </CardContent>
+        </Card>
+    );
 }
