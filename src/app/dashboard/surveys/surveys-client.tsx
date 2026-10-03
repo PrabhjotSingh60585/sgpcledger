@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
+import { cn } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';

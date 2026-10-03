@@ -583,6 +583,9 @@ export type Salary = {
   da: number;
   medicalAllowance: number;
   advance: number;
+  advanceDeduction?: number;
+  totalDeductions?: number;
+  totalEarnings?: number;
   otherAllowances: number;
   employerEpf: number;
   employerEsi: number;
@@ -594,6 +597,7 @@ export type Salary = {
   recovery: number;
   otherDeductions: number;
   netSalary: number;
+  netPayable?: number;
   status: 'draft' | 'review' | 'submitted' | 'approved' | 'pending';
   isLocked?: boolean;
   pendingReason?: string | null;
