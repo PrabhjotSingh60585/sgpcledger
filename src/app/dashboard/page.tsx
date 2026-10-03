@@ -24,7 +24,7 @@ import { Wallet, GraduationCap, BookOpen } from 'lucide-react';
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { currentUserRole, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
+  const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
   const roleType = (isSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'branch' | 'user';
