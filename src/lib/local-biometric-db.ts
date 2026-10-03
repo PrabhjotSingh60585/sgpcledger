@@ -336,8 +336,13 @@ export async function fetchMysqlPunches(options?: FetchBiometricOptions): Promis
 
     if (!mysqlHost || !mysqlDatabase || !mysqlUser || !mysql) return [];
 
-    const isCloud = !!(process.env.VERCEL || process.env.FIREBASE_APP_HOSTING || process.env.K_SERVICE);
-    if (isCloud && isPrivateIp(mysqlHost)) {
+    const isCloud = !!(
+      process.env.VERCEL ||
+      process.env.FIREBASE_APP_HOSTING ||
+      process.env.K_SERVICE ||
+      process.env.NODE_ENV === 'production'
+    );
+    if (isCloud && (isPrivateIp(mysqlHost) || mysqlHost === 'localhost' || mysqlHost === '127.0.0.1')) {
       return [];
     }
 
@@ -349,7 +354,7 @@ export async function fetchMysqlPunches(options?: FetchBiometricOptions): Promis
       password: mysqlPassword || '',
       database: mysqlDatabase,
       port: mysqlPort,
-      connectTimeout: 5000,
+      connectTimeout: 2000,
     });
 
     const limitClause = options?.limit ? `LIMIT ${options.limit}` : 'LIMIT 5000';

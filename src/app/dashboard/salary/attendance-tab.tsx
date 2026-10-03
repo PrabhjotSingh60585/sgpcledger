@@ -681,8 +681,13 @@ function BiometricUploadCard() {
 
     // Fetch SQL & Hardware Config from sql-webhook API (branch-aware)
     const branchParam = currentBranchId ? `?branchId=${encodeURIComponent(currentBranchId)}` : '';
-    fetch(`/api/biometric/sql-webhook${branchParam}`).then(r=>r.json()).then(res => {
-      if (!isMounted) return;
+    fetch(`/api/biometric/sql-webhook${branchParam}`)
+      .then(r => {
+        if (!r.ok || !(r.headers.get('content-type') || '').includes('application/json')) return null;
+        return r.json();
+      })
+      .then(res => {
+        if (!isMounted || !res) return;
       if (res.success && res.sqlConfig) {
         if (res.sqlConfig.host) setMysqlHost(res.sqlConfig.host);
         if (res.sqlConfig.port) setMysqlPort(String(res.sqlConfig.port));
@@ -734,11 +739,15 @@ function BiometricUploadCard() {
           },
         }),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned status ${res.status}. Please check network or biometric service.`);
+      }
       const data = await res.json();
-      if (data.success) {
+      if (data && data.success) {
         toast({ title: 'Configuration Saved 🟢', description: 'Hardware, SQL database & column mappings updated.' });
       } else {
-        throw new Error(data.error);
+        throw new Error(data?.error || 'Failed to save configuration');
       }
     } catch(e:any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
@@ -764,11 +773,15 @@ function BiometricUploadCard() {
             table: mysqlTable || 'AttendanceLogs',
           }),
         });
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          throw new Error(`Server returned status ${res.status}. Endpoint unreachable.`);
+        }
         const data = await res.json();
-        if (data.success) {
+        if (data && data.success) {
           toast({ title: 'SQL Connection Verified 🟢', description: data.message });
         } else {
-          toast({ variant: 'destructive', title: 'Connection Failed', description: data.error });
+          toast({ variant: 'destructive', title: 'Connection Failed', description: data?.error || 'Connection failed' });
         }
       } else {
         const res = await fetch('/api/biometric/test', {
@@ -780,11 +793,15 @@ function BiometricUploadCard() {
             port: parseInt(localPort),
           }),
         });
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+          throw new Error(`Server returned status ${res.status}. Test endpoint unreachable.`);
+        }
         const data = await res.json();
-        if (data.success) {
+        if (data && data.success) {
           toast({ title: 'Device Ping Successful 🟢', description: data.message });
         } else {
-          toast({ variant: 'destructive', title: 'Ping Failed', description: data.error });
+          toast({ variant: 'destructive', title: 'Ping Failed', description: data?.error || 'Ping failed' });
         }
       }
     } catch (e:any) {
@@ -814,9 +831,14 @@ function BiometricUploadCard() {
         }),
       });
 
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned status ${res.status}. Please check endpoint configuration.`);
+      }
+
       const data = await res.json();
-      if (!data.success) {
-        throw new Error(data.error || 'Failed to pull live biometric punches.');
+      if (!data || !data.success) {
+        throw new Error(data?.error || 'Failed to pull live biometric punches.');
       }
 
       const rawPunches = data.punches || [];
@@ -2839,8 +2861,16 @@ function UnmappedBiometricTab() {
       const res = await fetch(
         `/api/biometric/sql-webhook?branchId=${currentBranchId}&startDate=${startDate}&endDate=${endDate}&limit=1000`
       );
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        console.warn('Biometric webhook endpoint returned non-JSON response:', res.status);
+        setUnmappedList([]);
+        setDataTable([]);
+        return;
+      }
+
       const data = await res.json();
-      if (data.success) {
+      if (data && data.success) {
         setUnmappedList(data.unmappedList || []);
         setDataTable(data.dataTable || []);
         setTotalRecords(data.totalRecords || 0);
@@ -2848,15 +2878,11 @@ function UnmappedBiometricTab() {
         setUnmappedPunchesCount(data.unmappedPunchesCount || 0);
       }
     } catch (err: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Query Failed',
-        description: err.message,
-      });
+      console.warn('fetchUnmappedData notice:', err.message);
     } finally {
       setIsLoading(false);
     }
-  }, [currentBranchId, startDate, endDate, toast]);
+  }, [currentBranchId, startDate, endDate]);
 
   React.useEffect(() => {
     fetchUnmappedData();
@@ -2881,8 +2907,13 @@ function UnmappedBiometricTab() {
         }),
       });
 
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned status ${res.status}.`);
+      }
+
       const data = await res.json();
-      if (data.success) {
+      if (data && data.success) {
         const empName = employees.find((e) => e.id === employeeId)?.name || 'staff member';
         toast({
           title: 'Mapped Successfully 🟢',
@@ -2890,7 +2921,7 @@ function UnmappedBiometricTab() {
         });
         fetchUnmappedData();
       } else {
-        throw new Error(data.error);
+        throw new Error(data?.error || 'Failed to map ID');
       }
     } catch (err: any) {
       toast({
@@ -2914,15 +2945,21 @@ function UnmappedBiometricTab() {
           branchId: currentBranchId,
         }),
       });
+
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned status ${res.status}.`);
+      }
+
       const data = await res.json();
-      if (data.success) {
+      if (data && data.success) {
         toast({
           title: 'Auto-Match Completed 🟢',
           description: data.message || `Auto-mapped ${data.mappedCount || 0} records.`,
         });
         fetchUnmappedData();
       } else {
-        throw new Error(data.error);
+        throw new Error(data?.error || 'Failed to auto-map records');
       }
     } catch (err: any) {
       toast({
@@ -3550,9 +3587,12 @@ export default function AttendanceManagementTab() {
   React.useEffect(() => {
     if (!currentBranchId) return;
     fetch(`/api/biometric/sql-webhook?branchId=${currentBranchId}&limit=500`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok || !(r.headers.get('content-type') || '').includes('application/json')) return null;
+        return r.json();
+      })
       .then((res) => {
-        if (res.success && res.unmappedCount !== undefined) {
+        if (res && res.success && res.unmappedCount !== undefined) {
           setUnmappedBadgeCount(res.unmappedCount);
         }
       })

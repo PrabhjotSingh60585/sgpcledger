@@ -1007,6 +1007,21 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const markNotificationAsRead = React.useCallback(async (id: string) => { if (user && db) await updateDoc(doc(db, 'users', user.uid, 'notifications', id), { read: true }); }, [user, db]);
   const deleteNotification = React.useCallback(async (id: string) => { if (user && db) await deleteDoc(doc(db, 'users', user.uid, 'notifications', id)); }, [user, db]);
+  const addSystemNotification = React.useCallback(async (t: string, m: string, ty: NotificationType, tid?: string) => {
+    const target = tid || user?.uid;
+    if (target && db) {
+      const id = uuidv4();
+      await setDoc(doc(db, 'users', target, 'notifications', id), {
+        id,
+        userId: target,
+        title: t,
+        message: m,
+        type: ty,
+        createdAt: new Date().toISOString(),
+        read: false,
+      });
+    }
+  }, [user, db]);
   const saveBiometricData = React.useCallback(async (d: BiometricRecord[]) => {
     if (!branchRootId) return;
     const cleanData = JSON.parse(JSON.stringify(d || []));

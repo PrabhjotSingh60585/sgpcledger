@@ -99,8 +99,14 @@ export function BiometricSqlConsole() {
       const branchParam = activeBranch && activeBranch !== 'all' ? `&branchId=${encodeURIComponent(activeBranch)}` : '';
       const url = `/api/biometric/sql-webhook?limit=500&startDate=${startDate}&endDate=${endDate}&table=${encodeURIComponent(sqlTable)}${branchParam}`;
       const res = await fetch(url);
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        console.warn('[Biometric SQL Console] Endpoint returned non-JSON response:', res.status);
+        setDataSource('Standby / Offline');
+        return;
+      }
       const data = await res.json();
-      if (data.success) {
+      if (data && data.success) {
         setDataTable(data.dataTable || []);
         setDataSource(data.dataSource || 'local_cache');
         setSqlError(data.sqlError || null);
@@ -126,11 +132,7 @@ export function BiometricSqlConsole() {
         }
       }
     } catch (e: any) {
-      toast({
-        title: 'Query Failed',
-        description: e.message,
-        variant: 'destructive',
-      });
+      console.warn('[Biometric SQL Console] Query notice:', e.message);
     } finally {
       setIsLoading(false);
     }
@@ -170,8 +172,13 @@ export function BiometricSqlConsole() {
         }),
       });
 
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned status ${res.status}. Check endpoint or network.`);
+      }
+
       const data = await res.json();
-      if (data.success) {
+      if (data && data.success) {
         toast({
           title: isPunjabi ? 'SQL ਸੰਰਚਨਾ ਸੁਰੱਖਿਅਤ ਕੀਤੀ ਗਈ 🟢' : 'SQL Configuration Saved 🟢',
           description: isPunjabi
@@ -180,7 +187,7 @@ export function BiometricSqlConsole() {
         });
         fetchLiveTable();
       } else {
-        toast({ title: 'Save Failed', description: data.error, variant: 'destructive' });
+        toast({ title: 'Save Failed', description: data?.error || 'Failed to save configuration', variant: 'destructive' });
       }
     } catch (e: any) {
       toast({ title: 'Network Error', description: e.message, variant: 'destructive' });
@@ -206,8 +213,13 @@ export function BiometricSqlConsole() {
         }),
       });
 
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error(`Server returned status ${res.status}. Check endpoint or network.`);
+      }
+
       const data = await res.json();
-      if (data.success) {
+      if (data && data.success) {
         toast({
           title: isPunjabi ? 'SQL ਕੁਨੈਕਸ਼ਨ ਸਫਲ 🟢' : 'SQL Connection Verified 🟢',
           description: data.message,

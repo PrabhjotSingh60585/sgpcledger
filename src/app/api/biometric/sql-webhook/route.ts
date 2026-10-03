@@ -20,6 +20,15 @@ import fs from 'fs';
 
 export const dynamic = 'force-dynamic';
 
+function getSafeAdminDb() {
+  try {
+    return getAdminDb();
+  } catch (err: any) {
+    console.warn('[SQL Webhook] Safe Admin DB notice:', err?.message);
+    return null;
+  }
+}
+
 function getResolvedSqlConfig() {
   let diskConfig: any = {};
   try {
@@ -61,7 +70,7 @@ export async function GET(req: Request) {
 
     // Load cloud Firestore biometric config if available (branch-specific first, then global)
     try {
-      const adminDb = getAdminDb();
+      const adminDb = getSafeAdminDb();
       if (adminDb) {
         let loaded = false;
         if (branchId) {
@@ -162,7 +171,7 @@ export async function GET(req: Request) {
 
       // Merge with Firestore logs
       try {
-        const adminDb = getAdminDb();
+        const adminDb = getSafeAdminDb();
         if (adminDb) {
           let q: any = adminDb.collection('attendance_logs');
           if (branchId) q = q.where('branchId', '==', branchId);
@@ -198,7 +207,7 @@ export async function GET(req: Request) {
     }
 
     // 3. Employee cross-reference to compute Mapped vs Unmapped Biometric IDs
-    const adminDb = getAdminDb();
+    const adminDb = getSafeAdminDb();
     const employeeMap = new Map<string, any>(); // biometricId -> employee
     const employeesList: any[] = [];
 
@@ -288,7 +297,13 @@ export async function GET(req: Request) {
     const mappedCount = liveRows.filter((r) => r.isMapped).length;
     const unmappedPunchesCount = liveRows.length - mappedCount;
 
-    const webhookEndpoint = `${req.headers.get('origin') || 'https://sgpcledger.vercel.app'}/api/biometric/sql-webhook`;
+    let origin = 'https://sgpcledger.org';
+    try {
+      if (req.url) origin = new URL(req.url).origin;
+    } catch (_) {
+      origin = req.headers.get('origin') || 'https://sgpcledger.org';
+    }
+    const webhookEndpoint = `${origin}/api/biometric/sql-webhook`;
 
     return NextResponse.json({
       success: true,
@@ -310,9 +325,15 @@ export async function GET(req: Request) {
       unmappedCount: unmappedList.length,
       unmappedList,
       dataTable: liveRows,
+    }, {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error.message }, {
+      status: 200, // Return 200 with success: false to prevent reverse-proxies from converting 500 into HTML error page!
+      headers: { 'Content-Type': 'application/json' },
+    });
   }
 }
 
