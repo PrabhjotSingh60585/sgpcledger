@@ -56,6 +56,7 @@ import {
   Check,
   Globe,
   SlidersHorizontal,
+  ChevronUp,
   ChevronDown,
   Zap,
   Edit3,
@@ -320,6 +321,7 @@ export function AttendanceSpreadsheetDialog({
   const [overrideValueInput, setOverrideValueInput] = React.useState<string>('');
   const [overrideFormulaInput, setOverrideFormulaInput] = React.useState<string>('');
   const [isBiometricSyncing, setIsBiometricSyncing] = React.useState(false);
+  const [formulaBarInput, setFormulaBarInput] = React.useState<string>('');
   const spreadsheetScrollRef = React.useRef<HTMLDivElement>(null);
 
   const handleScrollSpreadsheetTop = () => {
