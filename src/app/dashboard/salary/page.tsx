@@ -12,7 +12,6 @@ import ApplyTab from './apply-tab';
 import AttendanceTab from './attendance-tab';
 import SalaryAuditTab from './salary-audit-tab';
 import { UserProfile, Salary } from '@/lib/types';
-import ApprovalsTab from './approvals-tab';
 import DraftsTab from './drafts-tab';
 import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
@@ -34,15 +33,15 @@ export default function SalaryManagementPage() {
   const { currentUserRole, allUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, currentUserProfile, salaries, getEntityName, getUserName, isLoading, currentUser } = useData();
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
-  // Admin defaults to Approval Desk; branch/staff to Staff Data
-  const [activeTab, setActiveTab] = React.useState(isAdmin ? 'approvals' : 'employees');
+  // Admin defaults to Final Review; branch/staff to Staff Data
+  const [activeTab, setActiveTab] = React.useState(isAdmin ? 'review' : 'employees');
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
 
   // Reactively set default tab once role resolves from context (handles late hydration)
   React.useEffect(() => {
-    if (isAdmin) setActiveTab(prev => prev === 'employees' ? 'approvals' : prev);
+    if (isAdmin) setActiveTab(prev => prev === 'employees' || prev === 'approvals' ? 'review' : prev);
   }, [isAdmin]);
 
   const handleEditRequest = (id: string) => {
@@ -62,17 +61,16 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => !currentUserProfile?.assignedDuties || currentUserProfile?.assignedDuties[perm] !== false;
 
-    // Central administrators: Data Approval Desk, Salary Audit (with Matched/Mismatch toggle), Staff Data, Salary Setup, Attendance, Calculator, Drafts, Final Review
+    // Central administrators: Final Review, Salary Audit, Staff Data, Salary Setup, Attendance, Calculator, Drafts
     if (isAdmin) {
       return [
-        { value: 'approvals', label: 'Data Approval Desk', icon: ShieldCheck },
+        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
     } else if (isBranch || isBabaAjapalUser) {
       return [
@@ -81,7 +79,6 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
-        { value: 'approvals', label: 'Approved Salaries', icon: ShieldCheck },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
@@ -92,7 +89,6 @@ export default function SalaryManagementPage() {
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
-        (can('canManageSalaryApprovals') || isBranch) && { value: 'approvals', label: 'Approved Salaries', icon: ShieldCheck },
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
@@ -237,10 +233,14 @@ export default function SalaryManagementPage() {
             <TabsContent value="attendance" className="m-0 focus-visible:ring-0">
                 <AttendanceTab />
             </TabsContent>
-            <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
-                <ApprovalsTab navigateToTab={setActiveTab} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
-            </TabsContent>
             <TabsContent value="review" className="m-0 focus-visible:ring-0">
+                <div className="flex flex-col gap-6">
+                  <FinalSubmitTab navigateToTab={setActiveTab} />
+                  <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
+                </div>
+            </TabsContent>
+            {/* Backward-compatibility alias for approvals */}
+            <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
                 <div className="flex flex-col gap-6">
                   <FinalSubmitTab navigateToTab={setActiveTab} />
                   <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>

@@ -20,7 +20,8 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap } from 'lucide-react';
+import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap, FileSpreadsheet, Download } from 'lucide-react';
+import { exportSalariesToExcel, exportSalariesToPdf } from '@/lib/salary-export-helpers';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -759,6 +760,35 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     }
   };
 
+  const handleExportApproved = (formatType: 'excel' | 'pdf') => {
+    if (!approvedSalaries.length) {
+      toast({ variant: 'destructive', title: 'No Records', description: 'No approved salary records to export.' });
+      return;
+    }
+    const periodText = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+    const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || (selectedUser?.displayName) || 'Payroll Desk';
+
+    if (formatType === 'excel') {
+      exportSalariesToExcel(approvedSalaries, employees, employeeGroups, {
+        title: 'Approved Salary Disbursement Register',
+        filename: `Approved_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
+        periodText,
+        branchName,
+        statusType: 'Approved',
+      });
+      toast({ title: 'Excel Exported', description: 'Approved salary register downloaded successfully.' });
+    } else {
+      exportSalariesToPdf(approvedSalaries, employees, employeeGroups, {
+        title: 'Consolidated Salary Disbursement Register',
+        filename: `Approved_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
+        periodText,
+        branchName,
+        statusType: 'Approved',
+      });
+      toast({ title: 'PDF Exported', description: 'Approved salary PDF order downloaded successfully.' });
+    }
+  };
+
   const sortedGroups = React.useMemo(() => [...(employeeGroups || [])].sort((a,b) => (Number(a.srNo) || 999) - (Number(b.srNo) || 999)), [employeeGroups]);
   const selectedGroup = React.useMemo(() => (employeeGroups || []).find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
 
@@ -783,9 +813,33 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
 
         <Card className="rounded-[3rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
             <CardHeader className="bg-primary/5 border-b py-8 px-10 text-slate-900">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 text-slate-900">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 text-slate-900 gap-4">
                     <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Audit Status Console</CardTitle>
-                    <div className="flex items-center gap-3 text-slate-900">
+                    <div className="flex flex-wrap items-center gap-2.5 text-slate-900">
+                        {approvedSalaries.length > 0 && (
+                            <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleExportApproved('excel')}
+                                  className="h-11 rounded-2xl font-bold text-xs gap-1.5 border-emerald-600/30 text-emerald-800 bg-white hover:bg-emerald-50 shadow-xs active:scale-95 transition-all"
+                                >
+                                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                                  Export Approved (.xlsx)
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleExportApproved('pdf')}
+                                  className="h-11 rounded-2xl font-bold text-xs gap-1.5 border-rose-600/30 text-rose-800 bg-white hover:bg-rose-50 shadow-xs active:scale-95 transition-all"
+                                >
+                                  <FileText className="h-4 w-4 text-rose-600" />
+                                  Export Approved (PDF)
+                                </Button>
+                            </>
+                        )}
                         {isAdmin && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-primary text-white" onClick={handleApproveAll}><ShieldCheck className="h-4 w-4 text-amber-400" /> Batch Approve All</Button>}
                         {isBranch && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-blue-600 text-white" onClick={handleNotifyAdmin}><ShieldCheck className="h-4 w-4 text-amber-400" /> Forward to Admin</Button>}
                         {selectedGroup && <GroupEvidenceHub group={selectedGroup} />}
