@@ -375,18 +375,6 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                     <SalaryTable salaries={pendingSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['retract', 'delete']} />
                 </AccordionContent>
             </AccordionItem>
-             <AccordionItem value="approved">
-                <AccordionTrigger>
-                     <div className='flex items-center gap-2'>
-                        <h3 className='text-lg font-semibold'>Approved Salaries</h3>
-                        <Badge>{approvedSalaries.length}</Badge>
-                    </div>
-                </AccordionTrigger>
-                <AccordionContent>
-                    <p className='text-sm text-muted-foreground mb-4'>These salaries have been approved by an administrator and are final. No further actions can be taken.</p>
-                    <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['preview']} />
-                </AccordionContent>
-            </AccordionItem>
         </Accordion>
       </CardContent>
     </Card>

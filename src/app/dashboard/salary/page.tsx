@@ -4,6 +4,7 @@ import * as React from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import SalaryTab from './salary-tab';
 import EmployeesTab from './employees-tab';
+import SalarySetupTab from './salary-setup-tab';
 import ManageTab from './manage-tab';
 import { useData } from '@/context/data-context';
 import FullReviewTab from './full-review-tab';
@@ -15,6 +16,7 @@ import ApprovalsTab from './approvals-tab';
 import DraftsTab from './drafts-tab';
 import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
+import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import Link from 'next/link';
 import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet, Fingerprint } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -60,14 +62,13 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => !currentUserProfile?.assignedDuties || currentUserProfile?.assignedDuties[perm] !== false;
 
-    // Central administrators: Data Approval Desk, Salary Audit (with Matched/Mismatch toggle), Staff Data, Structure, Bulk Update, Attendance, Calculator, Drafts, Final Review
+    // Central administrators: Data Approval Desk, Salary Audit (with Matched/Mismatch toggle), Staff Data, Salary Setup, Attendance, Calculator, Drafts, Final Review
     if (isAdmin) {
       return [
         { value: 'approvals', label: 'Data Approval Desk', icon: ShieldCheck },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'employees', label: 'Staff Data', icon: Users },
-        { value: 'config', label: 'Salary Structure', icon: Settings2 },
-        { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
+        { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
@@ -76,8 +77,7 @@ export default function SalaryManagementPage() {
     } else if (isBranch || isBabaAjapalUser) {
       return [
         { value: 'employees', label: 'Staff Data', icon: Users },
-        { value: 'config', label: 'Salary Structure', icon: Settings2 },
-        { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
+        { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
@@ -88,8 +88,7 @@ export default function SalaryManagementPage() {
     } else {
       return [
         (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
-        can('canManageSalaryConfig') && { value: 'config', label: 'Salary Structure', icon: Settings2 },
-        can('canApplyBulkSettings') && { value: 'apply', label: 'Bulk Update', icon: LayoutDashboard },
+        (can('canManageSalaryConfig') || can('canApplyBulkSettings')) && { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
@@ -147,6 +146,7 @@ export default function SalaryManagementPage() {
                     setActiveTab('drafts');
                 }}
             />
+            <ExportStaffExcelDialog />
             {isAdmin && (
                 <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1 rounded-xl border shadow-sm group">
                     <div className="flex items-center gap-1 px-1.5">
@@ -215,14 +215,18 @@ export default function SalaryManagementPage() {
         </div>
 
         <div className="pt-2">
+            <TabsContent value="setup" className="m-0 focus-visible:ring-0">
+                <SalarySetupTab />
+            </TabsContent>
+            {/* Backward compatibility aliases */}
             <TabsContent value="config" className="m-0 focus-visible:ring-0">
-                <ManageTab />
+                <SalarySetupTab />
+            </TabsContent>
+            <TabsContent value="apply" className="m-0 focus-visible:ring-0">
+                <SalarySetupTab />
             </TabsContent>
             <TabsContent value="employees" className="m-0 focus-visible:ring-0">
                 <EmployeesTab />
-            </TabsContent>
-            <TabsContent value="apply" className="m-0 focus-visible:ring-0">
-                <ApplyTab />
             </TabsContent>
             <TabsContent value="process" className="m-0 focus-visible:ring-0">
                 <SalaryTab salaryToEditId={salaryToEditId} setSalaryToEditId={setSalaryToEditId} />

@@ -738,6 +738,19 @@ export function LeaveHubClient() {
                     {(isAdmin || isBranch || isHR) && (
                         <>
                             <SetLeaveBalanceDialog />
+                            <SetLeaveBalanceDialog
+                                initialTab="import"
+                                triggerButton={
+                                    <Button 
+                                        variant="outline" 
+                                        size="sm"
+                                        className="rounded-xl font-bold h-9 px-3.5 border-emerald-300 text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 shadow-sm gap-1.5 text-xs"
+                                    >
+                                        <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                                        Import Balances (Excel)
+                                    </Button>
+                                }
+                            />
                             <AddHistoricalLeaveDialog />
                             <Button 
                                 variant="outline" 
@@ -775,15 +788,17 @@ export function LeaveHubClient() {
 
             {/* KPI Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                <Card className="rounded-[2rem] border-none shadow-xl bg-amber-500 text-white overflow-hidden">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 1: HR Review</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage1Pending.length}</div>
-                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending HR Verification</p>
-                    </CardContent>
-                </Card>
+                {(!isBranch || isAdmin) && (
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-amber-500 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 1: HR Review</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage1Pending.length}</div>
+                            <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending HR Verification</p>
+                        </CardContent>
+                    </Card>
+                )}
 
                 <Card className="rounded-[2rem] border-none shadow-xl bg-blue-600 text-white overflow-hidden">
                     <CardHeader className="pb-2">
@@ -967,7 +982,7 @@ export function LeaveHubClient() {
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                 <div className="w-full overflow-x-auto no-scrollbar py-1">
                     <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
-                        {(isHR || isAdmin || isBranch) && (
+                        {(isHR || isAdmin) && !isBranch && (
                             <TabsTrigger 
                                 value="stage1-hr" 
                                 className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
@@ -1028,7 +1043,7 @@ export function LeaveHubClient() {
 
                 <div className="pt-2">
                     {/* Stage 1: HR Verification Queue */}
-                    {(isHR || isAdmin || isBranch) && (
+                    {(isHR || isAdmin) && !isBranch && (
                         <TabsContent value="stage1-hr" className="m-0 focus-visible:ring-0">
                             <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                                 <CardHeader className="bg-amber-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">

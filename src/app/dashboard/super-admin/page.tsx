@@ -171,7 +171,6 @@ export function SuperAdminPageContent() {
   const tabs: [string, string][] = [
     ['smtp_super_control', isPunjabi ? 'ਈਮੇਲ ਗੇਟਵੇ' : 'Email Gateway'],
     ['workflow_smtp_control', isPunjabi ? 'ਕਾਰਜ ਸੂਚਨਾਵਾਂ' : 'Workflow Alerts'],
-    ['biometric_sql_console', isPunjabi ? 'ਬਾਇਓਮੈਟ੍ਰਿਕ' : 'Biometric SQL'],
     ['workflow_management', isPunjabi ? 'ਪ੍ਰਵਾਨਗੀਆਂ' : 'Approvals'],
     ['root_engine', isPunjabi ? 'ਰੂਟ ਇੰਜਣ' : 'Root Engine'],
     ['branches', isPunjabi ? 'ਸ਼ਾਖਾਵਾਂ' : 'Branches'],
@@ -245,11 +244,6 @@ export function SuperAdminPageContent() {
           {/* TAB: WORKFLOW EVENT SMTP CONTROL */}
           <TabsContent value="workflow_smtp_control" className="mt-0">
             <WorkflowSmtpControl />
-          </TabsContent>
-
-          {/* TAB: BIOMETRIC SQL WEBHOOK & DATA TABLE */}
-          <TabsContent value="biometric_sql_console" className="mt-0">
-            <BiometricSqlConsole />
           </TabsContent>
 
           {/* TAB 0: CENTRAL WORKFLOW & ROLE MANAGEMENT */}

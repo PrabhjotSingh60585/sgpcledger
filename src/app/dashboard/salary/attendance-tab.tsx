@@ -915,7 +915,7 @@ function BiometricUploadCard() {
       }
       const data = await res.json();
       if (data && data.success) {
-        toast({ title: 'Configuration Saved 🟢', description: 'Hardware, SQL database & column mappings updated.' });
+        toast({ title: 'Configuration Saved 🟢', description: `Hardware, SQL database & column mappings updated for ${currentBranchId || 'all branches'}.` });
       } else {
         throw new Error(data?.error || 'Failed to save configuration');
       }
@@ -935,6 +935,7 @@ function BiometricUploadCard() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             action: 'test_sql_connection',
+            branchId: currentBranchId,
             host: mysqlHost,
             port: parseInt(mysqlPort),
             user: mysqlUser,
@@ -3914,18 +3915,6 @@ export default function AttendanceManagementTab() {
             >
               <LayoutGrid className="mr-2 h-3.5 w-3.5 text-indigo-600" /> Attendance Matrix
             </TabsTrigger>
-            <TabsTrigger
-              value="individual"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-emerald-700 data-[state=active]:text-emerald-700"
-            >
-              <UserCheck className="mr-2 h-3.5 w-3.5 text-emerald-600" /> Individual Biometric & Reports
-            </TabsTrigger>
-            <TabsTrigger
-              value="sql-api-console"
-              className="rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-500 data-[state=active]:bg-transparent px-2 pb-2 font-black uppercase text-[10px] tracking-widest flex items-center gap-2 text-cyan-700 data-[state=active]:text-cyan-700"
-            >
-              <Database className="mr-2 h-3.5 w-3.5 text-cyan-600" /> Biometric SQL & API Console
-            </TabsTrigger>
           </TabsList>
         </div>
         <TabsContent value="biometric-upload"><BiometricUploadCard /></TabsContent>
@@ -3933,8 +3922,6 @@ export default function AttendanceManagementTab() {
         <TabsContent value="live-logs"><LiveLogsTab /></TabsContent>
         <TabsContent value="spreadsheet"><AttendanceSpreadsheetDialog isEmbedded={true} /></TabsContent>
         <TabsContent value="detailed-report"><DetailedAttendanceReport /></TabsContent>
-        <TabsContent value="individual"><IndividualAttendanceTab /></TabsContent>
-        <TabsContent value="sql-api-console"><BiometricSqlConsole /></TabsContent>
       </Tabs>
     </div>
   );

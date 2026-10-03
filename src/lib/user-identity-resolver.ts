@@ -257,6 +257,11 @@ export function resolveCanonicalRole(
 ): 'superadmin' | 'admin' | 'branch' | 'user' {
   const cleanEmail = (email || '').trim().toLowerCase();
 
+  // iadesgpc@gmail.com is strictly Central Admin / Internal Auditor
+  if (cleanEmail === 'iadesgpc@gmail.com') {
+    return 'admin';
+  }
+
   // 1. Super Admin mapping
   if (
     CANONICAL_ROLES.SUPER_ADMIN.emails.includes(cleanEmail) ||

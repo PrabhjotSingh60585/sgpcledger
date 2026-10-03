@@ -9,7 +9,7 @@ import { PartiesTable } from '@/components/parties/parties-table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import RoleManagementTab from './role-management-tab';
 import PermissionsTab from './permissions-tab';
-import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, KeyRound, Copy, CheckCircle2, Send, RefreshCw, AlertCircle, Trash2, Lock, Unlock, Smartphone, Sparkles, Check, Activity, Settings, UserPlus } from 'lucide-react';
+import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, KeyRound, Copy, CheckCircle2, Send, RefreshCw, AlertCircle, Trash2, Lock, Unlock, Smartphone, Sparkles, Check, Activity, Settings, UserPlus, Columns, ChevronDown } from 'lucide-react';
 import { SmtpQuickConfigDialog } from '@/components/system/smtp-quick-config-dialog';
 import { BackendAccountManagerDialog } from '@/components/system/backend-account-manager-dialog';
 import { BulkUploadUsersDialog } from './bulk-upload-users-dialog';
@@ -39,6 +39,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { sendEmailInvitationAction } from '@/app/actions';
 import { cn } from '@/lib/utils';
+import type { VisibilityState } from '@tanstack/react-table';
 
 function Bulk2FADialog({
   activeCount,
@@ -142,7 +143,22 @@ export function UserManagementClient() {
   const { teamMembers, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction, isSuperAdmin } = useData();
   const [filterRole, setFilterRole] = React.useState<string>('all');
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
+  const [colPickerOpen, setColPickerOpen] = React.useState(false);
+  const colPickerRef = React.useRef<HTMLDivElement>(null);
   const { toast } = useToast();
+
+  // Close column picker when clicking outside
+  React.useEffect(() => {
+    if (!colPickerOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (colPickerRef.current && !colPickerRef.current.contains(e.target as Node)) {
+        setColPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [colPickerOpen]);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
   const [isCleaningOrphans, setIsCleaningOrphans] = React.useState(false);
   const [isBulkUpdating2FA, setIsBulkUpdating2FA] = React.useState(false);
@@ -604,7 +620,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             className="h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-primary text-white hover:bg-primary/90 shadow-md gap-1.5 px-3.5"
           >
             <UserPlus className="h-3.5 w-3.5" />
-            <span>Onboard User</span>
+            <span>Enroll / Onboard Staff</span>
           </Button>
         </div>
       </div>
@@ -624,7 +640,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all text-primary data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm"
             >
               <UserPlus className="h-3.5 w-3.5" />
-              <span>Onboard User</span>
+              <span>Enroll / Onboard Staff</span>
             </TabsTrigger>
             {(isAdmin || isBranch) && (
               <TabsTrigger
@@ -673,6 +689,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
           {/* Refined Directory Options & Filter Bar */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3.5 rounded-2xl border shadow-sm">
             <div className="flex flex-wrap items-center gap-3 flex-1">
+              {/* Role filter */}
               <div className="flex items-center gap-2 bg-muted/40 px-3 py-1.5 rounded-xl border border-muted-foreground/10">
                 <Filter className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-[10px] font-black uppercase text-muted-foreground tracking-wider">Role:</span>
@@ -687,6 +704,63 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                     <SelectItem value="user" className="font-bold">Staff Members</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+
+              {/* Column visibility picker */}
+              <div className="relative" ref={colPickerRef}>
+                <button
+                  type="button"
+                  onClick={() => setColPickerOpen((o) => !o)}
+                  className="flex items-center gap-2 h-9 px-3 rounded-xl bg-muted/40 border border-muted-foreground/10 text-xs font-black uppercase tracking-wider text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all"
+                >
+                  <Columns className="h-3.5 w-3.5" />
+                  <span>Columns</span>
+                  <ChevronDown className={cn("h-3 w-3 transition-transform", colPickerOpen && "rotate-180")} />
+                </button>
+                {colPickerOpen && (
+                  <div className="absolute top-full left-0 mt-2 z-50 min-w-[200px] bg-white dark:bg-slate-900 border rounded-2xl shadow-2xl p-3 space-y-1.5 animate-in fade-in slide-in-from-top-2 duration-150">
+                    <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground px-2 pb-1 border-b">Show / Hide Columns</p>
+                    {[
+                      { id: 'name', label: 'Staff Identity' },
+                      { id: 'role', label: 'Designation / Duty' },
+                      { id: 'status', label: 'Account Status' },
+                      { id: 'twoFactor', label: '2FA OTP' },
+                      { id: 'actions', label: 'Actions' },
+                    ].map((col) => {
+                      const isVisible = columnVisibility[col.id] !== false;
+                      return (
+                        <button
+                          key={col.id}
+                          type="button"
+                          onClick={() =>
+                            setColumnVisibility((prev) => ({
+                              ...prev,
+                              [col.id]: !isVisible,
+                            }))
+                          }
+                          className="w-full flex items-center gap-3 px-2 py-1.5 rounded-xl hover:bg-muted/60 transition-colors text-left"
+                        >
+                          <div
+                            className={cn(
+                              "h-4 w-4 rounded flex items-center justify-center border transition-all text-white text-[9px] font-black",
+                              isVisible ? "bg-primary border-primary" : "bg-transparent border-muted-foreground/30"
+                            )}
+                          >
+                            {isVisible && <Check className="h-2.5 w-2.5" />}
+                          </div>
+                          <span className="text-xs font-bold text-foreground">{col.label}</span>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => setColumnVisibility({})}
+                      className="w-full mt-1 text-[10px] font-black uppercase text-primary hover:underline tracking-wider text-center"
+                    >
+                      Reset All
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="relative min-w-[220px] max-w-sm flex-1">
@@ -717,7 +791,16 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             {isAdmin && <Badge variant="outline" className="h-6 font-black uppercase text-[10px] tracking-widest bg-primary text-white border-none shadow-md">Auditor Access</Badge>}
           </CardHeader>
           <CardContent className="p-8">
-            <PartiesTable columns={columns} data={usersToDisplay as any} isLoading={isLoading} noResultsMessage="No accounts identified in the selected scope." hideSearch={true} />
+            <PartiesTable
+              columns={columns}
+              data={usersToDisplay as any}
+              isLoading={isLoading}
+              noResultsMessage="No accounts identified in the selected scope."
+              hideSearch={true}
+              columnVisibility={columnVisibility}
+              onColumnVisibilityChange={setColumnVisibility}
+              pageSize={10}
+            />
           </CardContent>
         </Card>
       </TabsContent>

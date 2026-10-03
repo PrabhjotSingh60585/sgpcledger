@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, isValid } from 'date-fns';
-import { FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, Inbox, Send, LayoutGrid, ClipboardCheck, ArrowRight, Mail, AlertTriangle, Loader2, Cloud, Calendar, AlertCircle, RefreshCw, Upload, CheckCircle2, Building2, MailOpen, QrCode, ExternalLink, Sparkles } from 'lucide-react';
+import { FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, Inbox, Send, LayoutGrid, ClipboardCheck, ClipboardList, ArrowRight, Mail, AlertTriangle, Loader2, Cloud, Calendar, AlertCircle, RefreshCw, Upload, CheckCircle2, Building2, MailOpen, QrCode, ExternalLink, Sparkles } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { LetterEditor } from './letter-editor';
 import { useToast } from '@/hooks/use-toast';
@@ -416,7 +416,16 @@ export function DispatchClient() {
                     <Input placeholder="Ref No. or Recipient..." className="pl-10 border-none bg-muted/50 rounded-xl h-10 text-xs font-bold w-64 shadow-inner" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
                 </div>
             </div>
-            <div className="pl-2 border-l">
+            <div className="pl-2 border-l flex items-center gap-2.5">
+                <Button
+                    variant="outline"
+                    size="lg"
+                    className="h-14 px-6 rounded-3xl font-black text-xs gap-2 border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 shadow-md active:scale-95 transition-all"
+                    onClick={() => window.location.href = '/dashboard/surveys'}
+                >
+                    <ClipboardList className="h-4 w-4 text-indigo-600" />
+                    Surveys &amp; Forms
+                </Button>
                 <Button size="lg" className="h-14 px-8 rounded-3xl font-black text-base shadow-xl active:scale-95 transition-all" onClick={handleCreateNew}>
                     <PlusCircle className="mr-2 h-5 w-5" /> New Letter
                 </Button>

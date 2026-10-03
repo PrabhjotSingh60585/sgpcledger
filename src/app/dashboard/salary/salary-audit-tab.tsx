@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils';
 import { getAuditStatus, SalaryMismatchPopover } from './full-review-tab';
 import { StatutoryPaymentDialog } from '@/components/salary/statutory-payment-dialog';
 import * as XLSX from 'xlsx';
+import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -251,6 +252,20 @@ export default function SalaryAuditTab() {
               >
                 <Download className="h-4 w-4" /> Export Audit (.xlsx)
               </Button>
+              <ExportStaffExcelDialog
+                month={month}
+                year={year}
+                trigger={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="rounded-2xl border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-black text-xs gap-1.5 h-10 px-4"
+                  >
+                    <FileSpreadsheet className="h-4 w-4" /> EPF Split Export
+                  </Button>
+                }
+              />
             </div>
           </div>
         </CardHeader>

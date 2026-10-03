@@ -64,9 +64,9 @@ export function ProfileUpdatesApprovalTab() {
                currentUserProfile?.role === 'payroll_officer' || 
                currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true ||
                currentUserProfile?.assignedDuties?.['canManageStaffProfiles'] === true;
-  const canApprove = isAdmin || isHR;
+  const canApprove = isAdmin || isBranch || isHR;
 
-  const defaultTab = isAdmin ? 'stage2-admin' : isHR ? 'stage1-hr' : 'my-submissions';
+  const defaultTab = (isAdmin || isBranch) ? 'stage2-branch' : isHR ? 'stage1-hr' : 'my-submissions';
   const [activeTab, setActiveTab] = React.useState<string>(defaultTab);
 
   const allReqs = staffProfileUpdateRequests || [];
@@ -212,7 +212,7 @@ export function ProfileUpdatesApprovalTab() {
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
         <div className="flex justify-center border-b">
           <TabsList className="bg-transparent h-auto p-0 gap-6 flex-wrap">
-            {(isHR || isAdmin) && (
+            {(isHR || isAdmin) && !isBranch && (
               <TabsTrigger value="stage1-hr" className="rounded-none border-b-2 border-transparent data-[state=active]:border-amber-500 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-amber-500" />
                 Stage 1: HR Verification
@@ -223,8 +223,8 @@ export function ProfileUpdatesApprovalTab() {
                 )}
               </TabsTrigger>
             )}
-            {isAdmin && (
-              <TabsTrigger value="stage2-admin" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
+            {(isAdmin || isBranch) && (
+              <TabsTrigger value="stage2-branch" className="rounded-none border-b-2 border-transparent data-[state=active]:border-blue-600 data-[state=active]:bg-transparent px-3 pb-3 font-black uppercase text-xs tracking-widest flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 text-blue-600" />
                 Stage 2: Branch Approval
                 {stage2Pending.length > 0 && (
@@ -247,7 +247,7 @@ export function ProfileUpdatesApprovalTab() {
 
         <div className="pt-2">
           {/* Stage 1: HR Verification */}
-          {(isHR || isAdmin) && (
+          {(isHR || isAdmin) && !isBranch && (
             <TabsContent value="stage1-hr" className="m-0 focus-visible:ring-0">
               <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                 <CardHeader className="bg-amber-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">
@@ -280,7 +280,7 @@ export function ProfileUpdatesApprovalTab() {
           )}
 
           {/* Stage 2: Branch Approval */}
-          {isAdmin && (
+          {(isAdmin || isBranch) && (
             <TabsContent value="stage2-branch" className="m-0 focus-visible:ring-0">
               <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                 <CardHeader className="bg-blue-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">

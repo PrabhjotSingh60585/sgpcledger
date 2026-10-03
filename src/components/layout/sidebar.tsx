@@ -164,8 +164,10 @@ export function AppSidebar() {
   // SUPER ADMIN: isolated governance-only sidebar
   // Super Admin does NOT operate any ERP module directly. All controls live
   // exclusively on /dashboard/super-admin (Command Centre).
-  // ---------------------------------------------------------------------------
-  if (isSuperAdmin) {
+  const cleanEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
+  const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
+
+  if (isActualSuperAdmin) {
     let currentGovernanceTab = 'workflow_management';
     try {
       const sp = searchParams?.get('tab');
@@ -196,7 +198,6 @@ export function AppSidebar() {
       {
         label: isPunjabi ? 'ਆਡਿਟ ਅਤੇ ਸਿਸਟਮ ਰਿਕਾਰਡ' : 'AUDIT & INFRASTRUCTURE',
         items: [
-          { tab: 'biometric_sql_console', href: '/dashboard/super-admin?tab=biometric_sql_console', label: isPunjabi ? 'ਬਾਇਓਮੈਟ੍ਰਿਕ' : 'Biometric SQL', icon: Fingerprint, color: 'bg-gradient-to-br from-cyan-400 via-teal-500 to-emerald-700' },
           { tab: 'activity_trail', href: '/dashboard/super-admin?tab=activity_trail', label: isPunjabi ? 'ਆਡਿਟ ਲੌਗ' : 'Audit Trail', icon: Terminal, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
           { tab: 'database', href: '/dashboard/super-admin?tab=database', label: isPunjabi ? 'ਡਾਟਾਬੇਸ' : 'Database', icon: Database, color: 'bg-gradient-to-br from-blue-600 via-indigo-700 to-violet-900' },
           { tab: 'broadcast', href: '/dashboard/super-admin?tab=broadcast', label: isPunjabi ? 'ਹੁਕਮਨਾਮੇ' : 'Circulars', icon: Radio, color: 'bg-gradient-to-br from-rose-500 via-red-600 to-pink-800' },

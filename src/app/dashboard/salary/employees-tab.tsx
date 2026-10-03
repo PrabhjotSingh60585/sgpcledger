@@ -239,25 +239,31 @@ function EmployeeFormContent({ form, employeeGroups, salaryStructures, shifts, p
     
     const selectedGroupId = form.watch("groupId");
     const calculationSource = form.watch("calculationSource");
+    const watchedContractorId = form.watch("contractorId");
+    const watchedFleet = form.watch("fleet");
 
     const isVanContractor = React.useMemo(() => {
-        if (!selectedGroupId || selectedGroupId === "none") return calculationSource === 'Monthly Rent';
-        const group = employeeGroups.find(g => g.id === selectedGroupId);
-        if (!group) return calculationSource === 'Monthly Rent';
+        if (calculationSource === 'Monthly Rent') return true;
+        if (watchedContractorId && watchedContractorId !== "none") return true;
+        if (watchedFleet && watchedFleet.length > 0) return true;
+        if (!selectedGroupId || selectedGroupId === "none") return false;
+        const group = (employeeGroups || []).find(g => g.id === selectedGroupId);
+        if (!group) return false;
         const name = group.name.toLowerCase();
-        return (name.includes('van') && name.includes('contractor')) || calculationSource === 'Monthly Rent';
-    }, [selectedGroupId, employeeGroups, calculationSource]);
+        return (name.includes('van') || name.includes('transport') || name.includes('contractor')) || group.calculationSource === 'Monthly Rent';
+    }, [selectedGroupId, employeeGroups, calculationSource, watchedContractorId, watchedFleet]);
 
     const { fields: fleetFields, append: appendVan, remove: removeVan } = useFieldArray({
         control: form.control,
         name: "fleet"
     });
 
-    const watchedFleet = form.watch("fleet");
     React.useEffect(() => {
-        if (isVanContractor && watchedFleet) {
+        if (isVanContractor && watchedFleet && watchedFleet.length > 0) {
             const total = watchedFleet.reduce((sum, van) => sum + (Number(van.amount) || 0), 0);
-            form.setValue("amount", total);
+            if (total > 0) {
+                form.setValue("amount", total);
+            }
         }
     }, [watchedFleet, isVanContractor, form]);
 

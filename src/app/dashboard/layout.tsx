@@ -34,12 +34,13 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
-  // Super Admin strict governance isolation: cannot access any operational routes
+  // Super Admin strict governance isolation: cannot access any operational routes (never applies to Central Admin iadesgpc@gmail.com)
   useEffect(() => {
-    if (!isProfileLoading && isSuperAdmin && pathname && pathname !== '/dashboard/super-admin') {
+    const userEmail = (currentUserProfile?.email || '').toLowerCase().trim();
+    if (!isProfileLoading && isSuperAdmin && userEmail !== 'iadesgpc@gmail.com' && pathname && pathname !== '/dashboard/super-admin') {
       router.replace('/dashboard/super-admin');
     }
-  }, [isSuperAdmin, isProfileLoading, pathname, router]);
+  }, [isSuperAdmin, isProfileLoading, pathname, router, currentUserProfile]);
 
   // Immersive ("Slide Full Screen"): hides the sidebar + header chrome so the
   // CURRENT slide expands edge-to-edge. Because this layout wraps every

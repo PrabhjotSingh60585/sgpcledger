@@ -483,7 +483,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const cleanUid = user?.uid || currentUserProfile?.uid || '';
 
-    // Direct canonical mapping for Super Admin: prabhjotsinghmsuic@gmail.com (and aliases prabhjotsinghmusic@gmail.com, prabhjotsinghmusis@gmail.com)
+    // CRITICAL: iadesgpc@gmail.com is strictly Central Admin (Operational ERP Auditor), NEVER Super Admin!
+    if (
+      cleanUserEmail === 'iadesgpc@gmail.com' ||
+      cleanProfileEmail === 'iadesgpc@gmail.com'
+    ) {
+      return false;
+    }
+
+    // Direct canonical mapping for Super Admin: prabhjotsinghmsuic@gmail.com (and aliases)
     if (
       cleanUserEmail === 'prabhjotsinghmsuic@gmail.com' ||
       cleanProfileEmail === 'prabhjotsinghmsuic@gmail.com' ||
@@ -498,7 +506,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       return true;
     }
 
-    if (currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'user') {
+    if (currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'user' || currentUserProfile?.role === 'admin') {
       return false;
     }
 
@@ -513,16 +521,22 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [user, currentUserProfile]);
 
   const isAdmin = React.useMemo(() => {
-    if (isSuperAdmin) return false;
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const displayName = (currentUserProfile?.displayName || '').toUpperCase();
     const designation = (currentUserProfile?.designation || '').toUpperCase();
     
-    // Direct canonical mapping for Admin: iadesgpc@gmail.com
+    // Direct canonical mapping for Admin: iadesgpc@gmail.com is ALWAYS Admin
+    if (
+      cleanUserEmail === 'iadesgpc@gmail.com' || 
+      cleanProfileEmail === 'iadesgpc@gmail.com'
+    ) {
+      return true;
+    }
+
+    if (isSuperAdmin) return false;
+    
     return currentUserProfile?.role === 'admin' || 
-           cleanUserEmail === 'iadesgpc@gmail.com' || 
-           cleanProfileEmail === 'iadesgpc@gmail.com' ||
            displayName.includes('INTERNAL AUDITOR') ||
            designation.includes('INTERNAL AUDITOR');
   }, [currentUserProfile, isSuperAdmin, user]);

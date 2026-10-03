@@ -346,6 +346,8 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
         else if (s === 'H') hCount++;
 
         let inT = '00:00', outT = '00:00', durT = '00:00', ovT = '00:00';
+        let isLate = false;
+        let lateMinutes = 0;
         if (record) {
             inT = formatTimeValue(record.inTime); outT = formatTimeValue(record.outTime);
             const inTimeDate = parseTime(record.inTime); const outTimeDate = parseTime(record.outTime);
@@ -353,11 +355,26 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                 let duration = (outTimeDate.getTime() - inTimeDate.getTime()) / (1000 * 60);
                 if (duration < 0) duration += 1440;
                 workMins += duration; durT = formatDuration(duration);
-                if (shiftStart && inTimeDate > shiftStart) lateMins += (inTimeDate.getTime() - shiftStart.getTime()) / (1000 * 60);
+                if (shiftStart && inTimeDate > shiftStart && inT !== '00:00') {
+                    lateMinutes = (inTimeDate.getTime() - shiftStart.getTime()) / (1000 * 60);
+                    lateMins += lateMinutes;
+                    if (lateMinutes > 0) {
+                        isLate = true;
+                    }
+                }
                 if (duration > shiftDuration) overMins += (duration - shiftDuration);
             }
         }
-        return { inTime: inT, outTime: outT, workingHrs: durT, overTimeHrs: ovT, status: s, shift: isW ? "OFF" : (employee ? getShiftName(employee.shiftId) : '---') };
+        return { 
+            inTime: inT, 
+            outTime: outT, 
+            workingHrs: durT, 
+            overTimeHrs: ovT, 
+            status: s, 
+            isLate, 
+            lateMinutes, 
+            shift: isW ? "OFF" : (employee ? getShiftName(employee.shiftId) : '---') 
+        };
     });
 
     const cl = Number(salaryRecord?.cl || 0), ml = Number(salaryRecord?.ml || 0), lwp = Number(salaryRecord?.lwp || 0);
@@ -407,48 +424,103 @@ const EmployeePerformanceCard = ({ employee, salaries, biometricData, shifts, ho
                         <Table>
                             <TableHeader className="bg-slate-900 border-none">
                                 <TableRow className="hover:bg-slate-900 border-none text-white">
-                                    <TableHead className="w-28 sticky left-0 z-20 bg-slate-900 text-white font-black text-[10px] uppercase text-center py-4 border-r border-white/10 shadow-xl">LOG METRIC</TableHead>
+                                    <TableHead className="w-28 sticky left-0 z-20 bg-slate-900 text-white font-black text-xs uppercase text-center py-4 border-r border-white/10 shadow-xl">LOG METRIC</TableHead>
                                     {daysArray.map(day => (
-                                        <TableHead key={day} className="text-white text-[10px] font-black text-center p-2 border-r border-white/10 min-w-[40px]">{day.toString().padStart(2, '0')}</TableHead>
+                                        <TableHead key={day} className="text-white text-xs font-black text-center p-2 border-r border-white/10 min-w-[42px]">{day.toString().padStart(2, '0')}</TableHead>
                                     ))}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {[
-                                    { label: 'Arrived Time', data: dailyData.map(d => d.inTime), color: 'text-green-600' },
-                                    { label: 'Dept. Time', data: dailyData.map(d => d.outTime), color: 'text-red-600' },
-                                    { label: 'Working Hrs.', data: dailyData.map(d => d.workingHrs), color: 'text-slate-900' },
-                                    { label: 'O. Times Hrs.', data: dailyData.map(d => d.overTimeHrs), color: 'text-amber-600' },
+                                    { label: 'Arrived Time', data: dailyData.map(d => d.inTime), isTimeRow: true },
+                                    { label: 'Dept. Time', data: dailyData.map(d => d.outTime), isTimeRow: true },
+                                    { label: 'Working Hrs.', data: dailyData.map(d => d.workingHrs), isTimeRow: true },
+                                    { label: 'O. Times Hrs.', data: dailyData.map(d => d.overTimeHrs) },
                                     { label: 'Status', data: dailyData.map(d => d.status), bold: true },
-                                    { label: 'Shift', data: dailyData.map(d => d.shift), font: 'font-mono opacity-50' }
+                                    { label: 'Shift', data: dailyData.map(d => d.shift) }
                                 ].map((row, rIdx) => (
                                     <TableRow key={rIdx} className="hover:bg-primary/5 border-muted/50">
-                                        <TableCell className="sticky left-0 z-10 bg-slate-50 font-black text-[9px] uppercase py-3 border-r shadow-lg">{row.label}</TableCell>
-                                        {row.data.map((val, i) => (
-                                            <TableCell key={i} className={cn("text-center p-1 font-mono text-[10px] border-r border-muted/30", row.bold && "font-black text-xs", !row.bold && row.color, row.font)}>
-                                                {row.label === 'Status' ? (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => cycleDayStatus(i + 1, val)}
-                                                        title={`Day ${i + 1} (${val}): Click to cycle (P -> HD -> OD -> WO -> H -> A -> CL -> ML)`}
-                                                        className={cn(
-                                                            "w-full h-7 rounded-lg text-center font-mono font-black text-xs transition-transform active:scale-90 hover:ring-2 hover:ring-primary/40 flex items-center justify-center",
-                                                            val === 'P' && "text-emerald-700 bg-emerald-100/90",
-                                                            val === 'HD' && "text-amber-800 bg-amber-200 font-black",
-                                                            val === 'OD' && "text-sky-800 bg-sky-200 font-black",
-                                                            val === 'A' && "text-rose-700 bg-rose-100/90",
-                                                            (val === 'WO' || val === 'H') && "text-indigo-800 bg-indigo-100",
-                                                            (val === 'CL' || val === 'ML') && "text-teal-800 bg-teal-200 font-black",
-                                                            dayOverrides[i + 1] && "ring-2 ring-amber-500 shadow-sm"
-                                                        )}
-                                                    >
-                                                        {val}
-                                                    </button>
-                                                ) : (
-                                                    val
-                                                )}
-                                            </TableCell>
-                                        ))}
+                                        <TableCell className="sticky left-0 z-10 bg-slate-100 dark:bg-slate-800 font-black text-[10px] uppercase py-3 border-r shadow-md text-slate-900 dark:text-slate-100">{row.label}</TableCell>
+                                        {row.data.map((val, i) => {
+                                            const dayInfo = dailyData[i];
+                                            const isAbsent = dayInfo.status === 'A';
+                                            const isHalfDay = dayInfo.status === 'HD';
+                                            const isLateComer = dayInfo.isLate;
+
+                                            return (
+                                                <TableCell key={i} className={cn("text-center p-1 font-mono text-xs border-r border-muted/30 font-black", isAbsent && "bg-red-50/40")}>
+                                                    {row.label === 'Status' ? (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => cycleDayStatus(i + 1, val)}
+                                                            title={`Day ${i + 1} (${val}): Click to cycle (P -> HD -> OD -> WO -> H -> A -> CL -> ML)`}
+                                                            className={cn(
+                                                                "w-full h-7 rounded-lg text-center font-mono font-black text-xs transition-transform active:scale-90 hover:ring-2 hover:ring-primary/40 flex items-center justify-center shadow-xs",
+                                                                val === 'P' && "text-emerald-800 bg-emerald-100/90 border border-emerald-300",
+                                                                val === 'HD' && "text-amber-950 bg-amber-300 font-black border-2 border-amber-500 shadow-xs ring-1 ring-amber-400",
+                                                                val === 'OD' && "text-sky-900 bg-sky-200 font-black border border-sky-400",
+                                                                val === 'A' && "text-white bg-red-600 font-black border-2 border-red-700 shadow-md ring-1 ring-red-400",
+                                                                (val === 'WO' || val === 'H') && "text-indigo-900 bg-indigo-100 font-black border border-indigo-300",
+                                                                (val === 'CL' || val === 'ML') && "text-teal-900 bg-teal-200 font-black border border-teal-400",
+                                                                dayOverrides[i + 1] && "ring-2 ring-amber-500 shadow-sm"
+                                                            )}
+                                                        >
+                                                            {val}
+                                                        </button>
+                                                    ) : row.label === 'Arrived Time' ? (
+                                                        isLateComer ? (
+                                                            <span 
+                                                                title={`Late arrival: ${val} (Shift start: ${employeeShift?.timing ? employeeShift.timing.split('-')[0] : '9:00 AM'}, late by ${Math.round(dayInfo.lateMinutes)} mins)`}
+                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-full border-2 border-red-500 bg-red-100 text-red-700 font-black ring-1 ring-red-400 shadow-xs text-[10px]"
+                                                            >
+                                                                {val}
+                                                            </span>
+                                                        ) : isHalfDay ? (
+                                                            <span 
+                                                                title="Half Day Arrival"
+                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-[10px]"
+                                                            >
+                                                                {val}
+                                                            </span>
+                                                        ) : isAbsent ? (
+                                                            <span className="text-red-500 font-black text-[10px]">{val === '00:00' ? '---' : val}</span>
+                                                        ) : (
+                                                            <span className="text-emerald-700 font-black text-[10px]">{val}</span>
+                                                        )
+                                                    ) : row.label === 'Dept. Time' ? (
+                                                        isHalfDay ? (
+                                                            <span 
+                                                                title="Half Day Departure"
+                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-[10px]"
+                                                            >
+                                                                {val}
+                                                            </span>
+                                                        ) : isAbsent ? (
+                                                            <span className="text-red-500 font-black text-[10px]">{val === '00:00' ? '---' : val}</span>
+                                                        ) : (
+                                                            <span className="text-slate-800 font-black text-[10px]">{val}</span>
+                                                        )
+                                                    ) : row.label === 'Working Hrs.' ? (
+                                                        isHalfDay ? (
+                                                            <span 
+                                                                title="Half Day Working Hours"
+                                                                className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-400 font-black shadow-2xs text-[10px]"
+                                                            >
+                                                                {val}
+                                                            </span>
+                                                        ) : isAbsent ? (
+                                                            <span className="text-red-500 font-black text-[10px]">{val === '00:00' ? '---' : val}</span>
+                                                        ) : (
+                                                            <span className="text-slate-900 font-black text-[10px]">{val}</span>
+                                                        )
+                                                    ) : row.label === 'O. Times Hrs.' ? (
+                                                        <span className="text-amber-600 font-black text-[10px]">{val}</span>
+                                                    ) : (
+                                                        <span className="text-slate-700 font-black text-[10px]">{val}</span>
+                                                    )}
+                                                </TableCell>
+                                            );
+                                        })}
                                     </TableRow>
                                 ))}
                             </TableBody>

@@ -5,8 +5,10 @@ import { useData } from '@/context/data-context';
 import type { Salary, UserProfile, Employee, AdvanceProof } from '@/lib/types';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, ArrowRight, Upload, Camera, FileText, CheckCircle2, Search, FileSearch, ChevronRight, RefreshCw, Landmark, FileSpreadsheet, Zap, Download } from 'lucide-react';
+import { Trash2, Send, ArrowRight, Upload, Camera, FileText, CheckCircle2, Search, FileSearch, ChevronRight, RefreshCw, Landmark, FileSpreadsheet, Zap, QrCode, Download, Printer, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { useFirestore } from '@/firebase';
+import * as XLSX from 'xlsx';
 import { exportSalariesToExcel, exportSalariesToPdf } from '@/lib/salary-export-helpers';
 import {
   AlertDialog,
@@ -32,18 +34,27 @@ import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { DraftSalaryOverrideDialog } from '@/components/salary/draft-salary-override-dialog';
 import { StatutoryPaymentDialog } from '@/components/salary/statutory-payment-dialog';
 import { AttendanceSpreadsheetDialog } from '@/components/salary/attendance-spreadsheet-dialog';
+import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
+import { generateSecurePdf } from '@/lib/secure-export';
 
 import { dispatchSalaryStatusUpdateEmailAction } from '@/app/actions';
 
 export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdit?: (salaryId: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
   const { salaries, employees, currentUser, deleteSalary, updateSalaryStatus, currentUserRole, employeeGroups, deleteAllDraftSalaries, submitAllDraftsForApproval, currentUserProfile, getUserName, updateAllDraftsToReview, allUsers } = useData();
   const { toast } = useToast();
+  const db = useFirestore();
   const [groupFilter, setGroupFilter] = React.useState('all');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
   const [overrideSalaryId, setOverrideSalaryId] = React.useState<string | null>(null);
   const [statutoryDialogOpen, setStatutoryDialogOpen] = React.useState(false);
   const [spreadsheetOpen, setSpreadsheetOpen] = React.useState(false);
+  const [pdfPreviewUrl, setPdfPreviewUrl] = React.useState<string | null>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = React.useState(false);
+  const [isExportingExcel, setIsExportingExcel] = React.useState(false);
   const isAdmin = currentUserRole === 'admin';
 
   const today = new Date();
@@ -203,6 +214,257 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
     }
   };
 
+  const handleExportDraftPdf = async () => {
+    if (!userSalaries.length) {
+      toast({ variant: 'destructive', title: 'No Drafts', description: 'No draft salary records match your current filters.' });
+      return;
+    }
+    setIsGeneratingPdf(true);
+    try {
+      const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const reportPeriod = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+
+      doc.setFontSize(14);
+      doc.setFont('helvetica', 'bold');
+      doc.text((currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase(), pageWidth / 2, 28, { align: 'center' });
+      
+      doc.setFontSize(11);
+      doc.setTextColor(180, 83, 9);
+      doc.text('PRELIMINARY DRAFT SALARY BILL (UNSUBMITTED / DRAFT ESTIMATE)', pageWidth / 2, 43, { align: 'center' });
+      doc.setFontSize(8.5);
+      doc.setTextColor(100, 116, 139);
+      doc.text(`BRANCH WORKING ESTIMATE  |  PERIOD: ${reportPeriod}  |  STATUS: [DRAFT PREVIEW WITH QR VERIFICATION]`, pageWidth / 2, 55, { align: 'center' });
+      doc.setTextColor(0, 0, 0);
+
+      const headCol1: any[] = [
+        { content: 'EMPLOYEE DETAILS', colSpan: 3, styles: { halign: 'center', fillColor: [220, 220, 220] } },
+        { content: 'SALARY MATRIX', colSpan: 4, styles: { halign: 'center', fillColor: [240, 240, 240] } },
+        { content: 'EMPLOYER SHARE', colSpan: 2, styles: { halign: 'center', fillColor: [220, 220, 220] } },
+        { content: 'GROSS', colSpan: 1, styles: { halign: 'center', fillColor: [240, 240, 240] } },
+        { content: 'DEDUCTIONS', colSpan: 3, styles: { halign: 'center', fillColor: [220, 220, 220] } },
+        { content: 'TOTAL DED', colSpan: 1, styles: { halign: 'center', fillColor: [240, 240, 240] } },
+        { content: 'NET PAY', colSpan: 1, styles: { halign: 'center', fillColor: [220, 220, 220] } }
+      ];
+
+      const headCol2: string[] = [
+        'SR.', 'NAME', 'DESIG', 'BASIC', 'DAYS', 'PRORATED', 'INCREMENT', 'EPF', 'ESI', 'GROSS', 'EPF', 'ESI', 'TDS/ADV', 'TOTAL DED', 'NET PAY'
+      ];
+
+      const head = [headCol1, headCol2];
+
+      let totalBase = 0;
+      let totalDays = 0;
+      let totalPro = 0;
+      let totalInc = 0;
+      let totalEmployerEpf = 0;
+      let totalEmployerEsi = 0;
+      let totalGross = 0;
+      let totalEmpEpf = 0;
+      let totalEmpEsi = 0;
+      let totalOtherDed = 0;
+      let totalDeductions = 0;
+      let totalNet = 0;
+
+      const body: any[] = userSalaries.map((s, idx) => {
+        const emp = getEmployee(s.employeeId);
+        const baseAmount = Math.round(Number(s.baseAmount || s.basicSalary) || 0);
+        const payableDays = s.payableDays || s.totalDays || 0;
+        const prorated = Math.round(Number(s.basicSalary) || 0);
+        const inc = Math.round(Number(s.salaryAdjustment?.amount) || 0);
+        const empEpf = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
+        const empEsi = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
+        const advanceOrTds = Math.round((Number(s.advanceDeduction) || 0) + (Number(s.tdsDeduction) || 0) + (s.deductions?.filter(d => !['epf', 'esi'].includes(d.name.toLowerCase())).reduce((acc, d) => acc + (d.value || 0), 0) || 0));
+        const employerEpf = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0);
+        const employerEsi = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
+        const gross = Math.round(Number(s.grossSalary) || 0);
+        const totalDed = Math.round(Number(s.totalDeductions) || (empEpf + empEsi + advanceOrTds));
+        const net = Math.round(Number(s.netSalary) || (gross - totalDed));
+
+        totalBase += baseAmount;
+        totalDays += payableDays;
+        totalPro += prorated;
+        totalInc += inc;
+        totalEmployerEpf += employerEpf;
+        totalEmployerEsi += employerEsi;
+        totalGross += gross;
+        totalEmpEpf += empEpf;
+        totalEmpEsi += empEsi;
+        totalOtherDed += advanceOrTds;
+        totalDeductions += totalDed;
+        totalNet += net;
+
+        return [
+          emp?.srNo || (idx + 1),
+          (emp?.name || 'Staff').toUpperCase(),
+          (emp?.designation || 'Staff').toUpperCase(),
+          baseAmount,
+          payableDays,
+          prorated,
+          inc,
+          employerEpf,
+          employerEsi,
+          gross,
+          empEpf,
+          empEsi,
+          advanceOrTds,
+          totalDed,
+          net
+        ];
+      });
+
+      const totalRow: any[] = [
+        { content: 'TOTAL', colSpan: 3, styles: { fontStyle: 'bold', halign: 'left' } },
+        totalBase,
+        '',
+        totalPro,
+        totalInc,
+        totalEmployerEpf,
+        totalEmployerEsi,
+        totalGross,
+        totalEmpEpf,
+        totalEmpEsi,
+        totalOtherDed,
+        totalDeductions,
+        totalNet
+      ];
+      body.push(totalRow);
+
+      (doc as any).autoTable({
+        head,
+        body,
+        startY: 65,
+        theme: 'grid',
+        styles: {
+          fontSize: 8,
+          cellPadding: 3,
+          lineWidth: 0.1,
+          lineColor: [0, 0, 0],
+          textColor: [0, 0, 0],
+          fontStyle: 'bold',
+        },
+        headStyles: {
+          fontStyle: 'bold',
+          halign: 'center',
+          textColor: [0, 0, 0],
+        },
+        didDrawPage: () => {
+          doc.saveGraphicsState();
+          doc.setFontSize(36);
+          doc.setFont('helvetica', 'bold');
+          doc.setTextColor(230, 230, 235);
+          try {
+            doc.text('DRAFT - PRELIMINARY PREVIEW ONLY', pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 });
+          } catch {
+            doc.text('DRAFT - PRELIMINARY PREVIEW ONLY', pageWidth / 2, pageHeight / 2, { align: 'center' });
+          }
+          doc.restoreGraphicsState();
+        }
+      });
+
+      await generateSecurePdf(
+        db,
+        doc,
+        `Draft Salary Bill - ${reportPeriod}`,
+        currentUserProfile?.uid || currentUser?.uid || 'authorized-user',
+        currentUserProfile?.branchId || currentUserProfile?.email || 'central',
+        {
+          creatorName: currentUserProfile?.displayName || currentUserProfile?.name || 'Accounts Officer',
+          creatorEmail: currentUserProfile?.email || currentUser?.email || '',
+          branchName: currentUserProfile?.displayName || currentUserProfile?.branchName || 'SGPC Institutional Branch',
+          institutionName: (currentUserProfile?.displayName || currentUserProfile?.branchName || 'S.G.P.C. INSTITUTION').toUpperCase(),
+          approvalStatus: 'Draft',
+          isApproved: false,
+          signatoryAuthority: 'Branch Preparation Desk (Draft Only)',
+          approvalRemarks: 'Preliminary draft bill for branch audit preview with official verification QR code. Not authorized for final disbursal.'
+        }
+      );
+
+      const dataUri = doc.output('datauristring');
+      setPdfPreviewUrl(dataUri);
+      toast({
+        title: 'Draft Salary Bill PDF Generated',
+        description: 'Document generated with encrypted verification QR code and opened in preview.'
+      });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'PDF Generation Failed', description: e.message || 'Error occurred while creating PDF.' });
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  const handleExportDraftsExcel = () => {
+    if (!userSalaries.length) {
+      toast({ variant: 'destructive', title: 'No Drafts', description: 'No draft records available to export.' });
+      return;
+    }
+    setIsExportingExcel(true);
+    try {
+      const headers = [
+        'SR.', 'STAFF NAME', 'DESIGNATION', 'DEPARTMENT / GROUP', 'MONTH', 'YEAR', 
+        'PAYABLE DAYS', 'BASIC SALARY', 'EMPLOYER EPF', 'EMPLOYER ESI', 'GROSS SALARY', 
+        'EMPLOYEE EPF', 'EMPLOYEE ESI', 'TDS', 'ADVANCE RECOVERY', 'TOTAL DEDUCTIONS', 
+        'NET SALARY', 'STATUS'
+      ];
+
+      const rows: any[] = [];
+      userSalaries.forEach((s, idx) => {
+        const emp = getEmployee(s.employeeId);
+        const group = employeeGroups.find(g => g.id === emp?.groupId)?.name || 'Unassigned';
+        const empEpf = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
+        const empEsi = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
+        const tds = Math.round(Number(s.tdsDeduction) || 0);
+        const advance = Math.round(Number(s.advanceDeduction) || 0);
+        const employerEpf = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0);
+        const employerEsi = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
+
+        rows.push([
+          emp?.srNo || (idx + 1),
+          emp?.name || 'Staff',
+          emp?.designation || 'Staff',
+          group,
+          format(new Date(2000, s.month - 1, 1), 'MMMM'),
+          s.year,
+          s.payableDays || s.totalDays || 0,
+          Math.round(Number(s.basicSalary) || 0),
+          employerEpf,
+          employerEsi,
+          Math.round(Number(s.grossSalary) || 0),
+          empEpf,
+          empEsi,
+          tds,
+          advance,
+          Math.round(Number(s.totalDeductions) || 0),
+          Math.round(Number(s.netSalary) || 0),
+          s.status?.toUpperCase() || 'DRAFT'
+        ]);
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+
+      ws['!cols'] = [
+        { wch: 6 }, { wch: 24 }, { wch: 20 }, { wch: 18 }, { wch: 12 }, { wch: 8 },
+        { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 },
+        { wch: 14 }, { wch: 14 }, { wch: 10 }, { wch: 16 }, { wch: 16 },
+        { wch: 14 }, { wch: 12 }
+      ];
+
+      XLSX.utils.book_append_sheet(wb, ws, 'Draft Salaries');
+      XLSX.writeFile(wb, `Draft_Salaries_${format(new Date(year, startMonth - 1, 1), 'MMM_yyyy')}.xlsx`);
+
+      toast({
+        title: 'Draft Excel Exported',
+        description: `Exported ${userSalaries.length} draft salary records successfully.`
+      });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Export Failed', description: e.message || 'Could not export Excel file.' });
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
   return (
     <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden text-slate-900">
       <CardHeader className="bg-primary/5 border-b py-8 text-slate-900">
@@ -214,6 +476,28 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                   </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleExportDraftPdf}
+                  disabled={isGeneratingPdf || userSalaries.length === 0}
+                  className="h-10 rounded-2xl font-black text-xs gap-1.5 bg-gradient-to-r from-amber-600 via-rose-600 to-slate-900 hover:from-amber-700 hover:to-rose-700 text-white shadow-md active:scale-95 transition-all"
+                >
+                  {isGeneratingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4 text-amber-300" />}
+                  Draft PDF (QR)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportDraftsExcel}
+                  disabled={isExportingExcel || userSalaries.length === 0}
+                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-slate-300 text-slate-800 bg-white hover:bg-slate-50 shadow-xs active:scale-95 transition-all"
+                >
+                  {isExportingExcel ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4 text-blue-600" />}
+                  Export Drafts Excel
+                </Button>
+                <ExportStaffExcelDialog month={startMonth} year={year} />
                 <Button
                   type="button"
                   size="sm"
@@ -335,11 +619,12 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                     </AccordionTrigger>
                     {userSalaries.length > 0 && (
                         <div className='flex items-center gap-2 mr-8 text-slate-900'>
-                            <Button size="sm" variant="outline" onClick={handleExportExcel} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50">
-                                <FileSpreadsheet className='h-3.5 w-3.5 text-emerald-600' /> Excel
-                            </Button>
-                            <Button size="sm" variant="outline" onClick={handleExportPdf} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-rose-300 text-rose-800 hover:bg-rose-50">
-                                <FileText className='h-3.5 w-3.5 text-rose-600' /> PDF
+                            <Button size=" \sm\\ variant=\\outline\\ onClick={handleExportDraftsExcel} className=\\h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50\\>
+ <FileSpreadsheet className='h-3.5 w-3.5 text-emerald-600' /> Excel
+ </Button>
+ <Button size=\\sm\\ variant=\\outline\\ onClick={handleExportDraftPdf} disabled={isGeneratingPdf} className=\\h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-amber-300 text-amber-900 hover:bg-amber-50\\>
+ {isGeneratingPdf ? <Loader2 className=\\h-3.5 w-3.5 animate-spin\\ /> : <QrCode className=\\h-3.5 w-3.5 text-amber-600\\ />} Draft PDF (QR)
+ </Button>
                             </Button>
                             <Button size="sm" variant="outline" onClick={handleMoveAllToAudit} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-2 border-primary/20 text-primary hover:bg-primary/5">
                                 <Send className='h-3.5 w-3.5' /> Move All to Audit
@@ -405,6 +690,61 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
           onOpenChange={setSpreadsheetOpen}
         />
       )}
+
+      <Dialog open={!!pdfPreviewUrl} onOpenChange={(o) => { if (!o) setPdfPreviewUrl(null); }}>
+        <DialogContent className="max-w-7xl w-full h-[92vh] rounded-3xl border-none shadow-2xl p-0 overflow-hidden flex flex-col">
+          <DialogHeader className="p-4 border-b bg-white dark:bg-slate-900 shrink-0 flex flex-row items-center justify-between pr-12">
+            <div className="flex flex-col text-left space-y-1">
+              <DialogTitle className="text-lg font-black flex items-center gap-2 text-slate-900">
+                <QrCode className="h-5 w-5 text-amber-600" />
+                Preliminary Draft Salary Bill (Verified with QR Code)
+              </DialogTitle>
+              <DialogDescription className="text-xs font-semibold text-slate-500">
+                Includes encrypted verification QR code for institutional audit compliance.
+              </DialogDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="rounded-xl font-bold text-xs gap-1.5 shadow-sm text-slate-800"
+                onClick={() => {
+                  if (!pdfPreviewUrl) return;
+                  const iframe = document.getElementById('draft-pdf-iframe') as HTMLIFrameElement;
+                  iframe?.contentWindow?.print();
+                }}
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Print
+              </Button>
+              <Button
+                size="sm"
+                className="rounded-xl font-bold text-xs gap-1.5 shadow-sm bg-primary text-white"
+                onClick={() => {
+                  if (!pdfPreviewUrl) return;
+                  const a = document.createElement('a');
+                  a.href = pdfPreviewUrl;
+                  a.download = `Draft_Salary_Bill_${format(new Date(year, startMonth - 1, 1), 'MMM_yyyy')}.pdf`;
+                  a.click();
+                }}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Download PDF
+              </Button>
+            </div>
+          </DialogHeader>
+          <div className="w-full h-full flex-1 bg-slate-100 dark:bg-slate-800">
+            {pdfPreviewUrl && (
+              <iframe
+                id="draft-pdf-iframe"
+                src={pdfPreviewUrl}
+                className="w-full h-full border-0"
+                title="Draft Salary Bill PDF Preview"
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }

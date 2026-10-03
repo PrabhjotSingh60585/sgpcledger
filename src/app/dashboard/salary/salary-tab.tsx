@@ -35,12 +35,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, Increment, ContractType } from '@/lib/types';
-import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, RefreshCw, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar } from 'lucide-react';
+import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, RefreshCw, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar, FileSpreadsheet } from 'lucide-react';
 import { format } from 'date-fns';
 import { useData } from '@/context/data-context';
 import { checkEmployeeIncrementEligibility } from '@/lib/salary-increment-policy';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
+import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
@@ -763,6 +764,21 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                         setValue('month', m);
                                         setValue('year', y);
                                     }}
+                                />
+                                <ExportStaffExcelDialog
+                                    month={selectedMonth}
+                                    year={selectedYear}
+                                    trigger={
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-9 px-3 rounded-xl border-emerald-400/60 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-black text-[11px] flex items-center gap-1.5 shadow-sm"
+                                        >
+                                            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+                                            <span>Export Excel</span>
+                                        </Button>
+                                    }
                                 />
                                 <Select value={String(selectedMonth)} onValueChange={(v) => setValue('month', parseInt(v))}>
                                     <SelectTrigger className="h-9 flex-1 sm:w-32 rounded-xl bg-white border-none font-bold text-xs shadow-sm text-slate-900"><SelectValue /></SelectTrigger>

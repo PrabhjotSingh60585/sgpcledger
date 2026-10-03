@@ -55,28 +55,70 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
-const getActualAmount = (s: Salary, name: string, isEarning: boolean): number => {
+const getActualAmount = (s: Salary | undefined, name: string, isEarning: boolean): number => {
+    if (!s) return 0;
     const searchName = name.trim().toLowerCase();
-    const val = (v: any) => (typeof v === 'number' ? Math.abs(v) : 0);
+    const val = (v: any) => {
+        if (typeof v === 'number') return Math.abs(v);
+        if (typeof v === 'string' && v.trim() !== '' && !isNaN(Number(v))) return Math.abs(Number(v));
+        return 0;
+    };
     
-    if (isEarning) {
-        if (searchName === 'employer epf') return val(s.employerEpf);
-        if (searchName === 'employer esi') return val(s.employerEsi);
-        if (searchName === 'hra') return val(s.hra);
-        if (searchName === 'da') return val(s.da);
-        if (searchName === 'medical allowance') return val(s.medicalAllowance);
-    } else {
-        if (searchName === 'epf') return val(s.epfDeduction);
-        if (searchName === 'esi') return val(s.esiDeduction);
-        if (searchName === 'tds') return val(s.tdsDeduction);
-        if (searchName === 'professional tax') return val(s.professionalTax);
-        if (searchName === 'recovery') return val(s.recovery);
-        if (searchName === 'advance') return val(s.advance);
+    // 1. Check explicit earnings/deductions component array
+    const list = isEarning ? (s.earnings || []) : (s.deductions || []);
+    const comp = list.find(c => {
+        const cName = (c.name || '').trim().toLowerCase();
+        return cName === searchName || cName.includes(searchName) || searchName.includes(cName);
+    });
+    if (comp && comp.value !== undefined && comp.value !== null) {
+        const parsed = val(comp.value);
+        if (parsed > 0) return parsed;
     }
 
-    const list = isEarning ? (s.earnings || []) : (s.deductions || []);
-    const comp = list.find(c => c.name.trim().toLowerCase() === searchName);
-    if (comp && typeof comp.value === 'number') return Math.abs(comp.value);
+    // 2. Direct field checks with fuzzy name matching so previous authorized records show genuine amounts
+    if (isEarning) {
+        if (searchName.includes('employer') && (searchName.includes('epf') || searchName.includes('pf'))) {
+            return val(s.employerEpf);
+        }
+        if (searchName.includes('employer') && searchName.includes('esi')) {
+            return val(s.employerEsi);
+        }
+        if (searchName.includes('hra') || searchName.includes('house rent')) {
+            return val(s.hra || (s as any).hraValue || (s as any).hraAmount);
+        }
+        if (searchName === 'da' || searchName.includes('dearness')) {
+            return val(s.da || (s as any).daValue || (s as any).daAmount);
+        }
+        if (searchName.includes('medical')) {
+            return val(s.medicalAllowance);
+        }
+        if (searchName.includes('other') || searchName.includes('allowance')) {
+            return val(s.otherAllowances);
+        }
+    } else {
+        if (!searchName.includes('employer') && (searchName.includes('epf') || searchName.includes('provident') || searchName === 'pf')) {
+            return val(s.epfDeduction || (s as any).epf);
+        }
+        if (!searchName.includes('employer') && (searchName.includes('esi') || searchName.includes('insurance'))) {
+            return val(s.esiDeduction || (s as any).esi);
+        }
+        if (searchName.includes('tds') || searchName.includes('income tax')) {
+            return val(s.tdsDeduction || (s as any).tds);
+        }
+        if (searchName.includes('professional') || searchName.includes('ptax')) {
+            return val(s.professionalTax);
+        }
+        if (searchName.includes('recovery')) {
+            return val(s.recovery);
+        }
+        if (searchName.includes('advance')) {
+            return val(s.advance);
+        }
+        if (searchName.includes('other') || searchName.includes('deduction')) {
+            return val(s.otherDeductions);
+        }
+    }
+
     return 0;
 };
 
@@ -210,24 +252,29 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
     const curYear = current?.year || new Date().getFullYear();
     const curMonth = current?.month || new Date().getMonth() + 1;
     const currentTotalDays = Number(current?.totalDays) || getDaysInMonth(new Date(curYear, curMonth - 1));
+    const currentPayable = typeof current?.payableDays === 'number' && !isNaN(current.payableDays) && current.payableDays > 0
+        ? current.payableDays
+        : Math.max(0, currentTotalDays - Number(current?.lwp || 0) - Number(current?.breakDays || 0));
     const currentPresent = Math.max(0, currentTotalDays - (Number(current?.cl || 0) + Number(current?.ml || 0) + Number(current?.lwp || 0) + (Number(current?.breakDays) || 0)));
-    const currentPayable = Number(current?.payableDays) || (currentTotalDays - Number(current?.lwp || 0) - Number(current?.breakDays || 0));
 
     const prevYear = previous?.year || curYear;
     const prevMonth = previous?.month || (curMonth === 1 ? 12 : curMonth - 1);
     const prevTotalDays = previous ? (Number(previous.totalDays) || getDaysInMonth(new Date(prevYear, prevMonth - 1))) : 0;
+    const prevPayable = previous ? (typeof previous.payableDays === 'number' && !isNaN(previous.payableDays) && previous.payableDays > 0
+        ? previous.payableDays
+        : Math.max(0, prevTotalDays - Number(previous.lwp || 0) - Number(previous.breakDays || 0))) : 0;
     const prevPresent = previous ? Math.max(0, prevTotalDays - (Number(previous.cl || 0) + Number(previous.ml || 0) + Number(previous.lwp || 0) + (Number(previous.breakDays) || 0))) : 0;
-    const prevPayable = previous ? (Number(previous.payableDays) || (prevTotalDays - Number(previous.lwp || 0) - Number(previous.breakDays || 0))) : 0;
 
     const rows: { label: string, current: any, prev: any, expected: any, isMismatch: boolean, isHeader?: boolean }[] = [];
 
     rows.push(
         { label: 'Attendance Logic', current: '', prev: '', expected: '', isMismatch: false, isHeader: true },
-        { label: 'Total Calendar Days', current: currentTotalDays, prev: previous ? prevTotalDays : 'N/A', expected: 31, isMismatch: previous ? (currentTotalDays !== prevTotalDays) : false },
-        { label: 'Actual Present Days', current: currentPresent, prev: previous ? prevPresent : 'N/A', expected: 31, isMismatch: previous ? (currentPresent !== prevPresent) : false },
+        { label: 'Total Calendar Days', current: currentTotalDays, prev: previous ? prevTotalDays : 'N/A', expected: currentTotalDays, isMismatch: previous ? (currentTotalDays !== prevTotalDays) : false },
+        { label: 'Payable Days (Salary Base)', current: currentPayable, prev: previous ? prevPayable : 'N/A', expected: currentTotalDays, isMismatch: previous ? (currentPayable !== prevPayable) : false },
+        { label: 'Physical Present Days', current: currentPresent, prev: previous ? prevPresent : 'N/A', expected: currentTotalDays, isMismatch: false },
+        { label: 'Authorized Paid Leaves', current: `${Number(current?.cl || 0)} CL, ${Number(current?.ml || 0)} ML`, prev: previous ? `${Number(previous?.cl || 0)} CL, ${Number(previous?.ml || 0)} ML` : 'N/A', expected: '0 CL, 0 ML', isMismatch: false },
         { label: 'LWP (Unpaid Days)', current: current?.lwp || 0, prev: previous?.lwp ?? 'N/A', expected: 0, isMismatch: previous ? ((current?.lwp || 0) !== (previous?.lwp || 0)) : false },
         { label: 'Break Days (89D)', current: current?.breakDays || 0, prev: previous?.breakDays ?? 'N/A', expected: 0, isMismatch: previous ? ((current?.breakDays || 0) !== (previous?.breakDays || 0)) : false },
-        { label: 'Payable Days', current: currentPayable, prev: previous ? prevPayable : 'N/A', expected: 31, isMismatch: previous ? (currentPayable !== prevPayable) : false },
     );
 
     rows.push(
@@ -239,7 +286,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
     const earningNames = Array.from(new Set([
         ...(current?.earnings || []).map(e => e.name),
         ...(previous?.earnings || []).map(e => e.name),
-        'Employer EPF', 'Employer ESI', 'HRA', 'DA', 'Medical Allowance'
+        'HRA', 'DA', 'Medical Allowance', 'Employer EPF', 'Employer ESI', 'Other Allowances'
     ])).filter(n => n.toLowerCase() !== 'basic salary');
 
     earningNames.forEach(name => {
@@ -267,7 +314,7 @@ export const SalaryMismatchPopover = ({ current, previous, employee }: { current
     const deductionNames = Array.from(new Set([
         ...(current?.deductions || []).map(d => d.name),
         ...(previous?.deductions || []).map(d => d.name),
-        'EPF', 'ESI', 'Professional Tax', 'TDS', 'Recovery', 'Advance'
+        'EPF', 'ESI', 'TDS', 'Advance', 'Professional Tax', 'Recovery', 'Other Deductions'
     ]));
 
     deductionNames.forEach(name => {
@@ -476,10 +523,14 @@ export const SalaryTable = ({
                     const employee = getEmployee(salary.employeeId);
                     const prevMonth = salary.month === 1 ? 12 : salary.month - 1;
                     const prevYear = salary.month === 1 ? salary.year - 1 : salary.year;
-                    const previousSalary = (allSalaries || []).find(s => s.employeeId === salary.employeeId && s.month === prevMonth && s.year === prevYear && s.status === 'approved');
+                    const previousSalary = (allSalaries || []).find(s => s.employeeId === salary.employeeId && s.month === prevMonth && s.year === prevYear && s.status === 'approved')
+                        || (allSalaries || []).filter(s => s.employeeId === salary.employeeId && s.status === 'approved' && (s.year < salary.year || (s.year === salary.year && s.month < salary.month))).sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month))[0];
                     
                     const totalDaysVal = Number(salary.totalDays) || getDaysInMonth(new Date(salary.year, salary.month - 1));
-                    const presentDays = Math.max(0, totalDaysVal - (Number(salary.cl || 0) + Number(salary.ml || 0) + Number(salary.lwp || 0) + (Number(salary.breakDays) || 0)));
+                    // SGPC Payroll Rule: Casual Leave (CL) and Medical Leave (ML) are PAID AUTHORIZED LEAVES and must NEVER reduce payable days!
+                    const payableDaysVal = (salary.payableDays !== undefined && salary.payableDays !== null && !isNaN(Number(salary.payableDays)) && Number(salary.payableDays) > 0)
+                        ? Number(salary.payableDays)
+                        : Math.max(0, totalDaysVal - (Number(salary.lwp || 0) + Number(salary.breakDays || 0)));
                     
                     const auditState = getAuditStatus(salary, previousSalary, employee, salaryStructures);
 
@@ -496,7 +547,18 @@ export const SalaryTable = ({
                             </div>
                         </TableCell>
                         <TableCell className="text-center font-bold text-xs text-slate-900">{salary.month}/{salary.year}</TableCell>
-                        <TableCell className="text-center"><div className="flex flex-col items-center"><span className="text-[10px] font-black text-slate-900">{presentDays}P / {totalDaysVal}D</span><span className="text-[8px] font-bold text-red-600 uppercase tracking-tighter">{salary.lwp} LWP</span></div></TableCell>
+                        <TableCell className="text-center">
+                            <div className="flex flex-col items-center gap-0.5">
+                                <span className="text-[11px] font-black text-slate-900 tracking-tight">{payableDaysVal} / {totalDaysVal}D</span>
+                                <div className="flex flex-wrap items-center justify-center gap-0.5">
+                                    {Number(salary.cl || 0) > 0 && <span className="text-[7.5px] font-black text-emerald-700 bg-emerald-50 px-1 rounded border border-emerald-200">+{salary.cl} CL</span>}
+                                    {Number(salary.ml || 0) > 0 && <span className="text-[7.5px] font-black text-blue-700 bg-blue-50 px-1 rounded border border-blue-200">+{salary.ml} ML</span>}
+                                    {Number(salary.lwp || 0) > 0 && <span className="text-[7.5px] font-black text-red-700 bg-red-50 px-1 rounded border border-red-200">{salary.lwp} LWP</span>}
+                                    {Number(salary.breakDays || 0) > 0 && <span className="text-[7.5px] font-black text-amber-700 bg-amber-50 px-1 rounded border border-amber-200">{salary.breakDays} Brk</span>}
+                                    {Number(salary.cl || 0) === 0 && Number(salary.ml || 0) === 0 && Number(salary.lwp || 0) === 0 && Number(salary.breakDays || 0) === 0 && <span className="text-[7.5px] font-bold text-slate-400 uppercase">Full</span>}
+                                </div>
+                            </div>
+                        </TableCell>
                         <TableCell className='text-right font-black text-slate-900'>
                             <div className="flex items-center justify-end gap-2 text-slate-900">
                                 <SalaryMismatchPopover current={salary} previous={previousSalary} employee={employee} />

@@ -110,14 +110,17 @@ export default function DashboardPage() {
     </div>
   );
 
+  const cleanEmail = (currentUserProfile?.email || '').toLowerCase().trim();
+  const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
+
   // 1. Super Admin: immediately redirect to Super Admin Control Plane slides
   React.useEffect(() => {
-    if (isSuperAdmin) {
+    if (isActualSuperAdmin) {
       router.replace('/dashboard/super-admin');
     }
-  }, [isSuperAdmin, router]);
+  }, [isActualSuperAdmin, router]);
 
-  if (isSuperAdmin) {
+  if (isActualSuperAdmin) {
     return (
       <div className="flex h-[60svh] w-full items-center justify-center">
         <div className="flex flex-col items-center gap-4 text-slate-900 dark:text-slate-100">

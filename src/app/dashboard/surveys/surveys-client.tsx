@@ -103,6 +103,7 @@ export function SurveysClient() {
   // Search & Filtering
   const [searchQuery, setSearchQuery] = React.useState<string>('');
   const [statusFilter, setStatusFilter] = React.useState<'all' | 'submitted' | 'pending' | 'draft'>('all');
+  const [categoryFilter, setCategoryFilter] = React.useState<string>('all');
   const [selectedSurveyId, setSelectedSurveyId] = React.useState<string>('');
 
   // Form filling modal state
@@ -186,12 +187,30 @@ export function SurveysClient() {
   // Filtered surveys list for "My Forms" tab
   const visibleSurveys = React.useMemo(() => {
     return surveys.filter((s) => {
-      if (isAdmin) return true;
-      // Branch user: only assigned surveys
-      const isTargeted = s.targetBranchIds.includes('all') || s.targetBranchIds.includes(currentBranchId);
-      return isTargeted && s.status !== 'draft';
+      if (!isAdmin) {
+        // Branch user: only assigned surveys
+        const isTargeted = s.targetBranchIds.includes('all') || s.targetBranchIds.includes(currentBranchId);
+        if (!isTargeted || s.status === 'draft') return false;
+      }
+      if (categoryFilter === 'staff') {
+        const text = (s.title + ' ' + (s.description || '') + ' ' + (s.category || '')).toLowerCase();
+        return text.includes('staff') || text.includes('employee') || text.includes('biometric') || text.includes('teacher') || text.includes('hr');
+      }
+      if (categoryFilter === 'inspection') {
+        const text = (s.title + ' ' + (s.description || '') + ' ' + (s.category || '')).toLowerCase();
+        return text.includes('infrastructure') || text.includes('building') || text.includes('inspect') || text.includes('safety') || text.includes('cctv');
+      }
+      if (categoryFilter === 'finance') {
+        const text = (s.title + ' ' + (s.description || '') + ' ' + (s.category || '')).toLowerCase();
+        return text.includes('fee') || text.includes('account') || text.includes('audit') || text.includes('bank') || text.includes('cash');
+      }
+      if (categoryFilter === 'pending') {
+        const resp = responses.find((r) => r.surveyId === s.id && r.branchId === currentBranchId);
+        return !resp || resp.status === 'draft';
+      }
+      return true;
     });
-  }, [surveys, isAdmin, currentBranchId]);
+  }, [surveys, isAdmin, currentBranchId, categoryFilter, responses]);
 
   // Helper: check response status for a specific branch & survey
   const getBranchResponse = React.useCallback(
@@ -643,26 +662,68 @@ export function SurveysClient() {
         {/* ========================================================================= */}
         {/* TAB 1: MY FORMS / ASSIGNED SURVEYS */}
         {/* ========================================================================= */}
-        <TabsContent value="forms" className="space-y-4 m-0">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-            <div className="relative w-full sm:w-80">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder={isPunjabi ? 'ਫਾਰਮ ਖੋਜੋ...' : 'Search surveys...'}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 rounded-xl border-slate-200 dark:border-slate-800"
-              />
+        <TabsContent value="forms" className="space-y-5 m-0">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3 flex-1">
+              <div className="relative w-full sm:w-80">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Input
+                  placeholder={isPunjabi ? 'ਫਾਰਮ ਖੋਜੋ...' : 'Search surveys & forms...'}
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 rounded-2xl border-slate-200 dark:border-slate-800 font-bold text-xs"
+                />
+              </div>
+
+              {/* Category Filter Chips */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  { id: 'all', label: 'All Forms' },
+                  { id: 'staff', label: 'Staff & HR' },
+                  { id: 'inspection', label: 'Inspection' },
+                  { id: 'finance', label: 'Accounts & Fees' },
+                  { id: 'pending', label: 'Pending My Action' },
+                ].map((chip) => (
+                  <Button
+                    key={chip.id}
+                    type="button"
+                    size="sm"
+                    variant={categoryFilter === chip.id ? 'default' : 'outline'}
+                    onClick={() => setCategoryFilter(chip.id)}
+                    className={cn(
+                      'rounded-xl text-[11px] font-bold h-8 px-3 transition-all',
+                      categoryFilter === chip.id
+                        ? 'bg-slate-900 text-white shadow-xs'
+                        : 'border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-800'
+                    )}
+                  >
+                    {chip.label}
+                  </Button>
+                ))}
+              </div>
             </div>
-            {isAdmin && (
+
+            <div className="flex items-center gap-2">
               <Button
-                onClick={() => initFormBuilder()}
-                className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl gap-2"
+                variant="outline"
+                size="sm"
+                onClick={() => window.location.href = '/dashboard/dispatch'}
+                className="rounded-xl font-bold text-xs gap-1.5 h-9 border-sky-300 text-sky-800 bg-sky-50/70 hover:bg-sky-100 shadow-xs"
               >
-                <Plus className="h-4 w-4" />
-                {isPunjabi ? 'ਨਵਾਂ ਸਰਵੇਖਣ ਸ਼ੁਰੂ ਕਰੋ' : 'New Survey'}
+                <Send className="h-3.5 w-3.5 text-sky-600" />
+                Communication &amp; DAK
               </Button>
-            )}
+              {isAdmin && (
+                <Button
+                  onClick={() => initFormBuilder()}
+                  size="sm"
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl gap-2 h-9 shadow-md"
+                >
+                  <Plus className="h-4 w-4" />
+                  {isPunjabi ? 'ਨਵਾਂ ਸਰਵੇਖਣ ਸ਼ੁਰੂ ਕਰੋ' : 'New Survey'}
+                </Button>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

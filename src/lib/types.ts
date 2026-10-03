@@ -1447,6 +1447,9 @@ export type Vehicle = {
   driverPhone?: string;
   driverAadhar?: string;
   ownershipType?: 'Institutional' | 'Private Van';
+  vendorId?: string;
+  vendorName?: string;
+  contractorId?: string;
   routeAssigned?: string;
   monthlyContractAmount?: number;
   status: 'Active' | 'Under Maintenance' | 'Decommissioned';

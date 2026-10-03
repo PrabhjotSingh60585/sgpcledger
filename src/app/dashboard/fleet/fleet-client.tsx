@@ -90,8 +90,11 @@ export function FleetClient() {
     assignStudentTransport,
     currentUser,
     currentUserProfile,
-    currentBranchId
+    currentBranchId,
+    parties
   } = useData();
+
+  const vendors = React.useMemo(() => (parties || []).filter(p => p.type === 'Vendor'), [parties]);
 
   const db = useFirestore();
   const { toast } = useToast();
@@ -101,6 +104,7 @@ export function FleetClient() {
   const [vehicleTypeFilter, setVehicleTypeFilter] = React.useState<string>('All');
   const [vehicleStatusFilter, setVehicleStatusFilter] = React.useState<string>('All');
   const [ownershipFilter, setOwnershipFilter] = React.useState<'All' | 'Institutional' | 'Private Van'>('All');
+  const [vendorFilter, setVendorFilter] = React.useState<string>('All');
 
   // Dialog States - Vehicle
   const [isAddVehicleOpen, setIsAddVehicleOpen] = React.useState(false);
@@ -118,6 +122,9 @@ export function FleetClient() {
   const [driverPhone, setDriverPhone] = React.useState('');
   const [driverAadhar, setDriverAadhar] = React.useState('');
   const [vehicleOwnership, setVehicleOwnership] = React.useState<'Institutional' | 'Private Van'>('Institutional');
+  const [vendorId, setVendorId] = React.useState<string>('none');
+  const [isMultiVehicleMode, setIsMultiVehicleMode] = React.useState<boolean>(false);
+  const [multiVehiclesInput, setMultiVehiclesInput] = React.useState<string>('');
   const [monthlyContractAmount, setMonthlyContractAmount] = React.useState<number>(0);
   const [initialOdometer, setInitialOdometer] = React.useState<number>(15000);
   const [insuranceExpiry, setInsuranceExpiry] = React.useState('');
@@ -209,12 +216,14 @@ export function FleetClient() {
       const matchesOwnership = ownershipFilter === 'All' || vOwnership === ownershipFilter;
       const matchesType = vehicleTypeFilter === 'All' || v.type === vehicleTypeFilter;
       const matchesStatus = vehicleStatusFilter === 'All' || v.status === vehicleStatusFilter;
+      const matchesVendor = vendorFilter === 'All' || v.vendorId === vendorFilter || (vendorFilter === 'unassigned' && !v.vendorId);
       const matchesSearch = v.registrationNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
         v.makeModel.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        ((v.vendorName || '').toLowerCase().includes(searchQuery.toLowerCase())) ||
         (v.driverName && v.driverName.toLowerCase().includes(searchQuery.toLowerCase()));
-      return matchesOwnership && matchesType && matchesStatus && matchesSearch;
+      return matchesOwnership && matchesType && matchesStatus && matchesVendor && matchesSearch;
     });
-  }, [vehicles, ownershipFilter, vehicleTypeFilter, vehicleStatusFilter, searchQuery]);
+  }, [vehicles, ownershipFilter, vehicleTypeFilter, vehicleStatusFilter, vendorFilter, searchQuery]);
 
   // Filtered Private Vans
   const privateVanRoster = React.useMemo(() => {
@@ -248,6 +257,9 @@ export function FleetClient() {
     setDriverPhone('');
     setDriverAadhar('');
     setVehicleOwnership('Institutional');
+    setVendorId('none');
+    setIsMultiVehicleMode(false);
+    setMultiVehiclesInput('');
     setMonthlyContractAmount(0);
     setInitialOdometer(15000);
     setInsuranceExpiry('');
@@ -257,34 +269,51 @@ export function FleetClient() {
     setVehicleStatus('Active');
   };
 
-  // Add Vehicle Handler
+  // Add Vehicle Handler (Supports Single or Multi-Vehicle Batch to Vendor Transport)
   const handleAddVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!registrationNumber || !makeModel) {
-      toast({ title: 'Validation Error', description: 'Registration number and Make/Model are required.', variant: 'destructive' });
+    const regNumbers = isMultiVehicleMode
+      ? multiVehiclesInput.split(/[,\n]+/).map(r => r.trim().toUpperCase()).filter(Boolean)
+      : [registrationNumber.toUpperCase().trim()].filter(Boolean);
+
+    if (regNumbers.length === 0) {
+      toast({ title: 'Validation Error', description: 'At least one vehicle registration number is required.', variant: 'destructive' });
+      return;
+    }
+    if (!makeModel) {
+      toast({ title: 'Validation Error', description: 'Make/Model is required.', variant: 'destructive' });
       return;
     }
 
     try {
-      await addVehicle({
-        registrationNumber: registrationNumber.toUpperCase().trim(),
-        makeModel,
-        type: vehicleType,
-        capacity: Number(capacity) || 1,
-        driverName: driverName || undefined,
-        driverPhone: driverPhone || undefined,
-        driverAadhar: driverAadhar || undefined,
-        ownershipType: vehicleOwnership,
-        monthlyContractAmount: Number(monthlyContractAmount) || 0,
-        status: vehicleStatus,
-        currentOdometer: Number(initialOdometer) || 0,
-        insuranceExpiry: insuranceExpiry || undefined,
-        fitnessExpiry: fitnessExpiry || undefined,
-        pollutionExpiry: pollutionExpiry || undefined,
-        notes: vehicleNotes || undefined,
-      });
+      const matchedVendor = vendorId && vendorId !== 'none' ? vendors.find(v => v.id === vendorId) : null;
+      for (const reg of regNumbers) {
+        await addVehicle({
+          registrationNumber: reg,
+          makeModel,
+          type: vehicleType,
+          capacity: Number(capacity) || 1,
+          driverName: driverName || undefined,
+          driverPhone: driverPhone || undefined,
+          driverAadhar: driverAadhar || undefined,
+          ownershipType: vehicleOwnership,
+          vendorId: matchedVendor?.id || undefined,
+          vendorName: matchedVendor?.name || undefined,
+          contractorId: matchedVendor?.id || undefined,
+          monthlyContractAmount: Number(monthlyContractAmount) || 0,
+          status: vehicleStatus,
+          currentOdometer: Number(initialOdometer) || 0,
+          insuranceExpiry: insuranceExpiry || undefined,
+          fitnessExpiry: fitnessExpiry || undefined,
+          pollutionExpiry: pollutionExpiry || undefined,
+          notes: vehicleNotes || undefined,
+        });
+      }
 
-      toast({ title: 'Vehicle Registered', description: `${registrationNumber} (${vehicleOwnership}) added to fleet.` });
+      toast({ 
+        title: 'Vehicles Registered', 
+        description: `Successfully added ${regNumbers.length} vehicle(s) ${matchedVendor ? `under vendor "${matchedVendor.name}"` : ''} to fleet.` 
+      });
       setIsAddVehicleOpen(false);
       resetVehicleForm();
     } catch (err: any) {
@@ -302,6 +331,7 @@ export function FleetClient() {
     setDriverPhone(veh.driverPhone || '');
     setDriverAadhar(veh.driverAadhar || '');
     setVehicleOwnership(veh.ownershipType || 'Institutional');
+    setVendorId(veh.vendorId || veh.contractorId || 'none');
     setMonthlyContractAmount(veh.monthlyContractAmount || 0);
     setInitialOdometer(veh.currentOdometer);
     setInsuranceExpiry(veh.insuranceExpiry || '');
@@ -316,6 +346,7 @@ export function FleetClient() {
     e.preventDefault();
     if (!editingVehicle) return;
     try {
+      const matchedVendor = vendorId && vendorId !== 'none' ? vendors.find(v => v.id === vendorId) : null;
       await updateVehicle(editingVehicle.id, {
         registrationNumber: registrationNumber.toUpperCase().trim(),
         makeModel,
@@ -325,6 +356,9 @@ export function FleetClient() {
         driverPhone: driverPhone || undefined,
         driverAadhar: driverAadhar || undefined,
         ownershipType: vehicleOwnership,
+        vendorId: matchedVendor?.id || undefined,
+        vendorName: matchedVendor?.name || undefined,
+        contractorId: matchedVendor?.id || undefined,
         monthlyContractAmount: Number(monthlyContractAmount) || 0,
         status: vehicleStatus,
         currentOdometer: Number(initialOdometer) || 0,
@@ -872,16 +906,70 @@ export function FleetClient() {
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleAddVehicle} className="space-y-4 pt-2">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="regNo" className="text-xs font-bold">Registration Number *</Label>
-                    <Input id="regNo" placeholder="PB 02 AB 1234" value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} required className="rounded-xl text-xs font-mono font-bold uppercase" />
+                <div className="p-3 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 rounded-2xl space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label className="text-xs font-black uppercase text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                        <Truck className="w-3.5 h-3.5" /> Vendor / Transport Contractor
+                      </Label>
+                      <p className="text-[10px] text-amber-800/80">Assign single or multiple vehicles to a vendor entity or contractor.</p>
+                    </div>
+                    <div className="flex items-center gap-2 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-xl border border-amber-200/60 shadow-xs">
+                      <Label htmlFor="multiToggle" className="text-[10px] font-black text-amber-900 dark:text-amber-200 cursor-pointer uppercase">Batch Multiple</Label>
+                      <Switch id="multiToggle" checked={isMultiVehicleMode} onCheckedChange={setIsMultiVehicleMode} />
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="model" className="text-xs font-bold">Make & Model *</Label>
-                    <Input id="model" placeholder="Tata Winger / Force Traveller / Bolero" value={makeModel} onChange={(e) => setMakeModel(e.target.value)} required className="rounded-xl text-xs" />
-                  </div>
+                  <Select value={vendorId} onValueChange={setVendorId}>
+                    <SelectTrigger className="rounded-xl text-xs bg-white dark:bg-slate-900 font-bold border-amber-200/80 text-slate-900 shadow-xs">
+                      <SelectValue placeholder="No Vendor (Direct Institutional)" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl text-xs">
+                      <SelectItem value="none">No Vendor (Direct Institutional Fleet)</SelectItem>
+                      {vendors.map(v => (
+                        <SelectItem key={v.id} value={v.id} className="font-bold">{v.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
+
+                {isMultiVehicleMode ? (
+                  <div className="space-y-2 p-3.5 rounded-2xl border-2 border-dashed border-orange-300 bg-orange-50/30">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-black uppercase text-orange-950 dark:text-orange-200">
+                        Multiple Vehicle Registration Numbers *
+                      </Label>
+                      <Badge variant="secondary" className="text-[9px] font-mono bg-orange-100 text-orange-800 border-none">
+                        {multiVehiclesInput.split(/[,\n]+/).map(r => r.trim()).filter(Boolean).length} vehicles queued
+                      </Badge>
+                    </div>
+                    <Textarea 
+                      rows={3} 
+                      placeholder="Enter vehicle numbers separated by comma or new line:&#10;PB 02 AB 1234&#10;PB 02 CD 5678&#10;PB 02 EF 9012" 
+                      value={multiVehiclesInput} 
+                      onChange={e => setMultiVehiclesInput(e.target.value)} 
+                      className="rounded-xl text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900" 
+                    />
+                    <p className="text-[10px] text-muted-foreground font-medium">All entered vehicles will be registered and linked simultaneously to the selected vendor.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label htmlFor="regNo" className="text-xs font-bold">Registration Number *</Label>
+                      <Input id="regNo" placeholder="PB 02 AB 1234" value={registrationNumber} onChange={(e) => setRegistrationNumber(e.target.value)} required={!isMultiVehicleMode} className="rounded-xl text-xs font-mono font-bold uppercase" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="model" className="text-xs font-bold">Make & Model *</Label>
+                      <Input id="model" placeholder="Tata Winger / Force Traveller / Bolero" value={makeModel} onChange={(e) => setMakeModel(e.target.value)} required className="rounded-xl text-xs" />
+                    </div>
+                  </div>
+                )}
+
+                {isMultiVehicleMode && (
+                  <div className="space-y-2">
+                    <Label htmlFor="modelBatch" className="text-xs font-bold">Common Fleet Make & Model *</Label>
+                    <Input id="modelBatch" placeholder="Tata Winger / Force Traveller / Bolero" value={makeModel} onChange={(e) => setMakeModel(e.target.value)} required className="rounded-xl text-xs" />
+                  </div>
+                )}
 
                 <div className="grid grid-cols-3 gap-3">
                   <div className="space-y-2">
@@ -930,13 +1018,13 @@ export function FleetClient() {
                   </div>
                 </div>
 
-                {vehicleOwnership === 'Private Van' && (
+                {(vehicleOwnership === 'Private Van' || vendorId !== 'none') && (
                   <div className="p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 rounded-xl space-y-1.5">
                     <Label htmlFor="contractAmt" className="text-xs font-black text-amber-900 dark:text-amber-200">
-                      Monthly Contract Payout (₹/mo)
+                      Monthly Contract Payout (₹/mo per van)
                     </Label>
                     <Input id="contractAmt" type="number" min="0" value={monthlyContractAmount} onChange={e => setMonthlyContractAmount(Number(e.target.value))} className="bg-white dark:bg-slate-900 rounded-xl text-xs font-bold" />
-                    <p className="text-[10px] text-amber-800/80">Monthly fixed contract remuneration payable to the private van operator.</p>
+                    <p className="text-[10px] text-amber-800/80">Monthly fixed contract remuneration payable to the vendor/operator per vehicle.</p>
                   </div>
                 )}
 
@@ -1125,12 +1213,30 @@ export function FleetClient() {
                   </Button>
                 ))}
               </div>
+
+              <div className="h-4 w-[1px] bg-border hidden sm:block" />
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider">Vendor:</span>
+                <Select value={vendorFilter} onValueChange={setVendorFilter}>
+                  <SelectTrigger className="h-7 text-[11px] rounded-lg font-bold bg-muted/30 border-muted min-w-[130px]">
+                    <SelectValue placeholder="All Vendors" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl text-xs">
+                    <SelectItem value="All">All Vendors</SelectItem>
+                    <SelectItem value="unassigned">Institutional Only (No Vendor)</SelectItem>
+                    {vendors.map(v => (
+                      <SelectItem key={v.id} value={v.id} className="font-bold">{v.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             <div className="relative w-full md:w-64">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Search registration, model, driver..."
+                placeholder="Search registration, vendor, driver..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-9 h-8 text-xs rounded-xl"
@@ -1156,7 +1262,7 @@ export function FleetClient() {
                   <Card key={veh.id} className="hover:shadow-md transition-all border border-slate-200/80 dark:border-slate-800 rounded-3xl overflow-hidden bg-white dark:bg-slate-900">
                     <CardHeader className="pb-2.5 pt-4 px-5 flex flex-row items-start justify-between bg-muted/20 border-b">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="text-base font-black tracking-wider font-mono text-slate-950 dark:text-white">
                             {veh.registrationNumber}
                           </span>
@@ -1166,6 +1272,11 @@ export function FleetClient() {
                           )}>
                             {isPrivate ? 'Private Van' : 'Institutional'}
                           </Badge>
+                          {veh.vendorName && (
+                            <Badge variant="outline" className="text-[9px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border-amber-300">
+                              Vendor: {veh.vendorName}
+                            </Badge>
+                          )}
                         </div>
                         <div className="text-xs text-muted-foreground font-medium mt-0.5">{veh.makeModel} ({veh.type})</div>
                       </div>
@@ -2037,6 +2148,23 @@ export function FleetClient() {
                 <Label className="text-xs font-bold">Make & Model *</Label>
                 <Input value={makeModel} onChange={(e) => setMakeModel(e.target.value)} required className="rounded-xl text-xs" />
               </div>
+            </div>
+
+            <div className="p-3 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 rounded-2xl space-y-2">
+              <Label className="text-xs font-black uppercase text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                <Truck className="w-3.5 h-3.5" /> Vendor / Transport Contractor
+              </Label>
+              <Select value={vendorId} onValueChange={setVendorId}>
+                <SelectTrigger className="rounded-xl text-xs bg-white dark:bg-slate-900 font-bold border-amber-200/80 text-slate-900 shadow-xs">
+                  <SelectValue placeholder="No Vendor (Direct Institutional)" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl text-xs">
+                  <SelectItem value="none">No Vendor (Direct Institutional Fleet)</SelectItem>
+                  {vendors.map(v => (
+                    <SelectItem key={v.id} value={v.id} className="font-bold">{v.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="grid grid-cols-3 gap-3">

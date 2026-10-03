@@ -29,7 +29,7 @@ function getSafeAdminDb() {
   }
 }
 
-function getResolvedSqlConfig() {
+async function getResolvedSqlConfig(branchId?: string) {
   let diskConfig: any = {};
   try {
     const configPath = getBiometricConfigPath();
@@ -38,17 +38,38 @@ function getResolvedSqlConfig() {
     }
   } catch (_) {}
 
+  let branchConfig: any = {};
+  if (branchId) {
+    try {
+      const adminDb = getAdminDb();
+      if (adminDb) {
+        const bDoc = await adminDb.collection('biometric_configs').doc(branchId).get();
+        if (bDoc.exists) {
+          branchConfig = bDoc.data() || {};
+        } else {
+          const branchSnap = await adminDb.collection('branches').doc(branchId).get();
+          if (branchSnap.exists) {
+            branchConfig = branchSnap.data()?.biometricSqlConfig || {};
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  const bMysql = branchConfig.mysql || {};
+  const bMachine = branchConfig.machine || {};
+
   return {
-    host: process.env.BIOMETRIC_MYSQL_HOST || process.env.MYSQL_HOST || diskConfig.mysql?.host || '127.0.0.1',
-    user: process.env.BIOMETRIC_MYSQL_USER || process.env.MYSQL_USER || diskConfig.mysql?.user || 'root',
-    password: process.env.BIOMETRIC_MYSQL_PASSWORD || process.env.MYSQL_PASSWORD || diskConfig.mysql?.password || '',
-    database: process.env.BIOMETRIC_MYSQL_DATABASE || process.env.MYSQL_DATABASE || diskConfig.mysql?.database || 'Attendance_DB',
-    port: Number(process.env.BIOMETRIC_MYSQL_PORT || process.env.MYSQL_PORT) || diskConfig.mysql?.port || 3306,
-    table: process.env.BIOMETRIC_MYSQL_TABLE || process.env.MYSQL_TABLE || diskConfig.mysql?.table || 'AttendanceLogs',
-    apiKey: process.env.BIOMETRIC_API_KEY || diskConfig.apiKey || 'SGPC_LOCAL_BIO_SECRET_2025',
-    machineIp: process.env.BIOMETRIC_DEVICE_IP || diskConfig.machine?.ip || '192.168.1.201',
-    machinePort: Number(process.env.BIOMETRIC_DEVICE_PORT) || diskConfig.machine?.port || 4370,
-    columnMapping: diskConfig.columnMapping || {
+    host: branchConfig.host || bMysql.host || process.env.BIOMETRIC_MYSQL_HOST || process.env.MYSQL_HOST || diskConfig.mysql?.host || '127.0.0.1',
+    user: branchConfig.user || bMysql.user || process.env.BIOMETRIC_MYSQL_USER || process.env.MYSQL_USER || diskConfig.mysql?.user || 'root',
+    password: branchConfig.password !== undefined ? branchConfig.password : (bMysql.password !== undefined ? bMysql.password : (process.env.BIOMETRIC_MYSQL_PASSWORD || process.env.MYSQL_PASSWORD || diskConfig.mysql?.password || '')),
+    database: branchConfig.database || bMysql.database || process.env.BIOMETRIC_MYSQL_DATABASE || process.env.MYSQL_DATABASE || diskConfig.mysql?.database || 'Attendance_DB',
+    port: Number(branchConfig.port || bMysql.port || process.env.BIOMETRIC_MYSQL_PORT || process.env.MYSQL_PORT) || diskConfig.mysql?.port || 3306,
+    table: branchConfig.table || bMysql.table || process.env.BIOMETRIC_MYSQL_TABLE || process.env.MYSQL_TABLE || diskConfig.mysql?.table || 'AttendanceLogs',
+    apiKey: branchConfig.apiKey || process.env.BIOMETRIC_API_KEY || diskConfig.apiKey || 'SGPC_LOCAL_BIO_SECRET_2025',
+    machineIp: branchConfig.machineIp || bMachine.ip || process.env.BIOMETRIC_DEVICE_IP || diskConfig.machine?.ip || '192.168.1.201',
+    machinePort: Number(branchConfig.machinePort || bMachine.port || process.env.BIOMETRIC_DEVICE_PORT) || diskConfig.machine?.port || 4370,
+    columnMapping: branchConfig.columnMapping || diskConfig.columnMapping || {
       biometricId: 'EmployeeCode',
       staffName: 'EmployeeName',
       logDate: 'LogDate',
@@ -61,12 +82,12 @@ function getResolvedSqlConfig() {
 
 export async function GET(req: Request) {
   try {
-    let sqlConfig = getResolvedSqlConfig();
     const { searchParams } = new URL(req.url);
+    const branchId = searchParams.get('branchId') || undefined;
+    let sqlConfig = await getResolvedSqlConfig(branchId);
     const limit = Math.min(2000, Math.max(10, Number(searchParams.get('limit')) || 200));
     const startDate = searchParams.get('startDate') || undefined;
     const endDate = searchParams.get('endDate') || undefined;
-    const branchId = searchParams.get('branchId') || undefined;
 
     // Load cloud Firestore biometric config if available (branch-specific first, then global)
     try {
@@ -114,7 +135,6 @@ export async function GET(req: Request) {
         }
       }
     } catch (_) {}
-
     const targetTable = searchParams.get('table') || sqlConfig.table;
 
     let liveRows: any[] = [];
@@ -382,6 +402,7 @@ export async function POST(req: Request) {
           direction: 'Direction',
           deviceNo: 'DeviceId',
         },
+        branchId: branchId || undefined,
         updatedAt: new Date().toISOString(),
       };
 
@@ -395,20 +416,24 @@ export async function POST(req: Request) {
           await adminDb.collection('system_settings').doc('biometric_config').set(updated, { merge: true });
           if (branchId) {
             await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set(updated, { merge: true });
+            await adminDb.collection('biometric_configs').doc(branchId).set(updated, { merge: true });
+            await adminDb.collection('branches').doc(branchId).set({ biometricSqlConfig: updated }, { merge: true });
           }
         }
       } catch (_) {}
 
       return NextResponse.json({
         success: true,
-        message: 'Biometric SQL & Column Configuration saved successfully.',
+        message: branchId 
+          ? `Biometric SQL & Column Configuration saved successfully for branch '${branchId}'.`
+          : 'Biometric SQL & Column Configuration saved successfully.',
         data: updated,
       });
     }
 
     // ─── ACTION: TEST SQL CONNECTION ──────────────────────────────
     if (action === 'test_sql_connection') {
-      const sqlConfig = getResolvedSqlConfig();
+      const sqlConfig = await getResolvedSqlConfig(body.branchId);
       const host = body.host || sqlConfig.host;
       const port = Number(body.port) || sqlConfig.port;
       const user = body.user || sqlConfig.user;
@@ -462,11 +487,21 @@ export async function POST(req: Request) {
     // ─── ACTION: LIVE PULL FROM SQL WITH DATE RANGE ───────────────
     if (action === 'live_pull_sql') {
       const { startDate, endDate, table, limit = 1000, branchId } = body;
+      const branchSqlConfig = await getResolvedSqlConfig(branchId);
       const punches = await fetchMysqlPunches({
         startDate,
         endDate,
-        table,
+        table: table || branchSqlConfig.table,
         limit,
+        config: {
+          host: branchSqlConfig.host,
+          port: branchSqlConfig.port,
+          user: branchSqlConfig.user,
+          password: branchSqlConfig.password,
+          database: branchSqlConfig.database,
+          table: table || branchSqlConfig.table,
+        },
+        columnMapping: branchSqlConfig.columnMapping,
       });
 
       // Cross reference with Firestore employees
@@ -679,7 +714,8 @@ export async function POST(req: Request) {
     }
 
     // ─── ACTION: WEBHOOK INGESTION (PUSHDATA) ──────────────────────
-    const sqlConfig = getResolvedSqlConfig();
+    const branchIdForAuth = body?.branchId || new URL(req.url).searchParams.get('branchId') || undefined;
+    const sqlConfig = await getResolvedSqlConfig(branchIdForAuth);
     const providedApiKey =
       req.headers.get('x-api-key') ||
       req.headers.get('authorization')?.replace('Bearer ', '') ||

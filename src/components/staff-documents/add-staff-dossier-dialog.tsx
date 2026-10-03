@@ -51,12 +51,16 @@ import {
   Check,
   UserCheck,
   Truck,
+  Bus,
+  Trash2,
+  Plus,
 } from 'lucide-react';
+import { v4 as uuidv4 } from 'uuid';
 import { DesignationSelect } from '@/components/common/designation-select';
 import { ContractTypeSelect } from '@/components/common/contract-type-select';
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { calculate89DayEndDate } from '@/lib/eighty-nine-days';
-import type { Employee } from '@/lib/types';
+import type { Employee, VanDetail } from '@/lib/types';
 import Image from 'next/image';
 
 const SUBJECT_OPTIONS = [
@@ -210,6 +214,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
     allowedOtherLeaves: 0,
   });
 
+  const [fleet, setFleet] = React.useState<VanDetail[]>([]);
   const [selectedExistingEmpId, setSelectedExistingEmpId] = React.useState<string>('new');
 
   const nextSrNo = React.useMemo(() => {
@@ -219,6 +224,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
   }, [employees, employeeToEdit]);
 
   const populateFormFromEmployee = React.useCallback((emp: Employee) => {
+    setFleet(emp.fleet || []);
     let fName = emp.firstName || '';
     let lName = emp.lastName || '';
     let mName = emp.middleName || '';
@@ -654,7 +660,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
         bankBranch: formData.bankBranch.trim() || matchedEmp?.bankBranch || undefined,
         epfUan: formData.epfUan.trim() || matchedEmp?.epfUan || undefined,
         esiNumber: formData.esiNumber.trim() || matchedEmp?.esiNumber || undefined,
-        fleet: matchedEmp?.fleet || [],
+        fleet: (formData.calculationSource === 'Monthly Rent' || fleet.length > 0) ? fleet : (matchedEmp?.fleet || []),
         increments: matchedEmp?.increments || [],
         eightyNineDayCycles: matchedEmp?.eightyNineDayCycles || [],
         allowedCL: Number(formData.allowedCL) > 0 ? Number(formData.allowedCL) : (matchedEmp?.allowedCL ?? 12),
@@ -1796,6 +1802,109 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                       </SelectContent>
                     </Select>
                   </div>
+
+                  {(formData.calculationSource === 'Monthly Rent' || fleet.length > 0) && (
+                    <div className="col-span-full space-y-3 p-5 rounded-3xl bg-indigo-50/50 dark:bg-indigo-950/20 border-2 border-dashed border-indigo-200 dark:border-indigo-800 animate-in fade-in-50 duration-300">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="h-7 w-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+                            <Bus className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <Label className="text-xs font-black uppercase tracking-wider text-indigo-950 dark:text-indigo-200 block">
+                              Vendor Transport Fleet Matrix ({fleet.length} Vehicles)
+                            </Label>
+                            <p className="text-[10px] text-indigo-700/80 dark:text-indigo-300/80">Configure multiple transport vehicles, route numbers, and monthly payouts for this contractor/vendor.</p>
+                          </div>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 rounded-xl font-bold bg-white dark:bg-slate-900 text-indigo-600 border-indigo-200 shadow-xs hover:bg-indigo-50 shrink-0"
+                          onClick={() => {
+                            const newFleet = [...fleet, { id: uuidv4(), vanNumber: '', routeNo: '', amount: 0, salaryStructureId: '' }];
+                            setFleet(newFleet);
+                            const total = newFleet.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
+                            setFormData(prev => ({ ...prev, amount: total }));
+                          }}
+                        >
+                          <Plus className="h-3.5 w-3.5 mr-1" /> Add Vehicle
+                        </Button>
+                      </div>
+
+                      {fleet.length === 0 ? (
+                        <div className="p-4 text-center rounded-2xl bg-white/60 dark:bg-slate-900/60 border border-indigo-100 text-xs text-indigo-700 dark:text-indigo-300 font-medium">
+                          No vehicles assigned yet. Click &quot;Add Vehicle&quot; to configure multiple vans for this contractor.
+                        </div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {fleet.map((van, index) => (
+                            <div key={van.id || index} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-white dark:bg-slate-900 p-3.5 rounded-2xl shadow-xs border border-indigo-100 dark:border-indigo-900">
+                              <div className="sm:col-span-4 space-y-1">
+                                <Label className="text-[9px] font-black uppercase text-muted-foreground">Van Reg No. *</Label>
+                                <Input
+                                  placeholder="PB 02 AB 1234"
+                                  value={van.vanNumber || ''}
+                                  onChange={(e) => {
+                                    const updated = [...fleet];
+                                    updated[index] = { ...updated[index], vanNumber: e.target.value.toUpperCase() };
+                                    setFleet(updated);
+                                  }}
+                                  className="h-9 rounded-xl font-mono font-bold text-xs uppercase"
+                                />
+                              </div>
+                              <div className="sm:col-span-3 space-y-1">
+                                <Label className="text-[9px] font-black uppercase text-muted-foreground">Route No.</Label>
+                                <Input
+                                  placeholder="Route 1"
+                                  value={van.routeNo || ''}
+                                  onChange={(e) => {
+                                    const updated = [...fleet];
+                                    updated[index] = { ...updated[index], routeNo: e.target.value };
+                                    setFleet(updated);
+                                  }}
+                                  className="h-9 rounded-xl font-bold text-xs"
+                                />
+                              </div>
+                              <div className="sm:col-span-4 space-y-1">
+                                <Label className="text-[9px] font-black uppercase text-muted-foreground">Monthly Rent (₹) *</Label>
+                                <Input
+                                  type="number"
+                                  value={van.amount ?? 0}
+                                  onChange={(e) => {
+                                    const val = Number(e.target.value) || 0;
+                                    const updated = [...fleet];
+                                    updated[index] = { ...updated[index], amount: val };
+                                    setFleet(updated);
+                                    const total = updated.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
+                                    setFormData(prev => ({ ...prev, amount: total }));
+                                  }}
+                                  className="h-9 rounded-xl font-black text-xs text-indigo-700 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/50"
+                                />
+                              </div>
+                              <div className="sm:col-span-1 flex justify-end pb-0.5">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-8 w-8 text-destructive rounded-full hover:bg-destructive/10"
+                                  onClick={() => {
+                                    const updated = fleet.filter((_, i) => i !== index);
+                                    setFleet(updated);
+                                    const total = updated.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
+                                    setFormData(prev => ({ ...prev, amount: total }));
+                                  }}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">Salary Structure</Label>

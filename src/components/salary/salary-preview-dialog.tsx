@@ -82,6 +82,56 @@ export function SalaryPreviewDialog({ salary, employee }: { salary: Salary; empl
 
     const isAdmin = currentUserRole === 'admin';
 
+    const resolveInitialEarnings = React.useCallback(() => {
+        if (salary.earnings && salary.earnings.length > 0) {
+            return salary.earnings.map(e => ({ ...e, calculationType: 'Fixed' as const }));
+        }
+        const list: { name: string; value: number; calculationType: 'Fixed' }[] = [];
+        if (Number(salary.hra) > 0) list.push({ name: 'HRA', value: Number(salary.hra), calculationType: 'Fixed' });
+        if (Number(salary.da) > 0) list.push({ name: 'DA', value: Number(salary.da), calculationType: 'Fixed' });
+        if (Number(salary.medicalAllowance) > 0) list.push({ name: 'Medical Allowance', value: Number(salary.medicalAllowance), calculationType: 'Fixed' });
+        if (Number(salary.employerEpf) > 0) list.push({ name: 'Employer EPF', value: Number(salary.employerEpf), calculationType: 'Fixed' });
+        if (Number(salary.employerEsi) > 0) list.push({ name: 'Employer ESI', value: Number(salary.employerEsi), calculationType: 'Fixed' });
+        if (Number(salary.otherAllowances) > 0) list.push({ name: 'Other Allowances', value: Number(salary.otherAllowances), calculationType: 'Fixed' });
+
+        if (list.length === 0 && employee?.salaryStructureId && salaryStructures) {
+            const struct = (salaryStructures || []).find(s => s.id === employee.salaryStructureId);
+            if (struct?.earnings) {
+                struct.earnings.forEach((e: any) => {
+                    if (e.name.toLowerCase() === 'basic salary') return;
+                    const val = e.calculationType === 'Percentage' ? ((Number(salary.baseAmount) || 0) * e.value / 100) : e.value;
+                    if (val > 0) list.push({ name: e.name, value: Math.round(val), calculationType: 'Fixed' });
+                });
+            }
+        }
+        return list;
+    }, [salary, employee, salaryStructures]);
+
+    const resolveInitialDeductions = React.useCallback(() => {
+        if (salary.deductions && salary.deductions.length > 0) {
+            return salary.deductions.map(d => ({ ...d, calculationType: 'Fixed' as const }));
+        }
+        const list: { name: string; value: number; calculationType: 'Fixed' }[] = [];
+        if (Number(salary.epfDeduction) > 0) list.push({ name: 'EPF', value: Number(salary.epfDeduction), calculationType: 'Fixed' });
+        if (Number(salary.esiDeduction) > 0) list.push({ name: 'ESI', value: Number(salary.esiDeduction), calculationType: 'Fixed' });
+        if (Number(salary.tdsDeduction) > 0) list.push({ name: 'TDS', value: Number(salary.tdsDeduction), calculationType: 'Fixed' });
+        if (Number(salary.advance) > 0) list.push({ name: 'Advance', value: Number(salary.advance), calculationType: 'Fixed' });
+        if (Number(salary.professionalTax) > 0) list.push({ name: 'Professional Tax', value: Number(salary.professionalTax), calculationType: 'Fixed' });
+        if (Number(salary.recovery) > 0) list.push({ name: 'Recovery', value: Number(salary.recovery), calculationType: 'Fixed' });
+        if (Number(salary.otherDeductions) > 0) list.push({ name: 'Other Deductions', value: Number(salary.otherDeductions), calculationType: 'Fixed' });
+
+        if (list.length === 0 && employee?.salaryStructureId && salaryStructures) {
+            const struct = (salaryStructures || []).find(s => s.id === employee.salaryStructureId);
+            if (struct?.deductions) {
+                struct.deductions.forEach((d: any) => {
+                    const val = d.calculationType === 'Percentage' ? ((Number(salary.baseAmount) || 0) * d.value / 100) : d.value;
+                    if (val > 0) list.push({ name: d.name, value: Math.round(val), calculationType: 'Fixed' });
+                });
+            }
+        }
+        return list;
+    }, [salary, employee, salaryStructures]);
+
     const form = useForm<AuditFormValues>({
         resolver: zodResolver(auditFormSchema),
         defaultValues: {
@@ -92,8 +142,8 @@ export function SalaryPreviewDialog({ salary, employee }: { salary: Salary; empl
             lwp: Number(salary.lwp) || 0,
             breakDays: Number(salary.breakDays) || 0,
             totalDays: Number(salary.totalDays) || 30,
-            earnings: (salary.earnings || []).map(e => ({ ...e, calculationType: 'Fixed' as const })),
-            deductions: (salary.deductions || []).map(d => ({ ...d, calculationType: 'Fixed' as const })),
+            earnings: resolveInitialEarnings(),
+            deductions: resolveInitialDeductions(),
             salaryAdjustment: salary.salaryAdjustment || { type: 'increase', percentage: 0, amount: 0 },
         },
     });
