@@ -97,7 +97,7 @@ import {
   type AttendanceParseResult,
   type EmployeeAttendanceSummary
 } from '@/lib/attendance-parser';
-import { writeBatch, doc, setDoc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc, onSnapshot, orderBy, limit } from 'firebase/firestore';
+import { writeBatch, doc, setDoc, getDoc, collection, query, where, getDocs, deleteDoc, runTransaction, updateDoc, addDoc, onSnapshot, orderBy, limit } from 'firebase/firestore';
 import { isGenuineUid } from '@/lib/user-identity-resolver';
 import { v4 as uuidv4 } from 'uuid';
 import { cn } from '@/lib/utils';
@@ -248,6 +248,7 @@ function BiometricUploadCard() {
   const [minFullDayHours, setMinFullDayHours] = React.useState<number>(7);
   const [minHalfDayHours, setMinHalfDayHours] = React.useState<number>(4);
   const [showTimeLimitsSettings, setShowTimeLimitsSettings] = React.useState<boolean>(false);
+  const [isSavingTimeLimits, setIsSavingTimeLimits] = React.useState<boolean>(false);
 
   // Biometric Webhook & SQL Settings State
   const [biometricApiOpen, setBiometricApiOpen] = React.useState(false);
@@ -633,6 +634,126 @@ function BiometricUploadCard() {
     setCalendarMonth(new Date(year, month - 1, 1));
   }, [year, month]);
 
+  // Load branch-specific saved time limit rules
+  React.useEffect(() => {
+    if (!currentBranchId) return;
+    let isMounted = true;
+
+    // 1. Instant cache load from localStorage
+    try {
+      const cached = localStorage.getItem(`sgpc_time_limits_${currentBranchId}`);
+      if (cached) {
+        const p = JSON.parse(cached);
+        if (p && typeof p.enforceTimeLimits === 'boolean') {
+          setEnforceTimeLimits(p.enforceTimeLimits);
+          if (p.maxInTime) setMaxInTime(p.maxInTime);
+          if (p.halfDayInTimeCutoff) setHalfDayInTimeCutoff(p.halfDayInTimeCutoff);
+          if (p.minOutTime) setMinOutTime(p.minOutTime);
+          if (p.minFullDayHours !== undefined) setMinFullDayHours(Number(p.minFullDayHours));
+          if (p.minHalfDayHours !== undefined) setMinHalfDayHours(Number(p.minHalfDayHours));
+        }
+      }
+    } catch (_) {}
+
+    // 2. Fetch from /api/biometric/config and Firestore
+    const loadPolicy = async () => {
+      try {
+        const res = await fetch(`/api/biometric/config?branchId=${encodeURIComponent(currentBranchId)}`);
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok && contentType.includes('application/json')) {
+          const json = await res.json();
+          const limits = json?.data?.timeLimits;
+          if (limits && isMounted && typeof limits.enforceTimeLimits === 'boolean') {
+            setEnforceTimeLimits(limits.enforceTimeLimits);
+            if (limits.maxInTime) setMaxInTime(limits.maxInTime);
+            if (limits.halfDayInTimeCutoff) setHalfDayInTimeCutoff(limits.halfDayInTimeCutoff);
+            if (limits.minOutTime) setMinOutTime(limits.minOutTime);
+            if (limits.minFullDayHours !== undefined) setMinFullDayHours(Number(limits.minFullDayHours));
+            if (limits.minHalfDayHours !== undefined) setMinHalfDayHours(Number(limits.minHalfDayHours));
+            return;
+          }
+        }
+      } catch (_) {}
+
+      if (db) {
+        try {
+          const snap = await getDoc(doc(db, 'system_settings', `biometric_policy_${currentBranchId}`));
+          if (snap.exists() && isMounted) {
+            const data = snap.data();
+            if (typeof data.enforceTimeLimits === 'boolean') setEnforceTimeLimits(data.enforceTimeLimits);
+            if (data.maxInTime) setMaxInTime(data.maxInTime);
+            if (data.halfDayInTimeCutoff) setHalfDayInTimeCutoff(data.halfDayInTimeCutoff);
+            if (data.minOutTime) setMinOutTime(data.minOutTime);
+            if (data.minFullDayHours !== undefined) setMinFullDayHours(Number(data.minFullDayHours));
+            if (data.minHalfDayHours !== undefined) setMinHalfDayHours(Number(data.minHalfDayHours));
+          }
+        } catch (_) {}
+      }
+    };
+
+    loadPolicy();
+    return () => { isMounted = false; };
+  }, [currentBranchId, db]);
+
+  const handleSaveTimeLimits = async () => {
+    if (!currentBranchId) return;
+    setIsSavingTimeLimits(true);
+    const policy = {
+      enforceTimeLimits,
+      maxInTime,
+      halfDayInTimeCutoff,
+      minOutTime,
+      minFullDayHours: Number(minFullDayHours),
+      minHalfDayHours: Number(minHalfDayHours),
+      updatedAt: new Date().toISOString(),
+      updatedBy: currentUser?.uid || 'branch_user',
+    };
+
+    try {
+      // 1. Store in localStorage
+      try {
+        localStorage.setItem(`sgpc_time_limits_${currentBranchId}`, JSON.stringify(policy));
+      } catch (_) {}
+
+      // 2. Persist to Firestore system_settings
+      if (db) {
+        try {
+          await setDoc(doc(db, 'system_settings', `biometric_policy_${currentBranchId}`), policy, { merge: true });
+          await setDoc(doc(db, 'system_settings', `biometric_config_${currentBranchId}`), { timeLimits: policy }, { merge: true });
+        } catch (dbErr: any) {
+          console.warn('Firestore time limits notice:', dbErr?.message);
+        }
+      }
+
+      // 3. Persist to API route
+      try {
+        await fetch('/api/biometric/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            branchId: currentBranchId,
+            timeLimits: policy,
+          }),
+        });
+      } catch (_) {}
+
+      toast({
+        title: 'Time Limits Saved 🟢',
+        description: enforceTimeLimits
+          ? `Policy active: Morning cutoff ${maxInTime}, Half-day arrival ${halfDayInTimeCutoff}, Min out ${minOutTime}, Full-day ${minFullDayHours}h, Half-day ${minHalfDayHours}h.`
+          : 'Enforce Time Limits is turned OFF. Standard attendance presence will be compiled.',
+      });
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Save Warning',
+        description: e.message || 'Saved to browser cache.',
+      });
+    } finally {
+      setIsSavingTimeLimits(false);
+    }
+  };
+
   // Load API Key for Biometric Webhook
   React.useEffect(() => {
     if (!currentBranchId || !db || !biometricApiOpen) return;
@@ -941,6 +1062,17 @@ function BiometricUploadCard() {
         fileType: 'machine_log',
         stats: evalResult.stats,
       });
+
+      // Synchronize reconstructed biometric attendance records immediately to biometricData
+      try {
+        const liveRecords: BiometricRecord[] = [];
+        evalResult.summaries.forEach((summary) => {
+          liveRecords.push(...buildBiometricRecordsForSummary(summary));
+        });
+        if (liveRecords.length > 0) {
+          saveBiometricData(liveRecords).catch((e) => console.warn('Background live attendance matrix sync notice:', e));
+        }
+      } catch (_) {}
 
       setConfirmOpen(true);
 
@@ -1402,6 +1534,18 @@ function BiometricUploadCard() {
 
       // Always populate parseResult and open the attendance review audit dialog so all attendance is visible
       setParseResult(result);
+
+      // Synchronize reconstructed biometric attendance records immediately to biometricData
+      try {
+        const fileRecords: BiometricRecord[] = [];
+        result.summaries.forEach((summary) => {
+          fileRecords.push(...buildBiometricRecordsForSummary(summary));
+        });
+        if (fileRecords.length > 0) {
+          saveBiometricData(fileRecords).catch((e) => console.warn('Background file attendance matrix sync notice:', e));
+        }
+      } catch (_) {}
+
       setConfirmOpen(true);
 
       if (unmatchedMap.size > 0) {
@@ -1748,15 +1892,26 @@ function BiometricUploadCard() {
                 </p>
               </div>
             </div>
-            <div className="flex items-center space-x-3 bg-white px-3.5 py-2 rounded-xl border shadow-sm shrink-0">
-              <Switch
-                id="time-limits-switch"
-                checked={enforceTimeLimits}
-                onCheckedChange={setEnforceTimeLimits}
-              />
-              <Label htmlFor="time-limits-switch" className="text-xs font-bold cursor-pointer">
-                Enforce Time Limits
-              </Label>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center space-x-3 bg-white px-3.5 py-2 rounded-xl border shadow-sm shrink-0">
+                <Switch
+                  id="time-limits-switch"
+                  checked={enforceTimeLimits}
+                  onCheckedChange={setEnforceTimeLimits}
+                />
+                <Label htmlFor="time-limits-switch" className="text-xs font-bold cursor-pointer">
+                  Enforce Time Limits
+                </Label>
+              </div>
+              <Button
+                onClick={handleSaveTimeLimits}
+                disabled={isSavingTimeLimits}
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs gap-1.5 h-10 px-4"
+              >
+                {isSavingTimeLimits ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                Save Policy
+              </Button>
             </div>
           </div>
 
@@ -1833,6 +1988,18 @@ function BiometricUploadCard() {
                   </SelectContent>
                 </Select>
                 <span className="text-[10px] text-muted-foreground block">Below this = Absent</span>
+              </div>
+
+              <div className="col-span-1 sm:col-span-2 md:col-span-5 flex justify-end pt-2">
+                <Button
+                  onClick={handleSaveTimeLimits}
+                  disabled={isSavingTimeLimits}
+                  size="sm"
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl shadow-xs gap-1.5 h-8 px-4"
+                >
+                  {isSavingTimeLimits ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                  Save Time Limit Settings
+                </Button>
               </div>
             </div>
           )}

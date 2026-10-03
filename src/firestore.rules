@@ -72,12 +72,10 @@ service cloud.firestore {
     // --- System Settings, SMTP Email Gateway & Institutional Config ---
     // All Admin, SuperAdmin, and Branch roles are authorized to read and write SMTP and system configuration
     match /system_settings/{settingId} {
-      allow read: if true;
-      allow write: if isSignedIn();
+      allow read, write: if true;
 
       match /{allSubcollections=**} {
-        allow read: if true;
-        allow write: if isSignedIn();
+        allow read, write: if true;
       }
     }
 

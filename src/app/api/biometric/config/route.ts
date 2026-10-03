@@ -101,6 +101,14 @@ function getResolvedConfig() {
       port: mysqlPort,
       table: mysqlTable,
     },
+    timeLimits: diskConfig.timeLimits || {
+      enforceTimeLimits: false,
+      maxInTime: '09:30',
+      halfDayInTimeCutoff: '11:00',
+      minOutTime: '17:00',
+      minFullDayHours: 7,
+      minHalfDayHours: 4,
+    },
   };
 }
 
@@ -151,6 +159,12 @@ export async function GET(req: Request) {
           if (cloudData.apiKey) {
             baseConfig.apiKey = cloudData.apiKey;
           }
+          if (cloudData.timeLimits) {
+            baseConfig.timeLimits = {
+              ...baseConfig.timeLimits,
+              ...cloudData.timeLimits,
+            };
+          }
         }
       }
     } catch (_) {}
@@ -167,7 +181,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
-    const { branchId, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable, apiKey, allowedIPs } = body;
+    const { branchId, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable, apiKey, allowedIPs, timeLimits } = body;
 
     const baseConfig = getResolvedConfig();
 
@@ -176,6 +190,7 @@ export async function POST(req: Request) {
       branchId: branchId || baseConfig.branchId,
       apiKey: apiKey || baseConfig.apiKey,
       allowedIPs: allowedIPs || baseConfig.allowedIPs,
+      timeLimits: timeLimits !== undefined ? timeLimits : baseConfig.timeLimits,
       machine: {
         ip: ip !== undefined ? ip : baseConfig.machine.ip,
         port: port ? Number(port) : baseConfig.machine.port,

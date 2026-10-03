@@ -19,7 +19,7 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { matchEmployee } from '@/lib/attendance-parser';
+import { matchEmployee, timeStringToMinutes } from '@/lib/attendance-parser';
 
 function AttendanceMatrixSideRibbon({
     totalRows,
@@ -490,6 +490,14 @@ export default function DetailedAttendanceReport() {
     const machineDataGrouped = React.useMemo(() => {
         const data = [...(biometricData?.data || [])];
         
+        // Load branch time limit policy from cache if available
+        let branchTimeLimits: any = null;
+        try {
+            const branchParam = selectedUserIdForAdmin || currentUserProfile?.branchId || '';
+            const cached = localStorage.getItem(`sgpc_time_limits_${branchParam}`);
+            if (cached) branchTimeLimits = JSON.parse(cached);
+        } catch (_) {}
+
         // Merge in live punches if not already in Firestore
         if (livePunches.length > 0) {
             const punchByEmpDate = new Map<string, any[]>();
@@ -509,12 +517,45 @@ export default function DetailedAttendanceReport() {
                     punches.sort((a, b) => (a.logTime || '').localeCompare(b.logTime || ''));
                     const firstIn = punches[0]?.logTime || '00:00';
                     const lastOut = punches[punches.length - 1]?.logTime || firstIn;
+
+                    // Evaluate status according to branch time limits
+                    let status = 'P';
+                    let isHalfDay = false;
+                    
+                    if (branchTimeLimits?.enforceTimeLimits) {
+                        const inMins = timeStringToMinutes(firstIn);
+                        const outMins = timeStringToMinutes(lastOut);
+                        let duration = 0;
+                        if (inMins !== null && outMins !== null) {
+                            duration = outMins - inMins;
+                            if (duration < 0) duration += 1440;
+                        }
+                        const minHalfDayMins = (Number(branchTimeLimits.minHalfDayHours) || 4) * 60;
+                        const minFullDayMins = (Number(branchTimeLimits.minFullDayHours) || 7) * 60;
+                        const cutoffMins = branchTimeLimits.halfDayInTimeCutoff ? timeStringToMinutes(branchTimeLimits.halfDayInTimeCutoff) : null;
+
+                        if (punches.length === 1 || duration === 0) {
+                            status = 'HD';
+                            isHalfDay = true;
+                        } else if (duration < minHalfDayMins) {
+                            status = 'A';
+                            isHalfDay = false;
+                        } else if (duration < minFullDayMins) {
+                            status = 'HD';
+                            isHalfDay = true;
+                        } else if (cutoffMins !== null && inMins !== null && inMins > cutoffMins) {
+                            status = 'HD';
+                            isHalfDay = true;
+                        }
+                    }
+
                     data.push({
                         employeeId: empCode,
                         date: logDate,
                         inTime: firstIn,
                         outTime: lastOut,
-                        status: 'P',
+                        status,
+                        isHalfDay,
                     } as BiometricRecord);
                 }
             });

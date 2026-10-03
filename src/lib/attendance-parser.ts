@@ -416,9 +416,9 @@ export function aggregatePunchesIntoRecords(
     } else {
       // Work duration threshold checks
       if (duration < minHalfDayMins) {
-        status = 'HD';
-        isHalfDay = true;
-        remarkList.push(`Worked ${minutesToTimeString(duration)} (< min ${minHalfDayMins / 60}h for half day)`);
+        status = isTimeLimitEnforced ? 'A' : 'HD';
+        isHalfDay = !isTimeLimitEnforced;
+        remarkList.push(`Worked ${minutesToTimeString(duration)} (< min ${minHalfDayMins / 60}h for half day${isTimeLimitEnforced ? ' - Marked Absent' : ''})`);
       } else if (duration < minFullDayMins) {
         status = 'HD';
         isHalfDay = true;
