@@ -1,5 +1,5 @@
 // SGPC Ledger Service Worker for PWA & Offline Support
-const CACHE_NAME = 'sgpc-ledger-offline-v2';
+const CACHE_NAME = 'sgpc-ledger-offline-v3';
 
 const STATIC_ASSETS = [
   '/manifest.json',

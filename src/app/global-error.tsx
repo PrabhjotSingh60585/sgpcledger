@@ -17,7 +17,9 @@ export default function GlobalError({
       error.message.includes('Loading chunk') ||
       error.message.includes('ChunkLoadError') ||
       error.message.includes('failed to fetch dynamically imported module') ||
-      error.message.includes('Importing a module script failed')
+      error.message.includes('Importing a module script failed') ||
+      error.message.includes("Cannot read properties of undefined (reading 'call')") ||
+      error.message.includes("(reading 'call')")
     ));
 
   const safeReload = () => {

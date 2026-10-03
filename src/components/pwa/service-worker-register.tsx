@@ -16,7 +16,9 @@ export function ServiceWorkerRegister() {
           message.includes('Loading chunk') ||
           message.includes('ChunkLoadError') ||
           message.includes('failed to fetch dynamically imported module') ||
-          message.includes('Importing a module script failed')
+          message.includes('Importing a module script failed') ||
+          message.includes("Cannot read properties of undefined (reading 'call')") ||
+          message.includes("(reading 'call')")
         );
 
       if (isChunkError) {
