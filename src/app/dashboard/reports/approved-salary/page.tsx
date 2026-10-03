@@ -315,11 +315,13 @@ function ApprovedSalaryReportContent() {
                 approvalStatus: 'Approved'
             }
         );
+        const fileName = `approved-bank-sheet-${format(new Date(year, month - 1), 'yyyy-MM')}.pdf`;
+        doc.save(fileName);
         const dataUri = doc.output('datauristring');
         setPdfPreviewUrl(dataUri);
         toast({
-            title: `Bank Sheet Exported`,
-            description: `Bank sheet generated and is now previewing.`
+            title: `Bank Sheet Downloaded`,
+            description: `Bank sheet with verification QR code downloaded and preview opened.`
         });
     };
 

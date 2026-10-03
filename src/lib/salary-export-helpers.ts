@@ -3,6 +3,8 @@
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import * as XLSX from 'xlsx';
+import QRCode from 'qrcode';
+import { v4 as uuidv4 } from 'uuid';
 import { format, parseISO, isValid, getDaysInMonth } from 'date-fns';
 import type { Salary, Employee, EmployeeGroup } from '@/lib/types';
 
@@ -14,6 +16,9 @@ export interface SalaryExportOptions {
   branchName?: string;
   statusType: 'Draft' | 'Submitted' | 'Approved' | 'All';
   showRemarks?: boolean;
+  includeQrCode?: boolean;
+  userId?: string;
+  branchId?: string;
 }
 
 const getActualAmount = (s: Salary, name: string, isEarning: boolean): number => {
@@ -405,12 +410,12 @@ export function exportSalariesToExcel(
  * Exports processed salary list to a high-fidelity Landscape PDF document with institutional banners,
  * summary analytics boxes, and formal signatory blocks.
  */
-export function exportSalariesToPdf(
+export async function exportSalariesToPdf(
   salaries: Salary[],
   employees: Employee[],
   employeeGroups: EmployeeGroup[],
   options: SalaryExportOptions
-): void {
+): Promise<jsPDF> {
   const processed = processSalariesForExport(salaries, employees, employeeGroups);
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
@@ -655,6 +660,100 @@ export function exportSalariesToPdf(
     doc.text('* Certified authentic and officially registered in SGPC institutional ledger. Sanctioned for bank disbursal.', 60, sigY + 12);
   }
 
+  // Stamp Verifiable QR Code & Security Metadata
+  if (options.includeQrCode) {
+    try {
+      const docId = uuidv4();
+      const timestamp = new Date().toISOString();
+      const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org';
+      const qrUrl = `${baseUrl}/verify?id=${docId}`;
+
+      const qrDataUrl = await QRCode.toDataURL(qrUrl, {
+        margin: 1,
+        width: 140,
+        color: { dark: '#0f172a', light: '#ffffff' }
+      });
+
+      const pageCount = doc.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        // High-clarity QR Code at upper right
+        doc.addImage(qrDataUrl, 'PNG', pageWidth - 78, 10, 50, 50);
+        doc.setFontSize(6.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(71, 85, 105);
+        doc.text('SCAN TO VERIFY', pageWidth - 53, 66, { align: 'center' });
+        doc.setFontSize(6);
+        doc.setFont('helvetica', 'normal');
+        doc.text(`ID: ${docId.substring(0, 8).toUpperCase()}`, pageWidth - 53, 73, { align: 'center' });
+
+        // Security footer on every page
+        doc.setFontSize(6.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(`SGPC DIGITAL CERTIFICATION: Doc ID ${docId}  |  STATUS: [SANCTIONED & APPROVED]  |  DATE: ${new Date(timestamp).toLocaleString('en-IN')}`, 30, pageHeight - 12);
+      }
+
+      // Dual registration with verification service
+      try {
+        if (typeof window !== 'undefined' && typeof fetch === 'function') {
+          fetch('/api/verify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              logData: {
+                id: docId,
+                type: 'PDF',
+                title: options.title || 'Approved Salary Disbursement Register',
+                generatedBy: options.userId || 'system',
+                creatorName: options.branchName || 'SGPC Institutional Authority',
+                branchId: options.branchId || 'central',
+                branchName: options.branchName || 'SGPC Institutional Payroll Desk',
+                timestamp,
+                approvalStatus: 'Approved',
+                isApproved: true,
+                approverName: options.branchName || 'Central Administrative Authority',
+                approverRole: 'Director / Secretary Education',
+                signatoryAuthority: 'SGPC Institutional Authority',
+                approvalRemarks: `Official sanctioned salary disbursement register containing ${salaries.length} verified records.`
+              }
+            })
+          }).catch(() => {});
+        }
+      } catch (_) {}
+    } catch (qrErr) {
+      console.warn('[SalaryExport] Could not generate QR stamp:', qrErr);
+    }
+  }
+
   const safeFilename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
   doc.save(safeFilename);
+  return doc;
+}
+
+/**
+ * Directly exports approved salaries with an embedded official verification QR code.
+ */
+export async function exportApprovedSalaryWithQr(
+  salaries: Salary[],
+  employees: Employee[],
+  employeeGroups: EmployeeGroup[],
+  options: {
+    periodText: string;
+    branchName?: string;
+    filename?: string;
+    userId?: string;
+    branchId?: string;
+  }
+): Promise<jsPDF> {
+  const safeFilename = options.filename || `Approved_Salaries_with_QR_Code_${options.periodText.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+  return await exportSalariesToPdf(salaries, employees, employeeGroups, {
+    title: 'Consolidated Salary Disbursement Register',
+    filename: safeFilename,
+    periodText: options.periodText,
+    branchName: options.branchName || 'SGPC Institutional Payroll Desk',
+    statusType: 'Approved',
+    includeQrCode: true,
+    userId: options.userId,
+    branchId: options.branchId,
+  });
 }

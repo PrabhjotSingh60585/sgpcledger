@@ -22,8 +22,10 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, PauseCircle, Undo, AlertCircle } from 'lucide-react';
+import { Trash2, Send, PauseCircle, Undo, AlertCircle, CheckCircle2, QrCode, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { format } from 'date-fns';
+import { exportSalariesToExcel, exportSalariesToPdf, exportApprovedSalaryWithQr } from '@/lib/salary-export-helpers';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -278,34 +280,111 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
           }
       }
   };
+
+  const [isExportingQr, setIsExportingQr] = React.useState(false);
+
+  const handleExportApproved = async (formatType: 'excel' | 'pdf' | 'pdf-qr') => {
+    if (!approvedSalaries.length) {
+      toast({ variant: 'destructive', title: 'No Records', description: 'No approved salary records to export.' });
+      return;
+    }
+    const year = approvedSalaries[0]?.year || new Date().getFullYear();
+    const month = approvedSalaries[0]?.month || new Date().getMonth() + 1;
+    const periodText = `${format(new Date(year, month - 1, 1), 'MMMM yyyy')}`;
+    const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || 'Payroll Desk';
+
+    if (formatType === 'excel') {
+      exportSalariesToExcel(approvedSalaries, employees, (salaries as any)?.employeeGroups || [], {
+        title: 'Approved Salary Disbursement Register',
+        filename: `Approved_Salaries_${year}_M${month}`,
+        periodText,
+        branchName,
+        statusType: 'Approved',
+      });
+      toast({ title: 'Excel Exported', description: 'Approved salary register downloaded successfully.' });
+    } else if (formatType === 'pdf-qr') {
+      setIsExportingQr(true);
+      try {
+        await exportApprovedSalaryWithQr(approvedSalaries, employees, (salaries as any)?.employeeGroups || [], {
+          periodText,
+          branchName,
+          filename: `Approved_Salary_with_QR_Code_${year}_M${month}`,
+          userId: currentUser?.uid,
+          branchId: currentUserProfile?.branchId,
+        });
+        toast({ title: 'Approved Salary with QR Code Downloaded', description: 'Official sanctioned order with verification QR code downloaded successfully.' });
+      } catch (err: any) {
+        toast({ variant: 'destructive', title: 'QR Download Failed', description: err.message || 'Error creating QR PDF' });
+      } finally {
+        setIsExportingQr(false);
+      }
+    } else {
+      await exportSalariesToPdf(approvedSalaries, employees, (salaries as any)?.employeeGroups || [], {
+        title: 'Consolidated Salary Disbursement Register',
+        filename: `Approved_Salaries_${year}_M${month}`,
+        periodText,
+        branchName,
+        statusType: 'Approved',
+        includeQrCode: false,
+      });
+      toast({ title: 'PDF Exported', description: 'Approved salary PDF order downloaded successfully.' });
+    }
+  };
   
   const isFinalApprover = (currentUserProfile?.role as string) === 'final-approver';
 
   if (isFinalApprover) {
     // Simplified view for final approver
      return (
-        <Card>
-            <CardHeader>
+        <Card className="rounded-[2.5rem] border-none shadow-xl bg-white text-slate-900">
+            <CardHeader className="p-8 pb-4">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                        <CardTitle>Approvals</CardTitle>
-                        <CardDescription>
-                        Review and approve salaries. You can also place them on hold or reject them.
+                        <CardTitle className="text-2xl font-black">Institutional Approvals Desk</CardTitle>
+                        <CardDescription className="font-semibold text-xs text-muted-foreground mt-1">
+                        Review and authorize branch salaries, inspect draft submissions, or place items on hold.
                         </CardDescription>
                     </div>
                 </div>
             </CardHeader>
-            <CardContent>
-                <Accordion type="multiple" defaultValue={['ready-to-submit']} className="w-full">
+            <CardContent className="p-8 pt-0">
+                <Accordion type="multiple" defaultValue={['ready-to-submit', 'approved']} className="w-full">
                     <AccordionItem value="ready-to-submit">
                         <AccordionTrigger>
                             <div className='flex items-center gap-2'>
                                 <h3 className='text-lg font-semibold'>Ready for Approval</h3>
-                                <Badge variant="secondary">{reviewSalaries.length}</Badge>
+                                <Badge variant="secondary">{reviewSalaries.length + submittedSalaries.length}</Badge>
                             </div>
                         </AccordionTrigger>
                         <AccordionContent>
-                            <SalaryTable salaries={reviewSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['submit', 'hold', 'delete', 'retract']} />
+                            <SalaryTable salaries={[...reviewSalaries, ...submittedSalaries]} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['submit', 'hold', 'delete', 'retract']} />
+                        </AccordionContent>
+                    </AccordionItem>
+                    <AccordionItem value="approved">
+                        <div className="flex items-center group">
+                            <AccordionTrigger className="flex-1">
+                                <div className='flex items-center gap-2'>
+                                    <CheckCircle2 className="h-5 w-5 text-green-600" />
+                                    <h3 className='text-lg font-semibold'>Approved Salaries (Disbursed Ledger)</h3>
+                                    <Badge className="bg-green-600 text-white font-bold">{approvedSalaries.length}</Badge>
+                                </div>
+                            </AccordionTrigger>
+                            {approvedSalaries.length > 0 && (
+                                <div className="mr-6 flex items-center gap-2">
+                                    <Button
+                                      size="sm"
+                                      onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleExportApproved('pdf-qr'); }}
+                                      disabled={isExportingQr}
+                                      className="h-8 rounded-xl font-bold text-[10px] uppercase gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                                    >
+                                      {isExportingQr ? <Loader2 className="h-3 w-3 animate-spin" /> : <QrCode className="h-3 w-3" />}
+                                      Download with QR Code
+                                    </Button>
+                                </div>
+                            )}
+                        </div>
+                        <AccordionContent>
+                            <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['preview', 'delete']} />
                         </AccordionContent>
                     </AccordionItem>
                 </Accordion>
@@ -316,19 +395,30 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
 
   // Full view for regular users
   return (
-    <Card>
-      <CardHeader>
+    <Card className="rounded-[2.5rem] border-none shadow-xl bg-white text-slate-900">
+      <CardHeader className="p-8 pb-4">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between">
             <div>
-                <CardTitle>Approvals and Status</CardTitle>
-                <CardDescription>
-                  Submit records for approval or review the status of past submissions.
+                <CardTitle className="text-2xl font-black">Approvals & Workflow Status</CardTitle>
+                <CardDescription className="font-semibold text-xs text-muted-foreground mt-1">
+                  Submit draft records for approval, monitor audit queue progress, and access sanctioned registers with verification QR stamps.
                 </CardDescription>
             </div>
+            {approvedSalaries.length > 0 && (
+                <Button
+                  size="sm"
+                  onClick={() => handleExportApproved('pdf-qr')}
+                  disabled={isExportingQr}
+                  className="h-10 rounded-2xl font-bold text-xs gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md active:scale-95 transition-all mt-4 sm:mt-0"
+                >
+                  {isExportingQr ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <QrCode className="h-3.5 w-3.5" />}
+                  Download Approved (with QR Code)
+                </Button>
+            )}
         </div>
       </CardHeader>
-      <CardContent>
-         <Accordion type="multiple" defaultValue={['ready-to-submit']} className="w-full">
+      <CardContent className="p-8 pt-0">
+         <Accordion type="multiple" defaultValue={['ready-to-submit', 'drafts', 'approved']} className="w-full">
             <AccordionItem value="ready-to-submit">
                 <AccordionTrigger>
                     <div className='flex items-center gap-2'>
@@ -343,7 +433,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
             <AccordionItem value="drafts">
                 <AccordionTrigger>
                     <div className='flex items-center gap-2'>
-                        <h3 className='text-lg font-semibold'>Drafts</h3>
+                        <h3 className='text-lg font-semibold'>Drafts (Working Ledger)</h3>
                         <Badge variant="outline">{draftSalaries.length}</Badge>
                     </div>
                 </AccordionTrigger>
@@ -373,6 +463,50 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                 <AccordionContent>
                     <p className='text-sm text-muted-foreground mb-4'>Salaries that are manually on hold. You can move them back to drafts or delete them.</p>
                     <SalaryTable salaries={pendingSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['retract', 'delete']} />
+                </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="approved">
+                <div className="flex items-center group">
+                    <AccordionTrigger className="flex-1">
+                        <div className='flex items-center gap-2'>
+                            <CheckCircle2 className="h-5 w-5 text-green-600" />
+                            <h3 className='text-lg font-semibold'>Approved Salaries (Disbursed Ledger)</h3>
+                            <Badge className="bg-green-600 text-white font-bold">{approvedSalaries.length}</Badge>
+                        </div>
+                    </AccordionTrigger>
+                    {approvedSalaries.length > 0 && (
+                        <div className="mr-6 flex items-center gap-2">
+                            <Button
+                              size="sm"
+                              onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleExportApproved('pdf-qr'); }}
+                              disabled={isExportingQr}
+                              className="h-8 rounded-xl font-bold text-[10px] uppercase gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                            >
+                              {isExportingQr ? <Loader2 className="h-3 w-3 animate-spin" /> : <QrCode className="h-3 w-3" />}
+                              Download with QR Code
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleExportApproved('pdf'); }}
+                              className="h-8 rounded-xl font-bold text-[10px] uppercase gap-1.5 border-rose-300 text-rose-700 hover:bg-rose-50"
+                            >
+                              <FileText className="h-3 w-3" /> PDF
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={(e: React.MouseEvent) => { e.stopPropagation(); handleExportApproved('excel'); }}
+                              className="h-8 rounded-xl font-bold text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                            >
+                              <FileSpreadsheet className="h-3 w-3" /> Excel
+                            </Button>
+                        </div>
+                    )}
+                </div>
+                <AccordionContent>
+                    <p className='text-sm text-muted-foreground mb-4'>Official sanctioned payroll records authorized for bank release and disbursal.</p>
+                    <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['preview', 'delete']} />
                 </AccordionContent>
             </AccordionItem>
         </Accordion>

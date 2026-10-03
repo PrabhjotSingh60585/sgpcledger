@@ -20,8 +20,8 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap, FileSpreadsheet, Download } from 'lucide-react';
-import { exportSalariesToExcel, exportSalariesToPdf } from '@/lib/salary-export-helpers';
+import { Trash2, Send, Undo, Edit, PauseCircle, Check, X, AlertCircle, Filter, ArrowRight, Lock, Upload, FileText, ExternalLink, Search, RefreshCw, CheckCircle2, ShieldCheck, Loader2, ChevronRight, FileSearch, Scale, Handshake, ShieldAlert, Zap, FileSpreadsheet, Download, QrCode } from 'lucide-react';
+import { exportSalariesToExcel, exportSalariesToPdf, exportApprovedSalaryWithQr } from '@/lib/salary-export-helpers';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -616,6 +616,9 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   const [groupFilter, setGroupFilter] = React.useState('all');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
+  const [statusFilter, setStatusFilter] = React.useState<'all' | 'draft' | 'submitted' | 'pending' | 'approved'>('all');
+  const [allMonths, setAllMonths] = React.useState(false);
+  const [isExportingQr, setIsExportingQr] = React.useState(false);
 
   const today = new Date();
   const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
@@ -627,16 +630,33 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
 
   const filteredSalaries = React.useMemo(() => {
     let records = salaries || [];
-    if (isAdmin && selectedUser) records = records.filter(s => s.branchId === selectedUser.uid || s.createdBy === selectedUser.uid);
-    else if (isAdmin && !selectedUser) records = records.filter(s => s.createdBy !== '8zH7VYp5CzOTFTowKJiwcPf9f023');
-    else if (isBranch && currentBranchId) records = records.filter(s => s.branchId === currentBranchId);
+    const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
+
+    if (isAdmin && selectedUser) {
+      records = records.filter(s => s.branchId === selectedUser.uid || s.createdBy === selectedUser.uid);
+    } else if (isAdmin && !selectedUser) {
+      records = records.filter(s => s.createdBy !== '8zH7VYp5CzOTFTowKJiwcPf9f023');
+    } else {
+      // Branch / department users
+      records = records.filter(s => 
+        s.createdBy === currentUser?.uid || 
+        (currentBranchId && s.branchId === currentBranchId) ||
+        (currentUserProfile?.branchId && s.branchId === currentUserProfile.branchId) ||
+        s.branchId === currentUser?.uid ||
+        (isBabaAjapalUser && (s.branchId === 'babaajapalsingh@gmail.com' || s.createdBy === currentUser?.uid))
+      );
+    }
     
-    records = records.filter(s => {
-        const salaryDate = new Date(s.year, s.month - 1);
-        const rangeStart = new Date(year, startMonth - 1);
-        const rangeEnd = new Date(year, endMonth - 1);
-        return salaryDate >= rangeStart && salaryDate <= rangeEnd;
-    });
+    if (!allMonths) {
+      records = records.filter(s => {
+          const salaryDate = new Date(s.year, s.month - 1);
+          const rangeStart = new Date(year, startMonth - 1);
+          const rangeEnd = new Date(year, endMonth - 1);
+          return salaryDate >= rangeStart && salaryDate <= rangeEnd;
+      });
+    } else {
+      records = records.filter(s => s.year === year);
+    }
 
     if (groupFilter !== 'all') {
         const groupIds = new Set(employees.filter(e => groupFilter === 'unassigned' ? !e.groupId : e.groupId === groupFilter).map(e => e.id));
@@ -652,7 +672,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         records = records.filter(salary => { const employee = getEmployee(salary.employeeId); return (employee?.name && employee.name.toLowerCase().includes(q)) || (employee?.srNo && String(employee.srNo).includes(q)); });
     }
     return records.sort((a,b) => (getEmployee(a.employeeId)?.srNo || 9999) - (getEmployee(b.employeeId)?.srNo || 9999));
-  }, [salaries, isAdmin, isBranch, currentBranchId, selectedUser, groupFilter, searchQuery, employees, startMonth, endMonth, year, selectedEmployeeIds]);
+  }, [salaries, isAdmin, isBranch, currentBranchId, selectedUser, groupFilter, searchQuery, employees, startMonth, endMonth, year, allMonths, selectedEmployeeIds, currentUser, currentUserProfile]);
   
   const auditStats = React.useMemo(() => {
     let matched = 0, unmatched = 0, matchedVal = 0, unmatchedVal = 0;
@@ -670,7 +690,9 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     return { matched, unmatched, matchedVal, unmatchedVal };
   }, [filteredSalaries, salaries]);
 
-  const submittedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'submitted'), [filteredSalaries]);
+  const draftSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'draft'), [filteredSalaries]);
+  const submittedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'submitted' || s.status === 'review'), [filteredSalaries]);
+  const pendingSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'pending'), [filteredSalaries]);
   const approvedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'approved'), [filteredSalaries]);
 
   const handleAction = async (salaryId: string, action: string, reason?: string) => {
@@ -687,6 +709,18 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
       else if (action === 'reject') await updateSalaryStatus(salaryId, 'draft');
       toast({ title: 'Audit Success' });
     } catch (error: any) { toast({ variant: 'destructive', title: 'Audit Error', description: error.message }); }
+  };
+
+  const handleSubmitAllDrafts = async () => {
+    if (!draftSalaries.length) return;
+    try {
+      for (const d of draftSalaries) {
+        await updateSalaryStatus(d.id, 'submitted');
+      }
+      toast({ title: 'Drafts Submitted', description: `${draftSalaries.length} draft records submitted for audit clearance.` });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Submission Error', description: e.message });
+    }
   };
 
   const handleApproveAll = async () => { 
@@ -760,30 +794,49 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     }
   };
 
-  const handleExportApproved = (formatType: 'excel' | 'pdf') => {
+  const handleExportApproved = async (formatType: 'excel' | 'pdf' | 'pdf-qr') => {
     if (!approvedSalaries.length) {
       toast({ variant: 'destructive', title: 'No Records', description: 'No approved salary records to export.' });
       return;
     }
-    const periodText = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+    const periodText = allMonths 
+      ? `Full Year ${year}`
+      : `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
     const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || (selectedUser?.displayName) || 'Payroll Desk';
 
     if (formatType === 'excel') {
       exportSalariesToExcel(approvedSalaries, employees, employeeGroups, {
         title: 'Approved Salary Disbursement Register',
-        filename: `Approved_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
+        filename: `Approved_Salaries_${year}_${allMonths ? 'All' : `M${startMonth}_to_M${endMonth}`}`,
         periodText,
         branchName,
         statusType: 'Approved',
       });
       toast({ title: 'Excel Exported', description: 'Approved salary register downloaded successfully.' });
+    } else if (formatType === 'pdf-qr') {
+      setIsExportingQr(true);
+      try {
+        await exportApprovedSalaryWithQr(approvedSalaries, employees, employeeGroups, {
+          periodText,
+          branchName,
+          filename: `Approved_Salary_with_QR_Code_${year}_${allMonths ? 'All' : `M${startMonth}_to_M${endMonth}`}`,
+          userId: currentUser?.uid,
+          branchId: currentUserProfile?.branchId || selectedUser?.uid,
+        });
+        toast({ title: 'Approved Salary with QR Code Downloaded', description: 'Official sanctioned salary order with verification QR code downloaded successfully.' });
+      } catch (err: any) {
+        toast({ variant: 'destructive', title: 'QR Download Failed', description: err.message || 'Error generating QR PDF.' });
+      } finally {
+        setIsExportingQr(false);
+      }
     } else {
-      exportSalariesToPdf(approvedSalaries, employees, employeeGroups, {
+      await exportSalariesToPdf(approvedSalaries, employees, employeeGroups, {
         title: 'Consolidated Salary Disbursement Register',
-        filename: `Approved_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
+        filename: `Approved_Salaries_${year}_${allMonths ? 'All' : `M${startMonth}_to_M${endMonth}`}`,
         periodText,
         branchName,
         statusType: 'Approved',
+        includeQrCode: false,
       });
       toast({ title: 'PDF Exported', description: 'Approved salary PDF order downloaded successfully.' });
     }
@@ -792,9 +845,17 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   const sortedGroups = React.useMemo(() => [...(employeeGroups || [])].sort((a,b) => (Number(a.srNo) || 999) - (Number(b.srNo) || 999)), [employeeGroups]);
   const selectedGroup = React.useMemo(() => (employeeGroups || []).find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
 
+  const draftActions = isAdmin 
+    ? ['preview', 'approve', 'submit', 'edit', 'delete']
+    : ['preview', 'submit', 'edit', 'delete'];
+
   const approvalActions = isAdmin 
     ? ['preview', 'approve', 'reject', 'edit', 'hold'] 
     : (isBranch ? ['preview', 'edit', 'retract'] : ['retract']);
+
+  const onHoldActions = isAdmin 
+    ? ['preview', 'approve', 'retract', 'edit', 'delete'] 
+    : ['preview', 'retract', 'edit', 'delete'];
 
   return (
     <div className="space-y-10 text-slate-900">
@@ -814,10 +875,23 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         <Card className="rounded-[3rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
             <CardHeader className="bg-primary/5 border-b py-8 px-10 text-slate-900">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 text-slate-900 gap-4">
-                    <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Audit Status Console</CardTitle>
+                    <div>
+                        <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Institutional Review & Audit Console</CardTitle>
+                        <p className="text-xs font-semibold text-muted-foreground mt-1">Review drafts, authorize pending payroll, inspect hold records, and export official QR-verified registers.</p>
+                    </div>
                     <div className="flex flex-wrap items-center gap-2.5 text-slate-900">
                         {approvedSalaries.length > 0 && (
                             <>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  onClick={() => handleExportApproved('pdf-qr')}
+                                  disabled={isExportingQr}
+                                  className="h-11 rounded-2xl font-black text-xs gap-2 border-emerald-600 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md active:scale-95 transition-all"
+                                >
+                                  {isExportingQr ? <Loader2 className="h-4 w-4 animate-spin text-white" /> : <QrCode className="h-4 w-4 text-emerald-100" />}
+                                  Download Approved (with QR Code)
+                                </Button>
                                 <Button
                                   type="button"
                                   size="sm"
@@ -840,30 +914,51 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                                 </Button>
                             </>
                         )}
+                        {draftSalaries.length > 0 && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={handleSubmitAllDrafts}
+                              className="h-11 rounded-2xl font-bold text-xs gap-1.5 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 shadow-xs"
+                            >
+                              <Send className="h-4 w-4 text-amber-600" />
+                              Submit All Drafts ({draftSalaries.length})
+                            </Button>
+                        )}
                         {isAdmin && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-primary text-white" onClick={handleApproveAll}><ShieldCheck className="h-4 w-4 text-amber-400" /> Batch Approve All</Button>}
                         {isBranch && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-blue-600 text-white" onClick={handleNotifyAdmin}><ShieldCheck className="h-4 w-4 text-amber-400" /> Forward to Admin</Button>}
                         {selectedGroup && <GroupEvidenceHub group={selectedGroup} />}
                     </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-8 text-slate-900">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-4 text-slate-900">
                     <div className="grid gap-2 lg:col-span-2 text-slate-900">
-                        <Label className="text-[10px) font-black uppercase text-muted-foreground ml-1">Period Range</Label>
+                        <div className="flex items-center justify-between ml-1">
+                            <Label className="text-[10px] font-black uppercase text-muted-foreground">Period Range</Label>
+                            <button
+                              type="button"
+                              onClick={() => setAllMonths(!allMonths)}
+                              className={cn("text-[9px] font-black uppercase px-2 py-0.5 rounded-md transition-colors", allMonths ? "bg-primary text-white" : "bg-slate-200 text-slate-700 hover:bg-slate-300")}
+                            >
+                              {allMonths ? "All Months (Active)" : "View All Months"}
+                            </button>
+                        </div>
                         <div className="flex gap-2 text-slate-900">
-                            <Select value={String(startMonth)} onValueChange={v => setStartMonth(Number(v))}>
-                                <SelectTrigger className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-slate-900"><SelectValue /></SelectTrigger>
+                            <Select value={String(startMonth)} onValueChange={v => { setStartMonth(Number(v)); setAllMonths(false); }}>
+                                <SelectTrigger disabled={allMonths} className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-slate-900"><SelectValue /></SelectTrigger>
                                 <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
                                     {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold">{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
                                 </SelectContent>
                             </Select>
-                            <Select value={String(endMonth)} onValueChange={v => setEndMonth(Number(v))}>
-                                <SelectTrigger className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-slate-900"><SelectValue /></SelectTrigger>
+                            <Select value={String(endMonth)} onValueChange={v => { setEndMonth(Number(v)); setAllMonths(false); }}>
+                                <SelectTrigger disabled={allMonths} className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-slate-900"><SelectValue /></SelectTrigger>
                                 <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
                                     {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold" disabled={m < startMonth}>{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
                                 </SelectContent>
                             </Select>
                             <Select value={String(year)} onValueChange={v => setYear(Number(v))}>
                                 <SelectTrigger className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold w-24 text-slate-900"><SelectValue /></SelectTrigger>
-                                <SelectContent className="rounded-2xl shadow-2xl text-slate-900">{[2024, 2025, 2026].map(y=><SelectItem key={y} value={String(y)} className="font-bold">{y}</SelectItem>)}</SelectContent>
+                                <SelectContent className="rounded-2xl shadow-2xl text-slate-900">{[2024, 2025, 2026, 2027].map(y=><SelectItem key={y} value={String(y)} className="font-bold">{y}</SelectItem>)}</SelectContent>
                             </Select>
                         </div>
                     </div>
@@ -903,15 +998,168 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 </div>
             </CardHeader>
             <CardContent className="p-0 text-slate-900">
-                <Accordion type="multiple" defaultValue={['pending-approval']} className="w-full text-slate-900">
-                    <AccordionItem value="pending-approval" className="border-none text-slate-900">
-                        <AccordionTrigger className="px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900"><div className='flex items-center gap-3 text-slate-900'><div className="h-10 w-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700 shadow-inner"><RefreshCw className="h-5 w-5" /></div><div className="text-left"><h3 className='text-xl font-black tracking-tight text-slate-900'>Queue: Pending Approval</h3><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Un-authorized branch submissions</p></div><Badge variant="secondary" className="ml-4 bg-amber-500 text-white font-black h-6">{submittedSalaries.length}</Badge></div></AccordionTrigger>
-                        <AccordionContent className="p-8 text-slate-900"><SalaryTable salaries={submittedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={approvalActions} showCreatedBy={!selectedUser} getUserName={getUserName} onRowClick={onRowClick} selectedRowId={selectedRowId} /></AccordionContent>
-                    </AccordionItem>
-                    <AccordionItem value="approved" className="border-none text-slate-900">
-                        <AccordionTrigger className="px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900"><div className='flex items-center gap-3 text-slate-900'><div className="h-10 w-10 rounded-xl bg-green-100 flex items-center justify-center text-green-700 shadow-inner"><CheckCircle2 className="h-5 w-5" /></div><div className="text-left"><h3 className='text-xl font-black tracking-tight text-slate-900'>Archive: Authorized Ledger</h3><p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Historical finalized records</p></div><Badge className="ml-4 bg-green-600 text-white font-black h-6">{approvedSalaries.length}</Badge></div></AccordionTrigger>
-                        <AccordionContent className="p-8 text-slate-900"><SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={['preview', 'delete'] as any} showCreatedBy={!selectedUser} getUserName={getUserName} onRowClick={onRowClick} selectedRowId={selectedRowId} /></AccordionContent>
-                    </AccordionItem>
+                {/* Status Navigation Filter Pills */}
+                <div className="flex flex-wrap items-center gap-2 px-8 py-3.5 border-b bg-muted/20">
+                    <span className="text-[10px] font-black uppercase text-muted-foreground mr-1 tracking-widest">Filter Status:</span>
+                    <Button 
+                        type="button"
+                        size="sm" 
+                        variant={statusFilter === 'all' ? 'default' : 'outline'} 
+                        onClick={() => setStatusFilter('all')}
+                        className={cn("h-8 rounded-xl font-black text-[10px] uppercase gap-1.5", statusFilter === 'all' ? "bg-slate-900 text-white" : "bg-white text-slate-700 border-slate-200")}
+                    >
+                        All Records ({filteredSalaries.length})
+                    </Button>
+                    <Button 
+                        type="button"
+                        size="sm" 
+                        variant={statusFilter === 'draft' ? 'default' : 'outline'} 
+                        onClick={() => setStatusFilter('draft')}
+                        className={cn("h-8 rounded-xl font-black text-[10px] uppercase gap-1.5", statusFilter === 'draft' ? "bg-amber-600 text-white" : "bg-white text-amber-700 border-amber-200 hover:bg-amber-50")}
+                    >
+                        <FileText className="h-3 w-3" /> Drafts ({draftSalaries.length})
+                    </Button>
+                    <Button 
+                        type="button"
+                        size="sm" 
+                        variant={statusFilter === 'submitted' ? 'default' : 'outline'} 
+                        onClick={() => setStatusFilter('submitted')}
+                        className={cn("h-8 rounded-xl font-black text-[10px] uppercase gap-1.5", statusFilter === 'submitted' ? "bg-blue-600 text-white" : "bg-white text-blue-700 border-blue-200 hover:bg-blue-50")}
+                    >
+                        <RefreshCw className="h-3 w-3" /> Pending Approval ({submittedSalaries.length})
+                    </Button>
+                    <Button 
+                        type="button"
+                        size="sm" 
+                        variant={statusFilter === 'pending' ? 'default' : 'outline'} 
+                        onClick={() => setStatusFilter('pending')}
+                        className={cn("h-8 rounded-xl font-black text-[10px] uppercase gap-1.5", statusFilter === 'pending' ? "bg-rose-600 text-white" : "bg-white text-rose-700 border-rose-200 hover:bg-rose-50")}
+                    >
+                        <PauseCircle className="h-3 w-3" /> On Hold ({pendingSalaries.length})
+                    </Button>
+                    <Button 
+                        type="button"
+                        size="sm" 
+                        variant={statusFilter === 'approved' ? 'default' : 'outline'} 
+                        onClick={() => setStatusFilter('approved')}
+                        className={cn("h-8 rounded-xl font-black text-[10px] uppercase gap-1.5", statusFilter === 'approved' ? "bg-emerald-600 text-white" : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50")}
+                    >
+                        <CheckCircle2 className="h-3 w-3" /> Approved ({approvedSalaries.length})
+                    </Button>
+                </div>
+
+                <Accordion type="multiple" defaultValue={['pending-approval', 'approved', 'drafts', 'on-hold']} className="w-full text-slate-900">
+                    {/* Draft Salaries */}
+                    {(statusFilter === 'all' || statusFilter === 'draft') && (
+                        <AccordionItem value="drafts" className="border-none text-slate-900">
+                            <div className="flex items-center group text-slate-900">
+                                <AccordionTrigger className="flex-1 px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900">
+                                    <div className='flex items-center gap-3 text-slate-900'>
+                                        <div className="h-10 w-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700 shadow-inner">
+                                            <FileText className="h-5 w-5" />
+                                        </div>
+                                        <div className="text-left">
+                                            <h3 className='text-xl font-black tracking-tight text-slate-900'>Draft Working Ledger</h3>
+                                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Draft salary calculations pending branch finalization</p>
+                                        </div>
+                                        <Badge variant="outline" className="ml-4 border-amber-300 text-amber-700 bg-amber-50 font-black h-6">{draftSalaries.length}</Badge>
+                                    </div>
+                                </AccordionTrigger>
+                                {draftSalaries.length > 0 && (
+                                    <div className="mr-8 flex items-center gap-2">
+                                        <Button
+                                          size="sm"
+                                          onClick={(e) => { e.stopPropagation(); handleSubmitAllDrafts(); }}
+                                          className="h-9 rounded-xl font-bold text-[10px] uppercase gap-1.5 bg-amber-600 hover:bg-amber-700 text-white shadow-xs"
+                                        >
+                                          <Send className="h-3.5 w-3.5" /> Submit All ({draftSalaries.length})
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
+                            <AccordionContent className="p-8 text-slate-900">
+                                <SalaryTable salaries={draftSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={draftActions} showCreatedBy={!selectedUser} getUserName={getUserName} onRowClick={onRowClick} selectedRowId={selectedRowId} />
+                            </AccordionContent>
+                        </AccordionItem>
+                    )}
+
+                    {/* Pending Approval / Submitted Queue */}
+                    {(statusFilter === 'all' || statusFilter === 'submitted') && (
+                        <AccordionItem value="pending-approval" className="border-none text-slate-900">
+                            <AccordionTrigger className="px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900">
+                                <div className='flex items-center gap-3 text-slate-900'>
+                                    <div className="h-10 w-10 rounded-xl bg-blue-100 flex items-center justify-center text-blue-700 shadow-inner">
+                                        <RefreshCw className="h-5 w-5" />
+                                    </div>
+                                    <div className="text-left">
+                                        <h3 className='text-xl font-black tracking-tight text-slate-900'>Queue: Pending Approval</h3>
+                                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Submitted branch payroll awaiting administrative authorization</p>
+                                    </div>
+                                    <Badge variant="secondary" className="ml-4 bg-blue-500 text-white font-black h-6">{submittedSalaries.length}</Badge>
+                                </div>
+                            </AccordionTrigger>
+                            <AccordionContent className="p-8 text-slate-900">
+                                <SalaryTable salaries={submittedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={approvalActions} showCreatedBy={!selectedUser} getUserName={getUserName} onRowClick={onRowClick} selectedRowId={selectedRowId} />
+                            </AccordionContent>
+                        </AccordionItem>
+                    )}
+
+                    {/* On Hold / Pending Review */}
+                    {(statusFilter === 'all' || statusFilter === 'pending') && (
+                        <AccordionItem value="on-hold" className="border-none text-slate-900">
+                            <AccordionTrigger className="px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900">
+                                <div className='flex items-center gap-3 text-slate-900'>
+                                    <div className="h-10 w-10 rounded-xl bg-rose-100 flex items-center justify-center text-rose-700 shadow-inner">
+                                        <PauseCircle className="h-5 w-5" />
+                                    </div>
+                                    <div className="text-left">
+                                        <h3 className='text-xl font-black tracking-tight text-slate-900'>On Hold Queue</h3>
+                                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Salaries held for verification or SGPC clearance</p>
+                                    </div>
+                                    <Badge variant="destructive" className="ml-4 font-black h-6">{pendingSalaries.length}</Badge>
+                                </div>
+                            </AccordionTrigger>
+                            <AccordionContent className="p-8 text-slate-900">
+                                <SalaryTable salaries={pendingSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={onHoldActions} showCreatedBy={!selectedUser} getUserName={getUserName} onRowClick={onRowClick} selectedRowId={selectedRowId} />
+                            </AccordionContent>
+                        </AccordionItem>
+                    )}
+
+                    {/* Approved / Authorized Ledger */}
+                    {(statusFilter === 'all' || statusFilter === 'approved') && (
+                        <AccordionItem value="approved" className="border-none text-slate-900">
+                            <div className="flex items-center group text-slate-900">
+                                <AccordionTrigger className="flex-1 px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900">
+                                    <div className='flex items-center gap-3 text-slate-900'>
+                                        <div className="h-10 w-10 rounded-xl bg-green-100 flex items-center justify-center text-green-700 shadow-inner">
+                                            <CheckCircle2 className="h-5 w-5" />
+                                        </div>
+                                        <div className="text-left">
+                                            <h3 className='text-xl font-black tracking-tight text-slate-900'>Archive: Authorized Ledger (Approved)</h3>
+                                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Officially sanctioned salary disbursement orders</p>
+                                        </div>
+                                        <Badge className="ml-4 bg-green-600 text-white font-black h-6">{approvedSalaries.length}</Badge>
+                                    </div>
+                                </AccordionTrigger>
+                                {approvedSalaries.length > 0 && (
+                                    <div className="mr-8 flex items-center gap-2">
+                                        <Button
+                                          size="sm"
+                                          onClick={(e) => { e.stopPropagation(); handleExportApproved('pdf-qr'); }}
+                                          disabled={isExportingQr}
+                                          className="h-9 rounded-xl font-bold text-[10px] uppercase gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+                                        >
+                                          {isExportingQr ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <QrCode className="h-3.5 w-3.5" />}
+                                          Download with QR Code
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
+                            <AccordionContent className="p-8 text-slate-900">
+                                <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={isAdmin ? ['preview', 'delete'] : ['preview']} showCreatedBy={!selectedUser} getUserName={getUserName} onRowClick={onRowClick} selectedRowId={selectedRowId} />
+                            </AccordionContent>
+                        </AccordionItem>
+                    )}
                 </Accordion>
             </CardContent>
         </Card>
