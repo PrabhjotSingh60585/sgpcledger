@@ -148,8 +148,16 @@ export async function generateSecurePdf(
   // Resolve genuine human-readable Branch Name
   const branchDisplay = await resolveBranchName(db, branchId, userId, options.branchName);
   
-  // Use a sensible default if baseUrl is empty
-  const baseUrl = options.verificationBaseUrl || (typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org');
+  // Use a sensible default if baseUrl is empty. If running locally or desktop loopback, fallback to public verification domain
+  let baseUrl = options.verificationBaseUrl;
+  if (!baseUrl) {
+    if (typeof window !== 'undefined') {
+      const isLocal = ['localhost', '127.0.0.1', '0.0.0.0', '::1'].includes(window.location.hostname);
+      baseUrl = isLocal ? 'https://www.sgpcledger.org' : window.location.origin;
+    } else {
+      baseUrl = 'https://www.sgpcledger.org';
+    }
+  }
   
   const checksumString = `${docId}|${title}|${timestamp}|${userId}|${branchId}`;
   const checksum = await generateChecksum(checksumString);
@@ -239,11 +247,11 @@ export async function generateSecurePdf(
     // Always register with server API via Admin SDK to bypass rule/permission issues
     try {
       if (typeof window !== 'undefined' && typeof fetch === 'function') {
-        fetch('/api/verify', {
+        await fetch('/api/verify', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ logData }),
-        }).catch(() => {});
+        }).catch((err) => console.warn('Server verify registration warning:', err));
       }
     } catch (_) {}
   } catch (error) {

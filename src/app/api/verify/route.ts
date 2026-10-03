@@ -8,20 +8,39 @@ function cleanDocumentId(rawId: string | null): string {
   if (!rawId) return '';
   let id = rawId.trim();
 
-  // If someone passed a full URL, extract the query param
-  if (id.includes('verify?id=') || id.includes('verify?docId=')) {
+  // Try parsing JSON if input is encoded as JSON string
+  if (id.startsWith('{') && id.endsWith('}')) {
     try {
-      const parsedUrl = new URL(id.startsWith('http') ? id : `https://sgpcledger.org/${id.replace(/^\//, '')}`);
+      const parsed = JSON.parse(id);
+      if (parsed.id || parsed.docId || parsed.code) {
+        id = String(parsed.id || parsed.docId || parsed.code).trim();
+      }
+    } catch (_) {}
+  }
+
+  // If input is a URL or query string, extract the target param
+  if (id.includes('?') || id.startsWith('http://') || id.startsWith('https://')) {
+    try {
+      const urlToParse = id.startsWith('http') ? id : `https://sgpcledger.org/${id.replace(/^\//, '')}`;
+      const parsedUrl = new URL(urlToParse);
       const extracted = parsedUrl.searchParams.get('id') || parsedUrl.searchParams.get('docId') || parsedUrl.searchParams.get('code');
-      if (extracted) id = extracted.trim();
+      if (extracted) {
+        id = extracted.trim();
+      } else {
+        const parts = parsedUrl.pathname.split('/').filter(Boolean);
+        if (parts.length > 0 && parts[parts.length - 1] !== 'verify') {
+          id = parts[parts.length - 1];
+        }
+      }
     } catch (_) {
-      const match = id.match(/[?&](?:id|docId|code)=([a-zA-Z0-9_-]+)/);
+      const match = id.match(/[?&](?:id|docId|code)=([a-zA-Z0-9_-]+)/i);
       if (match && match[1]) id = match[1];
     }
   }
 
-  // Strip prefixes like SGPC_DOC: or ID:
-  id = id.replace(/^(SGPC_DOC:|DOC:|ID:)/i, '').trim();
+  // Strip prefixes like SGPC_DOC:, DOC:, ID:
+  id = id.replace(/^(SGPC_DOC:|DOC:|ID:|SGPC:)/i, '').trim();
+  id = id.replace(/^["']|["']$/g, '').trim();
 
   return id;
 }
@@ -47,9 +66,14 @@ export async function GET(req: Request) {
       );
     }
 
-    // 1. Direct document lookup by exact docId
-    const docRef = adminDb.collection('secure_documents').doc(docId);
-    const snap = await docRef.get();
+    // 1. Direct document lookup by exact docId and lowercase docId
+    let docRef = adminDb.collection('secure_documents').doc(docId);
+    let snap = await docRef.get();
+
+    if (!snap.exists && docId !== docId.toLowerCase()) {
+      docRef = adminDb.collection('secure_documents').doc(docId.toLowerCase());
+      snap = await docRef.get();
+    }
 
     if (snap.exists) {
       const data = snap.data() as SecureDocumentLog;
@@ -62,11 +86,50 @@ export async function GET(req: Request) {
       });
     }
 
-    // 2. Lookup by SHA-256 Checksum (if 64 hex characters)
+    // 2. Lookup by id field in document body
+    const idFieldQuery = await adminDb
+      .collection('secure_documents')
+      .where('id', '==', docId)
+      .limit(1)
+      .get();
+
+    if (!idFieldQuery.empty) {
+      const foundDoc = idFieldQuery.docs[0];
+      const foundData = foundDoc.data() as SecureDocumentLog;
+      return NextResponse.json({
+        success: true,
+        document: {
+          ...foundData,
+          id: foundDoc.id || foundData.id,
+        },
+      });
+    }
+
+    if (docId !== docId.toLowerCase()) {
+      const idLowerQuery = await adminDb
+        .collection('secure_documents')
+        .where('id', '==', docId.toLowerCase())
+        .limit(1)
+        .get();
+
+      if (!idLowerQuery.empty) {
+        const foundDoc = idLowerQuery.docs[0];
+        const foundData = foundDoc.data() as SecureDocumentLog;
+        return NextResponse.json({
+          success: true,
+          document: {
+            ...foundData,
+            id: foundDoc.id || foundData.id,
+          },
+        });
+      }
+    }
+
+    // 3. Lookup by SHA-256 Checksum (if 64 hex characters)
     if (docId.length === 64) {
       const checksumQuery = await adminDb
         .collection('secure_documents')
-        .where('checksum', '==', docId)
+        .where('checksum', '==', docId.toLowerCase())
         .limit(1)
         .get();
 
@@ -83,7 +146,7 @@ export async function GET(req: Request) {
       }
     }
 
-    // 3. Short 8-character ID prefix lookup (as printed on document footers)
+    // 4. Short 6-to-16 character ID prefix lookup (as printed on document footers)
     if (docId.length >= 6 && docId.length <= 16) {
       const prefix = docId.toLowerCase();
       const prefixQuery = await adminDb
@@ -95,6 +158,27 @@ export async function GET(req: Request) {
 
       if (!prefixQuery.empty) {
         const foundDoc = prefixQuery.docs[0];
+        const foundData = foundDoc.data() as SecureDocumentLog;
+        return NextResponse.json({
+          success: true,
+          document: {
+            ...foundData,
+            id: foundDoc.id || foundData.id,
+          },
+        });
+      }
+
+      // Also try uppercase prefix
+      const prefixUpper = docId.toUpperCase();
+      const prefixUpperQuery = await adminDb
+        .collection('secure_documents')
+        .where('id', '>=', prefixUpper)
+        .where('id', '<=', prefixUpper + '\uf8ff')
+        .limit(5)
+        .get();
+
+      if (!prefixUpperQuery.empty) {
+        const foundDoc = prefixUpperQuery.docs[0];
         const foundData = foundDoc.data() as SecureDocumentLog;
         return NextResponse.json({
           success: true,

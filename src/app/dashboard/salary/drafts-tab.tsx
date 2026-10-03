@@ -248,8 +248,13 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         { content: 'NET PAY', colSpan: 1, styles: { halign: 'center', fillColor: [220, 220, 220] } }
       ];
 
+      const hasTds = userSalaries.some(s => 
+        (Number(s.tdsDeduction) > 0) || 
+        s.deductions?.some(d => d.name.toLowerCase().includes('tds') && d.isApplicable !== false && Number(d.value) > 0)
+      );
+
       const headCol2: string[] = [
-        'SR.', 'NAME', 'DESIG', 'BASIC', 'DAYS', 'PRORATED', 'INCREMENT', 'EPF', 'ESI', 'GROSS', 'EPF', 'ESI', 'TDS/ADV', 'TOTAL DED', 'NET PAY'
+        'SR.', 'NAME', 'DESIG', 'BASIC', 'DAYS', 'PRORATED', 'INCREMENT', 'EPF', 'ESI', 'GROSS', 'EPF', 'ESI', hasTds ? 'TDS/ADV' : 'ADV', 'TOTAL DED', 'NET PAY'
       ];
 
       const head = [headCol1, headCol2];

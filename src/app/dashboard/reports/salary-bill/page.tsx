@@ -643,7 +643,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         if (statusFilter === 'approved') return 'Approved';
         
         if (filteredSalaries.length === 0) return 'Draft';
-        const allApproved = filteredSalaries.every(s => s.status === 'approved' || s.status === 'disbursed');
+        const allApproved = filteredSalaries.every(s => s.status === 'approved' || (s.status as string) === 'disbursed');
         if (allApproved) return 'Approved';
         const hasDraft = filteredSalaries.some(s => s.status === 'draft');
         if (hasDraft) return 'Draft';
@@ -792,8 +792,15 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             headCol1.push({ content: 'REMARK', colSpan: 1, styles: { halign: 'center', fillColor: [240, 240, 240] } });
         }
 
+        const hasTds = filteredSalaries.some(s => {
+            if (s.tdsDeduction !== undefined && Number(s.tdsDeduction) > 0) return true;
+            if (s.fleetBreakdown && s.fleetBreakdown.length > 0 && s.fleetBreakdown.some(v => (v.tds || 0) > 0)) return true;
+            const tdsDed = s.deductions?.find(d => d.name.toLowerCase().includes('tds') && d.isApplicable !== false);
+            return Boolean(tdsDed && Number(tdsDed.value) > 0);
+        }) || (Number(reportTotals.tds) > 0);
+
         const headCol2: string[] = [
-            'SR.', 'NAME', 'DESIG', 'CONTRACT', 'BASIC', 'INC.', 'REVISED', 'DAYS', 'PRORATED', 'EPF', 'ESI', 'GROSS', 'EPF', 'ESI/TDS', 'TOTAL DED', 'NET PAY'
+            'SR.', 'NAME', 'DESIG', 'CONTRACT', 'BASIC', 'INC.', 'REVISED', 'DAYS', 'PRORATED', 'EPF', 'ESI', 'GROSS', 'EPF', hasTds ? 'ESI/TDS' : 'ESI', 'TOTAL DED', 'NET PAY'
         ];
         if (showRemarks) {
             headCol2.push('REMARK');
@@ -922,14 +929,21 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0] }
         });
 
+        const fundsToSubmitBody: any[] = [
+            ['Total EPF Remittance (EPF Ded. + Admin)', Math.round(reportTotals.epf) + adminCharge], 
+            ['Total ESI Remittance (ESI Ded.)', Math.round(reportTotals.esi)], 
+        ];
+
+        if (hasTds && Math.round(reportTotals.tds) > 0) {
+            fundsToSubmitBody.push(['Total Section 194C TDS Remittance', Math.round(reportTotals.tds)]);
+            fundsToSubmitBody.push(['Total Compliance Fund', Math.round(reportTotals.epf) + adminCharge + Math.round(reportTotals.esi) + Math.round(reportTotals.tds)]);
+        } else {
+            fundsToSubmitBody.push(['Total Compliance Fund', Math.round(reportTotals.epf) + adminCharge + Math.round(reportTotals.esi)]);
+        }
+
         (doc as any).autoTable({
-            head: [['Funds to Submit (EPF/ESI/TDS)', 'Amount (INR)']],
-            body: [
-                ['Total EPF Remittance (EPF Ded. + Admin)', Math.round(reportTotals.epf) + adminCharge], 
-                ['Total ESI Remittance (ESI Ded.)', Math.round(reportTotals.esi)], 
-                ['Total Section 194C TDS Remittance', Math.round(reportTotals.tds)],
-                ['Total Compliance Fund', Math.round(reportTotals.epf) + adminCharge + Math.round(reportTotals.esi) + Math.round(reportTotals.tds)]
-            ],
+            head: [[hasTds ? 'Funds to Submit (EPF/ESI/TDS)' : 'Funds to Submit (EPF/ESI)', 'Amount (INR)']],
+            body: fundsToSubmitBody,
             startY: finalY, margin: { left: 350 }, tableWidth: 250, theme: 'grid', styles: { fontSize: 8 },
             headStyles: { fillColor: [240, 240, 240], textColor: [0, 0, 0] }
         });

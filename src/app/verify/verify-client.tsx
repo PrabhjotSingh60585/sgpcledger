@@ -51,21 +51,39 @@ function sanitizeInputId(raw: string | null): string {
   if (!raw) return '';
   let id = raw.trim();
 
+  // Try parsing JSON if input is encoded as JSON
+  if (id.startsWith('{') && id.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(id);
+      if (parsed.id || parsed.docId || parsed.code) {
+        id = String(parsed.id || parsed.docId || parsed.code).trim();
+      }
+    } catch (_) {}
+  }
+
   // If input is a URL or query string, extract the target param
-  if (id.includes('verify?') || id.includes('id=') || id.includes('docId=') || id.includes('code=')) {
+  if (id.includes('?') || id.startsWith('http://') || id.startsWith('https://')) {
     try {
       const urlToParse = id.startsWith('http') ? id : `https://sgpcledger.org/${id.replace(/^\//, '')}`;
       const parsed = new URL(urlToParse);
       const extracted = parsed.searchParams.get('id') || parsed.searchParams.get('docId') || parsed.searchParams.get('code');
-      if (extracted) id = extracted.trim();
+      if (extracted) {
+        id = extracted.trim();
+      } else {
+        const parts = parsed.pathname.split('/').filter(Boolean);
+        if (parts.length > 0 && parts[parts.length - 1] !== 'verify') {
+          id = parts[parts.length - 1];
+        }
+      }
     } catch (_) {
-      const match = id.match(/[?&](?:id|docId|code)=([a-zA-Z0-9_-]+)/);
+      const match = id.match(/[?&](?:id|docId|code)=([a-zA-Z0-9_-]+)/i);
       if (match && match[1]) id = match[1];
     }
   }
 
-  // Strip prefixes
-  id = id.replace(/^(SGPC_DOC:|DOC:|ID:)/i, '').trim();
+  // Strip prefixes like SGPC_DOC:, DOC:, ID:
+  id = id.replace(/^(SGPC_DOC:|DOC:|ID:|SGPC:)/i, '').trim();
+  id = id.replace(/^["']|["']$/g, '').trim();
   return id;
 }
 
@@ -93,6 +111,7 @@ export default function VerifyClient() {
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const streamRef = React.useRef<MediaStream | null>(null);
   const animationFrameRef = React.useRef<number | null>(null);
+  const lastScanTimeRef = React.useRef<number>(0);
 
   // Synchronize when URL search param changes
   React.useEffect(() => {
@@ -155,7 +174,10 @@ export default function VerifyClient() {
       if (!foundDoc) {
         try {
           const docRef = doc(firestore, 'secure_documents', id);
-          const snap = await getDoc(docRef);
+          let snap = await getDoc(docRef);
+          if (!snap.exists() && id !== id.toLowerCase()) {
+            snap = await getDoc(doc(firestore, 'secure_documents', id.toLowerCase()));
+          }
           if (snap.exists()) {
             foundDoc = snap.data() as SecureDocumentLog;
             if (isMounted) {
@@ -315,29 +337,44 @@ export default function VerifyClient() {
       return;
     }
 
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
+    const now = Date.now();
+    // Throttle scan attempts to every 90ms so the UI stays responsive and CPU isn't overloaded
+    if (now - lastScanTimeRef.current >= 90) {
+      lastScanTimeRef.current = now;
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const code = jsQR(imageData.data, imageData.width, imageData.height, {
-      inversionAttempts: 'dontInvert',
-    });
-
-    if (code && code.data) {
-      const detectedRaw = code.data;
-      const cleaned = sanitizeInputId(detectedRaw);
-      if (cleaned) {
-        stopCamera();
-        setSearchQuery(cleaned);
-        setActiveDocId(cleaned);
-        if (typeof window !== 'undefined') {
-          window.history.replaceState(null, '', `/verify?id=${encodeURIComponent(cleaned)}`);
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (ctx) {
+        // Downscale to max 800px width for fast, reliable recognition without losing barcode fidelity
+        const maxWidth = 800;
+        let width = video.videoWidth;
+        let height = video.videoHeight;
+        if (width > maxWidth) {
+          height = Math.round((height * maxWidth) / width);
+          width = maxWidth;
         }
-        return;
+
+        canvas.width = width;
+        canvas.height = height;
+        ctx.drawImage(video, 0, 0, width, height);
+
+        const imageData = ctx.getImageData(0, 0, width, height);
+        const code = jsQR(imageData.data, width, height, {
+          inversionAttempts: 'attemptBoth',
+        });
+
+        if (code && code.data) {
+          const detectedRaw = code.data;
+          const cleaned = sanitizeInputId(detectedRaw);
+          if (cleaned) {
+            stopCamera();
+            setSearchQuery(cleaned);
+            setActiveDocId(cleaned);
+            if (typeof window !== 'undefined') {
+              window.history.replaceState(null, '', `/verify?id=${encodeURIComponent(cleaned)}`);
+            }
+            return;
+          }
+        }
       }
     }
 
@@ -368,7 +405,9 @@ export default function VerifyClient() {
 
         ctx.drawImage(img, 0, 0);
         const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const code = jsQR(imageData.data, imageData.width, imageData.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'attemptBoth',
+        });
 
         if (code && code.data) {
           const cleaned = sanitizeInputId(code.data);

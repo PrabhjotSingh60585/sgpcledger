@@ -6,7 +6,10 @@ import * as XLSX from 'xlsx';
 import QRCode from 'qrcode';
 import { v4 as uuidv4 } from 'uuid';
 import { format, parseISO, isValid, getDaysInMonth } from 'date-fns';
-import type { Salary, Employee, EmployeeGroup } from '@/lib/types';
+import type { Salary, Employee, EmployeeGroup, SecureDocumentLog } from '@/lib/types';
+import { firestore } from '@/firebase/firebase';
+import { doc as firestoreDoc, setDoc } from 'firebase/firestore';
+import { generateChecksum } from '@/lib/secure-export';
 
 export interface SalaryExportOptions {
   title: string;
@@ -415,7 +418,7 @@ export async function exportSalariesToPdf(
   employees: Employee[],
   employeeGroups: EmployeeGroup[],
   options: SalaryExportOptions
-): Promise<jsPDF> {
+): Promise<any> {
   const processed = processSalariesForExport(salaries, employees, employeeGroups);
 
   const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'legal' });
@@ -464,12 +467,19 @@ export async function exportSalariesToPdf(
     { content: 'STATUS', colSpan: 1, styles: { halign: 'center', fillColor: [241, 245, 249] } },
   ];
 
+  // Check if TDS is applicable across the exported salaries
+  const hasTds = processed.some(r => r.tdsDeduction > 0) ||
+    salaries.some(s => (s.tdsDeduction !== undefined && Number(s.tdsDeduction) > 0) ||
+      s.deductions?.some(d => d.name.toLowerCase().includes('tds') && d.isApplicable !== false && Number(d.value) > 0) ||
+      (s.fleetBreakdown && s.fleetBreakdown.some(v => (v.tds || 0) > 0))
+    );
+
   const headCol2: string[] = [
     'SR.', 'CODE', 'STAFF NAME', 'DESIGNATION', 'DEPARTMENT',
     'BASE', 'INC.', 'REVISED', 'DAYS', 'BASIC',
     'EPF', 'ESI',
     'GROSS',
-    'EPF', 'ESI/TDS', 'ADV/REC',
+    'EPF', hasTds ? 'ESI/TDS' : 'ESI', 'ADV/REC',
     'TOT DED',
     'NET PAY',
     'STATUS'
@@ -492,7 +502,7 @@ export async function exportSalariesToPdf(
     r.employerEsi,
     r.grossSalary,
     r.epfDeduction,
-    r.esiDeduction + r.tdsDeduction,
+    hasTds ? (r.esiDeduction + r.tdsDeduction) : r.esiDeduction,
     r.advance + r.recovery + r.profTax,
     r.totalDeductions,
     r.netSalary,
@@ -508,7 +518,9 @@ export async function exportSalariesToPdf(
   const totalEEsi = processed.reduce((sum, r) => sum + r.employerEsi, 0);
   const totalGross = processed.reduce((sum, r) => sum + r.grossSalary, 0);
   const totalEpf = processed.reduce((sum, r) => sum + r.epfDeduction, 0);
-  const totalEsiTds = processed.reduce((sum, r) => sum + (r.esiDeduction + r.tdsDeduction), 0);
+  const totalEsiOnly = processed.reduce((sum, r) => sum + r.esiDeduction, 0);
+  const totalTds = processed.reduce((sum, r) => sum + r.tdsDeduction, 0);
+  const totalEsiTds = hasTds ? processed.reduce((sum, r) => sum + (r.esiDeduction + r.tdsDeduction), 0) : totalEsiOnly;
   const totalOtherDed = processed.reduce((sum, r) => sum + (r.advance + r.recovery + r.profTax), 0);
   const totalDed = processed.reduce((sum, r) => sum + r.totalDeductions, 0);
   const totalNet = processed.reduce((sum, r) => sum + r.netSalary, 0);
@@ -611,14 +623,22 @@ export async function exportSalariesToPdf(
       headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }
     });
 
+    const complianceMatrixBody: any[] = [
+      ['Total Employee EPF Deduction', totalEpf.toLocaleString('en-IN')],
+      ['Total Employer EPF Share', totalEEpf.toLocaleString('en-IN')],
+      ['Total ESI Remittance (Employee + Employer)', (totalEsiOnly + totalEEsi).toLocaleString('en-IN')],
+    ];
+
+    if (hasTds && totalTds > 0) {
+      complianceMatrixBody.push(['Total TDS Remittance (Income Tax / 194C)', totalTds.toLocaleString('en-IN')]);
+      complianceMatrixBody.push(['Total Statutory Compliance Pool', (totalEpf + totalEEpf + totalEsiOnly + totalTds + totalEEsi + adminCharge).toLocaleString('en-IN')]);
+    } else {
+      complianceMatrixBody.push(['Total Statutory Compliance Pool', (totalEpf + totalEEpf + totalEsiOnly + totalEEsi + adminCharge).toLocaleString('en-IN')]);
+    }
+
     (doc as any).autoTable({
       head: [['Compliance Remittance Matrix', 'Amount (INR)']],
-      body: [
-        ['Total Employee EPF Deduction', totalEpf.toLocaleString('en-IN')],
-        ['Total Employer EPF Share', totalEEpf.toLocaleString('en-IN')],
-        ['Total ESI Remittance (Employee + Employer)', (totalEsiTds + totalEEsi).toLocaleString('en-IN')],
-        ['Total Statutory Compliance Pool', (totalEpf + totalEEpf + totalEsiTds + totalEEsi + adminCharge).toLocaleString('en-IN')]
-      ],
+      body: complianceMatrixBody,
       startY: finalY,
       margin: { left: 340 },
       tableWidth: 270,
@@ -665,7 +685,10 @@ export async function exportSalariesToPdf(
     try {
       const docId = uuidv4();
       const timestamp = new Date().toISOString();
-      const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org';
+      let baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org';
+      if (typeof window !== 'undefined' && ['localhost', '127.0.0.1', '0.0.0.0', '::1'].includes(window.location.hostname)) {
+        baseUrl = 'https://www.sgpcledger.org';
+      }
       const qrUrl = `${baseUrl}/verify?id=${docId}`;
 
       const qrDataUrl = await QRCode.toDataURL(qrUrl, {
@@ -693,33 +716,47 @@ export async function exportSalariesToPdf(
         doc.text(`SGPC DIGITAL CERTIFICATION: Doc ID ${docId}  |  STATUS: [SANCTIONED & APPROVED]  |  DATE: ${new Date(timestamp).toLocaleString('en-IN')}`, 30, pageHeight - 12);
       }
 
-      // Dual registration with verification service
+      const checksumString = `${docId}|${options.title || 'Approved Salary Disbursement Register'}|${timestamp}|${options.userId || 'system'}|${options.branchId || 'central'}`;
+      const checksum = await generateChecksum(checksumString);
+
+      const logData: SecureDocumentLog = {
+        id: docId,
+        type: 'PDF',
+        title: options.title || 'Approved Salary Disbursement Register',
+        generatedBy: options.userId || 'system',
+        creatorName: options.branchName || 'SGPC Institutional Authority',
+        branchId: options.branchId || 'central',
+        branchName: options.branchName || 'SGPC Institutional Payroll Desk',
+        timestamp,
+        checksum,
+        approvalStatus: 'Approved',
+        isApproved: true,
+        approverName: options.branchName || 'Central Administrative Authority',
+        approverRole: 'Director / Secretary Education',
+        signatoryAuthority: 'SGPC Institutional Authority',
+        approvalRemarks: `Official sanctioned salary disbursement register containing ${salaries.length} verified records.`
+      };
+
+      // Dual registration: direct client Firestore save + server admin API
+      if (firestore) {
+        try {
+          await setDoc(firestoreDoc(firestore, 'secure_documents', docId), logData);
+        } catch (clientErr) {
+          console.warn('[SalaryExport] Firestore direct save warning:', clientErr);
+        }
+      }
+
       try {
         if (typeof window !== 'undefined' && typeof fetch === 'function') {
-          fetch('/api/verify', {
+          await fetch('/api/verify', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              logData: {
-                id: docId,
-                type: 'PDF',
-                title: options.title || 'Approved Salary Disbursement Register',
-                generatedBy: options.userId || 'system',
-                creatorName: options.branchName || 'SGPC Institutional Authority',
-                branchId: options.branchId || 'central',
-                branchName: options.branchName || 'SGPC Institutional Payroll Desk',
-                timestamp,
-                approvalStatus: 'Approved',
-                isApproved: true,
-                approverName: options.branchName || 'Central Administrative Authority',
-                approverRole: 'Director / Secretary Education',
-                signatoryAuthority: 'SGPC Institutional Authority',
-                approvalRemarks: `Official sanctioned salary disbursement register containing ${salaries.length} verified records.`
-              }
-            })
-          }).catch(() => {});
+            body: JSON.stringify({ logData })
+          });
         }
-      } catch (_) {}
+      } catch (apiErr) {
+        console.warn('[SalaryExport] Server verify registration warning:', apiErr);
+      }
     } catch (qrErr) {
       console.warn('[SalaryExport] Could not generate QR stamp:', qrErr);
     }
@@ -744,7 +781,7 @@ export async function exportApprovedSalaryWithQr(
     userId?: string;
     branchId?: string;
   }
-): Promise<jsPDF> {
+): Promise<any> {
   const safeFilename = options.filename || `Approved_Salaries_with_QR_Code_${options.periodText.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   return await exportSalariesToPdf(salaries, employees, employeeGroups, {
     title: 'Consolidated Salary Disbursement Register',
