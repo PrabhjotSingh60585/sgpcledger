@@ -22,6 +22,7 @@ import {
   syncUserIdentityToCloud,
 } from '@/lib/user-identity-resolver';
 import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
+import { saveBiometricDataAction, clearBiometricDataAction } from '@/app/actions';
 
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
@@ -1006,8 +1007,24 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const markNotificationAsRead = React.useCallback(async (id: string) => { if (user && db) await updateDoc(doc(db, 'users', user.uid, 'notifications', id), { read: true }); }, [user, db]);
   const deleteNotification = React.useCallback(async (id: string) => { if (user && db) await deleteDoc(doc(db, 'users', user.uid, 'notifications', id)); }, [user, db]);
-  const addSystemNotification = React.useCallback(async (t: string, m: string, ty: NotificationType, tid?: string) => { const target = tid || user?.uid; if (target && db) { const id = uuidv4(); await setDoc(doc(db, 'users', target, 'notifications', id), { id, userId: target, title: t, message: m, type: ty, createdAt: new Date().toISOString(), read: false }); } }, [user, db]);
-  const saveBiometricData = React.useCallback(async (d: BiometricRecord[]) => { if (user && db && branchRootId) await setDoc(doc(db, 'biometricData', branchRootId), { userId: user.uid, branchId: branchRootId, data: d, updatedAt: new Date().toISOString() }); }, [user, db, branchRootId]);
+  const saveBiometricData = React.useCallback(async (d: BiometricRecord[]) => {
+    if (!branchRootId) return;
+    const cleanData = JSON.parse(JSON.stringify(d || []));
+    try {
+      if (user && db) {
+        await setDoc(doc(db, 'biometricData', branchRootId), {
+          userId: user.uid,
+          branchId: branchRootId,
+          data: cleanData,
+          updatedAt: new Date().toISOString()
+        });
+        return;
+      }
+    } catch (clientErr: any) {
+      console.warn('Client saveBiometricData warning, falling back to server action:', clientErr);
+    }
+    await saveBiometricDataAction(branchRootId, user?.uid || 'branch_user', cleanData);
+  }, [user, db, branchRootId]);
   const getEntityName = React.useCallback((pid: string) => parties?.find(x => x.id === pid)?.name || allUsers.find(x => x.uid === pid)?.displayName || pid, [parties, allUsers]);
   const getUserName = React.useCallback((uid: string) => allUsers.find(x => x.uid === uid)?.displayName || uid, [allUsers]);
   const getGroupName = React.useCallback((gid?: string) => gid ? employeeGroups?.find(x => x.id === gid)?.name || 'Unknown' : 'N/A', [employeeGroups]);
@@ -1316,8 +1333,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [db, salaries, branchRootId]);
 
-  const saveBiometricAttendance = React.useCallback(async (eid: string, m: number, y: number, cl: number, ml: number, lwp: number, b: number) => { if (!user || !db || !branchRootId) return; const sid = salaries?.find(s => s.employeeId === eid && s.month === m && s.year === y)?.id; const data: any = { cl, ml, lwp, breakDays: b, status: 'draft', month: m, year: y, employeeId: eid, totalDays: new Date(y, m, 0).getDate(), createdBy: user.uid, branchId: branchRootId }; if (sid) await updateDoc(doc(db, 'salaries', sid), data); else { const id = uuidv4(); await setDoc(doc(db, 'salaries', id), { ...data, id }); } }, [user, db, branchRootId, salaries]);
-  const clearBiometricData = React.useCallback(async () => { if (db && branchRootId) await deleteDoc(doc(db, 'biometricData', branchRootId)); }, [db, branchRootId]);
+  const clearBiometricData = React.useCallback(async () => {
+    if (!branchRootId) return;
+    try {
+      if (db) await deleteDoc(doc(db, 'biometricData', branchRootId));
+    } catch (clientErr) {
+      console.warn('Client clearBiometricData warning, falling back to server action:', clientErr);
+      await clearBiometricDataAction(branchRootId);
+    }
+  }, [db, branchRootId]);
   const updateHolidays = React.useCallback(async (arg: string[] | { holidays: string[]; holidayItems?: HolidayItem[] }) => {
     if (!db || !branchRootId) return;
     let holidaysList: string[] = [];

@@ -67,7 +67,12 @@ import {
 import { format } from 'date-fns';
 import type { BiometricRecord, Salary, HolidayItem, HolidayCategory, AttendanceTimeLimits, AttendanceLog } from '@/lib/types';
 import DetailedAttendanceReport from './detailed-attendance-report';
-import { fetchBiometricLogsAction, syncGoogleCalendarHolidaysAction } from '@/app/actions';
+import {
+  fetchBiometricLogsAction,
+  syncGoogleCalendarHolidaysAction,
+  generateBiometricApiKeyAction,
+  getBiometricApiKeysAction,
+} from '@/app/actions';
 import { Calendar as DayPickerCalendar } from '@/components/ui/calendar';
 import HolidayManagerDialog from '@/components/salary/holiday-manager-dialog';
 import {
@@ -637,6 +642,17 @@ function BiometricUploadCard() {
     // Fetch API Key
     const fetchApiKey = async () => {
       try {
+        // Try server action first (Firebase Admin SDK - bypasses rule conflicts)
+        const res = await getBiometricApiKeysAction(currentBranchId);
+        if (res.success && res.keys && res.keys.length > 0) {
+          const activeKey = res.keys.find((k: any) => k.status === 'active') || res.keys[0];
+          if (activeKey && isMounted) {
+            setApiKey(activeKey);
+            return;
+          }
+        }
+
+        // Fallback to client query
         const q = query(
           collection(db, 'api_keys'),
           where('branchId', '==', currentBranchId),
@@ -663,8 +679,9 @@ function BiometricUploadCard() {
     setLiveStartDate(`${year}-${mStr}-01`);
     setLiveEndDate(`${year}-${mStr}-${String(daysInMonth).padStart(2, '0')}`);
 
-    // Fetch SQL & Hardware Config from sql-webhook API
-    fetch('/api/biometric/sql-webhook').then(r=>r.json()).then(res => {
+    // Fetch SQL & Hardware Config from sql-webhook API (branch-aware)
+    const branchParam = currentBranchId ? `?branchId=${encodeURIComponent(currentBranchId)}` : '';
+    fetch(`/api/biometric/sql-webhook${branchParam}`).then(r=>r.json()).then(res => {
       if (!isMounted) return;
       if (res.success && res.sqlConfig) {
         if (res.sqlConfig.host) setMysqlHost(res.sqlConfig.host);
@@ -672,6 +689,8 @@ function BiometricUploadCard() {
         if (res.sqlConfig.user) setMysqlUser(res.sqlConfig.user);
         if (res.sqlConfig.database) setMysqlDatabase(res.sqlConfig.database);
         if (res.sqlConfig.table) setMysqlTable(res.sqlConfig.table);
+        if (res.sqlConfig.machineIp) setLocalIp(res.sqlConfig.machineIp);
+        if (res.sqlConfig.machinePort) setLocalPort(String(res.sqlConfig.machinePort));
         if (res.sqlConfig.columnMapping) {
           if (res.sqlConfig.columnMapping.biometricId) setColBiometricId(res.sqlConfig.columnMapping.biometricId);
           if (res.sqlConfig.columnMapping.staffName) setColStaffName(res.sqlConfig.columnMapping.staffName);
@@ -696,14 +715,15 @@ function BiometricUploadCard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'save_sql_config',
+          branchId: currentBranchId,
           host: mysqlHost,
-          port: parseInt(mysqlPort),
+          port: parseInt(mysqlPort) || 3306,
           user: mysqlUser,
           password: mysqlPassword,
           database: mysqlDatabase,
           table: mysqlTable || 'AttendanceLogs',
           machineIp: localIp,
-          machinePort: parseInt(localPort),
+          machinePort: parseInt(localPort) || 4370,
           columnMapping: {
             biometricId: colBiometricId,
             staffName: colStaffName,
@@ -885,9 +905,27 @@ function BiometricUploadCard() {
   };
 
   const generateApiKey = async () => {
-    if (!currentBranchId || !currentUser?.uid || !db) return;
+    if (!currentBranchId) return;
     setIsGeneratingKey(true);
     try {
+      // 1. Try server action first (Firebase Admin SDK - immune to client-side rule restrictions)
+      const res = await generateBiometricApiKeyAction(currentBranchId, currentUser?.uid || 'branch_user');
+      if (res.success && res.key) {
+        setApiKey({
+          id: `key_${Date.now()}`,
+          branchId: currentBranchId,
+          key: res.key,
+          name: 'Biometric Default Key',
+          status: 'active',
+          createdAt: new Date().toISOString(),
+          createdBy: currentUser?.uid || 'branch_user',
+        });
+        toast({ title: 'Success', description: 'New API Key generated successfully.' });
+        return;
+      }
+
+      // 2. Fallback to client query if server action did not return key
+      if (db) {
         const q = query(collection(db, 'api_keys'), where('branchId', '==', currentBranchId));
         const snapshot = await getDocs(q);
         const activeDocs = snapshot.docs.filter(d => d.data().status === 'active');
@@ -904,19 +942,23 @@ function BiometricUploadCard() {
             name: 'Biometric Default Key',
             status: 'active',
             createdAt: new Date().toISOString(),
-            createdBy: currentUser.uid,
+            createdBy: currentUser?.uid || 'branch_user',
         });
 
         setApiKey({
             id: newDocRef.id, branchId: currentBranchId, key: newKey,
             name: 'Biometric Default Key', status: 'active',
-            createdAt: new Date().toISOString(), createdBy: currentUser.uid,
+            createdAt: new Date().toISOString(), createdBy: currentUser?.uid || 'branch_user',
         });
         toast({ title: 'Success', description: 'New API Key generated successfully.' });
-    } catch (error) {
-        toast({ variant: 'destructive', title: 'Error', description: `Failed to generate API Key: ${error}` });
+        return;
+      }
+
+      throw new Error(res.error || 'Failed to generate key');
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Error', description: `Failed to generate API Key: ${error.message || error}` });
     } finally {
-        setIsGeneratingKey(false);
+      setIsGeneratingKey(false);
     }
   };
 

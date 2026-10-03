@@ -52,12 +52,60 @@ function getResolvedSqlConfig() {
 
 export async function GET(req: Request) {
   try {
-    const sqlConfig = getResolvedSqlConfig();
+    let sqlConfig = getResolvedSqlConfig();
     const { searchParams } = new URL(req.url);
     const limit = Math.min(2000, Math.max(10, Number(searchParams.get('limit')) || 200));
     const startDate = searchParams.get('startDate') || undefined;
     const endDate = searchParams.get('endDate') || undefined;
     const branchId = searchParams.get('branchId') || undefined;
+
+    // Load cloud Firestore biometric config if available (branch-specific first, then global)
+    try {
+      const adminDb = getAdminDb();
+      if (adminDb) {
+        let loaded = false;
+        if (branchId) {
+          const bSnap = await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).get();
+          if (bSnap.exists && bSnap.data()) {
+            const d = bSnap.data()!;
+            sqlConfig = {
+              ...sqlConfig,
+              host: d.mysql?.host || d.host || sqlConfig.host,
+              user: d.mysql?.user || d.user || sqlConfig.user,
+              password: d.mysql?.password !== undefined ? d.mysql.password : (d.password !== undefined ? d.password : sqlConfig.password),
+              database: d.mysql?.database || d.database || sqlConfig.database,
+              port: Number(d.mysql?.port || d.port) || sqlConfig.port,
+              table: d.mysql?.table || d.table || sqlConfig.table,
+              apiKey: d.apiKey || sqlConfig.apiKey,
+              machineIp: d.machine?.ip || d.machineIp || sqlConfig.machineIp,
+              machinePort: Number(d.machine?.port || d.machinePort) || sqlConfig.machinePort,
+              columnMapping: d.columnMapping || sqlConfig.columnMapping,
+            };
+            loaded = true;
+          }
+        }
+        if (!loaded) {
+          const gSnap = await adminDb.collection('system_settings').doc('biometric_config').get();
+          if (gSnap.exists && gSnap.data()) {
+            const d = gSnap.data()!;
+            sqlConfig = {
+              ...sqlConfig,
+              host: d.mysql?.host || d.host || sqlConfig.host,
+              user: d.mysql?.user || d.user || sqlConfig.user,
+              password: d.mysql?.password !== undefined ? d.mysql.password : (d.password !== undefined ? d.password : sqlConfig.password),
+              database: d.mysql?.database || d.database || sqlConfig.database,
+              port: Number(d.mysql?.port || d.port) || sqlConfig.port,
+              table: d.mysql?.table || d.table || sqlConfig.table,
+              apiKey: d.apiKey || sqlConfig.apiKey,
+              machineIp: d.machine?.ip || d.machineIp || sqlConfig.machineIp,
+              machinePort: Number(d.machine?.port || d.machinePort) || sqlConfig.machinePort,
+              columnMapping: d.columnMapping || sqlConfig.columnMapping,
+            };
+          }
+        }
+      }
+    } catch (_) {}
+
     const targetTable = searchParams.get('table') || sqlConfig.table;
 
     let liveRows: any[] = [];
@@ -279,7 +327,7 @@ export async function POST(req: Request) {
 
     // ─── ACTION: SAVE SQL CONFIGURATION ───────────────────────────
     if (action === 'save_sql_config') {
-      const { host, port, user, password, database, table, apiKey, machineIp, machinePort, columnMapping } = body;
+      const { host, port, user, password, database, table, apiKey, machineIp, machinePort, columnMapping, branchId } = body;
       const configPath = getBiometricConfigPath();
       let currentConfig: any = {};
 
@@ -291,6 +339,7 @@ export async function POST(req: Request) {
 
       const updated = {
         ...currentConfig,
+        branchId: branchId || currentConfig.branchId,
         apiKey: apiKey || currentConfig.apiKey || 'SGPC_LOCAL_BIO_SECRET_2025',
         machine: {
           ip: machineIp || currentConfig.machine?.ip || '192.168.1.201',
@@ -323,6 +372,9 @@ export async function POST(req: Request) {
         const adminDb = getAdminDb();
         if (adminDb) {
           await adminDb.collection('system_settings').doc('biometric_config').set(updated, { merge: true });
+          if (branchId) {
+            await adminDb.collection('system_settings').doc(`biometric_config_${branchId}`).set(updated, { merge: true });
+          }
         }
       } catch (_) {}
 

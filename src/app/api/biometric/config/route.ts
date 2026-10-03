@@ -104,41 +104,52 @@ function getResolvedConfig() {
   };
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const { searchParams } = new URL(req.url);
+    const branchId = searchParams.get('branchId') || undefined;
     const baseConfig = getResolvedConfig();
 
-    // Check if cloud settings exist in Firestore `system_settings/biometric_config`
+    // Check if cloud settings exist in Firestore (branch-specific or biometric_config)
     try {
       const db = getAdminDb();
       if (db) {
-        const docSnap = await db.collection('system_settings').doc('biometric_config').get();
-        if (docSnap.exists) {
-          const cloudData = docSnap.data();
-          if (cloudData) {
-            if (cloudData.machine?.ip && !process.env.BIOMETRIC_DEVICE_IP) {
-              baseConfig.ip = cloudData.machine.ip;
-              baseConfig.machine.ip = cloudData.machine.ip;
-            }
-            if (cloudData.machine?.port && !process.env.BIOMETRIC_DEVICE_PORT) {
-              baseConfig.port = cloudData.machine.port;
-              baseConfig.machine.port = cloudData.machine.port;
-            }
-            if (cloudData.mysql?.host && !process.env.MYSQL_HOST) {
-              baseConfig.mysql.host = cloudData.mysql.host;
-            }
-            if (cloudData.mysql?.user && !process.env.MYSQL_USER) {
-              baseConfig.mysql.user = cloudData.mysql.user;
-            }
-            if (cloudData.mysql?.database && !process.env.MYSQL_DATABASE) {
-              baseConfig.mysql.database = cloudData.mysql.database;
-            }
-            if (cloudData.mysql?.port && !process.env.MYSQL_PORT) {
-              baseConfig.mysql.port = cloudData.mysql.port;
-            }
-            if (cloudData.mysql?.table && !process.env.MYSQL_TABLE) {
-              baseConfig.mysql.table = cloudData.mysql.table;
-            }
+        let cloudData: any = null;
+        if (branchId) {
+          const bSnap = await db.collection('system_settings').doc(`biometric_config_${branchId}`).get();
+          if (bSnap.exists) cloudData = bSnap.data();
+        }
+        if (!cloudData) {
+          const docSnap = await db.collection('system_settings').doc('biometric_config').get();
+          if (docSnap.exists) cloudData = docSnap.data();
+        }
+
+        if (cloudData) {
+          if (cloudData.machine?.ip && !process.env.BIOMETRIC_DEVICE_IP) {
+            baseConfig.ip = cloudData.machine.ip;
+            baseConfig.machine.ip = cloudData.machine.ip;
+          }
+          if (cloudData.machine?.port && !process.env.BIOMETRIC_DEVICE_PORT) {
+            baseConfig.port = cloudData.machine.port;
+            baseConfig.machine.port = cloudData.machine.port;
+          }
+          if (cloudData.mysql?.host && !process.env.MYSQL_HOST) {
+            baseConfig.mysql.host = cloudData.mysql.host;
+          }
+          if (cloudData.mysql?.user && !process.env.MYSQL_USER) {
+            baseConfig.mysql.user = cloudData.mysql.user;
+          }
+          if (cloudData.mysql?.database && !process.env.MYSQL_DATABASE) {
+            baseConfig.mysql.database = cloudData.mysql.database;
+          }
+          if (cloudData.mysql?.port && !process.env.MYSQL_PORT) {
+            baseConfig.mysql.port = cloudData.mysql.port;
+          }
+          if (cloudData.mysql?.table && !process.env.MYSQL_TABLE) {
+            baseConfig.mysql.table = cloudData.mysql.table;
+          }
+          if (cloudData.apiKey) {
+            baseConfig.apiKey = cloudData.apiKey;
           }
         }
       }
@@ -156,12 +167,13 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}));
-    const { ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable, apiKey, allowedIPs } = body;
+    const { branchId, ip, port, mysqlHost, mysqlUser, mysqlPassword, mysqlDatabase, mysqlPort, mysqlTable, apiKey, allowedIPs } = body;
 
     const baseConfig = getResolvedConfig();
 
     const updatedConfig = {
       ...baseConfig,
+      branchId: branchId || baseConfig.branchId,
       apiKey: apiKey || baseConfig.apiKey,
       allowedIPs: allowedIPs || baseConfig.allowedIPs,
       machine: {
@@ -179,11 +191,14 @@ export async function POST(req: Request) {
       updatedAt: new Date().toISOString(),
     };
 
-    // 1. Persist to Firestore `system_settings/biometric_config` (works on Vercel / serverless)
+    // 1. Persist to Firestore `system_settings/biometric_config` and per-branch doc
     try {
       const db = getAdminDb();
       if (db) {
         await db.collection('system_settings').doc('biometric_config').set(updatedConfig, { merge: true });
+        if (branchId) {
+          await db.collection('system_settings').doc(`biometric_config_${branchId}`).set(updatedConfig, { merge: true });
+        }
       }
     } catch (dbErr: any) {
       console.warn('[Biometric Config] Firestore save notice:', dbErr.message);

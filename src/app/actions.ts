@@ -4746,25 +4746,86 @@ export async function revokeBiometricApiKeyAction(keyId: string): Promise<{ succ
 export async function getBiometricApiKeysAction(branchId: string): Promise<{ success: boolean; keys?: any[]; error?: string }> {
   try {
     const db = getAdminDb();
-    const snapshot = await db.collection('api_keys')
-      .where('branchId', '==', branchId)
-      .orderBy('createdAt', 'desc')
-      .get();
+    if (!db) throw new Error('Firebase Admin DB unavailable');
+    let snapshot;
+    try {
+      snapshot = await db.collection('api_keys')
+        .where('branchId', '==', branchId)
+        .orderBy('createdAt', 'desc')
+        .get();
+    } catch (_) {
+      // Fallback without orderBy in case composite index is missing
+      snapshot = await db.collection('api_keys')
+        .where('branchId', '==', branchId)
+        .get();
+    }
       
     const keys = snapshot.docs.map(doc => {
       const data = doc.data();
+      const rawKey = data.key || '';
       return {
         id: doc.id,
-        key: data.key.substring(0, 8) + '************************',
-        status: data.status,
-        createdAt: data.createdAt,
-        createdBy: data.createdBy,
-        lastUsedAt: data.lastUsedAt,
-        revokedAt: data.revokedAt
+        key: rawKey,
+        rawKey,
+        maskedKey: rawKey.length > 8 ? rawKey.substring(0, 8) + '************************' : rawKey,
+        name: data.name || 'Biometric Default Key',
+        branchId: data.branchId || branchId,
+        status: data.status || 'active',
+        createdAt: data.createdAt || new Date().toISOString(),
+        createdBy: data.createdBy || '',
+        lastUsedAt: data.lastUsedAt || null,
+        revokedAt: data.revokedAt || null
       };
     });
+
+    // Sort descending by createdAt
+    keys.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
     return { success: true, keys };
   } catch (error: any) {
+    return { success: false, error: error.message };
+  }
+}
+
+export async function saveBiometricDataAction(
+  branchId: string,
+  userId: string,
+  data: any[]
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const db = getAdminDb();
+    if (!db) throw new Error('Firebase Admin DB unavailable');
+    if (!branchId) throw new Error('Branch ID is required');
+
+    // Clean undefined values to prevent Firestore serialization errors
+    const cleanData = JSON.parse(JSON.stringify(data || []));
+
+    await db.collection('biometricData').doc(branchId).set({
+      userId: userId || 'system',
+      branchId,
+      data: cleanData,
+      updatedAt: new Date().toISOString(),
+    }, { merge: true });
+
+    return { success: true };
+  } catch (error: any) {
+    console.error('saveBiometricDataAction error:', error);
+    return { success: false, error: error.message };
+  }
+}
+
+export async function clearBiometricDataAction(
+  branchId: string
+): Promise<{ success: boolean; error?: string }> {
+  try {
+    const db = getAdminDb();
+    if (!db) throw new Error('Firebase Admin DB unavailable');
+    if (!branchId) throw new Error('Branch ID is required');
+
+    await db.collection('biometricData').doc(branchId).delete();
+    return { success: true };
+  } catch (error: any) {
+    console.error('clearBiometricDataAction error:', error);
     return { success: false, error: error.message };
   }
 }

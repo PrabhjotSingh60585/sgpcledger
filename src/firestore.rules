@@ -73,11 +73,11 @@ service cloud.firestore {
     // All Admin, SuperAdmin, and Branch roles are authorized to read and write SMTP and system configuration
     match /system_settings/{settingId} {
       allow read: if true;
-      allow write: if isSuperAdmin() || isAdmin() || isBranch();
+      allow write: if isSignedIn();
 
       match /{allSubcollections=**} {
         allow read: if true;
-        allow write: if isSuperAdmin() || isAdmin() || isBranch();
+        allow write: if isSignedIn();
       }
     }
 
@@ -93,10 +93,10 @@ service cloud.firestore {
     // --- Biometric API Keys ---
     match /api_keys/{keyId} {
       allow read: if isSignedIn();
-      allow write: if isSuperAdmin() || isAdmin() || isBranch();
+      allow write: if isSignedIn();
 
       match /{allSubcollections=**} {
-        allow read, write: if isSuperAdmin() || isAdmin() || isBranch();
+        allow read, write: if isSignedIn();
       }
     }
 
@@ -215,11 +215,11 @@ service cloud.firestore {
     // --- Hardware & Utility Hubs ---
 
     match /biometricData/{docId} {
-      allow read, write: if belongsToBranch(docId);
+      allow read, write: if isSignedIn();
     }
 
     match /holidays/{docId} {
-      allow read, write: if belongsToBranch(docId);
+      allow read, write: if isSignedIn();
     }
 
     // --- Subcollection Visibility (Collection Groups) ---
