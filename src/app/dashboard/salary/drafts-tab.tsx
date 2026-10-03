@@ -3,16 +3,11 @@
 import * as React from 'react';
 import { useData } from '@/context/data-context';
 import type { Salary, UserProfile, Employee, AdvanceProof } from '@/lib/types';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Trash2, Send, ArrowRight, Upload, Camera, FileText, CheckCircle2, Search, FileSearch, ChevronRight, RefreshCw, Landmark, FileSpreadsheet, Zap } from 'lucide-react';
+import { Trash2, Send, ArrowRight, Upload, Camera, FileText, CheckCircle2, Search, FileSearch, ChevronRight, RefreshCw, Landmark, FileSpreadsheet, Zap, Download } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { exportSalariesToExcel, exportSalariesToPdf } from '@/lib/salary-export-helpers';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -70,6 +65,15 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         const isDraft = s.status === 'draft' || s.status === 'review';
         return isCorrectPeriod && isDraft;
     });
+
+    const isBabaAjapal = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
+    if (currentUserRole !== 'admin' || isBabaAjapal) {
+      records = records.filter(s => 
+        (currentUserProfile?.branchId && s.branchId === currentUserProfile.branchId) ||
+        s.createdBy === currentUser?.uid ||
+        (isBabaAjapal && (s.branchId === 'babaajapalsingh@gmail.com' || s.createdBy === currentUser?.uid))
+      );
+    }
     
     if (groupFilter !== 'all') {
         const groupEmployeeIds = (employees || [])
@@ -91,7 +95,39 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
     }
 
     return records.sort((a,b) => (getEmployee(a.employeeId)?.srNo || 9999) - (getEmployee(b.employeeId)?.srNo || 9999));
-  }, [salaries, groupFilter, employees, searchQuery, startMonth, endMonth, year, selectedEmployeeIds]);
+  }, [salaries, groupFilter, employees, searchQuery, startMonth, endMonth, year, selectedEmployeeIds, currentUserRole, currentUser, currentUserProfile]);
+
+  const handleExportExcel = () => {
+    if (!userSalaries.length) {
+      toast({ variant: 'destructive', title: 'No Records', description: 'No draft salary records to export.' });
+      return;
+    }
+    const periodText = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+    exportSalariesToExcel(userSalaries, employees, employeeGroups, {
+      title: 'Draft Salary Register',
+      filename: `Draft_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
+      periodText,
+      branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk',
+      statusType: 'Draft',
+    });
+    toast({ title: 'Excel Exported', description: 'Draft salary spreadsheet downloaded successfully.' });
+  };
+
+  const handleExportPdf = () => {
+    if (!userSalaries.length) {
+      toast({ variant: 'destructive', title: 'No Records', description: 'No draft salary records to export.' });
+      return;
+    }
+    const periodText = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+    exportSalariesToPdf(userSalaries, employees, employeeGroups, {
+      title: 'Preliminary Salary Bill (Draft Estimate)',
+      filename: `Draft_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
+      periodText,
+      branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk',
+      statusType: 'Draft',
+    });
+    toast({ title: 'PDF Exported', description: 'Draft salary PDF bill downloaded successfully.' });
+  };
 
   const handleAction = async (salaryId: string, action: string, reason?: string) => {
     try {
@@ -191,6 +227,28 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                   type="button"
                   size="sm"
                   variant="outline"
+                  onClick={handleExportExcel}
+                  disabled={userSalaries.length === 0}
+                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-emerald-600/30 text-emerald-800 bg-white hover:bg-emerald-50 shadow-xs active:scale-95 transition-all"
+                >
+                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                  Excel (.xlsx)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportPdf}
+                  disabled={userSalaries.length === 0}
+                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-rose-600/30 text-rose-800 bg-white hover:bg-rose-50 shadow-xs active:scale-95 transition-all"
+                >
+                  <FileText className="h-4 w-4 text-rose-600" />
+                  PDF Bill
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
                   onClick={() => setSpreadsheetOpen(true)}
                   className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 shadow-xs active:scale-95 transition-all"
                 >
@@ -277,6 +335,12 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                     </AccordionTrigger>
                     {userSalaries.length > 0 && (
                         <div className='flex items-center gap-2 mr-8 text-slate-900'>
+                            <Button size="sm" variant="outline" onClick={handleExportExcel} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50">
+                                <FileSpreadsheet className='h-3.5 w-3.5 text-emerald-600' /> Excel
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={handleExportPdf} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-rose-300 text-rose-800 hover:bg-rose-50">
+                                <FileText className='h-3.5 w-3.5 text-rose-600' /> PDF
+                            </Button>
                             <Button size="sm" variant="outline" onClick={handleMoveAllToAudit} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-2 border-primary/20 text-primary hover:bg-primary/5">
                                 <Send className='h-3.5 w-3.5' /> Move All to Audit
                             </Button>

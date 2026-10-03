@@ -81,6 +81,7 @@ export default function SalaryManagementPage() {
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
+        { value: 'approvals', label: 'Approved Salaries', icon: ShieldCheck },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
@@ -92,6 +93,7 @@ export default function SalaryManagementPage() {
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
+        (can('canManageSalaryApprovals') || isBranch) && { value: 'approvals', label: 'Approved Salaries', icon: ShieldCheck },
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];

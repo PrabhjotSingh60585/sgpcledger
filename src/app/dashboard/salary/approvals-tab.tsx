@@ -20,15 +20,16 @@ import { format } from 'date-fns';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { SalaryTable, GroupEvidenceHub, getAuditStatus } from './full-review-tab';
-import { ShieldCheck, CheckCircle2, Search, ChevronRight, RefreshCw, Send, Undo, Trash2, AlertTriangle } from 'lucide-react';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { ShieldCheck, CheckCircle2, Search, ChevronRight, RefreshCw, Send, Undo, Trash2, AlertTriangle, FileSpreadsheet, FileText, Download } from 'lucide-react';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { exportSalariesToExcel, exportSalariesToPdf } from '@/lib/salary-export-helpers';
 
 import { sendSalaryRejectionNotificationAction, sendPayrollBatchDisbursalNotificationAction } from '@/app/actions';
 
 export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId }: { navigateToTab: (tab: string) => void; onRowClick?: (id: string) => void; selectedRowId?: string | null; }) {
-  const { salaries, employees, allUsers, deleteSalary, updateSalaryStatus, employeeGroups, currentUserRole, currentUser, currentUserProfile, executeSecureAction, salaryStructures } = useData();
+  const { salaries, employees, allUsers, deleteSalary, updateSalaryStatus, employeeGroups, currentUserRole, currentUser, currentUserProfile, executeSecureAction, salaryStructures, selectedUserIdForAdmin } = useData();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
@@ -72,8 +73,16 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
 
   const filteredSalaries = React.useMemo(() => {
     let results = branchSalariesBase;
-    if (currentUserRole !== 'admin') {
-      results = results.filter(s => (currentUserProfile?.branchId && s.branchId === currentUserProfile.branchId) || s.createdBy === currentUser?.uid);
+    const isBabaAjapal = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
+
+    if (isAdmin && selectedUserIdForAdmin) {
+      results = results.filter(s => s.branchId === selectedUserIdForAdmin || s.createdBy === selectedUserIdForAdmin);
+    } else if (currentUserRole !== 'admin' || isBabaAjapal) {
+      results = results.filter(s => 
+        (currentUserProfile?.branchId && s.branchId === currentUserProfile.branchId) || 
+        s.createdBy === currentUser?.uid ||
+        (isBabaAjapal && (s.branchId === 'babaajapalsingh@gmail.com' || s.createdBy === currentUser?.uid))
+      );
     }
     
     results = results.filter(s => {
@@ -107,10 +116,68 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
     }
 
     return results;
-  }, [branchSalariesBase, searchQuery, employees, groupFilter, startMonth, endMonth, year, selectedEmployeeIds, currentUser, currentUserRole, matchFilter, checkMismatch]);
+  }, [branchSalariesBase, searchQuery, employees, groupFilter, startMonth, endMonth, year, selectedEmployeeIds, currentUser, currentUserRole, currentUserProfile, isAdmin, selectedUserIdForAdmin, matchFilter, checkMismatch]);
   
   const submittedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'submitted'), [filteredSalaries]);
   const approvedSalaries = React.useMemo(() => filteredSalaries.filter(s => s.status === 'approved'), [filteredSalaries]);
+
+  const handleExportApproved = (formatType: 'excel' | 'pdf') => {
+    if (!approvedSalaries.length) {
+      toast({ variant: 'destructive', title: 'No Records', description: 'No approved salary records to export.' });
+      return;
+    }
+    const periodText = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+    const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk';
+
+    if (formatType === 'excel') {
+      exportSalariesToExcel(approvedSalaries, employees, employeeGroups, {
+        title: 'Approved Salary Disbursement Register',
+        filename: `Approved_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
+        periodText,
+        branchName,
+        statusType: 'Approved',
+      });
+      toast({ title: 'Excel Exported', description: 'Approved salary register downloaded successfully.' });
+    } else {
+      exportSalariesToPdf(approvedSalaries, employees, employeeGroups, {
+        title: 'Consolidated Salary Disbursement Register',
+        filename: `Approved_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
+        periodText,
+        branchName,
+        statusType: 'Approved',
+      });
+      toast({ title: 'PDF Exported', description: 'Approved salary PDF order downloaded successfully.' });
+    }
+  };
+
+  const handleExportSubmitted = (formatType: 'excel' | 'pdf') => {
+    if (!submittedSalaries.length) {
+      toast({ variant: 'destructive', title: 'No Records', description: 'No pending/submitted records to export.' });
+      return;
+    }
+    const periodText = `${format(new Date(year, startMonth - 1, 1), 'MMMM yyyy')}${startMonth !== endMonth ? ` - ${format(new Date(year, endMonth - 1, 1), 'MMMM yyyy')}` : ''}`;
+    const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || 'Branch Desk';
+
+    if (formatType === 'excel') {
+      exportSalariesToExcel(submittedSalaries, employees, employeeGroups, {
+        title: 'Submitted Salary Audit Queue',
+        filename: `Submitted_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
+        periodText,
+        branchName,
+        statusType: 'Submitted',
+      });
+      toast({ title: 'Excel Exported', description: 'Submitted salary audit spreadsheet downloaded.' });
+    } else {
+      exportSalariesToPdf(submittedSalaries, employees, employeeGroups, {
+        title: 'Salary Bill Submitted for Sanction',
+        filename: `Submitted_Salaries_${year}_M${startMonth}_to_M${endMonth}`,
+        periodText,
+        branchName,
+        statusType: 'Submitted',
+      });
+      toast({ title: 'PDF Exported', description: 'Submitted salary PDF downloaded.' });
+    }
+  };
 
   const handleAction = async (salaryId: string, action: string, reason?: string) => {
     try {
@@ -197,10 +264,40 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
         <CardHeader className="bg-primary/5 border-b py-8 px-10 text-slate-900">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 text-slate-900">
                 <div>
-                  <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Salary Authorization & Audit Queue</CardTitle>
-                  <p className="text-xs text-muted-foreground font-medium mt-1">Review submitted salary batches with one-click Matched vs Mismatch audit validation.</p>
+                  <CardTitle className="text-2xl font-black tracking-tight text-slate-900">
+                    {isBranch ? 'Branch Payroll Authorization & Approved Ledger' : 'Salary Authorization & Audit Queue'}
+                  </CardTitle>
+                  <p className="text-xs text-muted-foreground font-medium mt-1">
+                    {isBranch
+                      ? 'Review submitted branch salaries, monitor audit approvals, and download official disbursement ledgers.'
+                      : 'Review submitted salary batches with one-click Matched vs Mismatch audit validation.'}
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5">
+                    {/* Quick Export Buttons for Approved Salaries */}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleExportApproved('excel')}
+                      disabled={approvedSalaries.length === 0}
+                      className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-emerald-600/30 text-emerald-800 bg-white hover:bg-emerald-50 shadow-xs active:scale-95 transition-all"
+                    >
+                      <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                      Export Approved (.xlsx)
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleExportApproved('pdf')}
+                      disabled={approvedSalaries.length === 0}
+                      className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-rose-600/30 text-rose-800 bg-white hover:bg-rose-50 shadow-xs active:scale-95 transition-all"
+                    >
+                      <FileText className="h-4 w-4 text-rose-600" />
+                      Export Approved (PDF)
+                    </Button>
+
                     {/* Matched vs Mismatched Toggle */}
                     <div className="flex items-center gap-1 p-1 bg-white/80 dark:bg-slate-800/80 rounded-2xl border shadow-sm">
                       <button
@@ -319,13 +416,59 @@ export default function ApprovalsTab({ navigateToTab, onRowClick, selectedRowId 
             </div>
         </CardHeader>
         <CardContent className="p-0 text-slate-900">
-            <Accordion type="multiple" defaultValue={['pending-approval']} className="w-full text-slate-900">
+            <Accordion type="multiple" defaultValue={['approved', 'pending-approval']} className="w-full text-slate-900">
                 <AccordionItem value="pending-approval" className="border-none text-slate-900">
-                    <AccordionTrigger className="px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900"><div className='flex items-center gap-3'><div className="h-10 w-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700 shadow-inner"><RefreshCw className="h-5 w-5" /></div><div className="text-left"><h3 className='text-xl font-black tracking-tight text-slate-900'>Queue: Pending Audit</h3></div><Badge variant="secondary" className="ml-4 bg-amber-500 text-white font-black h-6">{submittedSalaries.length}</Badge></div></AccordionTrigger>
+                    <div className="flex items-center group text-slate-900">
+                        <AccordionTrigger className="flex-1 px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900">
+                            <div className='flex items-center gap-3'>
+                                <div className="h-10 w-10 rounded-xl bg-amber-100 flex items-center justify-center text-amber-700 shadow-inner">
+                                    <RefreshCw className="h-5 w-5" />
+                                </div>
+                                <div className="text-left">
+                                    <h3 className='text-xl font-black tracking-tight text-slate-900'>Queue: Pending Audit</h3>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Awaiting administrative clearance & disbursal sanction</p>
+                                </div>
+                                <Badge variant="secondary" className="ml-4 bg-amber-500 text-white font-black h-6">{submittedSalaries.length}</Badge>
+                            </div>
+                        </AccordionTrigger>
+                        {submittedSalaries.length > 0 && (
+                            <div className='flex items-center gap-2 mr-8 text-slate-900'>
+                                <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); handleExportSubmitted('excel'); }} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50">
+                                    <FileSpreadsheet className='h-3.5 w-3.5 text-emerald-600' /> Excel
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); handleExportSubmitted('pdf'); }} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-rose-300 text-rose-800 hover:bg-rose-50">
+                                    <FileText className='h-3.5 w-3.5 text-rose-600' /> PDF
+                                </Button>
+                            </div>
+                        )}
+                    </div>
                     <AccordionContent className="p-8 text-slate-900"><SalaryTable salaries={submittedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction as any} actions={approvalActions} showCreatedBy={false} onRowClick={onRowClick} selectedRowId={selectedRowId} /></AccordionContent>
                 </AccordionItem>
                 <AccordionItem value="approved" className="border-none text-slate-900">
-                    <AccordionTrigger className="px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900"><div className='flex items-center gap-3'><div className="h-10 w-10 rounded-xl bg-green-100 flex items-center justify-center text-green-700 shadow-inner"><CheckCircle2 className="h-5 w-5" /></div><div className="text-left"><h3 className='text-xl font-black tracking-tight text-slate-900'>Disbursement Ledger</h3></div><Badge className="ml-4 bg-green-600 text-white font-black h-6">{approvedSalaries.length}</Badge></div></AccordionTrigger>
+                    <div className="flex items-center group text-slate-900">
+                        <AccordionTrigger className="flex-1 px-8 py-6 hover:bg-muted/10 transition-all border-b text-slate-900">
+                            <div className='flex items-center gap-3'>
+                                <div className="h-10 w-10 rounded-xl bg-green-100 flex items-center justify-center text-green-700 shadow-inner">
+                                    <CheckCircle2 className="h-5 w-5" />
+                                </div>
+                                <div className="text-left">
+                                    <h3 className='text-xl font-black tracking-tight text-slate-900'>Disbursement Ledger (Approved)</h3>
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Sanctioned payroll orders registered for bank release</p>
+                                </div>
+                                <Badge className="ml-4 bg-green-600 text-white font-black h-6">{approvedSalaries.length}</Badge>
+                            </div>
+                        </AccordionTrigger>
+                        {approvedSalaries.length > 0 && (
+                            <div className='flex items-center gap-2 mr-8 text-slate-900'>
+                                <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); handleExportApproved('excel'); }} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50">
+                                    <FileSpreadsheet className='h-3.5 w-3.5 text-emerald-600' /> Excel
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); handleExportApproved('pdf'); }} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-rose-300 text-rose-800 hover:bg-rose-50">
+                                    <FileText className='h-3.5 w-3.5 text-rose-600' /> PDF
+                                </Button>
+                            </div>
+                        )}
+                    </div>
                     <AccordionContent className="p-8 text-slate-900"><SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={() => {}} actions={['preview'] as any} showCreatedBy={false} onRowClick={onRowClick} selectedRowId={selectedRowId} /></AccordionContent>
                 </AccordionItem>
             </Accordion>

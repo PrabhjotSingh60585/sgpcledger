@@ -156,6 +156,7 @@ export type AttendanceStatus = 'P' | 'HD' | 'OD' | 'WO' | 'H' | 'A' | 'CL' | 'ML
 
 export interface RowSalaryOverrides {
   payableDays?: number;
+  cl?: number;
   baseAmount?: number;
   proratedBasic?: number;
   grossSalary?: number;
@@ -201,6 +202,7 @@ export interface SheetRowData {
   dailyAttendance: Record<number, AttendanceStatus>;
   // Manual overrides or Break Days
   breakDays: number;
+  cl?: number;
   // Dynamic earnings & deductions based on applied salary structure
   earnings: Record<string, number>;
   deductions: Record<string, number>;
@@ -258,6 +260,7 @@ export function AttendanceSpreadsheetDialog({
     salaries,
     salaryStructures,
     holidays,
+    leaveRequests,
     saveBiometricData,
     currentUser,
     currentBranchId: branchRootId,
@@ -445,14 +448,30 @@ export function AttendanceSpreadsheetDialog({
             r.date === dateStr
         );
 
+        // Check approved CL leave requests
+        const hasApprovedCl = (leaveRequests || []).some((r) => {
+          if (r.employeeId !== emp.id || r.status !== 'Approved' || r.type !== 'CL') return false;
+          try {
+            const start = new Date(r.startDate).toISOString().slice(0, 10);
+            const end = new Date(r.endDate).toISOString().slice(0, 10);
+            return dateStr >= start && dateStr <= end;
+          } catch (_) {
+            return false;
+          }
+        });
+
         if (punch) {
           if (punch.isOnDuty || punch.status === 'OD') dailyAttendance[d] = 'OD';
           else if (punch.isHalfDay || punch.status === 'HD') dailyAttendance[d] = 'HD';
           else if (punch.status === 'WO') dailyAttendance[d] = 'WO';
           else if (punch.status === 'H') dailyAttendance[d] = 'H';
+          else if (punch.status === 'CL') dailyAttendance[d] = 'CL';
+          else if (punch.status === 'ML') dailyAttendance[d] = 'ML';
           else if (punch.status === 'A') dailyAttendance[d] = 'A';
           else if (punch.status === 'LWP') dailyAttendance[d] = 'LWP';
           else dailyAttendance[d] = 'P';
+        } else if (hasApprovedCl) {
+          dailyAttendance[d] = 'CL';
         } else if (isSunday) {
           dailyAttendance[d] = 'WO';
         } else if (isHoliday) {
@@ -491,6 +510,7 @@ export function AttendanceSpreadsheetDialog({
         salaryStructureId: emp.salaryStructureId,
         dailyAttendance,
         breakDays: Number(existingSalary?.breakDays || 0),
+        cl: Number(existingSalary?.cl || 0),
         earnings: earningsVals,
         deductions: deductionsVals,
       };
@@ -507,6 +527,7 @@ export function AttendanceSpreadsheetDialog({
     salaries,
     holidays,
     initialRecords,
+    leaveRequests,
     salaryStructures,
     activeEarnings,
     activeDeductions,
@@ -523,6 +544,8 @@ export function AttendanceSpreadsheetDialog({
       let holidayCount = 0;
       let absentCount = 0;
       let lwpPunches = 0;
+      let clPunches = 0;
+      let mlPunches = 0;
 
       for (let d = 1; d <= totalDays; d++) {
         const st = row.dailyAttendance[d] || 'A';
@@ -531,20 +554,18 @@ export function AttendanceSpreadsheetDialog({
         else if (st === 'OD') onDutyCount++;
         else if (st === 'WO') sundayCount++;
         else if (st === 'H') holidayCount++;
+        else if (st === 'CL') clPunches++;
+        else if (st === 'ML') mlPunches++;
         else if (st === 'LWP') lwpPunches++;
         else if (st === 'A') absentCount++;
       }
 
+      const clCount = row.overrides?.cl !== undefined ? Number(row.overrides.cl) : (row.cl !== undefined && row.cl > 0 && clPunches === 0 ? row.cl : clPunches);
       const totalLwp = lwpPunches + absentCount;
+      const totalPaidDays = presentCount + halfDayCount * 0.5 + onDutyCount + sundayCount + holidayCount + clCount + mlPunches;
       const calculatedPayableDays = Math.max(
         0,
-        presentCount +
-        halfDayCount * 0.5 +
-        onDutyCount +
-        sundayCount +
-        holidayCount -
-        (Number(row.breakDays) || 0) -
-        totalLwp
+        Math.min(totalDays, totalPaidDays - (Number(row.breakDays) || 0))
       );
 
       // Support manual override for Payable Days
@@ -748,6 +769,7 @@ export function AttendanceSpreadsheetDialog({
         sundayCount,
         holidayCount,
         absentCount,
+        clCount,
         totalLwp,
         payableDays,
         isPayableOverridden,
@@ -783,12 +805,14 @@ export function AttendanceSpreadsheetDialog({
   const aggregateStats = React.useMemo(() => {
     let staffCount = calculatedRows.length;
     let totalPayableDaysSum = 0;
+    let totalClSum = 0;
     let totalGrossSum = 0;
     let totalDeductionsSum = 0;
     let totalNetSum = 0;
 
     calculatedRows.forEach((r) => {
       totalPayableDaysSum += r.payableDays;
+      totalClSum += r.clCount;
       totalGrossSum += r.grossSalary;
       totalDeductionsSum += r.totalDeductionsSum;
       totalNetSum += r.netSalary;
@@ -797,6 +821,7 @@ export function AttendanceSpreadsheetDialog({
     return {
       staffCount,
       totalPayableDaysSum,
+      totalClSum,
       totalGrossSum,
       totalDeductionsSum,
       totalNetSum,
@@ -814,16 +839,16 @@ export function AttendanceSpreadsheetDialog({
       prev.map((r) => {
         if (r.employeeId !== employeeId) return r;
         const current = r.dailyAttendance[day] || 'A';
-        // Cycle statuses: P -> HD -> OD -> WO -> H -> A -> LWP -> P
+        // Cycle statuses: P -> HD -> OD -> WO -> H -> A -> CL -> LWP -> P
         const cycle: Record<AttendanceStatus, AttendanceStatus> = {
           P: 'HD',
           HD: 'OD',
           OD: 'WO',
           WO: 'H',
           H: 'A',
-          A: 'LWP',
+          A: 'CL',
+          CL: 'LWP',
           LWP: 'P',
-          CL: 'P',
           ML: 'P',
         };
         const next = cycle[current] || 'P';
@@ -1321,6 +1346,7 @@ export function AttendanceSpreadsheetDialog({
       'Week Off (WO)',
       'Holiday (H)',
       'Absent (A)',
+      'Casual Leave (CL)',
       'Break Days',
       'LWP',
       'Payable Days*'
@@ -1370,14 +1396,15 @@ export function AttendanceSpreadsheetDialog({
       const colWO = getColumnLetter(6 + totalDays + 3);
       const colH = getColumnLetter(6 + totalDays + 4);
       const colA = getColumnLetter(6 + totalDays + 5);
-      const colBreak = getColumnLetter(6 + totalDays + 6);
-      const colLWP = getColumnLetter(6 + totalDays + 7);
-      const colPayable = getColumnLetter(6 + totalDays + 8);
+      const colCL = getColumnLetter(6 + totalDays + 6);
+      const colBreak = getColumnLetter(6 + totalDays + 7);
+      const colLWP = getColumnLetter(6 + totalDays + 8);
+      const colPayable = getColumnLetter(6 + totalDays + 9);
 
       // Add Attendance Formulas with Override Support
       const payableFormula = r.overrides?.formulas?.['PayableDays']
         ? r.overrides.formulas['PayableDays'].replace(/^=/, '')
-        : `MAX(0, ${colPresent}${excelRowNumber} + (${colHD}${excelRowNumber}*0.5) + ${colOD}${excelRowNumber} + ${colWO}${excelRowNumber} + ${colH}${excelRowNumber} - ${colBreak}${excelRowNumber} - ${colLWP}${excelRowNumber})`;
+        : `MAX(0, ${colPresent}${excelRowNumber} + (${colHD}${excelRowNumber}*0.5) + ${colOD}${excelRowNumber} + ${colWO}${excelRowNumber} + ${colH}${excelRowNumber} + ${colCL}${excelRowNumber} - ${colBreak}${excelRowNumber})`;
 
       rowValues.push(
         { t: 'n', f: `COUNTIF(${startDayCol}${excelRowNumber}:${endDayCol}${excelRowNumber}, "P")`, v: r.presentCount },
@@ -1386,6 +1413,7 @@ export function AttendanceSpreadsheetDialog({
         { t: 'n', f: `COUNTIF(${startDayCol}${excelRowNumber}:${endDayCol}${excelRowNumber}, "WO")`, v: r.sundayCount },
         { t: 'n', f: `COUNTIF(${startDayCol}${excelRowNumber}:${endDayCol}${excelRowNumber}, "H")`, v: r.holidayCount },
         { t: 'n', f: `COUNTIF(${startDayCol}${excelRowNumber}:${endDayCol}${excelRowNumber}, "A")`, v: r.absentCount },
+        { t: 'n', f: `COUNTIF(${startDayCol}${excelRowNumber}:${endDayCol}${excelRowNumber}, "CL")`, v: r.clCount },
         r.breakDays,
         { t: 'n', f: `COUNTIF(${startDayCol}${excelRowNumber}:${endDayCol}${excelRowNumber}, "LWP") + ${colA}${excelRowNumber}`, v: r.totalLwp },
         {
@@ -1396,8 +1424,8 @@ export function AttendanceSpreadsheetDialog({
       );
 
       // Salary Formulas
-      const colBaseSalary = getColumnLetter(6 + totalDays + 9);
-      const colProratedBasic = getColumnLetter(6 + totalDays + 10);
+      const colBaseSalary = getColumnLetter(6 + totalDays + 10);
+      const colProratedBasic = getColumnLetter(6 + totalDays + 11);
 
       // Applied Structure Detection for Excel Export
       const empStructure = r.salaryStructureId
@@ -1436,7 +1464,7 @@ export function AttendanceSpreadsheetDialog({
       });
 
       // Earnings Formulas (with override support)
-      let currentColIdx = 6 + totalDays + 11;
+      let currentColIdx = 6 + totalDays + 12;
       const earningCols: string[] = [];
 
       activeEarnings.forEach((e) => {
@@ -1672,7 +1700,7 @@ export function AttendanceSpreadsheetDialog({
           payableDays: targetRow.payableDays,
           breakDays: targetRow.breakDays,
           lwp: targetRow.totalLwp,
-          cl: 0,
+          cl: targetRow.clCount,
           ml: 0,
           baseAmount: targetRow.baseAmount,
           basicSalary: targetRow.proratedBasic,
@@ -1785,7 +1813,7 @@ export function AttendanceSpreadsheetDialog({
           payableDays: row.payableDays,
           breakDays: row.breakDays,
           lwp: row.totalLwp,
-          cl: 0,
+          cl: row.clCount,
           ml: 0,
           baseAmount: row.baseAmount,
           basicSalary: row.proratedBasic,
@@ -1836,6 +1864,10 @@ export function AttendanceSpreadsheetDialog({
         return 'bg-slate-400 hover:bg-slate-500 text-white';
       case 'H':
         return 'bg-purple-500 hover:bg-purple-600 text-white';
+      case 'CL':
+        return 'bg-teal-600 hover:bg-teal-700 text-white';
+      case 'ML':
+        return 'bg-cyan-600 hover:bg-cyan-700 text-white';
       case 'LWP':
         return 'bg-rose-600 hover:bg-rose-700 text-white';
       case 'A':
@@ -2139,7 +2171,7 @@ export function AttendanceSpreadsheetDialog({
           {/* Quick Status Legend / One-Click Set */}
           <div className="hidden lg:flex items-center gap-1 text-[10px] font-black">
             <span className="text-slate-400 mr-1 uppercase">Click cell to cycle:</span>
-            {(['P', 'HD', 'OD', 'WO', 'H', 'A', 'LWP'] as AttendanceStatus[]).map((st) => (
+            {(['P', 'HD', 'OD', 'WO', 'H', 'A', 'CL', 'LWP'] as AttendanceStatus[]).map((st) => (
               <span
                 key={st}
                 className={cn('px-1.5 py-0.5 rounded-md font-mono', getStatusBadgeClass(st))}
@@ -2194,6 +2226,9 @@ export function AttendanceSpreadsheetDialog({
                 <TableHead className="w-14 text-center bg-slate-200 text-slate-900">WO</TableHead>
                 <TableHead className="w-14 text-center bg-purple-50 text-purple-900">H</TableHead>
                 <TableHead className="w-14 text-center bg-rose-50 text-rose-900">A</TableHead>
+                <TableHead className="w-14 text-center bg-teal-50 text-teal-900 border-l border-teal-200">
+                  CL
+                </TableHead>
                 <TableHead className="w-16 text-center bg-orange-50 text-orange-900">Break</TableHead>
                 <TableHead className="w-14 text-center bg-red-100 text-red-900">LWP</TableHead>
                 <TableHead className="w-20 text-center bg-indigo-100 text-indigo-950 font-black border-r border-indigo-200">
@@ -2425,6 +2460,24 @@ export function AttendanceSpreadsheetDialog({
                       {r.absentCount}
                     </TableCell>
 
+                    {/* Casual Leave (CL) */}
+                    <TableCell
+                      onClick={() =>
+                        setSelectedCell({
+                          coord: `${getColumnLetter(6 + totalDays + 6)}${excelRowNumber}`,
+                          rowId: r.employeeId,
+                          colKey: 'CL',
+                          colLabel: 'Casual Leave (CL)',
+                          formula: `=COUNTIF(G${excelRowNumber}:${getColumnLetter(6 + totalDays - 1)}${excelRowNumber}, "CL")`,
+                          value: r.clCount,
+                        })
+                      }
+                      className="text-center font-bold text-teal-700 bg-teal-50/50 cursor-pointer"
+                      title="Casual Leave days (Paid)"
+                    >
+                      {r.clCount}
+                    </TableCell>
+
                     {/* Break Days (Editable Input) */}
                     <TableCell className="p-1 bg-orange-50/40">
                       <Input
@@ -2442,14 +2495,14 @@ export function AttendanceSpreadsheetDialog({
                       {r.totalLwp}
                     </TableCell>
 
-                    {/* Payable Days (Formula: MAX(0, P + 0.5*HD + OD + WO + H - Break - LWP)) */}
+                    {/* Payable Days (Formula: MAX(0, P + 0.5*HD + OD + WO + H + CL - Break)) */}
                     <TableCell
                       onClick={() => {
                         const payableFormula =
                           r.overrides?.formulas?.['PayableDays'] ||
-                          `=MAX(0, Present + (HalfDays*0.5) + OD + WO + H - Break - LWP)`;
+                          `=MAX(0, Present + (HalfDays*0.5) + OD + WO + H + CL - Break)`;
                         setSelectedCell({
-                          coord: `${getColumnLetter(6 + totalDays + 8)}${excelRowNumber}`,
+                          coord: `${getColumnLetter(6 + totalDays + 9)}${excelRowNumber}`,
                           rowId: r.employeeId,
                           colKey: 'PayableDays',
                           colLabel: 'Payable Days',
@@ -2493,7 +2546,7 @@ export function AttendanceSpreadsheetDialog({
                     <TableCell
                       onClick={() => {
                         setSelectedCell({
-                          coord: `${getColumnLetter(6 + totalDays + 9)}${excelRowNumber}`,
+                          coord: `${getColumnLetter(6 + totalDays + 10)}${excelRowNumber}`,
                           rowId: r.employeeId,
                           colKey: 'BaseSalary',
                           colLabel: 'Basic Salary (Locked Master)',
@@ -2519,7 +2572,7 @@ export function AttendanceSpreadsheetDialog({
                             ? `=ROUND(BaseSalary * PayableDays, 0)`
                             : `=ROUND((BaseSalary / ${totalDays}) * PayableDays, 0)`);
                         setSelectedCell({
-                          coord: `${getColumnLetter(6 + totalDays + 10)}${excelRowNumber}`,
+                          coord: `${getColumnLetter(6 + totalDays + 11)}${excelRowNumber}`,
                           rowId: r.employeeId,
                           colKey: 'ProratedBasic',
                           colLabel: 'Prorated Basic Salary',
@@ -2821,6 +2874,10 @@ export function AttendanceSpreadsheetDialog({
           <div>
             <span className="text-slate-400 font-bold uppercase text-[10px] block">Total Payable Days</span>
             <span className="font-black text-indigo-700">{aggregateStats.totalPayableDaysSum} Days</span>
+          </div>
+          <div>
+            <span className="text-slate-400 font-bold uppercase text-[10px] block">Total CL</span>
+            <span className="font-black text-teal-700">{aggregateStats.totalClSum} Days</span>
           </div>
           <div>
             <span className="text-slate-400 font-bold uppercase text-[10px] block">Total Gross Salary</span>
@@ -3293,7 +3350,7 @@ export function AttendanceSpreadsheetDialog({
 
                 {/* Monthly Summary Statistics Grid */}
                 <div className="p-4 bg-white border-b shrink-0 shadow-2xs">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-9 gap-2 text-center">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 md:grid-cols-10 gap-2 text-center">
                     <div className="p-2 rounded-xl bg-emerald-50 border border-emerald-200">
                       <span className="text-[10px] font-black uppercase text-emerald-700 block">Present (P)</span>
                       <span className="text-lg font-black text-emerald-900">{pCount}</span>
@@ -3318,9 +3375,13 @@ export function AttendanceSpreadsheetDialog({
                       <span className="text-[10px] font-black uppercase text-red-700 block">Absent (A)</span>
                       <span className="text-lg font-black text-red-900">{aCount}</span>
                     </div>
+                    <div className="p-2 rounded-xl bg-teal-50 border border-teal-200">
+                      <span className="text-[10px] font-black uppercase text-teal-700 block">CL (Paid)</span>
+                      <span className="text-lg font-black text-teal-900">{clCount}</span>
+                    </div>
                     <div className="p-2 rounded-xl bg-rose-50 border border-rose-200">
-                      <span className="text-[10px] font-black uppercase text-rose-700 block">LWP / Leaves</span>
-                      <span className="text-lg font-black text-rose-900">{lwpCount + clCount + mlCount}</span>
+                      <span className="text-[10px] font-black uppercase text-rose-700 block">LWP</span>
+                      <span className="text-lg font-black text-rose-900">{lwpCount}</span>
                     </div>
                     <div className="p-2 rounded-xl bg-indigo-50 border border-indigo-200">
                       <span className="text-[10px] font-black uppercase text-indigo-700 block">Break Days</span>
