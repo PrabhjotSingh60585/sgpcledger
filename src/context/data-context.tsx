@@ -1348,6 +1348,29 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [db, salaries, branchRootId]);
 
+  const saveBiometricAttendance = React.useCallback(async (eid: string, m: number, y: number, cl: number, ml: number, lwp: number, b: number) => {
+    if (!user || !db || !branchRootId) return;
+    const sid = salaries?.find(s => s.employeeId === eid && s.month === m && s.year === y)?.id;
+    const data: any = {
+      cl,
+      ml,
+      lwp,
+      breakDays: b,
+      status: 'draft',
+      month: m,
+      year: y,
+      employeeId: eid,
+      totalDays: new Date(y, m, 0).getDate(),
+      createdBy: user.uid,
+      branchId: branchRootId
+    };
+    if (sid) await updateDoc(doc(db, 'salaries', sid), data);
+    else {
+      const id = uuidv4();
+      await setDoc(doc(db, 'salaries', id), { ...data, id });
+    }
+  }, [user, db, branchRootId, salaries]);
+
   const clearBiometricData = React.useCallback(async () => {
     if (!branchRootId) return;
     try {
