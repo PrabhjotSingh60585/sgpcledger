@@ -72,10 +72,12 @@ import {
   ChevronRight,
   Plus,
   Minus,
+  Database,
 } from 'lucide-react';
 import type { Employee, Salary, SalaryStructure, EarningComponent, DeductionComponent, BiometricRecord } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { normalizeName, isNameMatch, matchEmployee } from '@/lib/attendance-parser';
+import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
 
 function AttendanceSpreadsheetSideRibbon({
   totalRows,
@@ -321,6 +323,7 @@ export function AttendanceSpreadsheetDialog({
   const [overrideValueInput, setOverrideValueInput] = React.useState<string>('');
   const [overrideFormulaInput, setOverrideFormulaInput] = React.useState<string>('');
   const [isBiometricSyncing, setIsBiometricSyncing] = React.useState(false);
+  const [isSqlConsoleOpen, setIsSqlConsoleOpen] = React.useState(false);
   const [formulaBarInput, setFormulaBarInput] = React.useState<string>('');
   const spreadsheetScrollRef = React.useRef<HTMLDivElement>(null);
 
@@ -536,12 +539,12 @@ export function AttendanceSpreadsheetDialog({
       const calculatedPayableDays = Math.max(
         0,
         presentCount +
-          halfDayCount * 0.5 +
-          onDutyCount +
-          sundayCount +
-          holidayCount -
-          (Number(row.breakDays) || 0) -
-          totalLwp
+        halfDayCount * 0.5 +
+        onDutyCount +
+        sundayCount +
+        holidayCount -
+        (Number(row.breakDays) || 0) -
+        totalLwp
       );
 
       // Support manual override for Payable Days
@@ -555,8 +558,8 @@ export function AttendanceSpreadsheetDialog({
         isDailyWage
           ? Math.round(effectiveBase * payableDays)
           : totalDays > 0
-          ? Math.round((effectiveBase / totalDays) * payableDays)
-          : 0;
+            ? Math.round((effectiveBase / totalDays) * payableDays)
+            : 0;
 
       const isProratedOverridden = row.overrides?.proratedBasic !== undefined;
       const proratedBasic = isProratedOverridden ? Number(row.overrides!.proratedBasic) : calculatedProratedBasic;
@@ -1423,8 +1426,8 @@ export function AttendanceSpreadsheetDialog({
       const proratedFormula = r.overrides?.formulas?.['ProratedBasic']
         ? r.overrides.formulas['ProratedBasic'].replace(/^=/, '')
         : r.calculationSource === 'Daily Wage'
-        ? `ROUND(${colBaseSalary}${excelRowNumber} * ${colPayable}${excelRowNumber}, 0)`
-        : `ROUND((${colBaseSalary}${excelRowNumber} / ${totalDays}) * ${colPayable}${excelRowNumber}, 0)`;
+          ? `ROUND(${colBaseSalary}${excelRowNumber} * ${colPayable}${excelRowNumber}, 0)`
+          : `ROUND((${colBaseSalary}${excelRowNumber} / ${totalDays}) * ${colPayable}${excelRowNumber}, 0)`;
 
       rowValues.push({
         t: 'n',
@@ -1493,8 +1496,8 @@ export function AttendanceSpreadsheetDialog({
       const grossFormula = r.overrides?.formulas?.['GrossSalary']
         ? r.overrides.formulas['GrossSalary'].replace(/^=/, '')
         : earningCols.length > 0
-        ? `${colProratedBasic}${excelRowNumber} + SUM(${earningCols[0]}${excelRowNumber}:${earningCols[earningCols.length - 1]}${excelRowNumber})`
-        : `${colProratedBasic}${excelRowNumber}`;
+          ? `${colProratedBasic}${excelRowNumber} + SUM(${earningCols[0]}${excelRowNumber}:${earningCols[earningCols.length - 1]}${excelRowNumber})`
+          : `${colProratedBasic}${excelRowNumber}`;
 
       rowValues.push({
         t: 'n',
@@ -1561,8 +1564,8 @@ export function AttendanceSpreadsheetDialog({
       const deductionsSumRange = r.overrides?.formulas?.['TotalDeductions']
         ? r.overrides.formulas['TotalDeductions'].replace(/^=/, '')
         : deductionCols.length > 0
-        ? `SUM(${deductionCols[0]}${excelRowNumber}:${deductionCols[deductionCols.length - 1]}${excelRowNumber})`
-        : '0';
+          ? `SUM(${deductionCols[0]}${excelRowNumber}:${deductionCols[deductionCols.length - 1]}${excelRowNumber})`
+          : '0';
 
       rowValues.push({
         t: 'n',
@@ -1905,952 +1908,964 @@ export function AttendanceSpreadsheetDialog({
       </div>
 
       {/* Controls & Formula Bar Toolbar */}
-          <div className="bg-white border-b px-6 py-3 space-y-3 shrink-0 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              {/* Left: Period & File Operations */}
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2">
-                  <Select value={month.toString()} onValueChange={(v) => setMonth(Number(v))}>
-                    <SelectTrigger className="h-9 w-32 rounded-xl font-black text-xs">
-                      <SelectValue placeholder="Month" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                        <SelectItem key={m} value={m.toString()} className="font-bold text-xs">
-                          {format(new Date(2024, m - 1, 1), 'MMMM')}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+      <div className="bg-white border-b px-6 py-3 space-y-3 shrink-0 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          {/* Left: Period & File Operations */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Select value={month.toString()} onValueChange={(v) => setMonth(Number(v))}>
+                <SelectTrigger className="h-9 w-32 rounded-xl font-black text-xs">
+                  <SelectValue placeholder="Month" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                    <SelectItem key={m} value={m.toString()} className="font-bold text-xs">
+                      {format(new Date(2024, m - 1, 1), 'MMMM')}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-                  <Select value={year.toString()} onValueChange={(v) => setYear(Number(v))}>
-                    <SelectTrigger className="h-9 w-24 rounded-xl font-black text-xs">
-                      <SelectValue placeholder="Year" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {[year - 1, year, year + 1].map((y) => (
-                        <SelectItem key={y} value={y.toString()} className="font-bold text-xs">
-                          {y}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="h-6 w-px bg-slate-200" />
-
-                {/* Upload Excel Button */}
-                <input
-                  type="file"
-                  accept=".xlsx,.xls,.csv"
-                  ref={fileInputRef}
-                  onChange={handleUploadExcelFile}
-                  className="hidden"
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="h-9 rounded-xl font-bold text-xs gap-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
-                >
-                  <Upload className="h-3.5 w-3.5" />
-                  Open Excel File (.xlsx)
-                </Button>
-
-                {/* Download Matrix with Formulas */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDownloadExcel}
-                  className="h-9 rounded-xl font-bold text-xs gap-1.5 border-slate-200 hover:bg-slate-100"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Export .xlsx With Formulas
-                </Button>
-
-                {/* Sync Biometric Attendance Button */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleSyncFromBiometricLogs}
-                  disabled={isBiometricSyncing}
-                  className="h-9 rounded-xl font-bold text-xs gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50/60 hover:bg-emerald-100/80"
-                  title="Auto-fill attendance matrix (P, HD, OD, WO, H, A, Break, LWP) from biometric logs"
-                >
-                  <RefreshCw className={cn('h-3.5 w-3.5', isBiometricSyncing && 'animate-spin text-emerald-600')} />
-                  {isBiometricSyncing ? 'Syncing...' : 'Sync Biometric'}
-                </Button>
-
-                {/* Individual Staff Attendance Record Modal */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleOpenIndividualModal()}
-                  className="h-9 rounded-xl font-bold text-xs gap-1.5 border-teal-300 text-teal-800 bg-teal-50/70 hover:bg-teal-100/90 shadow-2xs"
-                  title="Inspect and update individual staff attendance records"
-                >
-                  <Fingerprint className="h-3.5 w-3.5 text-teal-600" />
-                  Individual Attendance
-                </Button>
-
-                {/* Formulas & Calculation Settings (EPF 24%) Button */}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsFormulaSettingsOpen(true)}
-                  className="h-9 rounded-xl font-bold text-xs gap-1.5 border-purple-200 text-purple-700 bg-purple-50/50 hover:bg-purple-100/70"
-                  title="Configure Statutory Formulas (EPF 24%), Ceiling Caps, and Recalculate"
-                >
-                  <Calculator className="h-3.5 w-3.5" />
-                  Formulas & EPF
-                  <Badge className="bg-purple-600 text-white text-[9px] px-1.5 py-0 h-4 font-mono font-black">24%</Badge>
-                </Button>
-
-                {/* Reset Overrides Button (Shown if any row has overrides) */}
-                {rows.some((r) => r.overrides && Object.keys(r.overrides).length > 0) && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleClearAllOverrides}
-                    className="h-9 rounded-xl font-bold text-xs gap-1 text-amber-700 border-amber-300 bg-amber-50 hover:bg-amber-100"
-                    title="Clear all manual component and formula overrides"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Reset Overrides
-                  </Button>
-                )}
-              </div>
-
-              {/* Right: Search, Filter, Structure Toggle, and SYNC BUTTON */}
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="relative">
-                  <Search className="h-3.5 w-3.5 absolute left-3 top-3 text-slate-400" />
-                  <Input
-                    placeholder="Search staff / ID..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="h-9 w-44 pl-8 rounded-xl font-medium text-xs bg-slate-50"
-                  />
-                </div>
-
-                {distinctGroups.length > 1 && (
-                  <Select value={filterGroup} onValueChange={setFilterGroup}>
-                    <SelectTrigger className="h-9 w-32 rounded-xl font-bold text-xs bg-slate-50">
-                      <SelectValue placeholder="Group" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">All Groups</SelectItem>
-                      {distinctGroups.map((g) => (
-                        <SelectItem key={g} value={g}>
-                          {g}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-
-                {/* Toggle: Hide components not in salary structure */}
-                <div
-                  className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl cursor-pointer hover:bg-slate-200/80 transition-colors"
-                  onClick={() => setHideUnusedComponents(!hideUnusedComponents)}
-                  title="Only show columns for components that exist in active salary structures"
-                >
-                  {hideUnusedComponents ? (
-                    <EyeOff className="h-3.5 w-3.5 text-indigo-600" />
-                  ) : (
-                    <Eye className="h-3.5 w-3.5 text-slate-500" />
-                  )}
-                  <span className="text-[10px] font-black uppercase text-slate-700">
-                    {hideUnusedComponents ? 'Only Applied Structures' : 'Show All Components'}
-                  </span>
-                </div>
-
-                {/* THE CORE BUTTON: Update Data Directly From Sheet to App */}
-                <Button
-                  onClick={handleUpdateAppDirectlyFromSheet}
-                  disabled={isSyncingToApp}
-                  className="h-10 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-emerald-200 gap-2 transition-all active:scale-95"
-                >
-                  {isSyncingToApp ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 animate-spin mr-1" />
-                      Syncing App Ledger...
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle2 className="h-4 w-4 text-emerald-200" />
-                      Update App Directly From Sheet
-                    </>
-                  )}
-                </Button>
-              </div>
+              <Select value={year.toString()} onValueChange={(v) => setYear(Number(v))}>
+                <SelectTrigger className="h-9 w-24 rounded-xl font-black text-xs">
+                  <SelectValue placeholder="Year" />
+                </SelectTrigger>
+                <SelectContent>
+                  {[year - 1, year, year + 1].map((y) => (
+                    <SelectItem key={y} value={y.toString()} className="font-bold text-xs">
+                      {y}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
-            {/* Interactive Formula Bar */}
-            <div className="flex items-center gap-3 bg-slate-50 p-2 rounded-2xl border border-slate-200">
-              <div className="flex items-center gap-1.5 px-3 py-1 bg-white rounded-xl border border-slate-200 font-mono font-black text-xs text-primary shadow-xs">
-                <span>fx</span>
-                <span className="text-slate-400">|</span>
-                <span>{selectedCell?.coord || 'A1'}</span>
-              </div>
-              <div className="flex-1 flex items-center gap-2 bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-inner">
-                <Input
-                  value={formulaBarInput}
-                  onChange={(e) => setFormulaBarInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleApplyFormulaBar();
-                  }}
-                  placeholder={
-                    selectedCell
-                      ? `Edit formula or value for ${selectedCell.colLabel} (e.g. =Basic * 0.24, =Gross * 0.12, or ₹ amount)`
-                      : 'Select any component cell below to inspect, override value, or apply formulas...'
-                  }
-                  className="h-7 text-xs font-mono border-0 shadow-none focus-visible:ring-0 px-1 text-slate-800 bg-transparent flex-1"
-                />
-                {selectedCell && (
-                  <Badge variant="outline" className="font-mono text-[9px] bg-slate-100 shrink-0">
-                    {selectedCell.colLabel}: {selectedCell.value}
-                  </Badge>
-                )}
-                <Button
-                  size="sm"
-                  onClick={handleApplyFormulaBar}
-                  disabled={!selectedCell || !formulaBarInput.trim()}
-                  className="h-7 px-3 text-[10px] font-black rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
-                >
-                  Apply fx
-                </Button>
-              </div>
-              {/* Quick Status Legend / One-Click Set */}
-              <div className="hidden lg:flex items-center gap-1 text-[10px] font-black">
-                <span className="text-slate-400 mr-1 uppercase">Click cell to cycle:</span>
-                {(['P', 'HD', 'OD', 'WO', 'H', 'A', 'LWP'] as AttendanceStatus[]).map((st) => (
-                  <span
-                    key={st}
-                    className={cn('px-1.5 py-0.5 rounded-md font-mono', getStatusBadgeClass(st))}
-                  >
-                    {st}
-                  </span>
-                ))}
-              </div>
-            </div>
+            <div className="h-6 w-px bg-slate-200" />
+
+            {/* Upload Excel Button */}
+            <input
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              ref={fileInputRef}
+              onChange={handleUploadExcelFile}
+              className="hidden"
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => fileInputRef.current?.click()}
+              className="h-9 rounded-xl font-bold text-xs gap-1.5 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+            >
+              <Upload className="h-3.5 w-3.5" />
+              Open Excel File (.xlsx)
+            </Button>
+
+            {/* Download Matrix with Formulas */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleDownloadExcel}
+              className="h-9 rounded-xl font-bold text-xs gap-1.5 border-slate-200 hover:bg-slate-100"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export .xlsx With Formulas
+            </Button>
+
+            {/* Sync Biometric Attendance Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleSyncFromBiometricLogs}
+              disabled={isBiometricSyncing}
+              className="h-9 rounded-xl font-bold text-xs gap-1.5 border-emerald-300 text-emerald-800 bg-emerald-50/60 hover:bg-emerald-100/80"
+              title="Auto-fill attendance matrix (P, HD, OD, WO, H, A, Break, LWP) from biometric logs"
+            >
+              <RefreshCw className={cn('h-3.5 w-3.5', isBiometricSyncing && 'animate-spin text-emerald-600')} />
+              {isBiometricSyncing ? 'Syncing...' : 'Sync Biometric'}
+            </Button>
+
+            {/* Biometric SQL & API Config Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsSqlConsoleOpen(true)}
+              className="h-9 rounded-xl font-bold text-xs gap-1.5 border-cyan-300 text-cyan-800 bg-cyan-50/70 hover:bg-cyan-100/90 shadow-2xs"
+              title="Configure SQL database connection, ODBC, webhooks & API settings"
+            >
+              <Database className="h-3.5 w-3.5 text-cyan-600" />
+              SQL & API Settings
+            </Button>
+
+            {/* Individual Staff Attendance Record Modal */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleOpenIndividualModal()}
+              className="h-9 rounded-xl font-bold text-xs gap-1.5 border-teal-300 text-teal-800 bg-teal-50/70 hover:bg-teal-100/90 shadow-2xs"
+              title="Inspect and update individual staff attendance records"
+            >
+              <Fingerprint className="h-3.5 w-3.5 text-teal-600" />
+              Individual Attendance
+            </Button>
+
+            {/* Formulas & Calculation Settings (EPF 24%) Button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsFormulaSettingsOpen(true)}
+              className="h-9 rounded-xl font-bold text-xs gap-1.5 border-purple-200 text-purple-700 bg-purple-50/50 hover:bg-purple-100/70"
+              title="Configure Statutory Formulas (EPF 24%), Ceiling Caps, and Recalculate"
+            >
+              <Calculator className="h-3.5 w-3.5" />
+              Formulas & EPF
+              <Badge className="bg-purple-600 text-white text-[9px] px-1.5 py-0 h-4 font-mono font-black">24%</Badge>
+            </Button>
+
+            {/* Reset Overrides Button (Shown if any row has overrides) */}
+            {rows.some((r) => r.overrides && Object.keys(r.overrides).length > 0) && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleClearAllOverrides}
+                className="h-9 rounded-xl font-bold text-xs gap-1 text-amber-700 border-amber-300 bg-amber-50 hover:bg-amber-100"
+                title="Clear all manual component and formula overrides"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Overrides
+              </Button>
+            )}
           </div>
 
-          {/* Main Spreadsheet Grid with Side Ribbon */}
-          <div className="flex-1 flex overflow-hidden bg-white relative">
-            <div ref={spreadsheetScrollRef} className="flex-1 overflow-auto p-2 scrollbar-thin scrollbar-thumb-emerald-400 scrollbar-track-slate-100">
-              <Table className="text-xs border-collapse font-medium">
-                <TableHeader className="sticky top-0 z-20 bg-slate-100 font-black shadow-xs">
-                  <TableRow className="border-b-2 border-slate-300">
-                    <TableHead className="w-12 text-center sticky left-0 z-30 bg-slate-100">Sr</TableHead>
-                    <TableHead className="w-32 sticky left-12 z-30 bg-slate-100">Staff Name & ID</TableHead>
-                    <TableHead className="w-24">Group</TableHead>
+          {/* Right: Search, Filter, Structure Toggle, and SYNC BUTTON */}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative">
+              <Search className="h-3.5 w-3.5 absolute left-3 top-3 text-slate-400" />
+              <Input
+                placeholder="Search staff / ID..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-9 w-44 pl-8 rounded-xl font-medium text-xs bg-slate-50"
+              />
+            </div>
 
-                    {/* Day 1 to Day N Columns */}
+            {distinctGroups.length > 1 && (
+              <Select value={filterGroup} onValueChange={setFilterGroup}>
+                <SelectTrigger className="h-9 w-32 rounded-xl font-bold text-xs bg-slate-50">
+                  <SelectValue placeholder="Group" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Groups</SelectItem>
+                  {distinctGroups.map((g) => (
+                    <SelectItem key={g} value={g}>
+                      {g}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+
+            {/* Toggle: Hide components not in salary structure */}
+            <div
+              className="flex items-center gap-1.5 bg-slate-100 px-2.5 py-1 rounded-xl cursor-pointer hover:bg-slate-200/80 transition-colors"
+              onClick={() => setHideUnusedComponents(!hideUnusedComponents)}
+              title="Only show columns for components that exist in active salary structures"
+            >
+              {hideUnusedComponents ? (
+                <EyeOff className="h-3.5 w-3.5 text-indigo-600" />
+              ) : (
+                <Eye className="h-3.5 w-3.5 text-slate-500" />
+              )}
+              <span className="text-[10px] font-black uppercase text-slate-700">
+                {hideUnusedComponents ? 'Only Applied Structures' : 'Show All Components'}
+              </span>
+            </div>
+
+            {/* THE CORE BUTTON: Update Data Directly From Sheet to App */}
+            <Button
+              onClick={handleUpdateAppDirectlyFromSheet}
+              disabled={isSyncingToApp}
+              className="h-10 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg hover:shadow-emerald-200 gap-2 transition-all active:scale-95"
+            >
+              {isSyncingToApp ? (
+                <>
+                  <RefreshCw className="h-4 w-4 animate-spin mr-1" />
+                  Syncing App Ledger...
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4 text-emerald-200" />
+                  Update App Directly From Sheet
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+
+        {/* Interactive Formula Bar */}
+        <div className="flex items-center gap-3 bg-slate-50 p-2 rounded-2xl border border-slate-200">
+          <div className="flex items-center gap-1.5 px-3 py-1 bg-white rounded-xl border border-slate-200 font-mono font-black text-xs text-primary shadow-xs">
+            <span>fx</span>
+            <span className="text-slate-400">|</span>
+            <span>{selectedCell?.coord || 'A1'}</span>
+          </div>
+          <div className="flex-1 flex items-center gap-2 bg-white px-2.5 py-1 rounded-xl border border-slate-200 shadow-inner">
+            <Input
+              value={formulaBarInput}
+              onChange={(e) => setFormulaBarInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleApplyFormulaBar();
+              }}
+              placeholder={
+                selectedCell
+                  ? `Edit formula or value for ${selectedCell.colLabel} (e.g. =Basic * 0.24, =Gross * 0.12, or ₹ amount)`
+                  : 'Select any component cell below to inspect, override value, or apply formulas...'
+              }
+              className="h-7 text-xs font-mono border-0 shadow-none focus-visible:ring-0 px-1 text-slate-800 bg-transparent flex-1"
+            />
+            {selectedCell && (
+              <Badge variant="outline" className="font-mono text-[9px] bg-slate-100 shrink-0">
+                {selectedCell.colLabel}: {selectedCell.value}
+              </Badge>
+            )}
+            <Button
+              size="sm"
+              onClick={handleApplyFormulaBar}
+              disabled={!selectedCell || !formulaBarInput.trim()}
+              className="h-7 px-3 text-[10px] font-black rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shrink-0"
+            >
+              Apply fx
+            </Button>
+          </div>
+          {/* Quick Status Legend / One-Click Set */}
+          <div className="hidden lg:flex items-center gap-1 text-[10px] font-black">
+            <span className="text-slate-400 mr-1 uppercase">Click cell to cycle:</span>
+            {(['P', 'HD', 'OD', 'WO', 'H', 'A', 'LWP'] as AttendanceStatus[]).map((st) => (
+              <span
+                key={st}
+                className={cn('px-1.5 py-0.5 rounded-md font-mono', getStatusBadgeClass(st))}
+              >
+                {st}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Spreadsheet Grid with Side Ribbon */}
+      <div className="flex-1 flex overflow-hidden bg-white relative">
+        <div ref={spreadsheetScrollRef} className="flex-1 overflow-auto p-2 scrollbar-thin scrollbar-thumb-emerald-400 scrollbar-track-slate-100">
+          <Table className="text-xs border-collapse font-medium">
+            <TableHeader className="sticky top-0 z-20 bg-slate-100 font-black shadow-xs">
+              <TableRow className="border-b-2 border-slate-300">
+                <TableHead className="w-12 text-center sticky left-0 z-30 bg-slate-100">Sr</TableHead>
+                <TableHead className="w-32 sticky left-12 z-30 bg-slate-100">Staff Name & ID</TableHead>
+                <TableHead className="w-24">Group</TableHead>
+
+                {/* Day 1 to Day N Columns */}
+                {Array.from({ length: totalDays }, (_, i) => i + 1).map((d) => {
+                  const dateStr = `${year}-${month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
+                  const isSunday = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
+                  const isHoliday = (holidays?.holidays || []).includes(dateStr);
+
+                  return (
+                    <TableHead
+                      key={d}
+                      className={cn(
+                        'w-10 p-1 text-center font-mono font-black text-[10px]',
+                        isSunday && 'bg-slate-200/80 text-slate-800',
+                        isHoliday && 'bg-purple-100 text-purple-900'
+                      )}
+                      title={`${dateStr}${isSunday ? ' (Sunday)' : ''}${isHoliday ? ' (Holiday)' : ''}`}
+                    >
+                      <div>D{d}</div>
+                      <div className="text-[8px] font-normal text-slate-500">
+                        {format(new Date(year, month - 1, d), 'EE')[0]}
+                      </div>
+                    </TableHead>
+                  );
+                })}
+
+                {/* Attendance Formula Columns */}
+                <TableHead className="w-14 text-center bg-emerald-50 text-emerald-900 border-l border-emerald-200">
+                  P
+                </TableHead>
+                <TableHead className="w-14 text-center bg-amber-50 text-amber-900">HD</TableHead>
+                <TableHead className="w-14 text-center bg-sky-50 text-sky-900">OD</TableHead>
+                <TableHead className="w-14 text-center bg-slate-200 text-slate-900">WO</TableHead>
+                <TableHead className="w-14 text-center bg-purple-50 text-purple-900">H</TableHead>
+                <TableHead className="w-14 text-center bg-rose-50 text-rose-900">A</TableHead>
+                <TableHead className="w-16 text-center bg-orange-50 text-orange-900">Break</TableHead>
+                <TableHead className="w-14 text-center bg-red-100 text-red-900">LWP</TableHead>
+                <TableHead className="w-20 text-center bg-indigo-100 text-indigo-950 font-black border-r border-indigo-200">
+                  Payable Days
+                </TableHead>
+
+                {/* Salary Formula Columns */}
+                <TableHead className="w-28 text-right bg-slate-100 font-black">
+                  <div className="flex items-center justify-end gap-1 text-slate-800">
+                    <Lock className="h-2.5 w-2.5 text-slate-500" />
+                    <span>Basic (Locked)</span>
+                  </div>
+                </TableHead>
+                <TableHead className="w-28 text-right bg-blue-50 text-blue-950 font-black">
+                  Prorated Basic
+                </TableHead>
+
+                {/* Active Dynamic Earnings Columns (HRA, DA, etc.) */}
+                {activeEarnings.map((e) => (
+                  <TableHead key={e.code} className="w-24 text-right bg-emerald-50 text-emerald-950">
+                    {e.name}
+                  </TableHead>
+                ))}
+
+                <TableHead className="w-28 text-right bg-indigo-50 text-indigo-950 font-black">
+                  Gross Salary
+                </TableHead>
+
+                {/* Active Dynamic Deductions Columns (EPF, ESI, TDS, etc.) */}
+                {activeDeductions.map((d) => (
+                  <TableHead key={d.code} className="w-24 text-right bg-rose-50 text-rose-950">
+                    <div className="flex items-center justify-end gap-1">
+                      <span>{d.name}</span>
+                      {d.code === 'EPF' && (
+                        <Badge className="bg-purple-600 text-white text-[8px] px-1 py-0 h-3.5 font-mono font-bold">
+                          {formulaSettings.epfDeductionRate || 24}%
+                        </Badge>
+                      )}
+                    </div>
+                  </TableHead>
+                ))}
+
+                <TableHead className="w-28 text-right bg-rose-100 text-rose-950 font-black">
+                  Total Deductions
+                </TableHead>
+                <TableHead className="w-32 text-right bg-emerald-200 text-emerald-950 font-black">
+                  Net Pay
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+
+            <TableBody>
+              {filteredRows.map((r, rowIdx) => {
+                const excelRowNumber = rowIdx + 2;
+
+                return (
+                  <TableRow
+                    id={`spreadsheet-row-${rowIdx}`}
+                    key={r.employeeId}
+                    className="hover:bg-slate-50/80 transition-colors"
+                  >
+                    {/* Sr */}
+                    <TableCell className="text-center font-bold text-slate-500 sticky left-0 z-10 bg-white">
+                      {r.srNo}
+                    </TableCell>
+
+                    {/* Staff Name & ID */}
+                    <TableCell className="sticky left-12 z-10 bg-white">
+                      <div className="flex items-center justify-between gap-1">
+                        <div className="font-black text-slate-900 truncate max-w-[120px]">{r.name}</div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenIndividualModal(r.employeeId);
+                            }}
+                            className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200 flex items-center gap-0.5 shrink-0 transition-colors shadow-2xs"
+                            title="View & update individual attendance record"
+                          >
+                            <Fingerprint className="h-2.5 w-2.5 text-teal-600" />
+                            Attendance
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenOverrideModal(
+                                r.employeeId,
+                                r.name,
+                                'ProratedBasic',
+                                'Prorated Basic',
+                                'prorated',
+                                r.proratedBasic,
+                                r.overrides?.formulas?.['ProratedBasic'] || '',
+                                r.overrides?.proratedBasic !== undefined,
+                                r.overrides?.proratedBasic,
+                                r.overrides?.formulas?.['ProratedBasic']
+                              );
+                            }}
+                            className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-0.5 shrink-0 transition-colors"
+                            title="Override Salary Components & Formulas for this staff"
+                          >
+                            <Zap className="h-2.5 w-2.5 text-amber-500" />
+                            Override
+                          </button>
+                        </div>
+                      </div>
+                      <div className="text-[10px] text-slate-500 flex items-center gap-1 font-mono">
+                        <span>{r.biometricId}</span>
+                        <span>•</span>
+                        <span className="truncate">{r.designation}</span>
+                      </div>
+                      <div className="mt-1 flex items-center">
+                        {r.salaryStructureId ? (
+                          <span
+                            className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 truncate max-w-[140px]"
+                            title={`Applied Salary Structure: ${(salaryStructures || []).find(s => s.id === r.salaryStructureId)?.name || 'Custom'}`}
+                          >
+                            🏛️ {(salaryStructures || []).find(s => s.id === r.salaryStructureId)?.name || 'Structure'}
+                          </span>
+                        ) : (
+                          <span
+                            className="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200"
+                            title="No Salary Structure Applied — EPF and ESI are strictly Exempt (₹0)"
+                          >
+                            ⚠ No Structure (Direct Pay)
+                          </span>
+                        )}
+                      </div>
+                    </TableCell>
+
+                    {/* Group */}
+                    <TableCell className="text-slate-600 truncate max-w-[100px] text-[11px]">
+                      {r.groupName}
+                    </TableCell>
+
+                    {/* Days 1 to N: Editable status cells */}
                     {Array.from({ length: totalDays }, (_, i) => i + 1).map((d) => {
-                      const dateStr = `${year}-${month.toString().padStart(2, '0')}-${d.toString().padStart(2, '0')}`;
-                      const isSunday = new Date(dateStr.replace(/-/g, '/')).getDay() === 0;
-                      const isHoliday = (holidays?.holidays || []).includes(dateStr);
+                      const status = r.dailyAttendance[d] || 'A';
+                      const colLetter = getColumnLetter(6 + d - 1);
+                      const cellCoord = `${colLetter}${excelRowNumber}`;
 
                       return (
-                        <TableHead
+                        <TableCell
                           key={d}
-                          className={cn(
-                            'w-10 p-1 text-center font-mono font-black text-[10px]',
-                            isSunday && 'bg-slate-200/80 text-slate-800',
-                            isHoliday && 'bg-purple-100 text-purple-900'
-                          )}
-                          title={`${dateStr}${isSunday ? ' (Sunday)' : ''}${isHoliday ? ' (Holiday)' : ''}`}
+                          onClick={() => {
+                            handleToggleDayStatus(r.employeeId, d);
+                            setSelectedCell({
+                              coord: cellCoord,
+                              rowId: r.employeeId,
+                              colKey: `Day_${d}`,
+                              colLabel: `Day ${d} Attendance`,
+                              formula: `"${status}"`,
+                              value: status,
+                            });
+                          }}
+                          className="p-1 text-center cursor-pointer select-none"
+                          title={`Day ${d} (${r.name}): Click to change status`}
                         >
-                          <div>D{d}</div>
-                          <div className="text-[8px] font-normal text-slate-500">
-                            {format(new Date(year, month - 1, d), 'EE')[0]}
+                          <div
+                            className={cn(
+                              'h-6 w-7 mx-auto rounded-md flex items-center justify-center font-black text-[9px] font-mono shadow-2xs hover:scale-110 active:scale-95 transition-all',
+                              getStatusBadgeClass(status)
+                            )}
+                          >
+                            {status}
                           </div>
-                        </TableHead>
+                        </TableCell>
                       );
                     })}
 
-                    {/* Attendance Formula Columns */}
-                    <TableHead className="w-14 text-center bg-emerald-50 text-emerald-900 border-l border-emerald-200">
-                      P
-                    </TableHead>
-                    <TableHead className="w-14 text-center bg-amber-50 text-amber-900">HD</TableHead>
-                    <TableHead className="w-14 text-center bg-sky-50 text-sky-900">OD</TableHead>
-                    <TableHead className="w-14 text-center bg-slate-200 text-slate-900">WO</TableHead>
-                    <TableHead className="w-14 text-center bg-purple-50 text-purple-900">H</TableHead>
-                    <TableHead className="w-14 text-center bg-rose-50 text-rose-900">A</TableHead>
-                    <TableHead className="w-16 text-center bg-orange-50 text-orange-900">Break</TableHead>
-                    <TableHead className="w-14 text-center bg-red-100 text-red-900">LWP</TableHead>
-                    <TableHead className="w-20 text-center bg-indigo-100 text-indigo-950 font-black border-r border-indigo-200">
-                      Payable Days
-                    </TableHead>
+                    {/* Attendance Summary Cells (Evaluated from live formulas) */}
+                    <TableCell
+                      onClick={() =>
+                        setSelectedCell({
+                          coord: `${getColumnLetter(6 + totalDays)}${excelRowNumber}`,
+                          rowId: r.employeeId,
+                          colKey: 'P',
+                          colLabel: 'Present Days',
+                          formula: `=COUNTIF(G${excelRowNumber}:${getColumnLetter(6 + totalDays - 1)}${excelRowNumber}, "P")`,
+                          value: r.presentCount,
+                        })
+                      }
+                      className="text-center font-bold text-emerald-700 bg-emerald-50/40 cursor-pointer"
+                    >
+                      {r.presentCount}
+                    </TableCell>
 
-                    {/* Salary Formula Columns */}
-                    <TableHead className="w-28 text-right bg-slate-100 font-black">
-                      <div className="flex items-center justify-end gap-1 text-slate-800">
-                        <Lock className="h-2.5 w-2.5 text-slate-500" />
-                        <span>Basic (Locked)</span>
+                    <TableCell
+                      onClick={() =>
+                        setSelectedCell({
+                          coord: `${getColumnLetter(6 + totalDays + 1)}${excelRowNumber}`,
+                          rowId: r.employeeId,
+                          colKey: 'HD',
+                          colLabel: 'Half Days',
+                          formula: `=COUNTIF(G${excelRowNumber}:${getColumnLetter(6 + totalDays - 1)}${excelRowNumber}, "HD")`,
+                          value: r.halfDayCount,
+                        })
+                      }
+                      className="text-center font-bold text-amber-700 bg-amber-50/40 cursor-pointer"
+                    >
+                      {r.halfDayCount}
+                    </TableCell>
+
+                    <TableCell
+                      onClick={() =>
+                        setSelectedCell({
+                          coord: `${getColumnLetter(6 + totalDays + 2)}${excelRowNumber}`,
+                          rowId: r.employeeId,
+                          colKey: 'OD',
+                          colLabel: 'On Duty Days',
+                          formula: `=COUNTIF(G${excelRowNumber}:${getColumnLetter(6 + totalDays - 1)}${excelRowNumber}, "OD")`,
+                          value: r.onDutyCount,
+                        })
+                      }
+                      className="text-center font-bold text-sky-700 bg-sky-50/40 cursor-pointer"
+                    >
+                      {r.onDutyCount}
+                    </TableCell>
+
+                    <TableCell className="text-center font-bold text-slate-700 bg-slate-100/60">
+                      {r.sundayCount}
+                    </TableCell>
+
+                    <TableCell className="text-center font-bold text-purple-700 bg-purple-50/40">
+                      {r.holidayCount}
+                    </TableCell>
+
+                    <TableCell className="text-center font-bold text-rose-600 bg-rose-50/40">
+                      {r.absentCount}
+                    </TableCell>
+
+                    {/* Break Days (Editable Input) */}
+                    <TableCell className="p-1 bg-orange-50/40">
+                      <Input
+                        type="number"
+                        min="0"
+                        value={r.breakDays || 0}
+                        onChange={(e) =>
+                          handleUpdateNumericField(r.employeeId, 'breakDays', Number(e.target.value))
+                        }
+                        className="h-7 w-14 text-center font-black text-xs rounded-lg border-orange-300 bg-white"
+                      />
+                    </TableCell>
+
+                    <TableCell className="text-center font-bold text-red-700 bg-red-50/60">
+                      {r.totalLwp}
+                    </TableCell>
+
+                    {/* Payable Days (Formula: MAX(0, P + 0.5*HD + OD + WO + H - Break - LWP)) */}
+                    <TableCell
+                      onClick={() => {
+                        const payableFormula =
+                          r.overrides?.formulas?.['PayableDays'] ||
+                          `=MAX(0, Present + (HalfDays*0.5) + OD + WO + H - Break - LWP)`;
+                        setSelectedCell({
+                          coord: `${getColumnLetter(6 + totalDays + 8)}${excelRowNumber}`,
+                          rowId: r.employeeId,
+                          colKey: 'PayableDays',
+                          colLabel: 'Payable Days',
+                          formula: payableFormula,
+                          value: r.payableDays,
+                        });
+                      }}
+                      onDoubleClick={() =>
+                        handleOpenOverrideModal(
+                          r.employeeId,
+                          r.name,
+                          'PayableDays',
+                          'Payable Days',
+                          'payable',
+                          r.payableDays,
+                          r.overrides?.formulas?.['PayableDays'] || '',
+                          r.overrides?.payableDays !== undefined,
+                          r.overrides?.payableDays,
+                          r.overrides?.formulas?.['PayableDays']
+                        )
+                      }
+                      className={cn(
+                        'text-center font-black bg-indigo-50/70 border-r border-indigo-200 text-sm cursor-pointer select-none',
+                        r.overrides?.payableDays !== undefined
+                          ? 'text-amber-900 bg-amber-100 font-extrabold ring-1 ring-amber-400'
+                          : 'text-indigo-900'
+                      )}
+                      title="Click to inspect formula, double-click to override"
+                    >
+                      <div className="flex items-center justify-center gap-1">
+                        {r.overrides?.payableDays !== undefined && (
+                          <span className="text-[9px] font-black text-amber-600" title="Overridden Component">
+                            ⚡
+                          </span>
+                        )}
+                        <span>{r.payableDays}</span>
                       </div>
-                    </TableHead>
-                    <TableHead className="w-28 text-right bg-blue-50 text-blue-950 font-black">
-                      Prorated Basic
-                    </TableHead>
+                    </TableCell>
 
-                    {/* Active Dynamic Earnings Columns (HRA, DA, etc.) */}
-                    {activeEarnings.map((e) => (
-                      <TableHead key={e.code} className="w-24 text-right bg-emerald-50 text-emerald-950">
-                        {e.name}
-                      </TableHead>
-                    ))}
+                    {/* Base Rate (LOCKED Master Rate) */}
+                    <TableCell
+                      onClick={() => {
+                        setSelectedCell({
+                          coord: `${getColumnLetter(6 + totalDays + 9)}${excelRowNumber}`,
+                          rowId: r.employeeId,
+                          colKey: 'BaseSalary',
+                          colLabel: 'Basic Salary (Locked Master)',
+                          formula: `=LOCKED_MASTER_RECORD("${r.baseAmount}")`,
+                          value: `₹${(r.baseAmount || 0).toLocaleString('en-IN')}`,
+                        });
+                      }}
+                      className="p-1 bg-slate-100/70 select-none cursor-pointer"
+                      title="Basic Salary is locked per institutional rules. Change in Staff Data master profile."
+                    >
+                      <div className="h-7 px-2 rounded-lg bg-slate-200/70 border border-slate-300 text-right font-bold text-xs text-slate-700 ml-auto flex items-center justify-end gap-1.5 w-24">
+                        <Lock className="h-3 w-3 text-slate-400 shrink-0" />
+                        <span>{(r.baseAmount || 0).toLocaleString('en-IN')}</span>
+                      </div>
+                    </TableCell>
 
-                    <TableHead className="w-28 text-right bg-indigo-50 text-indigo-950 font-black">
-                      Gross Salary
-                    </TableHead>
+                    {/* Prorated Basic (Formula: ROUND((Base / TotalDays) * PayableDays, 0)) */}
+                    <TableCell
+                      onClick={() => {
+                        const proratedFormula =
+                          r.overrides?.formulas?.['ProratedBasic'] ||
+                          (r.calculationSource === 'Daily Wage'
+                            ? `=ROUND(BaseSalary * PayableDays, 0)`
+                            : `=ROUND((BaseSalary / ${totalDays}) * PayableDays, 0)`);
+                        setSelectedCell({
+                          coord: `${getColumnLetter(6 + totalDays + 10)}${excelRowNumber}`,
+                          rowId: r.employeeId,
+                          colKey: 'ProratedBasic',
+                          colLabel: 'Prorated Basic Salary',
+                          formula: proratedFormula,
+                          value: `₹${r.proratedBasic.toLocaleString('en-IN')}`,
+                        });
+                      }}
+                      onDoubleClick={() =>
+                        handleOpenOverrideModal(
+                          r.employeeId,
+                          r.name,
+                          'ProratedBasic',
+                          'Prorated Basic',
+                          'prorated',
+                          r.proratedBasic,
+                          r.overrides?.formulas?.['ProratedBasic'] || '',
+                          r.overrides?.proratedBasic !== undefined,
+                          r.overrides?.proratedBasic,
+                          r.overrides?.formulas?.['ProratedBasic']
+                        )
+                      }
+                      className={cn(
+                        'text-right font-black bg-blue-50/50 cursor-pointer select-none',
+                        r.overrides?.proratedBasic !== undefined
+                          ? 'text-amber-900 bg-amber-100 ring-1 ring-amber-400 font-extrabold'
+                          : 'text-blue-900'
+                      )}
+                      title="Click to inspect formula, double-click to override"
+                    >
+                      <div className="flex items-center justify-end gap-1">
+                        {r.overrides?.proratedBasic !== undefined && (
+                          <span className="text-[9px] font-black text-amber-600" title="Overridden Component">
+                            ⚡
+                          </span>
+                        )}
+                        <span>₹{r.proratedBasic.toLocaleString('en-IN')}</span>
+                      </div>
+                    </TableCell>
 
-                    {/* Active Dynamic Deductions Columns (EPF, ESI, TDS, etc.) */}
-                    {activeDeductions.map((d) => (
-                      <TableHead key={d.code} className="w-24 text-right bg-rose-50 text-rose-950">
-                        <div className="flex items-center justify-end gap-1">
-                          <span>{d.name}</span>
-                          {d.code === 'EPF' && (
-                            <Badge className="bg-purple-600 text-white text-[8px] px-1 py-0 h-3.5 font-mono font-bold">
-                              {formulaSettings.epfDeductionRate || 24}%
-                            </Badge>
+                    {/* Active Earnings Component Columns */}
+                    {activeEarnings.map((e) => {
+                      const item = r.calculatedEarningsList.find((ce) => ce.code === e.code);
+                      const amt = item?.amount || 0;
+                      const isOverridden =
+                        r.overrides?.earnings?.[e.code] !== undefined || !!r.overrides?.formulas?.[e.code];
+                      return (
+                        <TableCell
+                          key={e.code}
+                          onClick={() =>
+                            setSelectedCell({
+                              coord: `E_${e.code}_${excelRowNumber}`,
+                              rowId: r.employeeId,
+                              colKey: e.code,
+                              colLabel: e.name,
+                              formula: item?.formula || `=${amt}`,
+                              value: `₹${amt.toLocaleString('en-IN')}`,
+                            })
+                          }
+                          onDoubleClick={() =>
+                            handleOpenOverrideModal(
+                              r.employeeId,
+                              r.name,
+                              e.code,
+                              e.name,
+                              'earning',
+                              amt,
+                              item?.formula || '',
+                              isOverridden,
+                              r.overrides?.earnings?.[e.code],
+                              r.overrides?.formulas?.[e.code]
+                            )
+                          }
+                          className={cn(
+                            'text-right font-medium cursor-pointer select-none',
+                            isOverridden
+                              ? 'text-amber-900 bg-amber-100 font-bold ring-1 ring-amber-300'
+                              : 'text-emerald-900 bg-emerald-50/30'
                           )}
-                        </div>
-                      </TableHead>
-                    ))}
+                          title="Click to inspect formula, double-click to override"
+                        >
+                          <div className="flex items-center justify-end gap-1">
+                            {isOverridden && <span className="text-[9px] font-black text-amber-600">⚡</span>}
+                            <span>₹{amt.toLocaleString('en-IN')}</span>
+                          </div>
+                        </TableCell>
+                      );
+                    })}
 
-                    <TableHead className="w-28 text-right bg-rose-100 text-rose-950 font-black">
-                      Total Deductions
-                    </TableHead>
-                    <TableHead className="w-32 text-right bg-emerald-200 text-emerald-950 font-black">
-                      Net Pay
-                    </TableHead>
+                    {/* Gross Salary (Formula: Basic + Earnings) */}
+                    <TableCell
+                      onClick={() => {
+                        const grossFormula =
+                          r.overrides?.formulas?.['GrossSalary'] || `=SUM(ProratedBasic, ActiveEarnings)`;
+                        setSelectedCell({
+                          coord: `GROSS_${excelRowNumber}`,
+                          rowId: r.employeeId,
+                          colKey: 'GrossSalary',
+                          colLabel: 'Gross Salary',
+                          formula: grossFormula,
+                          value: `₹${r.grossSalary.toLocaleString('en-IN')}`,
+                        });
+                      }}
+                      onDoubleClick={() =>
+                        handleOpenOverrideModal(
+                          r.employeeId,
+                          r.name,
+                          'GrossSalary',
+                          'Gross Salary',
+                          'gross',
+                          r.grossSalary,
+                          r.overrides?.formulas?.['GrossSalary'] || '',
+                          r.overrides?.grossSalary !== undefined,
+                          r.overrides?.grossSalary,
+                          r.overrides?.formulas?.['GrossSalary']
+                        )
+                      }
+                      className={cn(
+                        'text-right font-black bg-indigo-50/50 cursor-pointer select-none',
+                        r.overrides?.grossSalary !== undefined
+                          ? 'text-amber-950 bg-amber-100 ring-1 ring-amber-400 font-extrabold'
+                          : 'text-indigo-900'
+                      )}
+                      title="Click to inspect formula, double-click to override"
+                    >
+                      <div className="flex items-center justify-end gap-1">
+                        {r.overrides?.grossSalary !== undefined && (
+                          <span className="text-[9px] font-black text-amber-600">⚡</span>
+                        )}
+                        <span>₹{r.grossSalary.toLocaleString('en-IN')}</span>
+                      </div>
+                    </TableCell>
+
+                    {/* Active Deductions Component Columns (EPF 24%, ESI, TDS, etc.) */}
+                    {activeDeductions.map((d) => {
+                      const item = r.calculatedDeductionsList.find((cd) => cd.code === d.code);
+                      const amt = item?.amount || 0;
+                      const isOverridden =
+                        r.overrides?.deductions?.[d.code] !== undefined || !!r.overrides?.formulas?.[d.code];
+                      return (
+                        <TableCell
+                          key={d.code}
+                          onClick={() =>
+                            setSelectedCell({
+                              coord: `D_${d.code}_${excelRowNumber}`,
+                              rowId: r.employeeId,
+                              colKey: d.code,
+                              colLabel: d.code === 'EPF' ? 'EPF (24%)' : d.name,
+                              formula: item?.formula || `=${amt}`,
+                              value: `₹${amt.toLocaleString('en-IN')}`,
+                            })
+                          }
+                          onDoubleClick={() =>
+                            handleOpenOverrideModal(
+                              r.employeeId,
+                              r.name,
+                              d.code,
+                              d.code === 'EPF' ? 'EPF (24%)' : d.name,
+                              'deduction',
+                              amt,
+                              item?.formula || '',
+                              isOverridden,
+                              r.overrides?.deductions?.[d.code],
+                              r.overrides?.formulas?.[d.code]
+                            )
+                          }
+                          className={cn(
+                            'text-right font-medium cursor-pointer select-none',
+                            isOverridden
+                              ? 'text-amber-900 bg-amber-100 font-bold ring-1 ring-amber-300'
+                              : d.code === 'EPF'
+                                ? 'text-purple-950 bg-purple-50/50 font-semibold'
+                                : 'text-rose-900 bg-rose-50/30'
+                          )}
+                          title={
+                            d.code === 'EPF'
+                              ? 'Statutory EPF deduction @ 24% (Max ₹3,600). Double-click to override.'
+                              : 'Click to inspect formula, double-click to override.'
+                          }
+                        >
+                          <div className="flex items-center justify-end gap-1">
+                            {isOverridden && <span className="text-[9px] font-black text-amber-600">⚡</span>}
+                            {d.code === 'EPF' && !isOverridden && (
+                              <span className="text-[8px] text-purple-600 font-bold font-mono">24%</span>
+                            )}
+                            <span>₹{amt.toLocaleString('en-IN')}</span>
+                          </div>
+                        </TableCell>
+                      );
+                    })}
+
+                    {/* Total Deductions (Formula: SUM(Deductions)) */}
+                    <TableCell
+                      onClick={() => {
+                        const dedFormula =
+                          r.overrides?.formulas?.['TotalDeductions'] || `=SUM(ActiveDeductions)`;
+                        setSelectedCell({
+                          coord: `DED_${excelRowNumber}`,
+                          rowId: r.employeeId,
+                          colKey: 'TotalDeductions',
+                          colLabel: 'Total Deductions',
+                          formula: dedFormula,
+                          value: `₹${r.totalDeductionsSum.toLocaleString('en-IN')}`,
+                        });
+                      }}
+                      onDoubleClick={() =>
+                        handleOpenOverrideModal(
+                          r.employeeId,
+                          r.name,
+                          'TotalDeductions',
+                          'Total Deductions',
+                          'totalDeduction',
+                          r.totalDeductionsSum,
+                          r.overrides?.formulas?.['TotalDeductions'] || '',
+                          r.overrides?.totalDeductions !== undefined,
+                          r.overrides?.totalDeductions,
+                          r.overrides?.formulas?.['TotalDeductions']
+                        )
+                      }
+                      className={cn(
+                        'text-right font-black bg-rose-50/50 cursor-pointer select-none',
+                        r.overrides?.totalDeductions !== undefined
+                          ? 'text-amber-950 bg-amber-100 ring-1 ring-amber-400 font-extrabold'
+                          : 'text-rose-900'
+                      )}
+                      title="Click to inspect formula, double-click to override"
+                    >
+                      <div className="flex items-center justify-end gap-1">
+                        {r.overrides?.totalDeductions !== undefined && (
+                          <span className="text-[9px] font-black text-amber-600">⚡</span>
+                        )}
+                        <span>₹{r.totalDeductionsSum.toLocaleString('en-IN')}</span>
+                      </div>
+                    </TableCell>
+
+                    {/* Net Pay (Formula: Gross - Deductions) */}
+                    <TableCell
+                      onClick={() => {
+                        const netFormula =
+                          r.overrides?.formulas?.['NetPay'] || `=GrossSalary - TotalDeductions`;
+                        setSelectedCell({
+                          coord: `NET_${excelRowNumber}`,
+                          rowId: r.employeeId,
+                          colKey: 'NetPay',
+                          colLabel: 'Net Payable Salary',
+                          formula: netFormula,
+                          value: `₹${r.netSalary.toLocaleString('en-IN')}`,
+                        });
+                      }}
+                      onDoubleClick={() =>
+                        handleOpenOverrideModal(
+                          r.employeeId,
+                          r.name,
+                          'NetPay',
+                          'Net Pay',
+                          'net',
+                          r.netSalary,
+                          r.overrides?.formulas?.['NetPay'] || '',
+                          r.overrides?.netSalary !== undefined,
+                          r.overrides?.netSalary,
+                          r.overrides?.formulas?.['NetPay']
+                        )
+                      }
+                      className={cn(
+                        'text-right font-black bg-emerald-100/70 text-sm cursor-pointer select-none',
+                        r.overrides?.netSalary !== undefined
+                          ? 'text-amber-950 bg-amber-100 ring-2 ring-amber-500 font-extrabold'
+                          : 'text-emerald-950'
+                      )}
+                      title="Click to inspect formula, double-click to override"
+                    >
+                      <div className="flex items-center justify-end gap-1">
+                        {r.overrides?.netSalary !== undefined && (
+                          <span className="text-[9px] font-black text-amber-600">⚡</span>
+                        )}
+                        <span>₹{r.netSalary.toLocaleString('en-IN')}</span>
+                      </div>
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+        <AttendanceSpreadsheetSideRibbon
+          totalRows={filteredRows.length}
+          onScrollToTop={handleScrollSpreadsheetTop}
+          onScrollToBottom={handleScrollSpreadsheetBottom}
+          onJumpToIndex={handleJumpSpreadsheetRow}
+        />
+      </div>
 
-                <TableBody>
-                  {filteredRows.map((r, rowIdx) => {
-                    const excelRowNumber = rowIdx + 2;
-
-                    return (
-                      <TableRow
-                        id={`spreadsheet-row-${rowIdx}`}
-                        key={r.employeeId}
-                        className="hover:bg-slate-50/80 transition-colors"
-                      >
-                        {/* Sr */}
-                        <TableCell className="text-center font-bold text-slate-500 sticky left-0 z-10 bg-white">
-                          {r.srNo}
-                        </TableCell>
-
-                        {/* Staff Name & ID */}
-                        <TableCell className="sticky left-12 z-10 bg-white">
-                          <div className="flex items-center justify-between gap-1">
-                            <div className="font-black text-slate-900 truncate max-w-[120px]">{r.name}</div>
-                            <div className="flex items-center gap-1 shrink-0">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenIndividualModal(r.employeeId);
-                                }}
-                                className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200 flex items-center gap-0.5 shrink-0 transition-colors shadow-2xs"
-                                title="View & update individual attendance record"
-                              >
-                                <Fingerprint className="h-2.5 w-2.5 text-teal-600" />
-                                Attendance
-                              </button>
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleOpenOverrideModal(
-                                    r.employeeId,
-                                    r.name,
-                                    'ProratedBasic',
-                                    'Prorated Basic',
-                                    'prorated',
-                                    r.proratedBasic,
-                                    r.overrides?.formulas?.['ProratedBasic'] || '',
-                                    r.overrides?.proratedBasic !== undefined,
-                                    r.overrides?.proratedBasic,
-                                    r.overrides?.formulas?.['ProratedBasic']
-                                  );
-                                }}
-                                className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 flex items-center gap-0.5 shrink-0 transition-colors"
-                                title="Override Salary Components & Formulas for this staff"
-                              >
-                                <Zap className="h-2.5 w-2.5 text-amber-500" />
-                                Override
-                              </button>
-                            </div>
-                          </div>
-                          <div className="text-[10px] text-slate-500 flex items-center gap-1 font-mono">
-                            <span>{r.biometricId}</span>
-                            <span>•</span>
-                            <span className="truncate">{r.designation}</span>
-                          </div>
-                          <div className="mt-1 flex items-center">
-                            {r.salaryStructureId ? (
-                              <span
-                                className="text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 truncate max-w-[140px]"
-                                title={`Applied Salary Structure: ${(salaryStructures || []).find(s => s.id === r.salaryStructureId)?.name || 'Custom'}`}
-                              >
-                                🏛️ {(salaryStructures || []).find(s => s.id === r.salaryStructureId)?.name || 'Structure'}
-                              </span>
-                            ) : (
-                              <span
-                                className="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200"
-                                title="No Salary Structure Applied — EPF and ESI are strictly Exempt (₹0)"
-                              >
-                                ⚠ No Structure (Direct Pay)
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-
-                        {/* Group */}
-                        <TableCell className="text-slate-600 truncate max-w-[100px] text-[11px]">
-                          {r.groupName}
-                        </TableCell>
-
-                        {/* Days 1 to N: Editable status cells */}
-                        {Array.from({ length: totalDays }, (_, i) => i + 1).map((d) => {
-                          const status = r.dailyAttendance[d] || 'A';
-                          const colLetter = getColumnLetter(6 + d - 1);
-                          const cellCoord = `${colLetter}${excelRowNumber}`;
-
-                          return (
-                            <TableCell
-                              key={d}
-                              onClick={() => {
-                                handleToggleDayStatus(r.employeeId, d);
-                                setSelectedCell({
-                                  coord: cellCoord,
-                                  rowId: r.employeeId,
-                                  colKey: `Day_${d}`,
-                                  colLabel: `Day ${d} Attendance`,
-                                  formula: `"${status}"`,
-                                  value: status,
-                                });
-                              }}
-                              className="p-1 text-center cursor-pointer select-none"
-                              title={`Day ${d} (${r.name}): Click to change status`}
-                            >
-                              <div
-                                className={cn(
-                                  'h-6 w-7 mx-auto rounded-md flex items-center justify-center font-black text-[9px] font-mono shadow-2xs hover:scale-110 active:scale-95 transition-all',
-                                  getStatusBadgeClass(status)
-                                )}
-                              >
-                                {status}
-                              </div>
-                            </TableCell>
-                          );
-                        })}
-
-                        {/* Attendance Summary Cells (Evaluated from live formulas) */}
-                        <TableCell
-                          onClick={() =>
-                            setSelectedCell({
-                              coord: `${getColumnLetter(6 + totalDays)}${excelRowNumber}`,
-                              rowId: r.employeeId,
-                              colKey: 'P',
-                              colLabel: 'Present Days',
-                              formula: `=COUNTIF(G${excelRowNumber}:${getColumnLetter(6 + totalDays - 1)}${excelRowNumber}, "P")`,
-                              value: r.presentCount,
-                            })
-                          }
-                          className="text-center font-bold text-emerald-700 bg-emerald-50/40 cursor-pointer"
-                        >
-                          {r.presentCount}
-                        </TableCell>
-
-                        <TableCell
-                          onClick={() =>
-                            setSelectedCell({
-                              coord: `${getColumnLetter(6 + totalDays + 1)}${excelRowNumber}`,
-                              rowId: r.employeeId,
-                              colKey: 'HD',
-                              colLabel: 'Half Days',
-                              formula: `=COUNTIF(G${excelRowNumber}:${getColumnLetter(6 + totalDays - 1)}${excelRowNumber}, "HD")`,
-                              value: r.halfDayCount,
-                            })
-                          }
-                          className="text-center font-bold text-amber-700 bg-amber-50/40 cursor-pointer"
-                        >
-                          {r.halfDayCount}
-                        </TableCell>
-
-                        <TableCell
-                          onClick={() =>
-                            setSelectedCell({
-                              coord: `${getColumnLetter(6 + totalDays + 2)}${excelRowNumber}`,
-                              rowId: r.employeeId,
-                              colKey: 'OD',
-                              colLabel: 'On Duty Days',
-                              formula: `=COUNTIF(G${excelRowNumber}:${getColumnLetter(6 + totalDays - 1)}${excelRowNumber}, "OD")`,
-                              value: r.onDutyCount,
-                            })
-                          }
-                          className="text-center font-bold text-sky-700 bg-sky-50/40 cursor-pointer"
-                        >
-                          {r.onDutyCount}
-                        </TableCell>
-
-                        <TableCell className="text-center font-bold text-slate-700 bg-slate-100/60">
-                          {r.sundayCount}
-                        </TableCell>
-
-                        <TableCell className="text-center font-bold text-purple-700 bg-purple-50/40">
-                          {r.holidayCount}
-                        </TableCell>
-
-                        <TableCell className="text-center font-bold text-rose-600 bg-rose-50/40">
-                          {r.absentCount}
-                        </TableCell>
-
-                        {/* Break Days (Editable Input) */}
-                        <TableCell className="p-1 bg-orange-50/40">
-                          <Input
-                            type="number"
-                            min="0"
-                            value={r.breakDays || 0}
-                            onChange={(e) =>
-                              handleUpdateNumericField(r.employeeId, 'breakDays', Number(e.target.value))
-                            }
-                            className="h-7 w-14 text-center font-black text-xs rounded-lg border-orange-300 bg-white"
-                          />
-                        </TableCell>
-
-                        <TableCell className="text-center font-bold text-red-700 bg-red-50/60">
-                          {r.totalLwp}
-                        </TableCell>
-
-                        {/* Payable Days (Formula: MAX(0, P + 0.5*HD + OD + WO + H - Break - LWP)) */}
-                        <TableCell
-                          onClick={() => {
-                            const payableFormula =
-                              r.overrides?.formulas?.['PayableDays'] ||
-                              `=MAX(0, Present + (HalfDays*0.5) + OD + WO + H - Break - LWP)`;
-                            setSelectedCell({
-                              coord: `${getColumnLetter(6 + totalDays + 8)}${excelRowNumber}`,
-                              rowId: r.employeeId,
-                              colKey: 'PayableDays',
-                              colLabel: 'Payable Days',
-                              formula: payableFormula,
-                              value: r.payableDays,
-                            });
-                          }}
-                          onDoubleClick={() =>
-                            handleOpenOverrideModal(
-                              r.employeeId,
-                              r.name,
-                              'PayableDays',
-                              'Payable Days',
-                              'payable',
-                              r.payableDays,
-                              r.overrides?.formulas?.['PayableDays'] || '',
-                              r.overrides?.payableDays !== undefined,
-                              r.overrides?.payableDays,
-                              r.overrides?.formulas?.['PayableDays']
-                            )
-                          }
-                          className={cn(
-                            'text-center font-black bg-indigo-50/70 border-r border-indigo-200 text-sm cursor-pointer select-none',
-                            r.overrides?.payableDays !== undefined
-                              ? 'text-amber-900 bg-amber-100 font-extrabold ring-1 ring-amber-400'
-                              : 'text-indigo-900'
-                          )}
-                          title="Click to inspect formula, double-click to override"
-                        >
-                          <div className="flex items-center justify-center gap-1">
-                            {r.overrides?.payableDays !== undefined && (
-                              <span className="text-[9px] font-black text-amber-600" title="Overridden Component">
-                                ⚡
-                              </span>
-                            )}
-                            <span>{r.payableDays}</span>
-                          </div>
-                        </TableCell>
-
-                        {/* Base Rate (LOCKED Master Rate) */}
-                        <TableCell
-                          onClick={() => {
-                            setSelectedCell({
-                              coord: `${getColumnLetter(6 + totalDays + 9)}${excelRowNumber}`,
-                              rowId: r.employeeId,
-                              colKey: 'BaseSalary',
-                              colLabel: 'Basic Salary (Locked Master)',
-                              formula: `=LOCKED_MASTER_RECORD("${r.baseAmount}")`,
-                              value: `₹${(r.baseAmount || 0).toLocaleString('en-IN')}`,
-                            });
-                          }}
-                          className="p-1 bg-slate-100/70 select-none cursor-pointer"
-                          title="Basic Salary is locked per institutional rules. Change in Staff Data master profile."
-                        >
-                          <div className="h-7 px-2 rounded-lg bg-slate-200/70 border border-slate-300 text-right font-bold text-xs text-slate-700 ml-auto flex items-center justify-end gap-1.5 w-24">
-                            <Lock className="h-3 w-3 text-slate-400 shrink-0" />
-                            <span>{(r.baseAmount || 0).toLocaleString('en-IN')}</span>
-                          </div>
-                        </TableCell>
-
-                        {/* Prorated Basic (Formula: ROUND((Base / TotalDays) * PayableDays, 0)) */}
-                        <TableCell
-                          onClick={() => {
-                            const proratedFormula =
-                              r.overrides?.formulas?.['ProratedBasic'] ||
-                              (r.calculationSource === 'Daily Wage'
-                                ? `=ROUND(BaseSalary * PayableDays, 0)`
-                                : `=ROUND((BaseSalary / ${totalDays}) * PayableDays, 0)`);
-                            setSelectedCell({
-                              coord: `${getColumnLetter(6 + totalDays + 10)}${excelRowNumber}`,
-                              rowId: r.employeeId,
-                              colKey: 'ProratedBasic',
-                              colLabel: 'Prorated Basic Salary',
-                              formula: proratedFormula,
-                              value: `₹${r.proratedBasic.toLocaleString('en-IN')}`,
-                            });
-                          }}
-                          onDoubleClick={() =>
-                            handleOpenOverrideModal(
-                              r.employeeId,
-                              r.name,
-                              'ProratedBasic',
-                              'Prorated Basic',
-                              'prorated',
-                              r.proratedBasic,
-                              r.overrides?.formulas?.['ProratedBasic'] || '',
-                              r.overrides?.proratedBasic !== undefined,
-                              r.overrides?.proratedBasic,
-                              r.overrides?.formulas?.['ProratedBasic']
-                            )
-                          }
-                          className={cn(
-                            'text-right font-black bg-blue-50/50 cursor-pointer select-none',
-                            r.overrides?.proratedBasic !== undefined
-                              ? 'text-amber-900 bg-amber-100 ring-1 ring-amber-400 font-extrabold'
-                              : 'text-blue-900'
-                          )}
-                          title="Click to inspect formula, double-click to override"
-                        >
-                          <div className="flex items-center justify-end gap-1">
-                            {r.overrides?.proratedBasic !== undefined && (
-                              <span className="text-[9px] font-black text-amber-600" title="Overridden Component">
-                                ⚡
-                              </span>
-                            )}
-                            <span>₹{r.proratedBasic.toLocaleString('en-IN')}</span>
-                          </div>
-                        </TableCell>
-
-                        {/* Active Earnings Component Columns */}
-                        {activeEarnings.map((e) => {
-                          const item = r.calculatedEarningsList.find((ce) => ce.code === e.code);
-                          const amt = item?.amount || 0;
-                          const isOverridden =
-                            r.overrides?.earnings?.[e.code] !== undefined || !!r.overrides?.formulas?.[e.code];
-                          return (
-                            <TableCell
-                              key={e.code}
-                              onClick={() =>
-                                setSelectedCell({
-                                  coord: `E_${e.code}_${excelRowNumber}`,
-                                  rowId: r.employeeId,
-                                  colKey: e.code,
-                                  colLabel: e.name,
-                                  formula: item?.formula || `=${amt}`,
-                                  value: `₹${amt.toLocaleString('en-IN')}`,
-                                })
-                              }
-                              onDoubleClick={() =>
-                                handleOpenOverrideModal(
-                                  r.employeeId,
-                                  r.name,
-                                  e.code,
-                                  e.name,
-                                  'earning',
-                                  amt,
-                                  item?.formula || '',
-                                  isOverridden,
-                                  r.overrides?.earnings?.[e.code],
-                                  r.overrides?.formulas?.[e.code]
-                                )
-                              }
-                              className={cn(
-                                'text-right font-medium cursor-pointer select-none',
-                                isOverridden
-                                  ? 'text-amber-900 bg-amber-100 font-bold ring-1 ring-amber-300'
-                                  : 'text-emerald-900 bg-emerald-50/30'
-                              )}
-                              title="Click to inspect formula, double-click to override"
-                            >
-                              <div className="flex items-center justify-end gap-1">
-                                {isOverridden && <span className="text-[9px] font-black text-amber-600">⚡</span>}
-                                <span>₹{amt.toLocaleString('en-IN')}</span>
-                              </div>
-                            </TableCell>
-                          );
-                        })}
-
-                        {/* Gross Salary (Formula: Basic + Earnings) */}
-                        <TableCell
-                          onClick={() => {
-                            const grossFormula =
-                              r.overrides?.formulas?.['GrossSalary'] || `=SUM(ProratedBasic, ActiveEarnings)`;
-                            setSelectedCell({
-                              coord: `GROSS_${excelRowNumber}`,
-                              rowId: r.employeeId,
-                              colKey: 'GrossSalary',
-                              colLabel: 'Gross Salary',
-                              formula: grossFormula,
-                              value: `₹${r.grossSalary.toLocaleString('en-IN')}`,
-                            });
-                          }}
-                          onDoubleClick={() =>
-                            handleOpenOverrideModal(
-                              r.employeeId,
-                              r.name,
-                              'GrossSalary',
-                              'Gross Salary',
-                              'gross',
-                              r.grossSalary,
-                              r.overrides?.formulas?.['GrossSalary'] || '',
-                              r.overrides?.grossSalary !== undefined,
-                              r.overrides?.grossSalary,
-                              r.overrides?.formulas?.['GrossSalary']
-                            )
-                          }
-                          className={cn(
-                            'text-right font-black bg-indigo-50/50 cursor-pointer select-none',
-                            r.overrides?.grossSalary !== undefined
-                              ? 'text-amber-950 bg-amber-100 ring-1 ring-amber-400 font-extrabold'
-                              : 'text-indigo-900'
-                          )}
-                          title="Click to inspect formula, double-click to override"
-                        >
-                          <div className="flex items-center justify-end gap-1">
-                            {r.overrides?.grossSalary !== undefined && (
-                              <span className="text-[9px] font-black text-amber-600">⚡</span>
-                            )}
-                            <span>₹{r.grossSalary.toLocaleString('en-IN')}</span>
-                          </div>
-                        </TableCell>
-
-                        {/* Active Deductions Component Columns (EPF 24%, ESI, TDS, etc.) */}
-                        {activeDeductions.map((d) => {
-                          const item = r.calculatedDeductionsList.find((cd) => cd.code === d.code);
-                          const amt = item?.amount || 0;
-                          const isOverridden =
-                            r.overrides?.deductions?.[d.code] !== undefined || !!r.overrides?.formulas?.[d.code];
-                          return (
-                            <TableCell
-                              key={d.code}
-                              onClick={() =>
-                                setSelectedCell({
-                                  coord: `D_${d.code}_${excelRowNumber}`,
-                                  rowId: r.employeeId,
-                                  colKey: d.code,
-                                  colLabel: d.code === 'EPF' ? 'EPF (24%)' : d.name,
-                                  formula: item?.formula || `=${amt}`,
-                                  value: `₹${amt.toLocaleString('en-IN')}`,
-                                })
-                              }
-                              onDoubleClick={() =>
-                                handleOpenOverrideModal(
-                                  r.employeeId,
-                                  r.name,
-                                  d.code,
-                                  d.code === 'EPF' ? 'EPF (24%)' : d.name,
-                                  'deduction',
-                                  amt,
-                                  item?.formula || '',
-                                  isOverridden,
-                                  r.overrides?.deductions?.[d.code],
-                                  r.overrides?.formulas?.[d.code]
-                                )
-                              }
-                              className={cn(
-                                'text-right font-medium cursor-pointer select-none',
-                                isOverridden
-                                  ? 'text-amber-900 bg-amber-100 font-bold ring-1 ring-amber-300'
-                                  : d.code === 'EPF'
-                                  ? 'text-purple-950 bg-purple-50/50 font-semibold'
-                                  : 'text-rose-900 bg-rose-50/30'
-                              )}
-                              title={
-                                d.code === 'EPF'
-                                  ? 'Statutory EPF deduction @ 24% (Max ₹3,600). Double-click to override.'
-                                  : 'Click to inspect formula, double-click to override.'
-                              }
-                            >
-                              <div className="flex items-center justify-end gap-1">
-                                {isOverridden && <span className="text-[9px] font-black text-amber-600">⚡</span>}
-                                {d.code === 'EPF' && !isOverridden && (
-                                  <span className="text-[8px] text-purple-600 font-bold font-mono">24%</span>
-                                )}
-                                <span>₹{amt.toLocaleString('en-IN')}</span>
-                              </div>
-                            </TableCell>
-                          );
-                        })}
-
-                        {/* Total Deductions (Formula: SUM(Deductions)) */}
-                        <TableCell
-                          onClick={() => {
-                            const dedFormula =
-                              r.overrides?.formulas?.['TotalDeductions'] || `=SUM(ActiveDeductions)`;
-                            setSelectedCell({
-                              coord: `DED_${excelRowNumber}`,
-                              rowId: r.employeeId,
-                              colKey: 'TotalDeductions',
-                              colLabel: 'Total Deductions',
-                              formula: dedFormula,
-                              value: `₹${r.totalDeductionsSum.toLocaleString('en-IN')}`,
-                            });
-                          }}
-                          onDoubleClick={() =>
-                            handleOpenOverrideModal(
-                              r.employeeId,
-                              r.name,
-                              'TotalDeductions',
-                              'Total Deductions',
-                              'totalDeduction',
-                              r.totalDeductionsSum,
-                              r.overrides?.formulas?.['TotalDeductions'] || '',
-                              r.overrides?.totalDeductions !== undefined,
-                              r.overrides?.totalDeductions,
-                              r.overrides?.formulas?.['TotalDeductions']
-                            )
-                          }
-                          className={cn(
-                            'text-right font-black bg-rose-50/50 cursor-pointer select-none',
-                            r.overrides?.totalDeductions !== undefined
-                              ? 'text-amber-950 bg-amber-100 ring-1 ring-amber-400 font-extrabold'
-                              : 'text-rose-900'
-                          )}
-                          title="Click to inspect formula, double-click to override"
-                        >
-                          <div className="flex items-center justify-end gap-1">
-                            {r.overrides?.totalDeductions !== undefined && (
-                              <span className="text-[9px] font-black text-amber-600">⚡</span>
-                            )}
-                            <span>₹{r.totalDeductionsSum.toLocaleString('en-IN')}</span>
-                          </div>
-                        </TableCell>
-
-                        {/* Net Pay (Formula: Gross - Deductions) */}
-                        <TableCell
-                          onClick={() => {
-                            const netFormula =
-                              r.overrides?.formulas?.['NetPay'] || `=GrossSalary - TotalDeductions`;
-                            setSelectedCell({
-                              coord: `NET_${excelRowNumber}`,
-                              rowId: r.employeeId,
-                              colKey: 'NetPay',
-                              colLabel: 'Net Payable Salary',
-                              formula: netFormula,
-                              value: `₹${r.netSalary.toLocaleString('en-IN')}`,
-                            });
-                          }}
-                          onDoubleClick={() =>
-                            handleOpenOverrideModal(
-                              r.employeeId,
-                              r.name,
-                              'NetPay',
-                              'Net Pay',
-                              'net',
-                              r.netSalary,
-                              r.overrides?.formulas?.['NetPay'] || '',
-                              r.overrides?.netSalary !== undefined,
-                              r.overrides?.netSalary,
-                              r.overrides?.formulas?.['NetPay']
-                            )
-                          }
-                          className={cn(
-                            'text-right font-black bg-emerald-100/70 text-sm cursor-pointer select-none',
-                            r.overrides?.netSalary !== undefined
-                              ? 'text-amber-950 bg-amber-100 ring-2 ring-amber-500 font-extrabold'
-                              : 'text-emerald-950'
-                          )}
-                          title="Click to inspect formula, double-click to override"
-                        >
-                          <div className="flex items-center justify-end gap-1">
-                            {r.overrides?.netSalary !== undefined && (
-                              <span className="text-[9px] font-black text-amber-600">⚡</span>
-                            )}
-                            <span>₹{r.netSalary.toLocaleString('en-IN')}</span>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-            <AttendanceSpreadsheetSideRibbon
-              totalRows={filteredRows.length}
-              onScrollToTop={handleScrollSpreadsheetTop}
-              onScrollToBottom={handleScrollSpreadsheetBottom}
-              onJumpToIndex={handleJumpSpreadsheetRow}
-            />
+      {/* Bottom Summary Bar */}
+      <div className="bg-white border-t px-6 py-3 shrink-0 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-6 text-xs">
+          <div>
+            <span className="text-slate-400 font-bold uppercase text-[10px] block">Staff Count</span>
+            <span className="font-black text-slate-900">{aggregateStats.staffCount} Staff</span>
           </div>
-
-          {/* Bottom Summary Bar */}
-          <div className="bg-white border-t px-6 py-3 shrink-0 flex flex-wrap items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-6 text-xs">
-              <div>
-                <span className="text-slate-400 font-bold uppercase text-[10px] block">Staff Count</span>
-                <span className="font-black text-slate-900">{aggregateStats.staffCount} Staff</span>
-              </div>
-              <div>
-                <span className="text-slate-400 font-bold uppercase text-[10px] block">Total Payable Days</span>
-                <span className="font-black text-indigo-700">{aggregateStats.totalPayableDaysSum} Days</span>
-              </div>
-              <div>
-                <span className="text-slate-400 font-bold uppercase text-[10px] block">Total Gross Salary</span>
-                <span className="font-black text-slate-900">₹{aggregateStats.totalGrossSum.toLocaleString('en-IN')}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 font-bold uppercase text-[10px] block">Total Deductions</span>
-                <span className="font-black text-rose-600">₹{aggregateStats.totalDeductionsSum.toLocaleString('en-IN')}</span>
-              </div>
-              <div>
-                <span className="text-emerald-700 font-bold uppercase text-[10px] block">Net Salary Outlay</span>
-                <span className="font-black text-emerald-700 text-sm">₹{aggregateStats.totalNetSum.toLocaleString('en-IN')}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {!isEmbedded && (
-                <Button
-                  variant="ghost"
-                  onClick={() => setOpen(false)}
-                  className="rounded-xl font-bold text-xs h-10 px-5 text-slate-600 hover:bg-slate-100"
-                >
-                  Exit Sheet
-                </Button>
-              )}
-
-              <Button
-                onClick={handleUpdateAppDirectlyFromSheet}
-                disabled={isSyncingToApp}
-                className="h-10 px-6 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg gap-2"
-              >
-                {isSyncingToApp ? (
-                  <>
-                    <RefreshCw className="h-4 w-4 animate-spin" />
-                    Updating Database...
-                  </>
-                ) : (
-                  <>
-                    <Save className="h-4 w-4" />
-                    Save & Sync to App Ledger
-                  </>
-                )}
-              </Button>
-            </div>
+          <div>
+            <span className="text-slate-400 font-bold uppercase text-[10px] block">Total Payable Days</span>
+            <span className="font-black text-indigo-700">{aggregateStats.totalPayableDaysSum} Days</span>
           </div>
+          <div>
+            <span className="text-slate-400 font-bold uppercase text-[10px] block">Total Gross Salary</span>
+            <span className="font-black text-slate-900">₹{aggregateStats.totalGrossSum.toLocaleString('en-IN')}</span>
+          </div>
+          <div>
+            <span className="text-slate-400 font-bold uppercase text-[10px] block">Total Deductions</span>
+            <span className="font-black text-rose-600">₹{aggregateStats.totalDeductionsSum.toLocaleString('en-IN')}</span>
+          </div>
+          <div>
+            <span className="text-emerald-700 font-bold uppercase text-[10px] block">Net Salary Outlay</span>
+            <span className="font-black text-emerald-700 text-sm">₹{aggregateStats.totalNetSum.toLocaleString('en-IN')}</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {!isEmbedded && (
+            <Button
+              variant="ghost"
+              onClick={() => setOpen(false)}
+              className="rounded-xl font-bold text-xs h-10 px-5 text-slate-600 hover:bg-slate-100"
+            >
+              Exit Sheet
+            </Button>
+          )}
+
+          <Button
+            onClick={handleUpdateAppDirectlyFromSheet}
+            disabled={isSyncingToApp}
+            className="h-10 px-6 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-700 text-white shadow-lg gap-2"
+          >
+            {isSyncingToApp ? (
+              <>
+                <RefreshCw className="h-4 w-4 animate-spin" />
+                Updating Database...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4" />
+                Save & Sync to App Ledger
+              </>
+            )}
+          </Button>
+        </div>
+      </div>
 
       {/* Component & Formula Override Dialog Modal */}
       <Dialog
@@ -3399,16 +3414,16 @@ export function AttendanceSpreadsheetDialog({
                             currentStatus === 'P'
                               ? 'bg-white border-slate-200'
                               : currentStatus === 'HD'
-                              ? 'bg-amber-50/50 border-amber-200'
-                              : currentStatus === 'OD'
-                              ? 'bg-sky-50/50 border-sky-200'
-                              : currentStatus === 'WO'
-                              ? 'bg-slate-100/70 border-slate-200'
-                              : currentStatus === 'H'
-                              ? 'bg-purple-50/50 border-purple-200'
-                              : currentStatus === 'LWP'
-                              ? 'bg-rose-50/50 border-rose-200'
-                              : 'bg-red-50/50 border-red-200'
+                                ? 'bg-amber-50/50 border-amber-200'
+                                : currentStatus === 'OD'
+                                  ? 'bg-sky-50/50 border-sky-200'
+                                  : currentStatus === 'WO'
+                                    ? 'bg-slate-100/70 border-slate-200'
+                                    : currentStatus === 'H'
+                                      ? 'bg-purple-50/50 border-purple-200'
+                                      : currentStatus === 'LWP'
+                                        ? 'bg-rose-50/50 border-rose-200'
+                                        : 'bg-red-50/50 border-red-200'
                           )}
                         >
                           {/* Day & Date Details */}
@@ -3418,8 +3433,8 @@ export function AttendanceSpreadsheetDialog({
                               isSun
                                 ? 'bg-slate-200 text-slate-800'
                                 : isHol
-                                ? 'bg-purple-100 text-purple-800'
-                                : 'bg-slate-900 text-white'
+                                  ? 'bg-purple-100 text-purple-800'
+                                  : 'bg-slate-900 text-white'
                             )}>
                               <span>{d}</span>
                             </div>
@@ -3433,8 +3448,8 @@ export function AttendanceSpreadsheetDialog({
                                   isSun
                                     ? 'bg-slate-200 text-slate-700'
                                     : isHol
-                                    ? 'bg-purple-100 text-purple-700'
-                                    : 'bg-slate-100 text-slate-600'
+                                      ? 'bg-purple-100 text-purple-700'
+                                      : 'bg-slate-100 text-slate-600'
                                 )}>
                                   {dayName}
                                   {isSun && ' (Sunday)'}

@@ -1910,13 +1910,25 @@ function BiometricUploadCard() {
             {/* Card 2: ⚡ Live Pull from SQL Database & Machine (Date Range Live Pool) */}
             <div className="flex flex-col items-center justify-between p-6 rounded-3xl bg-emerald-50/70 border-2 border-emerald-200 shadow-sm text-center relative overflow-hidden">
               <div className="w-full space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-1 flex-wrap">
                   <span className="text-[10px] font-black uppercase tracking-widest text-emerald-700 flex items-center gap-1">
                     <Zap className="h-3 w-3 text-amber-500 fill-amber-500" /> Option 2: Live Database & Machine Pull
                   </span>
-                  <Badge variant="outline" className="text-[9px] font-mono border-emerald-300 text-emerald-800 bg-white">
-                    {mysqlTable || 'AttendanceLogs'}
-                  </Badge>
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="outline" className="text-[9px] font-mono border-emerald-300 text-emerald-800 bg-white">
+                      {mysqlTable || 'AttendanceLogs'}
+                    </Badge>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setBiometricApiOpen(true)}
+                      className="h-6 px-2 text-[9px] font-black uppercase rounded-lg border-emerald-400 bg-white text-emerald-900 hover:bg-emerald-100 shadow-2xs gap-1"
+                      title="Configure SQL connection, server host, port, credentials & webhook API"
+                    >
+                      <Settings2 className="h-3 w-3 text-emerald-700" /> SQL & API Config
+                    </Button>
+                  </div>
                 </div>
 
                 <div className="h-16 w-16 mx-auto rounded-2xl bg-emerald-100 flex items-center justify-center text-emerald-700 shadow-inner">
@@ -1928,6 +1940,23 @@ function BiometricUploadCard() {
                   <p className="text-[11px] text-emerald-700/80">
                     Pull punches directly from connected MySQL / SQL Server table or ZKTeco machine.
                   </p>
+                </div>
+
+                {/* Active SQL & API Status Pill */}
+                <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-white/95 border border-emerald-200/90 text-left text-xs shadow-2xs">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold text-emerald-950 truncate">
+                    <Database className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    <span className="truncate">
+                      Host: <b className="font-mono text-emerald-800">{mysqlHost ? `${mysqlHost}:${mysqlPort}` : 'localhost:3306'}</b> • DB: <b className="font-mono text-emerald-800">{mysqlDatabase || 'attendance_db'}</b>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBiometricApiOpen(true)}
+                    className="text-[9px] font-black uppercase text-emerald-700 hover:text-emerald-900 underline shrink-0 flex items-center gap-0.5 ml-2"
+                  >
+                    Edit Config <Settings2 className="h-2.5 w-2.5" />
+                  </button>
                 </div>
 
                 {/* Date Range Selectors for Live Pull */}
@@ -1995,23 +2024,35 @@ function BiometricUploadCard() {
               </div>
 
               <div className="w-full pt-4 space-y-2">
-                <Button
-                  className="w-full h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-emerald-700 hover:bg-emerald-800 text-white shadow-md gap-2"
-                  onClick={handleLiveBiometricPull}
-                  disabled={isLivePulling}
-                >
-                  {isLivePulling ? (
-                    <>
-                      <RefreshCw className="h-4 w-4 animate-spin" />
-                      Querying Database & Compiling...
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="h-4 w-4 text-amber-300" />
-                      ⚡ Pull Live Data & Generate Sheet
-                    </>
-                  )}
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    className="flex-1 h-11 rounded-2xl font-black uppercase text-[10px] tracking-widest bg-emerald-700 hover:bg-emerald-800 text-white shadow-md gap-2"
+                    onClick={handleLiveBiometricPull}
+                    disabled={isLivePulling}
+                  >
+                    {isLivePulling ? (
+                      <>
+                        <RefreshCw className="h-4 w-4 animate-spin" />
+                        Querying Database & Compiling...
+                      </>
+                    ) : (
+                      <>
+                        <Zap className="h-4 w-4 text-amber-300" />
+                        ⚡ Pull Live Data & Generate Sheet
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setBiometricApiOpen(true)}
+                    className="h-11 px-3 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-emerald-300 text-emerald-800 hover:bg-emerald-100 bg-white shadow-xs gap-1.5 shrink-0"
+                    title="Configure SQL server credentials, columns & API keys"
+                  >
+                    <Settings2 className="h-4 w-4 text-emerald-700" />
+                    SQL & API Settings
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
@@ -2037,37 +2078,35 @@ function BiometricUploadCard() {
               Download Template (.xlsx)
             </Button>
 
-            {isSuperAdmin && (
-              <Button
-                type="button"
-                variant="outline"
-                className="h-11 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-emerald-300 text-emerald-800 hover:bg-emerald-50 gap-1.5 shadow-xs"
-                onClick={() => setBiometricApiOpen(true)}
-              >
-                <Settings2 className="h-3.5 w-3.5 text-emerald-600" />
-                SQL & Machine Settings
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 rounded-2xl font-bold uppercase text-[9px] tracking-wider border-emerald-300 text-emerald-800 hover:bg-emerald-50 gap-1.5 shadow-xs"
+              onClick={() => setBiometricApiOpen(true)}
+            >
+              <Settings2 className="h-3.5 w-3.5 text-emerald-600" />
+              SQL & Machine Settings
+            </Button>
           </div>
         </div>
       </CardContent>
 
       {/* Biometric Webhook & Hardware Configuration Dialog */}
       <Dialog open={biometricApiOpen} onOpenChange={setBiometricApiOpen}>
-        <DialogContent className="max-w-2xl rounded-[2rem] p-0 border-none shadow-2xl overflow-hidden bg-white">
-          <DialogHeader className="p-8 bg-slate-900 text-white pb-6">
+        <DialogContent className="max-w-4xl max-h-[92vh] rounded-[2rem] p-0 border-none shadow-2xl overflow-hidden bg-white flex flex-col">
+          <DialogHeader className="p-6 md:p-8 bg-slate-900 text-white pb-6 shrink-0">
             <div className="flex items-center gap-2 text-emerald-400 font-black uppercase tracking-widest text-[10px] mb-2">
               <Settings2 className="h-4 w-4" /> Hardware & API Settings
             </div>
-            <DialogTitle className="text-2xl font-black">Biometric Integration</DialogTitle>
+            <DialogTitle className="text-2xl font-black">Biometric & SQL Integration</DialogTitle>
             <DialogDescription className="text-slate-300">
-              Configure Webhook API for remote devices, TCP/IP for local devices, or MySQL for data handling.
+              Configure Webhook API for remote devices, TCP/IP for local devices, or MySQL/ODBC database tables.
             </DialogDescription>
           </DialogHeader>
 
-          <Tabs defaultValue="webhook" className="w-full">
-            <div className="px-8 border-b border-slate-100 bg-slate-50/50 pt-2">
-              <TabsList className="bg-transparent p-0 gap-6 h-auto">
+          <Tabs defaultValue="webhook" className="w-full flex-1 flex flex-col min-h-0 overflow-hidden">
+            <div className="px-6 md:px-8 border-b border-slate-100 bg-slate-50/50 pt-2 shrink-0">
+              <TabsList className="bg-transparent p-0 gap-4 md:gap-6 h-auto flex-wrap">
                 <TabsTrigger value="webhook" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
                   Cloud Webhook
                 </TabsTrigger>
@@ -2076,6 +2115,9 @@ function BiometricUploadCard() {
                 </TabsTrigger>
                 <TabsTrigger value="mysql" className="rounded-none border-b-2 border-transparent data-[state=active]:border-emerald-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest">
                   MySQL & SQL Table
+                </TabsTrigger>
+                <TabsTrigger value="advanced-sql" className="rounded-none border-b-2 border-transparent data-[state=active]:border-cyan-600 data-[state=active]:bg-transparent px-2 pb-3 font-black uppercase text-[10px] tracking-widest text-cyan-800 flex items-center gap-1.5">
+                  <Database className="h-3.5 w-3.5 text-cyan-600" /> Advanced SQL Console & Multi-Branch
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -2223,6 +2265,13 @@ function BiometricUploadCard() {
                   <Button onClick={() => testLocalConnection('mysql')} disabled={isTestingLocal} variant="outline" className="flex-1 h-11 font-black">
                     {isTestingLocal ? 'Testing...' : 'Test SQL Link'}
                   </Button>
+                </div>
+              </TabsContent>
+
+              {/* Advanced SQL Console & Multi-Branch Tab */}
+              <TabsContent value="advanced-sql" className="space-y-4 mt-0">
+                <div className="rounded-2xl overflow-hidden border border-slate-800 bg-slate-950 p-2 shadow-inner">
+                  <BiometricSqlConsole />
                 </div>
               </TabsContent>
             </div>
