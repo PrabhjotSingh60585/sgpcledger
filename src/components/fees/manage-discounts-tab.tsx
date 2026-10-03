@@ -10,6 +10,7 @@ import { Edit, Trash2, Eye, Search } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { AddDiscountDialog } from './add-discount-dialog';
+import { BulkOperationsDialog } from './bulk-operations-dialog';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
@@ -42,7 +43,12 @@ export default function ManageDiscountsTab() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        {!isAdmin && <AddDiscountDialog />}
+        {!isAdmin && (
+          <div className="flex items-center gap-3">
+            <AddDiscountDialog />
+            <BulkOperationsDialog initialTab="discount" />
+          </div>
+        )}
         <div className="relative w-72">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input 

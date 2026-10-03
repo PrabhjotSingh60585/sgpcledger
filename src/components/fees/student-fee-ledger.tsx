@@ -132,7 +132,14 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
     if (currentStudent && !manualReceiptNo) {
         setManualReceiptNo(`REC${Date.now().toString().slice(-6)}`);
     }
-  }, [currentStudent, manualReceiptNo]);
+    if (currentStudent?.discountId && feeDiscounts?.some(d => d.id === currentStudent.discountId)) {
+        setSelectedDiscountId(currentStudent.discountId);
+    } else if (currentStudent?.discountValue && currentStudent.discountValue > 0) {
+        if (currentStudent.discountType === 'Fixed') {
+            setManualDiscountAmount(currentStudent.discountValue);
+        }
+    }
+  }, [currentStudent, manualReceiptNo, feeDiscounts]);
 
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -178,9 +185,11 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
 
   const handleGetFee = React.useCallback(() => {
     if (!currentStudent || !feeStructures) return;
-    const structure = feeStructures.find(fs => fs.classId === currentStudent.classId && fs.section === currentStudent.section);
+    const structure = (currentStudent.feeStructureId && feeStructures.find(fs => fs.id === currentStudent.feeStructureId))
+      || feeStructures.find(fs => fs.classId === currentStudent.classId && (fs.section === currentStudent.section || fs.section === 'All' || !fs.section))
+      || feeStructures.find(fs => fs.classId === currentStudent.classId);
     if (!structure) {
-        toast({ variant: 'destructive', title: 'Logic Missing', description: 'No fee structure defined.' });
+        toast({ variant: 'destructive', title: 'Logic Missing', description: 'No fee structure defined for this student or class.' });
         return;
     }
     const endMonthIdx = MONTHS.indexOf(selectedMonth);

@@ -33,7 +33,8 @@ import {
     GraduationCap,
     Clock,
     PhoneCall,
-    BookOpen
+    BookOpen,
+    Layers
 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -51,6 +52,8 @@ import { EditStudentDialog } from './edit-student-dialog';
 import { OnlinePaymentPortal } from './online-payment-portal';
 import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
 import { ReceiptDesigner } from './receipt-designer';
+import { BulkOperationsDialog } from './bulk-operations-dialog';
+import { ImportFeeCollectionDialog } from './import-fee-collection-dialog';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -199,6 +202,8 @@ export function FeesHub() {
                                     <IndianRupee className="h-4 w-4" />
                                     Collect Fee
                                 </Button>
+                                <BulkOperationsDialog />
+                                <ImportFeeCollectionDialog />
                                 <ImportStudentsDialog />
                                 <AddStudentDialog />
                             </div>
@@ -347,6 +352,8 @@ export function FeesHub() {
                                     </SelectContent>
                                 </Select>
 
+                                <BulkOperationsDialog />
+                                <ImportFeeCollectionDialog />
                                 <AddClassDialog />
                             </div>
                         </div>
@@ -564,7 +571,10 @@ export function FeesHub() {
                                         <CardTitle className="text-base font-black text-slate-900">Fee Logic Repository</CardTitle>
                                         <CardDescription className="text-xs text-slate-500">Standardized templates for monthly billing logic and fee heads.</CardDescription>
                                     </div>
-                                    <FeeStructureDialog />
+                                    <div className="flex items-center gap-2">
+                                        <BulkOperationsDialog initialTab="structure" />
+                                        <FeeStructureDialog />
+                                    </div>
                                 </CardHeader>
                                 <CardContent className="p-0">
                                     <Table>

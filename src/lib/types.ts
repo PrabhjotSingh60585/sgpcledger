@@ -1124,6 +1124,14 @@ export type Student = {
     transportFare?: number;
     transportPickupPoint?: string;
     transportDriverContact?: string;
+    // Fee Structure & Concession Allocation
+    feeStructureId?: string;
+    feeStructureName?: string;
+    discountId?: string;
+    discountName?: string;
+    discountType?: 'Percentage' | 'Fixed';
+    discountValue?: number;
+    customFeeHeads?: { headId: string; headName: string; amount: number }[];
 };
 
 export type ClassFee = {
@@ -1184,11 +1192,15 @@ export type StudentReceipt = {
     chequeNo?: string;
     bankName?: string;
     chequeStatus?: string;
-    source?: 'cash_desk' | 'online_upi' | 'parent_portal';
+    source?: 'cash_desk' | 'online_upi' | 'parent_portal' | 'excel_import';
     utrNumber?: string;
     onlinePaymentStatus?: 'pending_verification' | 'verified' | 'rejected';
-    paymentMode?: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay';
+    paymentMode?: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online';
     status?: 'Paid' | 'Pending' | 'Cancelled' | 'Active';
+    studentName?: string;
+    admissionNo?: string;
+    className?: string;
+    section?: string;
 };
 
 export type OnlineFeePayment = {
