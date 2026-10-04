@@ -25,7 +25,7 @@ import {
   Globe
 } from 'lucide-react';
 
-export type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin';
+export type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin' | 'student';
 
 export const ROLE_PORTAL_DETAILS: Record<
   RolePortalType,
@@ -35,7 +35,7 @@ export const ROLE_PORTAL_DETAILS: Record<
     badge: string;
     badgeColor: string;
     description: string;
-    icon: typeof Building2 | typeof ShieldCheck | typeof Users | typeof ShieldAlert;
+    icon: typeof Building2 | typeof ShieldCheck | typeof Users | typeof ShieldAlert | typeof GraduationCap;
     placeholder: string;
     scope: string;
     bgAccent: string;
@@ -84,6 +84,17 @@ export const ROLE_PORTAL_DETAILS: Record<
     placeholder: 'prabhjotsinghmusic@gmail.com',
     scope: 'Root Governance & Overlord Terminal',
     bgAccent: 'from-rose-600/20 via-amber-500/10 to-transparent',
+  },
+  student: {
+    title: 'Student Login',
+    portalName: 'Student Portal',
+    badge: 'Student Access',
+    badgeColor: 'bg-blue-500 text-white font-black',
+    description: 'Log in with your registered phone number to pay fees, view your academic timetable, access diaries, and track your dues.',
+    icon: GraduationCap,
+    placeholder: '9876543210',
+    scope: 'Academic & Fee Self-Service',
+    bgAccent: 'from-blue-500/10 via-blue-500/5 to-transparent',
   },
 };
 
