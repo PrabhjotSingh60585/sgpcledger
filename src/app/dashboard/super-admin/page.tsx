@@ -32,6 +32,7 @@ import { DisasterRecovery } from '@/components/super-admin/disaster-recovery';
 import { SmtpSuperControl } from '@/components/super-admin/smtp-super-control';
 import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
 import { WorkflowSmtpControl } from '@/components/super-admin/workflow-smtp-control';
+import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
 
 type SuperAdminConfig = {
   smtpHost: string;
@@ -169,6 +170,7 @@ export function SuperAdminPageContent() {
   };
 
   const tabs: [string, string][] = [
+    ['staff_portal', isPunjabi ? 'ਸਟਾਫ਼ ਪੋਰਟਲ' : 'Staff Portal'],
     ['smtp_super_control', isPunjabi ? 'ਈਮੇਲ ਗੇਟਵੇ' : 'Email Gateway'],
     ['workflow_smtp_control', isPunjabi ? 'ਕਾਰਜ ਸੂਚਨਾਵਾਂ' : 'Workflow Alerts'],
     ['workflow_management', isPunjabi ? 'ਪ੍ਰਵਾਨਗੀਆਂ' : 'Approvals'],
@@ -236,6 +238,13 @@ export function SuperAdminPageContent() {
         </TabsList>
 
         <div className="rounded-3xl border bg-card p-6 shadow-sm">
+          {/* TAB: STAFF PORTAL */}
+          <TabsContent value="staff_portal" className="mt-0">
+             <div className="bg-white dark:bg-slate-950 rounded-3xl p-6 border shadow-sm">
+                <StaffSelfServiceDashboard />
+             </div>
+          </TabsContent>
+
           {/* TAB: CENTRAL SMTP ROOT CONTROL */}
           <TabsContent value="smtp_super_control" className="mt-0">
             <SmtpSuperControl />

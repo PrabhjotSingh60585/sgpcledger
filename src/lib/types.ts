@@ -23,6 +23,8 @@ export type TeamMember = {
   name: string;
   email: string;
   role: string;
+  systemRole?: string;
+  secondaryRole?: 'none' | 'superadmin' | 'admin' | 'branch' | 'user' | null;
   createdBy: string;
   branchId: string;
   assignedDuties?: { [key: string]: boolean };
@@ -121,6 +123,7 @@ export type UserProfile = {
   signatureURL?: string;
   subheader?: string;
   role?: 'superadmin' | 'super-admin' | 'admin' | 'branch' | 'user' | 'hr' | 'payroll_officer' | 'staff';
+  secondaryRole?: 'none' | 'superadmin' | 'admin' | 'branch' | 'user';
   designation?: string;
   employeeId?: string;
   branchId?: string;

@@ -11,6 +11,7 @@ export interface ProvisionUserParams {
   email: string;
   temporaryPassword: string;
   role?: 'admin' | 'branch' | 'user' | 'superadmin';
+  secondaryRole?: 'none' | 'admin' | 'branch' | 'user' | 'superadmin';
   designation?: string;
   branchId?: string;
   assignedPresetId?: string;
@@ -76,6 +77,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
     phone,
     db,
     allUsers = [],
+    secondaryRole = 'none',
   } = params;
 
   if (!email || !email.includes('@')) {
@@ -110,6 +112,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
         email: cleanEmail,
         temporaryPassword,
         role: targetRole,
+        secondaryRole,
         designation,
         branchId,
         assignedPresetId,
@@ -220,10 +223,10 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
 
     // Save profile to Firestore
     const userProfileData: Record<string, any> = {
-      uid: finalUid,
       displayName: cleanName,
       email: cleanEmail,
       role: targetRole,
+      secondaryRole: secondaryRole === 'none' ? null : secondaryRole,
       designation: designation,
       createdBy: inviterId || 'system',
       branchId: finalBranchId,
@@ -256,11 +259,12 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
         await setDoc(doc(firestoreDb, 'users', finalUid), userProfileData, { merge: true });
         await setDoc(
           doc(firestoreDb, 'teamMembers', finalUid),
-          {
             id: finalUid,
             name: cleanName,
             email: cleanEmail,
             role: designation,
+            systemRole: targetRole,
+            secondaryRole: secondaryRole === 'none' ? null : secondaryRole,
             branchId: finalBranchId,
             assignedPresetId,
             assignedDuties,
@@ -328,9 +332,9 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
       message: `User account "${cleanName}" (${cleanEmail}) provisioned successfully.`,
       user: {
         uid: finalUid,
-        displayName: cleanName,
         email: cleanEmail,
         role: targetRole,
+        secondaryRole: secondaryRole === 'none' ? undefined : secondaryRole,
         designation: designation,
         branchId: finalBranchId,
         temporaryPassword: temporaryPassword,
@@ -340,9 +344,16 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
     };
   } catch (fallbackErr: any) {
     console.error('[User Provisioning Fallback Error]:', fallbackErr);
+    let friendlyError = fallbackErr?.message || 'Could not provision user account.';
+    if (friendlyError.includes('email-already-in-use') || friendlyError.includes('email already in use') || fallbackErr?.code === 'auth/email-already-in-use') {
+      friendlyError = 'User already exists with this email address.';
+    } else {
+      friendlyError = friendlyError.replace(/Firebase.*?: /ig, '');
+    }
+    
     return {
       success: false,
-      error: fallbackErr?.message || 'Could not provision user account.',
+      error: friendlyError,
     };
   }
 }

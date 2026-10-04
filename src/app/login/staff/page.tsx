@@ -24,7 +24,6 @@ export default function StaffLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [staffId, setStaffId] = useState('');
   const [branchCode, setBranchCode] = useState('');
   const [staffCategory, setStaffCategory] = useState('Teaching');
 
@@ -101,11 +100,9 @@ export default function StaffLoginPage() {
 
         try {
             const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-            // Create user document mapped with staff id
             await setDoc(doc(firestore, 'users', cred.user.uid), {
                 name,
                 displayName: name,
-                staffId,
                 branchCode,
                 staffCategory,
                 role: 'user', // default staff role
@@ -116,7 +113,13 @@ export default function StaffLoginPage() {
             toast({ title: 'Staff Signup Successful ✅', description: `Welcome, ${name}.` });
             router.push('/dashboard');
         } catch (err: any) {
-            toast({ variant: 'destructive', title: 'Signup Failed', description: err.message || 'Could not create account.' });
+            let friendlyError = err.message || 'Could not create account.';
+            if (friendlyError.includes('email-already-in-use') || friendlyError.includes('email already exists') || err?.code === 'auth/email-already-in-use') {
+              friendlyError = 'User already exists with this email address. Please sign in instead.';
+            } else {
+              friendlyError = friendlyError.replace(/Firebase.*?: /ig, '');
+            }
+            toast({ variant: 'destructive', title: 'Signup Failed', description: friendlyError });
         } finally {
             setIsSubmitting(false);
         }
@@ -292,19 +295,6 @@ export default function StaffLoginPage() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff ID</Label>
-                        <Input
-                          type="text"
-                          placeholder="e.g. STF-1234"
-                          value={staffId}
-                          onChange={e => setStaffId(e.target.value)}
-                          required
-                          disabled={isSubmitting}
-                          className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
-                          style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
-                        />
-                      </div>
-                      <div className="space-y-2">
                         <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Category</Label>
                         <Select value={staffCategory} onValueChange={setStaffCategory} disabled={isSubmitting}>
                           <SelectTrigger className="h-12 rounded-xl text-white font-medium bg-[#10b9890a] border border-[#10b98938]">
@@ -372,7 +362,7 @@ export default function StaffLoginPage() {
                 <Button
                   id="staff-auth-btn"
                   type="submit"
-                  disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked) || !email || !password || (isSignUp && (!name || !staffId || !branchCode))}
+                  disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked) || !email || !password || (isSignUp && (!name || !branchCode))}
                   className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
                   style={{ background: 'linear-gradient(135deg, #059669 0%, #10b981 50%, #0d9488 100%)', boxShadow: '0 8px 32px rgba(16,185,129,0.35)' }}
                 >

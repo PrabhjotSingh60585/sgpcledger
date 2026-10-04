@@ -131,6 +131,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
   const [email, setEmail] = React.useState('');
   const [phone, setPhone] = React.useState('');
   const [targetRole, setTargetRole] = React.useState<'user' | 'branch' | 'admin'>('user');
+  const [secondaryRole, setSecondaryRole] = React.useState<'none' | 'admin' | 'branch' | 'user' | 'superadmin'>('none');
   const [designationId, setDesignationId] = React.useState<string>('');
   const [customDesignation, setCustomDesignation] = React.useState<string>('');
   const [temporaryPassword, setTemporaryPassword] = React.useState<string>(generateSecureTempPassword());
@@ -235,6 +236,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
 
     // Role
     setTargetRole('user');
+    setSecondaryRole('none');
 
     // Branch ID if assigned
     if ((emp as any).branchId) {
@@ -310,6 +312,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
     setEmail('');
     setPhone('');
     setTargetRole('user');
+    setSecondaryRole('none');
     setDesignationId('');
     setCustomDesignation('');
     setTemporaryPassword(generateSecureTempPassword());
@@ -385,6 +388,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
         phone: phone.trim() || undefined,
         temporaryPassword: temporaryPassword,
         role: targetRole,
+        secondaryRole: secondaryRole,
         designation: effectiveDesignation,
         branchId: effectiveBranchId,
         adminId: resolvedAdminId,
@@ -937,6 +941,43 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
                         </SelectItem>
                         <SelectItem value="admin" className="font-bold">
                           Administrator (Global Auditor)
+                        </SelectItem>
+                      </>
+                    )}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Secondary Role */}
+              <div className="space-y-2">
+                <Label className="text-xs font-black uppercase text-foreground tracking-wider flex items-center gap-1.5">
+                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+                  Secondary System Role
+                </Label>
+                <Select
+                  value={secondaryRole}
+                  onValueChange={(val: any) => setSecondaryRole(val)}
+                >
+                  <SelectTrigger className="h-11 rounded-xl bg-muted/30 border font-bold text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-2xl shadow-2xl">
+                    <SelectItem value="none" className="font-bold">
+                      None (Single Role)
+                    </SelectItem>
+                    <SelectItem value="user" className="font-bold">
+                      Staff Member (Standard Access)
+                    </SelectItem>
+                    {isAdmin && (
+                      <>
+                        <SelectItem value="branch" className="font-bold">
+                          Branch Hub (Institutional Office)
+                        </SelectItem>
+                        <SelectItem value="admin" className="font-bold">
+                          Administrator (Global Auditor)
+                        </SelectItem>
+                        <SelectItem value="superadmin" className="font-bold text-amber-500">
+                          Super Admin (Command Center)
                         </SelectItem>
                       </>
                     )}
