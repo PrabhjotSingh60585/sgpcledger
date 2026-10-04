@@ -270,16 +270,26 @@ export function ImportSalaryDialog({
     if (!employees || employees.length === 0) return undefined;
 
     const rowSr = Number(rawRow.srNo || rawRow.sr || rawRow['sr.'] || rawRow['sr.no.'] || rawRow['srno']);
-    const rowEmpId = String(rawRow.employeeId || rawRow.empid || rawRow.id || rawRow.biometricId || '').trim();
+    const rowEmpId = String(
+      rawRow.staffId ||
+        rawRow.employeeId ||
+        rawRow.empid ||
+        rawRow.id ||
+        rawRow.biometricId ||
+        ''
+    )
+      .trim()
+      .toLowerCase();
     const rowName = String(rawRow.name || rawRow.staffName || rawRow.employeeName || rawRow.identityName || '').trim();
     const rowAccount = String(rawRow.accountNumber || rawRow.accountNo || rawRow.acNo || '').replace(/\s+/g, '');
 
-    // 1. Match by Biometric / Employee ID
+    // 1. Match by Staff / Employee ID, biometric ID, or employee document ID
     if (rowEmpId) {
       const match = employees.find(
         (e) =>
-          e.id === rowEmpId ||
-          (e.biometricId && String(e.biometricId).trim() === rowEmpId)
+          String(e.employeeId || '').trim().toLowerCase() === rowEmpId ||
+          String(e.biometricId || '').trim().toLowerCase() === rowEmpId ||
+          e.id.toLowerCase() === rowEmpId
       );
       if (match) return match;
     }
@@ -377,7 +387,14 @@ export function ImportSalaryDialog({
         const matchedEmp = matchEmployee({
           srNo,
           name: nameRaw,
-          employeeId: cleanRow.empid || cleanRow.employeeid || cleanRow.biometricid || cleanRow.empidbiometricid || cleanRow.id,
+          staffId:
+            cleanRow.staffid ||
+            cleanRow.staffnumber ||
+            cleanRow.employeeid ||
+            cleanRow.empid ||
+            cleanRow.biometricid ||
+            cleanRow.empidbiometricid ||
+            cleanRow.id,
           accountNumber: cleanRow.accountnumber || cleanRow.accountno || cleanRow.acno,
         });
 
