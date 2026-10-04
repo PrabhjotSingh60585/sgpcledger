@@ -1048,6 +1048,122 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                     </Button>
                 </div>
 
+                {/* ─── Compact Sticky Filter Bar (applies to all tabs) ─── */}
+                <div className="flex flex-wrap items-center gap-3 px-8 py-3 bg-slate-50/80 border-b text-slate-900 backdrop-blur-sm">
+                    {/* Date Range */}
+                    <div className="flex items-center gap-1.5">
+                        <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Period:</span>
+                        <Select value={String(startMonth)} onValueChange={v => { setStartMonth(Number(v)); setAllMonths(false); }}>
+                            <SelectTrigger disabled={allMonths} className="h-7 w-24 rounded-lg bg-white border border-slate-200 shadow-sm font-bold text-[10px] text-slate-900">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl shadow-2xl text-slate-900">
+                                {Array.from({length:12}, (_,i)=>i+1).map(m=>(
+                                    <SelectItem key={m} value={String(m)} className="font-bold text-xs">{format(new Date(2000,m-1,1), 'MMM')}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <span className="text-[9px] text-slate-400 font-black">→</span>
+                        <Select value={String(endMonth)} onValueChange={v => { setEndMonth(Number(v)); setAllMonths(false); }}>
+                            <SelectTrigger disabled={allMonths} className="h-7 w-24 rounded-lg bg-white border border-slate-200 shadow-sm font-bold text-[10px] text-slate-900">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl shadow-2xl text-slate-900">
+                                {Array.from({length:12}, (_,i)=>i+1).map(m=>(
+                                    <SelectItem key={m} value={String(m)} className="font-bold text-xs" disabled={m < startMonth}>{format(new Date(2000,m-1,1), 'MMM')}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                        <Select value={String(year)} onValueChange={v => setYear(Number(v))}>
+                            <SelectTrigger className="h-7 w-16 rounded-lg bg-white border border-slate-200 shadow-sm font-bold text-[10px] text-slate-900">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl shadow-2xl text-slate-900">
+                                {[2024, 2025, 2026, 2027].map(y=><SelectItem key={y} value={String(y)} className="font-bold text-xs">{y}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+                        <button
+                            type="button"
+                            onClick={() => setAllMonths(!allMonths)}
+                            className={cn("h-7 px-2 rounded-lg text-[9px] font-black uppercase transition-colors border", allMonths ? "bg-primary text-white border-primary" : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100")}
+                        >
+                            {allMonths ? "All ✓" : "All"}
+                        </button>
+                    </div>
+
+                    <div className="h-5 w-px bg-slate-200" />
+
+                    {/* Department Filter */}
+                    <div className="flex items-center gap-1.5">
+                        <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Dept:</span>
+                        <Select onValueChange={setGroupFilter} value={groupFilter}>
+                            <SelectTrigger className="h-7 w-36 rounded-lg bg-white border border-slate-200 shadow-sm font-bold text-[10px] text-slate-900">
+                                <SelectValue placeholder="All" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl shadow-2xl text-slate-900">
+                                <SelectItem value="all" className="font-bold text-xs">All Departments</SelectItem>
+                                <SelectItem value="unassigned" className="font-bold text-xs">Unassigned</SelectItem>
+                                {sortedGroups.map(g=>(
+                                    <SelectItem key={g.id} value={g.id} className="font-bold text-xs">{g.name}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="h-5 w-px bg-slate-200" />
+
+                    {/* Staff Selection */}
+                    <div className="flex items-center gap-1.5">
+                        <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Staff:</span>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline" className="h-7 rounded-lg border border-slate-200 font-bold text-[10px] shadow-sm px-3 text-slate-900 bg-white gap-1.5">
+                                    {selectedEmployeeIds.length === 0 ? "All Staff" : `${selectedEmployeeIds.length} Selected`}
+                                    <ChevronRight className="h-3 w-3 opacity-40" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent className="w-64 rounded-xl shadow-2xl text-slate-900" align="start">
+                                <DropdownMenuLabel className="text-[9px] font-black uppercase">Select Staff Members</DropdownMenuLabel>
+                                <div className="p-1.5 flex gap-1">
+                                    <Button variant="ghost" size="sm" className="flex-1 text-[9px] font-black uppercase h-6" onClick={() => setSelectedEmployeeIds(employees.map(e => e.id))}>All</Button>
+                                    <Button variant="ghost" size="sm" className="flex-1 text-[9px] font-black uppercase h-6" onClick={() => setSelectedEmployeeIds([])}>Clear</Button>
+                                </div>
+                                <DropdownMenuSeparator />
+                                <ScrollArea className="h-52 text-slate-900">
+                                    {employees.map(e => (
+                                        <DropdownMenuCheckboxItem
+                                            key={e.id}
+                                            checked={selectedEmployeeIds.includes(e.id)}
+                                            onCheckedChange={checked => checked ? setSelectedEmployeeIds(p => [...p, e.id]) : setSelectedEmployeeIds(p => p.filter(id => id !== e.id))}
+                                            className="font-bold text-xs text-slate-900"
+                                        >
+                                            {e.srNo}. {e.name}
+                                        </DropdownMenuCheckboxItem>
+                                    ))}
+                                </ScrollArea>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                        {selectedEmployeeIds.length > 0 && (
+                            <button type="button" onClick={() => setSelectedEmployeeIds([])} className="h-5 w-5 rounded-full bg-slate-200 hover:bg-red-100 hover:text-red-600 flex items-center justify-center text-slate-500 transition-colors">
+                                <X className="h-3 w-3" />
+                            </button>
+                        )}
+                    </div>
+
+                    {/* Search */}
+                    <div className="flex items-center gap-1.5 ml-auto">
+                        <div className="relative">
+                            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-slate-400" />
+                            <Input
+                                placeholder="Search name..."
+                                value={searchQuery}
+                                onChange={e => setSearchQuery(e.target.value)}
+                                className="h-7 pl-6 pr-3 rounded-lg bg-white border border-slate-200 shadow-sm font-bold text-[10px] text-slate-900 w-36"
+                            />
+                        </div>
+                    </div>
+                </div>
+
                 <Accordion type="multiple" defaultValue={['pending-approval', 'approved', 'drafts', 'on-hold']} className="w-full text-slate-900">
                     {/* Draft Salaries */}
                     {(statusFilter === 'all' || statusFilter === 'draft') && (
