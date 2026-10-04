@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils';
 import { ROLE_PORTAL_DETAILS, INSTITUTION_CATEGORIES, EXTENDED_FEATURES, type RolePortalType } from '@/components/auth/login-constants';
 
 export default function LoginLandingPage() {
-  const visibleRoles: RolePortalType[] = ['student', 'branch', 'admin', 'staff']; // Super Admin is hidden from main page
+  const visibleRoles: RolePortalType[] = ['branch', 'admin', 'staff', 'student']; // Super Admin is hidden from main page
 
   return (
     <main className="min-h-screen bg-[#020813] selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden flex flex-col justify-between relative">
@@ -108,7 +108,7 @@ export default function LoginLandingPage() {
           </div>
 
           {/* PROMINENT FLOATING PORTAL CARDS */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3 gap-6 2xl:gap-8 pt-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 2xl:gap-6 pt-4">
             {visibleRoles.map((roleKey) => {
               const portal = ROLE_PORTAL_DETAILS[roleKey];
               const Icon = portal.icon;
