@@ -612,6 +612,27 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             <Settings className="h-3.5 w-3.5 text-primary" />
             <span>Gmail Gateway</span>
           </Button>
+          {isBranch && !isAdmin && currentUserProfile && (
+            <div className="flex items-center gap-2 mr-2">
+              <div className="relative">
+                <Input 
+                  placeholder="Set Branch Code" 
+                  defaultValue={currentUserProfile.branchCode || ''}
+                  className="h-9 w-32 rounded-xl text-xs font-bold uppercase placeholder:normal-case"
+                  onBlur={(e) => {
+                    const newCode = e.target.value.trim().toUpperCase();
+                    if (newCode !== (currentUserProfile.branchCode || '')) {
+                       updateUserProfile({ branchCode: newCode });
+                    }
+                  }}
+                  title="Students will use this code to sign up for your branch"
+                />
+              </div>
+              <span className="text-[10px] uppercase font-black tracking-wider text-muted-foreground/70">
+                Student Branch Code
+              </span>
+            </div>
+          )}
           {(currentUserRole === 'admin' || isSuperAdmin) && (
             <BackendAccountManagerDialog />
           )}

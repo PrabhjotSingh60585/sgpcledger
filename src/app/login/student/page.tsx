@@ -208,7 +208,7 @@ export default function StudentLoginPage() {
                         </div>
                         <Input
                           type="text"
-                          placeholder="BAS"
+                          placeholder="Code"
                           value={branchCode}
                           onChange={e => setBranchCode(e.target.value)}
                           required

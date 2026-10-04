@@ -42,6 +42,7 @@ import { checkEmployeeIncrementEligibility } from '@/lib/salary-increment-policy
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { GoogleSheetSalarySyncDialog } from '@/components/salary/google-sheet-salary-sync-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
+import { AdvancedSalaryCalculatorDialog } from '@/components/salary/advanced-salary-calculator-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
