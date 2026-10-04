@@ -132,12 +132,12 @@ function Bulk2FADialog({
 export function UserManagementClient() {
   const searchParams = useSearchParams();
   const paramTab = searchParams.get('tab');
-  const [activeTab, setActiveTab] = React.useState<string>(paramTab || 'members');
+  const getAllowedTab = (tab: string | null) =>
+    tab === 'permissions' || tab === 'onboard' ? tab : 'members';
+  const [activeTab, setActiveTab] = React.useState<string>(getAllowedTab(paramTab));
 
   React.useEffect(() => {
-    if (paramTab) {
-      setActiveTab(paramTab);
-    }
+    setActiveTab(getAllowedTab(paramTab));
   }, [paramTab]);
 
   const { teamMembers, employees, branches, linkEmployeeToUser, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction, isSuperAdmin } = useData();
@@ -733,13 +733,6 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               <Users className="h-3.5 w-3.5" />
               <span>User Directory</span>
             </TabsTrigger>
-            <TabsTrigger
-              value="onboard"
-              className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all text-primary data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm"
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              <span>Enroll / Onboard Staff</span>
-            </TabsTrigger>
             {(isAdmin || isBranch) && (
               <TabsTrigger
                 value="permissions"
@@ -747,37 +740,6 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
                 <span>Permissions</span>
-              </TabsTrigger>
-            )}
-            <TabsTrigger
-              value="invites"
-              className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-            >
-              <Mail className="h-3.5 w-3.5" />
-              <span>Pending Invites</span>
-              {pendingInvites.length > 0 && (
-                <Badge className="h-4 min-w-[16px] px-1 bg-amber-500 text-slate-950 font-black text-[8px] rounded-full">
-                  {pendingInvites.length}
-                </Badge>
-              )}
-            </TabsTrigger>
-            <TabsTrigger
-              value="security-2fa"
-              className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-            >
-              <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
-              <span>2FA Security</span>
-              <Badge className="h-4 min-w-[16px] px-1.5 bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-black text-[8px] rounded-full">
-                {active2FACount}/{totalUsersCount}
-              </Badge>
-            </TabsTrigger>
-            {(isAdmin || isBranch) && (
-              <TabsTrigger
-                value="roles"
-                className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-              >
-                <Briefcase className="h-3.5 w-3.5" />
-                <span>Designations</span>
               </TabsTrigger>
             )}
           </TabsList>

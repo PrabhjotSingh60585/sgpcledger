@@ -78,6 +78,7 @@ import {
 import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-documents-dialog';
 import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
+import { LinkStaffAccountDialog } from '@/components/staff-documents/link-staff-account-dialog';
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { EightyNineDaySchedulerDialog } from '@/components/salary/eighty-nine-day-scheduler-dialog';
 import { calculate89DayEndDate, format89DayShortDate } from '@/lib/eighty-nine-days';
@@ -1061,7 +1062,7 @@ export function EditEmployeeDialog({ employee }: { employee: Employee }) {
 }
 
 export default function EmployeesTab() {
-  const { employees, isLoading, employeeGroups, getGroupName, salaryStructures, shifts, currentUserRole, parties, deleteEmployee, roles } = useData();
+  const { employees, isLoading, employeeGroups, getGroupName, salaryStructures, shifts, currentUserRole, parties, deleteEmployee, roles, allUsers, branches, linkEmployeeToUser } = useData();
   const isAdmin = currentUserRole === "admin";
   const [groupFilter, setGroupFilter] = React.useState("all");
   const [searchQuery, setSearchQuery] = React.useState("");
@@ -1293,6 +1294,12 @@ Identify any staff members with missing or invalid records and generate a struct
                         />
                         {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
                           <>
+                            <LinkStaffAccountDialog
+                              employee={employee}
+                              users={allUsers}
+                              branches={branches}
+                              onLink={linkEmployeeToUser}
+                            />
                             <AddStaffDossierDialog
                               employeeToEdit={employee}
                               trigger={

@@ -274,15 +274,17 @@ export default function PermissionsTab() {
     
     if (currentUserRole === 'branch') {
         const branchContextId = currentUserProfile?.branchId || currentUser.uid;
+        const branchCode = currentUserProfile?.branchCode?.trim().toUpperCase();
         list = list.filter(u => 
             u.role !== 'admin' && 
-            ((Boolean(u.branchId) && (
+            (
               u.branchId === branchContextId ||
               u.branchId === currentUserProfile?.branchCode ||
               u.branchId === currentUserProfile?.email ||
               u.branchId === currentUser.uid ||
-              u.branchCode?.trim().toUpperCase() === currentUserProfile?.branchCode?.trim().toUpperCase()
-            )) || u.createdBy === currentUser.uid)
+              (Boolean(branchCode) && u.branchCode?.trim().toUpperCase() === branchCode) ||
+              u.createdBy === currentUser.uid
+            )
         );
     }
 
@@ -291,7 +293,8 @@ export default function PermissionsTab() {
       list = list.filter(u => 
         (u.displayName || '').toLowerCase().includes(q) || 
         (u.email || '').toLowerCase().includes(q) ||
-        (u.designation || '').toLowerCase().includes(q)
+        (u.designation || '').toLowerCase().includes(q) ||
+        u.uid.toLowerCase().includes(q)
       );
     }
     return list.sort((a,b) => (a.displayName || '').localeCompare(b.displayName || ''));

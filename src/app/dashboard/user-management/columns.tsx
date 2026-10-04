@@ -76,6 +76,7 @@ function StaffDossierLinkDialog({
         employee.employeeId,
         employee.biometricId,
         employee.srNo,
+        employee.id,
         employee.name,
         employee.designation,
       ].some((value) => String(value || '').toLowerCase().includes(query));
