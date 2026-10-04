@@ -259,6 +259,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
         await setDoc(doc(firestoreDb, 'users', finalUid), userProfileData, { merge: true });
         await setDoc(
           doc(firestoreDb, 'teamMembers', finalUid),
+          {
             id: finalUid,
             name: cleanName,
             email: cleanEmail,
