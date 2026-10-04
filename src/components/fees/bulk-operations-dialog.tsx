@@ -41,9 +41,18 @@ import {
 interface BulkOperationsDialogProps {
   initialTab?: 'structure' | 'discount' | 'transport';
   trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
 }
 
-export function BulkOperationsDialog({ initialTab = 'structure', trigger }: BulkOperationsDialogProps) {
+export function BulkOperationsDialog({
+  initialTab = 'structure',
+  trigger,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
+}: BulkOperationsDialogProps) {
   const { 
     students, 
     classFees, 
@@ -56,7 +65,12 @@ export function BulkOperationsDialog({ initialTab = 'structure', trigger }: Bulk
   } = useData();
   const { toast } = useToast();
 
-  const [open, setOpen] = React.useState(false);
+  const [internalOpen, setInternalOpen] = React.useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
   const [activeTab, setActiveTab] = React.useState<'structure' | 'discount' | 'transport'>(initialTab);
   const [isProcessing, setIsProcessing] = React.useState(false);
 
@@ -393,18 +407,20 @@ export function BulkOperationsDialog({ initialTab = 'structure', trigger }: Bulk
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger ? (
-          trigger
-        ) : (
-          <Button 
-            className="rounded-2xl font-black shadow-md bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white gap-2 h-11 px-5"
-          >
-            <Layers className="h-4 w-4" />
-            <span>Bulk Allocation Hub</span>
-          </Button>
-        )}
-      </DialogTrigger>
+      {!hideTrigger && (
+        <DialogTrigger asChild>
+          {trigger ? (
+            trigger
+          ) : (
+            <Button
+              className="rounded-2xl font-black shadow-md bg-gradient-to-r from-indigo-600 via-purple-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white gap-2 h-11 px-5"
+            >
+              <Layers className="h-4 w-4" />
+              <span>Bulk Allocation Hub</span>
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
 
       <DialogContent className="sm:max-w-[95vw] w-full max-h-[92vh] overflow-hidden flex flex-col p-0 rounded-[2rem] border-none shadow-2xl text-slate-900 bg-white">
         {/* Header */}

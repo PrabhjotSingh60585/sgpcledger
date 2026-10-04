@@ -85,10 +85,23 @@ const studentFormSchema = z.object({
 
 type FormValues = z.infer<typeof studentFormSchema>;
 
-export function AddStudentDialog() {
+export function AddStudentDialog({
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+} = {}) {
   const { addStudent, classFees, transportRoutes } = useData();
   const { toast } = useToast();
-  const [open, setOpen] = React.useState(false);
+  const [internalOpen, setInternalOpen] = React.useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [photoPreview, setPhotoPreview] = React.useState<string | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -191,11 +204,13 @@ export function AddStudentDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button className="rounded-2xl font-black shadow-xl bg-orange-500 hover:bg-orange-600 text-white">
-          <UserPlus className="mr-2 h-4 w-4" /> New Admission
-        </Button>
-      </DialogTrigger>
+      {!hideTrigger && (
+        <DialogTrigger asChild>
+          <Button className="rounded-2xl font-black shadow-xl bg-orange-500 hover:bg-orange-600 text-white">
+            <UserPlus className="mr-2 h-4 w-4" /> New Admission
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-[1200px] h-[90vh] max-h-[95vh] flex flex-col overflow-hidden rounded-[3rem] border-none shadow-2xl p-0 text-slate-900">
         <DialogHeader className="p-10 pb-6 bg-orange-500/5 shrink-0">
           <DialogTitle className="text-3xl font-black tracking-tighter text-slate-900 uppercase">Student Admission Registry</DialogTitle>

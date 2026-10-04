@@ -74,11 +74,26 @@ interface ParsedReceiptRow {
   matchReason: string;
 }
 
-export function ImportFeeCollectionDialog({ trigger }: { trigger?: React.ReactNode }) {
+export function ImportFeeCollectionDialog({
+  trigger,
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
+}: {
+  trigger?: React.ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+}) {
   const { students, classFees, addStudentReceiptsBatch, currentUserProfile, currentUserRole } = useData();
   const { toast } = useToast();
 
-  const [open, setOpen] = React.useState(false);
+  const [internalOpen, setInternalOpen] = React.useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
   const [file, setFile] = React.useState<File | null>(null);
   const [isParsing, setIsParsing] = React.useState(false);
   const [isImporting, setIsImporting] = React.useState(false);
@@ -532,18 +547,20 @@ export function ImportFeeCollectionDialog({ trigger }: { trigger?: React.ReactNo
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger ? (
-          trigger
-        ) : (
-          <Button 
-            className="rounded-2xl font-black shadow-md bg-emerald-600 hover:bg-emerald-700 text-white gap-2 h-11 px-5"
-          >
-            <FileSpreadsheet className="h-4 w-4" />
-            <span>Upload Fee Collection (Excel)</span>
-          </Button>
-        )}
-      </DialogTrigger>
+      {!hideTrigger && (
+        <DialogTrigger asChild>
+          {trigger ? (
+            trigger
+          ) : (
+            <Button
+              className="rounded-2xl font-black shadow-md bg-emerald-600 hover:bg-emerald-700 text-white gap-2 h-11 px-5"
+            >
+              <FileSpreadsheet className="h-4 w-4" />
+              <span>Upload Fee Collection (Excel)</span>
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
 
       <DialogContent className="sm:max-w-[95vw] w-full max-h-[94vh] overflow-hidden flex flex-col p-0 rounded-[2rem] border-none shadow-2xl text-slate-900 bg-white">
         {/* Header */}

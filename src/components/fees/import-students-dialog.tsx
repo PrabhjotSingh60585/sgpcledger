@@ -19,9 +19,22 @@ import * as XLSX from 'xlsx';
 import { Upload, FileDown, Loader2 } from 'lucide-react';
 import { format, isValid, parseISO } from 'date-fns';
 
-export function ImportStudentsDialog() {
+export function ImportStudentsDialog({
+  open: controlledOpen,
+  onOpenChange,
+  hideTrigger = false,
+}: {
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  hideTrigger?: boolean;
+} = {}) {
   const { classFees, addStudentsBatch } = useData();
-  const [open, setOpen] = React.useState(false);
+  const [internalOpen, setInternalOpen] = React.useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (nextOpen: boolean) => {
+    if (controlledOpen === undefined) setInternalOpen(nextOpen);
+    onOpenChange?.(nextOpen);
+  };
   const { toast } = useToast();
   const [file, setFile] = React.useState<File | null>(null);
   const [isImporting, setIsImporting] = React.useState(false);
@@ -161,11 +174,13 @@ export function ImportStudentsDialog() {
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button variant="outline" className="rounded-xl font-bold border-orange-200 text-orange-700 hover:bg-orange-50">
-          <Upload className="mr-2 h-4 w-4" /> Bulk Admission
-        </Button>
-      </DialogTrigger>
+      {!hideTrigger && (
+        <DialogTrigger asChild>
+          <Button variant="outline" className="rounded-xl font-bold border-orange-200 text-orange-700 hover:bg-orange-50">
+            <Upload className="mr-2 h-4 w-4" /> Bulk Admission
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="sm:max-w-lg rounded-[2rem] border-none shadow-2xl">
         <DialogHeader>
           <DialogTitle className="text-2xl font-black">Student Registry Import</DialogTitle>

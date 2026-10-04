@@ -34,7 +34,10 @@ import {
     Clock,
     PhoneCall,
     BookOpen,
-    Layers
+    Layers,
+    FileSpreadsheet,
+    Upload,
+    ArrowRight
 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -62,6 +65,65 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 0,
 });
 
+type FeeActionTab = 'collect' | 'allocation' | 'collection-import' | 'bulk-admission' | 'admission';
+type FeeWorkflowAction = Exclude<FeeActionTab, 'collect'>;
+
+const feeActionTabs: {
+    id: FeeActionTab;
+    label: string;
+    description: string;
+    launchLabel: string;
+    icon: typeof IndianRupee;
+    accent: string;
+    iconColor: string;
+}[] = [
+    {
+        id: 'collect',
+        label: 'Collect Fee',
+        description: 'Find a student and open their fee ledger.',
+        launchLabel: 'Search student ledger',
+        icon: IndianRupee,
+        accent: 'data-[state=active]:border-orange-400',
+        iconColor: 'text-orange-400',
+    },
+    {
+        id: 'allocation',
+        label: 'Bulk Allocation Hub',
+        description: 'Assign fee structures, concessions, or transport to selected students.',
+        launchLabel: 'Open Bulk Allocation Hub',
+        icon: Layers,
+        accent: 'data-[state=active]:border-violet-400',
+        iconColor: 'text-violet-300',
+    },
+    {
+        id: 'collection-import',
+        label: 'Upload Fee Collection (Excel)',
+        description: 'Import historical or already-received fee collections from a spreadsheet.',
+        launchLabel: 'Upload Fee Collection',
+        icon: FileSpreadsheet,
+        accent: 'data-[state=active]:border-emerald-400',
+        iconColor: 'text-emerald-300',
+    },
+    {
+        id: 'bulk-admission',
+        label: 'Bulk Admission',
+        description: 'Add a student roster by uploading the admission workbook.',
+        launchLabel: 'Open Bulk Admission',
+        icon: Upload,
+        accent: 'data-[state=active]:border-amber-400',
+        iconColor: 'text-amber-300',
+    },
+    {
+        id: 'admission',
+        label: 'New Admission',
+        description: 'Create a single student record using the admission registry.',
+        launchLabel: 'Start New Admission',
+        icon: UserPlus,
+        accent: 'data-[state=active]:border-sky-400',
+        iconColor: 'text-sky-300',
+    },
+];
+
 export function FeesHub() {
     const db = useFirestore();
     const { students, studentReceipts, classFees, feeStructures, currentUserRole, currentUserProfile } = useData();
@@ -72,6 +134,9 @@ export function FeesHub() {
     const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
     const [selectedStudentType, setSelectedStudentType] = React.useState<string>('all');
     const [pendingOnlineCount, setPendingOnlineCount] = React.useState<number>(0);
+    const [activeAction, setActiveAction] = React.useState<FeeActionTab>('collect');
+    const [openAction, setOpenAction] = React.useState<FeeWorkflowAction | null>(null);
+    const [feeStudentSearch, setFeeStudentSearch] = React.useState('');
 
     const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
 
@@ -142,8 +207,41 @@ export function FeesHub() {
         return list.sort((a,b) => a.name.localeCompare(b.name));
     }, [students, searchQuery, selectedClassId, selectedStudentType]);
 
+    const feeStudentResults = React.useMemo(() => {
+        const queryText = feeStudentSearch.trim().toLowerCase();
+        return [...(students || [])]
+            .filter(student => {
+                if (!queryText) return true;
+                return [
+                    student.name,
+                    student.admissionNo,
+                    student.fatherName,
+                    student.phoneNumber,
+                ].some(value => String(value || '').toLowerCase().includes(queryText));
+            })
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .slice(0, 8);
+    }, [students, feeStudentSearch]);
+
+    const handleActionTabChange = (value: string) => {
+        setActiveAction(value as FeeActionTab);
+    };
+
+    const launchWorkflow = (action: FeeWorkflowAction) => {
+        setActiveAction(action);
+        setOpenAction(action);
+    };
+
     if (selectedStudentId) {
-        return <StudentFeeLedger student={selectedStudent} onBack={() => setSelectedStudentId(null)} />;
+        return (
+            <StudentFeeLedger
+                student={selectedStudent}
+                onBack={() => {
+                    setSelectedStudentId(null);
+                    setActiveAction('collect');
+                }}
+            />
+        );
     }
 
     return (
@@ -193,22 +291,148 @@ export function FeesHub() {
                             </p>
                         </div>
 
-                        {!isAdmin && (
-                            <div className="flex flex-wrap items-center gap-3 relative z-10">
-                                <Button 
-                                    onClick={() => setActiveTab('dashboard')}
-                                    className="bg-orange-500 hover:bg-orange-600 text-white shadow-xl shadow-orange-500/20 font-black rounded-xl h-10 px-5 gap-2"
-                                >
-                                    <IndianRupee className="h-4 w-4" />
-                                    Collect Fee
-                                </Button>
-                                <BulkOperationsDialog />
-                                <ImportFeeCollectionDialog />
-                                <ImportStudentsDialog />
-                                <AddStudentDialog />
-                            </div>
-                        )}
                     </div>
+
+                    {!isAdmin && (
+                        <section className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-950 shadow-xl" aria-label="Fee operations">
+                            <Tabs value={activeAction} onValueChange={handleActionTabChange} className="w-full">
+                                <div className="border-b border-white/10 px-3 pt-3 sm:px-5 sm:pt-4">
+                                    <p className="px-2 pb-3 text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
+                                        Fee operations
+                                    </p>
+                                    <div className="overflow-x-auto">
+                                        <TabsList aria-label="Fee actions" className="h-auto min-w-full w-max justify-start gap-1 rounded-none bg-transparent p-0">
+                                            {feeActionTabs.map(action => (
+                                                <TabsTrigger
+                                                    key={action.id}
+                                                    value={action.id}
+                                                    className={cn(
+                                                        'h-auto min-h-12 shrink-0 gap-2 rounded-t-xl rounded-b-none border-b-2 border-transparent px-3 py-3 text-left text-xs font-extrabold text-slate-300 transition-colors hover:bg-white/5 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 data-[state=active]:bg-white/[0.08] data-[state=active]:text-white sm:px-4',
+                                                        action.accent
+                                                    )}
+                                                >
+                                                    <action.icon className={cn('h-4 w-4 shrink-0', action.iconColor)} aria-hidden="true" />
+                                                    <span>{action.label}</span>
+                                                </TabsTrigger>
+                                            ))}
+                                        </TabsList>
+                                    </div>
+                                </div>
+
+                                <TabsContent value="collect" className="m-0 p-4 focus-visible:ring-0 sm:p-5">
+                                    <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+                                        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                                            <div>
+                                                <h2 className="text-lg font-black tracking-tight text-slate-900">Find a student</h2>
+                                                <p className="mt-1 text-sm text-slate-500">Search by student name, admission number, parent name, or phone.</p>
+                                            </div>
+                                            <div className="relative w-full sm:max-w-md">
+                                                <label htmlFor="fee-student-search" className="sr-only">Search students for fee collection</label>
+                                                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                                                <Input
+                                                    id="fee-student-search"
+                                                    value={feeStudentSearch}
+                                                    onChange={event => setFeeStudentSearch(event.target.value)}
+                                                    placeholder="Name, admission no., parent, phone…"
+                                                    className="h-11 rounded-xl border-slate-200 bg-slate-50 pl-10 text-sm focus-visible:ring-orange-500"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-100">
+                                            {feeStudentResults.length > 0 ? feeStudentResults.map(student => {
+                                                const className = classFees?.find(classFee => classFee.id === student.classId)?.name;
+                                                return (
+                                                    <button
+                                                        key={student.id}
+                                                        type="button"
+                                                        onClick={() => setSelectedStudentId(student.id)}
+                                                        aria-label={`Open fee ledger for ${student.name}`}
+                                                        className="group flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors first:rounded-t-xl last:rounded-b-xl hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-500"
+                                                    >
+                                                        <span className="min-w-0">
+                                                            <span className="block truncate text-sm font-bold text-slate-900">{student.name}</span>
+                                                            <span className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500">
+                                                                <span>Adm. {student.admissionNo || '—'}</span>
+                                                                {className && <span>{className}{student.section ? ` · ${student.section}` : ''}</span>}
+                                                                {student.fatherName && <span>Parent: {student.fatherName}</span>}
+                                                            </span>
+                                                        </span>
+                                                        <span className="flex shrink-0 items-center gap-2 text-xs font-extrabold text-orange-700">
+                                                            Open ledger
+                                                            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                                                        </span>
+                                                    </button>
+                                                );
+                                            }) : (
+                                                <div className="px-4 py-8 text-center" role="status">
+                                                    <p className="text-sm font-bold text-slate-700">
+                                                        {feeStudentSearch.trim() ? 'No students match that search.' : 'No student records are available.'}
+                                                    </p>
+                                                    <p className="mt-1 text-xs text-slate-500">
+                                                        {feeStudentSearch.trim() ? 'Check the spelling or try an admission number or phone.' : 'Add or import students before collecting fees.'}
+                                                    </p>
+                                                </div>
+                                            )}
+                                        </div>
+                                        <p className="mt-3 text-right text-[11px] font-semibold text-slate-400">
+                                            {feeStudentResults.length}{feeStudentResults.length === 8 ? '+' : ''} students shown
+                                        </p>
+                                    </div>
+                                </TabsContent>
+
+                                {feeActionTabs.filter(action => action.id !== 'collect').map(action => (
+                                    <TabsContent key={action.id} value={action.id} className="m-0 p-4 focus-visible:ring-0 sm:p-5">
+                                        <div className="flex flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+                                            <div className="flex min-w-0 items-start gap-4">
+                                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-900">
+                                                    <action.icon className={cn('h-5 w-5', action.iconColor)} aria-hidden="true" />
+                                                </div>
+                                                <div>
+                                                    <h2 className="text-lg font-black tracking-tight text-slate-900">{action.label}</h2>
+                                                    <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-500">{action.description}</p>
+                                                    <p className="mt-3 text-xs font-semibold text-slate-400">
+                                                        {openAction === action.id
+                                                            ? 'The existing workflow is open. Close it to return to this action.'
+                                                            : 'This action opens the established workflow with its existing validation and feedback.'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <Button
+                                                type="button"
+                                                onClick={() => launchWorkflow(action.id)}
+                                                className="h-11 shrink-0 gap-2 rounded-xl bg-slate-900 px-5 font-extrabold text-white hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-slate-500"
+                                            >
+                                                {action.launchLabel}
+                                                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                                            </Button>
+                                        </div>
+                                    </TabsContent>
+                                ))}
+                            </Tabs>
+
+                            <BulkOperationsDialog
+                                hideTrigger
+                                open={openAction === 'allocation'}
+                                onOpenChange={isOpen => setOpenAction(isOpen ? 'allocation' : null)}
+                            />
+                            <ImportFeeCollectionDialog
+                                hideTrigger
+                                open={openAction === 'collection-import'}
+                                onOpenChange={isOpen => setOpenAction(isOpen ? 'collection-import' : null)}
+                            />
+                            <ImportStudentsDialog
+                                hideTrigger
+                                open={openAction === 'bulk-admission'}
+                                onOpenChange={isOpen => setOpenAction(isOpen ? 'bulk-admission' : null)}
+                            />
+                            <AddStudentDialog
+                                hideTrigger
+                                open={openAction === 'admission'}
+                                onOpenChange={isOpen => setOpenAction(isOpen ? 'admission' : null)}
+                            />
+                        </section>
+                    )}
 
             {/* Financial Metrics Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
