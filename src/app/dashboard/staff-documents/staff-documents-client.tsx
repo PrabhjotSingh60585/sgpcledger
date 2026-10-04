@@ -45,6 +45,12 @@ import { format, parseISO, isValid } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 
+const inrFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+});
+
 export function StaffDocumentsClient() {
   const { toast } = useToast();
   const {
@@ -805,6 +811,15 @@ export function StaffDocumentsClient() {
                         <FileCheck className="h-4 w-4 shrink-0 text-muted-foreground" />
                         <span className="font-bold">Joining: {hasJoining ? 'Present' : 'Missing'}</span>
                       </div>
+                    </div>
+
+                    <div className="text-[11px] font-bold bg-emerald-50/60 dark:bg-emerald-950/20 px-2.5 py-1.5 rounded-lg border border-emerald-100 dark:border-emerald-900/40 flex items-center justify-between">
+                      <span className="uppercase text-[9px] font-black tracking-wider text-emerald-700 dark:text-emerald-400">
+                        {emp.calculationSource || 'Basic'} Rate
+                      </span>
+                      <span className="font-black text-emerald-800 dark:text-emerald-300">
+                        {inrFormatter.format(Number(emp.amount) || 0)}
+                      </span>
                     </div>
 
                     {emp.epfUan && (

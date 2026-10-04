@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -230,25 +230,25 @@ export function exportSalariesToExcel(
     'Present Days',
     'LWP',
     'Payable Days',
-    'Base Amount (₹)',
-    'Increment (₹)',
-    'Revised Base (₹)',
-    'Prorated Basic (₹)',
-    'HRA (₹)',
-    'DA (₹)',
-    'Medical (₹)',
-    'Employer EPF (₹)',
-    'Employer ESI (₹)',
-    'Other Earnings (₹)',
-    'Gross Salary (₹)',
-    'EPF Ded (₹)',
-    'ESI Ded (₹)',
-    'TDS Ded (₹)',
-    'Prof Tax (₹)',
-    'Recovery (₹)',
-    'Advance (₹)',
-    'Total Deductions (₹)',
-    'Net Payable Salary (₹)',
+    'Base Amount (â‚¹)',
+    'Increment (â‚¹)',
+    'Revised Base (â‚¹)',
+    'Prorated Basic (â‚¹)',
+    'HRA (â‚¹)',
+    'DA (â‚¹)',
+    'Medical (â‚¹)',
+    'Employer EPF (â‚¹)',
+    'Employer ESI (â‚¹)',
+    'Other Earnings (â‚¹)',
+    'Gross Salary (â‚¹)',
+    'EPF Ded (â‚¹)',
+    'ESI Ded (â‚¹)',
+    'TDS Ded (â‚¹)',
+    'Prof Tax (â‚¹)',
+    'Recovery (â‚¹)',
+    'Advance (â‚¹)',
+    'Total Deductions (â‚¹)',
+    'Net Payable Salary (â‚¹)',
     'Payment Mode',
     'Bank Account',
     'Status',
@@ -425,126 +425,162 @@ export async function exportSalariesToPdf(
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
 
-  // Primary Header
+  // â”€â”€â”€ Colors â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const TEAL       = [0, 128, 128] as [number,number,number];
+  const TEAL_LIGHT = [204, 229, 229] as [number,number,number];
+  const SLATE_DARK = [15, 23, 42] as [number,number,number];
+  const SLATE_LIGHT= [241, 245, 249] as [number,number,number];
+  const SLATE_MID  = [226, 232, 240] as [number,number,number];
+  const WHITE      = [255, 255, 255] as [number,number,number];
+  const GREEN_DARK = [4, 120, 87] as [number,number,number];
+  const AMBER      = [146, 64, 14] as [number,number,number];
+  const BLUE       = [29, 78, 216] as [number,number,number];
+
+  // â”€â”€â”€ Status colours â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const statusColor = options.statusType === 'Draft' ? AMBER
+    : options.statusType === 'Submitted' ? BLUE
+    : TEAL;
+
+  // â”€â”€â”€ QR Code (generated first so we have the docId for header) â”€â”€â”€â”€â”€
+  let qrDataUrl: string | null = null;
+  let docId = uuidv4();
+  if (options.includeQrCode) {
+    try {
+      let baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org';
+      if (typeof window !== 'undefined' && ['localhost','127.0.0.1','0.0.0.0','::1'].includes(window.location.hostname)) {
+        baseUrl = 'https://www.sgpcledger.org';
+      }
+      const qrUrl = `${baseUrl}/verify?id=${docId}`;
+      qrDataUrl = await QRCode.toDataURL(qrUrl, { margin: 1, width: 160, color: { dark: '#0f172a', light: '#ffffff' } });
+    } catch {}
+  }
+
+  const timestamp = new Date().toISOString();
+  const dateStr = format(new Date(), 'M/d/yyyy, h:mm:ss a');
+  const institution = (options.branchName || 'S.G.P.C. INSTITUTIONAL PAYROLL').toUpperCase();
+
+  // â”€â”€â”€ Header Band â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const headerH = 68;
+  doc.setFillColor(...TEAL);
+  doc.rect(0, 0, pageWidth, headerH, 'F');
+
+  // Left: SGPC doc info
+  doc.setFontSize(6.5);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(...WHITE);
+  const qrLeft = 12;
+  const textLeft = qrLeft + (qrDataUrl ? 58 : 0);
+  doc.text(`SGPC SECURE DOC ID: ${docId.substring(0,8).toUpperCase()}-${docId.substring(9,13).toUpperCase()}-...`, qrLeft, 13);
+  doc.text(`BRANCH: ${institution}`, qrLeft, 22);
+  doc.text(`STATUS: [${options.statusType.toUpperCase()}]   |   DATE: ${dateStr}`, qrLeft, 31);
+
+  // Center: Institution Name + Bill Type
+  const centerX = pageWidth / 2;
   doc.setFontSize(14);
   doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-  const institution = (options.branchName || 'S.G.P.C. INSTITUTIONAL PAYROLL').toUpperCase();
-  doc.text(institution, pageWidth / 2, 28, { align: 'center' });
+  doc.setTextColor(...WHITE);
+  doc.text(institution, centerX, 22, { align: 'center' });
 
-  // Banner based on Status
-  doc.setFontSize(11);
-  if (options.statusType === 'Draft') {
-    doc.setTextColor(180, 83, 9); // Amber
-    doc.text('PRELIMINARY SALARY BILL (DRAFT WORKING ESTIMATE - NOT SANCTIONED)', pageWidth / 2, 43, { align: 'center' });
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(`BRANCH WORKING ESTIMATE  |  PERIOD: ${options.periodText}  |  STATUS: [DRAFT PREVIEW]`, pageWidth / 2, 56, { align: 'center' });
-  } else if (options.statusType === 'Submitted') {
-    doc.setTextColor(29, 78, 216); // Blue
-    doc.text('SALARY BILL SUBMITTED FOR SANCTION (AWAITING ADMINISTRATIVE CLEARANCE)', pageWidth / 2, 43, { align: 'center' });
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(`CENTRAL AUDIT QUEUE  |  PERIOD: ${options.periodText}  |  STATUS: [SUBMITTED]`, pageWidth / 2, 56, { align: 'center' });
-  } else {
-    doc.setTextColor(16, 185, 129); // Emerald
-    doc.text('CONSOLIDATED SALARY DISBURSEMENT REGISTER (SANCTIONED & APPROVED)', pageWidth / 2, 43, { align: 'center' });
-    doc.setFontSize(8.5);
-    doc.setTextColor(100, 116, 139);
-    doc.text(`OFFICIAL DISBURSEMENT ORDER  |  PERIOD: ${options.periodText}  |  STATUS: [SANCTIONED & APPROVED]`, pageWidth / 2, 56, { align: 'center' });
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'bold');
+  const billLabel = options.statusType === 'Draft'
+    ? 'PRELIMINARY SALARY BILL (DRAFT WORKING ESTIMATE - NOT SANCTIONED)'
+    : options.statusType === 'Submitted'
+    ? 'SALARY BILL SUBMITTED FOR SANCTION (AWAITING ADMINISTRATIVE CLEARANCE)'
+    : 'CONSOLIDATED SALARY DISBURSEMENT BILL (SANCTIONED & APPROVED)';
+  doc.text(billLabel, centerX, 36, { align: 'center' });
+
+  doc.setFontSize(7.5);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`OFFICIAL DISBURSEMENT ORDER  |  PERIOD: ${options.periodText}  |  DOCUMENT STATUS: [${options.statusType.toUpperCase()}]`, centerX, 49, { align: 'center' });
+
+  // Right: QR Code
+  if (qrDataUrl) {
+    doc.addImage(qrDataUrl, 'PNG', pageWidth - 65, 6, 56, 56);
   }
-  doc.setTextColor(0, 0, 0);
 
-  // AutoTable Headers
-  const headCol1: any[] = [
-    { content: 'EMPLOYEE DETAILS', colSpan: 5, styles: { halign: 'center', fillColor: [226, 232, 240] } },
-    { content: 'ATTENDANCE & BASE', colSpan: 5, styles: { halign: 'center', fillColor: [241, 245, 249] } },
-    { content: 'EMPLOYER SHARE', colSpan: 2, styles: { halign: 'center', fillColor: [226, 232, 240] } },
-    { content: 'GROSS', colSpan: 1, styles: { halign: 'center', fillColor: [241, 245, 249] } },
-    { content: 'DEDUCTIONS', colSpan: 3, styles: { halign: 'center', fillColor: [226, 232, 240] } },
-    { content: 'TOTAL DED', colSpan: 1, styles: { halign: 'center', fillColor: [241, 245, 249] } },
-    { content: 'NET PAYABLE', colSpan: 1, styles: { halign: 'center', fillColor: [226, 232, 240] } },
-    { content: 'STATUS', colSpan: 1, styles: { halign: 'center', fillColor: [241, 245, 249] } },
-  ];
-
-  // Check if TDS is applicable across the exported salaries
+  // â”€â”€â”€ Table Setup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const hasTds = processed.some(r => r.tdsDeduction > 0) ||
     salaries.some(s => (s.tdsDeduction !== undefined && Number(s.tdsDeduction) > 0) ||
       s.deductions?.some(d => d.name.toLowerCase().includes('tds') && d.isApplicable !== false && Number(d.value) > 0) ||
       (s.fleetBreakdown && s.fleetBreakdown.some(v => (v.tds || 0) > 0))
     );
 
+  const headCol1: any[] = [
+    { content: 'EMPLOYEE DETAILS', colSpan: 4, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
+    { content: 'SALARY MATRIX', colSpan: 5, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
+    { content: 'EMPLOYER SHARE', colSpan: 2, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
+    { content: 'GROSS', colSpan: 1, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
+    { content: 'DEDUCTIONS', colSpan: 2, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
+    { content: 'TOTAL DED', colSpan: 1, styles: { halign: 'center', fillColor: TEAL_LIGHT, textColor: SLATE_DARK, fontStyle: 'bold' } },
+    { content: 'NET PAY', colSpan: 1, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } },
+  ];
+
   const headCol2: string[] = [
-    'SR.', 'CODE', 'STAFF NAME', 'DESIGNATION', 'DEPARTMENT',
-    'BASE', 'INC.', 'REVISED', 'DAYS', 'BASIC',
+    'SR.', 'NAME', 'DESIG', 'CONTRACT',
+    'BASIC', 'INC.', 'REVISED', 'DAYS', 'PRORATED',
     'EPF', 'ESI',
     'GROSS',
-    'EPF', hasTds ? 'ESI/TDS' : 'ESI', 'ADV/REC',
-    'TOT DED',
+    'EPF', hasTds ? 'ESI/TDS' : 'ESI',
+    'TOTAL DED',
     'NET PAY',
-    'STATUS'
   ];
 
   const head = [headCol1, headCol2];
 
   const body: any[] = processed.map(r => [
-    r.srNo,
     r.empSrNo,
     r.name,
     r.designation,
-    r.department,
-    r.baseAmount,
-    r.increment,
-    r.revisedBase,
-    `${r.payableDays}/${r.totalDays}`,
+    r.contract,
+    r.baseAmount || 0,
+    r.increment || 0,
+    r.revisedBase || r.baseAmount || 0,
+    r.payableDays,
     r.basicSalary,
     r.employerEpf,
     r.employerEsi,
     r.grossSalary,
     r.epfDeduction,
     hasTds ? (r.esiDeduction + r.tdsDeduction) : r.esiDeduction,
-    r.advance + r.recovery + r.profTax,
     r.totalDeductions,
     r.netSalary,
-    r.status
   ]);
 
-  // Compute Totals
-  const totalBase = processed.reduce((sum, r) => sum + r.baseAmount, 0);
-  const totalInc = processed.reduce((sum, r) => sum + r.increment, 0);
-  const totalRev = processed.reduce((sum, r) => sum + r.revisedBase, 0);
-  const totalBasic = processed.reduce((sum, r) => sum + r.basicSalary, 0);
-  const totalEEpf = processed.reduce((sum, r) => sum + r.employerEpf, 0);
-  const totalEEsi = processed.reduce((sum, r) => sum + r.employerEsi, 0);
-  const totalGross = processed.reduce((sum, r) => sum + r.grossSalary, 0);
-  const totalEpf = processed.reduce((sum, r) => sum + r.epfDeduction, 0);
-  const totalEsiOnly = processed.reduce((sum, r) => sum + r.esiDeduction, 0);
-  const totalTds = processed.reduce((sum, r) => sum + r.tdsDeduction, 0);
-  const totalEsiTds = hasTds ? processed.reduce((sum, r) => sum + (r.esiDeduction + r.tdsDeduction), 0) : totalEsiOnly;
-  const totalOtherDed = processed.reduce((sum, r) => sum + (r.advance + r.recovery + r.profTax), 0);
-  const totalDed = processed.reduce((sum, r) => sum + r.totalDeductions, 0);
-  const totalNet = processed.reduce((sum, r) => sum + r.netSalary, 0);
+  // Totals
+  const totalBase  = processed.reduce((s, r) => s + r.baseAmount, 0);
+  const totalInc   = processed.reduce((s, r) => s + r.increment, 0);
+  const totalRev   = processed.reduce((s, r) => s + (r.revisedBase || r.baseAmount), 0);
+  const totalBasic = processed.reduce((s, r) => s + r.basicSalary, 0);
+  const totalEEpf  = processed.reduce((s, r) => s + r.employerEpf, 0);
+  const totalEEsi  = processed.reduce((s, r) => s + r.employerEsi, 0);
+  const totalGross = processed.reduce((s, r) => s + r.grossSalary, 0);
+  const totalEpf   = processed.reduce((s, r) => s + r.epfDeduction, 0);
+  const totalEsiOnly = processed.reduce((s, r) => s + r.esiDeduction, 0);
+  const totalTds   = processed.reduce((s, r) => s + r.tdsDeduction, 0);
+  const totalEsiTds = hasTds ? processed.reduce((s, r) => s + r.esiDeduction + r.tdsDeduction, 0) : totalEsiOnly;
+  const totalDed   = processed.reduce((s, r) => s + r.totalDeductions, 0);
+  const totalNet   = processed.reduce((s, r) => s + r.netSalary, 0);
 
   const totalRow: any[] = [
-    { content: `TOTAL (${processed.length} STAFF)`, colSpan: 5, styles: { fontStyle: 'bold', halign: 'left', fillColor: [241, 245, 249] } },
-    totalBase,
-    totalInc,
-    totalRev,
-    '',
-    totalBasic,
-    totalEEpf,
-    totalEEsi,
-    totalGross,
-    totalEpf,
-    totalEsiTds,
-    totalOtherDed,
-    totalDed,
-    totalNet,
-    ''
+    { content: `TOTAL`, colSpan: 1, styles: { fontStyle: 'bold', halign: 'center', fillColor: SLATE_LIGHT } },
+    { content: '', colSpan: 3, styles: { fontStyle: 'bold', halign: 'left', fillColor: SLATE_LIGHT } },
+    { content: totalBase, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: totalInc,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: totalRev,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: '',        styles: { fillColor: SLATE_LIGHT } },
+    { content: totalBasic,styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: totalEEpf, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: totalEEsi, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: totalGross,styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: totalEpf,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: totalEsiTds, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: totalDed,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
+    { content: totalNet,  styles: { fontStyle: 'bold', halign: 'right', fillColor: [209, 250, 229] } },
   ];
-
   body.push(totalRow);
 
+  // Watermark for non-approved
   const watermarkText = options.statusType === 'Draft'
     ? 'DRAFT - PRELIMINARY ESTIMATE'
     : (options.statusType === 'Submitted' ? 'SUBMITTED - PENDING SANCTION' : '');
@@ -552,40 +588,49 @@ export async function exportSalariesToPdf(
   (doc as any).autoTable({
     head,
     body,
-    startY: 68,
+    startY: headerH + 4,
     theme: 'grid',
     styles: {
-      fontSize: 7.5,
-      cellPadding: 3,
-      lineWidth: 0.1,
-      lineColor: [203, 213, 225],
-      textColor: [15, 23, 42],
+      fontSize: 7,
+      cellPadding: { top: 3, bottom: 3, left: 2.5, right: 2.5 },
+      lineWidth: 0.3,
+      lineColor: [180, 210, 210],
+      textColor: SLATE_DARK,
+      font: 'helvetica',
     },
     headStyles: {
       fontStyle: 'bold',
       halign: 'center',
-      textColor: [15, 23, 42],
+      textColor: SLATE_DARK,
+      fontSize: 7,
     },
     columnStyles: {
-      0: { halign: 'center', cellWidth: 24 }, // Sr
-      1: { halign: 'center', cellWidth: 28 }, // Code
-      2: { halign: 'left', cellWidth: 105 },  // Name
-      3: { halign: 'left', cellWidth: 85 },   // Desig
-      4: { halign: 'left', cellWidth: 70 },   // Dept
-      5: { halign: 'right' }, // Base
-      6: { halign: 'right' }, // Inc
-      7: { halign: 'right' }, // Rev
-      8: { halign: 'center' },// Days
-      9: { halign: 'right' }, // Basic
-      10: { halign: 'right' }, // E-EPF
-      11: { halign: 'right' }, // E-ESI
-      12: { halign: 'right', fontStyle: 'bold' }, // Gross
-      13: { halign: 'right' }, // EPF
-      14: { halign: 'right' }, // ESI/TDS
-      15: { halign: 'right' }, // Other Ded
-      16: { halign: 'right', fontStyle: 'bold' }, // Tot Ded
-      17: { halign: 'right', fontStyle: 'bold', textColor: [4, 120, 87] }, // Net
-      18: { halign: 'center', cellWidth: 50 }, // Status
+      0:  { halign: 'center', cellWidth: 22 },     // SR
+      1:  { halign: 'left',   cellWidth: 95 },     // NAME
+      2:  { halign: 'left',   cellWidth: 70 },     // DESIG
+      3:  { halign: 'left',   cellWidth: 88 },     // CONTRACT
+      4:  { halign: 'right',  cellWidth: 42 },     // BASIC
+      5:  { halign: 'right',  cellWidth: 24 },     // INC
+      6:  { halign: 'right',  cellWidth: 42 },     // REVISED
+      7:  { halign: 'center', cellWidth: 28 },     // DAYS
+      8:  { halign: 'right',  cellWidth: 42 },     // PRORATED
+      9:  { halign: 'right',  cellWidth: 32 },     // E-EPF
+      10: { halign: 'right',  cellWidth: 28 },     // E-ESI
+      11: { halign: 'right',  cellWidth: 42, fontStyle: 'bold' }, // GROSS
+      12: { halign: 'right',  cellWidth: 28 },     // EPF
+      13: { halign: 'right',  cellWidth: 32 },     // ESI/TDS
+      14: { halign: 'right',  cellWidth: 36, fontStyle: 'bold' }, // TOT DED
+      15: { halign: 'right',  cellWidth: 38, fontStyle: 'bold', textColor: GREEN_DARK }, // NET PAY
+    },
+    didParseCell: (data: any) => {
+      // Alternate row tinting
+      if (data.section === 'body' && data.row.index < processed.length) {
+        if (data.row.index % 2 === 0) {
+          data.cell.styles.fillColor = WHITE;
+        } else {
+          data.cell.styles.fillColor = [240, 253, 250]; // very light teal
+        }
+      }
     },
     didDrawPage: () => {
       if (watermarkText) {
@@ -593,173 +638,135 @@ export async function exportSalariesToPdf(
         doc.setFontSize(36);
         doc.setFont('helvetica', 'bold');
         doc.setTextColor(240, 240, 245);
-        try {
-          doc.text(watermarkText, pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 });
-        } catch (e) {
-          doc.text(watermarkText, pageWidth / 2, pageHeight / 2, { align: 'center' });
-        }
+        try { doc.text(watermarkText, pageWidth / 2, pageHeight / 2, { align: 'center', angle: 25 }); }
+        catch { doc.text(watermarkText, pageWidth / 2, pageHeight / 2, { align: 'center' }); }
         doc.restoreGraphicsState();
       }
     }
   });
 
-  const finalY = (doc as any).lastAutoTable.finalY + 18;
+  const finalY = (doc as any).lastAutoTable.finalY + 14;
   const adminCharge = Math.round(totalEpf / 24);
+  const totalEpfRemittance = totalEpf + totalEEpf;
+  const totalEsiRemittance = totalEsiOnly + totalEEsi;
+  const totalComplianceFund = totalEpfRemittance + totalEsiRemittance + (hasTds ? totalTds : 0) + adminCharge;
 
-  // If there is enough room on the current page for summary and signatures, keep on current page, else add page
-  if (finalY + 110 < pageHeight) {
+  if (finalY + 95 < pageHeight) {
+    // Left summary: Salary Breakdown
     (doc as any).autoTable({
-      head: [['Salary Breakdown Summary', 'Amount (INR)']],
+      head: [[ { content: 'Salary Breakdown Summary', styles: { fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } }, { content: 'Amount (INR)', styles: { fillColor: TEAL, textColor: WHITE, fontStyle: 'bold', halign: 'right' } }]],
       body: [
         ['Aggregate Gross Salary', totalGross.toLocaleString('en-IN')],
-        ['EPF Administrative Charges (EPF / 24)', adminCharge.toLocaleString('en-IN')],
-        ['Total Disbursal Net Payable', totalNet.toLocaleString('en-IN')],
-        ['Grand Institutional Cost', (totalGross + adminCharge).toLocaleString('en-IN')]
+        ['EPF Admin Charges (EPF / 24)', adminCharge.toLocaleString('en-IN')],
+        ['Grand Institutional Cost', (totalGross + adminCharge).toLocaleString('en-IN')],
       ],
       startY: finalY,
+      tableWidth: 240,
+      theme: 'grid',
+      styles: { fontSize: 7.5, cellPadding: 3, lineColor: [180, 210, 210], lineWidth: 0.3 },
+      headStyles: { fontSize: 7.5 },
+      columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
+    });
+
+    // Right summary: Funds to Submit
+    (doc as any).autoTable({
+      head: [[ { content: 'Funds to Submit (EPF/ESI/TDS)', styles: { fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } }, { content: 'Amount (INR)', styles: { fillColor: TEAL, textColor: WHITE, fontStyle: 'bold', halign: 'right' } }]],
+      body: [
+        [`Total EPF Remittance (EPF Ded + Admin)`, totalEpfRemittance.toLocaleString('en-IN')],
+        [`Total ESI Remittance (ESI Ded.)`, totalEsiRemittance.toLocaleString('en-IN')],
+        ...(hasTds && totalTds > 0 ? [['Total TDS Remittance (194C)', totalTds.toLocaleString('en-IN')]] : []),
+        ['Total Compliance Fund', totalComplianceFund.toLocaleString('en-IN')],
+      ],
+      startY: finalY,
+      margin: { left: 290 },
       tableWidth: 260,
       theme: 'grid',
-      styles: { fontSize: 7.5, cellPadding: 2.5 },
-      headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }
+      styles: { fontSize: 7.5, cellPadding: 3, lineColor: [180, 210, 210], lineWidth: 0.3 },
+      headStyles: { fontSize: 7.5 },
+      columnStyles: { 1: { halign: 'right', fontStyle: 'bold' } },
     });
+  }
 
-    const complianceMatrixBody: any[] = [
-      ['Total Employee EPF Deduction', totalEpf.toLocaleString('en-IN')],
-      ['Total Employer EPF Share', totalEEpf.toLocaleString('en-IN')],
-      ['Total ESI Remittance (Employee + Employer)', (totalEsiOnly + totalEEsi).toLocaleString('en-IN')],
-    ];
+  // â”€â”€â”€ Signature Block â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  const sigY = pageHeight - 38;
+  doc.setDrawColor(...TEAL);
+  doc.setLineWidth(0.5);
 
-    if (hasTds && totalTds > 0) {
-      complianceMatrixBody.push(['Total TDS Remittance (Income Tax / 194C)', totalTds.toLocaleString('en-IN')]);
-      complianceMatrixBody.push(['Total Statutory Compliance Pool', (totalEpf + totalEEpf + totalEsiOnly + totalTds + totalEEsi + adminCharge).toLocaleString('en-IN')]);
-    } else {
-      complianceMatrixBody.push(['Total Statutory Compliance Pool', (totalEpf + totalEEpf + totalEsiOnly + totalEEsi + adminCharge).toLocaleString('en-IN')]);
+  const sigPositions = [60, pageWidth / 2, pageWidth - 90];
+  const sigLabels = options.statusType === 'Draft'
+    ? ['Prepared By (Branch Accountant)', 'Checked By (Office Suptd.)', 'Forwarded By (Branch Head)']
+    : options.statusType === 'Submitted'
+    ? ['Submitted By (Branch Accountant)', 'Verified By (Branch Head)', 'Audit Review (SGPC Directorate)']
+    : ['Accountant', 'Principal', 'Secretary Education'];
+
+  sigPositions.forEach((x, i) => {
+    const align = i === 0 ? 'left' : i === 1 ? 'center' : 'right';
+    doc.line(i === 0 ? x : (i === 1 ? x - 75 : x - 130), sigY - 8, i === 0 ? x + 130 : (i === 1 ? x + 75 : x), sigY - 8);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...SLATE_DARK);
+    doc.text(sigLabels[i], x, sigY, { align });
+  });
+
+  doc.setFontSize(6.5);
+  doc.setFont('helvetica', 'italic');
+  doc.setTextColor(120, 120, 120);
+  const footNote = options.statusType === 'Draft'
+    ? '* Preliminary draft â€” subject to Central Directorate audit clearance and formal disbursal sanction.'
+    : options.statusType === 'Submitted'
+    ? '* Formally submitted. Registered in central audit queue awaiting final sanction order.'
+    : '* Officially audited and sanctioned for bank disbursal under SGPC Service Rules.';
+  doc.text(footNote, pageWidth / 2, sigY + 14, { align: 'center' });
+
+  // â”€â”€â”€ QR Code on all pages + Security footer â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  if (options.includeQrCode && qrDataUrl) {
+    const pageCount = doc.getNumberOfPages();
+    for (let i = 1; i <= pageCount; i++) {
+      doc.setPage(i);
+      if (i > 1) {
+        // Re-draw teal bar on subsequent pages
+        doc.setFillColor(...TEAL);
+        doc.rect(0, 0, pageWidth, 20, 'F');
+        doc.setFontSize(8);
+        doc.setFont('helvetica', 'bold');
+        doc.setTextColor(...WHITE);
+        doc.text(`${institution}  â€”  ${billLabel}  (Page ${i}/${pageCount})`, pageWidth / 2, 13, { align: 'center' });
+        doc.addImage(qrDataUrl, 'PNG', pageWidth - 65, 4, 14, 14);
+      }
+      // Security footer
+      doc.setFontSize(6);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(100, 116, 139);
+      doc.text(`SGPC SECURE DOC ID: ${docId}  |  STATUS: [${options.statusType.toUpperCase()}]  |  DATE: ${dateStr}  |  Page ${i}/${pageCount}`, 18, pageHeight - 6);
     }
 
-    (doc as any).autoTable({
-      head: [['Compliance Remittance Matrix', 'Amount (INR)']],
-      body: complianceMatrixBody,
-      startY: finalY,
-      margin: { left: 340 },
-      tableWidth: 270,
-      theme: 'grid',
-      styles: { fontSize: 7.5, cellPadding: 2.5 },
-      headStyles: { fillColor: [241, 245, 249], textColor: [15, 23, 42] }
-    });
-  }
-
-  // Signature Block
-  const sigY = pageHeight - 35;
-  doc.setFontSize(8.5);
-  doc.setFont('helvetica', 'bold');
-  doc.setTextColor(15, 23, 42);
-
-  if (options.statusType === 'Draft') {
-    doc.text('Prepared By: (Branch Accountant)', 60, sigY);
-    doc.text('Checked By: (Office Suptd. / Bursar)', pageWidth / 2 - 60, sigY);
-    doc.text('Forwarded By: (Branch Head / Principal)', pageWidth - 100, sigY, { align: 'right' });
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'italic');
-    doc.setTextColor(120, 120, 120);
-    doc.text('* Preliminary draft prepared by branch. Subject to Central Directorate audit clearance and formal disbursal sanction.', 60, sigY + 12);
-  } else if (options.statusType === 'Submitted') {
-    doc.text('Submitted By: (Branch Accountant)', 60, sigY);
-    doc.text('Verified By: (Branch Head / Principal)', pageWidth / 2 - 60, sigY);
-    doc.text('Audit Review: (SGPC Directorate Desk)', pageWidth - 100, sigY, { align: 'right' });
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'italic');
-    doc.setTextColor(120, 120, 120);
-    doc.text('* Formally submitted by branch. Registered in central audit queue awaiting final sanction order.', 60, sigY + 12);
-  } else {
-    doc.text('Accountant (Prepared)', 60, sigY);
-    doc.text('Principal / Branch Head (Certified)', pageWidth / 2 - 60, sigY);
-    doc.text('Secretary Education / Director (Sanctioned)', pageWidth - 100, sigY, { align: 'right' });
-    doc.setFontSize(7);
-    doc.setFont('helvetica', 'italic');
-    doc.setTextColor(120, 120, 120);
-    doc.text('* Certified authentic and officially registered in SGPC institutional ledger. Sanctioned for bank disbursal.', 60, sigY + 12);
-  }
-
-  // Stamp Verifiable QR Code & Security Metadata
-  if (options.includeQrCode) {
+    // â”€â”€â”€ Firestore + API Registration â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     try {
-      const docId = uuidv4();
-      const timestamp = new Date().toISOString();
-      let baseUrl = typeof window !== 'undefined' ? window.location.origin : 'https://www.sgpcledger.org';
-      if (typeof window !== 'undefined' && ['localhost', '127.0.0.1', '0.0.0.0', '::1'].includes(window.location.hostname)) {
-        baseUrl = 'https://www.sgpcledger.org';
-      }
-      const qrUrl = `${baseUrl}/verify?id=${docId}`;
-
-      const qrDataUrl = await QRCode.toDataURL(qrUrl, {
-        margin: 1,
-        width: 140,
-        color: { dark: '#0f172a', light: '#ffffff' }
-      });
-
-      const pageCount = doc.getNumberOfPages();
-      for (let i = 1; i <= pageCount; i++) {
-        doc.setPage(i);
-        // High-clarity QR Code at upper right
-        doc.addImage(qrDataUrl, 'PNG', pageWidth - 78, 10, 50, 50);
-        doc.setFontSize(6.5);
-        doc.setFont('helvetica', 'bold');
-        doc.setTextColor(71, 85, 105);
-        doc.text('SCAN TO VERIFY', pageWidth - 53, 66, { align: 'center' });
-        doc.setFontSize(6);
-        doc.setFont('helvetica', 'normal');
-        doc.text(`ID: ${docId.substring(0, 8).toUpperCase()}`, pageWidth - 53, 73, { align: 'center' });
-
-        // Security footer on every page
-        doc.setFontSize(6.5);
-        doc.setTextColor(100, 116, 139);
-        doc.text(`SGPC DIGITAL CERTIFICATION: Doc ID ${docId}  |  STATUS: [SANCTIONED & APPROVED]  |  DATE: ${new Date(timestamp).toLocaleString('en-IN')}`, 30, pageHeight - 12);
-      }
-
-      const checksumString = `${docId}|${options.title || 'Approved Salary Disbursement Register'}|${timestamp}|${options.userId || 'system'}|${options.branchId || 'central'}`;
+      const checksumString = `${docId}|${options.title||'Salary Register'}|${timestamp}|${options.userId||'system'}|${options.branchId||'central'}`;
       const checksum = await generateChecksum(checksumString);
-
       const logData: SecureDocumentLog = {
-        id: docId,
-        type: 'PDF',
-        title: options.title || 'Approved Salary Disbursement Register',
+        id: docId, type: 'PDF',
+        title: options.title || 'Salary Disbursement Register',
         generatedBy: options.userId || 'system',
-        creatorName: options.branchName || 'SGPC Institutional Authority',
+        creatorName: options.branchName || 'SGPC Authority',
         branchId: options.branchId || 'central',
-        branchName: options.branchName || 'SGPC Institutional Payroll Desk',
-        timestamp,
-        checksum,
-        approvalStatus: 'Approved',
-        isApproved: true,
-        approverName: options.branchName || 'Central Administrative Authority',
+        branchName: options.branchName || 'SGPC Payroll Desk',
+        timestamp, checksum,
+        approvalStatus: 'Approved', isApproved: true,
+        approverName: options.branchName || 'Central Authority',
         approverRole: 'Director / Secretary Education',
         signatoryAuthority: 'SGPC Institutional Authority',
-        approvalRemarks: `Official sanctioned salary disbursement register containing ${salaries.length} verified records.`
+        approvalRemarks: `Sanctioned salary register: ${salaries.length} records.`,
       };
-
-      // Dual registration: direct client Firestore save + server admin API
       if (firestore) {
-        try {
-          await setDoc(firestoreDoc(firestore, 'secure_documents', docId), logData);
-        } catch (clientErr) {
-          console.warn('[SalaryExport] Firestore direct save warning:', clientErr);
-        }
+        try { await setDoc(firestoreDoc(firestore, 'secure_documents', docId), logData); } catch {}
       }
-
       try {
-        if (typeof window !== 'undefined' && typeof fetch === 'function') {
-          await fetch('/api/verify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ logData })
-          });
+        if (typeof window !== 'undefined') {
+          await fetch('/api/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ logData }) });
         }
-      } catch (apiErr) {
-        console.warn('[SalaryExport] Server verify registration warning:', apiErr);
-      }
-    } catch (qrErr) {
-      console.warn('[SalaryExport] Could not generate QR stamp:', qrErr);
-    }
+      } catch {}
+    } catch {}
   }
 
   const safeFilename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
