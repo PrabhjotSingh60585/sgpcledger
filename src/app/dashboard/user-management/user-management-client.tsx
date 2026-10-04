@@ -378,7 +378,7 @@ export function UserManagementClient() {
         ? 'Institutional Admin / Auditor'
         : isBranchAcc
         ? 'Branch Desk Manager'
-        : u.designation || 'Staff Member';
+        : u.designation || u.staffCategory || 'Staff Member';
 
       return {
         id: u.uid,

@@ -129,6 +129,7 @@ export type UserProfile = {
   role?: 'superadmin' | 'super-admin' | 'admin' | 'branch' | 'user' | 'hr' | 'payroll_officer' | 'staff';
   secondaryRole?: 'none' | 'superadmin' | 'admin' | 'branch' | 'user';
   designation?: string;
+  staffCategory?: string;
   employeeId?: string;
   branchId?: string;
   branchCode?: string;

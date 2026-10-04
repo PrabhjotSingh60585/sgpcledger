@@ -14,15 +14,18 @@ export function getSafeUsers(users: UserProfile[] | null | undefined): UserProfi
   }
   
   const seen = new Set<string>();
-  return users.filter(u => {
-    if (!u || !u.uid) {
-      return false;
+  return users.flatMap(u => {
+    const uid = u?.uid || u?.id;
+    if (!u || !uid) {
+      return [];
     }
-    if (seen.has(u.uid)) {
-      return false;
-    } else {
-      seen.add(u.uid);
-      return true;
+    if (seen.has(uid)) {
+      return [];
     }
+    seen.add(uid);
+    return [{
+      ...u,
+      uid,
+    }];
   });
 }
