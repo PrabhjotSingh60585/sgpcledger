@@ -484,6 +484,27 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                 <Button
                   type="button"
                   size="sm"
+                  onClick={handleExportDraftPdf}
+                  disabled={isGeneratingPdf || userSalaries.length === 0}
+                  className="h-10 rounded-2xl font-black text-xs gap-1.5 bg-gradient-to-r from-amber-600 via-rose-600 to-slate-900 hover:from-amber-700 hover:to-rose-700 text-white shadow-md active:scale-95 transition-all"
+                >
+                  {isGeneratingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <QrCode className="h-4 w-4 text-amber-300" />}
+                  Draft PDF (QR)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleExportExcel}
+                  disabled={userSalaries.length === 0}
+                  className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-emerald-600/30 text-emerald-800 bg-white hover:bg-emerald-50 shadow-xs active:scale-95 transition-all"
+                >
+                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                  Excel (.xlsx)
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
                   onClick={() => setStatutoryDialogOpen(true)}
                   className="h-10 rounded-2xl font-black text-xs gap-1.5 bg-gradient-to-r from-purple-700 via-indigo-700 to-slate-900 hover:from-purple-800 hover:to-indigo-800 text-white shadow-md active:scale-95 transition-all"
                 >
@@ -581,6 +602,12 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
                     </AccordionTrigger>
                     {userSalaries.length > 0 && (
                         <div className='flex items-center gap-2 mr-8 text-slate-900'>
+                            <Button size="sm" variant="outline" onClick={handleExportExcel} disabled={userSalaries.length === 0} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50">
+                                <FileSpreadsheet className='h-3.5 w-3.5 text-emerald-600' /> Excel (.xlsx)
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={handleExportDraftPdf} disabled={isGeneratingPdf} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-1.5 border-amber-300 text-amber-900 hover:bg-amber-50">
+                                {isGeneratingPdf ? <Loader2 className='h-3.5 w-3.5 animate-spin' /> : <QrCode className='h-3.5 w-3.5 text-amber-600' />} Draft PDF (QR)
+                            </Button>
                             <Button size="sm" variant="outline" onClick={handleMoveAllToAudit} className="h-10 rounded-2xl font-black text-[10px] uppercase gap-2 border-primary/20 text-primary hover:bg-primary/5">
                                 <Send className='h-3.5 w-3.5' /> Move All to Audit
                             </Button>
