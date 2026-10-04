@@ -18,8 +18,47 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { UserCheck, Sparkles, Loader2, Send, Edit3, ShieldAlert, Phone, Mail, Building, CreditCard, Award, HeartHandshake } from 'lucide-react';
-import type { Employee, StaffProfileUpdateRequest } from '@/lib/types';
+import { UserCheck, Loader2, Send, Edit3, ShieldAlert, LockKeyhole } from 'lucide-react';
+import type { Employee } from '@/lib/types';
+
+type SelfServiceField = {
+  key: keyof Employee;
+  label: string;
+  type?: string;
+  multiline?: boolean;
+  options?: readonly string[];
+};
+
+const selfServiceFields: readonly SelfServiceField[] = [
+  { key: 'title', label: 'Title', options: ['Mr.', 'Mrs.', 'Ms.'] },
+  { key: 'name', label: 'Full name' },
+  { key: 'fatherOrHusbandName', label: 'Father / husband name' },
+  { key: 'motherName', label: 'Mother name' },
+  { key: 'spouseName', label: 'Spouse name' },
+  { key: 'gender', label: 'Gender', options: ['Male', 'Female', 'Other'] },
+  { key: 'dateOfBirth', label: 'Date of birth', type: 'date' },
+  { key: 'maritalStatus', label: 'Marital status', options: ['Single', 'Married', 'Widowed', 'Divorced'] },
+  { key: 'nationality', label: 'Nationality' },
+  { key: 'socialCategory', label: 'Social category', options: ['General', 'SC', 'ST', 'OBC', 'EWS', 'Other'] },
+  { key: 'differentlyAbled', label: 'Differently abled', options: ['No', 'Yes'] },
+  { key: 'bloodGroup', label: 'Blood group' },
+  { key: 'amritdhariStatus', label: 'Amritdhari status', options: ['Amritdhari', 'Non-Amritdhari', 'Sehajdhari'] },
+  { key: 'phoneNumber', label: 'Mobile / contact number', type: 'tel' },
+  { key: 'alternateMobile', label: 'Alternate mobile number', type: 'tel' },
+  { key: 'personalEmail', label: 'Personal email', type: 'email' },
+  { key: 'currentAddress', label: 'Current address', multiline: true },
+  { key: 'permanentAddress', label: 'Permanent address', multiline: true },
+  { key: 'emergencyContact', label: 'Emergency contact person' },
+  { key: 'emergencyPhone', label: 'Emergency contact phone', type: 'tel' },
+  { key: 'aadhaarNumber', label: 'Aadhaar number' },
+  { key: 'panNumber', label: 'PAN number' },
+  { key: 'highestQualification', label: 'Highest qualification' },
+  { key: 'qualificationDetails', label: 'Qualification details', multiline: true },
+  { key: 'bankName', label: 'Bank name' },
+  { key: 'bankBranch', label: 'Bank branch' },
+  { key: 'accountNumber', label: 'Bank account number' },
+  { key: 'ifscCode', label: 'Bank IFSC code' },
+];
 
 interface RequestProfileUpdateDialogProps {
   employee?: Employee;
@@ -28,10 +67,18 @@ interface RequestProfileUpdateDialogProps {
 }
 
 export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: RequestProfileUpdateDialogProps) {
-  const { employees, allUsers, addStaffProfileUpdateRequest, currentUser, currentUserProfile, currentUserRole } = useData();
+  const {
+    employees,
+    allUsers,
+    staffProfileUpdateRequests,
+    addStaffProfileUpdateRequest,
+    currentUser,
+    currentUserProfile,
+  } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [submittedRequestId, setSubmittedRequestId] = React.useState<string | null>(null);
 
   // Match current user to employee record if not passed in
   const targetEmployee = React.useMemo(() => {
@@ -49,32 +96,51 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
     }) || null;
   }, [employee, employees, currentUser, currentUserProfile]);
 
-  // Form State for proposed updates
-  const [phone, setPhone] = React.useState(targetEmployee?.phoneNumber || targetEmployee?.phone || targetEmployee?.mobileNumber || '');
-  const [personalEmail, setPersonalEmail] = React.useState(targetEmployee?.personalEmail || targetEmployee?.email || '');
-  const [permanentAddress, setPermanentAddress] = React.useState(targetEmployee?.permanentAddress || '');
-  const [bankName, setBankName] = React.useState(targetEmployee?.bankName || '');
-  const [accountNumber, setAccountNumber] = React.useState(targetEmployee?.accountNumber || '');
-  const [ifscCode, setIfscCode] = React.useState(targetEmployee?.ifscCode || '');
-  const [maritalStatus, setMaritalStatus] = React.useState<'Single' | 'Married' | 'Widowed' | 'Divorced'>(targetEmployee?.maritalStatus || 'Married');
-  const [emergencyContact, setEmergencyContact] = React.useState(targetEmployee?.emergencyContact || '');
-  const [emergencyPhone, setEmergencyPhone] = React.useState(targetEmployee?.emergencyPhone || '');
-  const [highestQualification, setHighestQualification] = React.useState(targetEmployee?.highestQualification || '');
+  const [formValues, setFormValues] = React.useState<Record<string, string>>({});
   const [reason, setReason] = React.useState('');
+  const pendingRequest = React.useMemo(
+    () =>
+      targetEmployee &&
+      (staffProfileUpdateRequests || []).find(
+        (request) =>
+          request.employeeId === targetEmployee.id &&
+          (request.status === 'Pending' || request.status === 'HR_Verified')
+      ),
+    [targetEmployee, staffProfileUpdateRequests]
+  );
+  const submittedRequest = (staffProfileUpdateRequests || []).find(
+    (request) => request.id === submittedRequestId
+  );
+  const isProfileLocked = Boolean(
+    pendingRequest ||
+      (submittedRequestId &&
+        (!submittedRequest || (submittedRequest.status !== 'Approved' && submittedRequest.status !== 'Rejected')))
+  );
+
+  React.useEffect(() => {
+    if (
+      submittedRequestId &&
+      submittedRequest &&
+      (submittedRequest.status === 'Approved' || submittedRequest.status === 'Rejected')
+    ) {
+      setSubmittedRequestId(null);
+    }
+  }, [submittedRequestId, submittedRequest]);
 
   // Reset values when targetEmployee changes
   React.useEffect(() => {
     if (targetEmployee && open) {
-      setPhone(targetEmployee.phoneNumber || targetEmployee.phone || targetEmployee.mobileNumber || '');
-      setPersonalEmail(targetEmployee.personalEmail || targetEmployee.email || '');
-      setPermanentAddress(targetEmployee.permanentAddress || '');
-      setBankName(targetEmployee.bankName || '');
-      setAccountNumber(targetEmployee.accountNumber || '');
-      setIfscCode(targetEmployee.ifscCode || '');
-      setMaritalStatus(targetEmployee.maritalStatus || 'Married');
-      setEmergencyContact(targetEmployee.emergencyContact || '');
-      setEmergencyPhone(targetEmployee.emergencyPhone || '');
-      setHighestQualification(targetEmployee.highestQualification || '');
+      const initialValues: Record<string, string> = {};
+      selfServiceFields.forEach(({ key }) => {
+        const value = targetEmployee[key];
+        initialValues[key] =
+          key === 'phoneNumber'
+            ? String(targetEmployee.phoneNumber || targetEmployee.mobileNumber || targetEmployee.phone || '')
+            : value == null
+              ? ''
+              : String(value);
+      });
+      setFormValues(initialValues);
       setReason('');
     }
   }, [targetEmployee, open]);
@@ -85,51 +151,30 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
       toast({ variant: 'destructive', title: 'Error', description: 'Could not identify linked staff profile.' });
       return;
     }
+    if (pendingRequest) {
+      toast({
+        variant: 'destructive',
+        title: 'Profile locked',
+        description: 'A profile update is already waiting for approval.',
+      });
+      return;
+    }
 
-    // Build diff
-    const proposed: Record<string, any> = {};
-    const previous: Record<string, any> = {};
-
-    if (phone !== (targetEmployee.phoneNumber || targetEmployee.phone || targetEmployee.mobileNumber || '')) {
-      proposed.phone = phone;
-      proposed.mobileNumber = phone;
-      previous.phone = targetEmployee.phoneNumber || targetEmployee.phone || targetEmployee.mobileNumber || 'N/A';
-    }
-    if (personalEmail !== (targetEmployee.personalEmail || targetEmployee.email || '')) {
-      proposed.personalEmail = personalEmail;
-      previous.personalEmail = targetEmployee.personalEmail || targetEmployee.email || 'N/A';
-    }
-    if (permanentAddress !== (targetEmployee.permanentAddress || '')) {
-      proposed.permanentAddress = permanentAddress;
-      previous.permanentAddress = targetEmployee.permanentAddress || 'N/A';
-    }
-    if (bankName !== (targetEmployee.bankName || '')) {
-      proposed.bankName = bankName;
-      previous.bankName = targetEmployee.bankName || 'N/A';
-    }
-    if (accountNumber !== (targetEmployee.accountNumber || '')) {
-      proposed.accountNumber = accountNumber;
-      previous.accountNumber = targetEmployee.accountNumber || 'N/A';
-    }
-    if (ifscCode !== (targetEmployee.ifscCode || '')) {
-      proposed.ifscCode = ifscCode;
-      previous.ifscCode = targetEmployee.ifscCode || 'N/A';
-    }
-    if (maritalStatus !== (targetEmployee.maritalStatus || 'Married')) {
-      proposed.maritalStatus = maritalStatus;
-      previous.maritalStatus = targetEmployee.maritalStatus || 'Married';
-    }
-    if (emergencyContact !== (targetEmployee.emergencyContact || '')) {
-      proposed.emergencyContact = emergencyContact;
-      previous.emergencyContact = targetEmployee.emergencyContact || 'N/A';
-    }
-    if (emergencyPhone !== (targetEmployee.emergencyPhone || '')) {
-      proposed.emergencyPhone = emergencyPhone;
-      previous.emergencyPhone = targetEmployee.emergencyPhone || 'N/A';
-    }
-    if (highestQualification !== (targetEmployee.highestQualification || '')) {
-      proposed.highestQualification = highestQualification;
-      previous.highestQualification = targetEmployee.highestQualification || 'N/A';
+    const proposed: Record<string, string> = {};
+    const previous: Record<string, string> = {};
+    selfServiceFields.forEach(({ key }) => {
+      const nextValue = (formValues[key] || '').trim();
+      const oldValue = String(targetEmployee[key] ?? '');
+      if (nextValue !== oldValue) {
+        proposed[key] = nextValue;
+        previous[key] = oldValue || 'N/A';
+      }
+    });
+    if (Object.prototype.hasOwnProperty.call(proposed, 'phoneNumber')) {
+      proposed.phone = proposed.phoneNumber;
+      proposed.mobileNumber = proposed.phoneNumber;
+      previous.phone = previous.phoneNumber;
+      previous.mobileNumber = String(targetEmployee.mobileNumber || targetEmployee.phone || 'N/A');
     }
 
     if (Object.keys(proposed).length === 0) {
@@ -139,14 +184,18 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
 
     setIsSubmitting(true);
     try {
-      await addStaffProfileUpdateRequest({
+      const requestId = await addStaffProfileUpdateRequest({
         employeeId: targetEmployee.id,
         employeeName: targetEmployee.name,
         requesterEmail: currentUser?.email || targetEmployee.officialEmail || targetEmployee.personalEmail || '',
-        proposedChanges: proposed,
-        previousValues: previous,
+        proposedChanges: proposed as Partial<Employee>,
+        previousValues: previous as Partial<Employee>,
         reason: reason || 'Staff self-service profile information update request.',
       });
+      if (!requestId) {
+        throw new Error('Could not save the profile update request. Please verify your branch access and try again.');
+      }
+      setSubmittedRequestId(requestId);
 
       // Dispatch alert email to HR and Admin
       const alertRecipients = (allUsers || [])
@@ -183,12 +232,21 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open && !isProfileLocked}
+      onOpenChange={(nextOpen) => {
+        if (!isProfileLocked) setOpen(nextOpen);
+      }}
+    >
       <DialogTrigger asChild>
         {trigger || (
-          <Button variant="outline" className="rounded-2xl font-bold h-11 px-5 border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 shadow-sm gap-2">
-            <Edit3 className="h-4 w-4 text-amber-600" />
-            Request Data Correction
+          <Button
+            variant="outline"
+            disabled={!targetEmployee || isProfileLocked}
+            className="rounded-2xl font-bold h-11 px-5 border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 shadow-sm gap-2"
+          >
+            {isProfileLocked ? <LockKeyhole className="h-4 w-4" /> : <Edit3 className="h-4 w-4 text-amber-600" />}
+            {isProfileLocked ? 'Profile Locked - Awaiting Approval' : 'Edit Staff Details'}
           </Button>
         )}
       </DialogTrigger>
@@ -200,8 +258,8 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
           </div>
           <DialogTitle className="text-2xl font-black text-white">Request Staff Data Update</DialogTitle>
           <DialogDescription className="text-white/80 font-medium text-xs mt-1">
-            Propose updates to personal, contact, banking, or qualification records for <strong>{targetEmployee?.name || 'Staff Member'}</strong>.
-            All edits route through HR verification and Branch Admin approval.
+            Edit your personal and staff dossier details for <strong>{targetEmployee?.name || 'Staff Member'}</strong>.
+            Salary and payroll fields cannot be changed here. Submitted changes require HR and Branch approval.
           </DialogDescription>
         </DialogHeader>
 
@@ -210,138 +268,61 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
           <div className="p-4 rounded-2xl bg-amber-50 border-2 border-dashed border-amber-200 flex items-start gap-3">
             <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
             <div className="text-xs font-medium text-amber-800">
-              <strong>Multi-Tier Audit Protocol:</strong> Submitted changes do not immediately overwrite the database. They route to the <strong>HR &amp; Payroll Officer (Stage 1)</strong> for verification, and then to the <strong>Branch Admin (Stage 2)</strong> for final sanction.
+              <strong>Approval and lock:</strong> Submitted changes do not immediately overwrite the dossier. HR verifies them first, then the Branch Manager approves them. You cannot submit another profile update until this request is approved or rejected. Salary and payroll information is excluded.
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Phone Number */}
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-1.5">
-                <Phone className="h-3 w-3" /> Mobile / Contact Number
-              </Label>
-              <Input 
-                value={phone} 
-                onChange={e => setPhone(e.target.value)}
-                placeholder="e.g., +91 9876543210"
-                className="h-11 rounded-2xl bg-muted/50 border-none font-bold"
-              />
-            </div>
-
-            {/* Email Address */}
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-1.5">
-                <Mail className="h-3 w-3" /> Personal / Correspondence Email
-              </Label>
-              <Input 
-                type="email"
-                value={personalEmail} 
-                onChange={e => setPersonalEmail(e.target.value)}
-                placeholder="e.g., name@gmail.com"
-                className="h-11 rounded-2xl bg-muted/50 border-none font-bold"
-              />
-            </div>
-
-            {/* Marital Status */}
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-1.5">
-                <HeartHandshake className="h-3 w-3" /> Marital Status
-              </Label>
-              <Select value={maritalStatus} onValueChange={(val) => setMaritalStatus(val as any)}>
-                <SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-bold">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="rounded-2xl shadow-2xl">
-                  <SelectItem value="Married" className="font-bold">Married</SelectItem>
-                  <SelectItem value="Unmarried" className="font-bold">Unmarried</SelectItem>
-                  <SelectItem value="Widowed" className="font-bold">Widowed</SelectItem>
-                  <SelectItem value="Divorced" className="font-bold">Divorced</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Highest Qualification */}
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-1.5">
-                <Award className="h-3 w-3" /> Highest Academic / Professional Degree
-              </Label>
-              <Input 
-                value={highestQualification} 
-                onChange={e => setHighestQualification(e.target.value)}
-                placeholder="e.g., M.A., B.Ed., Ph.D."
-                className="h-11 rounded-2xl bg-muted/50 border-none font-bold"
-              />
-            </div>
-
-            {/* Bank Name */}
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-1.5">
-                <Building className="h-3 w-3" /> Salary Bank Name
-              </Label>
-              <Input 
-                value={bankName} 
-                onChange={e => setBankName(e.target.value)}
-                placeholder="e.g., HDFC Bank, State Bank of India"
-                className="h-11 rounded-2xl bg-muted/50 border-none font-bold"
-              />
-            </div>
-
-            {/* Bank Account Number */}
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase text-slate-500 flex items-center gap-1.5">
-                <CreditCard className="h-3 w-3" /> Bank Account Number
-              </Label>
-              <Input 
-                value={accountNumber} 
-                onChange={e => setAccountNumber(e.target.value)}
-                placeholder="e.g., 50100234567890"
-                className="h-11 rounded-2xl bg-muted/50 border-none font-bold font-mono"
-              />
-            </div>
-
-            {/* IFSC Code */}
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase text-slate-500">Bank IFSC Code</Label>
-              <Input 
-                value={ifscCode} 
-                onChange={e => setIfscCode(e.target.value.toUpperCase())}
-                placeholder="e.g., HDFC0001234"
-                className="h-11 rounded-2xl bg-muted/50 border-none font-bold font-mono"
-              />
-            </div>
-
-            {/* Emergency Contact Name */}
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase text-slate-500">Emergency Contact Person</Label>
-              <Input 
-                value={emergencyContact} 
-                onChange={e => setEmergencyContact(e.target.value)}
-                placeholder="e.g., Spouse / Parent Name"
-                className="h-11 rounded-2xl bg-muted/50 border-none font-bold"
-              />
-            </div>
-
-            {/* Emergency Phone */}
-            <div className="space-y-1.5 md:col-span-2">
-              <Label className="text-[10px] font-black uppercase text-slate-500">Emergency Contact Phone</Label>
-              <Input 
-                value={emergencyPhone} 
-                onChange={e => setEmergencyPhone(e.target.value)}
-                placeholder="e.g., +91 9876543210"
-                className="h-11 rounded-2xl bg-muted/50 border-none font-bold"
-              />
-            </div>
-
-            {/* Permanent Address */}
-            <div className="space-y-1.5 md:col-span-2">
-              <Label className="text-[10px] font-black uppercase text-slate-500">Permanent Residential Address</Label>
-              <Textarea 
-                value={permanentAddress} 
-                onChange={e => setPermanentAddress(e.target.value)}
-                placeholder="e.g., House No, Street, Village/City, District, State, PIN"
-                className="min-h-[70px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
-              />
-            </div>
+            {selfServiceFields.map((field) => (
+              <div
+                key={field.key}
+                className={`space-y-1.5 ${field.multiline ? 'md:col-span-2' : ''}`}
+              >
+                <Label htmlFor={`staff-profile-${field.key}`} className="text-[10px] font-black uppercase text-slate-500">
+                  {field.label}
+                </Label>
+                {field.options ? (
+                  <Select
+                    value={formValues[field.key] || '__unset__'}
+                    onValueChange={(value) =>
+                      setFormValues((previous) => ({
+                        ...previous,
+                        [field.key]: value === '__unset__' ? '' : value,
+                      }))
+                    }
+                  >
+                    <SelectTrigger id={`staff-profile-${field.key}`} className="h-11 rounded-2xl bg-muted/50 border-none font-bold">
+                      <SelectValue placeholder={`Select ${field.label.toLowerCase()}`} />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-2xl shadow-2xl">
+                      <SelectItem value="__unset__">Not specified</SelectItem>
+                      {field.options.map((option) => (
+                        <SelectItem key={option} value={option}>{option}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : field.multiline ? (
+                  <Textarea
+                    id={`staff-profile-${field.key}`}
+                    value={formValues[field.key] || ''}
+                    onChange={(event) =>
+                      setFormValues((previous) => ({ ...previous, [field.key]: event.target.value }))
+                    }
+                    className="min-h-[70px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
+                  />
+                ) : (
+                  <Input
+                    id={`staff-profile-${field.key}`}
+                    type={field.type || 'text'}
+                    value={formValues[field.key] || ''}
+                    onChange={(event) =>
+                      setFormValues((previous) => ({ ...previous, [field.key]: event.target.value }))
+                    }
+                    className="h-11 rounded-2xl bg-muted/50 border-none font-bold"
+                  />
+                )}
+              </div>
+            ))}
 
             {/* Reason for Update */}
             <div className="space-y-1.5 md:col-span-2">

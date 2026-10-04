@@ -71,7 +71,7 @@ export async function POST(req: Request) {
     const finalBranchIdForRequest = targetRole === 'branch'
       ? (branchId || undefined)
       : requester.isBranch
-        ? requester.profile.branchId || 'main_branch'
+        ? requester.profile.branchCode || requester.profile.branchId || 'main_branch'
         : branchId || 'main_branch';
     const SUPER_ADMIN_UID = '8zH7VYp5CzOTFTowKJiwcPf9f023';
 

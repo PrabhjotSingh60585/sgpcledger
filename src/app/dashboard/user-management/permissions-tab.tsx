@@ -276,7 +276,13 @@ export default function PermissionsTab() {
         const branchContextId = currentUserProfile?.branchId || currentUser.uid;
         list = list.filter(u => 
             u.role !== 'admin' && 
-            ((Boolean(u.branchId) && (u.branchId === branchContextId || u.branchId === currentUser.uid)) || u.createdBy === currentUser.uid)
+            ((Boolean(u.branchId) && (
+              u.branchId === branchContextId ||
+              u.branchId === currentUserProfile?.branchCode ||
+              u.branchId === currentUserProfile?.email ||
+              u.branchId === currentUser.uid ||
+              u.branchCode?.trim().toUpperCase() === currentUserProfile?.branchCode?.trim().toUpperCase()
+            )) || u.createdBy === currentUser.uid)
         );
     }
 

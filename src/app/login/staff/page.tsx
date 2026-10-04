@@ -91,8 +91,9 @@ export default function StaffLoginPage() {
     const cleanEmail = email.trim().toLowerCase();
 
     if (isSignUp) {
+        const normalizedBranchCode = branchCode.trim().toUpperCase();
         // Validation for signup
-        if (branchCode !== 'BAS' && branchCode.length === 0) {
+        if (!normalizedBranchCode) {
             toast({ variant: 'destructive', title: 'Invalid Branch Code', description: 'Please enter a valid branch code for signup security.' });
             setIsSubmitting(false);
             return;
@@ -101,12 +102,14 @@ export default function StaffLoginPage() {
         try {
             const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
             await setDoc(doc(firestore, 'users', cred.user.uid), {
+                uid: cred.user.uid,
                 name,
                 displayName: name,
-                branchCode,
+                branchCode: normalizedBranchCode,
                 staffCategory,
                 role: 'user', // default staff role
                 email: cleanEmail,
+                status: 'active',
                 createdAt: new Date().toISOString()
             });
 

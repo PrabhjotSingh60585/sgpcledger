@@ -150,11 +150,52 @@ service cloud.firestore {
       allow list: if isSuperAdmin() || (
         isAdmin() && resource.data.adminId == request.auth.uid
       ) || (
-        isSignedIn() &&
-        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-        resource.data.branchId == currentProfile().data.branchId
+        isBranch() &&
+        (
+          resource.data.get('createdBy', '') == request.auth.uid ||
+          resource.data.get('branchId', '') == request.auth.uid ||
+          resource.data.get('branchId', '') == currentProfile().data.get('branchId', '') ||
+          resource.data.get('branchId', '') == currentProfile().data.get('branchCode', '') ||
+          resource.data.get('branchId', '') == currentProfile().data.get('email', '') ||
+          (
+            resource.data.get('role', '') in ['user', 'staff'] &&
+            resource.data.get('branchCode', '') == currentProfile().data.get('branchCode', '')
+          )
+        )
       );
-      allow create: if isSuperAdmin();
+      allow create: if isSuperAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == userId &&
+        request.resource.data.keys().hasOnly([
+          'uid',
+          'name',
+          'displayName',
+          'branchCode',
+          'staffCategory',
+          'role',
+          'email',
+          'status',
+          'createdAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'uid',
+          'name',
+          'displayName',
+          'branchCode',
+          'staffCategory',
+          'role',
+          'email',
+          'status',
+          'createdAt'
+        ]) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.role == 'user' &&
+        request.resource.data.status == 'active' &&
+        request.resource.data.email == request.auth.token.email.lower() &&
+        request.resource.data.branchCode is string &&
+        request.resource.data.branchCode.size() > 0 &&
+        request.resource.data.branchCode.size() <= 32
+      );
       allow update: if isSuperAdmin() || (
         isActiveUser() && request.auth.uid == userId &&
         request.resource.data.uid == resource.data.uid &&
@@ -176,18 +217,46 @@ service cloud.firestore {
         isActiveUser() &&
         isBranch() &&
         resource.data.role in ['user', 'staff'] &&
-        resource.data.branchId == currentProfile().data.branchId &&
+        (
+          resource.data.get('branchId', '') == currentProfile().data.get('branchId', '') ||
+          resource.data.get('branchId', '') == currentProfile().data.get('branchCode', '') ||
+          resource.data.get('branchId', '') == currentProfile().data.get('email', '') ||
+          resource.data.get('branchCode', '') == currentProfile().data.get('branchCode', '')
+        ) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'employeeId',
-          'linkedEmployeeDocId'
+          'linkedEmployeeDocId',
+          'assignedDuties',
+          'assignedPresetId'
         ]) &&
-        request.resource.data.get('employeeId', '') ==
-          request.resource.data.get('linkedEmployeeDocId', '') &&
-        exists(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)) &&
-        get(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)).data.branchId in [
-          resource.data.branchId,
-          currentProfile().data.get('branchCode', '')
-        ]
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'employeeId',
+            'linkedEmployeeDocId'
+          ]) ||
+          (
+            request.resource.data.get('employeeId', '') ==
+              request.resource.data.get('linkedEmployeeDocId', '') &&
+            exists(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)) &&
+            get(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)).data.branchId in [
+              resource.data.branchId,
+              currentProfile().data.branchId,
+              currentProfile().data.get('branchCode', ''),
+              currentProfile().data.get('email', '')
+            ]
+          )
+        ) &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'assignedDuties',
+            'assignedPresetId'
+          ]) ||
+          (
+            request.resource.data.assignedDuties is map &&
+            (!('assignedPresetId' in request.resource.data) ||
+              request.resource.data.assignedPresetId is string)
+          )
+        )
       );
       allow delete: if isSuperAdmin();
       
@@ -258,6 +327,115 @@ service cloud.firestore {
       allow read, list: if canAccessBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
       allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /staff_profile_update_requests/{id} {
+      allow read: if isActiveUser() && (
+        resource.data.requestedBy == request.auth.uid ||
+        canAccessBranch(resource.data.branchId)
+      );
+      allow create: if isActiveUser() &&
+        request.resource.data.requestedBy == request.auth.uid &&
+        request.resource.data.status == 'Pending' &&
+        request.resource.data.stage == 'HR_Review' &&
+        request.resource.data.employeeId is string &&
+        request.resource.data.branchId is string &&
+        exists(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)) &&
+        get(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)).data.branchId ==
+          request.resource.data.branchId &&
+        (
+          get(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)).data.get('userId', '') ==
+            request.auth.uid ||
+          currentProfile().data.get('linkedEmployeeDocId', '') ==
+            request.resource.data.employeeId ||
+          currentProfile().data.get('employeeId', '') ==
+            request.resource.data.employeeId
+        ) &&
+        request.resource.data.proposedChanges is map &&
+        request.resource.data.proposedChanges.keys().hasOnly([
+          'title',
+          'name',
+          'fatherOrHusbandName',
+          'motherName',
+          'spouseName',
+          'gender',
+          'dateOfBirth',
+          'maritalStatus',
+          'nationality',
+          'socialCategory',
+          'differentlyAbled',
+          'bloodGroup',
+          'amritdhariStatus',
+          'phoneNumber',
+          'phone',
+          'mobileNumber',
+          'alternateMobile',
+          'personalEmail',
+          'currentAddress',
+          'permanentAddress',
+          'emergencyContact',
+          'emergencyPhone',
+          'aadhaarNumber',
+          'panNumber',
+          'highestQualification',
+          'qualificationDetails',
+          'bankName',
+          'bankBranch',
+          'accountNumber',
+          'ifscCode'
+        ]) &&
+        request.resource.data.proposedChanges.keys().hasAny([
+          'title',
+          'name',
+          'fatherOrHusbandName',
+          'motherName',
+          'spouseName',
+          'gender',
+          'dateOfBirth',
+          'maritalStatus',
+          'nationality',
+          'socialCategory',
+          'differentlyAbled',
+          'bloodGroup',
+          'amritdhariStatus',
+          'phoneNumber',
+          'phone',
+          'mobileNumber',
+          'alternateMobile',
+          'personalEmail',
+          'currentAddress',
+          'permanentAddress',
+          'emergencyContact',
+          'emergencyPhone',
+          'aadhaarNumber',
+          'panNumber',
+          'highestQualification',
+          'qualificationDetails',
+          'bankName',
+          'bankBranch',
+          'accountNumber',
+          'ifscCode'
+        ]);
+      allow update: if canAccessBranch(resource.data.branchId) &&
+        request.resource.data.employeeId == resource.data.employeeId &&
+        request.resource.data.requestedBy == resource.data.requestedBy &&
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.proposedChanges == resource.data.proposedChanges &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'stage',
+          'hrVerifiedBy',
+          'hrVerifiedAt',
+          'hrRemarks',
+          'branchApprovedBy',
+          'approvedBy',
+          'approvedAt',
+          'branchRemarks',
+          'rejectionReason',
+          'rejectedBy',
+          'rejectedAt'
+        ]);
+      allow delete: if canAccessBranch(resource.data.branchId);
     }
 
     match /attendance_logs/{id} {

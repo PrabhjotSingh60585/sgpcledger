@@ -633,11 +633,41 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       if (isSuperAdmin) return collection(db, 'users');
       return query(collection(db, 'users'), where('adminId', '==', user.uid));
     }
-    if (branchRootId) return query(collection(db, 'users'), where('branchId', '==', branchRootId));
+    if (branchRootId) {
+      const branchIds = Array.from(
+        new Set(
+          [
+            branchRootId,
+            currentUserProfile.branchId,
+            currentUserProfile.branchCode,
+            currentUserProfile.email,
+          ].filter((id): id is string => Boolean(id))
+        )
+      );
+      return branchIds.length > 1
+        ? query(collection(db, 'users'), where('branchId', 'in', branchIds))
+        : query(collection(db, 'users'), where('branchId', '==', branchRootId));
+    }
     return null;
   }, [db, isAdmin, isSuperAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole, user]);
 
   const { data: allUsersData, isLoading: isAllUsersLoading } = useCollection<UserProfile>(allUsersCollection);
+  const branchCreatedUsersCollection = useMemoFirebase(() => {
+    if (!db || !isBranch || !user) return null;
+    return query(collection(db, 'users'), where('createdBy', '==', user.uid));
+  }, [db, isBranch, user]);
+  const { data: branchCreatedUsersData, isLoading: isBranchCreatedUsersLoading } =
+    useCollection<UserProfile>(branchCreatedUsersCollection);
+  const branchCodeUsersCollection = useMemoFirebase(() => {
+    const branchCode = currentUserProfile?.branchCode?.trim().toUpperCase();
+    if (!db || !isBranch || !branchCode) return null;
+    return query(
+      collection(db, 'users'),
+      where('branchCode', '==', branchCode),
+      where('role', 'in', ['user', 'staff'])
+    );
+  }, [db, isBranch, currentUserProfile?.branchCode]);
+  const { data: branchCodeUsersData } = useCollection<UserProfile>(branchCodeUsersCollection);
   const { data: branches } = useCollection<Branch>(useMemoFirebase(() => db ? collection(db, 'branches') : null, [db]));
   const { data: teamMembers } = useCollection<TeamMember>(useMemoFirebase(() => (user && db && currentUserProfile && branchRootId) ? collection(db, 'users', branchRootId, 'team_members') : null, [user, db, branchRootId, currentUserProfile]));
   const { data: roles } = useCollection<Role>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'roles'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
@@ -701,9 +731,23 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: staffProfileUpdateRequests } = useCollection<StaffProfileUpdateRequest>(useMemoFirebase(() => {
     if (!db) return null;
     if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'staff_profile_update_requests');
-    if (branchRootId) return query(collection(db, 'staff_profile_update_requests'), where('branchId', '==', branchRootId));
+    if (branchRootId) {
+      const branch = branches?.find(
+        (candidate) => candidate.id === branchRootId || candidate.branchId === branchRootId
+      );
+      const branchIds = Array.from(
+        new Set(
+          [branchRootId, currentUserProfile?.branchCode, branch?.id, branch?.branchId].filter(
+            (id): id is string => Boolean(id)
+          )
+        )
+      );
+      return branchIds.length > 1
+        ? query(collection(db, 'staff_profile_update_requests'), where('branchId', 'in', branchIds))
+        : query(collection(db, 'staff_profile_update_requests'), where('branchId', '==', branchRootId));
+    }
     return null;
-  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode]));
   const { data: dispatchLetters } = useCollection<DispatchLetter>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'dispatch_letters'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: receiptLetters } = useCollection<ReceiptLetter>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'receipt_letters'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: communications } = useCollection<OfficialCommunication>(useMemoFirebase(() => (db) ? collection(db, 'official_communications') : null, [db]));
@@ -785,13 +829,17 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, []);
 
   const allUsers = React.useMemo(() => {
-    const raw = getSafeUsers(allUsersData);
+    const raw = getSafeUsers([
+      ...(allUsersData || []),
+      ...(isBranch ? branchCreatedUsersData || [] : []),
+      ...(isBranch ? branchCodeUsersData || [] : []),
+    ]);
     // When a branch or regular user views users, Super Admin is completely isolated and invisible
     if (!isSuperAdmin) {
       return raw.filter(u => !isSuperAdminUser(u));
     }
     return raw;
-  }, [allUsersData, isSuperAdmin, isSuperAdminUser]);
+  }, [allUsersData, branchCreatedUsersData, branchCodeUsersData, isBranch, isSuperAdmin, isSuperAdminUser]);
 
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => safeUsers.filter(u => u.role === 'branch'), [safeUsers]);
@@ -1797,10 +1845,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const addStaffProfileUpdateRequest = React.useCallback(async (d: Omit<StaffProfileUpdateRequest, 'id' | 'branchId' | 'requestedBy' | 'createdAt' | 'status' | 'stage'>) => {
     if (!user || !db || !branchRootId) return;
     const id = uuidv4();
+    const dossier = employees?.find((employee) => employee.id === d.employeeId);
+    if (!dossier) {
+      throw new Error('Could not find your linked staff dossier. Contact your branch manager.');
+    }
     const newReq: StaffProfileUpdateRequest = {
       ...d,
       id,
-      branchId: branchRootId,
+      branchId: dossier.branchId,
       requestedBy: user.uid,
       requesterEmail: user.email || d.requesterEmail,
       status: 'Pending',
@@ -1809,7 +1861,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     };
     await setDoc(doc(db, 'staff_profile_update_requests', id), sanitizeUpdate(newReq));
     return id;
-  }, [user, db, branchRootId, sanitizeUpdate]);
+  }, [user, db, branchRootId, employees, sanitizeUpdate]);
   const updateStaffProfileUpdateRequest = React.useCallback(async (id: string, updates: Partial<StaffProfileUpdateRequest>) => {
     if (db) await updateDoc(doc(db, 'staff_profile_update_requests', id), sanitizeUpdate(updates));
   }, [db, sanitizeUpdate]);
@@ -1826,21 +1878,26 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const approveStaffProfileUpdateRequestFinal = React.useCallback(async (id: string, branchRemarks: string, branchAdminName: string) => {
     if (!db) return;
     const reqRef = doc(db, 'staff_profile_update_requests', id);
-    const reqDoc = await getDoc(reqRef);
-    if (!reqDoc.exists()) return;
-    const reqData = reqDoc.data() as StaffProfileUpdateRequest;
+    await runTransaction(db, async (transaction) => {
+      const reqSnapshot = await transaction.get(reqRef);
+      if (!reqSnapshot.exists()) throw new Error('The profile update request no longer exists.');
+      const reqData = reqSnapshot.data() as StaffProfileUpdateRequest;
+      const employeeRef = doc(db, 'employees', reqData.employeeId);
+      const employeeSnapshot = await transaction.get(employeeRef);
+      if (!employeeSnapshot.exists()) throw new Error('The staff dossier no longer exists.');
+      if (reqData.status !== 'HR_Verified') {
+        throw new Error('The request must be verified by HR before final approval.');
+      }
 
-    await updateDoc(reqRef, sanitizeUpdate({
-      status: 'Approved',
-      stage: 'Approved',
-      branchApprovedBy: branchAdminName,
-      branchRemarks: branchRemarks || undefined,
-      approvedAt: new Date().toISOString(),
-    }));
-
-    if (reqData.employeeId && reqData.proposedChanges) {
-      await updateDoc(doc(db, 'employees', reqData.employeeId), sanitizeUpdate(reqData.proposedChanges));
-    }
+      transaction.update(reqRef, sanitizeUpdate({
+        status: 'Approved',
+        stage: 'Approved',
+        branchApprovedBy: branchAdminName,
+        branchRemarks: branchRemarks || undefined,
+        approvedAt: new Date().toISOString(),
+      }));
+      transaction.update(employeeRef, sanitizeUpdate(reqData.proposedChanges));
+    });
   }, [db, sanitizeUpdate]);
   const rejectStaffProfileUpdateRequest = React.useCallback(async (id: string, rejectionReason: string, rejectedBy: string) => {
     if (!db) return;

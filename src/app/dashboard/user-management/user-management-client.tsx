@@ -9,7 +9,7 @@ import { PartiesTable } from '@/components/parties/parties-table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import RoleManagementTab from './role-management-tab';
 import PermissionsTab from './permissions-tab';
-import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, KeyRound, Copy, CheckCircle2, Send, RefreshCw, AlertCircle, Trash2, Lock, Unlock, Smartphone, Sparkles, Check, Activity, Settings, UserPlus, Columns, ChevronDown } from 'lucide-react';
+import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, KeyRound, Copy, CheckCircle2, Send, RefreshCw, AlertCircle, Trash2, Lock, Unlock, Smartphone, Sparkles, Check, Activity, Settings, UserPlus, Columns, ChevronDown, Save, Loader2 } from 'lucide-react';
 import { SmtpQuickConfigDialog } from '@/components/system/smtp-quick-config-dialog';
 import { BackendAccountManagerDialog } from '@/components/system/backend-account-manager-dialog';
 import { BulkUploadUsersDialog } from './bulk-upload-users-dialog';
@@ -163,9 +163,38 @@ export function UserManagementClient() {
   const [isCleaningOrphans, setIsCleaningOrphans] = React.useState(false);
   const [isBulkUpdating2FA, setIsBulkUpdating2FA] = React.useState(false);
   const [isSmtpDialogOpen, setIsSmtpDialogOpen] = React.useState(false);
+  const [branchCode, setBranchCode] = React.useState(currentUserProfile?.branchCode || '');
+  const [isSavingBranchCode, setIsSavingBranchCode] = React.useState(false);
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
+
+  React.useEffect(() => {
+    setBranchCode(currentUserProfile?.branchCode || '');
+  }, [currentUserProfile?.branchCode]);
+
+  const handleSaveBranchCode = async () => {
+    const normalizedCode = branchCode.trim().toUpperCase();
+    setIsSavingBranchCode(true);
+    try {
+      await updateUserProfile({ branchCode: normalizedCode || undefined });
+      setBranchCode(normalizedCode);
+      toast({
+        title: 'Branch code saved',
+        description: normalizedCode
+          ? `Users created by this branch or assigned code ${normalizedCode} will be included in its directory.`
+          : 'The branch code was cleared. Users created by this branch remain in its directory.',
+      });
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Could not save branch code',
+        description: error instanceof Error ? error.message : 'Please try again.',
+      });
+    } finally {
+      setIsSavingBranchCode(false);
+    }
+  };
 
   const handleToggleSingle2FA = React.useCallback(async (memberId: string, enabled: boolean) => {
     try {
@@ -396,6 +425,8 @@ export function UserManagementClient() {
           u.branchId === branchContextId ||
           u.branchId === currentUserProfile?.branchId ||
           u.branchId === currentUserProfile?.branchCode ||
+          u.branchId === currentUserProfile?.email ||
+          u.branchCode?.trim().toUpperCase() === currentUserProfile?.branchCode?.trim().toUpperCase() ||
           u.branchId === 'babaajapalsingh@gmail.com' ||
           u.createdBy === currentUser?.uid
         )
@@ -654,20 +685,26 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             <div className="flex items-center gap-2 mr-2">
               <div className="relative">
                 <Input 
-                  placeholder="Set Branch Code" 
-                  defaultValue={currentUserProfile.branchCode || ''}
+                  placeholder="e.g. BAS"
+                  value={branchCode}
+                  onChange={(event) => setBranchCode(event.target.value.toUpperCase())}
                   className="h-9 w-32 rounded-xl text-xs font-bold uppercase placeholder:normal-case"
-                  onBlur={(e) => {
-                    const newCode = e.target.value.trim().toUpperCase();
-                    if (newCode !== (currentUserProfile.branchCode || '')) {
-                       updateUserProfile({ branchCode: newCode });
-                    }
-                  }}
-                  title="Students will use this code to sign up for your branch"
+                  title="Save a branch code such as BAS for future staff accounts"
                 />
               </div>
-              <span className="text-[10px] uppercase font-black tracking-wider text-muted-foreground/70">
-                Student Branch Code
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void handleSaveBranchCode()}
+                disabled={isSavingBranchCode || branchCode.trim().toUpperCase() === (currentUserProfile.branchCode || '')}
+                className="h-9 rounded-xl gap-1.5 text-[10px] font-black"
+              >
+                {isSavingBranchCode ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+                Save Code
+              </Button>
+              <span className="hidden xl:inline text-[10px] font-bold text-muted-foreground/70">
+                Applies to future accounts
               </span>
             </div>
           )}
