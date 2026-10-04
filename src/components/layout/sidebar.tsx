@@ -122,7 +122,7 @@ export function AppSidebar() {
     const selfServiceDuties = [
       'canManageSalary', 'canManageAdvances', 'canApproveLeaves',
       'canAccessSettings', 'canAccessHelp', 'canAccessDashboard',
-      'canManageNotifications', 'canManageStaffProfiles', 'canViewLeaveHistory',
+      'canManageNotifications', 'canViewLeaveHistory',
     ];
     if (selfServiceDuties.includes(duty)) return true;
     return currentUserProfile?.assignedDuties?.[duty] === true;

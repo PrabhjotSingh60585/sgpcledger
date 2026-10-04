@@ -80,7 +80,7 @@ export function StaffDocumentPreviewDialog({
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
-  const canVerify = isAdmin || isBranch || currentUserProfile?.assignedDuties?.['canVerifyStaffDocuments'] === true || currentUserProfile?.assignedDuties?.['canManageStaffProfiles'] === true;
+  const canVerify = isAdmin || isBranch || currentUserProfile?.assignedDuties?.['canVerifyStaffDocuments'] === true;
 
   React.useEffect(() => {
     if (open) {

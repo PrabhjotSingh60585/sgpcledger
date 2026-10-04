@@ -111,7 +111,7 @@ export function UploadStaffDocumentDialog({
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
-  const canSelectStaff = isAdmin || isBranch || currentUserProfile?.assignedDuties?.['canManageStaffProfiles'] === true || currentUserProfile?.assignedDuties?.['canVerifyStaffDocuments'] === true;
+  const canSelectStaff = isAdmin || isBranch || currentUserProfile?.assignedDuties?.['canVerifyStaffDocuments'] === true;
 
   // Matched employee if current user is regular staff
   const userMatchedEmployee = React.useMemo(() => {

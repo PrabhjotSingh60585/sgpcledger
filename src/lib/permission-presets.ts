@@ -114,7 +114,9 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
     iconName: 'Users',
     items: [
       { id: 'canManageStaffProfiles', label: 'Staff Profile Mgmt', description: 'Manage staff credentials and records' },
+      { id: 'canRequestStaffProfileUpdates', label: 'Staff Dossier Self-Service', description: 'Allow the linked staff account to view and submit non-salary dossier updates for HR and branch approval' },
       { id: 'canVerifyStaffDocuments', label: 'Staff Document Verification', description: 'Audit, verify, approve, and reject staff academic DMCs, joining reports, and credential dossiers' },
+      { id: 'canVerifyStaffData', label: 'HR Profile Update Verification', description: 'Verify staff-submitted non-salary profile changes and forward them to the branch manager' },
       { id: 'canApproveLeaves', label: 'Leave Authorization', description: 'Sanction or decline staff leave applications' },
       { id: 'canViewLeaveHistory', label: 'View Leave History', description: 'Access comprehensive leave records' },
     ],
@@ -352,7 +354,6 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     'canAccessHelp',
     'canAccessDashboard',
     'canManageNotifications',
-    'canManageStaffProfiles',
     'canViewLeaveHistory',
   ];
   if (selfServiceDuties.includes(duty)) return true;

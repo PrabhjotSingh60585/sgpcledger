@@ -335,6 +335,7 @@ service cloud.firestore {
         canAccessBranch(resource.data.branchId)
       );
       allow create: if isActiveUser() &&
+        currentProfile().data.get('assignedDuties', {}).get('canRequestStaffProfileUpdates', false) == true &&
         request.resource.data.requestedBy == request.auth.uid &&
         request.resource.data.status == 'Pending' &&
         request.resource.data.stage == 'HR_Review' &&

@@ -44,6 +44,7 @@ import type { StaffDocument, StaffDocumentType } from '@/lib/types';
 import { format, parseISO, isValid } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { hasPermission } from '@/lib/permission-presets';
 
 const inrFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -78,7 +79,14 @@ export function StaffDocumentsClient() {
     isAdmin ||
     isBranch ||
     currentUserProfile?.assignedDuties?.['canVerifyStaffDocuments'] === true ||
-    currentUserProfile?.assignedDuties?.['canManageStaffProfiles'] === true;
+    currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
+  const canRequestDossierUpdates =
+    currentUserRole === 'user' &&
+    hasPermission(
+      'canRequestStaffProfileUpdates',
+      currentUserRole,
+      currentUserProfile?.assignedDuties
+    );
 
   // If regular user with no verifier permission, default to personal dossier tab
   React.useEffect(() => {
@@ -174,7 +182,7 @@ export function StaffDocumentsClient() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <RequestProfileUpdateDialog />
+          {canRequestDossierUpdates && <RequestProfileUpdateDialog />}
           <Link href="/dashboard/user-management?tab=onboard">
             <Button
               variant="outline"

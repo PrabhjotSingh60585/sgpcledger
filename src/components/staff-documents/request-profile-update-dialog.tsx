@@ -20,6 +20,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { UserCheck, Loader2, Send, Edit3, ShieldAlert, LockKeyhole } from 'lucide-react';
 import type { Employee } from '@/lib/types';
+import { hasPermission } from '@/lib/permission-presets';
+
+type SelfServiceEmployee = Pick<Employee, 'id' | 'name'> & Partial<Employee>;
 
 type SelfServiceField = {
   key: keyof Employee;
@@ -68,33 +71,63 @@ interface RequestProfileUpdateDialogProps {
 
 export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: RequestProfileUpdateDialogProps) {
   const {
-    employees,
     allUsers,
     staffProfileUpdateRequests,
-    addStaffProfileUpdateRequest,
     currentUser,
     currentUserProfile,
+    currentUserRole,
   } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [submittedRequestId, setSubmittedRequestId] = React.useState<string | null>(null);
+  const [linkedEmployee, setLinkedEmployee] = React.useState<SelfServiceEmployee | null>(null);
+  const [isLoadingLinkedEmployee, setIsLoadingLinkedEmployee] = React.useState(false);
+  const canRequestUpdates = hasPermission(
+    'canRequestStaffProfileUpdates',
+    currentUserRole,
+    currentUserProfile?.assignedDuties
+  );
 
-  // Match current user to employee record if not passed in
-  const targetEmployee = React.useMemo(() => {
-    if (employee) return employee;
-    if (!employees || !currentUser) return null;
-    const userEmail = (currentUser.email || currentUserProfile?.email || '').toLowerCase().trim();
-    const userName = (currentUserProfile?.displayName || currentUser.displayName || '').toLowerCase().trim();
-    return employees.find(e => {
-      const offEmail = (e.officialEmail || '').toLowerCase().trim();
-      const perEmail = (e.personalEmail || '').toLowerCase().trim();
-      const genEmail = (e.email || '').toLowerCase().trim();
-      if (userEmail && (offEmail === userEmail || perEmail === userEmail || genEmail === userEmail)) return true;
-      if (userName && e.name && e.name.toLowerCase().trim() === userName) return true;
-      return false;
-    }) || null;
-  }, [employee, employees, currentUser, currentUserProfile]);
+  React.useEffect(() => {
+    if (employee || currentUserRole !== 'user' || !canRequestUpdates || !currentUser) {
+      setLinkedEmployee(null);
+      return;
+    }
+
+    let isCurrent = true;
+    setIsLoadingLinkedEmployee(true);
+    currentUser.getIdToken()
+      .then((token) => fetch('/api/staff/profile-update-request', {
+        headers: { Authorization: `Bearer ${token}` },
+      }))
+      .then(async (response) => {
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || 'Could not load your linked staff dossier.');
+        if (isCurrent && payload.profile?.id && payload.profile?.name) {
+          setLinkedEmployee(payload.profile as SelfServiceEmployee);
+        }
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) {
+          setLinkedEmployee(null);
+          toast({
+            variant: 'destructive',
+            title: 'Staff dossier unavailable',
+            description: error instanceof Error ? error.message : 'Could not load your linked staff dossier.',
+          });
+        }
+      })
+      .finally(() => {
+        if (isCurrent) setIsLoadingLinkedEmployee(false);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [employee, currentUserRole, canRequestUpdates, currentUser, toast]);
+
+  const targetEmployee = employee || linkedEmployee;
 
   const [formValues, setFormValues] = React.useState<Record<string, string>>({});
   const [reason, setReason] = React.useState('');
@@ -161,20 +194,16 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
     }
 
     const proposed: Record<string, string> = {};
-    const previous: Record<string, string> = {};
     selfServiceFields.forEach(({ key }) => {
       const nextValue = (formValues[key] || '').trim();
       const oldValue = String(targetEmployee[key] ?? '');
       if (nextValue !== oldValue) {
         proposed[key] = nextValue;
-        previous[key] = oldValue || 'N/A';
       }
     });
     if (Object.prototype.hasOwnProperty.call(proposed, 'phoneNumber')) {
       proposed.phone = proposed.phoneNumber;
       proposed.mobileNumber = proposed.phoneNumber;
-      previous.phone = previous.phoneNumber;
-      previous.mobileNumber = String(targetEmployee.mobileNumber || targetEmployee.phone || 'N/A');
     }
 
     if (Object.keys(proposed).length === 0) {
@@ -184,18 +213,25 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
 
     setIsSubmitting(true);
     try {
-      const requestId = await addStaffProfileUpdateRequest({
-        employeeId: targetEmployee.id,
-        employeeName: targetEmployee.name,
-        requesterEmail: currentUser?.email || targetEmployee.officialEmail || targetEmployee.personalEmail || '',
-        proposedChanges: proposed as Partial<Employee>,
-        previousValues: previous as Partial<Employee>,
-        reason: reason || 'Staff self-service profile information update request.',
+      if (!currentUser) throw new Error('Sign in again before submitting your profile changes.');
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/staff/profile-update-request', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          employeeId: targetEmployee.id,
+          proposedChanges: proposed,
+          reason: reason || 'Staff self-service profile information update request.',
+        }),
       });
-      if (!requestId) {
-        throw new Error('Could not save the profile update request. Please verify your branch access and try again.');
+      const payload = await response.json();
+      if (!response.ok || !payload.requestId) {
+        throw new Error(payload.error || 'Could not submit your profile update request.');
       }
-      setSubmittedRequestId(requestId);
+      setSubmittedRequestId(payload.requestId);
 
       // Dispatch alert email to HR and Admin
       const alertRecipients = (allUsers || [])
@@ -242,11 +278,17 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
         {trigger || (
           <Button
             variant="outline"
-            disabled={!targetEmployee || isProfileLocked}
+            disabled={!canRequestUpdates || !targetEmployee || isLoadingLinkedEmployee || isProfileLocked}
             className="rounded-2xl font-bold h-11 px-5 border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 shadow-sm gap-2"
           >
             {isProfileLocked ? <LockKeyhole className="h-4 w-4" /> : <Edit3 className="h-4 w-4 text-amber-600" />}
-            {isProfileLocked ? 'Profile Locked - Awaiting Approval' : 'Edit Staff Details'}
+            {isProfileLocked
+              ? 'Profile Locked - Awaiting Approval'
+              : isLoadingLinkedEmployee
+                ? 'Loading Linked Staff Dossier'
+                : targetEmployee
+                  ? 'View / Update Staff Dossier'
+                  : 'Staff ID Mapping Required'}
           </Button>
         )}
       </DialogTrigger>

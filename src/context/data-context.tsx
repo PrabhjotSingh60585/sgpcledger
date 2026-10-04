@@ -731,6 +731,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: staffProfileUpdateRequests } = useCollection<StaffProfileUpdateRequest>(useMemoFirebase(() => {
     if (!db) return null;
     if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'staff_profile_update_requests');
+    if (currentUserRole === 'user' && user) {
+      return query(
+        collection(db, 'staff_profile_update_requests'),
+        where('requestedBy', '==', user.uid)
+      );
+    }
     if (branchRootId) {
       const branch = branches?.find(
         (candidate) => candidate.id === branchRootId || candidate.branchId === branchRootId
@@ -747,7 +753,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         : query(collection(db, 'staff_profile_update_requests'), where('branchId', '==', branchRootId));
     }
     return null;
-  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode]));
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode, currentUserRole, user]));
   const { data: dispatchLetters } = useCollection<DispatchLetter>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'dispatch_letters'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: receiptLetters } = useCollection<ReceiptLetter>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'receipt_letters'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: communications } = useCollection<OfficialCommunication>(useMemoFirebase(() => (db) ? collection(db, 'official_communications') : null, [db]));

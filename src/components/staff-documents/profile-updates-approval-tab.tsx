@@ -62,8 +62,7 @@ export function ProfileUpdatesApprovalTab() {
   const isBranch = currentUserRole === 'branch';
   const isHR = currentUserProfile?.role === 'hr' || 
                currentUserProfile?.role === 'payroll_officer' || 
-               currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true ||
-               currentUserProfile?.assignedDuties?.['canManageStaffProfiles'] === true;
+               currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
   const canApprove = isAdmin || isBranch || isHR;
 
   const defaultTab = (isAdmin || isBranch) ? 'stage2-branch' : isHR ? 'stage1-hr' : 'my-submissions';
