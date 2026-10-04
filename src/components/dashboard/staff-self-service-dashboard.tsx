@@ -105,6 +105,12 @@ export function StaffSelfServiceDashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
+            <Link href="/dashboard/profile">
+              <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg active:scale-95 transition-all">
+                <UserCheck className="h-4 w-4 mr-2" />
+                Complete Profile
+              </Button>
+            </Link>
             <Link href="/dashboard/leaves">
               <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg active:scale-95 transition-all">
                 <CalendarDays className="h-4 w-4 mr-2" />

@@ -1,14 +1,15 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { useUser, useAuth, firestore } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Users, Eye, EyeOff, Lock, ArrowLeft } from 'lucide-react';
+import { Users, Eye, EyeOff, Lock, ArrowLeft, UserPlus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
 import { OtpPasswordResetDialog } from '@/components/auth/otp-password-reset-dialog';
@@ -18,8 +19,15 @@ import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/off
 import Link from 'next/link';
 
 export default function StaffLoginPage() {
+  const [isSignUp, setIsSignUp] = useState(false);
+  
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [staffId, setStaffId] = useState('');
+  const [branchCode, setBranchCode] = useState('');
+  const [staffCategory, setStaffCategory] = useState('Teaching');
+
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -68,16 +76,52 @@ export default function StaffLoginPage() {
 
   const formatTimer = (s: number) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!auth) return;
-    const cur = getLoginLockoutStatus(email);
-    if (cur.isLocked) {
-      toast({ variant: 'destructive', title: 'Account Locked', description: `Wait ${formatTimer(cur.remainingSeconds)}.` });
-      return;
+    
+    if (!isSignUp) {
+        const cur = getLoginLockoutStatus(email);
+        if (cur.isLocked) {
+          toast({ variant: 'destructive', title: 'Account Locked', description: `Wait ${formatTimer(cur.remainingSeconds)}.` });
+          return;
+        }
     }
+
     setIsSubmitting(true);
     const cleanEmail = email.trim().toLowerCase();
+
+    if (isSignUp) {
+        // Validation for signup
+        if (branchCode !== 'BAS' && branchCode.length === 0) {
+            toast({ variant: 'destructive', title: 'Invalid Branch Code', description: 'Please enter a valid branch code for signup security.' });
+            setIsSubmitting(false);
+            return;
+        }
+
+        try {
+            const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+            // Create user document mapped with staff id
+            await setDoc(doc(firestore, 'users', cred.user.uid), {
+                name,
+                displayName: name,
+                staffId,
+                branchCode,
+                staffCategory,
+                role: 'user', // default staff role
+                email: cleanEmail,
+                createdAt: new Date().toISOString()
+            });
+
+            toast({ title: 'Staff Signup Successful ✅', description: `Welcome, ${name}.` });
+            router.push('/dashboard');
+        } catch (err: any) {
+            toast({ variant: 'destructive', title: 'Signup Failed', description: err.message || 'Could not create account.' });
+        } finally {
+            setIsSubmitting(false);
+        }
+        return;
+    }
 
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       const offRes = await verifyOfflineCredentials(cleanEmail, password);
@@ -201,24 +245,24 @@ export default function StaffLoginPage() {
                   style={{ background: 'radial-gradient(circle, rgba(16,185,129,0.7) 0%, transparent 70%)' }} />
                 <div className="relative w-16 h-16 rounded-2xl flex items-center justify-center shadow-lg"
                   style={{ background: 'linear-gradient(135deg, rgba(16,185,129,0.3) 0%, rgba(20,184,166,0.2) 100%)', border: '1px solid rgba(16,185,129,0.45)' }}>
-                  <Users className="h-8 w-8 text-emerald-300" />
+                  {isSignUp ? <UserPlus className="h-8 w-8 text-emerald-300" /> : <Users className="h-8 w-8 text-emerald-300" />}
                 </div>
               </div>
 
               <div className="text-center space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-[2px]">
-                  <Users className="h-3 w-3" />
-                  <span>Staff Access Portal</span>
+                  {isSignUp ? <UserPlus className="h-3 w-3" /> : <Users className="h-3 w-3" />}
+                  <span>{isSignUp ? 'Staff Signup Portal' : 'Staff Access Portal'}</span>
                 </div>
-                <h1 className="text-3xl font-black text-white tracking-tight">Staff Access</h1>
+                <h1 className="text-3xl font-black text-white tracking-tight">{isSignUp ? 'Staff Signup' : 'Staff Access'}</h1>
                 <p className="text-white/40 text-xs font-semibold leading-relaxed">
-                  Counter Entry · Donations · Leaves · Fee Collection
+                  {isSignUp ? 'Register to get Staff Access' : 'Counter Entry · Donations · Leaves · Fee Collection'}
                 </p>
               </div>
             </div>
 
             {/* Lockout warning */}
-            {lockoutStatus.isLocked && (
+            {!isSignUp && lockoutStatus.isLocked && (
               <div className="mb-6 flex items-start gap-3 p-4 rounded-2xl"
                 style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)' }}>
                 <Lock className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
@@ -230,7 +274,65 @@ export default function StaffLoginPage() {
             )}
 
             {/* Form */}
-            <form onSubmit={handleLogin} className="space-y-4">
+            <form onSubmit={handleAuth} className="space-y-4">
+              
+              {isSignUp && (
+                  <>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Full Name</Label>
+                        <Input
+                          type="text"
+                          placeholder="Staff Name"
+                          value={name}
+                          onChange={e => setName(e.target.value)}
+                          required
+                          disabled={isSubmitting}
+                          className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
+                          style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff ID</Label>
+                        <Input
+                          type="text"
+                          placeholder="e.g. STF-1234"
+                          value={staffId}
+                          onChange={e => setStaffId(e.target.value)}
+                          required
+                          disabled={isSubmitting}
+                          className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
+                          style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Category</Label>
+                        <Select value={staffCategory} onValueChange={setStaffCategory} disabled={isSubmitting}>
+                          <SelectTrigger className="h-12 rounded-xl text-white font-medium bg-[#10b9890a] border border-[#10b98938]">
+                            <SelectValue placeholder="Select Category" />
+                          </SelectTrigger>
+                          <SelectContent className="bg-[#030a05] text-white border-[#10b98938]">
+                            <SelectItem value="Teaching">Teaching</SelectItem>
+                            <SelectItem value="Non-Teaching">Non-Teaching</SelectItem>
+                            <SelectItem value="Other Facility">Other Facility</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Branch Code (Security)</Label>
+                        <Input
+                          type="text"
+                          placeholder="e.g. BAS"
+                          value={branchCode}
+                          onChange={e => setBranchCode(e.target.value)}
+                          required
+                          disabled={isSubmitting}
+                          className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
+                          style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
+                        />
+                      </div>
+                  </>
+              )}
+
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Email</Label>
                 <Input
@@ -240,7 +342,7 @@ export default function StaffLoginPage() {
                   value={email}
                   onChange={e => setEmail(e.target.value)}
                   required
-                  disabled={isSubmitting || lockoutStatus.isLocked}
+                  disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked)}
                   className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
                   style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
                 />
@@ -255,7 +357,7 @@ export default function StaffLoginPage() {
                     value={password}
                     onChange={e => setPassword(e.target.value)}
                     required
-                    disabled={isSubmitting || lockoutStatus.isLocked}
+                    disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked)}
                     className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium pr-12"
                     style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
                   />
@@ -268,25 +370,32 @@ export default function StaffLoginPage() {
 
               <div className="pt-2">
                 <Button
-                  id="staff-login-btn"
+                  id="staff-auth-btn"
                   type="submit"
-                  disabled={isSubmitting || lockoutStatus.isLocked || !email || !password}
+                  disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked) || !email || !password || (isSignUp && (!name || !staffId || !branchCode))}
                   className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
                   style={{ background: 'linear-gradient(135deg, #059669 0%, #10b981 50%, #0d9488 100%)', boxShadow: '0 8px 32px rgba(16,185,129,0.35)' }}
                 >
                   {isSubmitting ? (
                     <span className="flex items-center gap-2">
                       <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Verifying...
+                      {isSignUp ? 'Creating...' : 'Verifying...'}
                     </span>
-                  ) : 'Sign In to Staff Portal'}
+                  ) : (isSignUp ? 'Create Staff Account' : 'Sign In to Staff Portal')}
                 </Button>
               </div>
 
-              <div className="text-center">
-                <button type="button" onClick={() => setIsResetDialogOpen(true)}
-                  className="text-[11px] text-white/25 hover:text-emerald-400 font-bold uppercase tracking-wider transition-colors">
-                  Forgot Password? Reset via OTP
+              <div className="flex items-center justify-between pt-2">
+                {!isSignUp && (
+                  <button type="button" onClick={() => setIsResetDialogOpen(true)}
+                    className="text-[11px] text-white/25 hover:text-emerald-400 font-bold uppercase tracking-wider transition-colors">
+                    Forgot Password? Reset
+                  </button>
+                )}
+                
+                <button type="button" onClick={() => setIsSignUp(!isSignUp)}
+                  className="text-[11px] text-emerald-400/80 hover:text-emerald-300 font-bold uppercase tracking-wider transition-colors mx-auto">
+                  {isSignUp ? 'Already have an account? Sign In' : 'New Staff? Sign Up'}
                 </button>
               </div>
             </form>
