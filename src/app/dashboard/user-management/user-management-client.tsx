@@ -140,7 +140,7 @@ export function UserManagementClient() {
     }
   }, [paramTab]);
 
-  const { teamMembers, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction, isSuperAdmin } = useData();
+  const { teamMembers, employees, branches, linkEmployeeToUser, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction, isSuperAdmin } = useData();
   const [filterRole, setFilterRole] = React.useState<string>('all');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
@@ -277,8 +277,15 @@ export function UserManagementClient() {
   const [togglingUserId, setTogglingUserId] = React.useState<string | null>(null);
 
   const columns = React.useMemo(
-    () => userManagementColumns(handleDelete, (isAdmin || isBranch) ? handleToggleSingle2FA : undefined),
-    [handleDelete, handleToggleSingle2FA, isAdmin, isBranch]
+    () =>
+      userManagementColumns(
+        handleDelete,
+        (isAdmin || isBranch) ? handleToggleSingle2FA : undefined,
+        employees || [],
+        branches || [],
+        linkEmployeeToUser
+      ),
+    [handleDelete, handleToggleSingle2FA, isAdmin, isBranch, employees, branches, linkEmployeeToUser]
   );
 
   const usersToDisplay = React.useMemo(() => {
@@ -332,6 +339,9 @@ export function UserManagementClient() {
         inviteStatus: u.inviteStatus,
         invitedAt: u.invitedAt,
         twoFactorEnabled: Boolean(u.twoFactorEnabled),
+        employeeId: u.employeeId,
+        linkedEmployeeDocId: u.linkedEmployeeDocId,
+        branchCode: u.branchCode,
       };
     });
 
@@ -1234,4 +1244,3 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
     </div>
   );
 }
-

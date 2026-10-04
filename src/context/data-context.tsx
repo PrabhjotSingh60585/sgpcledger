@@ -1113,7 +1113,49 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const linkEmployeeToUser = React.useCallback(async (employeeId: string, userId: string) => {
     if (!db) return;
-    await updateDoc(doc(db, 'users', userId), { linkedEmployeeDocId: employeeId });
+    await runTransaction(db, async (transaction) => {
+      const userRef = doc(db, 'users', userId);
+      const employeeRef = doc(db, 'employees', employeeId);
+      const userSnapshot = await transaction.get(userRef);
+      const employeeSnapshot = await transaction.get(employeeRef);
+
+      if (!userSnapshot.exists()) {
+        throw new Error('The user account no longer exists.');
+      }
+      if (!employeeSnapshot.exists()) {
+        throw new Error('The staff dossier no longer exists.');
+      }
+
+      const employeeData = employeeSnapshot.data();
+      if (employeeData.userId && employeeData.userId !== userId) {
+        throw new Error('This staff dossier is already linked to another user account.');
+      }
+
+      const previousEmployeeId =
+        userSnapshot.data().linkedEmployeeDocId || userSnapshot.data().employeeId;
+      if (previousEmployeeId && previousEmployeeId !== employeeId) {
+        const previousEmployeeRef = doc(db, 'employees', previousEmployeeId);
+        const previousEmployeeSnapshot = await transaction.get(previousEmployeeRef);
+        if (previousEmployeeSnapshot.exists() && previousEmployeeSnapshot.data().userId === userId) {
+          transaction.update(previousEmployeeRef, {
+            userId: null,
+            userEmail: null,
+            hasUserAccount: false,
+          });
+        }
+      }
+
+      transaction.update(userRef, {
+        linkedEmployeeDocId: employeeId,
+        employeeId,
+      });
+      transaction.update(employeeRef, {
+        userId,
+        userEmail: userSnapshot.data().email || null,
+        hasUserAccount: true,
+        onboardedAt: new Date().toISOString(),
+      });
+    });
   }, [db]);
 
   const updateBranchPolicy = React.useCallback(async (branchId: string, updates: Partial<Branch>) => {

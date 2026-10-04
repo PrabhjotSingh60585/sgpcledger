@@ -1,10 +1,19 @@
 'use client';
 
 import type { ColumnDef } from '@tanstack/react-table';
-import type { TeamMember } from '@/lib/types';
+import type { Branch, Employee, TeamMember } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { EditUserDialog } from '@/components/user-management/edit-user-dialog';
 import { EditUserPasswordDialog } from '@/components/user-management/edit-user-password-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,15 +25,157 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Trash2, KeyRound, CheckCircle2, FileText, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { Trash2, KeyRound, CheckCircle2, FileText, ShieldCheck, ShieldAlert, Link2, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-documents-dialog';
-import type { Employee } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
+import * as React from 'react';
+
+function StaffDossierLinkDialog({
+  member,
+  employees,
+  branches,
+  onLink,
+}: {
+  member: TeamMember & {
+    systemRole?: string;
+    linkedEmployeeDocId?: string;
+    employeeId?: string;
+    branchCode?: string;
+  };
+  employees: Employee[];
+  branches: Branch[];
+  onLink: (employeeId: string, userId: string) => Promise<void>;
+}) {
+  const [open, setOpen] = React.useState(false);
+  const [search, setSearch] = React.useState('');
+  const [isSaving, setIsSaving] = React.useState(false);
+  const { toast } = useToast();
+
+  const canonicalBranchId = React.useCallback(
+    (branchId?: string) => {
+      if (!branchId) return '';
+      return branches.find((branch) => branch.id === branchId || branch.branchId === branchId)?.id || branchId;
+    },
+    [branches]
+  );
+
+  const linkedEmployeeId = member.linkedEmployeeDocId || member.employeeId || '';
+  const linkedEmployee = employees.find((employee) => employee.id === linkedEmployeeId);
+  const targetBranchId = canonicalBranchId(member.branchId || member.branchCode);
+  const query = search.trim().toLowerCase();
+  const candidates = employees
+    .filter((employee) => {
+      if (targetBranchId && canonicalBranchId(employee.branchId) !== targetBranchId) {
+        return false;
+      }
+      if (employee.userId && employee.userId !== member.id) return false;
+      if (!query) return true;
+      return [
+        employee.employeeId,
+        employee.biometricId,
+        employee.srNo,
+        employee.name,
+        employee.designation,
+      ].some((value) => String(value || '').toLowerCase().includes(query));
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  const getStaffId = (employee: Employee) =>
+    employee.employeeId || (employee.srNo ? `#${employee.srNo}` : employee.biometricId || employee.id);
+
+  const handleLink = async (employee: Employee) => {
+    setIsSaving(true);
+    try {
+      await onLink(employee.id, member.id);
+      toast({
+        title: 'Staff dossier linked',
+        description: `${employee.name} (${getStaffId(employee)}) is now linked to ${member.name}'s account.`,
+      });
+      setOpen(false);
+      setSearch('');
+    } catch (error) {
+      toast({
+        variant: 'destructive',
+        title: 'Could not link staff dossier',
+        description: error instanceof Error ? error.message : 'The account-to-dossier link could not be saved.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="h-8 rounded-lg gap-1.5 text-[10px] font-bold">
+          <Link2 className="h-3.5 w-3.5" />
+          {linkedEmployee ? `Staff ID: ${getStaffId(linkedEmployee)}` : 'Match Staff ID'}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-xl rounded-2xl">
+        <DialogHeader>
+          <DialogTitle>Link account to staff dossier</DialogTitle>
+          <DialogDescription>
+            Search by Staff ID, biometric ID, serial number, or name. Results are limited to this account&apos;s branch.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            autoFocus
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Enter Staff ID or staff name"
+            className="pl-9"
+          />
+        </div>
+        <div className="max-h-72 space-y-2 overflow-y-auto">
+          {candidates.length ? (
+            candidates.map((employee) => {
+              const branch = branches.find(
+                (candidate) =>
+                  candidate.id === employee.branchId || candidate.branchId === employee.branchId
+              );
+              return (
+                <Button
+                  key={employee.id}
+                  type="button"
+                  variant="outline"
+                  disabled={isSaving || employee.id === linkedEmployeeId}
+                  onClick={() => void handleLink(employee)}
+                  className="h-auto w-full justify-between gap-3 whitespace-normal p-3 text-left"
+                >
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-bold">{employee.name}</span>
+                    <span className="block truncate text-[10px] text-muted-foreground">
+                      Staff ID: {getStaffId(employee)} · {employee.designation}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[9px] text-muted-foreground">
+                    {branch?.branchId || employee.branchId}
+                  </span>
+                </Button>
+              );
+            })
+          ) : (
+            <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+              No unlinked staff dossiers match this branch and search.
+            </p>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export const userManagementColumns = (
   onDelete: (memberId: string, email?: string) => void,
-  onToggle2FA?: (memberId: string, enabled: boolean) => void
+  onToggle2FA?: (memberId: string, enabled: boolean) => void,
+  employees: Employee[] = [],
+  branches: Branch[] = [],
+  onLinkEmployeeToUser?: (employeeId: string, userId: string) => Promise<void>
 ): ColumnDef<TeamMember>[] => [
   {
     accessorKey: 'name',
@@ -72,6 +223,29 @@ export const userManagementColumns = (
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
           <span>Permanent Active</span>
         </div>
+      );
+    },
+  },
+  {
+    id: 'staffDossier',
+    header: 'Staff ID / Dossier',
+    cell: ({ row }) => {
+      const member = row.original as TeamMember & {
+        systemRole?: string;
+        employeeId?: string;
+        linkedEmployeeDocId?: string;
+        branchCode?: string;
+      };
+      if (member.systemRole !== 'user' || !onLinkEmployeeToUser) {
+        return <span className="text-xs text-muted-foreground">—</span>;
+      }
+      return (
+        <StaffDossierLinkDialog
+          member={member}
+          employees={employees}
+          branches={branches}
+          onLink={onLinkEmployeeToUser}
+        />
       );
     },
   },

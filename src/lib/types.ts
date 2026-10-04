@@ -38,6 +38,9 @@ export type TeamMember = {
   invitedAt?: string;
   inviteExpiresAt?: string;
   status?: 'active' | 'suspended' | 'deleted';
+  employeeId?: string;
+  linkedEmployeeDocId?: string;
+  branchCode?: string;
 };
 
 export type NotificationType = 'info' | 'success' | 'warning' | 'error';
@@ -127,6 +130,7 @@ export type UserProfile = {
   designation?: string;
   employeeId?: string;
   branchId?: string;
+  branchCode?: string;
   branchName?: string;
   adminId?: string;
   governedBranchIds?: string[];
@@ -488,6 +492,7 @@ export type Employee = {
   status: 'Active' | 'Inactive';
   createdBy: string;
   branchId: string;
+  userId?: string;
   accountNumber?: string;
   ifscCode?: string;
   allowedCL?: number;
@@ -1810,4 +1815,3 @@ export type SurveyResponse = {
   updatedAt: string;
   submittedAt?: string;
 };
-
