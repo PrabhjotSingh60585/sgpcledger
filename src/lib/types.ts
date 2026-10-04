@@ -40,6 +40,7 @@ export type TeamMember = {
   status?: 'active' | 'suspended' | 'deleted';
   employeeId?: string;
   linkedEmployeeDocId?: string;
+  twoFactorEnabled?: boolean;
   branchCode?: string;
 };
 

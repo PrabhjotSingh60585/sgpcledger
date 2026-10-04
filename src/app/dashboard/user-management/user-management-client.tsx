@@ -289,7 +289,34 @@ export function UserManagementClient() {
   );
 
   const usersToDisplay = React.useMemo(() => {
-    let list = (allUsers || []).map(u => {
+    const directoryUsers = new Map<string, any>();
+    (allUsers || []).forEach((u) => directoryUsers.set(u.uid, u));
+
+    if (isBranch) {
+      (teamMembers || []).forEach((member) => {
+        if (directoryUsers.has(member.id)) return;
+        directoryUsers.set(member.id, {
+          uid: member.id,
+          displayName: member.name,
+          email: member.email,
+          role: 'user',
+          designation: member.role,
+          createdBy: member.createdBy,
+          branchId: member.branchId,
+          employeeId: member.employeeId,
+          linkedEmployeeDocId: member.linkedEmployeeDocId,
+          mustChangePassword: member.mustChangePassword,
+          isTemporaryPassword: member.isTemporaryPassword,
+          temporaryPassword: member.temporaryPassword,
+          inviteStatus: member.inviteStatus,
+          invitedAt: member.invitedAt,
+          assignedDuties: member.assignedDuties,
+          twoFactorEnabled: false,
+        });
+      });
+    }
+
+    let list = Array.from(directoryUsers.values()).map(u => {
       const cleanUEmail = (u.email || '').toLowerCase().trim();
       const isSuper =
         (u.role as string) === 'superadmin' ||
@@ -368,6 +395,7 @@ export function UserManagementClient() {
         (
           u.branchId === branchContextId ||
           u.branchId === currentUserProfile?.branchId ||
+          u.branchId === currentUserProfile?.branchCode ||
           u.branchId === 'babaajapalsingh@gmail.com' ||
           u.createdBy === currentUser?.uid
         )
@@ -391,17 +419,17 @@ export function UserManagementClient() {
     }
 
     return list.sort((a, b) => a.name.localeCompare(b.name));
-  }, [allUsers, isAdmin, currentUser, currentUserProfile, filterRole, searchQuery]);
+  }, [allUsers, teamMembers, isBranch, isAdmin, currentUser, currentUserProfile, filterRole, searchQuery]);
 
   const pendingInvites = React.useMemo(() => {
     return usersToDisplay.filter(u => u.mustChangePassword || u.isTemporaryPassword || u.inviteStatus === 'pending');
   }, [usersToDisplay]);
 
   const active2FACount = React.useMemo(() => {
-    return (allUsers || []).filter(u => Boolean(u.twoFactorEnabled)).length;
-  }, [allUsers]);
+    return usersToDisplay.filter(u => Boolean(u.twoFactorEnabled)).length;
+  }, [usersToDisplay]);
 
-  const totalUsersCount = (allUsers || []).length;
+  const totalUsersCount = usersToDisplay.length;
 
   const twoFAUsersList = React.useMemo(() => {
     let list = usersToDisplay;

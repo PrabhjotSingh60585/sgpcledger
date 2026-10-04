@@ -430,6 +430,8 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
             invitedAt: new Date().toISOString(),
             inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
             status: 'active' as const,
+            employeeId: selectedEmployeeId || undefined,
+            linkedEmployeeDocId: selectedEmployeeId || undefined,
           });
         } catch (_) {}
       }

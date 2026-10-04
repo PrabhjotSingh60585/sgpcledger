@@ -84,7 +84,10 @@ service cloud.firestore {
         request.auth.uid == branchId ||
         (
           exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          currentProfile().data.branchId == branchId
+          (
+            currentProfile().data.branchId == branchId ||
+            currentProfile().data.get('branchCode', '') == branchId
+          )
         )
       );
     }
@@ -169,6 +172,22 @@ service cloud.firestore {
         request.resource.data.status == resource.data.status &&
         request.resource.data.branchId == resource.data.branchId &&
         request.resource.data.governedBranchIds == resource.data.governedBranchIds
+      ) || (
+        isActiveUser() &&
+        isBranch() &&
+        resource.data.role in ['user', 'staff'] &&
+        resource.data.branchId == currentProfile().data.branchId &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'employeeId',
+          'linkedEmployeeDocId'
+        ]) &&
+        request.resource.data.get('employeeId', '') ==
+          request.resource.data.get('linkedEmployeeDocId', '') &&
+        exists(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)) &&
+        get(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)).data.branchId in [
+          resource.data.branchId,
+          currentProfile().data.get('branchCode', '')
+        ]
       );
       allow delete: if isSuperAdmin();
       

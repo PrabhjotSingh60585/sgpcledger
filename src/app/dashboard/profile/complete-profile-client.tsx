@@ -93,10 +93,12 @@ export function CompleteProfileClient() {
     const email = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
     const name = (currentUserProfile?.displayName || currentUser?.displayName || '').toLowerCase().trim();
     const empId = currentUserProfile?.employeeId;
+    const linkedEmployeeDocId = currentUserProfile?.linkedEmployeeDocId;
 
     return (
       list.find((e) => {
         const rec = e as any;
+        if (linkedEmployeeDocId && e.id === linkedEmployeeDocId) return true;
         if (empId && (e.id === empId || rec.employeeId === empId)) return true;
         if (uid && rec.userId === uid) return true;
         const emails = [e.email, e.officialEmail, e.personalEmail]

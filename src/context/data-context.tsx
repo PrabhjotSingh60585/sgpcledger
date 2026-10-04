@@ -650,9 +650,25 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(useMemoFirebase(() => {
     if (!db) return null;
     if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'employees');
-    if (branchRootId) return query(collection(db, 'employees'), where('branchId', '==', branchRootId));
+    if (branchRootId) {
+      const branch = branches?.find(
+        (candidate) =>
+          candidate.id === branchRootId || candidate.branchId === branchRootId
+      );
+      const branchIds = Array.from(
+        new Set(
+          [branchRootId, currentUserProfile?.branchCode, branch?.id, branch?.branchId].filter(
+            (id): id is string => Boolean(id)
+          )
+        )
+      );
+      if (branchIds.length > 1) {
+        return query(collection(db, 'employees'), where('branchId', 'in', branchIds));
+      }
+      return query(collection(db, 'employees'), where('branchId', '==', branchRootId));
+    }
     return null;
-  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode]));
   
   const { data: salaries, isLoading: isSalariesLoading } = useCollection<Salary>(useMemoFirebase(() => {
     if (!db) return null;
