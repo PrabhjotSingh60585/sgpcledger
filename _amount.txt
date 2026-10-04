@@ -1,0 +1,47 @@
+﻿
+LineNumber Line                                                                                                                                                              
+---------- ----                                                                                                                                                              
+       147     amount: currentEmp.amount ?? 0,                                                                                                                               
+       148     payScaleName: currentEmp.payScaleName || '',                                                                                                                  
+       149     grade: currentEmp.grade || '',                                                                                                                                
+       192         amount: currentEmp.amount ?? 0,                                                                                                                           
+       193         payScaleName: currentEmp.payScaleName || '',                                                                                                              
+       194         grade: currentEmp.grade || '',                                                                                                                            
+       218   // Salary desk history for this employee                                                                                                                        
+       229   // Latest salary record from Salary Desk                                                                                                                        
+       306   // Synchronize / Fetch from Salary Desk                                                                                                                         
+       312           title: "No Salary Desk Records",                                                                                                                        
+       313           description: "No payroll entries or custom structures found yet for this employee on the Salary Desk.",                                                 
+       323         if (latestSalary.baseAmount && latestSalary.baseAmount !== currentEmp.amount) {                                                                           
+       324           updates.amount = latestSalary.baseAmount;                                                                                                               
+       332           title: "Synchronized with Salary Desk",                                                                                                                 
+       333           description: `Updated ${changesCount} financial attribute(s) from the latest processed Salary Desk payroll.`,                                           
+       338           description: "Dossier is already aligned with the latest figures on the Salary Desk.",                                                                  
+       345         description: e.message || "Failed to fetch from Salary Desk.",                                                                                            
+       385         calculationSource: currentEmp.calculationSource || 'Basic Salary',                                                                                        
+       386         amount: Number(editFormData.amount) > 0 ? Number(editFormData.amount) : currentEmp.amount,                                                                
+       387         payScaleName: editFormData.payScaleName.trim() || undefined,                                                                                              
+       388         grade: editFormData.grade.trim() || undefined,                                                                                                            
+       572         <div class="section-title">3. Salary Desk & Financial Compliance (ਤਨਖਾਹ ਅਤੇ ਬੈਂਕਿੰਗ ਰਿਕਾਰਡ)</div>                                                         
+       576             <td class="val">${currentEmp.calculationSource || 'Basic Salary'}</td>                                                                                
+       578             <td class="val"><b>${currencyFormatter.format(currentEmp.amount || 0)}</b> / month</td>                                                               
+       582             <td class="val">${currentEmp.payScaleName || 'Not Assigned'}</td>                                                                                     
+       583             <th>Pay Grade / Matrix Level</th>                                                                                                                     
+       584             <td class="val">${currentEmp.grade || 'Standard'}</td>                                                                                                
+       739                   <span>Sync Salary Desk</span>                                                                                                                   
+       791                     {currencyFormatter.format(currentEmp.amount || 0)}                                                                                            
+       801                   <p className="text-[9px] font-black uppercase text-muted-foreground">Pay Scale / Grade</p>                                                      
+       802                   <p className="text-xs font-black text-slate-900 truncate" title={currentEmp.payScaleName || 'Standard'}>                                        
+       803                     {currentEmp.payScaleName || currentEmp.grade || 'Standard'}                                                                                   
+       851                   <span>Salary Desk Live Feed</span>                                                                                                              
+       895                       <span className="text-[10px] text-muted-foreground font-semibold">Changes sync with Salary Desk</span>                                      
+      1334               {/* TAB 2: Salary Desk & Financial Integration */}                                                                                                  
+      1339                       <Landmark className="h-5 w-5 text-indigo-600" /> Salary Desk Bi-Directional Feed                                                            
+      1351                     <span>{isSyncing ? 'Synchronizing...' : 'Fetch Latest from Salary Desk'}</span>                                                               
+      1402                           {currentEmp.calculationSource || 'Basic Salary'}                                                                                        
+      1408                   {/* Latest Payroll Record on Salary Desk */}                                                                                                    
+      1434                             <span className="font-bold text-slate-900">{currencyFormatter.format(latestSalary.baseAmount || latestSalary.basicSalary || 0)}</span>
+      1490                       Past Payroll Bills on Salary Desk ({employeeSalaries.length})                                                                               
+      1553                                 {currencyFormatter.format(inc.previousAmount)} → {currencyFormatter.format(inc.newAmount)}                                        
+
+

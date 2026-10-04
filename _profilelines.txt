@@ -1,0 +1,38 @@
+﻿      currentUserProfile, 
+                        {currentUserProfile?.displayName || 'SGPC Staff'}
+                        {currentUserProfile?.role || 'Staff'}
+                    <span className="truncate">{currentUserProfile?.subheader || 'Shiromani Gurdwara Parbandhak Committee'}</span>
+                                {currentUserProfile?.photoURL && <AvatarImage src={currentUserProfile.photoURL} alt={currentUser.displayName || 'User'} />}
+                        {/* Profile Header */}
+                                        {currentUserProfile?.displayName || currentUser?.displayName}
+                                        {currentUserProfile?.role || 'User'}
+    currentUserRole, currentUserProfile, currentUser, salaries, advances, leaveRequests, staffDocuments,
+  const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+      'canManageNotifications', 'canManageStaffProfiles', 'canViewLeaveHistory',
+    return currentUserProfile?.assignedDuties?.[duty] === true;
+    if (isAdmin || isBranch || currentUserProfile?.assignedDuties?.['canVerifyStaffDocuments']) {
+  }, [isAdmin, isBranch, staffDocuments, currentUserProfile, currentUser]);
+  const cleanEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
+      const uid = currentUser?.uid || currentUserProfile?.uid;
+import type { UserProfile } from '@/lib/types';
+  const { currentUserProfile, allUsers, setSelectedUserIdForAdmin } = useData();
+  const currentEmail = currentUserProfile?.email?.toLowerCase() || '';
+  const currentUid = currentUserProfile?.uid || '';
+      const profile: UserProfile = {
+      setActiveOfflineSession(profile);
+  const handleSelectExistingUser = (user: UserProfile) => {
+import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
+import { ProfileUpdatesApprovalTab } from '@/components/staff-documents/profile-updates-approval-tab';
+    staffProfileUpdateRequests,
+    currentUserProfile,
+    currentUserProfile?.assignedDuties?.['canVerifyStaffDocuments'] === true ||
+    currentUserProfile?.assignedDuties?.['canManageStaffProfiles'] === true;
+        (currentUserProfile?.displayName &&
+          d.staffName.toLowerCase() === currentUserProfile.displayName.toLowerCase())
+  }, [allDocs, currentUser, currentUserProfile]);
+          <RequestProfileUpdateDialog />
+              value="profile-updates"
+              {(staffProfileUpdateRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length > 0 && (
+                  {(staffProfileUpdateRequests || []).filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length}
+        <TabsContent value="profile-updates" className="space-y-6 m-0">
+          <ProfileUpdatesApprovalTab />
