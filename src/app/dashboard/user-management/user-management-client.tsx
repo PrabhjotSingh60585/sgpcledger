@@ -612,7 +612,9 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             <Settings className="h-3.5 w-3.5 text-primary" />
             <span>Gmail Gateway</span>
           </Button>
-          <BackendAccountManagerDialog />
+          {(currentUserRole === 'admin' || isSuperAdmin) && (
+            <BackendAccountManagerDialog />
+          )}
           <BulkUploadUsersDialog />
           <Button
             onClick={() => setActiveTab('onboard')}

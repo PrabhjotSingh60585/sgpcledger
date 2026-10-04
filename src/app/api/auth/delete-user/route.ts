@@ -44,17 +44,16 @@ export async function POST(req: Request) {
       return targetSnapshot.data()?.adminId === requester.uid;
     };
 
-    const softDeleteUser = async (targetUid: string): Promise<void> => {
+    const hardDeleteUser = async (targetUid: string): Promise<void> => {
       const deletedAt = new Date().toISOString();
-      await auth.updateUser(targetUid, { disabled: true });
-      const lifecycleData = {
-        status: 'deleted',
-        deletedAt,
-        deletedBy: requester.uid,
-      };
+      try {
+        await auth.deleteUser(targetUid);
+      } catch (e: any) {
+        if (e.code !== 'auth/user-not-found') throw e;
+      }
       const batch = db.batch();
-      batch.set(db.collection('users').doc(targetUid), lifecycleData, { merge: true });
-      batch.set(db.collection('teamMembers').doc(targetUid), lifecycleData, { merge: true });
+      batch.delete(db.collection('users').doc(targetUid));
+      batch.delete(db.collection('teamMembers').doc(targetUid));
       await batch.commit();
       void db.collection('audit_logs').add({
         userId: requester.uid,
@@ -65,7 +64,7 @@ export async function POST(req: Request) {
         resource: 'users',
         resourceId: targetUid,
         success: true,
-        details: { mode: 'soft-delete' },
+        details: { mode: 'hard-delete', deletedAt },
         timestamp: new Date(),
       }).catch(() => {});
     };
@@ -150,12 +149,12 @@ export async function POST(req: Request) {
       }
       try {
         await Promise.all(userIds.filter((id: string) => !SUPER_ADMIN_UIDS.includes(id)).map(async (targetUid: string) => {
-          await softDeleteUser(targetUid);
+          await hardDeleteUser(targetUid);
         }));
         return NextResponse.json(
           {
             success: true,
-            message: `Soft-deleted ${userIds.length} users.`,
+            message: `Hard-deleted ${userIds.length} users.`,
             deletedCount: userIds.length,
           },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -177,12 +176,12 @@ export async function POST(req: Request) {
           if (!(await canManageUser(userRecord.uid))) {
             return NextResponse.json({ success: false, error: 'You cannot manage this user.' }, { status: 403 });
           }
-          await softDeleteUser(userRecord.uid);
+          await hardDeleteUser(userRecord.uid);
 
           return NextResponse.json(
             {
               success: true,
-              message: `User with email "${cleanEmail}" (${userRecord.uid}) was soft-deleted and disabled.`,
+              message: `User with email "${cleanEmail}" (${userRecord.uid}) was permanently deleted.`,
               deletedUid: userRecord.uid,
             },
             { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -219,12 +218,12 @@ export async function POST(req: Request) {
       }
 
       try {
-        await softDeleteUser(userId);
+        await hardDeleteUser(userId);
 
         return NextResponse.json(
           {
             success: true,
-            message: `User ${userId} was soft-deleted and disabled.`,
+            message: `User ${userId} was permanently deleted.`,
           },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
