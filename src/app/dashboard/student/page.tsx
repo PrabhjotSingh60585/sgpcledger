@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { useUser } from '@/firebase';
+import React, { useState, useMemo, useEffect } from 'react';
+import { useUser, firestore } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -14,28 +15,49 @@ export default function StudentDashboardPage() {
   const { user, loading } = useUser();
   const { students, classFees } = useData();
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [userProfile, setUserProfile] = useState<any>(null);
 
-  // Find students linked to this phone number
+  // Fetch user profile to get branchCode, classId, etc.
+  useEffect(() => {
+    if (user?.uid) {
+      getDoc(doc(firestore, 'users', user.uid)).then(snap => {
+        if (snap.exists()) setUserProfile(snap.data());
+      });
+    }
+  }, [user]);
+
+  // Find students linked to this profile
   const myStudents = useMemo(() => {
-    if (!user || !user.phoneNumber || !students) return [];
-    const formattedPhone = user.phoneNumber;
-    // Strip '+91' or country codes just to do a basic match if needed, but assuming strict match for now
-    return students.filter(s => 
-      s.phoneNumber === formattedPhone || 
-      s.fatherPhone === formattedPhone || 
-      s.contactNumber === formattedPhone ||
-      (s.phoneNumber && formattedPhone.endsWith(s.phoneNumber.slice(-10)))
+    if (!userProfile || !students) return [];
+    
+    // Exact match based on provided branchCode, classId, and section
+    const profileMatch = students.filter(s => 
+      s.branchId === userProfile.branchCode && 
+      (s.classId === userProfile.classId || s.className === userProfile.classId) &&
+      s.section?.toLowerCase() === userProfile.section?.toLowerCase()
     );
-  }, [user, students]);
+
+    // Or match by email
+    const emailMatch = user.email ? students.filter(s => 
+      s.fatherEmail?.toLowerCase() === user.email?.toLowerCase() ||
+      s.parentEmail?.toLowerCase() === user.email?.toLowerCase()
+    ) : [];
+
+    // Combine and deduplicate
+    const combined = [...profileMatch, ...emailMatch];
+    return Array.from(new Set(combined.map(s => s.id)))
+      .map(id => combined.find(s => s.id === id)!);
+
+  }, [userProfile, user, students]);
 
   // Set default selected student
-  React.useEffect(() => {
+  useEffect(() => {
     if (myStudents.length > 0 && !selectedStudentId) {
       setSelectedStudentId(myStudents[0].id);
     }
   }, [myStudents, selectedStudentId]);
 
-  if (loading || !students) {
+  if (loading || !students || !userProfile) {
     return <div className="p-8 text-center animate-pulse text-blue-400">Loading Student Portal...</div>;
   }
 
@@ -91,7 +113,7 @@ export default function StudentDashboardPage() {
             ) : (
                <div>
                   <h1 className="text-2xl font-black text-white">No Student Record Found</h1>
-                  <p className="text-blue-200 text-sm mt-2">We couldn't find a student record linked to your phone number ({user?.phoneNumber}). Please contact the administration to update your registered mobile number.</p>
+                  <p className="text-blue-200 text-sm mt-2">We couldn't find a student record linked to your email ({user?.email}) or the Branch/Class/Section provided during signup. Please contact the administration.</p>
                </div>
             )}
           </div>

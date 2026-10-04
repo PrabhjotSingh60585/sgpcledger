@@ -1,11 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { useAuth, useUser, firestore } from '@/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { GraduationCap, Phone, ShieldCheck, ArrowLeft } from 'lucide-react';
+import { GraduationCap, Mail, Lock, ShieldCheck, ArrowLeft, UserPlus, Building2, BookOpen, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -14,11 +14,19 @@ import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
 export default function StudentLoginPage() {
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [otp, setOtp] = useState('');
+  const [isLogin, setIsLogin] = useState(true);
+  
+  // Form fields
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  
+  // Sign up extra fields
+  const [studentName, setStudentName] = useState('');
+  const [branchCode, setBranchCode] = useState('');
+  const [classId, setClassId] = useState('');
+  const [section, setSection] = useState('');
+
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showOtpInput, setShowOtpInput] = useState(false);
-  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
 
   const router = useRouter();
   const { user, loading } = useUser();
@@ -40,14 +48,6 @@ export default function StudentLoginPage() {
               await import('firebase/auth').then(({ signOut }) => signOut(auth!));
               toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This account is not a Student account.' });
             }
-          } else {
-            // New student login, create user doc
-            await setDoc(doc(firestore, 'users', user.uid), {
-                role: 'student',
-                phoneNumber: user.phoneNumber,
-                createdAt: new Date().toISOString()
-            });
-            router.push('/dashboard/student');
           }
         } catch (_) {}
       }
@@ -56,80 +56,53 @@ export default function StudentLoginPage() {
     return () => { active = false; };
   }, [user, loading, router, auth, toast]);
 
-  const setupRecaptcha = () => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     if (!auth) return;
-    if (!(window as any).recaptchaVerifier) {
-      (window as any).recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        size: 'invisible',
-        callback: () => {},
-      });
-    }
-  };
-
-  const handleSendOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!auth || !phoneNumber) return;
-    
-    let formattedPhone = phoneNumber.trim();
-    if (!formattedPhone.startsWith('+')) {
-      if (formattedPhone.length === 10) formattedPhone = '+91' + formattedPhone;
-      else formattedPhone = '+' + formattedPhone;
-    }
-
     setIsSubmitting(true);
-    setupRecaptcha();
-    const appVerifier = (window as any).recaptchaVerifier;
 
     try {
-      const confirmation = await signInWithPhoneNumber(auth, formattedPhone, appVerifier);
-      setConfirmationResult(confirmation);
-      setShowOtpInput(true);
-      toast({ title: 'OTP Sent', description: 'Please check your phone for the verification code.' });
-    } catch (err: any) {
-      console.error(err);
-      toast({ variant: 'destructive', title: 'Failed to Send OTP', description: err.message || 'Please check your phone number and try again.' });
-      if (window.grecaptcha && appVerifier) {
-          try {
-              appVerifier.clear();
-              (window as any).recaptchaVerifier = null;
-          } catch(e) {}
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!confirmationResult || !otp) return;
-
-    setIsSubmitting(true);
-    try {
-      const result = await confirmationResult.confirm(otp);
-      
-      const userRef = doc(firestore, 'users', result.user.uid);
-      const snap = await getDoc(userRef);
-      if (!snap.exists()) {
-          await setDoc(userRef, {
-              role: 'student',
-              phoneNumber: result.user.phoneNumber,
-              createdAt: new Date().toISOString()
-          });
-      } else {
+      if (isLogin) {
+        // LOGIN
+        const cred = await signInWithEmailAndPassword(auth, email, password);
+        const userRef = doc(firestore, 'users', cred.user.uid);
+        const snap = await getDoc(userRef);
+        if (!snap.exists()) {
+          // If no doc exists, create it
+          await setDoc(userRef, { role: 'student', email, createdAt: new Date().toISOString() });
+        } else {
           const role = snap.data()?.role;
           if (role !== 'student') {
-             await auth?.signOut();
-             toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This phone number is associated with a staff account.' });
-             setIsSubmitting(false);
-             return;
+            await auth.signOut();
+            toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This email is associated with a staff account.' });
+            setIsSubmitting(false);
+            return;
           }
+        }
+        toast({ title: 'Login Successful', description: 'Welcome to the Student Portal.' });
+        router.push('/dashboard/student');
+      } else {
+        // SIGN UP
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        await setDoc(doc(firestore, 'users', cred.user.uid), {
+          role: 'student',
+          email: email,
+          studentName: studentName,
+          branchCode: branchCode,
+          classId: classId,
+          section: section,
+          createdAt: new Date().toISOString()
+        });
+        toast({ title: 'Account Created', description: 'Your student account has been created successfully.' });
+        router.push('/dashboard/student');
       }
-
-      toast({ title: 'Login Successful', description: 'Welcome to the Student Portal.' });
-      router.push('/dashboard/student');
     } catch (err: any) {
       console.error(err);
-      toast({ variant: 'destructive', title: 'Verification Failed', description: 'Invalid OTP code. Please try again.' });
+      toast({ 
+        variant: 'destructive', 
+        title: isLogin ? 'Login Failed' : 'Sign Up Failed', 
+        description: err.message || 'Please check your details and try again.' 
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -150,7 +123,7 @@ export default function StudentLoginPage() {
       {/* Animated grid */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#3b82f6_1px,transparent_1px),linear-gradient(to_bottom,#3b82f6_1px,transparent_1px)] bg-[size:60px_60px] opacity-[0.03] pointer-events-none" />
 
-      {/* Glowing orbs for STUDENT portal (Blue theme) */}
+      {/* Glowing orbs */}
       <div className="absolute top-[-5%] left-[15%] w-[700px] h-[700px] rounded-full pointer-events-none"
         style={{ background: 'radial-gradient(circle, rgba(59,130,246,0.15) 0%, transparent 70%)' }} />
       <div className="absolute bottom-[-10%] right-[8%] w-[500px] h-[500px] rounded-full pointer-events-none"
@@ -195,7 +168,7 @@ export default function StudentLoginPage() {
                   <GraduationCap className="h-3 w-3" />
                   <span>Student Portal</span>
                 </div>
-                <h1 className="text-3xl font-black text-white tracking-tight">Student Login</h1>
+                <h1 className="text-3xl font-black text-white tracking-tight">{isLogin ? 'Student Login' : 'Student Sign Up'}</h1>
                 <p className="text-white/40 text-xs font-semibold leading-relaxed">
                   Fee Payments · Timetable · Diary · Quizzes
                 </p>
@@ -203,89 +176,154 @@ export default function StudentLoginPage() {
             </div>
 
             {/* Form */}
-            {!showOtpInput ? (
-                <form onSubmit={handleSendOtp} className="space-y-4">
-                <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Mobile Number (Registered)</Label>
-                    <Input
-                    type="tel"
-                    placeholder="Enter 10-digit mobile number"
-                    value={phoneNumber}
-                    onChange={e => setPhoneNumber(e.target.value)}
-                    required
-                    disabled={isSubmitting}
-                    className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium tracking-widest"
-                    style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
-                    />
-                </div>
-                <div className="pt-2">
-                    <Button
-                    type="submit"
-                    disabled={isSubmitting || !phoneNumber}
-                    className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
-                    style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 50%, #2563eb 100%)', boxShadow: '0 8px 32px rgba(59,130,246,0.25)' }}
-                    >
-                    {isSubmitting ? (
-                        <span className="flex items-center gap-2">
-                        <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        Sending OTP...
-                        </span>
-                    ) : (
-                        <span className="flex items-center gap-2">
-                        <Phone className="h-4 w-4" /> Send OTP
-                        </span>
-                    )}
-                    </Button>
-                </div>
-                </form>
-            ) : (
-                <form onSubmit={handleVerifyOtp} className="space-y-4">
-                <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Enter OTP</Label>
-                    <Input
-                    type="text"
-                    placeholder="6-digit code"
-                    value={otp}
-                    onChange={e => setOtp(e.target.value)}
-                    required
-                    disabled={isSubmitting}
-                    maxLength={6}
-                    className="h-12 rounded-xl text-white text-center placeholder:text-white/20 font-black tracking-[0.5em] text-lg"
-                    style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
-                    />
-                </div>
-                <div className="pt-2 flex gap-2">
-                    <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => { setShowOtpInput(false); setOtp(''); }}
-                    disabled={isSubmitting}
-                    className="h-12 w-12 shrink-0 rounded-xl bg-white/5 border border-white/10 text-white/50 hover:text-white"
-                    >
-                    <ArrowLeft className="h-4 w-4" />
-                    </Button>
-                    <Button
-                    type="submit"
-                    disabled={isSubmitting || otp.length < 6}
-                    className="flex-1 h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
-                    style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 50%, #2563eb 100%)', boxShadow: '0 8px 32px rgba(59,130,246,0.25)' }}
-                    >
-                    {isSubmitting ? (
-                        <span className="flex items-center gap-2">
-                        <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        Verifying...
-                        </span>
-                    ) : (
-                        <span className="flex items-center gap-2">
-                        <ShieldCheck className="h-4 w-4" /> Verify & Login
-                        </span>
-                    )}
-                    </Button>
-                </div>
-                </form>
-            )}
+            <form onSubmit={handleSubmit} className="space-y-4">
+              
+              {!isLogin && (
+                <div className="space-y-4 mb-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Student Full Name</Label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <Users className="h-4 w-4 text-white/30" />
+                      </div>
+                      <Input
+                        type="text"
+                        placeholder="e.g. Navjot Singh"
+                        value={studentName}
+                        onChange={e => setStudentName(e.target.value)}
+                        required
+                        disabled={isSubmitting}
+                        className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20 font-medium"
+                        style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
+                      />
+                    </div>
+                  </div>
 
-            <div id="recaptcha-container" className="mt-4 flex justify-center"></div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Branch Code</Label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <Building2 className="h-4 w-4 text-white/30" />
+                        </div>
+                        <Input
+                          type="text"
+                          placeholder="BAS"
+                          value={branchCode}
+                          onChange={e => setBranchCode(e.target.value)}
+                          required
+                          disabled={isSubmitting}
+                          className="h-12 pl-10 rounded-xl text-white placeholder:text-white/20 font-medium uppercase"
+                          style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Class</Label>
+                      <div className="relative">
+                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                          <BookOpen className="h-4 w-4 text-white/30" />
+                        </div>
+                        <Input
+                          type="text"
+                          placeholder="10th"
+                          value={classId}
+                          onChange={e => setClassId(e.target.value)}
+                          required
+                          disabled={isSubmitting}
+                          className="h-12 pl-10 rounded-xl text-white placeholder:text-white/20 font-medium"
+                          style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Section</Label>
+                    <Input
+                      type="text"
+                      placeholder="e.g. A"
+                      value={section}
+                      onChange={e => setSection(e.target.value)}
+                      required
+                      disabled={isSubmitting}
+                      className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium uppercase"
+                      style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Email Address</Label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <Mail className="h-4 w-4 text-white/30" />
+                  </div>
+                  <Input
+                    type="email"
+                    placeholder="student@example.com"
+                    value={email}
+                    onChange={e => setEmail(e.target.value)}
+                    required
+                    disabled={isSubmitting}
+                    className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20 font-medium"
+                    style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Password</Label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                    <Lock className="h-4 w-4 text-white/30" />
+                  </div>
+                  <Input
+                    type="password"
+                    placeholder="••••••••"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    required
+                    disabled={isSubmitting}
+                    className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20 font-medium tracking-widest"
+                    style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <Button
+                  type="submit"
+                  disabled={isSubmitting || !email || !password}
+                  className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
+                  style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 50%, #2563eb 100%)', boxShadow: '0 8px 32px rgba(59,130,246,0.25)' }}
+                >
+                  {isSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      {isLogin ? 'Logging in...' : 'Signing up...'}
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-2">
+                      {isLogin ? <ShieldCheck className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
+                      {isLogin ? 'Secure Login' : 'Create Account'}
+                    </span>
+                  )}
+                </Button>
+              </div>
+            </form>
+
+            <div className="mt-6 flex justify-center border-t border-white/5 pt-5">
+              <button 
+                type="button" 
+                onClick={() => setIsLogin(!isLogin)}
+                disabled={isSubmitting}
+                className="text-xs font-bold text-blue-400 hover:text-blue-300 transition-colors"
+              >
+                {isLogin ? "Don't have an account? Sign up" : "Already have an account? Log in"}
+              </button>
+            </div>
           </div>
         </div>
 
