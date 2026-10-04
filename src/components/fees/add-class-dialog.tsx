@@ -24,6 +24,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, Loader2, Landmark } from 'lucide-react';
@@ -33,12 +34,13 @@ const classFormSchema = z.object({
   section: z.string().min(1, 'Section is required (e.g. A).'),
   numberOfStudents: z.coerce.number().min(1, 'At least 1 student required.'),
   srNo: z.coerce.number().optional(),
+  inChargeStaffId: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof classFormSchema>;
 
 export function AddClassDialog() {
-  const { addClassFee } = useData();
+  const { addClassFee, safeNonAdminUsers } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -50,6 +52,7 @@ export function AddClassDialog() {
       section: '',
       numberOfStudents: 0,
       srNo: 1,
+      inChargeStaffId: 'none',
     },
   });
 
@@ -58,6 +61,7 @@ export function AddClassDialog() {
     try {
       await addClassFee({
         ...data,
+        inChargeStaffIds: data.inChargeStaffId && data.inChargeStaffId !== 'none' ? [data.inChargeStaffId] : [],
         fees: [],
         collections: [],
       });
@@ -117,6 +121,27 @@ export function AddClassDialog() {
                 </FormItem>
                 )} />
             </div>
+            
+            <FormField control={form.control} name="inChargeStaffId" render={({ field }) => (
+                <FormItem>
+                    <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Class In-Charge (Staff)</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                            <SelectTrigger className="h-11 rounded-2xl bg-muted/50 border-none font-black shadow-inner">
+                                <SelectValue placeholder="Select Staff Member" />
+                            </SelectTrigger>
+                        </FormControl>
+                        <SelectContent className="rounded-xl border-none shadow-2xl">
+                            <SelectItem value="none">No In-Charge Assigned</SelectItem>
+                            {safeNonAdminUsers.map(user => (
+                                <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                </FormItem>
+            )} />
+
             <DialogFooter className="gap-2">
               <Button type="button" variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" className="rounded-xl font-black px-10 shadow-lg bg-orange-500 hover:bg-orange-600 text-white" disabled={isSubmitting}>

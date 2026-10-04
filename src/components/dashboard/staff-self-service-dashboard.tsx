@@ -33,6 +33,8 @@ export function StaffSelfServiceDashboard() {
     leaveRequests,
     staffDocuments,
     holidays,
+    classFees,
+    students,
   } = useData();
 
   const userUid = currentUser?.uid;
@@ -74,6 +76,24 @@ export function StaffSelfServiceDashboard() {
     const duties = currentUserProfile?.assignedDuties || {};
     return Object.entries(duties).filter(([_, enabled]) => enabled === true);
   }, [currentUserProfile]);
+
+  const assignedClasses = React.useMemo(() => {
+    if (!classFees || !userUid) return [];
+    return classFees.filter(cf => cf.inChargeStaffIds?.includes(userUid));
+  }, [classFees, userUid]);
+
+  const getFeesStatsForClass = (classId: string) => {
+    if (!students) return { totalStudents: 0, feesCollected: 0 };
+    const classStudents = students.filter(s => s.classId === classId);
+    let collected = 0;
+    classStudents.forEach(stu => {
+      collected += (stu.receipts || []).reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    });
+    return {
+      totalStudents: classStudents.length,
+      feesCollected: collected
+    };
+  };
 
   const latestSalary = mySalaries[0];
   const totalOutstandingAdvance = React.useMemo(() => {
@@ -340,6 +360,50 @@ export function StaffSelfServiceDashboard() {
           )}
         </CardContent>
       </Card>
+
+      {/* 5. CLASS IN-CHARGE (IF ANY) */}
+      {assignedClasses.length > 0 && (
+        <Card className="rounded-[2.5rem] border-orange-200 dark:border-orange-900/50 shadow-xl bg-orange-50/30 dark:bg-orange-950/20 overflow-hidden">
+          <CardHeader className="p-6 md:p-8 pb-4 border-b border-orange-100 dark:border-orange-900/50">
+            <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+              <Building2 className="h-5 w-5 text-orange-500" />
+              <span className="text-orange-900 dark:text-orange-100">Class In-Charge: Fee Reports</span>
+            </CardTitle>
+            <CardDescription className="text-xs text-orange-700/70 dark:text-orange-300/70">
+              Overview of student strength and fee collections for the classes you manage.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-6 md:p-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {assignedClasses.map((cls) => {
+                const stats = getFeesStatsForClass(cls.id);
+                return (
+                  <div key={cls.id} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-orange-100 dark:border-orange-900 shadow-sm relative overflow-hidden group">
+                    <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none group-hover:opacity-10 transition-opacity group-hover:scale-110">
+                      <Wallet className="h-16 w-16 text-orange-600" />
+                    </div>
+                    <div className="relative z-10">
+                      <h4 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                        {cls.className || cls.name} <span className="text-orange-500">Sec {cls.section}</span>
+                      </h4>
+                      <div className="mt-4 space-y-3">
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-slate-500 font-medium">Class Strength</span>
+                          <span className="font-black text-slate-700 dark:text-slate-300">{stats.totalStudents} Students</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm">
+                          <span className="text-slate-500 font-medium">Total Fees Collected</span>
+                          <span className="font-black text-emerald-600 dark:text-emerald-400">₹{stats.feesCollected.toLocaleString('en-IN')}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

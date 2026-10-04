@@ -1151,6 +1151,7 @@ export type ClassFee = {
     srNo?: number;
     fees: { headId: string; headName: string; amount: number }[];
     collections: { month: string; amount: number }[];
+    inChargeStaffIds?: string[];
     branchId: string;
 };
 

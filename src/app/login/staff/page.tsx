@@ -259,7 +259,7 @@ export default function StaffLoginPage() {
                 </div>
                 <h1 className="text-3xl font-black text-white tracking-tight">{isSignUp ? 'Staff Signup' : 'Staff Access'}</h1>
                 <p className="text-white/40 text-xs font-semibold leading-relaxed">
-                  {isSignUp ? 'Register to get Staff Access' : 'Counter Entry · Donations · Leaves · Fee Collection'}
+                  {isSignUp ? 'Register to get Staff Access' : 'Self Service · Leaves · Profiles · Salary Slips'}
                 </p>
               </div>
             </div>
