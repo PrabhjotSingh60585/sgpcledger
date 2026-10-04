@@ -176,9 +176,9 @@ export const EXTENDED_FEATURES = [
     isAdvanced: true,
   },
   {
-    icon: Building,
-    title: 'Sarai & Guest Lodging Registry',
-    desc: 'Room inventory, guest KYC verification, token advance deposits, check-in/out logs, and Gurdwara visitor lodging registers.',
+    icon: GraduationCap,
+    title: 'Student Academic Portal',
+    desc: 'Dedicated student self-service portal for fee payment, academic timetable, digital diary, online surveys, and AI-generated quizzes.',
     isAdvanced: true,
   },
   {
