@@ -626,7 +626,7 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           
           {/* Admin Portal Card */}
           <div className="p-8 rounded-3xl bg-gradient-to-b from-indigo-950/40 to-slate-900 border border-indigo-500/30 hover:border-indigo-400 transition-all flex flex-col justify-between shadow-xl">
@@ -687,6 +687,27 @@ export default function HomePage() {
             <Link href="/login/staff" className="mt-8">
               <Button className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
                 Access Staff Portal <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
+
+          {/* Student Portal Card */}
+          <div className="p-8 rounded-3xl bg-gradient-to-b from-blue-950/40 to-slate-900 border border-blue-500/30 hover:border-blue-400 transition-all flex flex-col justify-between shadow-xl">
+            <div className="space-y-4">
+              <div className="h-12 w-12 rounded-2xl bg-blue-500/20 text-blue-400 flex items-center justify-center">
+                <GraduationCap className="w-6 h-6" />
+              </div>
+              <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/40 text-[10px]">
+                STUDENT SELF-SERVICE
+              </Badge>
+              <h3 className="text-2xl font-black text-white">Student Portal</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Log in with your registered phone number to pay fees online, view your academic timetable, access diaries, and track your dues.
+              </p>
+            </div>
+            <Link href="/login/student" className="mt-8">
+              <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
+                Access Student Portal <ArrowRight className="w-4 h-4" />
               </Button>
             </Link>
           </div>
