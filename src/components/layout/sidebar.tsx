@@ -341,9 +341,9 @@ export function AppSidebar() {
           color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-blue-800',
           featureId: 'bank',
           subItems: [
-            { href: '/dashboard/banking?tab=brs', label: isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ' : 'BRS Reconciliation', icon: Scale },
-            { href: '/dashboard/banking?tab=cheques', label: isPunjabi ? 'ਚੈੱਕ ਰਜਿਸਟਰ' : 'Cheques', icon: FileCheck2 },
-            { href: '/dashboard/banking?tab=accounts', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts', icon: Landmark },
+            { href: '/dashboard/banking?tab=brs', label: isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ' : 'BRS Reconciliation', icon: Scale, featureId: 'brs' },
+            { href: '/dashboard/banking?tab=cheques', label: isPunjabi ? 'ਚੈੱਕ ਰਜਿਸਟਰ' : 'Cheques', icon: FileCheck2, featureId: 'cheque' },
+            { href: '/dashboard/banking?tab=accounts', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts', icon: Landmark, featureId: 'bank_accounts' },
           ]
         },
         { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ' : (isAdmin ? 'Advance Audit' : 'Advances'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
@@ -369,6 +369,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਸਰਵੇਖਣ ਅਤੇ ਫਾਰਮ' : 'Surveys & Forms',
           icon: ClipboardList,
           color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-700',
+          featureId: 'surveys',
         },
         { href: '/dashboard/reports', label: isPunjabi ? 'ਆਡਿਟ ਰਿਪੋਰਟਾਂ' : 'Reports', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' },
       ]
@@ -444,7 +445,11 @@ export function AppSidebar() {
 
           {isExpanded && (
             <div className="flex flex-col gap-1 pl-11 pr-2 mt-1 animate-in slide-in-from-top-2 fade-in duration-200">
-              {subItems.map((sub: any) => {
+              {subItems.filter((sub: any) => {
+                if (!sub.featureId) return true;
+                const uid = currentUser?.uid || currentUserProfile?.uid;
+                return !uid || userPermissionOverrides[uid]?.[sub.featureId] !== false;
+              }).map((sub: any) => {
                 const isSubActive = pathname === sub.href;
                 return (
                   <Link key={sub.href} href={sub.href}>

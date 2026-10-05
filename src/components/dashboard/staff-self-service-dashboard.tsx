@@ -30,6 +30,7 @@ export function StaffSelfServiceDashboard() {
     currentUser,
     currentUserProfile,
     currentUserRole,
+    userPermissionOverrides,
     employees,
     salaries,
     advances,
@@ -40,35 +41,37 @@ export function StaffSelfServiceDashboard() {
     students,
   } = useData();
 
-  const userUid = currentUser?.uid;
-  const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase();
+  const userUid = currentUser?.uid || currentUserProfile?.uid;
+  const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const assignedDuties = currentUserProfile?.assignedDuties;
-  const canViewSalary = hasPermission('canManageSalary', effectiveRole, assignedDuties);
-  const canViewAdvances = hasPermission('canManageAdvances', effectiveRole, assignedDuties);
-  const canViewLeaves = hasPermission('canApproveLeaves', effectiveRole, assignedDuties);
-  const canViewStaffDossier = assignedDuties?.canRequestStaffProfileUpdates !== false;
+  const slideOverrides = userPermissionOverrides[userUid || ''] || {};
+  const isSlideVisible = (featureId: string) => slideOverrides[featureId] !== false;
+  const canViewSalary = isSlideVisible('salary') && hasPermission('canManageSalary', effectiveRole, assignedDuties);
+  const canViewAdvances = isSlideVisible('advance') && hasPermission('canManageAdvances', effectiveRole, assignedDuties);
+  const canViewLeaves = isSlideVisible('leave') && hasPermission('canApproveLeaves', effectiveRole, assignedDuties);
+  const canViewStaffDossier =
+    isSlideVisible('staff_dossiers') && assignedDuties?.canRequestStaffProfileUpdates !== false;
 
   const profileTargetEmployeeId = React.useMemo(() => {
     if (!employees || employees.length === 0) {
       return currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || currentUser?.uid || null;
     }
 
+    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     const match = employees.find((employee) => {
       const rec = employee as any;
-      if (currentUserProfile?.linkedEmployeeDocId && employee.id === currentUserProfile.linkedEmployeeDocId) return true;
-      if (currentUserProfile?.employeeId && (employee.id === currentUserProfile.employeeId || rec.employeeId === currentUserProfile.employeeId)) return true;
-      if (userUid && rec.userId === userUid) return true;
+      if (linkedEmployeeId && employee.id === linkedEmployeeId) return true;
+      if (userUid && String(rec.userId || '').trim() === userUid) return true;
+      if (currentUserProfile?.employeeId && (employee.id === currentUserProfile.employeeId || String(rec.employeeId || '').trim() === String(currentUserProfile.employeeId).trim())) return true;
       const emails = [employee.email, employee.officialEmail, employee.personalEmail]
         .filter(Boolean)
         .map((value) => String(value).toLowerCase().trim());
       if (userEmail && emails.includes(userEmail)) return true;
-      const displayName = (currentUserProfile?.displayName || currentUser?.displayName || '').toLowerCase().trim();
-      if (displayName && employee.name && employee.name.toLowerCase().trim() === displayName) return true;
       return false;
     });
 
-    return match?.id || currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || currentUser?.uid || null;
+    return match?.id || linkedEmployeeId || currentUser?.uid || null;
   }, [employees, currentUser, currentUserProfile, userEmail, userUid]);
 
   // Filter salaries for this employee
@@ -156,14 +159,16 @@ export function StaffSelfServiceDashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Link
-              href={profileTargetEmployeeId ? `/dashboard/profile?employeeId=${encodeURIComponent(profileTargetEmployeeId)}` : '/dashboard/profile'}
-            >
-              <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg active:scale-95 transition-all">
-                <UserCheck className="h-4 w-4 mr-2" />
-                Complete Profile
-              </Button>
-            </Link>
+            {canViewStaffDossier && (
+              <Link
+                href={profileTargetEmployeeId ? `/dashboard/profile?employeeId=${encodeURIComponent(profileTargetEmployeeId)}` : '/dashboard/profile'}
+              >
+                <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg active:scale-95 transition-all">
+                  <UserCheck className="h-4 w-4 mr-2" />
+                  Complete Profile
+                </Button>
+              </Link>
+            )}
             {canViewLeaves && (
               <Link href="/dashboard/leaves">
                 <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg active:scale-95 transition-all">
@@ -413,7 +418,7 @@ export function StaffSelfServiceDashboard() {
       </Card>
 
       {/* 5. CLASS IN-CHARGE (IF ANY) */}
-      {assignedClasses.length > 0 && (
+      {isSlideVisible('fee') && assignedClasses.length > 0 && (
         <Card className="rounded-[2.5rem] border-orange-200 dark:border-orange-900/50 shadow-xl bg-orange-50/30 dark:bg-orange-950/20 overflow-hidden">
           <CardHeader className="p-6 md:p-8 pb-4 border-b border-orange-100 dark:border-orange-900/50">
             <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">

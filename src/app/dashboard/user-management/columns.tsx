@@ -62,21 +62,29 @@ function StaffDossierLinkDialog({
   );
 
   const linkedEmployeeId = member.linkedEmployeeDocId || member.employeeId || '';
-  const linkedEmployee = employees.find((employee) => employee.id === linkedEmployeeId);
-  const targetBranchId = canonicalBranchId(member.branchId || member.branchCode);
+  const linkedEmployee = employees.find((employee) => employee.id === linkedEmployeeId) ||
+    employees.find((employee) => employee.employeeId === linkedEmployeeId);
+  const targetBranchIds = new Set(
+    [member.branchId, member.branchCode]
+      .filter((value): value is string => Boolean(value))
+      .map(canonicalBranchId)
+  );
   const query = search.trim().toLowerCase();
   const candidates = employees
     .filter((employee) => {
-      if (targetBranchId && canonicalBranchId(employee.branchId) !== targetBranchId) {
+      const employeeBranchIds = [employee.branchId, (employee as Employee & { branchCode?: string }).branchCode]
+        .filter((value): value is string => Boolean(value))
+        .map(canonicalBranchId);
+      if (targetBranchIds.size && !employeeBranchIds.some((branchId) => targetBranchIds.has(branchId))) {
         return false;
       }
-      if (employee.userId && employee.userId !== member.id) return false;
       if (!query) return true;
       return [
         employee.employeeId,
         employee.biometricId,
         employee.srNo,
         employee.id,
+        employee.userId,
         employee.name,
         employee.designation,
       ].some((value) => String(value || '').toLowerCase().includes(query));
@@ -119,7 +127,7 @@ function StaffDossierLinkDialog({
         <DialogHeader>
           <DialogTitle>Link account to staff dossier</DialogTitle>
           <DialogDescription>
-            Search by Staff ID, biometric ID, serial number, or name. Results are limited to this account&apos;s branch.
+            Search all staff records in this account&apos;s branch by any staff ID, biometric ID, serial number, linked user ID, or name. Existing links can be reassigned.
           </DialogDescription>
         </DialogHeader>
         <div className="relative">
@@ -155,7 +163,9 @@ function StaffDossierLinkDialog({
                     </span>
                   </span>
                   <span className="shrink-0 text-[9px] text-muted-foreground">
-                    {branch?.branchId || employee.branchId}
+                    {employee.userId && employee.userId !== member.id
+                      ? `Linked to ${employee.userId.slice(0, 8)}…`
+                      : branch?.branchId || employee.branchId}
                   </span>
                 </Button>
               );

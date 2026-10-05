@@ -1197,20 +1197,40 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       }
 
       const employeeData = employeeSnapshot.data();
-      if (employeeData.userId && employeeData.userId !== userId) {
-        throw new Error('This staff dossier is already linked to another user account.');
-      }
-
       const previousEmployeeId =
         userSnapshot.data().linkedEmployeeDocId || userSnapshot.data().employeeId;
-      if (previousEmployeeId && previousEmployeeId !== employeeId) {
-        const previousEmployeeRef = doc(db, 'employees', previousEmployeeId);
-        const previousEmployeeSnapshot = await transaction.get(previousEmployeeRef);
-        if (previousEmployeeSnapshot.exists() && previousEmployeeSnapshot.data().userId === userId) {
-          transaction.update(previousEmployeeRef, {
-            userId: null,
-            userEmail: null,
-            hasUserAccount: false,
+      const previousEmployeeRef = previousEmployeeId && previousEmployeeId !== employeeId
+        ? doc(db, 'employees', previousEmployeeId)
+        : null;
+      const previousEmployeeSnapshot = previousEmployeeRef
+        ? await transaction.get(previousEmployeeRef)
+        : null;
+
+      const previousUserId = employeeData.userId;
+      const previousUserRef = previousUserId && previousUserId !== userId
+        ? doc(db, 'users', previousUserId)
+        : null;
+      const previousUserSnapshot = previousUserRef
+        ? await transaction.get(previousUserRef)
+        : null;
+
+      if (previousEmployeeRef && previousEmployeeSnapshot?.exists() && previousEmployeeSnapshot.data().userId === userId) {
+        transaction.update(previousEmployeeRef, {
+          userId: null,
+          userEmail: null,
+          hasUserAccount: false,
+        });
+      }
+
+      if (previousUserRef && previousUserSnapshot?.exists()) {
+        const previousUserData = previousUserSnapshot.data();
+        if (
+          previousUserData.linkedEmployeeDocId === employeeId ||
+          previousUserData.employeeId === employeeId
+        ) {
+          transaction.update(previousUserRef, {
+            linkedEmployeeDocId: null,
+            employeeId: null,
           });
         }
       }

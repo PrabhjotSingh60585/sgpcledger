@@ -242,15 +242,21 @@ service cloud.firestore {
             'linkedEmployeeDocId'
           ]) ||
           (
-            request.resource.data.get('employeeId', '') ==
-              request.resource.data.get('linkedEmployeeDocId', '') &&
-            exists(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)) &&
-            get(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)).data.branchId in [
-              resource.data.branchId,
-              currentProfile().data.branchId,
-              currentProfile().data.get('branchCode', ''),
-              currentProfile().data.get('email', '')
-            ]
+            (
+              request.resource.data.get('employeeId', null) == null &&
+              request.resource.data.get('linkedEmployeeDocId', null) == null
+            ) ||
+            (
+              request.resource.data.get('employeeId', '') ==
+                request.resource.data.get('linkedEmployeeDocId', '') &&
+              exists(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)) &&
+              get(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)).data.branchId in [
+                resource.data.branchId,
+                currentProfile().data.branchId,
+                currentProfile().data.get('branchCode', ''),
+                currentProfile().data.get('email', '')
+              ]
+            )
           )
         ) &&
         (

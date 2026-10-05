@@ -84,6 +84,7 @@ export function CompleteProfileClient({
     staffDocuments,
     salaries,
     currentUserRole,
+    userPermissionOverrides,
     getGroupName,
     getShiftName,
     isLoading,
@@ -101,7 +102,7 @@ export function CompleteProfileClient({
     const list = employees || [];
     if (list.length === 0) return null;
 
-    const uid = currentUser?.uid;
+    const uid = currentUser?.uid || currentUserProfile?.uid;
     const email = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
     const name = (currentUserProfile?.displayName || currentUser?.displayName || '').toLowerCase().trim();
     const empId = currentUserProfile?.employeeId;
@@ -111,13 +112,22 @@ export function CompleteProfileClient({
       return (
         list.find((e) => {
           const rec = e as any;
+          const employeeEmails = [e.email, e.officialEmail, e.personalEmail]
+            .filter(Boolean)
+            .map((value) => String(value).toLowerCase().trim());
           return (
             e.id === targetEmployeeId ||
             String(rec.employeeId || '').trim() === targetEmployeeId ||
             String(rec.srNo || '').trim() === targetEmployeeId ||
             String(rec.biometricId || '').trim() === targetEmployeeId ||
-            rec.userId === targetEmployeeId ||
-            linkedEmployeeDocId === targetEmployeeId
+            String(rec.userId || '').trim() === targetEmployeeId ||
+            linkedEmployeeDocId === targetEmployeeId ||
+            (linkedEmployeeDocId ? e.id === linkedEmployeeDocId : false) ||
+            (empId
+              ? e.id === empId || String(rec.employeeId || '').trim() === String(empId).trim()
+              : false) ||
+            (uid ? String(rec.userId || '').trim() === uid : false) ||
+            (email ? employeeEmails.includes(email) : false)
           );
         }) || null
       );
@@ -181,8 +191,10 @@ export function CompleteProfileClient({
     'canManageSalary',
     currentUserRole || currentUserProfile?.role,
     currentUserProfile?.assignedDuties
-  );
-  const canViewStaffDossier = currentUserProfile?.assignedDuties?.canRequestStaffProfileUpdates !== false;
+  ) && userPermissionOverrides[currentUser?.uid || currentUserProfile?.uid || '']?.salary !== false;
+  const canViewStaffDossier =
+    currentUserProfile?.assignedDuties?.canRequestStaffProfileUpdates !== false &&
+    userPermissionOverrides[currentUser?.uid || currentUserProfile?.uid || '']?.staff_dossiers !== false;
 
   const mySalary = React.useMemo(() => {
     if (!myEmployee || !salaries || isSalaryLocked || !canViewSalary) return null;

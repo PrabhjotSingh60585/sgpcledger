@@ -49,12 +49,6 @@ export function LinkStaffAccountDialog({
       const linkedEmployeeId = candidate.linkedEmployeeDocId || candidate.employeeId;
       const isAlreadyLinkedToThisEmployee =
         candidate.uid === employee.userId || linkedEmployeeId === employee.id;
-      if (candidate.employeeId && candidate.employeeId !== employee.id && !isAlreadyLinkedToThisEmployee) {
-        return false;
-      }
-      if (candidate.linkedEmployeeDocId && candidate.linkedEmployeeDocId !== employee.id && !isAlreadyLinkedToThisEmployee) {
-        return false;
-      }
       if (!isAlreadyLinkedToThisEmployee && employeeBranchId) {
         const accountBranchIds = [candidate.branchId, candidate.branchCode]
           .filter((id): id is string => Boolean(id))
@@ -113,7 +107,7 @@ export function LinkStaffAccountDialog({
         <DialogHeader>
           <DialogTitle>Match user account to staff dossier</DialogTitle>
           <DialogDescription>
-            {employee.name} · Search by user ID, email, or account name. Only staff accounts in this branch are listed.
+          {employee.name} · Search by any account ID, email, or name. Existing account links can be reassigned within this branch.
           </DialogDescription>
         </DialogHeader>
         <div className="relative">

@@ -26,6 +26,32 @@ export interface DutyCategory {
   items: DutyItem[];
 }
 
+export const STAFF_SLIDE_FEATURES = [
+  { id: 'salary', label: 'Salary Desk & Audit' },
+  { id: 'advance', label: 'Advance Hub & Audit' },
+  { id: 'leave', label: 'Leave Hub' },
+  { id: 'procurement', label: 'Procurement Hub' },
+  { id: 'inventory', label: 'Inventory Management' },
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'bank', label: 'Bank Registry' },
+  { id: 'brs', label: 'BRS Reconciliation' },
+  { id: 'cheque', label: 'Cheque Register' },
+  { id: 'bank_accounts', label: 'Bank Accounts' },
+  { id: 'fleet', label: 'Fleet & Transport' },
+  { id: 'fee', label: 'Fee Management' },
+  { id: 'budgets', label: 'Budget Builder' },
+  { id: 'grant', label: 'Grant Portfolio' },
+  { id: 'communication', label: 'Communication Hub' },
+  { id: 'surveys', label: 'Surveys & Forms' },
+  { id: 'workflows', label: 'Approval Workflows' },
+  { id: 'report', label: 'Audit Reports' },
+  { id: 'staff_dossiers', label: 'Staff Data' },
+  { id: 'user_permissions', label: 'User Permissions' },
+  { id: 'configuration', label: 'Settings' },
+  { id: 'knowledge_base', label: 'Knowledge Base' },
+  { id: 'beneficiaries', label: 'Beneficiaries' },
+] as const;
+
 export const DUTY_CATEGORIES: DutyCategory[] = [
   {
     id: 'core',

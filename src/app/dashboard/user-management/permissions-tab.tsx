@@ -49,6 +49,7 @@ import type { UserProfile } from '@/lib/types';
 import {
   PREDEFINED_PERMISSION_PRESETS,
   DUTY_CATEGORIES,
+  STAFF_SLIDE_FEATURES,
   getPresetById,
   detectMatchingPreset,
   getDutySummary
@@ -208,28 +209,7 @@ function UserPermissionsSheet({ user }: { user: UserProfile }) {
                   </p>
                 </div>
                 <div className="grid gap-2">
-                  {[
-                    { id: 'salary', label: 'Salary Desk & Audit' },
-                    { id: 'advance', label: 'Advance Hub & Audit' },
-                    { id: 'leave', label: 'Leave Hub' },
-                    { id: 'procurement', label: 'Procurement Hub' },
-                    { id: 'inventory', label: 'Inventory Management' },
-                    { id: 'grant', label: 'Grant Portfolio' },
-                    { id: 'brs', label: 'BRS Terminal' },
-                    { id: 'cheque', label: 'Instrument Registry' },
-                    { id: 'bank', label: 'Bank Registry' },
-                    { id: 'report', label: 'Audit Reports' },
-                    { id: 'budget', label: 'Budget Builder' },
-                    { id: 'budgets', label: 'Budgets' },
-                    { id: 'fee', label: 'Fee Management' },
-                    { id: 'communication', label: 'Communication Hub' },
-                    { id: 'staff_dossiers', label: 'Staff Data' },
-                    { id: 'beneficiaries', label: 'Beneficiaries' },
-                    { id: 'configuration', label: 'Settings' },
-                    { id: 'knowledge_base', label: 'Knowledge Base' },
-                    { id: 'fleet', label: 'Fleet & Transport' },
-                    { id: 'workflows', label: 'Approval Workflows' },
-                  ].map((feature) => {
+                  {STAFF_SLIDE_FEATURES.map((feature) => {
                     const isVisible = userPermissionOverrides[user.uid]?.[feature.id] !== false;
                     return (
                       <div key={feature.id} className="flex items-center justify-between gap-3 rounded-xl bg-background/80 px-3 py-2">

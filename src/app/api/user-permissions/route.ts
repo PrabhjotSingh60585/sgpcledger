@@ -2,12 +2,9 @@ import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import type { UserPermissionOverrides, UserProfile } from '@/lib/types';
+import { STAFF_SLIDE_FEATURES } from '@/lib/permission-presets';
 
-const SLIDE_IDS = new Set([
-  'salary', 'advance', 'leave', 'procurement', 'inventory', 'grant', 'brs',
-  'cheque', 'bank', 'report', 'budget', 'fee', 'communication', 'staff_dossiers',
-  'beneficiaries', 'configuration', 'knowledge_base', 'fleet', 'workflows', 'budgets',
-]);
+const SLIDE_IDS = new Set<string>(STAFF_SLIDE_FEATURES.map(({ id }) => id));
 
 const normalize = (value?: string) => (value || '').trim().toLowerCase();
 
