@@ -17,7 +17,8 @@ import {
   ArrowRight,
   ShieldCheck,
   TrendingUp,
-  FileSpreadsheet
+  FileSpreadsheet,
+  Wallet
 } from 'lucide-react';
 
 const MODULES = [
@@ -31,9 +32,9 @@ const MODULES = [
     color: 'from-emerald-600/20 to-teal-600/20 border-emerald-500/40 text-emerald-800',
   },
   {
-    title: 'Income & Expenditure',
+    title: 'Profit & Loss (Income & Expenditure)',
     punjabi: 'ਆਮਦਨ ਅਤੇ ਖਰਚਾ ਲੇਖਾ',
-    desc: 'Fully integrated flow: Fee receipts to Income, Purchases & Bills to Expenditure, period-wise surplus/deficit with zero duplicate entry.',
+    desc: 'Integrated flow: fee receipts to income, purchases and bills to expenditure, with period-wise profit/loss (surplus/deficit) and no duplicate entry.',
     href: '/dashboard/accounts/income-expenditure',
     icon: TrendingUp,
     badge: 'Live Integrated Flow',
@@ -78,11 +79,38 @@ const MODULES = [
   {
     title: 'Reports',
     punjabi: 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ',
-    desc: 'Statutory Trial Balance, Income & Expenditure, Balance Sheet, and ledger statements.',
+    desc: 'Statutory Trial Balance, Profit & Loss / Income & Expenditure, Balance Sheet, and ledger statements.',
     href: '/dashboard/accounts/reports',
     icon: BarChart3,
     badge: 'Financial Statements',
     color: 'from-purple-500/10 to-pink-500/10 border-purple-500/30 text-purple-700',
+  },
+  {
+    title: 'Ledger Report',
+    punjabi: 'ਖਾਤਾ ਬਹੀ ਰਿਪੋਰਟ',
+    desc: 'Open the general ledger drill-down and review account-wise voucher activity and balances.',
+    href: '/dashboard/accounts/reports#ledger-statement',
+    icon: BookOpen,
+    badge: 'Account Activity',
+    color: 'from-violet-500/10 to-indigo-500/10 border-violet-500/30 text-violet-700',
+  },
+  {
+    title: 'Group Reports',
+    punjabi: 'ਗਰੁੱਪ ਰਿਪੋਰਟਾਂ',
+    desc: 'Review account balances summarized by account category and chart-of-accounts group.',
+    href: '/dashboard/accounts/reports#group-report',
+    icon: Layers,
+    badge: 'Group Summary',
+    color: 'from-cyan-500/10 to-blue-500/10 border-cyan-500/30 text-cyan-700',
+  },
+  {
+    title: 'Bill Payable',
+    punjabi: 'ਭੁਗਤਾਨ ਯੋਗ ਬਿੱਲ',
+    desc: 'Open the existing purchase disbursement workflow to review approved bills awaiting payment.',
+    href: '/dashboard/bill-management?tab=payment',
+    icon: Wallet,
+    badge: 'Disbursement',
+    color: 'from-rose-500/10 to-orange-500/10 border-rose-500/30 text-rose-700',
   },
   {
     title: 'Tally Integration',

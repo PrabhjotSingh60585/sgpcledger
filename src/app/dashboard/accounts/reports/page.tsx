@@ -24,7 +24,8 @@ import {
   Building2, 
   BookOpen, 
   Search,
-  ArrowRight
+  ArrowRight,
+  Layers
 } from 'lucide-react';
 import { AccountHead, JournalVoucher, DayBookEntry } from '@/lib/types';
 import { getStoredAccounts, getStoredJournalVouchers, getStoredDayBook } from '@/lib/accounts-store';
@@ -43,12 +44,20 @@ export default function AccountsReportsPage() {
   const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
   const [activeTab, setActiveTab] = useState('trial-balance');
   const [selectedLedgerAccountId, setSelectedLedgerAccountId] = useState<string>('acc-1020');
-  const [searchTerm, setSearchTerm] = useState('');
+  const [ledgerSearchTerm, setLedgerSearchTerm] = useState('');
+  const [groupSearchTerm, setGroupSearchTerm] = useState('');
 
   useEffect(() => {
     setAccounts(getStoredAccounts());
     setJvs(getStoredJournalVouchers());
     setDayBook(getStoredDayBook());
+  }, []);
+
+  useEffect(() => {
+    const tabFromHash = window.location.hash.slice(1);
+    if (['ledger-statement', 'group-report'].includes(tabFromHash)) {
+      setActiveTab(tabFromHash);
+    }
   }, []);
 
   // Trial Balance Calculations
@@ -66,6 +75,65 @@ export default function AccountsReportsPage() {
 
   const totalTrialDebit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.debit, 0), [trialBalanceRows]);
   const totalTrialCredit = useMemo(() => trialBalanceRows.reduce((s, r) => s + r.credit, 0), [trialBalanceRows]);
+
+  const accountGroups = useMemo(() => {
+    const groups = new Map<string, {
+      category: AccountHead['category'];
+      name: string;
+      accounts: AccountHead[];
+      debit: number;
+      credit: number;
+    }>();
+
+    accounts.forEach(account => {
+      const name = account.subCategory.trim() || 'Ungrouped';
+      const key = `${account.category}:${name}`;
+      const group = groups.get(key) || {
+        category: account.category,
+        name,
+        accounts: [],
+        debit: 0,
+        credit: 0,
+      };
+      group.accounts.push(account);
+      const balance = account.currentBalance || 0;
+      if (account.balanceType === 'Dr') group.debit += balance;
+      else group.credit += balance;
+      groups.set(key, group);
+    });
+
+    return Array.from(groups.values()).sort((a, b) =>
+      a.category.localeCompare(b.category) || a.name.localeCompare(b.name)
+    );
+  }, [accounts]);
+
+  const filteredAccountGroups = useMemo(() => {
+    const query = groupSearchTerm.trim().toLocaleLowerCase();
+    if (!query) return accountGroups;
+    return accountGroups.filter(group =>
+      `${group.category} ${group.name}`.toLocaleLowerCase().includes(query)
+    );
+  }, [accountGroups, groupSearchTerm]);
+
+  const groupSummaryTotals = useMemo(() => accountGroups.reduce(
+    (totals, group) => ({
+      groupCount: totals.groupCount + 1,
+      accountCount: totals.accountCount + group.accounts.length,
+      debit: totals.debit + group.debit,
+      credit: totals.credit + group.credit,
+    }),
+    { groupCount: 0, accountCount: 0, debit: 0, credit: 0 }
+  ), [accountGroups]);
+
+  const filteredLedgerAccounts = useMemo(() => {
+    const query = ledgerSearchTerm.trim().toLocaleLowerCase();
+    if (!query) return accounts;
+    return accounts.filter(account =>
+      `${account.code} ${account.name} ${account.category} ${account.subCategory}`
+        .toLocaleLowerCase()
+        .includes(query)
+    );
+  }, [accounts, ledgerSearchTerm]);
 
   // Income & Expenditure Calculations
   const incomeHeads = useMemo(() => accounts.filter(a => a.category === 'Income'), [accounts]);
@@ -146,7 +214,7 @@ export default function AccountsReportsPage() {
                 Accounts & Financial Reports
               </h1>
               <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ • Trial Balance, Income & Expenditure, Balance Sheet, and Ledger Drill-Down
+                ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ • Trial Balance, Profit & Loss / Income & Expenditure, Balance Sheet, and Ledger Drill-Down
               </p>
             </div>
           </div>
@@ -171,13 +239,16 @@ export default function AccountsReportsPage() {
             <Scale className="h-3.5 w-3.5 mr-2 text-amber-600" /> Trial Balance (ਕੱਚਾ ਚਿੱਠਾ)
           </TabsTrigger>
           <TabsTrigger value="income-expenditure" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
-            <TrendingUp className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Income & Expenditure (ਆਮਦਨ-ਖ਼ਰਚ)
+            <TrendingUp className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Profit & Loss / Income & Expenditure (ਆਮਦਨ-ਖ਼ਰਚ)
           </TabsTrigger>
           <TabsTrigger value="balance-sheet" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
             <Building2 className="h-3.5 w-3.5 mr-2 text-blue-600" /> Balance Sheet (ਬੈਲੇਂਸ ਸ਼ੀਟ)
           </TabsTrigger>
           <TabsTrigger value="ledger-statement" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
             <BookOpen className="h-3.5 w-3.5 mr-2 text-purple-600" /> General Ledger Drill-Down (ਖਾਤਾ ਬਹੀ)
+          </TabsTrigger>
+          <TabsTrigger value="group-report" className="rounded-xl font-bold text-xs px-4 data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <Layers className="h-3.5 w-3.5 mr-2 text-cyan-600" /> Group Reports (ਗਰੁੱਪ ਰਿਪੋਰਟਾਂ)
           </TabsTrigger>
         </TabsList>
 
@@ -357,17 +428,32 @@ export default function AccountsReportsPage() {
             <CardContent className="p-4 md:p-6 space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-4">
                 <div className="w-full md:w-96">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600 block mb-1">Select Account Head</Label>
+                  <Label htmlFor="ledger-account-search" className="text-[10px] font-black uppercase tracking-wider text-slate-600 block mb-1">Search Ledger Account</Label>
+                  <div className="relative mb-2">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="ledger-account-search"
+                      value={ledgerSearchTerm}
+                      onChange={event => setLedgerSearchTerm(event.target.value)}
+                      placeholder="Search by account name, code, or category"
+                      className="h-10 rounded-xl pl-9 text-xs"
+                    />
+                  </div>
                   <Select value={selectedLedgerAccountId} onValueChange={setSelectedLedgerAccountId}>
                     <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="max-h-60">
-                      {accounts.map(a => (
+                      {filteredLedgerAccounts.map(a => (
                         <SelectItem key={a.id} value={a.id} className="text-xs">
                           {a.code} - {a.name} ({a.category})
                         </SelectItem>
                       ))}
+                      {filteredLedgerAccounts.length === 0 && (
+                        <SelectItem value="__no_matching_ledger_accounts__" disabled className="text-xs">
+                          No matching ledger accounts.
+                        </SelectItem>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
@@ -411,7 +497,109 @@ export default function AccountsReportsPage() {
                         </TableCell>
                       </TableRow>
                     ))}
+                    {ledgerTransactions.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={6} className="h-24 text-center text-sm text-muted-foreground">
+                          No ledger transactions are available for this account.
+                        </TableCell>
+                      </TableRow>
+                    )}
                   </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TAB 5: ACCOUNT GROUP SUMMARY */}
+        <TabsContent value="group-report" className="space-y-4">
+          <Card className="rounded-2xl shadow-sm border-slate-200">
+            <CardHeader className="p-4 md:p-6 border-b">
+              <CardTitle className="text-lg font-black uppercase">Account Group Summary</CardTitle>
+              <CardDescription className="text-xs font-medium">
+                Current account balances grouped by chart-of-accounts category and subcategory.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-4">
+              <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Card className="rounded-xl border-slate-200 shadow-none">
+                  <CardContent className="p-4">
+                    <p className="text-[10px] font-black uppercase text-muted-foreground">Account Groups</p>
+                    <p className="mt-1 text-xl font-black text-slate-900">{groupSummaryTotals.groupCount}</p>
+                  </CardContent>
+                </Card>
+                <Card className="rounded-xl border-slate-200 shadow-none">
+                  <CardContent className="p-4">
+                    <p className="text-[10px] font-black uppercase text-muted-foreground">Ledger Accounts</p>
+                    <p className="mt-1 text-xl font-black text-slate-900">{groupSummaryTotals.accountCount}</p>
+                  </CardContent>
+                </Card>
+                <Card className="rounded-xl border-emerald-200 bg-emerald-50/50 shadow-none">
+                  <CardContent className="p-4">
+                    <p className="text-[10px] font-black uppercase text-emerald-800">Total Debit (Dr)</p>
+                    <p className="mt-1 text-base font-black text-emerald-800">{currencyFormatter.format(groupSummaryTotals.debit)}</p>
+                  </CardContent>
+                </Card>
+                <Card className="rounded-xl border-rose-200 bg-rose-50/50 shadow-none">
+                  <CardContent className="p-4">
+                    <p className="text-[10px] font-black uppercase text-rose-800">Total Credit (Cr)</p>
+                    <p className="mt-1 text-base font-black text-rose-800">{currencyFormatter.format(groupSummaryTotals.credit)}</p>
+                  </CardContent>
+                </Card>
+              </div>
+              <div className="relative mb-4 max-w-md">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={groupSearchTerm}
+                  onChange={event => setGroupSearchTerm(event.target.value)}
+                  placeholder="Search account group or category"
+                  aria-label="Search account groups"
+                  className="h-10 rounded-xl pl-9 text-xs"
+                />
+              </div>
+              <div className="rounded-xl border overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-slate-50">
+                    <TableRow>
+                      <TableHead className="text-[10px] font-black uppercase">Category</TableHead>
+                      <TableHead className="text-[10px] font-black uppercase">Account Group</TableHead>
+                      <TableHead className="text-right text-[10px] font-black uppercase">Accounts</TableHead>
+                      <TableHead className="text-right text-[10px] font-black uppercase">Debit Balance (Dr) ₹</TableHead>
+                      <TableHead className="text-right text-[10px] font-black uppercase">Credit Balance (Cr) ₹</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {filteredAccountGroups.map(group => (
+                      <TableRow key={`${group.category}:${group.name}`}>
+                        <TableCell>
+                          <Badge variant="secondary" className="text-[9px] font-bold">{group.category}</Badge>
+                        </TableCell>
+                        <TableCell className="text-xs font-bold">{group.name}</TableCell>
+                        <TableCell className="text-right font-mono text-xs">{group.accounts.length}</TableCell>
+                        <TableCell className="text-right font-mono font-bold text-xs text-emerald-700">
+                          {group.debit > 0 ? currencyFormatter.format(group.debit) : '-'}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-xs text-rose-700">
+                          {group.credit > 0 ? currencyFormatter.format(group.credit) : '-'}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {filteredAccountGroups.length === 0 && (
+                      <TableRow>
+                        <TableCell colSpan={5} className="h-24 text-center text-sm text-muted-foreground">
+                          {accountGroups.length === 0 ? 'No account groups are available.' : 'No groups match your search.'}
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow className="font-black">
+                      <TableCell colSpan={2}>All Groups Total</TableCell>
+                      <TableCell className="text-right font-mono">{groupSummaryTotals.accountCount}</TableCell>
+                      <TableCell className="text-right font-mono">{currencyFormatter.format(groupSummaryTotals.debit)}</TableCell>
+                      <TableCell className="text-right font-mono">{currencyFormatter.format(groupSummaryTotals.credit)}</TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               </div>
             </CardContent>

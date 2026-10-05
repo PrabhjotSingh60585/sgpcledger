@@ -206,7 +206,7 @@ export function IncomeExpenditureStatement() {
 
       // Sheet 1: Summary & Category Statement
       const summaryRows = [
-        ['SGPC LEDGERLINK ERP - INCOME & EXPENDITURE STATEMENT'],
+        ['SGPC LEDGERLINK ERP - PROFIT & LOSS / INCOME & EXPENDITURE STATEMENT'],
         ['Financial Year', selectedFiscalYear],
         ['Period', statement.periodLabel],
         ['Institution / Branch', selectedBranchId === 'ALL' ? 'All Branches (Institutional Consolidated)' : selectedBranchId],
@@ -263,11 +263,11 @@ export function IncomeExpenditureStatement() {
       const wsAudit = XLSX.utils.aoa_to_sheet(auditRows);
       XLSX.utils.book_append_sheet(wb, wsAudit, 'Audit Transactions');
 
-      XLSX.writeFile(wb, `SGPC_Income_Expenditure_${selectedFiscalYear}_${selectedPeriod}.xlsx`);
+      XLSX.writeFile(wb, `SGPC_Profit_and_Loss_${selectedFiscalYear}_${selectedPeriod}.xlsx`);
 
       toast({
         title: 'Excel Export Complete 🟢',
-        description: 'Comprehensive Income & Expenditure workbook downloaded.',
+        description: 'Comprehensive Profit & Loss / Income & Expenditure workbook downloaded.',
       });
     } catch (err: any) {
       toast({
@@ -285,7 +285,7 @@ export function IncomeExpenditureStatement() {
       doc.setFontSize(16);
       doc.text('SGPC LEDGERLINK ERP', 40, 40);
       doc.setFontSize(12);
-      doc.text(`Income & Expenditure Statement - ${selectedFiscalYear}`, 40, 58);
+      doc.text(`Profit & Loss / Income & Expenditure Statement - ${selectedFiscalYear}`, 40, 58);
       doc.setFontSize(9);
       doc.text(`Period: ${statement.periodLabel} | Branch: ${selectedBranchId}`, 40, 72);
 
@@ -338,11 +338,11 @@ export function IncomeExpenditureStatement() {
         headStyles: { fillColor: [225, 29, 72] },
       });
 
-      doc.save(`SGPC_Income_Expenditure_${selectedFiscalYear}.pdf`);
+      doc.save(`SGPC_Profit_and_Loss_${selectedFiscalYear}.pdf`);
 
       toast({
         title: 'PDF Export Complete 🟢',
-        description: 'Income & Expenditure PDF statement saved.',
+        description: 'Profit & Loss / Income & Expenditure PDF statement saved.',
       });
     } catch (err: any) {
       toast({

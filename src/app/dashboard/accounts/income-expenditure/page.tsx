@@ -28,10 +28,10 @@ export default function IncomeExpenditurePage() {
             </div>
             <div>
               <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-slate-900">
-                Income & Expenditure Statement
+                Profit & Loss / Income & Expenditure Statement
               </h1>
               <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                ਆਮਦਨ ਅਤੇ ਖਰਚਾ ਲੇਖਾ • Fully Integrated Live Financial Flow
+                ਆਮਦਨ ਅਤੇ ਖਰਚਾ ਲੇਖਾ • Profit & Loss using the integrated live financial flow
               </p>
             </div>
           </div>

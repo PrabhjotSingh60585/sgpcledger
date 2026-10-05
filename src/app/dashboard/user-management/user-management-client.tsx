@@ -208,7 +208,19 @@ export function UserManagementClient() {
             },
             body: JSON.stringify({ userIds: directoryUserIds.slice(index, index + 500) }),
           });
-          const result = await response.json();
+          const responseText = await response.text();
+          let result: { success?: boolean; error?: string; userIds?: unknown };
+          try {
+            result = JSON.parse(responseText);
+          } catch {
+            const contentType = response.headers.get('content-type') || 'unknown content type';
+            const responseKind = contentType.includes('text/html')
+              ? 'HTML page, likely a missing API route or hosting redirect'
+              : contentType;
+            throw new Error(
+              `Verification endpoint returned ${responseKind} (HTTP ${response.status}).`
+            );
+          }
           if (!response.ok || !result?.success || !Array.isArray(result.userIds)) {
             throw new Error(result?.error || `Directory verification failed (${response.status}).`);
           }

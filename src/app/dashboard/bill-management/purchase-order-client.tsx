@@ -172,6 +172,12 @@ export function PurchaseOrderClient() {
     });
 
     React.useEffect(() => {
+        if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'payment') {
+            setActiveWorkflowTab('payment');
+        }
+    }, []);
+
+    React.useEffect(() => {
         if (filteredSteps.length > 0 && !filteredSteps.some(s => s.id === activeWorkflowTab)) {
             setActiveWorkflowTab(filteredSteps[0].id);
         }
