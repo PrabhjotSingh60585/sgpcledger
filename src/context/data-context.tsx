@@ -338,6 +338,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     admin: {}, branch: {}
   });
   const [userPermissionOverrides, setUserPermissionOverrides] = React.useState<UserPermissionOverrides>({});
+  const [legacyBranchTeamMembers, setLegacyBranchTeamMembers] = React.useState<TeamMember[]>([]);
 
   // Real-time synchronization of Super Admin 2FA Policy Tree
   React.useEffect(() => {
@@ -671,7 +672,40 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, isBranch, currentUserProfile?.branchCode]);
   const { data: branchCodeUsersData } = useCollection<UserProfile>(branchCodeUsersCollection);
   const { data: branches } = useCollection<Branch>(useMemoFirebase(() => db ? collection(db, 'branches') : null, [db]));
-  const { data: teamMembers } = useCollection<TeamMember>(useMemoFirebase(() => (user && db && currentUserProfile && branchRootId) ? collection(db, 'users', branchRootId, 'team_members') : null, [user, db, branchRootId, currentUserProfile]));
+  const { data: primaryTeamMembers } = useCollection<TeamMember>(useMemoFirebase(() => (user && db && currentUserProfile && branchRootId) ? collection(db, 'users', branchRootId, 'team_members') : null, [user, db, branchRootId, currentUserProfile]));
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!user || currentUserRole !== 'branch') {
+      setLegacyBranchTeamMembers([]);
+      return;
+    }
+
+    const loadBranchTeamMembers = async () => {
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch('/api/auth/branch-team-members', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.success || !Array.isArray(result.members)) {
+          throw new Error(result?.error || 'Could not load branch staff records.');
+        }
+        if (!cancelled) setLegacyBranchTeamMembers(result.members as TeamMember[]);
+      } catch (error) {
+        console.error('[Branch Directory] Could not load legacy team members:', error);
+        if (!cancelled) setLegacyBranchTeamMembers([]);
+      }
+    };
+
+    void loadBranchTeamMembers();
+    return () => { cancelled = true; };
+  }, [user, currentUserRole, currentUserProfile?.branchId, currentUserProfile?.branchCode]);
+  const teamMembers = React.useMemo(() => {
+    const membersById = new Map<string, TeamMember>();
+    (legacyBranchTeamMembers || []).forEach((member) => membersById.set(member.id, member));
+    (primaryTeamMembers || []).forEach((member) => membersById.set(member.id, member));
+    return Array.from(membersById.values());
+  }, [legacyBranchTeamMembers, primaryTeamMembers]);
   const { data: roles } = useCollection<Role>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'roles'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
   const { data: contractTypes } = useCollection<ContractTypeRecord>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'contract_types'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
   const { data: parties, isLoading: isPartiesLoading } = useCollection<Party>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'parties') : null, [db, branchRootId]));

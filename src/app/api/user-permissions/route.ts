@@ -27,64 +27,71 @@ export async function POST(req: Request) {
 
     const db = getAdminDb();
     const targetSnapshot = await db.collection('users').doc(userId).get();
-    if (!targetSnapshot.exists) {
-      return NextResponse.json({ success: false, error: 'Staff account was not found.' }, { status: 404 });
-    }
-
-    const target = targetSnapshot.data() as UserProfile;
-    const targetRole = target.role || '';
+    const target = targetSnapshot.exists ? targetSnapshot.data() as UserProfile : null;
     let allowed = false;
 
     if (requester.isSuperAdmin) {
       // Super Admin retains higher-level authority over Branch Manager accounts.
-      allowed = targetRole === 'branch';
-    } else if (requester.isBranch && (targetRole === 'user' || targetRole === 'staff')) {
-      const branchValues = new Set([
-        normalize(requester.profile.uid),
-        normalize(requester.profile.branchId),
-        normalize(requester.profile.branchCode),
-        normalize(requester.profile.email),
-      ].filter(Boolean));
-      const targetBranchValues = [
-        normalize(target.branchId),
-        normalize(target.branchCode),
-      ].filter(Boolean);
+      allowed = target?.role === 'branch';
+    } else if (requester.isBranch) {
+      const branchRoots = Array.from(new Set([
+        requester.uid,
+        requester.profile.branchId,
+        requester.profile.branchCode,
+        requester.profile.email,
+      ].filter((value): value is string => Boolean(value))));
+      const memberships = await Promise.all(
+        branchRoots.map((branchRoot) =>
+          db.collection('users').doc(branchRoot).collection('team_members').doc(userId).get()
+        )
+      );
+      const memberSnapshot = memberships.find((membership) =>
+        membership.exists &&
+        membership.data()?.status !== 'deleted' &&
+        membership.data()?.inviteStatus !== 'revoked'
+      );
 
-      allowed = targetBranchValues.some((value) => branchValues.has(value));
-      if (targetBranchValues.length === 0) {
-        allowed = target.createdBy === requester.uid;
-      }
-      if (!allowed) {
-        const branchRoots = Array.from(new Set([
-          requester.uid,
-          requester.profile.branchId,
-          requester.profile.branchCode,
-          requester.profile.email,
-        ].filter((value): value is string => Boolean(value))));
-        const memberships = await Promise.all(
-          branchRoots.map((branchRoot) =>
-            db.collection('users').doc(branchRoot).collection('team_members').doc(userId).get()
-          )
-        );
-        allowed = memberships.some((membership) => membership.exists);
+      if (target?.role === 'user' || target?.role === 'staff') {
+        const branchValues = new Set([
+          normalize(requester.profile.uid),
+          normalize(requester.profile.branchId),
+          normalize(requester.profile.branchCode),
+          normalize(requester.profile.email),
+        ].filter(Boolean));
+        const targetBranchValues = [
+          normalize(target.branchId),
+          normalize(target.branchCode),
+        ].filter(Boolean);
+
+        allowed = targetBranchValues.some((value) => branchValues.has(value)) ||
+          target.createdBy === requester.uid ||
+          Boolean(memberSnapshot);
+      } else if (!target && memberSnapshot) {
+        // Legacy branch team records can exist without a top-level user profile.
+        allowed = true;
       }
     }
 
     if (!allowed) {
+      if (!target) {
+        return NextResponse.json({ success: false, error: 'Staff account was not found in your branch.' }, { status: 404 });
+      }
       return NextResponse.json({ success: false, error: 'You cannot configure visibility for this account.' }, { status: 403 });
     }
 
     const overridesRef = db.collection('system_settings').doc('user_permission_overrides');
-    const overridesSnapshot = await overridesRef.get();
-    const current = (overridesSnapshot.exists ? overridesSnapshot.data() : {}) as UserPermissionOverrides;
-    const targetOverrides = { ...(current[userId] || {}) };
-    if (visible) {
-      delete targetOverrides[featureId];
-    } else {
-      targetOverrides[featureId] = false;
-    }
+    await db.runTransaction(async (transaction) => {
+      const overridesSnapshot = await transaction.get(overridesRef);
+      const current = (overridesSnapshot.exists ? overridesSnapshot.data() : {}) as UserPermissionOverrides;
+      const targetOverrides = { ...(current[userId] || {}) };
+      if (visible) delete targetOverrides[featureId];
+      else targetOverrides[featureId] = false;
 
-    await overridesRef.set({ [userId]: targetOverrides }, { merge: true });
+      const next = { ...current };
+      if (Object.keys(targetOverrides).length > 0) next[userId] = targetOverrides;
+      else delete next[userId];
+      transaction.set(overridesRef, next);
+    });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('[user-permissions] Visibility update failed:', error);
