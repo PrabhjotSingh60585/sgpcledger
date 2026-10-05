@@ -4,9 +4,9 @@ import path from 'path';
 const nextConfig: NextConfig = {
   ...(process.env.VERCEL ? {} : { outputFileTracingRoot: path.join(__dirname) }),
   reactStrictMode: false, // CRITICAL: Disables double-rendering in dev mode to prevent Firebase Firestore ID:ca9 HMR crashes
-  output: process.env.CAPACITOR_STATIC_EXPORT
-    ? 'export'
-    : (process.env.VERCEL ? undefined : 'standalone'),
+  output: process.env.VERCEL
+    ? undefined
+    : (process.env.CAPACITOR_STATIC_EXPORT ? 'export' : 'standalone'),
   compress: true,
   poweredByHeader: false,
   serverExternalPackages: ['nodemailer', 'firebase-admin', 'firebase-admin/app', 'firebase-admin/auth', 'firebase-admin/firestore', 'mysql2', 'node-zklib'],
