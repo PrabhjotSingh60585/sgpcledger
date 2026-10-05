@@ -24,7 +24,7 @@ if (fs.existsSync(payDir)) {
 try {
   // 2. Run the Next.js static build
   console.log('Running Next.js export build...');
-  execSync('npx cross-env NEXT_EXPORT=true next build', { stdio: 'inherit' });
+  execSync('npx cross-env CAPACITOR_STATIC_EXPORT=true next build', { stdio: 'inherit' });
 } catch (err) {
   console.error('Build failed!', err);
   process.exitCode = 1;

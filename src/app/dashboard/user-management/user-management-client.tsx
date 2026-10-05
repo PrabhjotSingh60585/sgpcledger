@@ -215,7 +215,7 @@ export function UserManagementClient() {
           } catch {
             const contentType = response.headers.get('content-type') || 'unknown content type';
             const responseKind = contentType.includes('text/html')
-              ? 'HTML page, likely a missing API route or hosting redirect'
+              ? 'HTML page, likely a static-export deployment, missing API route, or hosting redirect'
               : contentType;
             throw new Error(
               `Verification endpoint returned ${responseKind} (HTTP ${response.status}).`

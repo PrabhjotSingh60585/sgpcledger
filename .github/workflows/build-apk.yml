@@ -34,7 +34,7 @@ jobs:
 
       - name: Build Next.js App
         env:
-          NEXT_EXPORT: "true"
+          CAPACITOR_STATIC_EXPORT: "true"
         run: npm run build
 
       - name: Sync Capacitor
