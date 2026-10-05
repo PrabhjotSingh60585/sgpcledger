@@ -636,6 +636,38 @@ export type LeaveRequest = {
   id: string;
   employeeId: string;
   branchId: string;
+  staffSnapshot?: {
+    staffId: string;
+    name: string;
+    designation: string;
+    srNo?: number;
+  };
+  salarySnapshot?: {
+    month: number;
+    year: number;
+    payableDays?: number;
+    totalDays?: number;
+    baseAmount?: number;
+    basicSalary?: number;
+    hra?: number;
+    da?: number;
+    medicalAllowance?: number;
+    otherAllowances?: number;
+    earnings?: { name: string; amount: number }[];
+    grossSalary?: number;
+    epfDeduction?: number;
+    esiDeduction?: number;
+    tdsDeduction?: number;
+    professionalTax?: number;
+    advanceDeduction?: number;
+    recovery?: number;
+    otherDeductions?: number;
+    deductions?: { name: string; amount: number }[];
+    totalDeductions?: number;
+    employerEpf?: number;
+    employerEsi?: number;
+    netPayable: number;
+  };
   startDate: string; // ISO
   endDate: string; // ISO
   type: 'CL' | 'ML' | 'LWP' | 'OD' | 'Unassigned';

@@ -49,7 +49,7 @@ const leaveFormSchema = z.object({
 type FormValues = z.infer<typeof leaveFormSchema>;
 
 export function RequestLeaveDialog() {
-  const { employees, allUsers, addLeaveRequest, currentUserRole, currentUserProfile, currentUser } = useData();
+  const { employees, salaries, allUsers, addLeaveRequest, currentUserRole, currentUserProfile, currentUser } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
@@ -66,9 +66,13 @@ export function RequestLeaveDialog() {
   // Match logged-in staff member to employee database record
   const myEmployee = React.useMemo(() => {
     if (!employees || !currentUser) return null;
+    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     const userEmail = (currentUser.email || currentUserProfile?.email || '').toLowerCase().trim();
     const userName = (currentUserProfile?.displayName || currentUser.displayName || '').toLowerCase().trim();
     return employees.find(e => {
+      if (linkedEmployeeId && e.id === linkedEmployeeId) return true;
+      if (currentUser.uid && e.userId === currentUser.uid) return true;
+      if (currentUserProfile?.employeeId && e.employeeId === currentUserProfile.employeeId) return true;
       const offEmail = (e.officialEmail || '').toLowerCase().trim();
       const perEmail = (e.personalEmail || '').toLowerCase().trim();
       const genEmail = (e.email || '').toLowerCase().trim();
@@ -104,6 +108,17 @@ export function RequestLeaveDialog() {
     control: form.control,
     name: "proofs",
   });
+  const selectedEmployeeId = form.watch('employeeId');
+  const selectedEmployee = React.useMemo(
+    () => employees?.find((employee) => employee.id === selectedEmployeeId),
+    [employees, selectedEmployeeId]
+  );
+  const latestApprovedSalary = React.useMemo(() => {
+    if (!selectedEmployee || !salaries) return undefined;
+    return salaries
+      .filter((salary) => salary.employeeId === selectedEmployee.id && salary.status === 'approved')
+      .sort((a, b) => b.year - a.year || b.month - a.month)[0];
+  }, [salaries, selectedEmployee]);
 
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -162,6 +177,48 @@ export function RequestLeaveDialog() {
 
       await addLeaveRequest({
         ...data,
+        staffSnapshot: targetEmp
+          ? {
+              staffId: targetEmp.biometricId || targetEmp.employeeId || targetEmp.id.slice(0, 6),
+              name: targetEmp.name,
+              designation: targetEmp.designation || '',
+              ...(targetEmp.srNo !== undefined ? { srNo: targetEmp.srNo } : {}),
+            }
+          : undefined,
+        salarySnapshot: latestApprovedSalary
+          ? {
+              month: latestApprovedSalary.month,
+              year: latestApprovedSalary.year,
+              payableDays: Number(latestApprovedSalary.payableDays) || 0,
+              totalDays: Number(latestApprovedSalary.totalDays) || 0,
+              baseAmount: Number(latestApprovedSalary.baseAmount) || 0,
+              basicSalary: Number(latestApprovedSalary.basicSalary) || 0,
+              hra: Number(latestApprovedSalary.hra) || 0,
+              da: Number(latestApprovedSalary.da) || 0,
+              medicalAllowance: Number(latestApprovedSalary.medicalAllowance) || 0,
+              otherAllowances: Number(latestApprovedSalary.otherAllowances) || 0,
+              earnings: (latestApprovedSalary.earnings || []).map((earning) => ({
+                name: earning.name,
+                amount: Number(earning.value) || 0,
+              })),
+              grossSalary: Number(latestApprovedSalary.grossSalary) || 0,
+              epfDeduction: Number(latestApprovedSalary.epfDeduction) || 0,
+              esiDeduction: Number(latestApprovedSalary.esiDeduction) || 0,
+              tdsDeduction: Number(latestApprovedSalary.tdsDeduction) || 0,
+              professionalTax: Number(latestApprovedSalary.professionalTax) || 0,
+              advanceDeduction: Number(latestApprovedSalary.advanceDeduction ?? latestApprovedSalary.advance) || 0,
+              recovery: Number(latestApprovedSalary.recovery) || 0,
+              otherDeductions: Number(latestApprovedSalary.otherDeductions) || 0,
+              deductions: (latestApprovedSalary.deductions || []).map((deduction) => ({
+                name: deduction.name,
+                amount: Number(deduction.value) || 0,
+              })),
+              totalDeductions: Number(latestApprovedSalary.totalDeductions) || 0,
+              employerEpf: Number(latestApprovedSalary.employerEpf) || 0,
+              employerEsi: Number(latestApprovedSalary.employerEsi) || 0,
+              netPayable: Number(latestApprovedSalary.netPayable ?? latestApprovedSalary.netSalary ?? 0),
+            }
+          : undefined,
         type: data.type || 'Unassigned',
         status: isDirectApproval ? 'Approved' : 'Pending',
         stage: isDirectApproval ? 'Approved' : 'HR_Review',
@@ -250,6 +307,48 @@ export function RequestLeaveDialog() {
                         <FormMessage />
                     </FormItem>
                 )} />
+
+                {selectedEmployee && (
+                  <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4 space-y-2">
+                    <div className="flex items-center gap-2">
+                      <UserCheck className="h-4 w-4 text-primary" />
+                      <p className="text-[10px] font-black uppercase tracking-widest text-primary">Linked Staff Dossier</p>
+                    </div>
+                    <p className="text-xs font-bold text-slate-800">
+                      {selectedEmployee.name} • {selectedEmployee.designation || 'Staff'}
+                    </p>
+                    <p className="text-[10px] font-medium text-muted-foreground">
+                      Staff ID: {selectedEmployee.biometricId || selectedEmployee.employeeId || selectedEmployee.id.slice(0, 6)}
+                      {selectedEmployee.srNo !== undefined ? ` • Staff No. ${selectedEmployee.srNo}` : ''}
+                    </p>
+                    {latestApprovedSalary ? (
+                      <div className="space-y-1 border-t border-primary/10 pt-2">
+                        <p className="text-[10px] font-black uppercase text-emerald-700">
+                          Latest approved salary: {new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' })
+                            .format(new Date(latestApprovedSalary.year, latestApprovedSalary.month - 1, 1))}
+                        </p>
+                        <p className="text-[10px] text-slate-700">
+                          Basic ₹{Number(latestApprovedSalary.basicSalary || latestApprovedSalary.baseAmount || 0).toLocaleString('en-IN')}
+                          {' • HRA ₹'}{Number(latestApprovedSalary.hra || 0).toLocaleString('en-IN')}
+                          {' • DA ₹'}{Number(latestApprovedSalary.da || 0).toLocaleString('en-IN')}
+                          {' • Medical ₹'}{Number(latestApprovedSalary.medicalAllowance || 0).toLocaleString('en-IN')}
+                          {' • Other allowances ₹'}{Number(latestApprovedSalary.otherAllowances || 0).toLocaleString('en-IN')}
+                        </p>
+                        <p className="text-[10px] font-bold text-slate-700">
+                          Gross ₹{Number(latestApprovedSalary.grossSalary || 0).toLocaleString('en-IN')}
+                          {' • EPF ₹'}{Number(latestApprovedSalary.epfDeduction || 0).toLocaleString('en-IN')}
+                          {' • ESI ₹'}{Number(latestApprovedSalary.esiDeduction || 0).toLocaleString('en-IN')}
+                          {' • TDS ₹'}{Number(latestApprovedSalary.tdsDeduction || 0).toLocaleString('en-IN')}
+                        </p>
+                        <p className="text-[10px] font-black text-emerald-800">
+                          Net payable ₹{Number(latestApprovedSalary.netPayable ?? latestApprovedSalary.netSalary ?? 0).toLocaleString('en-IN')}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-[10px] font-medium text-muted-foreground">No approved salary record is linked to this staff dossier.</p>
+                    )}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-4">
                     <FormField control={form.control} name="startDate" render={({ field }) => (

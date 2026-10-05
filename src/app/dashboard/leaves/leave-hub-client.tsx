@@ -1595,7 +1595,7 @@ function MultiTierLeaveTable({
                             )}
                             <TableCell className={cn("py-5", (!canApprove || stageMode === 'my-requests') && "pl-10")}>
                                 <div className="flex items-center gap-2">
-                                    <span className="font-black text-sm uppercase tracking-tight text-slate-900">{emp?.name || 'Unknown Staff'}</span>
+                                    <span className="font-black text-sm uppercase tracking-tight text-slate-900">{r.staffSnapshot?.name || emp?.name || 'Unknown Staff'}</span>
                                     {r.isHistorical && (
                                         <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 text-[8px] font-black uppercase px-1.5 py-0.5 rounded-md">
                                             🏛️ Legacy / Past
@@ -1603,9 +1603,57 @@ function MultiTierLeaveTable({
                                     )}
                                 </div>
                                 <div className="text-[9px] font-bold text-muted-foreground uppercase">
-                                    {emp?.designation} • ID: {emp?.biometricId || emp?.employeeId || emp?.id?.slice(0, 6)}
+                                    {r.staffSnapshot?.designation || emp?.designation} • ID: {r.staffSnapshot?.staffId || emp?.biometricId || emp?.employeeId || emp?.id?.slice(0, 6)}
+                                    {r.staffSnapshot?.srNo !== undefined && ` • Staff No. ${r.staffSnapshot.srNo}`}
                                     {r.academicYear && ` • Session: ${r.academicYear}`}
                                 </div>
+                                {r.salarySnapshot && (
+                                    <div className="mt-1 rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-left">
+                                        <p className="text-[9px] font-black uppercase text-emerald-800">
+                                            Approved salary • {new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric' })
+                                                .format(new Date(r.salarySnapshot.year, r.salarySnapshot.month - 1, 1))}
+                                        </p>
+                                        <p className="mt-1 text-[9px] font-medium text-slate-700">
+                                            {r.salarySnapshot.payableDays !== undefined && r.salarySnapshot.totalDays !== undefined &&
+                                                `Payable days: ${r.salarySnapshot.payableDays}/${r.salarySnapshot.totalDays} • `}
+                                            Base ₹{Number(r.salarySnapshot.baseAmount ?? r.salarySnapshot.basicSalary ?? 0).toLocaleString('en-IN')}
+                                            {' • HRA ₹'}{Number(r.salarySnapshot.hra ?? 0).toLocaleString('en-IN')}
+                                            {' • DA ₹'}{Number(r.salarySnapshot.da ?? 0).toLocaleString('en-IN')}
+                                            {' • Medical ₹'}{Number(r.salarySnapshot.medicalAllowance ?? 0).toLocaleString('en-IN')}
+                                            {' • Other earnings ₹'}{Number(r.salarySnapshot.otherAllowances ?? 0).toLocaleString('en-IN')}
+                                        </p>
+                                        {(r.salarySnapshot.earnings || []).map((earning, index) => (
+                                            <p key={`earning-${index}`} className="text-[9px] text-slate-700">
+                                                {earning.name}: ₹{Number(earning.amount).toLocaleString('en-IN')}
+                                            </p>
+                                        ))}
+                                        <p className="mt-1 text-[9px] font-bold text-slate-700">
+                                            Gross ₹{Number(r.salarySnapshot.grossSalary ?? 0).toLocaleString('en-IN')}
+                                        </p>
+                                        <p className="text-[9px] text-slate-700">
+                                            EPF ₹{Number(r.salarySnapshot.epfDeduction ?? 0).toLocaleString('en-IN')}
+                                            {' • ESI ₹'}{Number(r.salarySnapshot.esiDeduction ?? 0).toLocaleString('en-IN')}
+                                            {' • TDS ₹'}{Number(r.salarySnapshot.tdsDeduction ?? 0).toLocaleString('en-IN')}
+                                            {' • Tax ₹'}{Number(r.salarySnapshot.professionalTax ?? 0).toLocaleString('en-IN')}
+                                            {' • Advance ₹'}{Number(r.salarySnapshot.advanceDeduction ?? 0).toLocaleString('en-IN')}
+                                            {' • Recovery ₹'}{Number(r.salarySnapshot.recovery ?? 0).toLocaleString('en-IN')}
+                                            {' • Other deductions ₹'}{Number(r.salarySnapshot.otherDeductions ?? 0).toLocaleString('en-IN')}
+                                        </p>
+                                        {(r.salarySnapshot.deductions || []).map((deduction, index) => (
+                                            <p key={`deduction-${index}`} className="text-[9px] text-slate-700">
+                                                {deduction.name}: ₹{Number(deduction.amount).toLocaleString('en-IN')}
+                                            </p>
+                                        ))}
+                                        <p className="text-[9px] text-slate-700">
+                                            Employer EPF ₹{Number(r.salarySnapshot.employerEpf ?? 0).toLocaleString('en-IN')}
+                                            {' • Employer ESI ₹'}{Number(r.salarySnapshot.employerEsi ?? 0).toLocaleString('en-IN')}
+                                        </p>
+                                        <p className="mt-1 text-[10px] font-black text-emerald-800">
+                                            Total deductions ₹{Number(r.salarySnapshot.totalDeductions ?? 0).toLocaleString('en-IN')}
+                                            {' • Net payable ₹'}{Number(r.salarySnapshot.netPayable).toLocaleString('en-IN')}
+                                        </p>
+                                    </div>
+                                )}
                             </TableCell>
                             <TableCell className="font-bold text-xs">
                                 <div className="flex items-center gap-1 text-slate-900">
