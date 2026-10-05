@@ -104,6 +104,31 @@ export interface ProcessedSalaryRow {
   bankAccount: string;
 }
 
+function getSalaryIncrement(salary: Salary, employee?: Employee): number {
+  const baseAmount = Math.round(Number(salary.baseAmount) || Number(employee?.amount) || 0);
+  const adjustment = salary.salaryAdjustment;
+  if (adjustment) {
+    const amount = Math.round(
+      (Number(adjustment.amount) || 0) +
+      (baseAmount * (Number(adjustment.percentage) || 0)) / 100
+    );
+    if (amount !== 0) return adjustment.type === 'decrease' ? -amount : amount;
+  }
+
+  const periodStart = new Date(salary.year, salary.month - 1, 1);
+  const periodEnd = new Date(salary.year, salary.month, 1);
+  return (employee?.increments || [])
+    .filter((increment) => {
+      if (increment.status === 'Pending' || increment.status === 'Rejected') return false;
+      const effectiveDate = parseISO(increment.effectiveDate || increment.date);
+      return isValid(effectiveDate) && effectiveDate >= periodStart && effectiveDate < periodEnd;
+    })
+    .reduce((total, increment) => {
+      const difference = Number(increment.newAmount) - Number(increment.previousAmount);
+      return total + (Number.isFinite(difference) ? Math.round(difference) : 0);
+    }, 0);
+}
+
 export function processSalariesForExport(
   salaries: Salary[],
   employees: Employee[],
@@ -125,12 +150,7 @@ export function processSalariesForExport(
     const payableDays = Number(s.payableDays) || (totalDays - lwp - breakDays);
 
     const baseAmount = Math.round(Number(s.baseAmount) || Number(emp?.amount) || 0);
-    const adj = s.salaryAdjustment;
-    let increment = 0;
-    if (adj) {
-      increment = Math.round((Number(adj.amount) || 0) + (baseAmount * (Number(adj.percentage) || 0) / 100));
-      if (adj.type === 'decrease') increment = -increment;
-    }
+    const increment = getSalaryIncrement(s, emp);
     const revisedBase = baseAmount + increment;
     const basicSalary = Math.round(Number(s.basicSalary) || 0);
 
