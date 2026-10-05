@@ -126,7 +126,7 @@ export type UserProfile = {
   photoURL?: string;
   signatureURL?: string;
   subheader?: string;
-  role?: 'superadmin' | 'super-admin' | 'admin' | 'branch' | 'user' | 'hr' | 'payroll_officer' | 'staff';
+  role?: 'superadmin' | 'super-admin' | 'admin' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff';
   secondaryRole?: 'none' | 'superadmin' | 'admin' | 'branch' | 'user';
   designation?: string;
   staffCategory?: string;
