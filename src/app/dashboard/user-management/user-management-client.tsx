@@ -510,10 +510,12 @@ export function UserManagementClient() {
         if (!value) return false;
         return branchContextValues.has(value) || branchContextValues.has(value.toLowerCase()) || branchContextValues.has(value.toUpperCase());
       };
+      const branchTeamMemberIds = new Set((teamMembers || []).map((member) => member.id));
 
       list = list.filter(u =>
         u.systemRole === 'user' &&
         (
+          branchTeamMemberIds.has(u.id) ||
           matchesBranchContext(u.branchId) ||
           matchesBranchContext(u.branchCode) ||
           String(u.branchId || '').trim().toLowerCase() === String(currentUserProfile?.email || '').trim().toLowerCase() ||

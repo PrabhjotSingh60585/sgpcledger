@@ -41,6 +41,7 @@ export async function POST(req: Request) {
           requester.uid,
           requester.profile.branchId,
           requester.profile.branchCode,
+          requester.profile.email,
         ].filter((value): value is string => Boolean(value))))
       : [];
 
@@ -48,6 +49,18 @@ export async function POST(req: Request) {
       const profileSnapshot = await db.collection('users').doc(userId).get();
       const profile = profileSnapshot.exists ? profileSnapshot.data() as UserProfile : null;
       let isVisibleToRequester = false;
+      let isBranchTeamMember = false;
+
+      if (requester.isBranch) {
+        for (const branchRoot of branchRoots) {
+          const memberSnapshot = await db.collection('users').doc(branchRoot)
+            .collection('team_members').doc(userId).get();
+          if (memberSnapshot.exists) {
+            isBranchTeamMember = true;
+            break;
+          }
+        }
+      }
 
       if (profile && profile.status !== 'deleted') {
         if (requester.isSuperAdmin) {
@@ -57,18 +70,13 @@ export async function POST(req: Request) {
         } else if (requester.isBranch) {
           isVisibleToRequester =
             ((profile.role === 'user' || profile.role === 'staff') &&
-              (branchMatches(requester.profile, profile) || profile.createdBy === requester.uid));
+              (branchMatches(requester.profile, profile) ||
+                profile.createdBy === requester.uid ||
+                isBranchTeamMember));
         }
-      } else if (!profile && requester.isBranch) {
-        // Older branch directories may contain a team_members record without a top-level profile.
-        for (const branchRoot of branchRoots) {
-          const memberSnapshot = await db.collection('users').doc(branchRoot)
-            .collection('team_members').doc(userId).get();
-          if (memberSnapshot.exists) {
-            isVisibleToRequester = true;
-            break;
-          }
-        }
+      } else if (!profile && requester.isBranch && isBranchTeamMember) {
+        // Legacy team_members entries may outlive their top-level Firestore profile.
+        isVisibleToRequester = true;
       }
 
       if (!isVisibleToRequester) return null;

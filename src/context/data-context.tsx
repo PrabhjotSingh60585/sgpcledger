@@ -550,7 +550,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
     
     // Direct canonical mapping for Branch: babaajapalsingh@gmail.com
-    return currentUserProfile?.role === 'branch' || isBabaAjapalUser;
+    return currentUserProfile?.role === 'branch' ||
+      currentUserProfile?.role === 'branch_manager' ||
+      isBabaAjapalUser;
   }, [currentUserProfile, isSuperAdmin, isAdmin, user]);
   
   const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'branch' | 'user' => 

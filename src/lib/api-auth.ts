@@ -36,15 +36,17 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
       SUPER_ADMIN_EMAILS.includes(profile?.email?.toLowerCase() || '') ||
       profile?.role === 'superadmin';
 
-    if (!profile || (!isSuperAdmin && !['admin', 'branch'].includes(profile.role || ''))) return null;
+    const isAdmin = profile?.role === 'admin';
+    const isBranch = profile?.role === 'branch' || profile?.role === 'branch_manager';
+    if (!profile || (!isSuperAdmin && !isAdmin && !isBranch)) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
     return {
       uid: decodedToken.uid,
       profile,
       isSuperAdmin,
-      isAdmin: profile.role === 'admin',
-      isBranch: profile.role === 'branch',
+      isAdmin,
+      isBranch,
     };
   } catch {
     return null;

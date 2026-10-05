@@ -54,6 +54,20 @@ export async function POST(req: Request) {
       if (targetBranchValues.length === 0) {
         allowed = target.createdBy === requester.uid;
       }
+      if (!allowed) {
+        const branchRoots = Array.from(new Set([
+          requester.uid,
+          requester.profile.branchId,
+          requester.profile.branchCode,
+          requester.profile.email,
+        ].filter((value): value is string => Boolean(value))));
+        const memberships = await Promise.all(
+          branchRoots.map((branchRoot) =>
+            db.collection('users').doc(branchRoot).collection('team_members').doc(userId).get()
+          )
+        );
+        allowed = memberships.some((membership) => membership.exists);
+      }
     }
 
     if (!allowed) {

@@ -300,12 +300,38 @@ function UserPermissionsSheet({ user }: { user: UserProfile }) {
 }
 
 export default function PermissionsTab() {
-  const { allUsers, currentUser, isLoading, currentUserRole, currentUserProfile } = useData();
+  const { allUsers, teamMembers, currentUser, isLoading, currentUserRole, currentUserProfile } = useData();
   const [search, setSearch] = React.useState('');
 
   const filteredUsers = React.useMemo(() => {
     if (!allUsers || !currentUser) return [];
-    let list = allUsers.filter(u =>
+    const usersById = new Map(allUsers.map((user) => [user.uid, user]));
+    if (currentUserRole === 'branch') {
+      (teamMembers || []).forEach((member) => {
+        const existing = usersById.get(member.id);
+        usersById.set(member.id, existing
+          ? {
+              ...existing,
+              branchId: member.branchId || existing.branchId,
+              branchCode: member.branchCode || existing.branchCode,
+              createdBy: member.createdBy || existing.createdBy,
+            }
+          : {
+              uid: member.id,
+              displayName: member.name,
+              email: member.email,
+              role: 'user',
+              designation: member.role,
+              branchId: member.branchId,
+              branchCode: member.branchCode,
+              createdBy: member.createdBy,
+              assignedDuties: member.assignedDuties,
+              assignedPresetId: member.assignedPresetId,
+              status: member.status,
+            });
+      });
+    }
+    let list = Array.from(usersById.values()).filter(u =>
       u.uid !== currentUser.uid &&
       (u.role as string) !== 'superadmin' &&
       (u.role as string) !== 'super-admin' &&
@@ -355,7 +381,7 @@ export default function PermissionsTab() {
       );
     }
     return list.sort((a,b) => (a.displayName || '').localeCompare(b.displayName || ''));
-  }, [allUsers, currentUser, search, currentUserRole, currentUserProfile]);
+  }, [allUsers, teamMembers, currentUser, search, currentUserRole, currentUserProfile]);
 
   if (isLoading) return <div className="flex h-64 items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" /></div>;
 
