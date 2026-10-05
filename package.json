@@ -142,7 +142,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "SGPC Ledger",
-      "uninstallDisplayName": "SGPC Ledger ERP",
+      "uninstallDisplayName": "SGPC Ledger",
       "runAfterFinish": true
     }
   }
