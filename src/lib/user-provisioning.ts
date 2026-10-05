@@ -14,6 +14,7 @@ export interface ProvisionUserParams {
   secondaryRole?: 'none' | 'admin' | 'branch' | 'user' | 'superadmin';
   designation?: string;
   branchId?: string;
+  branchCode?: string;
   assignedPresetId?: string;
   assignedDuties?: Record<string, boolean>;
   isInviteMode?: boolean;
@@ -65,6 +66,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
     role = 'user',
     designation = 'Staff Member',
     branchId,
+    branchCode,
     assignedPresetId = 'general_staff',
     assignedDuties = {},
     isInviteMode = true,
@@ -115,6 +117,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
         secondaryRole,
         designation,
         branchId,
+        branchCode,
         assignedPresetId,
         assignedDuties,
         isInviteMode,
@@ -230,6 +233,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
       designation: designation,
       createdBy: inviterId || 'system',
       branchId: finalBranchId,
+      branchCode,
       assignedPresetId: assignedPresetId,
       assignedDuties: assignedDuties,
       mustChangePassword: Boolean(isInviteMode),
@@ -267,6 +271,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
             systemRole: targetRole,
             secondaryRole: secondaryRole === 'none' ? null : secondaryRole,
             branchId: finalBranchId,
+            branchCode,
             assignedPresetId,
             assignedDuties,
             mustChangePassword: Boolean(isInviteMode),

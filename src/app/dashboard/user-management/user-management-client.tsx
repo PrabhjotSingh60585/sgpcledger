@@ -535,11 +535,12 @@ export function UserManagementClient() {
           branchTeamMemberIds.has(u.id) ||
           matchesBranchContext(u.branchId) ||
           matchesBranchContext(u.branchCode) ||
+          matchesBranchContext(u.createdBy) ||
           String(u.branchId || '').trim().toLowerCase() === String(currentUserProfile?.email || '').trim().toLowerCase() ||
           String(u.branchId || '').trim().toLowerCase() === String(currentUser?.email || '').trim().toLowerCase() ||
           String(u.branchCode || '').trim().toUpperCase() === String(currentUserProfile?.branchCode || '').trim().toUpperCase() ||
           u.branchId === 'babaajapalsingh@gmail.com' ||
-          u.createdBy === currentUser?.uid
+          matchesBranchContext(u.createdBy)
         )
       );
     } else if (isAdmin && !isSuperAdmin) {

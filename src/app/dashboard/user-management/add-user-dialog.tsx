@@ -256,6 +256,9 @@ export function AddUserDialog() {
         role: profileRole,
         designation: selectedDesignation,
         branchId: targetBranchId,
+        branchCode: profileRole === 'user' && currentUserRole === 'branch'
+          ? currentUserProfile?.branchCode
+          : undefined,
         adminId: targetAdminId,
         assignedPresetId: selectedPresetId,
         assignedDuties: customDuties,
@@ -284,6 +287,7 @@ export function AddUserDialog() {
           email: data.email,
           role: selectedDesignation,
           branchId: finalBranch,
+          branchCode: currentUserRole === 'branch' ? currentUserProfile?.branchCode : undefined,
           assignedPresetId: selectedPresetId,
           assignedDuties: customDuties,
           mustChangePassword: isInviteMode,

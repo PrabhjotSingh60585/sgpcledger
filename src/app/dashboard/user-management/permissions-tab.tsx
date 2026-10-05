@@ -363,8 +363,8 @@ export default function PermissionsTab() {
             (
               matchesBranchContext(u.branchId) ||
               matchesBranchContext(u.branchCode) ||
+              matchesBranchContext(u.createdBy) ||
               (Boolean(branchCode) && String(u.branchCode || '').trim().toUpperCase() === branchCode) ||
-              u.createdBy === currentUser.uid ||
               String(u.branchId || '').trim().toLowerCase() === String(currentUserProfile?.email || '').trim().toLowerCase() ||
               String(u.branchId || '').trim().toLowerCase() === String(currentUser?.email || '').trim().toLowerCase()
             )

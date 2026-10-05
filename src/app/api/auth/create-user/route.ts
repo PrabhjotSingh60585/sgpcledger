@@ -143,6 +143,9 @@ export async function POST(req: Request) {
           designation: designation,
           createdBy: effectiveInviterId,
           branchId: finalBranchId,
+          ...(requester.isBranch && targetRole === 'user' && requester.profile.branchCode
+            ? { branchCode: requester.profile.branchCode.trim().toUpperCase() }
+            : {}),
           assignedPresetId: assignedPresetId,
           assignedDuties: assignedDuties,
           mustChangePassword: Boolean(isInviteMode),
@@ -197,6 +200,9 @@ export async function POST(req: Request) {
             email: cleanEmail,
             role: designation,
             branchId: finalBranchId,
+            ...(requester.isBranch && targetRole === 'user' && requester.profile.branchCode
+              ? { branchCode: requester.profile.branchCode.trim().toUpperCase() }
+              : {}),
             assignedPresetId,
             assignedDuties,
             mustChangePassword: Boolean(isInviteMode),

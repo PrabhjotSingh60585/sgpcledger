@@ -403,6 +403,7 @@ export function BulkCreateStaffUsersDialog({ trigger }: { trigger?: React.ReactN
           role: row.role,
           designation: row.designation || 'Staff',
           branchId: branchRootId || currentUserProfile?.branchId || 'main_branch',
+          branchCode: currentUserProfile?.branchCode,
           assignedPresetId: row.presetId,
           assignedDuties: presetObj?.duties || {},
           isInviteMode: forcePasswordReset,

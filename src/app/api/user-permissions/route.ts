@@ -53,6 +53,7 @@ export async function POST(req: Request) {
 
       if (target?.role === 'user' || target?.role === 'staff') {
         const branchValues = new Set([
+          normalize(requester.uid),
           normalize(requester.profile.uid),
           normalize(requester.profile.branchId),
           normalize(requester.profile.branchCode),
@@ -61,10 +62,10 @@ export async function POST(req: Request) {
         const targetBranchValues = [
           normalize(target.branchId),
           normalize(target.branchCode),
+          normalize(target.createdBy),
         ].filter(Boolean);
 
         allowed = targetBranchValues.some((value) => branchValues.has(value)) ||
-          target.createdBy === requester.uid ||
           Boolean(memberSnapshot);
       } else if (!target && memberSnapshot) {
         // Legacy branch team records can exist without a top-level user profile.

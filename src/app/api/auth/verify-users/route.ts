@@ -5,14 +5,19 @@ import type { UserProfile } from '@/lib/types';
 
 const normalize = (value?: string) => (value || '').trim().toLowerCase();
 
-function branchMatches(requester: UserProfile, target: UserProfile) {
+function branchMatches(requester: UserProfile, target: UserProfile, requesterUid: string) {
   const branchValues = new Set([
+    normalize(requesterUid),
     normalize(requester.uid),
     normalize(requester.branchId),
     normalize(requester.branchCode),
     normalize(requester.email),
   ].filter(Boolean));
-  return [normalize(target.branchId), normalize(target.branchCode)]
+  return [
+    normalize(target.branchId),
+    normalize(target.branchCode),
+    normalize(target.createdBy),
+  ]
     .some((value) => value && branchValues.has(value));
 }
 
@@ -70,8 +75,7 @@ export async function POST(req: Request) {
         } else if (requester.isBranch) {
           isVisible =
             ((profile.role === 'user' || profile.role === 'staff') &&
-              (branchMatches(requester.profile, profile) ||
-                profile.createdBy === requester.uid ||
+              (branchMatches(requester.profile, profile, requester.uid) ||
                 isBranchTeamMember));
         }
       } else if (!profile && requester.isBranch && isBranchTeamMember) {
