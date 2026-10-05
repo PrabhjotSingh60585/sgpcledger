@@ -1289,7 +1289,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     await updateDoc(doc(db, 'branches', branchId), sanitizeUpdate(updates));
   }, [db, sanitizeUpdate]);
 
-  const updateUserProfile = React.useCallback(async (d: any, uid?: string) => { const target = uid || user?.uid; if (target && db) await setDoc(doc(db, 'users', target), sanitizeUpdate(d), { merge: true }); }, [user, db, sanitizeUpdate]);
+  const updateUserProfile = React.useCallback(async (d: any, uid?: string) => {
+    const target = uid || user?.uid;
+    if (!target) throw new Error('A target user is required to update a user profile.');
+    if (!db) throw new Error('Firestore database is unavailable.');
+    await setDoc(doc(db, 'users', target), sanitizeUpdate(d), { merge: true });
+  }, [user, db, sanitizeUpdate]);
   const addParty = React.useCallback(async (d: any, uid: string) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'parties', id), { ...sanitizeUpdate(d), userId: uid, branchId: branchRootId, id }); } }, [db, branchRootId, sanitizeUpdate]);
   const updateParty = React.useCallback(async (id: string, uid: string, u: any) => { if (branchRootId && db) await updateDoc(doc(db, 'users', branchRootId, 'parties', id), sanitizeUpdate(u)); }, [db, branchRootId, sanitizeUpdate]);
   const deleteParty = React.useCallback(async (id: string, uid: string) => { if (branchRootId && db) await deleteDoc(doc(db, 'users', branchRootId, 'parties', id)); }, [db, branchRootId]);
@@ -1692,7 +1697,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const applyShiftToEmployees = React.useCallback(async (sid: string | null, eids: string[]) => { if (db) { const batch = writeBatch(db); eids.forEach(id => batch.update(doc(db, 'employees', id), { shiftId: sid })); await batch.commit(); } }, [db]);
 
   const addTeamMember = React.useCallback(async (d: any) => { if (user && db && branchRootId) await setDoc(doc(db, 'users', branchRootId, 'team_members', d.id), { ...d, createdBy: user.uid, branchId: d.branchId || branchRootId }); }, [user, db, branchRootId]);
-  const updateTeamMember = React.useCallback(async (id: string, u: any) => { if (user && db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'team_members', id), sanitizeUpdate(u)); }, [user, db, branchRootId, sanitizeUpdate]);
+  const updateTeamMember = React.useCallback(async (id: string, u: any) => {
+    if (!user || !db || !branchRootId) throw new Error('The branch database context is unavailable.');
+    await updateDoc(doc(db, 'users', branchRootId, 'team_members', id), sanitizeUpdate(u));
+  }, [user, db, branchRootId, sanitizeUpdate]);
   const deleteTeamMember = React.useCallback(async (id: string, email?: string) => {
     if (user) {
       const targetUser = allUsers?.find(u => u.uid === id) || teamMembers?.find(tm => tm.id === id);

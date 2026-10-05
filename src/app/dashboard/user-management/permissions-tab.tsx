@@ -66,8 +66,14 @@ const ICON_MAP: Record<string, React.ElementType> = {
   Scale
 };
 
-function UserPermissionsSheet({ user }: { user: UserProfile }) {
-  const { updateUserProfile, currentUserRole, userPermissionOverrides, setUserPermissionOverride } = useData();
+function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile; isTeamMemberRecord: boolean }) {
+  const {
+    updateUserProfile,
+    updateTeamMember,
+    currentUserRole,
+    userPermissionOverrides,
+    setUserPermissionOverride,
+  } = useData();
   const { toast } = useToast();
   const [localDuties, setLocalDuties] = React.useState<Record<string, boolean>>(user.assignedDuties || {});
   const [localPresetId, setLocalPresetId] = React.useState<string>(user.assignedPresetId || '');
@@ -107,19 +113,25 @@ function UserPermissionsSheet({ user }: { user: UserProfile }) {
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      await updateUserProfile(
-        {
-          assignedDuties: localDuties,
-          assignedPresetId: localPresetId || undefined,
-        },
-        user.uid
-      );
+      const updates = {
+        assignedDuties: localDuties,
+        assignedPresetId: localPresetId || undefined,
+      };
+      if (isTeamMemberRecord) {
+        await updateTeamMember(user.uid, updates);
+      } else {
+        await updateUserProfile(updates, user.uid);
+      }
       toast({
         title: 'Permissions Saved',
         description: `Duties and authorization profile updated for ${user.displayName || user.email}.`,
       });
     } catch (e) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Failed to save permissions.' });
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: e instanceof Error ? e.message : 'Failed to save permissions.',
+      });
     } finally {
       setIsSaving(false);
     }
@@ -276,6 +288,7 @@ function UserPermissionsSheet({ user }: { user: UserProfile }) {
                           id={`duty-${user.uid}-${item.id}`}
                           checked={localDuties[item.id] === true}
                           onCheckedChange={(checked) => handleToggle(item.id, checked)}
+                          disabled={isSaving}
                           className="data-[state=checked]:bg-primary shrink-0"
                         />
                       </div>
@@ -306,37 +319,41 @@ export default function PermissionsTab() {
   const filteredUsers = React.useMemo(() => {
     if (!allUsers || !currentUser) return [];
     const usersById = new Map(allUsers.map((user) => [user.uid, user]));
+    const teamMemberOnlyIds = new Set<string>();
     if (currentUserRole === 'branch') {
       (teamMembers || []).forEach((member) => {
         const existing = usersById.get(member.id);
-        usersById.set(member.id, existing
-          ? {
-              ...existing,
-              branchId: member.branchId || existing.branchId,
-              branchCode: member.branchCode || existing.branchCode,
-              createdBy: member.createdBy || existing.createdBy,
-            }
-          : {
-              uid: member.id,
-              displayName: member.name,
-              email: member.email,
-              role: 'user',
-              designation: member.role,
-              branchId: member.branchId,
-              branchCode: member.branchCode,
-              createdBy: member.createdBy,
-              assignedDuties: member.assignedDuties,
-              assignedPresetId: member.assignedPresetId,
-              status: member.status,
-            });
+        if (existing) {
+          usersById.set(member.id, {
+            ...existing,
+            branchId: member.branchId || existing.branchId,
+            branchCode: member.branchCode || existing.branchCode,
+            createdBy: member.createdBy || existing.createdBy,
+          });
+          return;
+        }
+        teamMemberOnlyIds.add(member.id);
+        usersById.set(member.id, {
+          uid: member.id,
+          displayName: member.name,
+          email: member.email,
+          role: 'user',
+          designation: member.role,
+          branchId: member.branchId,
+          branchCode: member.branchCode,
+          createdBy: member.createdBy,
+          assignedDuties: member.assignedDuties,
+          assignedPresetId: member.assignedPresetId,
+          status: member.status,
+        });
       });
     }
     let list = Array.from(usersById.values()).filter(u =>
       u.uid !== currentUser.uid &&
       (u.role as string) !== 'superadmin' &&
       (u.role as string) !== 'super-admin' &&
-      u.email !== 'prabhjotsinghmusic@gmail.com' &&
-      u.email !== 'babaajapalsingh@gmail.com' &&
+      u.email?.toLowerCase() !== 'prabhjotsinghmusic@gmail.com' &&
+      u.email?.toLowerCase() !== 'babaajapalsingh@gmail.com' &&
       u.uid !== 'prabhjotsinghmusic-superadmin'
     );
     
@@ -361,6 +378,7 @@ export default function PermissionsTab() {
         list = list.filter(u => 
             u.role !== 'admin' && 
             (
+              teamMemberOnlyIds.has(u.uid) ||
               matchesBranchContext(u.branchId) ||
               matchesBranchContext(u.branchCode) ||
               matchesBranchContext(u.createdBy) ||
@@ -405,7 +423,14 @@ export default function PermissionsTab() {
             <Input placeholder="Search personnel by name, email, or designation..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-12 h-14 rounded-3xl bg-muted/30 border-none font-bold text-base shadow-inner focus-visible:ring-primary/20 text-slate-900" />
           </div>
           <div className="grid gap-3">
-            {filteredUsers.map((user) => (<div key={user.uid} className="border-b last:border-0"><UserPermissionsSheet user={user} /></div>))}
+            {filteredUsers.map((user) => (
+              <div key={user.uid} className="border-b last:border-0">
+                <UserPermissionsSheet
+                  user={user}
+                  isTeamMemberRecord={!allUsers?.some((profile) => profile.uid === user.uid)}
+                />
+              </div>
+            ))}
           </div>
         </CardContent>
       </Card>

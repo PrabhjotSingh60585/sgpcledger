@@ -402,29 +402,30 @@ export function UserManagementClient() {
     const directoryUsers = new Map<string, any>();
     (allUsers || []).forEach((u) => directoryUsers.set(u.uid, u));
 
-    if (isBranch) {
-      (teamMembers || []).forEach((member) => {
-        if (directoryUsers.has(member.id)) return;
-        directoryUsers.set(member.id, {
-          uid: member.id,
-          displayName: member.name,
-          email: member.email,
-          role: 'user',
-          designation: member.role,
-          createdBy: member.createdBy,
-          branchId: member.branchId,
-          employeeId: member.employeeId,
-          linkedEmployeeDocId: member.linkedEmployeeDocId,
-          mustChangePassword: member.mustChangePassword,
-          isTemporaryPassword: member.isTemporaryPassword,
-          temporaryPassword: member.temporaryPassword,
-          inviteStatus: member.inviteStatus,
-          invitedAt: member.invitedAt,
-          assignedDuties: member.assignedDuties,
-          twoFactorEnabled: false,
-        });
+    (teamMembers || []).forEach((member) => {
+      if (directoryUsers.has(member.id)) return;
+      directoryUsers.set(member.id, {
+        uid: member.id,
+        displayName: member.name,
+        email: member.email,
+        role: 'user',
+        designation: member.role,
+        createdBy: member.createdBy,
+        branchId: member.branchId,
+        branchCode: member.branchCode,
+        adminId: member.adminId,
+        employeeId: member.employeeId,
+        linkedEmployeeDocId: member.linkedEmployeeDocId,
+        mustChangePassword: member.mustChangePassword,
+        isTemporaryPassword: member.isTemporaryPassword,
+        temporaryPassword: member.temporaryPassword,
+        inviteStatus: member.inviteStatus,
+        invitedAt: member.invitedAt,
+        assignedDuties: member.assignedDuties,
+        assignedPresetId: member.assignedPresetId,
+        twoFactorEnabled: false,
       });
-    }
+    });
 
     let list = Array.from(directoryUsers.values()).map(u => {
       const cleanUEmail = (u.email || '').toLowerCase().trim();

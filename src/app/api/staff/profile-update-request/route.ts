@@ -50,7 +50,27 @@ async function getLinkedStaffContext(req: Request) {
 
   const db = getAdminDb();
   const profileSnapshot = await db.collection('users').doc(decodedToken.uid).get();
-  const profile = profileSnapshot.data();
+  let profile = profileSnapshot.data();
+  if (!profileSnapshot.exists) {
+    const legacyStaffMatches = await db
+      .collectionGroup('team_members')
+      .where('id', '==', decodedToken.uid)
+      .limit(2)
+      .get();
+
+    if (legacyStaffMatches.size > 1) {
+      return { response: NextResponse.json({ error: 'Multiple staff records are linked to this account.' }, { status: 409 }) };
+    }
+
+    const legacyStaffProfile = legacyStaffMatches.docs[0]?.data();
+    if (legacyStaffProfile) {
+      profile = {
+        ...legacyStaffProfile,
+        role: 'user',
+        displayName: legacyStaffProfile.displayName || legacyStaffProfile.name,
+      };
+    }
+  }
   if (
     !profile ||
     !['user', 'staff'].includes(profile.role || '') ||
