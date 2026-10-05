@@ -175,6 +175,7 @@ export function UserManagementClient() {
   const [verifiedDirectoryUserIds, setVerifiedDirectoryUserIds] = React.useState<Set<string> | null>(null);
   const [isVerifyingDirectoryAccounts, setIsVerifyingDirectoryAccounts] = React.useState(true);
   const [directoryVerificationFailed, setDirectoryVerificationFailed] = React.useState(false);
+  const [directoryVerificationError, setDirectoryVerificationError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -182,6 +183,7 @@ export function UserManagementClient() {
     const verifyDirectoryAccounts = async () => {
       setIsVerifyingDirectoryAccounts(true);
       setDirectoryVerificationFailed(false);
+      setDirectoryVerificationError(null);
       setVerifiedDirectoryUserIds(null);
       if (!currentUser) {
         setVerifiedDirectoryUserIds(new Set());
@@ -195,7 +197,7 @@ export function UserManagementClient() {
       }
 
       try {
-        const token = await currentUser.getIdToken();
+        const token = await currentUser.getIdToken(true);
         const verifiedIds = new Set<string>();
         for (let index = 0; index < directoryUserIds.length; index += 500) {
           const response = await fetch('/api/auth/verify-users', {
@@ -208,7 +210,7 @@ export function UserManagementClient() {
           });
           const result = await response.json();
           if (!response.ok || !result?.success || !Array.isArray(result.userIds)) {
-            throw new Error(result?.error || 'Could not verify directory accounts.');
+            throw new Error(result?.error || `Directory verification failed (${response.status}).`);
           }
           result.userIds.forEach((id: unknown) => {
             if (typeof id === 'string') verifiedIds.add(id);
@@ -220,6 +222,9 @@ export function UserManagementClient() {
         if (!cancelled) {
           setVerifiedDirectoryUserIds(new Set());
           setDirectoryVerificationFailed(true);
+          setDirectoryVerificationError(
+            error instanceof Error ? error.message : 'Could not verify directory accounts.'
+          );
         }
       } finally {
         if (!cancelled) setIsVerifyingDirectoryAccounts(false);
@@ -938,7 +943,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               <CardTitle className="text-2xl font-black tracking-tight">{isAdmin ? 'Institutional User Matrix' : 'Branch Staff Directory'}</CardTitle>
               <CardDescription className="font-medium text-sm text-muted-foreground">
                 {directoryVerificationFailed
-                  ? 'Firebase Authentication could not be verified. Accounts are hidden until backend verification succeeds.'
+                  ? `Firebase Authentication could not be verified. ${directoryVerificationError || 'Accounts are hidden until backend verification succeeds.'}`
                   : isAdmin
                   ? 'Complete verified registry of every account currently active on the institutional ledger.'
                   : 'Maintain records and system access for your local branch staff.'}
@@ -951,7 +956,9 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               columns={columns}
               data={usersToDisplay as any}
               isLoading={isLoading || isVerifyingDirectoryAccounts}
-              noResultsMessage={directoryVerificationFailed ? 'Backend account verification failed. Please refresh and try again.' : 'No accounts identified in the selected scope.'}
+              noResultsMessage={directoryVerificationFailed
+                ? `Backend account verification failed: ${directoryVerificationError || 'Please refresh and try again.'}`
+                : 'No accounts identified in the selected scope.'}
               hideSearch={true}
               columnVisibility={columnVisibility}
               onColumnVisibilityChange={setColumnVisibility}

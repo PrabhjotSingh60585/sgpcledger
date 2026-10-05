@@ -45,10 +45,10 @@ export async function POST(req: Request) {
         ].filter((value): value is string => Boolean(value))))
       : [];
 
-    const verifyUser = async (userId: string): Promise<string | null> => {
+    const isVisibleToRequester = async (userId: string): Promise<boolean> => {
       const profileSnapshot = await db.collection('users').doc(userId).get();
       const profile = profileSnapshot.exists ? profileSnapshot.data() as UserProfile : null;
-      let isVisibleToRequester = false;
+      let isVisible = false;
       let isBranchTeamMember = false;
 
       if (requester.isBranch) {
@@ -64,11 +64,11 @@ export async function POST(req: Request) {
 
       if (profile && profile.status !== 'deleted') {
         if (requester.isSuperAdmin) {
-          isVisibleToRequester = true;
+          isVisible = true;
         } else if (requester.isAdmin) {
-          isVisibleToRequester = profile.adminId === requester.uid;
+          isVisible = profile.adminId === requester.uid;
         } else if (requester.isBranch) {
-          isVisibleToRequester =
+          isVisible =
             ((profile.role === 'user' || profile.role === 'staff') &&
               (branchMatches(requester.profile, profile) ||
                 profile.createdBy === requester.uid ||
@@ -76,23 +76,33 @@ export async function POST(req: Request) {
         }
       } else if (!profile && requester.isBranch && isBranchTeamMember) {
         // Legacy team_members entries may outlive their top-level Firestore profile.
-        isVisibleToRequester = true;
+        isVisible = true;
       }
 
-      if (!isVisibleToRequester) return null;
-      try {
-        await auth.getUser(userId);
-        return userId;
-      } catch (error: any) {
-        if (error?.code !== 'auth/user-not-found') throw error;
-        return null;
-      }
+      return isVisible;
     };
 
-    const candidateUserIds = Array.from(new Set(userIds as string[]));
+    const candidateUserIds = Array.from(new Set(userIds as string[]))
+      .filter((id) => id.length <= 128);
+
+    // Check access before consulting Auth; one stale or malformed record must not
+    // make verification fail for every otherwise-valid account in the directory.
+    const visibleUserIds: string[] = [];
     for (let index = 0; index < candidateUserIds.length; index += 50) {
-      const verifiedBatch = await Promise.all(candidateUserIds.slice(index, index + 50).map(verifyUser));
-      existingUserIds.push(...verifiedBatch.filter((id): id is string => Boolean(id)));
+      const visibleBatch = await Promise.all(
+        candidateUserIds.slice(index, index + 50).map(async (id) =>
+          await isVisibleToRequester(id) ? id : null
+        )
+      );
+      visibleUserIds.push(...visibleBatch.filter((id): id is string => Boolean(id)));
+    }
+
+    // Firebase Admin Auth supports bulk lookup for up to 100 identifiers. Avoid
+    // dozens of concurrent getUser() requests, which can trigger Auth throttling.
+    for (let index = 0; index < visibleUserIds.length; index += 100) {
+      const identifiers = visibleUserIds.slice(index, index + 100).map((uid) => ({ uid }));
+      const authUsers = await auth.getUsers(identifiers);
+      existingUserIds.push(...authUsers.users.map((authUser) => authUser.uid));
     }
 
     return NextResponse.json({ success: true, userIds: existingUserIds });

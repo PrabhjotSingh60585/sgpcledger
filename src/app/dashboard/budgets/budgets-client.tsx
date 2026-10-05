@@ -104,6 +104,7 @@ export function BudgetsClient() {
     employees,
     currentUser,
     currentUserProfile,
+    currentUserRole,
     currentBranchId,
     branches,
     allUsers,
@@ -208,6 +209,8 @@ export function BudgetsClient() {
   const activeBudget = React.useMemo(() => {
     return calculateBudgetActualsFromLedger(activeBudgetRaw, allTransactions || []);
   }, [activeBudgetRaw, allTransactions]);
+  const canManageBudgetLocks = currentUserRole === 'admin' &&
+    Boolean(currentBranchId && [activeBudget.branchId, activeBudget.institutionId].includes(currentBranchId));
 
   // Handle active budget update in state
   const handleUpdateActiveBudget = (updated: BudgetDocument) => {
@@ -614,6 +617,8 @@ export function BudgetsClient() {
             onUpdateBudget={handleUpdateActiveBudget}
             onSave={handleSaveBudget}
             isSaving={isSaving}
+            canManageLocks={canManageBudgetLocks}
+            lockAdminId={currentUser?.uid}
           />
         </TabsContent>
 

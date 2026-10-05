@@ -5,7 +5,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Printer, FileSpreadsheet, FileDown, ShieldCheck, Languages } from 'lucide-react';
 import { BudgetDocument, BudgetHeadRow } from '@/types/budget-builder';
-import { exportBudgetToExcelFile, generateBudgetSummaryPdf } from '@/lib/budget-storage';
+import { exportBudgetToExcelFile } from '@/lib/budget-storage';
 import { useToast } from '@/hooks/use-toast';
 import { useLanguage } from '@/context/language-context';
 
@@ -149,11 +149,12 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
 
   const handleExportPdf = () => {
     try {
-      const doc = generateBudgetSummaryPdf(budget);
-      doc.save(`SGPC_Budget_Summary_${budget.financialYear}_${budget.budgetId}.pdf`);
+      window.print();
       toast({
-        title: langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਪੂਰਾ ਹੋਇਆ' : 'PDF Export Complete',
-        description: langMode === 'pa' ? 'ਅਧਿਕਾਰਤ ਬਜਟ ਰਿਪੋਰਟ ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ ਹੋ ਗਈ ਹੈ।' : 'Downloaded official legal landscape summary PDF.'
+        title: langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਤਿਆਰ ਕਰੋ' : 'Save Budget Report as PDF',
+        description: langMode === 'pa'
+          ? 'ਪ੍ਰਿੰਟ ਡਾਇਲਾਗ ਵਿੱਚ “Save as PDF” ਚੁਣੋ।'
+          : 'Choose “Save as PDF” in the print dialog. The selected Punjabi, bilingual, or English report is preserved.'
       });
     } catch (err: any) {
       toast({ title: 'Export Failed', description: err.message, variant: 'destructive' });
@@ -264,7 +265,7 @@ export function BudgetReportView({ budget }: BudgetReportViewProps) {
           <Button variant="outline" size="sm" onClick={handleExportPdf} className="gap-1.5 text-xs rounded-xl h-9">
             <FileDown className="w-4 h-4 text-rose-600" />
             <span className="hidden sm:inline">
-              {langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਡਾਊਨਲੋਡ' : 'Download PDF'}
+              {langMode === 'pa' ? 'ਪੀ.ਡੀ.ਐਫ਼ ਸੰਭਾਲੋ' : 'Print / Save PDF'}
             </span>
           </Button>
 

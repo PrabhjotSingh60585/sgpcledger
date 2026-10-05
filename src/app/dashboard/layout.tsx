@@ -8,7 +8,7 @@ import { DataProvider, useData } from '@/context/data-context';
 import { useUser } from '@/firebase';
 import { useFirestore } from '@/firebase/provider';
 import { useRouter } from 'next/navigation';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { ClientOnly } from '@/components/client-only';
 import { Header } from '@/components/layout/header';
 import { Button } from '@/components/ui/button';
@@ -27,10 +27,18 @@ import { ImmersiveModeProvider, useImmersiveMode } from '@/context/immersive-mod
 import { LanguageProvider } from '@/context/language-context';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
-  const { currentUserProfile, isProfileLoading, isSuperAdmin } = useData();
+  const {
+    currentUser,
+    currentUserProfile,
+    currentUserRole,
+    userPermissionOverrides,
+    isProfileLoading,
+    isSuperAdmin,
+  } = useData();
   const db = useFirestore();
   const router = useRouter();
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
 
@@ -41,6 +49,49 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       router.replace('/dashboard/super-admin');
     }
   }, [isSuperAdmin, isProfileLoading, pathname, router, currentUserProfile]);
+
+  const staffSlideForRoute = React.useMemo(() => {
+    if (pathname === '/dashboard/banking') {
+      const tab = searchParams.get('tab');
+      if (tab === 'brs') return 'brs';
+      if (tab === 'cheques') return 'cheque';
+      if (tab === 'accounts') return 'bank_accounts';
+      return 'bank';
+    }
+
+    const routeFeatures: Record<string, string> = {
+      '/dashboard/salary': 'salary',
+      '/dashboard/leaves': 'leave',
+      '/dashboard/staff-documents': 'staff_dossiers',
+      '/dashboard/profile': 'staff_dossiers',
+      '/dashboard/bill-management': 'procurement',
+      '/dashboard/inventory': 'inventory',
+      '/dashboard/accounts': 'accounts',
+      '/dashboard/advances': 'advance',
+      '/dashboard/fleet': 'fleet',
+      '/dashboard/fee-management': 'fee',
+      '/dashboard/budgets': 'budgets',
+      '/dashboard/grant': 'grant',
+      '/dashboard/dispatch': 'communication',
+      '/dashboard/workflows': 'workflows',
+      '/dashboard/surveys': 'surveys',
+      '/dashboard/reports': 'report',
+      '/dashboard/user-management': 'user_permissions',
+      '/dashboard/settings': 'configuration',
+      '/dashboard/knowledge-base': 'knowledge_base',
+    };
+
+    return routeFeatures[pathname] || null;
+  }, [pathname, searchParams]);
+  const isStaffSlideHidden = currentUserRole === 'user' &&
+    Boolean(currentUser?.uid && staffSlideForRoute &&
+      userPermissionOverrides[currentUser.uid]?.[staffSlideForRoute] === false);
+
+  useEffect(() => {
+    if (!isProfileLoading && isStaffSlideHidden) {
+      router.replace('/dashboard');
+    }
+  }, [isProfileLoading, isStaffSlideHidden, router]);
 
   // Immersive ("Slide Full Screen"): hides the sidebar + header chrome so the
   // CURRENT slide expands edge-to-edge. Because this layout wraps every
@@ -237,6 +288,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }, [handleMouseMove, handleMouseUp]);
 
   return (
+    isStaffSlideHidden ? (
+      <div className="flex h-[60svh] w-full items-center justify-center">
+        <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
+      </div>
+    ) : (
     <SidebarProvider className={cn("h-svh text-slate-900", devSettings.disableSidebarAnimation && "sidebar-animation-disabled")}>
         <KeyboardShortcuts />
         <div className={cn("flex h-full w-full bg-background overflow-hidden", (devSettings.hardwareAcceleration !== false) ? "gpu-accelerate" : "")}>
@@ -296,6 +352,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           </SidebarInset>
         </div>
       </SidebarProvider>
+      )
   )
 }
 

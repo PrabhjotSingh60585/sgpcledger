@@ -105,6 +105,9 @@ export interface BudgetDocument {
 
   // Rows
   heads: BudgetHeadRow[];
+  lockedRows?: string[];
+  lockedColumns?: string[];
+  lockedByAdminId?: string;
 
   // Totals Cache
   proposedTotal: number;
