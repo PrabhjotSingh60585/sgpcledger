@@ -45,7 +45,7 @@ type SuperAdminConfig = {
   logAllUserActions: boolean;
   logAuthenticationEvents: boolean;
   enabledFeatures: Record<string, boolean>;
-  rolePermissions: Record<'admin' | 'branch' | 'user', Record<string, boolean>>;
+  rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
   globalSmtpEnabled: boolean;
   twoFactorPolicies: TwoFactorPolicyTree;
 };
@@ -63,8 +63,7 @@ const defaultConfig: SuperAdminConfig = {
   enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true, budgetBuilder: false, feeManagement: false, communicationHub: true },
   rolePermissions: {
     admin: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, fleet: true, budgets: true, workflows: true },
-    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, fleet: true, budgets: true, workflows: true },
-    user: { salary: true, advance: true, leave: true, procurement: false, inventory: false, grant: false, brs: false, cheque: false, bank: false, report: false, budget: false, fee: true, communication: true, staff_dossiers: true, user_permissions: false, beneficiaries: false, configuration: true, knowledge_base: true, fleet: false, budgets: false, workflows: false }
+    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, fleet: true, budgets: true, workflows: true }
   },
   globalSmtpEnabled: true,
   twoFactorPolicies: defaultTwoFactorPolicyTree,
@@ -106,6 +105,10 @@ export function SuperAdminPageContent() {
           setConfig((prev) => ({
             ...prev,
             ...data,
+            rolePermissions: {
+              admin: data.rolePermissions?.admin || prev.rolePermissions.admin,
+              branch: data.rolePermissions?.branch || prev.rolePermissions.branch,
+            },
             twoFactorPolicies: {
               ...defaultTwoFactorPolicyTree,
               ...(data.twoFactorPolicies || {}),
@@ -309,7 +312,7 @@ export function SuperAdminPageContent() {
           <TabsContent value="role_matrix" className="mt-0 space-y-5 overflow-x-auto">
             <Heading icon={ShieldCheck} title="Role Slide Permissions (Global Master)" />
             <p className="text-xs text-muted-foreground mb-4">
-              Select which slides (modules) are available for the Institutional Admin and Branch Manager roles globally. Super Admin implicitly has access to all.
+              Configure global slide visibility for Institutional Admin and Branch Manager roles. Branch managers control visibility for staff in their own branch.
             </p>
             <div className="border rounded-2xl overflow-hidden bg-white dark:bg-slate-950">
               <table className="w-full text-left text-sm">
@@ -318,7 +321,6 @@ export function SuperAdminPageContent() {
                     <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-muted-foreground">Slide / Module</th>
                     <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-center text-indigo-600">Institutional Admin</th>
                     <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-center text-teal-600">Branch Manager</th>
-                    <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-center text-emerald-600">Staff / User</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y">
@@ -369,20 +371,6 @@ export function SuperAdminPageContent() {
                             if (slide.id === 'budgets') newBranchPerms['budget'] = e.target.checked;
                             if (slide.id === 'fee') newBranchPerms['feeManagement'] = e.target.checked;
                             updateConfig('rolePermissions', { ...config.rolePermissions, branch: newBranchPerms });
-                          }}
-                        />
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <input
-                          type="checkbox"
-                          className="h-5 w-5 accent-emerald-600 rounded border-slate-300 cursor-pointer"
-                          checked={config.rolePermissions?.user?.[slide.id] !== false && (slide.id !== 'budgets' || config.rolePermissions?.user?.['budget'] !== false)}
-                          onChange={(e) => {
-                            const newUserPerms = { ...(config.rolePermissions?.user || {}) };
-                            newUserPerms[slide.id] = e.target.checked;
-                            if (slide.id === 'budgets') newUserPerms['budget'] = e.target.checked;
-                            if (slide.id === 'fee') newUserPerms['feeManagement'] = e.target.checked;
-                            updateConfig('rolePermissions', { ...config.rolePermissions, user: newUserPerms });
                           }}
                         />
                       </td>

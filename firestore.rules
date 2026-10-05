@@ -99,19 +99,26 @@ service cloud.firestore {
 
     // --- Broad Access ---
     match /{document=**} {
-      allow read, write: if isSuperAdmin();
+      allow read, write: if isSuperAdmin() && document != 'system_settings/user_permission_overrides';
     }
 
     // --- System Settings, SMTP Email Gateway & Institutional Config ---
     // All Admin, SuperAdmin, and Branch roles are authorized to read and write SMTP and system configuration
     match /system_settings/{settingId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow write: if isSignedIn() && settingId != 'user_permission_overrides';
 
       match /{allSubcollections=**} {
         allow read: if true;
         allow write: if isSignedIn();
       }
+    }
+
+    // Staff slide visibility is written only by the role-checked server endpoint.
+    // Admin SDK writes bypass client rules; client writes must not bypass branch scope.
+    match /system_settings/user_permission_overrides {
+      allow read: if true;
+      allow write: if false;
     }
 
     // --- OTPs and Multi-PC Email Gateway Fallback ---

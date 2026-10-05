@@ -64,6 +64,7 @@ import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
+import { hasPermission } from '@/lib/permission-presets';
 import { Button } from '@/components/ui/button';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 function Icon3D({
@@ -119,13 +120,14 @@ export function AppSidebar() {
   // Super Admin is governance-only — they never perform operational actions
   const can = (duty: string) => {
     if (isAdmin || isBranch) return true;
-    const selfServiceDuties = [
-      'canManageSalary', 'canManageAdvances', 'canApproveLeaves',
-      'canAccessSettings', 'canAccessHelp', 'canAccessDashboard',
-      'canManageNotifications', 'canViewLeaveHistory',
-    ];
-    if (selfServiceDuties.includes(duty)) return true;
-    return currentUserProfile?.assignedDuties?.[duty] === true;
+    const assignedDuties = currentUserProfile?.assignedDuties;
+    if (
+      duty === 'canRequestStaffProfileUpdates' &&
+      (!assignedDuties || !Object.prototype.hasOwnProperty.call(assignedDuties, duty))
+    ) {
+      return true;
+    }
+    return hasPermission(duty, effectiveRole, assignedDuties);
   };
 
   const pendingSalariesCount = React.useMemo(() => {
@@ -312,7 +314,7 @@ export function AppSidebar() {
       items: [
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ' : 'Leaves', icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
-        { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਟਾ' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, featureId: 'staff_dossiers' },
+        { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਟਾ' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
       ]
     },
     {
@@ -375,7 +377,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਸੁਰੱਖਿਆ' : 'SECURITY & SETTINGS',
       items: [
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
-        { href: '/dashboard/settings', label: isPunjabi ? 'ਸੈਟਿੰਗਾਂ' : 'Settings', icon: Settings2, color: 'bg-gradient-to-br from-slate-400 via-zinc-600 to-stone-800', featureId: 'configuration' },
+        { href: '/dashboard/settings', label: isPunjabi ? 'ਸੈਟਿੰਗਾਂ' : 'Settings', icon: Settings2, color: 'bg-gradient-to-br from-slate-400 via-zinc-600 to-stone-800', duty: 'canAccessSettings', featureId: 'configuration' },
       ]
     }
   ];

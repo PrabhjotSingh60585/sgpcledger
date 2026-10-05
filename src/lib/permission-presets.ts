@@ -337,11 +337,14 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     return false;
   }
 
+  // An explicit assignment always takes precedence over role defaults, including
+  // the standard self-service permissions below.
+  if (assignedDuties && Object.prototype.hasOwnProperty.call(assignedDuties, duty)) {
+    return assignedDuties[duty] === true;
+  }
+
   // Branch managers have operational access to local branch desks
   if (role === 'branch') {
-    if (assignedDuties && assignedDuties[duty] !== undefined) {
-      return assignedDuties[duty] === true;
-    }
     return true;
   }
   
@@ -358,6 +361,5 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
   ];
   if (selfServiceDuties.includes(duty)) return true;
   
-  if (!assignedDuties) return false;
-  return assignedDuties[duty] === true;
+  return false;
 }

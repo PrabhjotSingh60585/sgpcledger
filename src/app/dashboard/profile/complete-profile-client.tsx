@@ -32,6 +32,7 @@ import { RequestProfileUpdateDialog } from '@/components/staff-documents/request
 import { UploadStaffDocumentDialog } from '@/components/staff-documents/upload-staff-document-dialog';
 import { format, parseISO, isValid } from 'date-fns';
 import type { Employee } from '@/lib/types';
+import { hasPermission } from '@/lib/permission-presets';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -71,21 +72,32 @@ function InfoRow({
   );
 }
 
-export function CompleteProfileClient() {
+export function CompleteProfileClient({
+  preselectedEmployeeId,
+}: {
+  preselectedEmployeeId?: string;
+}) {
   const {
     currentUser,
     currentUserProfile,
     employees,
     staffDocuments,
     salaries,
+    currentUserRole,
     getGroupName,
     getShiftName,
     isLoading,
   } = useData();
 
-  // Resolve the logged-in staff member's employee record (same resolution rules as the dossier).
+  const targetEmployeeId = React.useMemo(() => {
+    const cleaned = (preselectedEmployeeId || '').trim();
+    return cleaned || null;
+  }, [preselectedEmployeeId]);
+
+  // Resolve the target staff member's employee record. If an employeeId/staffId is supplied,
+  // we open that roster record; otherwise we show the logged-in user's profile.
   const myEmployee = React.useMemo<Employee | null>(() => {
-    if (!currentUser && !currentUserProfile) return null;
+    if (!currentUser && !currentUserProfile && !targetEmployeeId) return null;
     const list = employees || [];
     if (list.length === 0) return null;
 
@@ -94,6 +106,22 @@ export function CompleteProfileClient() {
     const name = (currentUserProfile?.displayName || currentUser?.displayName || '').toLowerCase().trim();
     const empId = currentUserProfile?.employeeId;
     const linkedEmployeeDocId = currentUserProfile?.linkedEmployeeDocId;
+
+    if (targetEmployeeId) {
+      return (
+        list.find((e) => {
+          const rec = e as any;
+          return (
+            e.id === targetEmployeeId ||
+            String(rec.employeeId || '').trim() === targetEmployeeId ||
+            String(rec.srNo || '').trim() === targetEmployeeId ||
+            String(rec.biometricId || '').trim() === targetEmployeeId ||
+            rec.userId === targetEmployeeId ||
+            linkedEmployeeDocId === targetEmployeeId
+          );
+        }) || null
+      );
+    }
 
     return (
       list.find((e) => {
@@ -109,7 +137,7 @@ export function CompleteProfileClient() {
         return false;
       }) || null
     );
-  }, [employees, currentUser, currentUserProfile]);
+  }, [employees, currentUser, currentUserProfile, targetEmployeeId]);
 
   const completeness = React.useMemo(() => {
     if (!myEmployee) return 0;
@@ -133,8 +161,31 @@ export function CompleteProfileClient() {
     return Math.round((filled / fields.length) * 100);
   }, [myEmployee]);
 
+  const isSelfProfile = React.useMemo(() => {
+    if (!myEmployee) return false;
+    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId;
+    const userEmployeeId = currentUserProfile?.employeeId;
+    return (
+      !targetEmployeeId ||
+      linkedEmployeeId === myEmployee.id ||
+      userEmployeeId === myEmployee.id ||
+      currentUser?.uid === (myEmployee as any).userId
+    );
+  }, [currentUser, currentUserProfile, myEmployee, targetEmployeeId]);
+
+  const isSalaryLocked = React.useMemo(() => {
+    const isNonAdminViewer = !currentUserRole || !['admin', 'branch', 'superadmin'].includes(currentUserRole.toLowerCase());
+    return Boolean(targetEmployeeId) && isNonAdminViewer && !isSelfProfile;
+  }, [currentUserRole, isSelfProfile, targetEmployeeId]);
+  const canViewSalary = hasPermission(
+    'canManageSalary',
+    currentUserRole || currentUserProfile?.role,
+    currentUserProfile?.assignedDuties
+  );
+  const canViewStaffDossier = currentUserProfile?.assignedDuties?.canRequestStaffProfileUpdates !== false;
+
   const mySalary = React.useMemo(() => {
-    if (!myEmployee || !salaries) return null;
+    if (!myEmployee || !salaries || isSalaryLocked || !canViewSalary) return null;
     const matches = salaries.filter(
       (s) =>
         s.employeeId === myEmployee.id ||
@@ -143,7 +194,7 @@ export function CompleteProfileClient() {
     );
     matches.sort((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month));
     return matches[0] || null;
-  }, [myEmployee, salaries]);
+  }, [myEmployee, salaries, isSalaryLocked, canViewSalary]);
 
   const myDocs = React.useMemo(() => {
     if (!staffDocuments || !myEmployee) return [];
@@ -164,6 +215,7 @@ export function CompleteProfileClient() {
 
   const linkedName =
     currentUserProfile?.displayName || currentUser?.displayName || currentUser?.email || 'Staff Member';
+  const pageTitle = targetEmployeeId ? (myEmployee?.name || 'Staff Complete Profile') : 'My Complete Profile';
 
   if (isLoading && !myEmployee) {
     return (
@@ -182,26 +234,31 @@ export function CompleteProfileClient() {
             <UserCheck className="h-3.5 w-3.5" />
             Personnel Self-Service
           </div>
-          <h1 className="text-3xl font-black tracking-tight md:text-4xl text-foreground">My Complete Profile</h1>
+          <h1 className="text-3xl font-black tracking-tight md:text-4xl text-foreground">{pageTitle}</h1>
           <p className="text-muted-foreground font-medium text-xs md:text-sm max-w-3xl">
-            Your official SGPC personnel dossier, service particulars, and salary structure — kept in sync with the
-            Staff Data Hub.
+            {targetEmployeeId
+              ? `Official SGPC personnel dossier for ${myEmployee?.name || 'the selected staff member'} — kept in sync with the Staff Data Hub.`
+              : 'Your official SGPC personnel dossier, service particulars, and salary structure — kept in sync with the Staff Data Hub.'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <RequestProfileUpdateDialog employee={myEmployee || undefined} />
-          <UploadStaffDocumentDialog preselectedEmployeeId={myEmployee?.id} />
-          <Link href="/dashboard/staff-documents">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-1.5"
-            >
-              <GraduationCap className="h-3.5 w-3.5" />
-              <span>Open Staff Data Hub</span>
-            </Button>
-          </Link>
+          {canViewStaffDossier && (
+            <>
+              <RequestProfileUpdateDialog employee={myEmployee || undefined} />
+              <UploadStaffDocumentDialog preselectedEmployeeId={myEmployee?.id} />
+              <Link href="/dashboard/staff-documents">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-1.5"
+                >
+                  <GraduationCap className="h-3.5 w-3.5" />
+                  <span>Open Staff Data Hub</span>
+                </Button>
+              </Link>
+            </>
+          )}
         </div>
       </div>
 
@@ -282,6 +339,7 @@ export function CompleteProfileClient() {
 
           {/* KPI Stat Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-5">
+            {canViewSalary && (
             <Card className="rounded-3xl border shadow-md bg-card">
               <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
                 <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
@@ -293,14 +351,16 @@ export function CompleteProfileClient() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-black tracking-tight text-foreground">
-                  {currencyFormatter.format(Number(myEmployee.amount) || 0)}
+                  {isSalaryLocked ? 'Locked' : currencyFormatter.format(Number(myEmployee.amount) || 0)}
                 </div>
                 <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">
-                  {myEmployee.payScaleName || myEmployee.grade || 'Standard Pay Scale'}
+                  {isSalaryLocked ? 'Restricted' : (myEmployee.payScaleName || myEmployee.grade || 'Standard Pay Scale')}
                 </p>
               </CardContent>
             </Card>
+            )}
 
+            {canViewSalary && (
             <Card className="rounded-3xl border shadow-md bg-card">
               <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
                 <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
@@ -312,17 +372,22 @@ export function CompleteProfileClient() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-black tracking-tight text-foreground">
-                  {mySalary
-                    ? currencyFormatter.format(Number(mySalary.netPayable || mySalary.netSalary || 0))
-                    : '—'}
+                  {isSalaryLocked
+                    ? 'Locked'
+                    : mySalary
+                      ? currencyFormatter.format(Number(mySalary.netPayable || mySalary.netSalary || 0))
+                      : '—'}
                 </div>
                 <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">
-                  {mySalary
-                    ? `${format(new Date(mySalary.year, mySalary.month - 1), 'MMM yyyy')} payroll`
-                    : 'No payroll record'}
+                  {isSalaryLocked
+                    ? 'Restricted by HR'
+                    : mySalary
+                      ? `${format(new Date(mySalary.year, mySalary.month - 1), 'MMM yyyy')} payroll`
+                      : 'No payroll record'}
                 </p>
               </CardContent>
             </Card>
+            )}
 
             <Card className="rounded-3xl border shadow-md bg-card">
               <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
@@ -369,6 +434,13 @@ export function CompleteProfileClient() {
           </div>
 
           {/* Detailed Dossier Tabs */}
+          {isSalaryLocked && (
+            <div className="mb-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 shadow-sm">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              Salary details are restricted for this roster record. Only authorised HR / branch personnel can view payroll figures.
+            </div>
+          )}
+
           <Card className="rounded-3xl border shadow-md overflow-hidden">
             <CardHeader className="border-b bg-muted/30">
               <CardTitle className="text-lg font-black uppercase tracking-tight">
@@ -393,18 +465,22 @@ export function CompleteProfileClient() {
                   >
                     <Briefcase className="h-3.5 w-3.5" /> Service &amp; Appointment
                   </TabsTrigger>
-                  <TabsTrigger
-                    value="salary"
-                    className="rounded-xl data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs gap-1.5 h-10 px-4"
-                  >
-                    <Wallet className="h-3.5 w-3.5" /> Salary &amp; Pay Rate
-                  </TabsTrigger>
-                  <TabsTrigger
-                    value="documents"
-                    className="rounded-xl data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs gap-1.5 h-10 px-4"
-                  >
-                    <FileText className="h-3.5 w-3.5" /> Credentials ({myDocs.length})
-                  </TabsTrigger>
+                  {canViewSalary && (
+                    <TabsTrigger
+                      value="salary"
+                      className="rounded-xl data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs gap-1.5 h-10 px-4"
+                    >
+                      <Wallet className="h-3.5 w-3.5" /> Salary &amp; Pay Rate
+                    </TabsTrigger>
+                  )}
+                  {canViewStaffDossier && (
+                    <TabsTrigger
+                      value="documents"
+                      className="rounded-xl data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs gap-1.5 h-10 px-4"
+                    >
+                      <FileText className="h-3.5 w-3.5" /> Credentials ({myDocs.length})
+                    </TabsTrigger>
+                  )}
                 </TabsList>
 
                 <TabsContent value="personal" className="m-0">
@@ -449,23 +525,25 @@ export function CompleteProfileClient() {
                   </div>
                 </TabsContent>
 
-                <TabsContent value="salary" className="m-0 space-y-5">
+                {canViewSalary && <TabsContent value="salary" className="m-0 space-y-5">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
                       <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                         Salary Rate
                       </p>
                       <p className="text-xl font-black text-emerald-800 dark:text-emerald-300 mt-0.5">
-                        {currencyFormatter.format(Number(myEmployee.amount) || 0)}
-                        <span className="text-[10px] font-bold text-emerald-600/80 ml-1">
-                          / {myEmployee.calculationSource === 'Daily Wage' ? 'day' : myEmployee.calculationSource === 'Monthly Rent' ? 'month (rent)' : 'month'}
-                        </span>
+                        {isSalaryLocked ? 'Locked' : currencyFormatter.format(Number(myEmployee.amount) || 0)}
+                        {!isSalaryLocked && (
+                          <span className="text-[10px] font-bold text-emerald-600/80 ml-1">
+                            / {myEmployee.calculationSource === 'Daily Wage' ? 'day' : myEmployee.calculationSource === 'Monthly Rent' ? 'month (rent)' : 'month'}
+                          </span>
+                        )}
                       </p>
                     </div>
                     <div className="p-4 rounded-2xl bg-muted/40 border">
                       <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Pay Basis</p>
                       <p className="text-sm font-black text-slate-900 dark:text-slate-100 mt-0.5">
-                        {myEmployee.calculationSource || 'Basic Salary'}
+                        {isSalaryLocked ? 'Restricted' : (myEmployee.calculationSource || 'Basic Salary')}
                       </p>
                     </div>
                     <div className="p-4 rounded-2xl bg-muted/40 border">
@@ -473,30 +551,30 @@ export function CompleteProfileClient() {
                         Pay Scale / Grade
                       </p>
                       <p className="text-sm font-black text-slate-900 dark:text-slate-100 mt-0.5">
-                        {myEmployee.payScaleName || myEmployee.grade || 'Standard'}
+                        {isSalaryLocked ? 'Restricted' : (myEmployee.payScaleName || myEmployee.grade || 'Standard')}
                       </p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
                     <div>
-                      <InfoRow label="Latest Net Pay" icon={TrendingUp} value={mySalary ? currencyFormatter.format(Number(mySalary.netPayable || mySalary.netSalary || 0)) : undefined} />
-                      <InfoRow label="Latest Payroll Month" icon={CalendarDays} value={mySalary ? format(new Date(mySalary.year, mySalary.month - 1), 'MMMM yyyy') : undefined} />
-                      <InfoRow label="Working Days / Month" value={myEmployee.workingDays} />
-                      <InfoRow label="EPF UAN" value={myEmployee.epfUan} />
-                      <InfoRow label="ESI Number" value={myEmployee.esiNumber} />
+                      <InfoRow label="Latest Net Pay" icon={TrendingUp} value={isSalaryLocked ? 'Locked' : (mySalary ? currencyFormatter.format(Number(mySalary.netPayable || mySalary.netSalary || 0)) : undefined)} />
+                      <InfoRow label="Latest Payroll Month" icon={CalendarDays} value={isSalaryLocked ? 'Restricted' : (mySalary ? format(new Date(mySalary.year, mySalary.month - 1), 'MMMM yyyy') : undefined)} />
+                      <InfoRow label="Working Days / Month" value={isSalaryLocked ? 'Restricted' : myEmployee.workingDays} />
+                      <InfoRow label="EPF UAN" value={isSalaryLocked ? 'Restricted' : myEmployee.epfUan} />
+                      <InfoRow label="ESI Number" value={isSalaryLocked ? 'Restricted' : myEmployee.esiNumber} />
                     </div>
                     <div>
-                      <InfoRow label="Bank Name" icon={Landmark} value={myEmployee.bankName} />
-                      <InfoRow label="Bank Branch" value={myEmployee.bankBranch} />
-                      <InfoRow label="Account Number" icon={CreditCard} value={myEmployee.accountNumber} />
-                      <InfoRow label="IFSC Code" value={myEmployee.ifscCode} />
+                      <InfoRow label="Bank Name" icon={Landmark} value={isSalaryLocked ? 'Restricted' : myEmployee.bankName} />
+                      <InfoRow label="Bank Branch" value={isSalaryLocked ? 'Restricted' : myEmployee.bankBranch} />
+                      <InfoRow label="Account Number" icon={CreditCard} value={isSalaryLocked ? 'Restricted' : myEmployee.accountNumber} />
+                      <InfoRow label="IFSC Code" value={isSalaryLocked ? 'Restricted' : myEmployee.ifscCode} />
                       <InfoRow label="Registered Sr. No" value={myEmployee.srNo} />
                     </div>
                   </div>
-                </TabsContent>
+                </TabsContent>}
 
-                <TabsContent value="documents" className="m-0">
+                {canViewStaffDossier && <TabsContent value="documents" className="m-0">
                   {myDocs.length === 0 ? (
                     <div className="text-center py-14 border-2 border-dashed rounded-3xl space-y-3">
                       <GraduationCap className="h-12 w-12 text-muted-foreground/40 mx-auto" />
@@ -549,7 +627,7 @@ export function CompleteProfileClient() {
                       ))}
                     </div>
                   )}
-                </TabsContent>
+                </TabsContent>}
               </Tabs>
             </CardContent>
           </Card>

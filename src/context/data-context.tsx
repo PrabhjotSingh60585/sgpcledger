@@ -2134,17 +2134,20 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     syncAllCloudDataToOffline,
     lastCloudSyncTime,
     setUserPermissionOverride: async (userId: string, featureId: string, value: boolean | null) => {
-      if (!db) return;
-      const overridesRef = doc(db, 'system_settings', 'user_permission_overrides');
-      const snap = await getDoc(overridesRef);
-      const current = (snap.exists() ? snap.data() : {}) as UserPermissionOverrides;
-      const userOverrides = { ...(current[userId] || {}) };
-      if (value === null) {
-        delete userOverrides[featureId];
-      } else {
-        userOverrides[featureId] = value;
+      if (!user) throw new Error('Sign in again before changing slide visibility.');
+      const token = await user.getIdToken();
+      const response = await fetch('/api/user-permissions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ userId, featureId, visible: value !== false }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || 'Could not update slide visibility.');
       }
-      await setDoc(overridesRef, { ...current, [userId]: userOverrides }, { merge: true });
     }
   };
 

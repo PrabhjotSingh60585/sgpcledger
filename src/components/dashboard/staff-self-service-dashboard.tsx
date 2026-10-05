@@ -23,11 +23,14 @@ import {
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
+import { hasPermission } from '@/lib/permission-presets';
 
 export function StaffSelfServiceDashboard() {
   const {
     currentUser,
     currentUserProfile,
+    currentUserRole,
+    employees,
     salaries,
     advances,
     leaveRequests,
@@ -39,6 +42,34 @@ export function StaffSelfServiceDashboard() {
 
   const userUid = currentUser?.uid;
   const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase();
+  const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+  const assignedDuties = currentUserProfile?.assignedDuties;
+  const canViewSalary = hasPermission('canManageSalary', effectiveRole, assignedDuties);
+  const canViewAdvances = hasPermission('canManageAdvances', effectiveRole, assignedDuties);
+  const canViewLeaves = hasPermission('canApproveLeaves', effectiveRole, assignedDuties);
+  const canViewStaffDossier = assignedDuties?.canRequestStaffProfileUpdates !== false;
+
+  const profileTargetEmployeeId = React.useMemo(() => {
+    if (!employees || employees.length === 0) {
+      return currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || currentUser?.uid || null;
+    }
+
+    const match = employees.find((employee) => {
+      const rec = employee as any;
+      if (currentUserProfile?.linkedEmployeeDocId && employee.id === currentUserProfile.linkedEmployeeDocId) return true;
+      if (currentUserProfile?.employeeId && (employee.id === currentUserProfile.employeeId || rec.employeeId === currentUserProfile.employeeId)) return true;
+      if (userUid && rec.userId === userUid) return true;
+      const emails = [employee.email, employee.officialEmail, employee.personalEmail]
+        .filter(Boolean)
+        .map((value) => String(value).toLowerCase().trim());
+      if (userEmail && emails.includes(userEmail)) return true;
+      const displayName = (currentUserProfile?.displayName || currentUser?.displayName || '').toLowerCase().trim();
+      if (displayName && employee.name && employee.name.toLowerCase().trim() === displayName) return true;
+      return false;
+    });
+
+    return match?.id || currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || currentUser?.uid || null;
+  }, [employees, currentUser, currentUserProfile, userEmail, userUid]);
 
   // Filter salaries for this employee
   const mySalaries = React.useMemo(() => {
@@ -125,24 +156,30 @@ export function StaffSelfServiceDashboard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Link href="/dashboard/profile">
+            <Link
+              href={profileTargetEmployeeId ? `/dashboard/profile?employeeId=${encodeURIComponent(profileTargetEmployeeId)}` : '/dashboard/profile'}
+            >
               <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg active:scale-95 transition-all">
                 <UserCheck className="h-4 w-4 mr-2" />
                 Complete Profile
               </Button>
             </Link>
-            <Link href="/dashboard/leaves">
-              <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg active:scale-95 transition-all">
-                <CalendarDays className="h-4 w-4 mr-2" />
-                Apply for Leave
-              </Button>
-            </Link>
-            <Link href="/dashboard/advances">
-              <Button variant="outline" className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-white/20 bg-white/10 hover:bg-white/20 text-white shadow-lg active:scale-95 transition-all">
-                <HandCoins className="h-4 w-4 mr-2 text-amber-300" />
-                Request Advance
-              </Button>
-            </Link>
+            {canViewLeaves && (
+              <Link href="/dashboard/leaves">
+                <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg active:scale-95 transition-all">
+                  <CalendarDays className="h-4 w-4 mr-2" />
+                  Apply for Leave
+                </Button>
+              </Link>
+            )}
+            {canViewAdvances && (
+              <Link href="/dashboard/advances">
+                <Button variant="outline" className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-white/20 bg-white/10 hover:bg-white/20 text-white shadow-lg active:scale-95 transition-all">
+                  <HandCoins className="h-4 w-4 mr-2 text-amber-300" />
+                  Request Advance
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       </div>
@@ -150,6 +187,7 @@ export function StaffSelfServiceDashboard() {
       {/* 2. STATS AT A GLANCE */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         {/* Latest Salary */}
+        {canViewSalary && (
         <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
           <CardContent className="p-5 flex items-center justify-between">
             <div>
@@ -166,8 +204,10 @@ export function StaffSelfServiceDashboard() {
             </div>
           </CardContent>
         </Card>
+        )}
 
         {/* Active Advance Balance */}
+        {canViewAdvances && (
         <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
           <CardContent className="p-5 flex items-center justify-between">
             <div>
@@ -184,8 +224,10 @@ export function StaffSelfServiceDashboard() {
             </div>
           </CardContent>
         </Card>
+        )}
 
         {/* Leave Requests */}
+        {canViewLeaves && (
         <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
           <CardContent className="p-5 flex items-center justify-between">
             <div>
@@ -202,8 +244,10 @@ export function StaffSelfServiceDashboard() {
             </div>
           </CardContent>
         </Card>
+        )}
 
         {/* Dossier & Documents */}
+        {canViewStaffDossier && (
         <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
           <CardContent className="p-5 flex items-center justify-between">
             <div>
@@ -220,11 +264,14 @@ export function StaffSelfServiceDashboard() {
             </div>
           </CardContent>
         </Card>
+        )}
       </div>
 
       {/* 3. CORE SELF-SERVICE MODULES */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
+      {(canViewSalary || canViewAdvances) && (
+      <div className={`grid grid-cols-1 ${canViewSalary && canViewAdvances ? 'lg:grid-cols-2' : ''} gap-6 md:gap-8`}>
         {/* Salary History Card */}
+        {canViewSalary && (
         <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
           <CardHeader className="p-6 md:p-8 pb-4 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
             <div>
@@ -273,8 +320,10 @@ export function StaffSelfServiceDashboard() {
             )}
           </CardContent>
         </Card>
+        )}
 
         {/* Advance Requests Card */}
+        {canViewAdvances && (
         <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
           <CardHeader className="p-6 md:p-8 pb-4 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
             <div>
@@ -327,7 +376,9 @@ export function StaffSelfServiceDashboard() {
             )}
           </CardContent>
         </Card>
+        )}
       </div>
+      )}
 
       {/* 4. OPERATIONAL CLEARANCE & DUTIES */}
       <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">

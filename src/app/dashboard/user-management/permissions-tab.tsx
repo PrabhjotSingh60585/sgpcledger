@@ -66,7 +66,7 @@ const ICON_MAP: Record<string, React.ElementType> = {
 };
 
 function UserPermissionsSheet({ user }: { user: UserProfile }) {
-  const { updateUserProfile } = useData();
+  const { updateUserProfile, currentUserRole, userPermissionOverrides, setUserPermissionOverride } = useData();
   const { toast } = useToast();
   const [localDuties, setLocalDuties] = React.useState<Record<string, boolean>>(user.assignedDuties || {});
   const [localPresetId, setLocalPresetId] = React.useState<string>(user.assignedPresetId || '');
@@ -199,6 +199,68 @@ function UserPermissionsSheet({ user }: { user: UserProfile }) {
         
         <ScrollArea className="flex-1 px-8">
           <div className="space-y-8 py-8">
+            {currentUserRole === 'branch' && (user.role === 'user' || user.role === 'staff') && (
+              <section className="space-y-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+                <div>
+                  <h3 className="text-xs font-black uppercase tracking-widest text-primary">Staff Slide Visibility</h3>
+                  <p className="mt-1 text-[10px] text-muted-foreground">
+                    Choose which dashboard modules this staff member can see in your branch.
+                  </p>
+                </div>
+                <div className="grid gap-2">
+                  {[
+                    { id: 'salary', label: 'Salary Desk & Audit' },
+                    { id: 'advance', label: 'Advance Hub & Audit' },
+                    { id: 'leave', label: 'Leave Hub' },
+                    { id: 'procurement', label: 'Procurement Hub' },
+                    { id: 'inventory', label: 'Inventory Management' },
+                    { id: 'grant', label: 'Grant Portfolio' },
+                    { id: 'brs', label: 'BRS Terminal' },
+                    { id: 'cheque', label: 'Instrument Registry' },
+                    { id: 'bank', label: 'Bank Registry' },
+                    { id: 'report', label: 'Audit Reports' },
+                    { id: 'budget', label: 'Budget Builder' },
+                    { id: 'budgets', label: 'Budgets' },
+                    { id: 'fee', label: 'Fee Management' },
+                    { id: 'communication', label: 'Communication Hub' },
+                    { id: 'staff_dossiers', label: 'Staff Data' },
+                    { id: 'beneficiaries', label: 'Beneficiaries' },
+                    { id: 'configuration', label: 'Settings' },
+                    { id: 'knowledge_base', label: 'Knowledge Base' },
+                    { id: 'fleet', label: 'Fleet & Transport' },
+                    { id: 'workflows', label: 'Approval Workflows' },
+                  ].map((feature) => {
+                    const isVisible = userPermissionOverrides[user.uid]?.[feature.id] !== false;
+                    return (
+                      <div key={feature.id} className="flex items-center justify-between gap-3 rounded-xl bg-background/80 px-3 py-2">
+                        <Label htmlFor={`visibility-${user.uid}-${feature.id}`} className="text-xs font-bold">
+                          {feature.label}
+                        </Label>
+                        <Switch
+                          id={`visibility-${user.uid}-${feature.id}`}
+                          checked={isVisible}
+                          onCheckedChange={async (checked) => {
+                            try {
+                              await setUserPermissionOverride(user.uid, feature.id, checked ? null : false);
+                              toast({
+                                title: `${feature.label} ${checked ? 'Enabled' : 'Hidden'}`,
+                                description: `Updated slide visibility for ${user.displayName || user.email}.`,
+                              });
+                            } catch (error) {
+                              toast({
+                                variant: 'destructive',
+                                title: 'Visibility Update Failed',
+                                description: error instanceof Error ? error.message : 'Could not update staff slide visibility.',
+                              });
+                            }
+                          }}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
             {DUTY_CATEGORIES.map((category) => {
               const IconComp = ICON_MAP[category.iconName] || LayoutGrid;
               const catActiveCount = category.items.filter((item) => localDuties[item.id] === true).length;
@@ -273,17 +335,32 @@ export default function PermissionsTab() {
     );
     
     if (currentUserRole === 'branch') {
-        const branchContextId = currentUserProfile?.branchId || currentUser.uid;
+        const branchValues = new Set<string>();
+        [currentUserProfile?.branchId, currentUserProfile?.branchCode, currentUserProfile?.email, currentUser?.email, currentUser.uid]
+          .filter(Boolean)
+          .forEach((value) => {
+            const normalized = String(value).trim();
+            if (!normalized) return;
+            const variants = [normalized, normalized.toLowerCase(), normalized.toUpperCase()];
+            variants.forEach((variant) => branchValues.add(variant));
+          });
+
+        const matchesBranchContext = (candidate?: string) => {
+          const value = String(candidate || '').trim();
+          if (!value) return false;
+          return branchValues.has(value) || branchValues.has(value.toLowerCase()) || branchValues.has(value.toUpperCase());
+        };
+
         const branchCode = currentUserProfile?.branchCode?.trim().toUpperCase();
         list = list.filter(u => 
             u.role !== 'admin' && 
             (
-              u.branchId === branchContextId ||
-              u.branchId === currentUserProfile?.branchCode ||
-              u.branchId === currentUserProfile?.email ||
-              u.branchId === currentUser.uid ||
-              (Boolean(branchCode) && u.branchCode?.trim().toUpperCase() === branchCode) ||
-              u.createdBy === currentUser.uid
+              matchesBranchContext(u.branchId) ||
+              matchesBranchContext(u.branchCode) ||
+              (Boolean(branchCode) && String(u.branchCode || '').trim().toUpperCase() === branchCode) ||
+              u.createdBy === currentUser.uid ||
+              String(u.branchId || '').trim().toLowerCase() === String(currentUserProfile?.email || '').trim().toLowerCase() ||
+              String(u.branchId || '').trim().toLowerCase() === String(currentUser?.email || '').trim().toLowerCase()
             )
         );
     }

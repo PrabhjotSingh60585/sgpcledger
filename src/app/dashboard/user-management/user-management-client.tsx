@@ -165,6 +165,70 @@ export function UserManagementClient() {
   const [isSmtpDialogOpen, setIsSmtpDialogOpen] = React.useState(false);
   const [branchCode, setBranchCode] = React.useState(currentUserProfile?.branchCode || '');
   const [isSavingBranchCode, setIsSavingBranchCode] = React.useState(false);
+  const directoryUserIds = React.useMemo(
+    () => Array.from(new Set([
+      ...(allUsers || []).map((user) => user.uid).filter(Boolean),
+      ...(currentUserRole === 'branch' ? (teamMembers || []).map((member) => member.id).filter(Boolean) : []),
+    ])),
+    [allUsers, teamMembers, currentUserRole]
+  );
+  const [verifiedDirectoryUserIds, setVerifiedDirectoryUserIds] = React.useState<Set<string> | null>(null);
+  const [isVerifyingDirectoryAccounts, setIsVerifyingDirectoryAccounts] = React.useState(true);
+  const [directoryVerificationFailed, setDirectoryVerificationFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    let cancelled = false;
+
+    const verifyDirectoryAccounts = async () => {
+      setIsVerifyingDirectoryAccounts(true);
+      setDirectoryVerificationFailed(false);
+      setVerifiedDirectoryUserIds(null);
+      if (!currentUser) {
+        setVerifiedDirectoryUserIds(new Set());
+        setIsVerifyingDirectoryAccounts(false);
+        return;
+      }
+      if (directoryUserIds.length === 0) {
+        setVerifiedDirectoryUserIds(new Set());
+        setIsVerifyingDirectoryAccounts(false);
+        return;
+      }
+
+      try {
+        const token = await currentUser.getIdToken();
+        const verifiedIds = new Set<string>();
+        for (let index = 0; index < directoryUserIds.length; index += 500) {
+          const response = await fetch('/api/auth/verify-users', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: JSON.stringify({ userIds: directoryUserIds.slice(index, index + 500) }),
+          });
+          const result = await response.json();
+          if (!response.ok || !result?.success || !Array.isArray(result.userIds)) {
+            throw new Error(result?.error || 'Could not verify directory accounts.');
+          }
+          result.userIds.forEach((id: unknown) => {
+            if (typeof id === 'string') verifiedIds.add(id);
+          });
+        }
+        if (!cancelled) setVerifiedDirectoryUserIds(verifiedIds);
+      } catch (error) {
+        console.warn('[User Directory] Backend account verification failed:', error);
+        if (!cancelled) {
+          setVerifiedDirectoryUserIds(new Set());
+          setDirectoryVerificationFailed(true);
+        }
+      } finally {
+        if (!cancelled) setIsVerifyingDirectoryAccounts(false);
+      }
+    };
+
+    void verifyDirectoryAccounts();
+    return () => { cancelled = true; };
+  }, [currentUser, directoryUserIds]);
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
@@ -401,6 +465,17 @@ export function UserManagementClient() {
       };
     });
 
+    const seenEmails = new Set<string>();
+    list = list.filter((u) => {
+      if (!verifiedDirectoryUserIds || !verifiedDirectoryUserIds.has(u.id)) return false;
+      const normalizedEmail = String(u.email || '').trim().toLowerCase();
+      if (normalizedEmail && normalizedEmail !== 'no email') {
+        if (seenEmails.has(normalizedEmail)) return false;
+        seenEmails.add(normalizedEmail);
+      }
+      return true;
+    });
+
     // Enforce 4-role hierarchy:
     // 1. Super Admin creates/manages Admin accounts (and inspects system)
     // 2. Admin creates/manages Branch accounts
@@ -417,16 +492,33 @@ export function UserManagementClient() {
     }
 
     if (isBranch && !isAdmin && !isSuperAdmin) {
-      // Branch user can ONLY see and manage staff users under their assigned branch
-      const branchContextId = currentUserProfile?.branchId || currentUserProfile?.email || currentUser?.uid;
+      // Branch user can ONLY see and manage staff users under their assigned branch.
+      // Normalize the branch identifiers used across profiles so branch-scoped permissions work even when
+      // the branch is stored under branchId, branchCode, or email.
+      const branchContextValues = new Set<string>();
+      [currentUserProfile?.branchId, currentUserProfile?.branchCode, currentUserProfile?.email, currentUser?.email, currentUser?.uid]
+        .filter(Boolean)
+        .forEach((value) => {
+          const normalized = String(value).trim();
+          if (!normalized) return;
+          const variants = [normalized, normalized.toLowerCase(), normalized.toUpperCase()];
+          variants.forEach((variant) => branchContextValues.add(variant));
+        });
+
+      const matchesBranchContext = (candidate?: string) => {
+        const value = String(candidate || '').trim();
+        if (!value) return false;
+        return branchContextValues.has(value) || branchContextValues.has(value.toLowerCase()) || branchContextValues.has(value.toUpperCase());
+      };
+
       list = list.filter(u =>
         u.systemRole === 'user' &&
         (
-          u.branchId === branchContextId ||
-          u.branchId === currentUserProfile?.branchId ||
-          u.branchId === currentUserProfile?.branchCode ||
-          u.branchId === currentUserProfile?.email ||
-          u.branchCode?.trim().toUpperCase() === currentUserProfile?.branchCode?.trim().toUpperCase() ||
+          matchesBranchContext(u.branchId) ||
+          matchesBranchContext(u.branchCode) ||
+          String(u.branchId || '').trim().toLowerCase() === String(currentUserProfile?.email || '').trim().toLowerCase() ||
+          String(u.branchId || '').trim().toLowerCase() === String(currentUser?.email || '').trim().toLowerCase() ||
+          String(u.branchCode || '').trim().toUpperCase() === String(currentUserProfile?.branchCode || '').trim().toUpperCase() ||
           u.branchId === 'babaajapalsingh@gmail.com' ||
           u.createdBy === currentUser?.uid
         )
@@ -450,7 +542,7 @@ export function UserManagementClient() {
     }
 
     return list.sort((a, b) => a.name.localeCompare(b.name));
-  }, [allUsers, teamMembers, isBranch, isAdmin, currentUser, currentUserProfile, filterRole, searchQuery]);
+  }, [allUsers, teamMembers, isBranch, isAdmin, currentUser, currentUserProfile, filterRole, searchQuery, verifiedDirectoryUserIds]);
 
   const pendingInvites = React.useMemo(() => {
     return usersToDisplay.filter(u => u.mustChangePassword || u.isTemporaryPassword || u.inviteStatus === 'pending');
@@ -843,7 +935,9 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             <div>
               <CardTitle className="text-2xl font-black tracking-tight">{isAdmin ? 'Institutional User Matrix' : 'Branch Staff Directory'}</CardTitle>
               <CardDescription className="font-medium text-sm text-muted-foreground">
-                {isAdmin
+                {directoryVerificationFailed
+                  ? 'Firebase Authentication could not be verified. Accounts are hidden until backend verification succeeds.'
+                  : isAdmin
                   ? 'Complete verified registry of every account currently active on the institutional ledger.'
                   : 'Maintain records and system access for your local branch staff.'}
               </CardDescription>
@@ -854,8 +948,8 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             <PartiesTable
               columns={columns}
               data={usersToDisplay as any}
-              isLoading={isLoading}
-              noResultsMessage="No accounts identified in the selected scope."
+              isLoading={isLoading || isVerifyingDirectoryAccounts}
+              noResultsMessage={directoryVerificationFailed ? 'Backend account verification failed. Please refresh and try again.' : 'No accounts identified in the selected scope.'}
               hideSearch={true}
               columnVisibility={columnVisibility}
               onColumnVisibilityChange={setColumnVisibility}
