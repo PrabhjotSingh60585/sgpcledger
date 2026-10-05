@@ -1,4 +1,4 @@
 {
   "framework": "nextjs",
-  "buildCommand": "env -u NEXT_EXPORT -u CAPACITOR_STATIC_EXPORT VERCEL=1 npm run build"
+  "buildCommand": "npm run build:vercel"
 }
