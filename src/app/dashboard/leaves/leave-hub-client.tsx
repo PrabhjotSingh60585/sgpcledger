@@ -115,12 +115,21 @@ export function LeaveHubClient() {
     const [isSyncingWithPayroll, setIsSyncingWithPayroll] = React.useState(false);
     const [isBatchProcessing, setIsBatchProcessing] = React.useState(false);
 
-    // Match logged-in staff member to employee database record
+    // Match logged-in staff member to employee database record.
+    // Priority is the explicit branch link (linkedEmployeeDocId/employeeId),
+    // so the logged-in employee (e.g. Kamaljot Kaur) only resolves to her own dossier.
     const myEmployee = React.useMemo(() => {
         if (!employees || !currentUser) return null;
+        const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
+        if (linkedEmployeeId) {
+            const linked = employees.find(e => e.id === linkedEmployeeId);
+            if (linked) return linked;
+        }
         const userEmail = (currentUser.email || currentUserProfile?.email || '').toLowerCase().trim();
         const userName = (currentUserProfile?.displayName || currentUser.displayName || '').toLowerCase().trim();
         return employees.find(e => {
+            if (currentUser.uid && (e as any).userId === currentUser.uid) return true;
+            if (currentUserProfile?.employeeId && (e as any).employeeId === currentUserProfile.employeeId) return true;
             const offEmail = (e.officialEmail || '').toLowerCase().trim();
             const perEmail = (e.personalEmail || '').toLowerCase().trim();
             const genEmail = (e.email || '').toLowerCase().trim();
@@ -139,9 +148,21 @@ export function LeaveHubClient() {
         return employees.find(e => e.id === id);
     }, [employees]);
 
-    // Filtered requests with multi-dimensional criteria
+    // Filtered requests with multi-dimensional criteria.
+    // Staff self-service (non-admin / non-branch / non-HR) can only ever see
+    // their own leave (e.g. Kamaljot Kaur only sees Kamaljot Kaur).
+    const isStaffSelfService = !isAdmin && !isBranch && !isHR;
     const filteredRequests = React.useMemo(() => {
         let list = [...(leaveRequests || [])];
+
+        if (isStaffSelfService) {
+            const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
+            list = list.filter(r =>
+                r.requestedBy === currentUser?.uid ||
+                (myEmployee && r.employeeId === myEmployee.id) ||
+                (linkedEmployeeId && r.employeeId === linkedEmployeeId)
+            );
+        }
 
         if (searchQuery) {
             const q = searchQuery.toLowerCase();
@@ -182,7 +203,7 @@ export function LeaveHubClient() {
         }
 
         return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    }, [leaveRequests, searchQuery, statusFilter, typeFilter, groupFilter, filterByMonthYear, selectedMonth, selectedYear, getEmployeeName, getEmployee]);
+    }, [leaveRequests, searchQuery, statusFilter, typeFilter, groupFilter, filterByMonthYear, selectedMonth, selectedYear, getEmployeeName, getEmployee, isStaffSelfService, currentUser, myEmployee, currentUserProfile]);
 
     // Stage 1: Pending HR Verification
     const stage1Pending = React.useMemo(() => 
@@ -211,7 +232,7 @@ export function LeaveHubClient() {
     // Active Leaves Today
     const activeLeavesToday = React.useMemo(() => {
         const todayStr = format(new Date(), 'yyyy-MM-dd');
-        return (leaveRequests || []).filter(r => {
+        return (isStaffSelfService ? filteredRequests : (leaveRequests || [])).filter(r => {
             if (r.status !== 'Approved') return false;
             try {
                 const s = r.startDate.split('T')[0];
@@ -223,9 +244,11 @@ export function LeaveHubClient() {
         });
     }, [leaveRequests]);
 
-    // Staff Leave Quota & Balances Aggregates (Annual)
+    // Staff Leave Quota & Balances Aggregates (Annual).
+    // Staff self-service only sees their own quota row; roster already holds all details.
     const staffLeaveLedger = React.useMemo(() => {
-        return (employees || []).map(emp => {
+        const scopedEmployees = isStaffSelfService && myEmployee ? [myEmployee] : (employees || []);
+        return scopedEmployees.map(emp => {
             const empLeaves = (leaveRequests || []).filter(r => r.employeeId === emp.id && r.status === 'Approved');
             
             let clDays = 0;
@@ -283,7 +306,7 @@ export function LeaveHubClient() {
                 remainingMl,
             };
         });
-    }, [employees, leaveRequests]);
+    }, [employees, leaveRequests, isStaffSelfService, myEmployee]);
 
     // Handle Stage 1 HR Verification & Forwarding
     const handleHRVerification = async (id: string, newType: string, hrRemarks: string) => {

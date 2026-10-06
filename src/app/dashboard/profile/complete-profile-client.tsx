@@ -97,7 +97,7 @@ export function CompleteProfileClient({
 
   // Resolve the target staff member's employee record. If an employeeId/staffId is supplied,
   // we open that roster record; otherwise we show the logged-in user's profile.
-  const myEmployee = React.useMemo<Employee | null>(() => {
+  const resolvedEmployee = React.useMemo<Employee | null>(() => {
     if (!currentUser && !currentUserProfile && !targetEmployeeId) return null;
     const list = employees || [];
     if (list.length === 0) return null;
@@ -148,6 +148,19 @@ export function CompleteProfileClient({
       }) || null
     );
   }, [employees, currentUser, currentUserProfile, targetEmployeeId]);
+
+  // Staff self-service can never open another employee via URL
+  // (e.g. /dashboard/profile?employeeId=<other> is forced back to self).
+  const isStaffSelfService = !currentUserRole || !['admin', 'branch', 'superadmin'].includes(currentUserRole.toLowerCase());
+  const effectiveEmployee = React.useMemo(() => {
+    if (!isStaffSelfService || !currentUser) return resolvedEmployee;
+    if (!resolvedEmployee) return resolvedEmployee;
+    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
+    if (linkedEmployeeId && resolvedEmployee.id !== linkedEmployeeId) return null;
+    if (targetEmployeeId && targetEmployeeId !== resolvedEmployee.id) return null;
+    return resolvedEmployee;
+  }, [isStaffSelfService, currentUser, resolvedEmployee, currentUserProfile, targetEmployeeId]);
+  const myEmployee = effectiveEmployee;
 
   const completeness = React.useMemo(() => {
     if (!myEmployee) return 0;

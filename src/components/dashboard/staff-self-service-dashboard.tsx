@@ -74,11 +74,22 @@ export function StaffSelfServiceDashboard() {
     return match?.id || linkedEmployeeId || currentUser?.uid || null;
   }, [employees, currentUser, currentUserProfile, userEmail, userUid]);
 
-  // Filter salaries for this employee
+  // Filter salaries for this employee only.
+  // The roster already holds every detail, so self-service never leaks another
+  // employee's pay (e.g. Kamaljot Kaur only sees Kamaljot Kaur).
   const mySalaries = React.useMemo(() => {
     if (!salaries) return [];
+    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     return salaries
-      .filter((s) => s.employeeId === currentUserProfile?.employeeId || s.createdBy === userUid || (s as any).email?.toLowerCase() === userEmail)
+      .filter((s) =>
+        (linkedEmployeeId && s.employeeId === linkedEmployeeId) ||
+        (linkedEmployeeId && (s as any).employeeId === linkedEmployeeId) ||
+        s.employeeId === currentUserProfile?.employeeId ||
+        s.employeeId === currentUserProfile?.linkedEmployeeDocId ||
+        s.employeeId === userUid ||
+        s.createdBy === userUid ||
+        (s as any).email?.toLowerCase() === userEmail
+      )
       .slice(0, 5);
   }, [salaries, currentUserProfile, userUid, userEmail]);
 
@@ -86,25 +97,35 @@ export function StaffSelfServiceDashboard() {
   const myAdvances = React.useMemo(() => {
     if (!advances) return [];
     return advances
-      .filter((a) => a.userId === userUid || (a as any).employeeId === currentUserProfile?.employeeId)
+      .filter((a) => a.userId === userUid || (a as any).employeeId === currentUserProfile?.employeeId || (a as any).employeeId === currentUserProfile?.linkedEmployeeDocId)
       .slice(0, 5);
   }, [advances, userUid, currentUserProfile]);
 
-  // Filter leave requests for this employee
+  // Filter leave requests for this employee only
   const myLeaves = React.useMemo(() => {
     if (!leaveRequests) return [];
+    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     return leaveRequests
-      .filter((l) => l.requestedBy === userUid || (l as any).employeeId === currentUserProfile?.employeeId)
+      .filter((l) =>
+        l.requestedBy === userUid ||
+        (linkedEmployeeId && (l as any).employeeId === linkedEmployeeId) ||
+        (l as any).employeeId === currentUserProfile?.employeeId
+      )
       .slice(0, 5);
   }, [leaveRequests, userUid, currentUserProfile]);
 
-  // Filter staff dossier documents
+  // Filter staff dossier documents for this employee only
   const myDocuments = React.useMemo(() => {
     if (!staffDocuments) return [];
+    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     return staffDocuments
-      .filter((d) => d.staffUserId === userUid || d.uploadedBy === userUid)
+      .filter((d) =>
+        d.staffUserId === userUid ||
+        d.uploadedBy === userUid ||
+        (linkedEmployeeId && (d.employeeId === linkedEmployeeId || (d as any).staffUserId === linkedEmployeeId))
+      )
       .slice(0, 5);
-  }, [staffDocuments, userUid]);
+  }, [staffDocuments, userUid, currentUserProfile]);
 
   const assignedDutiesList = React.useMemo(() => {
     const duties = currentUserProfile?.assignedDuties || {};
@@ -121,7 +142,7 @@ export function StaffSelfServiceDashboard() {
     const classStudents = students.filter(s => s.classId === classId);
     let collected = 0;
     classStudents.forEach(stu => {
-      collected += (stu.receipts || []).reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+      collected += ((stu as any).receipts || []).reduce((sum: number, r: any) => sum + (Number(r.amount) || 0), 0);
     });
     return {
       totalStudents: classStudents.length,
@@ -356,10 +377,10 @@ export function StaffSelfServiceDashboard() {
                 <div key={idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
                   <div className="space-y-0.5">
                     <p className="text-xs font-black uppercase text-slate-900 dark:text-white">
-                      {a.reason || 'Staff Advance Request'}
+                      {(a as any).reason || a.purpose || a.description || 'Staff Advance Request'}
                     </p>
                     <p className="text-[10px] text-muted-foreground font-medium">
-                      Date: {a.date} • Repayment: {a.repaymentMonths || 'Standard'} mo
+                      Date: {a.date} • Repayment: {(a as any).repaymentMonths || 'Standard'} mo
                     </p>
                   </div>
                   <div className="text-right">

@@ -97,9 +97,10 @@ export function RequestLeaveDialog() {
     },
   });
 
-  // Keep employeeId synced when dialog opens or myEmployee resolves
+  // Keep employeeId synced when dialog opens or myEmployee resolves.
+  // Staff self-service is strictly locked to the logged-in employee.
   React.useEffect(() => {
-    if (open && myEmployee && !form.getValues('employeeId')) {
+    if (open && myEmployee) {
       form.setValue('employeeId', myEmployee.id);
     }
   }, [open, myEmployee, form]);
@@ -171,12 +172,16 @@ export function RequestLeaveDialog() {
   async function onSubmit(data: FormValues) {
     setIsSubmitting(true);
     try {
-      const targetEmp = employees?.find(e => e.id === data.employeeId);
+      // Staff self-service can only ever file for the logged-in employee
+      // (e.g. Kamaljot Kaur can only request for Kamaljot Kaur).
+      const effectiveEmployeeId = isStaffSelfService && myEmployee ? myEmployee.id : data.employeeId;
+      const targetEmp = employees?.find(e => e.id === effectiveEmployeeId);
       const empName = targetEmp?.name || currentUserProfile?.displayName || 'Staff Member';
       const isDirectApproval = canApprove && data.status === 'Approved';
 
       await addLeaveRequest({
         ...data,
+        employeeId: effectiveEmployeeId,
         staffSnapshot: targetEmp
           ? {
               staffId: targetEmp.biometricId || targetEmp.employeeId || targetEmp.id.slice(0, 6),
@@ -265,9 +270,10 @@ export function RequestLeaveDialog() {
     }
   }
 
-  const sortedEmployees = React.useMemo(() => 
-    [...(employees || [])].sort((a,b) => (a.srNo || 999) - (b.srNo || 999)),
-  [employees]);
+  const sortedEmployees = React.useMemo(() => {
+    if (isStaffSelfService && myEmployee) return [myEmployee];
+    return [...(employees || [])].sort((a,b) => (a.srNo || 999) - (b.srNo || 999));
+  }, [employees, isStaffSelfService, myEmployee]);
 
   return (
     <Dialog open={open} onOpenChange={(val) => {
@@ -287,6 +293,18 @@ export function RequestLeaveDialog() {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="p-8 space-y-8 text-slate-900">
             <div className="space-y-4">
+                {isStaffSelfService && myEmployee ? (
+                  <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-primary">Requesting As</p>
+                    <p className="text-sm font-black text-slate-900 mt-1">
+                      {myEmployee.srNo ? `${myEmployee.srNo}. ` : ''}{myEmployee.name}
+                      {myEmployee.designation ? ` (${myEmployee.designation})` : ''}
+                    </p>
+                    <p className="text-[10px] font-medium text-muted-foreground mt-0.5">
+                      Staff self-service is locked to your own dossier. Other staff cannot be selected.
+                    </p>
+                  </div>
+                ) : (
                 <FormField control={form.control} name="employeeId" render={({ field }) => (
                     <FormItem>
                         <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Staff Member*</FormLabel>
@@ -307,6 +325,7 @@ export function RequestLeaveDialog() {
                         <FormMessage />
                     </FormItem>
                 )} />
+                )}
 
                 {selectedEmployee && (
                   <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4 space-y-2">
