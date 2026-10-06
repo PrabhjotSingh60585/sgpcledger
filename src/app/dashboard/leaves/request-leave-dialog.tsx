@@ -170,6 +170,15 @@ export function RequestLeaveDialog() {
   };
 
   async function onSubmit(data: FormValues) {
+    if (isStaffSelfService && !myEmployee) {
+      toast({
+        variant: 'destructive',
+        title: 'Staff dossier not mapped',
+        description:
+          'Ask an administrator to map your directory User ID to your staff roster entry via Staff Data → Staff Roster Matrix → Map User ID. You will then be auto-selected for every leave request.',
+      });
+      return;
+    }
     setIsSubmitting(true);
     try {
       // Staff self-service can only ever file for the logged-in employee
@@ -293,7 +302,8 @@ export function RequestLeaveDialog() {
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="p-8 space-y-8 text-slate-900">
             <div className="space-y-4">
-                {isStaffSelfService && myEmployee ? (
+                {isStaffSelfService ? (
+                  myEmployee ? (
                   <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4">
                     <p className="text-[10px] font-black uppercase tracking-widest text-primary">Requesting As</p>
                     <p className="text-sm font-black text-slate-900 mt-1">
@@ -304,6 +314,18 @@ export function RequestLeaveDialog() {
                       Staff self-service is locked to your own dossier. Other staff cannot be selected.
                     </p>
                   </div>
+                  ) : (
+                  <div className="rounded-2xl border border-dashed border-amber-300 bg-amber-50 p-4 space-y-1.5">
+                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-700">
+                      Staff Dossier Not Mapped
+                    </p>
+                    <p className="text-[11px] font-medium text-amber-800 leading-relaxed">
+                      Your login ID is not yet mapped to a staff roster entry, so you cannot be auto-selected here.
+                      Ask an administrator to open Staff Data → Staff Roster Matrix → Map User ID and map your
+                      directory User ID to your dossier, then reload this page.
+                    </p>
+                  </div>
+                  )
                 ) : (
                 <FormField control={form.control} name="employeeId" render={({ field }) => (
                     <FormItem>
@@ -435,7 +457,7 @@ export function RequestLeaveDialog() {
 
             <DialogFooter className="gap-3 border-t pt-6">
               <Button type="button" variant="ghost" className="rounded-xl font-bold h-12 px-8 border" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit" className="rounded-xl font-black px-12 h-12 shadow-xl active:scale-95 transition-all bg-primary text-white" disabled={isSubmitting}>
+              <Button type="submit" className="rounded-xl font-black px-12 h-12 shadow-xl active:scale-95 transition-all bg-primary text-white" disabled={isSubmitting || (isStaffSelfService && !myEmployee)}>
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-amber-400" />}
                 Log Request
               </Button>
