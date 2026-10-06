@@ -68,10 +68,13 @@ export async function POST(req: Request) {
         ? requester.profile.adminId || undefined
         : (targetRole === 'admin' ? undefined : requester.uid);
     const effectiveInviterId = requester.uid;
+    const requesterBranchId = requester.profile.branchId && !requester.profile.branchId.includes('@')
+      ? requester.profile.branchId
+      : (requester.uid && !requester.uid.includes('@') ? requester.uid : undefined);
     const finalBranchIdForRequest = targetRole === 'branch'
       ? (branchId || undefined)
       : requester.isBranch
-        ? requester.profile.branchCode || requester.profile.branchId || 'main_branch'
+        ? requesterBranchId || requester.profile.branchCode || requester.uid || 'main_branch'
         : branchId || 'main_branch';
     const SUPER_ADMIN_UID = '8zH7VYp5CzOTFTowKJiwcPf9f023';
 

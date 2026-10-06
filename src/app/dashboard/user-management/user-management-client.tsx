@@ -168,9 +168,9 @@ export function UserManagementClient() {
   const directoryUserIds = React.useMemo(
     () => Array.from(new Set([
       ...(allUsers || []).map((user) => user.uid).filter(Boolean),
-      ...(currentUserRole === 'branch' ? (teamMembers || []).map((member) => member.id).filter(Boolean) : []),
+      ...(teamMembers || []).map((member) => member.id).filter(Boolean),
     ])),
-    [allUsers, teamMembers, currentUserRole]
+    [allUsers, teamMembers]
   );
   const [verifiedDirectoryUserIds, setVerifiedDirectoryUserIds] = React.useState<Set<string> | null>(null);
   const [isVerifyingDirectoryAccounts, setIsVerifyingDirectoryAccounts] = React.useState(true);
@@ -232,7 +232,9 @@ export function UserManagementClient() {
       } catch (error) {
         console.warn('[User Directory] Backend account verification failed:', error);
         if (!cancelled) {
-          setVerifiedDirectoryUserIds(new Set());
+          // Fail-open: keep Firestore directory visible when Auth verification
+          // is unavailable (offline, static export, or backend error).
+          setVerifiedDirectoryUserIds(null);
           setDirectoryVerificationFailed(true);
           setDirectoryVerificationError(
             error instanceof Error ? error.message : 'Could not verify directory accounts.'
@@ -484,8 +486,9 @@ export function UserManagementClient() {
     });
 
     const seenEmails = new Set<string>();
+    const verificationEnforced = verifiedDirectoryUserIds !== null && !directoryVerificationFailed;
     list = list.filter((u) => {
-      if (!verifiedDirectoryUserIds || !verifiedDirectoryUserIds.has(u.id)) return false;
+      if (verificationEnforced && !verifiedDirectoryUserIds!.has(u.id)) return false;
       const normalizedEmail = String(u.email || '').trim().toLowerCase();
       if (normalizedEmail && normalizedEmail !== 'no email') {
         if (seenEmails.has(normalizedEmail)) return false;
@@ -563,7 +566,7 @@ export function UserManagementClient() {
     }
 
     return list.sort((a, b) => a.name.localeCompare(b.name));
-  }, [allUsers, teamMembers, isBranch, isAdmin, currentUser, currentUserProfile, filterRole, searchQuery, verifiedDirectoryUserIds]);
+  }, [allUsers, teamMembers, isBranch, isAdmin, isSuperAdmin, currentUser, currentUserProfile, filterRole, searchQuery, verifiedDirectoryUserIds, directoryVerificationFailed]);
 
   const pendingInvites = React.useMemo(() => {
     return usersToDisplay.filter(u => u.mustChangePassword || u.isTemporaryPassword || u.inviteStatus === 'pending');
