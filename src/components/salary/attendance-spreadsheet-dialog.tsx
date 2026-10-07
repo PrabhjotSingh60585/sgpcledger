@@ -305,7 +305,7 @@ export function AttendanceSpreadsheetDialog({
   const [rows, setRows] = React.useState<SheetRowData[]>([]);
   const [isSyncingToApp, setIsSyncingToApp] = React.useState(false);
 
-  // Salary Formula Engine Settings (Statutory EPF explicitly 24%)
+  // Salary Formula Engine Settings (Statutory EPF 12% / ESI 0.75%)
   const [formulaSettings, setFormulaSettings] = React.useState<SalaryFormulaSettings>(defaultFormulaSettings);
   const [isFormulaSettingsOpen, setIsFormulaSettingsOpen] = React.useState(false);
 
@@ -1534,11 +1534,11 @@ export function AttendanceSpreadsheetDialog({
       });
       currentColIdx++;
 
-      // Deductions Formulas (Statutory EPF @ 24%, ceiling cap ₹15,000 => ₹3,600 max)
+      // Deductions Formulas (Statutory EPF @ 12%, ceiling cap ₹15,000 => ₹1,800 max)
       const deductionCols: string[] = [];
-      const epfRate = (formulaSettings.epfDeductionRate || 24) / 100;
+      const epfRate = (formulaSettings.epfDeductionRate || 12) / 100;
       const epfCap = formulaSettings.epfCeilingCap || 15000;
-      const epfMax = Math.round(epfCap * epfRate); // 3600
+      const epfMax = Math.round(epfCap * epfRate); // 1800
 
       activeDeductions.forEach((d) => {
         const colLetter = getColumnLetter(currentColIdx);
@@ -1558,7 +1558,7 @@ export function AttendanceSpreadsheetDialog({
           if (!hasEpfInStructure) {
             rowValues.push({ t: 'n', f: '0', v: 0 });
           } else {
-            // Statutory EPF deduction at 24%
+            // Statutory EPF deduction at 12%
             rowValues.push({
               t: 'n',
               f: `IF(${colProratedBasic}${excelRowNumber}>=${epfCap}, ${epfMax}, ROUND(MIN(${colProratedBasic}${excelRowNumber}, ${epfCap})*${epfRate}, 0))`,
@@ -1569,9 +1569,11 @@ export function AttendanceSpreadsheetDialog({
           if (!hasEsiInStructure) {
             rowValues.push({ t: 'n', f: '0', v: 0 });
           } else {
+            const esiRate = (formulaSettings.esiDeductionRate || 0.75) / 100;
+            const esiCap = formulaSettings.esiCeilingCap || 21000;
             rowValues.push({
               t: 'n',
-              f: `IF(${colProratedBasic}${excelRowNumber}<=21000, ROUND(${colProratedBasic}${excelRowNumber}*0.04, 0), 0)`,
+              f: `IF(${colProratedBasic}${excelRowNumber}<=${esiCap}, ROUND(${colProratedBasic}${excelRowNumber}*${esiRate}, 0), 0)`,
               v: val,
             });
           }
@@ -1626,7 +1628,7 @@ export function AttendanceSpreadsheetDialog({
 
     toast({
       title: 'Spreadsheet Exported',
-      description: 'Downloaded Excel file with live formulas for EPF (24%), ESI, HRA, DA, deductions, overrides, and net salary.',
+      description: 'Downloaded Excel file with live formulas for EPF (12%), ESI (0.75%), HRA, DA, deductions, overrides, and net salary.',
     });
   };
 
@@ -2264,7 +2266,7 @@ export function AttendanceSpreadsheetDialog({
                       <span>{d.name}</span>
                       {d.code === 'EPF' && (
                         <Badge className="bg-purple-600 text-white text-[8px] px-1 py-0 h-3.5 font-mono font-bold">
-                          {formulaSettings.epfDeductionRate || 24}%
+                          {formulaSettings.epfDeductionRate || 12}%
                         </Badge>
                       )}
                     </div>
@@ -3040,15 +3042,15 @@ export function AttendanceSpreadsheetDialog({
             <div className="p-3.5 rounded-2xl bg-purple-50/70 border border-purple-200 space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black text-purple-950 uppercase tracking-wide flex items-center gap-1.5">
-                  <Badge className="bg-purple-600 text-white text-[9px] px-1.5 py-0.5">Statutory 24%</Badge>
+                  <Badge className="bg-purple-600 text-white text-[9px] px-1.5 py-0.5">Statutory 12%</Badge>
                   EPF Deduction Settings
                 </span>
                 <span className="text-[10px] font-mono text-purple-700 font-bold">
-                  Ceiling Max: ₹{Math.round((formulaSettings.epfCeilingCap || 15000) * ((formulaSettings.epfDeductionRate || 24) / 100)).toLocaleString('en-IN')}
+                  Ceiling Max: ₹{Math.round((formulaSettings.epfCeilingCap || 15000) * ((formulaSettings.epfDeductionRate || 12) / 100)).toLocaleString('en-IN')}
                 </span>
               </div>
               <p className="text-[11px] text-purple-800 leading-relaxed">
-                As per specification, EPF is deducted at <strong>24%</strong> on Basic salary up to ₹15,000 ceiling cap (resulting in a maximum monthly statutory deduction of ₹3,600).
+                As per specification, EPF is deducted at <strong>12%</strong> on Basic salary up to ₹15,000 ceiling cap (resulting in a maximum monthly statutory deduction of ₹1,800).
               </p>
             </div>
 
@@ -3062,7 +3064,7 @@ export function AttendanceSpreadsheetDialog({
                   onChange={(e) =>
                     setFormulaSettings((prev) => ({
                       ...prev,
-                      epfDeductionRate: Number(e.target.value) || 24,
+                      epfDeductionRate: Number(e.target.value) || 12,
                     }))
                   }
                   className="rounded-xl font-bold text-sm bg-white"
@@ -3155,12 +3157,12 @@ export function AttendanceSpreadsheetDialog({
                 setFormulaSettings(defaultFormulaSettings);
                 toast({
                   title: 'Settings Reset',
-                  description: 'Reset all formula rules to default with EPF at statutory 24%.',
+                  description: 'Reset all formula rules to default with EPF at statutory 12%.',
                 });
               }}
               className="rounded-xl font-bold text-xs text-slate-600"
             >
-              Reset to Defaults (24% EPF)
+              Reset to Defaults (12% EPF)
             </Button>
             <Button
               size="sm"

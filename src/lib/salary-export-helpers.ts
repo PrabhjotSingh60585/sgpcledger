@@ -579,8 +579,9 @@ export async function exportSalariesToPdf(
   const totalEsiOnly = processed.reduce((s, r) => s + r.esiDeduction, 0);
   const totalTds   = processed.reduce((s, r) => s + r.tdsDeduction, 0);
   const totalEsiTds = hasTds ? processed.reduce((s, r) => s + r.esiDeduction + r.tdsDeduction, 0) : totalEsiOnly;
-  const totalDed   = processed.reduce((s, r) => s + r.totalDeductions, 0);
-  const totalNet   = processed.reduce((s, r) => s + r.netSalary, 0);
+  const totalDed   = totalEpf + totalEsiOnly + totalTds
+    + processed.reduce((s, r) => s + r.profTax + r.recovery + r.advance, 0);
+  const totalNet   = Math.max(0, totalGross - totalDed);
 
   const totalRow: any[] = [
     { content: `TOTAL`, colSpan: 1, styles: { fontStyle: 'bold', halign: 'center', fillColor: SLATE_LIGHT } },
@@ -588,7 +589,6 @@ export async function exportSalariesToPdf(
     { content: totalBase, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     { content: totalInc,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     { content: totalRev,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
-    { content: '',        styles: { fillColor: SLATE_LIGHT } },
     { content: '',        styles: { fillColor: SLATE_LIGHT } },
     { content: totalBasic,styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     { content: totalEEpf, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
