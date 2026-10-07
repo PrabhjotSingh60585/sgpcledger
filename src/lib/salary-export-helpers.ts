@@ -589,6 +589,7 @@ export async function exportSalariesToPdf(
     { content: totalInc,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     { content: totalRev,  styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     { content: '',        styles: { fillColor: SLATE_LIGHT } },
+    { content: '',        styles: { fillColor: SLATE_LIGHT } },
     { content: totalBasic,styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     { content: totalEEpf, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },
     { content: totalEEsi, styles: { fontStyle: 'bold', halign: 'right', fillColor: SLATE_LIGHT } },

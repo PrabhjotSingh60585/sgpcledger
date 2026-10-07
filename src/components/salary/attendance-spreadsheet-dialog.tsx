@@ -168,20 +168,20 @@ export interface RowSalaryOverrides {
 }
 
 export interface SalaryFormulaSettings {
-  epfDeductionRate: number; // default: 24 (%)
+  epfDeductionRate: number; // default: 12 (%)
   epfCeilingCap: number; // default: 15000
   employerEpfRate: number; // default: 12 (%)
-  esiDeductionRate: number; // default: 4 (%)
+  esiDeductionRate: number; // default: 0.75 (%)
   esiCeilingCap: number; // default: 21000
   employerEsiRate: number; // default: 3.25 (%)
   dailyWageDivisorMode?: 'calendar-days' | 'working-days' | 'fixed-30';
 }
 
 export const defaultFormulaSettings: SalaryFormulaSettings = {
-  epfDeductionRate: 24, // Explicitly 24% as requested
+  epfDeductionRate: 12, // Employee EPF at 12% (statutory), ceiling ₹15,000 => max ₹1,800
   epfCeilingCap: 15000,
   employerEpfRate: 12,
-  esiDeductionRate: 4,
+  esiDeductionRate: 0.75, // Employee ESI at 0.75% (statutory), ceiling ₹21,000
   esiCeilingCap: 21000,
   employerEsiRate: 3.25,
   dailyWageDivisorMode: 'calendar-days',
@@ -698,10 +698,10 @@ export function AttendanceSpreadsheetDialog({
             amount = 0;
             formula = hasStructure ? '=0 (EPF Not in Structure)' : '=0 (No Structure Applied - Exempt)';
           } else {
-            // Statutory Employee EPF Deduction: 24% on min(Basic, 15000) => Max ₹3,600
-            const rate = (formulaSettings.epfDeductionRate || 24) / 100; // 0.24
+            // Statutory Employee EPF Deduction: 12% on min(Basic, 15000) => Max ₹1,800
+            const rate = (formulaSettings.epfDeductionRate || 12) / 100; // 0.12
             const cap = formulaSettings.epfCeilingCap || 15000;
-            const maxDed = Math.round(cap * rate); // 3600
+            const maxDed = Math.round(cap * rate); // 1800
             amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxDed : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
             formula = `=IF(Basic>=${cap}, ${maxDed}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
           }
@@ -711,7 +711,7 @@ export function AttendanceSpreadsheetDialog({
             formula = hasStructure ? '=0 (ESI Not in Structure)' : '=0 (No Structure Applied - Exempt)';
           } else {
             const cap = formulaSettings.esiCeilingCap || 21000;
-            const rate = (formulaSettings.esiDeductionRate || 4) / 100;
+            const rate = (formulaSettings.esiDeductionRate || 0.75) / 100;
             amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
             formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
           }
