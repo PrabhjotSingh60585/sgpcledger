@@ -1,25 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
-import { getAdminRequestContext } from '@/lib/api-auth';
+import { getAdminRequestContext, isBranchOwnerOfUser } from '@/lib/api-auth';
 import type { UserProfile } from '@/lib/types';
-
-const normalize = (value?: string) => (value || '').trim().toLowerCase();
-
-function branchMatches(requester: UserProfile, target: UserProfile, requesterUid: string) {
-  const branchValues = new Set([
-    normalize(requesterUid),
-    normalize(requester.uid),
-    normalize(requester.branchId),
-    normalize(requester.branchCode),
-    normalize(requester.email),
-  ].filter(Boolean));
-  return [
-    normalize(target.branchId),
-    normalize(target.branchCode),
-    normalize(target.createdBy),
-  ]
-    .some((value) => value && branchValues.has(value));
-}
 
 export async function POST(req: Request) {
   const requester = await getAdminRequestContext(req);
@@ -71,11 +53,11 @@ export async function POST(req: Request) {
         if (requester.isSuperAdmin) {
           isVisible = true;
         } else if (requester.isAdmin) {
-          isVisible = profile.adminId === requester.uid;
+          isVisible = profile.adminId === requester.uid || profile.createdBy === requester.uid;
         } else if (requester.isBranch) {
           isVisible =
             ((profile.role === 'user' || profile.role === 'staff') &&
-              (branchMatches(requester.profile, profile, requester.uid) ||
+              (isBranchOwnerOfUser(requester, profile) ||
                 isBranchTeamMember));
         }
       } else if (!profile && requester.isBranch && isBranchTeamMember) {

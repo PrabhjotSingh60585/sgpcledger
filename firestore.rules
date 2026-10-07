@@ -92,6 +92,31 @@ service cloud.firestore {
       );
     }
 
+    function sameBranchIdentifier(left, right) {
+      return left is string && right is string && left.lower() == right.lower();
+    }
+
+    function matchesCurrentBranch(value) {
+      return sameBranchIdentifier(value, request.auth.uid) ||
+        sameBranchIdentifier(value, currentProfile().data.get('branchId', '')) ||
+        sameBranchIdentifier(value, currentProfile().data.get('branchCode', '')) ||
+        sameBranchIdentifier(value, currentProfile().data.get('email', ''));
+    }
+
+    function isBranchOwnerForBranch(branchId) {
+      return isBranch() && matchesCurrentBranch(branchId);
+    }
+
+    function isBranchOwnerOfUser(target) {
+      return isBranch() &&
+        target.get('role', '') in ['user', 'staff'] &&
+        (
+          matchesCurrentBranch(target.get('branchId', '')) ||
+          matchesCurrentBranch(target.get('branchCode', '')) ||
+          target.get('createdBy', '') == request.auth.uid
+        );
+    }
+
     // Branch membership check for multi-tenant isolation.
     function belongsToBranch(branchId) {
       return canAccessBranch(branchId);
@@ -147,28 +172,24 @@ service cloud.firestore {
         isSuperAdmin() ||
         (
           isAdmin() &&
-          resource.data.adminId == request.auth.uid
+          (
+            resource.data.adminId == request.auth.uid ||
+            resource.data.get('createdBy', '') == request.auth.uid
+          )
         ) ||
         (
-          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-          currentProfile().data.branchId == userId
+          isBranchOwnerForBranch(userId) ||
+          isBranchOwnerOfUser(resource.data)
         )
       );
       allow list: if isSuperAdmin() || (
-        isAdmin() && resource.data.adminId == request.auth.uid
+        isAdmin() && (
+          resource.data.adminId == request.auth.uid ||
+          resource.data.get('createdBy', '') == request.auth.uid
+        )
       ) || (
         isBranch() &&
-        (
-          resource.data.get('createdBy', '') == request.auth.uid ||
-          resource.data.get('branchId', '') == request.auth.uid ||
-          resource.data.get('branchId', '') == currentProfile().data.get('branchId', '') ||
-          resource.data.get('branchId', '') == currentProfile().data.get('branchCode', '') ||
-          resource.data.get('branchId', '') == currentProfile().data.get('email', '') ||
-          (
-            resource.data.get('role', '') in ['user', 'staff'] &&
-            resource.data.get('branchCode', '') == currentProfile().data.get('branchCode', '')
-          )
-        )
+        isBranchOwnerOfUser(resource.data)
       );
       allow create: if isSuperAdmin() || (
         isSignedIn() &&
@@ -222,20 +243,30 @@ service cloud.firestore {
         request.resource.data.governedBranchIds == resource.data.governedBranchIds
       ) || (
         isActiveUser() &&
-        isBranch() &&
-        resource.data.role in ['user', 'staff'] &&
-        (
-          resource.data.get('branchId', '') == currentProfile().data.get('branchId', '') ||
-          resource.data.get('branchId', '') == currentProfile().data.get('branchCode', '') ||
-          resource.data.get('branchId', '') == currentProfile().data.get('email', '') ||
-          resource.data.get('branchCode', '') == currentProfile().data.get('branchCode', '')
-        ) &&
+        isBranchOwnerOfUser(resource.data) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'displayName',
+          'designation',
           'employeeId',
           'linkedEmployeeDocId',
           'assignedDuties',
-          'assignedPresetId'
+          'assignedPresetId',
+          'mustChangePassword',
+          'isTemporaryPassword',
+          'temporaryPassword',
+          'inviteStatus',
+          'twoFactorEnabled',
+          'twoFactorMethod',
+          'twoFactorUpdatedAt'
         ]) &&
+        request.resource.data.get('uid', '') == resource.data.get('uid', '') &&
+        request.resource.data.get('role', '') == resource.data.get('role', '') &&
+        request.resource.data.get('status', '') == resource.data.get('status', '') &&
+        request.resource.data.get('adminId', '') == resource.data.get('adminId', '') &&
+        request.resource.data.get('branchId', '') == resource.data.get('branchId', '') &&
+        request.resource.data.get('branchCode', '') == resource.data.get('branchCode', '') &&
+        request.resource.data.get('createdBy', '') == resource.data.get('createdBy', '') &&
         (
           !request.resource.data.diff(resource.data).affectedKeys().hasAny([
             'employeeId',
@@ -283,7 +314,7 @@ service cloud.firestore {
           ) ||
           (
             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-            currentProfile().data.branchId == userId
+            isBranchOwnerForBranch(userId)
           )
         );
       }
@@ -307,6 +338,24 @@ service cloud.firestore {
         )
       );
       allow update, delete: if false;
+    }
+
+    match /workflow_definitions/{workflowId} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow create: if isBranchOwnerForBranch(request.resource.data.branchId);
+      allow update: if isBranchOwnerForBranch(resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId;
+      allow delete: if isBranchOwnerForBranch(resource.data.branchId);
+    }
+
+    match /approval_requests/{requestId} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow create: if isActiveUser() &&
+        request.resource.data.requestedBy == request.auth.uid &&
+        canAccessBranch(request.resource.data.branchId);
+      allow update: if isBranchOwnerForBranch(resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId;
+      allow delete: if isBranchOwnerForBranch(resource.data.branchId);
     }
 
     // --- Institutional Registries (Read-Optimized for Stability) ---

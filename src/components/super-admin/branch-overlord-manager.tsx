@@ -498,7 +498,7 @@ export function BranchOverlordManager() {
                 { id: 'cheque', label: 'Instrument Registry' },
                 { id: 'bank', label: 'Bank Registry' },
                 { id: 'report', label: 'Audit Reports' },
-                { id: 'budget', label: 'Budget Builder' },
+                { id: 'budgets', label: 'Budget Builder' },
                 { id: 'fee', label: 'Fee Management' },
                 { id: 'communication', label: 'Communication Hub' },
                 { id: 'staff_dossiers', label: 'Staff Data' },

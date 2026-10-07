@@ -1,12 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb } from '@/lib/firebase-admin';
-import { getAdminRequestContext } from '@/lib/api-auth';
+import { getAdminRequestContext, isBranchOwnerOfUser } from '@/lib/api-auth';
 import type { UserPermissionOverrides, UserProfile } from '@/lib/types';
 import { STAFF_SLIDE_FEATURES } from '@/lib/permission-presets';
 
 const SLIDE_IDS = new Set<string>(STAFF_SLIDE_FEATURES.map(({ id }) => id));
-
-const normalize = (value?: string) => (value || '').trim().toLowerCase();
 
 export async function POST(req: Request) {
   const requester = await getAdminRequestContext(req);
@@ -36,10 +34,30 @@ export async function POST(req: Request) {
     } else if (requester.isBranch) {
       const branchRoots = Array.from(new Set([
         requester.uid,
+        requester.profile.uid,
         requester.profile.branchId,
         requester.profile.branchCode,
         requester.profile.email,
+        requester.authEmail,
       ].filter((value): value is string => Boolean(value))));
+
+      // Branch team records live in two places: the per-branch subcollection and
+      // the legacy top-level teamMembers collection (written by create-user and
+      // the provisioning fallback). Both must be checked or toggles403 for staff
+      // registered through either path.
+      const normalizedRoots = new Set(branchRoots.map((value) => value.toLowerCase()));
+      const legacyMemberSnapshot = await db.collection('teamMembers').doc(userId).get();
+      const legacyMember = legacyMemberSnapshot.exists
+        ? legacyMemberSnapshot.data()
+        : null;
+      // A legacy record only counts if it actually belongs to this branch.
+      const isLegacyBranchMember = Boolean(legacyMember) &&
+        legacyMember?.status !== 'deleted' &&
+        legacyMember?.inviteStatus !== 'revoked' &&
+        [legacyMember?.branchId, legacyMember?.branchCode, legacyMember?.createdBy]
+          .filter((value): value is string => Boolean(value))
+          .some((value) => normalizedRoots.has(value.toLowerCase()));
+
       const memberships = await Promise.all(
         branchRoots.map((branchRoot) =>
           db.collection('users').doc(branchRoot).collection('team_members').doc(userId).get()
@@ -51,25 +69,23 @@ export async function POST(req: Request) {
         membership.data()?.inviteStatus !== 'revoked'
       );
 
-      if (target?.role === 'user' || target?.role === 'staff') {
-        const branchValues = new Set([
-          normalize(requester.uid),
-          normalize(requester.profile.uid),
-          normalize(requester.profile.branchId),
-          normalize(requester.profile.branchCode),
-          normalize(requester.profile.email),
-        ].filter(Boolean));
-        const targetBranchValues = [
-          normalize(target.branchId),
-          normalize(target.branchCode),
-          normalize(target.createdBy),
-        ].filter(Boolean);
+      const isTeamMember = Boolean(memberSnapshot) || isLegacyBranchMember;
+      const isPrivilegedTarget = ['admin', 'branch', 'superadmin', 'super-admin']
+        .includes(String(target?.role || '').toLowerCase());
 
-        allowed = targetBranchValues.some((value) => branchValues.has(value)) ||
-          Boolean(memberSnapshot);
-      } else if (!target && memberSnapshot) {
-        // Legacy branch team records can exist without a top-level user profile.
-        allowed = true;
+      if (!isPrivilegedTarget) {
+        if (!target) {
+          // Legacy branch team records can exist without a top-level user profile.
+          allowed = isTeamMember;
+        } else if (
+          target.role === 'user' ||
+          target.role === 'staff' ||
+          // Legacy profiles may carry a designation string in `role`; membership
+          // in the branch's team records is the source of truth for staff.
+          isTeamMember
+        ) {
+          allowed = isBranchOwnerOfUser(requester, target) || isTeamMember;
+        }
       }
     }
 

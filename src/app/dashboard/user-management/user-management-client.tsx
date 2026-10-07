@@ -303,7 +303,7 @@ export function UserManagementClient() {
   const handleBulk2FA = async (enabled: boolean) => {
     setIsBulkUpdating2FA(true);
     try {
-      const res = await bulkUpdate2FA(enabled);
+      const res = await bulkUpdate2FA(enabled, usersToDisplay.map((account) => account.id));
       if (res.success) {
         toast({
           title: enabled ? '2FA OTP Activated For All Users 🟢' : '2FA OTP Deactivated For All Users',

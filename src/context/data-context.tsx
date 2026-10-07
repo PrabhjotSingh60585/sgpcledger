@@ -154,7 +154,7 @@ interface DataContextType {
   isProfileLoading: boolean;
   isSalariesLoading: boolean;
   cleanupOrphanedAuthUsers: () => Promise<{ success: boolean; deletedCount?: number; message?: string; error?: string; deletedUsers?: any[] }>;
-  bulkUpdate2FA: (enabled: boolean) => Promise<{ success: boolean; count: number; error?: string }>;
+  bulkUpdate2FA: (enabled: boolean, userIds: string[]) => Promise<{ success: boolean; count: number; error?: string }>;
   addParty: (partyData: Omit<Party, 'id' | 'userId' | 'branchId'>, userId: string) => void;
   updateParty: (partyId: string, userId: string, updates: Partial<Party>) => Promise<void>;
   deleteParty: (partyId: string, userId: string) => void;
@@ -655,6 +655,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, isAdmin, isSuperAdmin, branchRootId, selectedUserIdForAdmin, currentUserProfile, currentUserRole, user]);
 
   const { data: allUsersData, isLoading: isAllUsersLoading } = useCollection<UserProfile>(allUsersCollection);
+  const adminCreatedUsersCollection = useMemoFirebase(() => {
+    if (!db || !isAdmin || isSuperAdmin || selectedUserIdForAdmin || !user) return null;
+    return query(collection(db, 'users'), where('createdBy', '==', user.uid));
+  }, [db, isAdmin, isSuperAdmin, selectedUserIdForAdmin, user]);
+  const { data: adminCreatedUsersData } = useCollection<UserProfile>(adminCreatedUsersCollection);
   const branchCreatedUsersCollection = useMemoFirebase(() => {
     if (!db || !isBranch || !user) return null;
     return query(collection(db, 'users'), where('createdBy', '==', user.uid));
@@ -917,6 +922,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const allUsers = React.useMemo(() => {
     const raw = getSafeUsers([
       ...(allUsersData || []),
+      ...(adminCreatedUsersData || []),
       ...(isBranch ? branchCreatedUsersData || [] : []),
       ...(isBranch ? branchCodeUsersData || [] : []),
     ]);
@@ -925,7 +931,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       return raw.filter(u => !isSuperAdminUser(u));
     }
     return raw;
-  }, [allUsersData, branchCreatedUsersData, branchCodeUsersData, isBranch, isSuperAdmin, isSuperAdminUser]);
+  }, [allUsersData, adminCreatedUsersData, branchCreatedUsersData, branchCodeUsersData, isBranch, isSuperAdmin, isSuperAdminUser]);
 
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => safeUsers.filter(u => u.role === 'branch'), [safeUsers]);
@@ -1749,22 +1755,23 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (user) {
       const targetUser = allUsers?.find(u => u.uid === id) || teamMembers?.find(tm => tm.id === id);
       const targetEmail = email || targetUser?.email;
-
-      try {
-        const accessToken = await user.getIdToken();
-        await fetch('/api/auth/delete-user', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${accessToken}`,
-          },
-          body: JSON.stringify({ userId: id, email: targetEmail }),
-        });
-      } catch (authErr) {
-        console.warn('[deleteUser API notice]:', authErr);
+      const accessToken = await user.getIdToken();
+      const response = await fetch('/api/auth/delete-user', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ userId: id, email: targetEmail }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || `Could not delete user (${response.status}).`);
       }
+      return;
     }
-  }, [user, db, branchRootId, allUsers, teamMembers]);
+    throw new Error('Sign in before deleting a staff account.');
+  }, [user, allUsers, teamMembers]);
 
   const cleanupOrphanedAuthUsers = React.useCallback(async () => {
     try {
@@ -1788,18 +1795,18 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
   }, [user]);
 
-  const bulkUpdate2FA = React.useCallback(async (enabled: boolean) => {
+  const bulkUpdate2FA = React.useCallback(async (enabled: boolean, userIds: string[]) => {
     if (!db) return { success: false, count: 0, error: 'Database not initialized' };
+    if (userIds.length === 0) return { success: true, count: 0 };
     try {
-      const usersSnap = await getDocs(collection(db, 'users'));
       const batchList: Promise<any>[] = [];
       let currentBatch = writeBatch(db);
       let opCount = 0;
       let totalUpdated = 0;
 
-      usersSnap.forEach((userDoc) => {
+      userIds.forEach((userId) => {
         currentBatch.set(
-          userDoc.ref,
+          doc(db, 'users', userId),
           {
             twoFactorEnabled: enabled,
             twoFactorMethod: enabled ? 'gmail_otp' : null,
@@ -2542,7 +2549,7 @@ const defaultFallbackContext: DataContextType = {
   authorizeGmail: async () => {},
   disconnectGmail: async () => {},
   cleanupOrphanedAuthUsers: async () => {},
-  bulkUpdate2FA: async () => {},
+  bulkUpdate2FA: async () => ({ success: true, count: 0 }),
   twoFactorPolicies: defaultTwoFactorPolicyTree,
   executeSecureAction: async () => {},
   isSyncingCloudData: false,

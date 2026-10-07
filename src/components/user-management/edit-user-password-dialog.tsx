@@ -49,7 +49,7 @@ interface EditUserPasswordDialogProps {
 }
 
 export function EditUserPasswordDialog({ member }: EditUserPasswordDialogProps) {
-  const { updateUserProfile, updateTeamMember } = useData();
+  const { updateUserProfile, updateTeamMember, currentUser } = useData();
   const [open, setOpen] = React.useState(false);
   const { toast } = useToast();
   
@@ -62,7 +62,12 @@ export function EditUserPasswordDialog({ member }: EditUserPasswordDialogProps) 
   });
 
   async function onSubmit(data: PasswordFormValues) {
-    const result = await updateAuthUserPassword(member.id, data.newPassword, member.email);
+    if (!currentUser) {
+      toast({ variant: 'destructive', title: 'Update Failed', description: 'Sign in again before changing this password.' });
+      return;
+    }
+    const idToken = await currentUser.getIdToken();
+    const result = await updateAuthUserPassword(member.id, data.newPassword, member.email, idToken);
     
     if (result.success) {
       try {

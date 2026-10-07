@@ -40,6 +40,8 @@ import {
 } from '@/lib/smtp';
 
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+import { canManageUserProfile, getAdminRequestContext } from '@/lib/api-auth';
+import type { UserProfile } from '@/lib/types';
 
 async function hashPasswordWithSaltServer(password: string, salt: string): Promise<string> {
   return crypto.createHash('sha256').update(password + salt).digest('hex');
@@ -103,7 +105,7 @@ export async function savePasswordHashToCloud(email: string, passwordHash: strin
   } catch (_) {}
 }
 
-async function updateFirebaseAuthPassword(email: string, newPass: string): Promise<{ success: boolean; error?: string }> {
+async function updateFirebaseAuthPassword(userId: string, email: string, newPass: string): Promise<{ success: boolean; error?: string }> {
   try {
     const normalizedEmail = (email || '').trim().toLowerCase();
     
@@ -111,11 +113,12 @@ async function updateFirebaseAuthPassword(email: string, newPass: string): Promi
     try {
       const adminAuth = getAdminAuth();
       if (adminAuth) {
-        const user = await adminAuth.getUserByEmail(normalizedEmail);
-        if (user?.uid) {
-          await adminAuth.updateUser(user.uid, { password: newPass });
-          console.log(`[SGPC Security]: Successfully updated Firebase Auth password for ${normalizedEmail} via Firebase Admin.`);
+        const user = await adminAuth.getUser(userId);
+        if ((user.email || '').trim().toLowerCase() !== normalizedEmail) {
+          return { success: false, error: 'The account email does not match the requested user.' };
         }
+        await adminAuth.updateUser(userId, { password: newPass });
+        console.log(`[SGPC Security]: Successfully updated Firebase Auth password for ${normalizedEmail} via Firebase Admin.`);
       }
     } catch (err: any) {
       console.warn('Firebase Admin update password notice:', err?.message);
@@ -156,7 +159,30 @@ function stringToBase64(str: string): string {
 /**
  * UPDATED AUTH USER PASSWORD ACTION WITH 12-CHAR SECURITY ENFORCEMENT & FIREBASE AUTH UPDATE
  */
-export async function updateAuthUserPassword(userId: string, newPass: string, userEmail?: string): Promise<{ success: boolean; error?: string }> {
+export async function updateAuthUserPassword(
+  userId: string,
+  newPass: string,
+  userEmail: string | undefined,
+  idToken: string
+): Promise<{ success: boolean; error?: string }> {
+    const requester = await getAdminRequestContext(new Request('https://localhost', {
+        headers: { Authorization: `Bearer ${idToken}` },
+    }));
+    if (!requester) {
+        return { success: false, error: 'Administrator authentication required.' };
+    }
+    const targetSnapshot = await getAdminDb().collection('users').doc(userId).get();
+    const targetProfile = targetSnapshot.data() as UserProfile | undefined;
+    if (!targetProfile || !canManageUserProfile(requester, targetProfile)) {
+        return { success: false, error: 'You cannot change the password for this account.' };
+    }
+    if (
+        !userEmail ||
+        (targetProfile.email || '').trim().toLowerCase() !== userEmail.trim().toLowerCase()
+    ) {
+        return { success: false, error: 'The account email does not match the requested user.' };
+    }
+
     const policy = validatePasswordPolicy(newPass);
     if (!policy.isValid) {
         return {
@@ -165,7 +191,7 @@ export async function updateAuthUserPassword(userId: string, newPass: string, us
         };
     }
     if (userEmail && userEmail.includes('@')) {
-        const authRes = await updateFirebaseAuthPassword(userEmail, newPass);
+        const authRes = await updateFirebaseAuthPassword(userId, userEmail, newPass);
         if (!authRes.success) {
             return authRes;
         }

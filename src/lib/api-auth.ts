@@ -20,7 +20,40 @@ export type AdminRequestContext = {
   isSuperAdmin: boolean;
   isAdmin: boolean;
   isBranch: boolean;
+  /** Email from the verified ID token — profile.email can be missing or stale. */
+  authEmail: string | null;
 };
+
+const normalizeBranchIdentifier = (value?: string | null) => (value || '').trim().toLowerCase();
+
+export function isBranchOwnerOfUser(requester: AdminRequestContext, target: UserProfile): boolean {
+  if (!requester.isBranch || (target.role !== 'user' && target.role !== 'staff')) return false;
+
+  const branchIdentifiers = new Set([
+    requester.uid,
+    requester.profile.uid,
+    requester.profile.branchId,
+    requester.profile.branchCode,
+    requester.profile.email,
+  ].map(normalizeBranchIdentifier).filter(Boolean));
+
+  return [
+    target.branchId,
+    target.branchCode,
+    target.createdBy,
+  ].some((value) => {
+    const identifier = normalizeBranchIdentifier(value);
+    return identifier !== '' && branchIdentifiers.has(identifier);
+  });
+}
+
+export function canManageUserProfile(requester: AdminRequestContext, target: UserProfile): boolean {
+  if (requester.isSuperAdmin) return true;
+  if (requester.isAdmin) {
+    return target.adminId === requester.uid || target.createdBy === requester.uid;
+  }
+  return isBranchOwnerOfUser(requester, target);
+}
 
 export async function getAdminRequestContext(req: Request): Promise<AdminRequestContext | null> {
   const authorization = req.headers.get('authorization');
@@ -47,6 +80,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
       isSuperAdmin,
       isAdmin,
       isBranch,
+      authEmail: decodedToken.email?.toLowerCase() || null,
     };
   } catch {
     return null;

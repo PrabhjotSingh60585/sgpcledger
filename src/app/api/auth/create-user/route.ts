@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { firebaseConfig } from '@/firebase/config';
 import { sendEmailInvitationAction } from '@/app/actions';
-import { getAdminRequestContext } from '@/lib/api-auth';
+import { canManageUserProfile, getAdminRequestContext } from '@/lib/api-auth';
+import type { UserProfile } from '@/lib/types';
 
 export async function POST(req: Request) {
   try {
@@ -98,36 +99,27 @@ export async function POST(req: Request) {
         adminSdkWorked = true;
       } catch (authErr: any) {
         if (authErr.code === 'auth/email-already-exists' || authErr.code === 'auth/email-already-in-use') {
-          try {
-            const userRecord = await auth.getUserByEmail(cleanEmail);
-            finalUid = userRecord.uid;
-            isExistingUser = true;
-            adminSdkWorked = true;
+          const userRecord = await auth.getUserByEmail(cleanEmail);
+          const existingProfileSnapshot = await db.collection('users').doc(userRecord.uid).get();
+          const existingProfile = existingProfileSnapshot.data() as UserProfile | undefined;
+          if (
+            !existingProfile ||
+            (!requester.isSuperAdmin && !canManageUserProfile(requester, existingProfile))
+          ) {
+            return NextResponse.json(
+              { success: false, error: 'This email already belongs to an account outside your branch or administration scope.' },
+              { status: 403 }
+            );
+          }
 
-            if (finalUid !== SUPER_ADMIN_UID) {
-              await auth.updateUser(finalUid, {
-                password: temporaryPassword,
-                displayName: cleanName,
-              });
-            }
-          } catch (_) {
-            // If lookup fails, try delete and recreate
-            try {
-              const staleUser = await auth.getUserByEmail(cleanEmail);
-              if (staleUser.uid !== SUPER_ADMIN_UID) {
-                await auth.deleteUser(staleUser.uid);
-              }
-              const userRecord = await auth.createUser({
-                email: cleanEmail,
-                password: temporaryPassword,
-                displayName: cleanName,
-                emailVerified: true,
-              });
-              finalUid = userRecord.uid;
-              adminSdkWorked = true;
-            } catch (reErr) {
-              throw reErr;
-            }
+          finalUid = userRecord.uid;
+          isExistingUser = true;
+          adminSdkWorked = true;
+          if (finalUid !== SUPER_ADMIN_UID) {
+            await auth.updateUser(finalUid, {
+              password: temporaryPassword,
+              displayName: cleanName,
+            });
           }
         } else {
           throw authErr;

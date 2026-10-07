@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
-import { getAdminRequestContext, SUPER_ADMIN_UIDS } from '@/lib/api-auth';
+import { canManageUserProfile, getAdminRequestContext, SUPER_ADMIN_UIDS } from '@/lib/api-auth';
 
 export async function POST(req: Request) {
   try {
@@ -41,7 +41,26 @@ export async function POST(req: Request) {
     const canManageUser = async (targetUid: string): Promise<boolean> => {
       if (requester.isSuperAdmin) return true;
       const targetSnapshot = await db.collection('users').doc(targetUid).get();
-      return targetSnapshot.data()?.adminId === requester.uid;
+      const target = targetSnapshot.data();
+      if (target && canManageUserProfile(requester, target)) return true;
+      if (!requester.isBranch || (target && target.role !== 'user' && target.role !== 'staff')) return false;
+
+      const branchRoots = Array.from(new Set([
+        requester.uid,
+        requester.profile.branchId,
+        requester.profile.branchCode,
+        requester.profile.email,
+      ].filter((value): value is string => Boolean(value))));
+      const memberships = await Promise.all(
+        branchRoots.map((branchRoot) =>
+          db.collection('users').doc(branchRoot).collection('team_members').doc(targetUid).get()
+        )
+      );
+      return memberships.some((membership) =>
+        membership.exists &&
+        membership.data()?.status !== 'deleted' &&
+        membership.data()?.inviteStatus !== 'revoked'
+      );
     };
 
     const hardDeleteUser = async (targetUid: string): Promise<void> => {
@@ -54,6 +73,17 @@ export async function POST(req: Request) {
       const batch = db.batch();
       batch.delete(db.collection('users').doc(targetUid));
       batch.delete(db.collection('teamMembers').doc(targetUid));
+      if (requester.isBranch) {
+        const branchRoots = Array.from(new Set([
+          requester.uid,
+          requester.profile.branchId,
+          requester.profile.branchCode,
+          requester.profile.email,
+        ].filter((value): value is string => Boolean(value))));
+        branchRoots.forEach((branchRoot) => {
+          batch.delete(db.collection('users').doc(branchRoot).collection('team_members').doc(targetUid));
+        });
+      }
       await batch.commit();
       void db.collection('audit_logs').add({
         userId: requester.uid,
