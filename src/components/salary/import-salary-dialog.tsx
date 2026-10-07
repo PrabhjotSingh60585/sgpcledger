@@ -496,12 +496,12 @@ export function ImportSalaryDialog({
           if (!employerEpf && !epfDeduction && proratedBasic > 0) {
             const epfWage = Math.min(proratedBasic, 15000);
             employerEpf = proratedBasic >= 15000 ? 1800 : Math.round(epfWage * 0.12);
-            epfDeduction = employerEpf * 2;
+            epfDeduction = employerEpf;
           }
 
-          // If ESI is not given and basic <= 21000, calculate ESI (Employer 4%)
+          // If ESI is not given and basic <= 21000, calculate ESI (Employer 0.75%)
           if (!employerEsi && !esiDeduction && proratedBasic > 0 && proratedBasic <= 21000) {
-            employerEsi = Math.round(proratedBasic * 0.04);
+            employerEsi = Math.round(proratedBasic * 0.0075);
             esiDeduction = Math.round(proratedBasic * 0.0075);
           }
         } else if (isMonthlyRent && !tdsDeduction) {
@@ -823,7 +823,7 @@ export function ImportSalaryDialog({
       activeCols.push({ id: 'employerEpf', header: 'EMPLOYER EPF', width: 15 });
     }
     if (hasEmployerEsi) {
-      activeCols.push({ id: 'employerEsi', header: 'EMPLOYER ESI @ 4%', width: 18 });
+      activeCols.push({ id: 'employerEsi', header: 'EMPLOYER ESI @ 3.25%', width: 18 });
     }
     if (hasHra) {
       activeCols.push({ id: 'hra', header: 'HRA', width: 12 });
@@ -950,10 +950,10 @@ export function ImportSalaryDialog({
           medicalInitial +
           otherAllowancesInitial;
 
-        const empEpfInitial = epfInitial * 2;
-        // Employee ESI at 4%
+        const empEpfInitial = epfInitial;
+        // Employee ESI at 0.75%
         const empEsiInitial =
-          !isRent && base <= 21000 ? Math.round(base * 0.04) : 0;
+          !isRent && base <= 21000 ? Math.round(base * 0.0075) : 0;
         const tdsInitial = isRent ? Math.round(base * 0.01) : 0;
         const empAdvInfo = findActiveAdvancesForEmployee(emp, advances || []);
         const recoveryInitial =
@@ -1077,20 +1077,20 @@ export function ImportSalaryDialog({
                 f: isRent
                   ? `0`
                   : hasEmployerEpf
-                  ? `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}*2, 0)`
-                  : `IF(${colRef('base', r)}>=15000, 3600, ROUND(${colRef('prorated', r)}*0.24, 0))`,
+                  ? `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}, 0)`
+                  : `IF(${colRef('base', r)}>=15000, 1800, ROUND(${colRef('prorated', r)}*0.12, 0))`,
                 v: empEpfInitial,
               });
               break;
             case 'employeeEsi':
-              // Employee ESI at 4%
+              // Employee ESI at 0.75%
               rowCells.push({
                 t: 'n',
                 f: isRent || base > 21000
                   ? `0`
                   : hasEmployerEsi
-                  ? `IF(${colRef('employerEsi', r)}>0, ROUND(${colRef('prorated', r)}*0.04, 0), 0)`
-                  : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.04, 0), 0)`,
+                  ? `IF(${colRef('employerEsi', r)}>0, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`
+                  : `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`,
                 v: empEsiInitial,
               });
               break;
@@ -1169,7 +1169,7 @@ export function ImportSalaryDialog({
       const dummyEpf = 1800;
       const dummyEsi = 0; // > 21000
       const dummyGross = dummyProrated + dummyEpf;
-      const dummyEmpEpf = dummyEpf * 2;
+      const dummyEmpEpf = dummyEpf;
       const dummyNet = dummyGross - dummyEmpEpf;
       const r = 2;
 
@@ -1224,12 +1224,12 @@ export function ImportSalaryDialog({
             break;
           }
           case 'employeeEpf':
-            dummyRow.push({ t: 'n', f: `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}*2, 0)`, v: dummyEmpEpf });
+            dummyRow.push({ t: 'n', f: `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}, 0)`, v: dummyEmpEpf });
             break;
           case 'employeeEsi':
             dummyRow.push({
               t: 'n',
-              f: `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.04, 0), 0)`,
+              f: `IF(${colRef('base', r)}<=21000, ROUND(${colRef('prorated', r)}*0.0075, 0), 0)`,
               v: 0,
             });
             break;
@@ -1266,7 +1266,7 @@ export function ImportSalaryDialog({
 
     toast({
       title: 'Structure-Filtered Template Ready',
-      description: `Downloaded template showing only ${activeCols.length} applied columns for ${staffToExport.length} staff member(s) with live formulas, contract upto, 3.25% Employer ESI, and 4% Employee ESI.`,
+      description: `Downloaded template showing only ${activeCols.length} applied columns for ${staffToExport.length} staff member(s) with live formulas, contract upto, 3.25% Employer ESI, and 0.75% Employee ESI.`,
     });
   };
 
@@ -1292,9 +1292,9 @@ export function ImportSalaryDialog({
       // Employer ESI at 3.25%
       const esi = (!isRent && base <= 21000) ? Math.round(base * 0.0325) : 0;
       const gross = prorated + epf + esi;
-      const empEpf = epf * 2;
-      // Employee ESI at 4%
-      const empEsi = (!isRent && base <= 21000) ? Math.round(base * 0.04) : 0;
+      const empEpf = epf;
+      // Employee ESI at 0.75%
+      const empEsi = (!isRent && base <= 21000) ? Math.round(base * 0.0075) : 0;
       const tds = isRent ? Math.round(base * 0.01) : 0;
       const totalDed = empEpf + empEsi + tds;
       const net = gross - totalDed;
@@ -1960,7 +1960,7 @@ export function ImportSalaryDialog({
                       Auto-Calculate Missing Components
                     </Label>
                     <p className="text-[11px] text-muted-foreground leading-relaxed">
-                      Computes EPF (12%), ESI (Employer 4% / Employee 0.75%), TDS, and proration when missing from Excel.
+                      Computes EPF (12%), ESI (Employer 3.25% / Employee 0.75%), TDS, and proration when missing from Excel.
                     </p>
                   </div>
                 </div>

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import * as React from 'react';
 import {
@@ -69,7 +69,7 @@ export function StatutoryPaymentDialog({
       const epf = Number(s.epfDeduction) || 0;
       const empEpf = Number(s.employerEpf) || Math.round(epf / 2);
       const esi = Number(s.esiDeduction) || 0;
-      const empEsi = Number(s.employerEsi) || Math.round(esi * 0.8125);
+      const empEsi = Number(s.employerEsi) || esi;
       const tds = Number(s.tdsDeduction) || 0;
 
       if (epf > 0) {
@@ -246,7 +246,7 @@ export function StatutoryPaymentDialog({
               >
                 <div className="flex items-center justify-between mb-2">
                   <Badge className="bg-purple-600 text-white font-black text-[9px] uppercase">
-                    EPF (24% + 12%)
+                    EPF (12% Employee + 12% Employer)
                   </Badge>
                   <ShieldCheck className="h-4 w-4 text-purple-600" />
                 </div>
@@ -258,7 +258,7 @@ export function StatutoryPaymentDialog({
                     ₹{statutoryTotals.totalEpf.toLocaleString('en-IN')}
                   </div>
                   <div className="text-[11px] text-slate-600 font-medium">
-                    Employee (24%): ₹{statutoryTotals.totalEmployeeEpf.toLocaleString('en-IN')}
+`                    Employee (12%): ₹{statutoryTotals.totalEmployeeEpf.toLocaleString('en-IN')}
                     <br />
                     Employer (12%): ₹{statutoryTotals.totalEmployerEpf.toLocaleString('en-IN')}
                   </div>
@@ -293,7 +293,7 @@ export function StatutoryPaymentDialog({
               >
                 <div className="flex items-center justify-between mb-2">
                   <Badge className="bg-emerald-600 text-white font-black text-[9px] uppercase">
-                    ESI (4% + 3.25%)
+                    ESI (0.75% Employee + 3.25% Employer)
                   </Badge>
                   <Building2 className="h-4 w-4 text-emerald-600" />
                 </div>
@@ -305,7 +305,7 @@ export function StatutoryPaymentDialog({
                     ₹{statutoryTotals.totalEsi.toLocaleString('en-IN')}
                   </div>
                   <div className="text-[11px] text-slate-600 font-medium">
-                    Employee (4%): ₹{statutoryTotals.totalEmployeeEsi.toLocaleString('en-IN')}
+`                    Employee (0.75%): ₹{statutoryTotals.totalEmployeeEsi.toLocaleString('en-IN')}
                     <br />
                     Employer (3.25%): ₹{statutoryTotals.totalEmployerEsi.toLocaleString('en-IN')}
                   </div>
@@ -501,3 +501,4 @@ export function StatutoryPaymentDialog({
     </>
   );
 }
+

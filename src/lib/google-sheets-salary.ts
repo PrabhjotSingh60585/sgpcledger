@@ -915,7 +915,7 @@ export function generateLiveSalaryGoogleSheetWorkbook({
 
     const epfCeiling = structEpfDed?.ceilingCap || structEpfEarning?.ceilingCap || 15000;
     const epfMax = Math.round(epfCeiling * 0.12);
-    const epfDedMax = Math.round(epfCeiling * 0.24);
+    const epfDedMax = Math.round(epfCeiling * 0.12);
 
     const esiCeiling = structEsiDed?.ceilingCap || structEsiEarning?.ceilingCap || 21000;
 
@@ -958,7 +958,7 @@ export function generateLiveSalaryGoogleSheetWorkbook({
       otherAllowancesInitial;
 
     // Deductions Initial (0 if no structure applied)
-    const empEpfInitial = hasEpfInStruct ? epfInitial * 2 : 0;
+    const empEpfInitial = hasEpfInStruct ? epfInitial : 0;
     const empEsiInitial = hasEsiInStruct && !isRent && base <= 21000 ? Math.round(base * 0.0075) : 0;
     const tdsInitial = isRent ? Math.round(base * 0.01) : (existing?.tdsDeduction || 0);
     const profTaxInitial = existing?.professionalTax || 0;
@@ -1091,8 +1091,8 @@ export function generateLiveSalaryGoogleSheetWorkbook({
             f: (!hasEpfInStruct || isRent)
               ? '0'
               : hasEmployerEpf
-              ? `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}*2, 0)`
-              : `IF(${colRef('base', r)}>=${epfCeiling}, ${epfDedMax}, ROUND(${colRef('prorated', r)}*0.24, 0))`,
+              ? `IF(${colRef('employerEpf', r)}>0, ${colRef('employerEpf', r)}, 0)`
+              : `IF(${colRef('base', r)}>=${epfCeiling}, ${epfDedMax}, ROUND(${colRef('prorated', r)}*0.12, 0))`,
             v: empEpfInitial,
           });
           break;
