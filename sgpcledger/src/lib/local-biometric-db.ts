@@ -198,6 +198,39 @@ export function getLocalBiometricPunches(limit = 100, options?: FetchBiometricOp
   return punches.slice(0, limit);
 }
 
+export function getBiometricMapping(biometricId: string): string | null {
+  try {
+    initDb();
+    const targetPath = getBiometricDbPath();
+    if (fs.existsSync(targetPath)) {
+      const data = fs.readFileSync(targetPath, 'utf-8');
+      const parsed = JSON.parse(data);
+      const mappings: Record<string, string> = parsed.mappings || {};
+      return mappings[biometricId] ?? null;
+    }
+    return null;
+  } catch (e) {
+    console.warn('[Local Biometric DB] Mapping read error:', e);
+    return null;
+  }
+}
+
+export function getAllBiometricMappings(): Record<string, string> {
+  try {
+    initDb();
+    const targetPath = getBiometricDbPath();
+    if (fs.existsSync(targetPath)) {
+      const data = fs.readFileSync(targetPath, 'utf-8');
+      const parsed = JSON.parse(data);
+      return parsed.mappings || {};
+    }
+    return {};
+  } catch (e) {
+    console.warn('[Local Biometric DB] Mapping read error:', e);
+    return {};
+  }
+}
+
 export function saveBiometricMapping(biometricId: string, employeeId: string): boolean {
   try {
     initDb();

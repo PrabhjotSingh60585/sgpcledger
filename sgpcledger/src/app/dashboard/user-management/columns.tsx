@@ -70,14 +70,11 @@ function StaffDossierLinkDialog({
       .map(canonicalBranchId)
   );
   const query = search.trim().toLowerCase();
+  // Show ALL staff dossiers so any account can be mapped to any staff ID.
+  // Same-branch matches float to the top; other branches follow alphabetically.
+  // Searching filters by staff ID / biometric / serial / user ID / name.
   const candidates = employees
     .filter((employee) => {
-      const employeeBranchIds = [employee.branchId, (employee as Employee & { branchCode?: string }).branchCode]
-        .filter((value): value is string => Boolean(value))
-        .map(canonicalBranchId);
-      if (targetBranchIds.size && !employeeBranchIds.some((branchId) => targetBranchIds.has(branchId))) {
-        return false;
-      }
       if (!query) return true;
       return [
         employee.employeeId,
@@ -89,7 +86,22 @@ function StaffDossierLinkDialog({
         employee.designation,
       ].some((value) => String(value || '').toLowerCase().includes(query));
     })
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => {
+      const aBranchIds = [a.branchId, (a as Employee & { branchCode?: string }).branchCode]
+        .filter((value): value is string => Boolean(value))
+        .map(canonicalBranchId);
+      const bBranchIds = [b.branchId, (b as Employee & { branchCode?: string }).branchCode]
+        .filter((value): value is string => Boolean(value))
+        .map(canonicalBranchId);
+      const aInBranch = targetBranchIds.size
+        ? aBranchIds.some((branchId) => targetBranchIds.has(branchId))
+        : true;
+      const bInBranch = targetBranchIds.size
+        ? bBranchIds.some((branchId) => targetBranchIds.has(branchId))
+        : true;
+      if (aInBranch !== bInBranch) return aInBranch ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
 
   const getStaffId = (employee: Employee) =>
     employee.employeeId || (employee.srNo ? `#${employee.srNo}` : employee.biometricId || employee.id);
@@ -127,7 +139,7 @@ function StaffDossierLinkDialog({
         <DialogHeader>
           <DialogTitle>Link account to staff dossier</DialogTitle>
           <DialogDescription>
-            Search all staff records in this account&apos;s branch by any staff ID, biometric ID, serial number, linked user ID, or name. Existing links can be reassigned.
+            Search all staff records by any staff ID, biometric ID, serial number, linked user ID, or name. All staff are listed — same-branch matches appear first. Selecting one maps this account to that staff dossier so it inherits that staff ID&apos;s data access. Existing links can be reassigned.
           </DialogDescription>
         </DialogHeader>
         <div className="relative">
@@ -147,32 +159,44 @@ function StaffDossierLinkDialog({
                 (candidate) =>
                   candidate.id === employee.branchId || candidate.branchId === employee.branchId
               );
+              const isCurrent = employee.id === linkedEmployeeId;
+              const isLinkedElsewhere = Boolean(employee.userId) && employee.userId !== member.id;
               return (
                 <Button
                   key={employee.id}
                   type="button"
-                  variant="outline"
-                  disabled={isSaving || employee.id === linkedEmployeeId}
+                  variant={isCurrent ? 'default' : 'outline'}
+                  disabled={isSaving || isCurrent}
                   onClick={() => void handleLink(employee)}
                   className="h-auto w-full justify-between gap-3 whitespace-normal p-3 text-left"
+                  title={`Map this account to ${employee.name} (${getStaffId(employee)}) for staff-ID data access`}
                 >
                   <span className="min-w-0">
-                    <span className="block truncate text-xs font-bold">{employee.name}</span>
+                    <span className="block truncate text-xs font-bold">
+                      {employee.name}
+                      {isCurrent ? ' · (currently mapped)' : ''}
+                    </span>
                     <span className="block truncate text-[10px] text-muted-foreground">
                       Staff ID: {getStaffId(employee)} · {employee.designation}
                     </span>
+                    <span className="block truncate text-[9px] text-muted-foreground">
+                      {(branch as any)?.name || branch?.branchId || employee.branchId || 'No branch'}
+                      {isLinkedElsewhere ? ` · already mapped (reassign on select)` : ''}
+                    </span>
                   </span>
-                  <span className="shrink-0 text-[9px] text-muted-foreground">
-                    {employee.userId && employee.userId !== member.id
-                      ? `Linked to ${employee.userId.slice(0, 8)}…`
-                      : branch?.branchId || employee.branchId}
+                  <span className="shrink-0 text-[9px] font-bold text-muted-foreground">
+                    {isCurrent
+                      ? 'Mapped ✓'
+                      : isLinkedElsewhere
+                      ? `Reassign`
+                      : `Map →`}
                   </span>
                 </Button>
               );
             })
           ) : (
             <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-              No unlinked staff dossiers match this branch and search.
+              No staff dossiers match this search. Try a different staff ID or name.
             </p>
           )}
         </div>
