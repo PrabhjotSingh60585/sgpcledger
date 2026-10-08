@@ -1277,15 +1277,26 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const employeeSnapshot = await transaction.get(employeeRef);
 
       if (!userSnapshot.exists()) {
-        throw new Error('The user account no longer exists.');
+        // Team-member-only logins (users/<branch>/team_members or legacy
+        // teamMembers) have no top-level users doc. Create the link doc via
+        // merge-set instead of failing the whole Branch mapping.
+        transaction.set(userRef, {
+          linkedEmployeeDocId: employeeId,
+          employeeId,
+        }, { merge: true });
+      } else {
+        transaction.update(userRef, {
+          linkedEmployeeDocId: employeeId,
+          employeeId,
+        });
       }
       if (!employeeSnapshot.exists()) {
         throw new Error('The staff dossier no longer exists.');
       }
 
       const employeeData = employeeSnapshot.data();
-      const previousEmployeeId =
-        userSnapshot.data().linkedEmployeeDocId || userSnapshot.data().employeeId;
+      const prevLink = userSnapshot.exists() ? (userSnapshot.data() as any) : null;
+      const previousEmployeeId = prevLink?.linkedEmployeeDocId || prevLink?.employeeId;
       const previousEmployeeRef = previousEmployeeId && previousEmployeeId !== employeeId
         ? doc(db, 'employees', previousEmployeeId)
         : null;
@@ -1322,13 +1333,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         }
       }
 
-      transaction.update(userRef, {
-        linkedEmployeeDocId: employeeId,
-        employeeId,
-      });
       transaction.update(employeeRef, {
         userId,
-        userEmail: userSnapshot.data().email || null,
+        userEmail: (userSnapshot.exists() ? (userSnapshot.data() as any)?.email : null) || null,
         hasUserAccount: true,
         onboardedAt: new Date().toISOString(),
       });

@@ -27,7 +27,7 @@ import { useToast } from '@/hooks/use-toast';
  * automatic selection when that login requests leave.
  */
 export function MapRosterUserDialog() {
-  const { employees, allUsers, branches, linkEmployeeToUser, currentUserRole, currentUserProfile } = useData();
+  const { employees, allUsers, teamMembers, branches, linkEmployeeToUser, currentUserRole, currentUserProfile } = useData();
   const { toast } = useToast();
 
   const [open, setOpen] = React.useState(false);
@@ -47,30 +47,84 @@ export function MapRosterUserDialog() {
     [employees, selectedEmployeeId]
   );
 
+  const normBranch = React.useCallback((value?: string) => String(value || '').trim().toLowerCase(), []);
+
   const canonicalBranchId = React.useCallback(
     (branchId?: string) => {
       if (!branchId) return '';
-      return branches.find((branch) => branch.id === branchId || branch.branchId === branchId)?.id || branchId;
+      const needle = String(branchId).trim().toLowerCase();
+      const hit = branches.find(
+        (branch) =>
+          String(branch.id || '').toLowerCase() === needle ||
+          String((branch as any).branchId || '').toLowerCase() === needle
+      );
+      return hit ? hit.id : String(branchId).trim();
     },
     [branches]
   );
+
+  const directoryPool = React.useMemo(() => {
+    const byUid = new Map<string, any>();
+    (allUsers || []).forEach((u: any) => {
+      if (u?.uid) byUid.set(String(u.uid), u);
+    });
+    // Branch team records (users/<branch>/team_members + legacy teamMembers)
+    // often hold the staff logins that never got a top-level users doc.
+    // Include them so "Map User ID" never shows an empty directory.
+    ((teamMembers || []) as any[]).forEach((m: any) => {
+      const uid = String(m?.id || m?.uid || '');
+      if (!uid || byUid.has(uid)) return;
+      byUid.set(uid, {
+        uid,
+        displayName: m.name || m.displayName || uid,
+        name: m.name,
+        email: m.email || '',
+        role: m.systemRole === 'staff' || m.role === 'staff' ? 'staff' : 'user',
+        designation: m.role && m.role !== 'user' && m.role !== 'staff' ? m.role : undefined,
+        branchId: m.branchId,
+        branchCode: m.branchCode,
+        linkedEmployeeDocId: (m as any).linkedEmployeeDocId,
+        employeeId: (m as any).employeeId,
+      });
+    });
+    return Array.from(byUid.values());
+  }, [allUsers, teamMembers]);
 
   const query = search.trim().toLowerCase();
 
   const candidates = React.useMemo(() => {
     if (!selectedEmployee) return [];
     const employeeBranchId = canonicalBranchId(selectedEmployee.branchId);
-    return (allUsers || [])
-      .filter((candidate) => {
-        if (!candidate.uid || !['user', 'staff'].includes(candidate.role || '')) return false;
+    const employeeBranchNorm = normBranch(employeeBranchId);
+    return (directoryPool || [])
+      .filter((candidate: any) => {
+        if (!candidate.uid) return false;
+        const role = String(candidate.role || '').toLowerCase();
+        // Team-member records may carry designation in `role`; treat them as staff
+        // unless they are privileged accounts.
+        if (['admin', 'branch', 'branch_manager', 'superadmin', 'super-admin'].includes(role)) return false;
         const linkedEmployeeId = candidate.linkedEmployeeDocId || candidate.employeeId;
         const isAlreadyLinkedToThisEmployee =
-          candidate.uid === selectedEmployee.userId || linkedEmployeeId === selectedEmployee.id;
-        if (!isAlreadyLinkedToThisEmployee && employeeBranchId) {
+          candidate.uid === (selectedEmployee as any).userId || linkedEmployeeId === selectedEmployee.id;
+        if (isAlreadyLinkedToThisEmployee) return true;
+        // Branch scoping: compare case-insensitively, and also accept raw
+        // branchCode matches (some staff docs only carry a code, not the UID).
+        // If the employee itself has no branch, show everything.
+        if (employeeBranchNorm) {
           const accountBranchIds = [candidate.branchId, candidate.branchCode]
             .filter((id): id is string => Boolean(id))
-            .map(canonicalBranchId);
-          if (!accountBranchIds.includes(employeeBranchId)) return false;
+            .map((id) => normBranch(canonicalBranchId(id)));
+          const rawCodes = [candidate.branchId, candidate.branchCode].map(normBranch);
+          const empRaw = normBranch((selectedEmployee as any).branchId);
+          if (
+            !accountBranchIds.includes(employeeBranchNorm) &&
+            !(empRaw && rawCodes.includes(empRaw))
+          ) {
+            // Fallback: never hide an already-mapped-or-searching candidate just
+            // because branch metadata is missing on the account.
+            const hasAnyBranch = accountBranchIds.some(Boolean);
+            if (hasAnyBranch) return false;
+          }
         }
         if (!query) return true;
         return [
@@ -81,10 +135,10 @@ export function MapRosterUserDialog() {
           candidate.designation,
         ].some((value) => String(value || '').toLowerCase().includes(query));
       })
-      .sort((a, b) =>
+      .sort((a: any, b: any) =>
         (a.displayName || a.name || a.email || a.uid).localeCompare(b.displayName || b.name || b.email || b.uid)
       );
-  }, [allUsers, selectedEmployee, canonicalBranchId, query]);
+  }, [directoryPool, selectedEmployee, canonicalBranchId, normBranch, query]);
 
   const handleLink = async (candidateUid: string, candidateName: string) => {
     if (!selectedEmployee) return;
