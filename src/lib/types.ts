@@ -1812,6 +1812,13 @@ export type SurveyForm = {
   instructions?: string;
   category?: 'Infrastructure' | 'Academic' | 'Audit & Inventory' | 'Religious & Langar' | 'General';
   targetBranchIds: string[]; // ['all'] or array of specific branch IDs
+  // Two-level Google-Form flow:
+  // - audience 'branches': Admin/Head-office form, filled once per branch.
+  // - audience 'staff': Branch form, filled once per staff member (branch can create for its staff).
+  audience?: 'branches' | 'staff';
+  createdByRole?: 'admin' | 'branch' | 'staff' | string;
+  ownerBranchId?: string; // branch that created a staff-level form
+  ownerBranchName?: string;
   deadline: string; // ISO date string or YYYY-MM-DD
   repeatFrequency: SurveyRepeatFrequency;
   status: SurveyFormStatus;
@@ -1834,10 +1841,12 @@ export type SurveyAttachment = {
 export type SurveyResponseStatus = 'draft' | 'submitted';
 
 export type SurveyResponse = {
-  id: string; // `${surveyId}_${branchId}`
+  id: string; // `${surveyId}_${branchId}` for branch forms, `${surveyId}_${branchId}_${staffKey}` for staff forms
   surveyId: string;
   branchId: string;
   branchName: string;
+  staffKey?: string; // employee/user id when audience === 'staff'
+  staffName?: string;
   status: SurveyResponseStatus;
   answers: Record<string, any>; // questionId -> answer (string, number, boolean, string[])
   attachments?: Record<string, SurveyAttachment[]>; // questionId -> array of attachments

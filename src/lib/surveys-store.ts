@@ -18,11 +18,38 @@ const LOCAL_RESPONSES_KEY = 'sgpc_survey_responses_cache';
 // Pre-built SGPC Institutional Templates
 export const PREBUILT_SURVEY_TEMPLATES: Omit<SurveyForm, 'id' | 'createdAt' | 'updatedAt' | 'createdBy'>[] = [
   {
+    title: 'Staff Profile & Posting Details (Branch → Staff)',
+    punjabiTitle: 'ਸਟਾਫ ਵੇਰਵਾ ਫਾਰਮ',
+    description: 'Branch collects posting, qualification, contact and bank details from each staff member (Google-Form style).',
+    instructions: 'Each staff member fills one response with verified personal and posting details.',
+    category: 'General',
+    audience: 'staff',
+    targetBranchIds: ['all'],
+    deadline: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    repeatFrequency: 'none',
+    status: 'published',
+    isTemplate: true,
+    questions: [
+      { id: 'qs_name', type: 'text', label: 'Full Name (as per record)', required: true, placeholder: 'e.g. Jaspreet Kaur' },
+      { id: 'qs_father', type: 'text', label: 'Father / Husband Name', required: false },
+      { id: 'qs_designation', type: 'text', label: 'Designation / Post', required: true },
+      { id: 'qs_subject', type: 'text', label: 'Subject / Duty assigned', required: false },
+      { id: 'qs_phone', type: 'text', label: 'Mobile Number', required: true, placeholder: '10-digit mobile' },
+      { id: 'qs_address', type: 'textarea', label: 'Current Address', required: false },
+      { id: 'qs_qualification', type: 'text', label: 'Highest Qualification', required: false },
+      {
+        id: 'qs_docs_ok', type: 'boolean', label: 'DMC + Joining Report submitted?', required: true,
+      },
+      { id: 'qs_remarks', type: 'textarea', label: 'Remarks / Requirements', required: false },
+    ],
+  },
+  {
     title: 'Annual Infrastructure Report 2026',
     punjabiTitle: 'ਸਲਾਨਾ ਬੁਨਿਆਦੀ ਢਾਂਚਾ ਰਿਪੋਰਟ ੨੦੨੬',
     description: 'Comprehensive audit of institutional infrastructure, student strength, classrooms, and digital lab facilities across all SGPC branches.',
     instructions: 'Please enter verified figures as of the current academic term. Attach valid certificates where requested.',
     category: 'Infrastructure',
+    audience: 'branches',
     targetBranchIds: ['all'],
     deadline: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
     repeatFrequency: 'yearly',

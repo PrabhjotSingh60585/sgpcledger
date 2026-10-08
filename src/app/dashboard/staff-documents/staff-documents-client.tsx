@@ -37,7 +37,6 @@ import { StaffDocumentPreviewDialog } from '@/components/staff-documents/staff-d
 import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-documents-dialog';
 import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
-import { MapRosterUserDialog } from '@/components/staff-documents/map-roster-user-dialog';
 import { BulkUpdateStaffDossierDialog } from '@/components/staff-documents/bulk-update-staff-dossier-dialog';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 import { ProfileUpdatesApprovalTab } from '@/components/staff-documents/profile-updates-approval-tab';
@@ -740,7 +739,6 @@ export function StaffDocumentsClient() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <MapRosterUserDialog />
               <AddStaffDossierDialog />
             </div>
           </div>

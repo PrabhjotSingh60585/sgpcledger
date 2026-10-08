@@ -126,6 +126,7 @@ export function SurveysClient() {
 
   // Form builder state
   const [builderId, setBuilderId] = React.useState<string>('');
+  const [builderAudience, setBuilderAudience] = React.useState<'branches' | 'staff'>('branches');
   const [builderTitle, setBuilderTitle] = React.useState<string>('');
   const [builderPunjabiTitle, setBuilderPunjabiTitle] = React.useState<string>('');
   const [builderDescription, setBuilderDescription] = React.useState<string>('');
@@ -185,10 +186,34 @@ export function SurveysClient() {
     return surveys.find((s) => s.id === selectedSurveyId) || surveys[0] || null;
   }, [surveys, selectedSurveyId]);
 
+  const effectiveRoleLower = String(effectiveRole || '').toLowerCase();
+  // Staff-level login: directory user linked to a roster employee (role user/staff) — fills branch staff forms.
+  const staffBranchId = currentUserProfile?.branchId || currentBranchId;
+  const staffKey = currentUser?.uid || currentUserProfile?.uid || userEmail || 'staff_self';
+  const staffName = currentUserProfile?.displayName || currentUser?.displayName || currentUserProfile?.email || userEmail || 'Staff Member';
+  const isStaffUser = !isAdmin && !isBranchUser && ['user', 'staff'].includes(effectiveRoleLower);
+  const canBuildForms = isAdmin || isBranchUser;
+
   // Filtered surveys list for "My Forms" tab
   const visibleSurveys = React.useMemo(() => {
     return surveys.filter((s) => {
+      const audience = (s as any).audience || 'branches';
+      if (isStaffUser) {
+        // Staff login: only staff-audience forms of own branch.
+        if (audience !== 'staff') return false;
+        const owner = (s as any).ownerBranchId;
+        if (owner && owner !== staffBranchId) return false;
+        if (s.status === 'draft') return false;
+        return true;
+      }
       if (!isAdmin) {
+        // Branch login: admin branch-forms targeted to it + own staff-forms.
+        if (audience === 'staff') {
+          const owner = (s as any).ownerBranchId;
+          if (owner && owner !== currentBranchId) return false;
+          if (s.status === 'draft') return false;
+          return true;
+        }
         // Branch user: only assigned surveys
         const isTargeted = s.targetBranchIds.includes('all') || s.targetBranchIds.includes(currentBranchId);
         if (!isTargeted || s.status === 'draft') return false;
@@ -206,12 +231,18 @@ export function SurveysClient() {
         return text.includes('fee') || text.includes('account') || text.includes('audit') || text.includes('bank') || text.includes('cash');
       }
       if (categoryFilter === 'pending') {
+        if ((s as any).audience === 'staff' && isStaffUser) {
+          const mine = responses.find(
+            (r) => r.surveyId === s.id && r.branchId === staffBranchId && (r as any).staffKey === staffKey
+          );
+          return !mine || mine.status === 'draft';
+        }
         const resp = responses.find((r) => r.surveyId === s.id && r.branchId === currentBranchId);
         return !resp || resp.status === 'draft';
       }
       return true;
     });
-  }, [surveys, isAdmin, currentBranchId, categoryFilter, responses]);
+  }, [surveys, isAdmin, isBranchUser, isStaffUser, currentBranchId, staffBranchId, staffKey, categoryFilter, responses]);
 
   // Helper: check response status for a specific branch & survey
   const getBranchResponse = React.useCallback(
@@ -228,10 +259,15 @@ export function SurveysClient() {
     return deadline < Date.now();
   };
 
-  // Open Form Filler for current branch
+  // Open Form Filler for current branch / staff member
   const handleOpenFillForm = (survey: SurveyForm) => {
     setActiveFillSurvey(survey);
-    const existing = getBranchResponse(survey.id, currentBranchId);
+    const audience = (survey as any).audience || 'branches';
+    const branch = audience === 'staff' && isStaffUser ? staffBranchId : currentBranchId;
+    const existing =
+      audience === 'staff' && isStaffUser
+        ? responses.find((r) => r.surveyId === survey.id && r.branchId === branch && (r as any).staffKey === staffKey)
+        : getBranchResponse(survey.id, branch);
     if (existing) {
       setActiveFillAnswers({ ...existing.answers });
       setActiveFillAttachments({ ...(existing.attachments || {}) });
@@ -272,17 +308,24 @@ export function SurveysClient() {
 
     setIsSubmittingResponse(true);
     try {
-      const respId = `${activeFillSurvey.id}_${currentBranchId}`;
+      const audience = ((activeFillSurvey as any).audience || 'branches') as 'branches' | 'staff';
+      const branch = audience === 'staff' && isStaffUser ? staffBranchId : currentBranchId;
+      const branchLabel = audience === 'staff' && isStaffUser ? currentBranchName : currentBranchName;
+      const respId =
+        audience === 'staff' && isStaffUser
+          ? `${activeFillSurvey.id}_${branch}_${staffKey}`
+          : `${activeFillSurvey.id}_${branch}`;
       const payload: SurveyResponse = {
         id: respId,
         surveyId: activeFillSurvey.id,
-        branchId: currentBranchId,
-        branchName: currentBranchName,
+        branchId: branch,
+        branchName: branchLabel,
+        ...(audience === 'staff' && isStaffUser ? { staffKey, staffName } : {}),
         status,
         answers: activeFillAnswers,
         attachments: activeFillAttachments,
         submittedBy: currentUser?.uid || 'branch_user',
-        submittedByName: currentUserProfile?.displayName || currentUser?.displayName || 'Branch Staff',
+        submittedByName: (audience === 'staff' && isStaffUser ? staffName : currentUserProfile?.displayName || currentUser?.displayName || 'Branch Staff') as string,
         submittedByRole: effectiveRole,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -345,6 +388,7 @@ export function SurveysClient() {
   const initFormBuilder = (template?: typeof PREBUILT_SURVEY_TEMPLATES[0]) => {
     if (template) {
       setBuilderId(`srv_${Date.now()}`);
+      setBuilderAudience(((template as any).audience || 'branches') as 'branches' | 'staff');
       setBuilderTitle(template.title);
       setBuilderPunjabiTitle(template.punjabiTitle || '');
       setBuilderDescription(template.description);
@@ -357,6 +401,8 @@ export function SurveysClient() {
       setBuilderQuestions([...template.questions]);
     } else {
       setBuilderId(`srv_${Date.now()}`);
+      // Branch logins default to staff forms; admins default to branch forms.
+      setBuilderAudience(isAdmin ? 'branches' : 'staff');
       setBuilderTitle('');
       setBuilderPunjabiTitle('');
       setBuilderDescription('');
@@ -396,6 +442,14 @@ export function SurveysClient() {
 
   // Save Form from Builder
   const handleSaveFormBuilder = async (publish: boolean = true) => {
+    if (!isAdmin && builderAudience !== 'staff') {
+      toast({
+        title: 'Branch forms are staff-only',
+        description: 'Branch login can only create Branch → Staff forms. Admin creates Admin → Branch forms.',
+        variant: 'destructive',
+      });
+      return;
+    }
     if (!builderTitle.trim()) {
       toast({
         title: isPunjabi ? 'ਟਾਈਟਲ ਲਾਜ਼ਮੀ ਹੈ' : 'Title Required',
@@ -414,6 +468,7 @@ export function SurveysClient() {
       return;
     }
 
+    const audience = builderAudience;
     const newForm: SurveyForm = {
       id: builderId || `srv_${Date.now()}`,
       title: builderTitle.trim(),
@@ -421,6 +476,10 @@ export function SurveysClient() {
       description: builderDescription.trim(),
       instructions: builderInstructions.trim() || undefined,
       category: builderCategory,
+      audience,
+      createdByRole: (isAdmin ? 'admin' : 'branch') as any,
+      ownerBranchId: audience === 'staff' ? currentBranchId : undefined,
+      ownerBranchName: audience === 'staff' ? currentBranchName : undefined,
       deadline: builderDeadline || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
       repeatFrequency: builderRepeat,
       status: publish ? 'published' : 'draft',
@@ -556,14 +615,14 @@ export function SurveysClient() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            {isAdmin && (
+            {(isAdmin || isBranchUser) && (
               <>
                 <Button
                   onClick={() => initFormBuilder()}
                   className="bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold shadow-lg shadow-amber-500/20 gap-2 rounded-2xl h-11 px-5"
                 >
                   <Plus className="h-4 w-4" />
-                  {isPunjabi ? 'ਨਵਾਂ ਫਾਰਮ ਬਣਾਓ' : 'Create Form'}
+                  {isPunjabi ? 'ਨਵਾਂ ਫਾਰਮ ਬਣਾਓ' : isAdmin ? 'Create Form' : 'Create Staff Form'}
                 </Button>
                 <Button
                   variant="outline"
@@ -638,14 +697,14 @@ export function SurveysClient() {
               {isPunjabi ? 'ਵਿਸ਼ਲੇਸ਼ਣ ਅਤੇ ਰਿਪੋਰਟਾਂ' : 'Analytics & Charts'}
             </TabsTrigger>
 
-            {isAdmin && (
+            {(isAdmin || isBranchUser) && (
               <>
                 <TabsTrigger
                   value="builder"
                   className="rounded-xl px-4 py-2 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md"
                 >
                   <Plus className="h-4 w-4 text-amber-500" />
-                  {isPunjabi ? 'ਫਾਰਮ ਬਣਾਓ' : 'Create Form'}
+                  {isPunjabi ? 'ਫਾਰਮ ਬਣਾਓ' : isAdmin ? 'Create Form' : 'Staff Form Builder'}
                 </TabsTrigger>
 
                 <TabsTrigger
@@ -731,7 +790,13 @@ export function SurveysClient() {
             {visibleSurveys
               .filter((s) => s.title.toLowerCase().includes(searchQuery.toLowerCase()))
               .map((survey) => {
-                const branchResp = getBranchResponse(survey.id, currentBranchId);
+                const audience = ((survey as any).audience || 'branches') as 'branches' | 'staff';
+                const branchResp =
+                  audience === 'staff' && isStaffUser
+                    ? responses.find(
+                        (r) => r.surveyId === survey.id && r.branchId === staffBranchId && (r as any).staffKey === staffKey
+                      )
+                    : getBranchResponse(survey.id, currentBranchId);
                 const isCompleted = branchResp?.status === 'submitted';
                 const isDraft = branchResp?.status === 'draft';
                 const isOverdue = isSurveyOverdue(survey.deadline);
@@ -805,6 +870,23 @@ export function SurveysClient() {
                             {isPunjabi ? 'ਕੁੱਲ ਪ੍ਰਸ਼ਨ' : 'Questions'}:
                           </span>
                           <span className="font-bold">{survey.questions.length} Questions</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Badge
+                            variant="outline"
+                            className={
+                              audience === 'staff'
+                                ? 'text-[9px] font-black uppercase tracking-wider border-emerald-300 text-emerald-700'
+                                : 'text-[9px] font-black uppercase tracking-wider border-indigo-300 text-indigo-700'
+                            }
+                          >
+                            {audience === 'staff' ? 'Branch → Staff' : 'Admin → Branch'}
+                          </Badge>
+                          {(survey as any).ownerBranchName && audience === 'staff' && (
+                            <span className="text-[10px] font-semibold text-slate-500 truncate">
+                              {(survey as any).ownerBranchName}
+                            </span>
+                          )}
                         </div>
 
                         {/* Admin Stats vs Branch User status */}
@@ -957,7 +1039,46 @@ export function SurveysClient() {
                     variant="outline"
                     onClick={() => {
                       if (!currentSelectedSurvey) return;
-                      exportSurveyResponsesCSV(currentSelectedSurvey, availableBranches, responses);
+                      if (((currentSelectedSurvey as any).audience || 'branches') === 'staff') {
+                        const rows = responses.filter((r) => r.surveyId === currentSelectedSurvey.id);
+                        const headers = [
+                          'Staff Name',
+                          'Branch Name',
+                          'Status',
+                          'Submission Date',
+                          'Submitted By',
+                          ...currentSelectedSurvey.questions.map((q) => `"${q.label.replace(/"/g, '""')}"`),
+                        ];
+                        const lines = [headers.join(',')];
+                        rows.forEach((r) => {
+                          const vals = currentSelectedSurvey.questions.map((q) => {
+                            const v = (r.answers || {})[q.id];
+                            if (v === undefined || v === null || v === '') return '"—"';
+                            if (typeof v === 'boolean') return v ? '"Yes"' : '"No"';
+                            if (Array.isArray(v)) return `"${v.join('; ').replace(/"/g, '""')}"`;
+                            return `"${String(v).replace(/"/g, '""')}"`;
+                          });
+                          lines.push(
+                            [
+                              `"${String((r as any).staffName || r.submittedByName || '').replace(/"/g, '""')}"`,
+                              `"${String(r.branchName || '').replace(/"/g, '""')}"`,
+                              `"${r.status}"`,
+                              `"${r.submittedAt ? new Date(r.submittedAt).toLocaleDateString() : '—'}"`,
+                              `"${String(r.submittedByName || r.submittedBy || '').replace(/"/g, '""')}"`,
+                              ...vals,
+                            ].join(',')
+                          );
+                        });
+                        const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + encodeURIComponent(lines.join('\n'));
+                        const link = document.createElement('a');
+                        link.setAttribute('href', csvContent);
+                        link.setAttribute('download', `${currentSelectedSurvey.title.replace(/[^a-zA-Z0-9_-]/g, '_')}_Staff_Responses.csv`);
+                        document.body.appendChild(link);
+                        link.click();
+                        document.body.removeChild(link);
+                      } else {
+                        exportSurveyResponsesCSV(currentSelectedSurvey, availableBranches, responses);
+                      }
                       toast({
                         title: 'Export Generated',
                         description: 'CSV spreadsheet downloaded successfully.',
@@ -1086,7 +1207,96 @@ export function SurveysClient() {
                   </TableHeader>
 
                   <TableBody>
-                    {surveyMetrics.targetedBranches
+                    {(() => {
+                      const isStaffMatrix =
+                        ((currentSelectedSurvey as any).audience || 'branches') === 'staff';
+                      if (isStaffMatrix) {
+                        const staffRows = responses.filter((r) => r.surveyId === currentSelectedSurvey.id);
+                        const filtered =
+                          statusFilter === 'all'
+                            ? staffRows
+                            : staffRows.filter((r) =>
+                                statusFilter === 'submitted'
+                                  ? r.status === 'submitted'
+                                  : statusFilter === 'draft'
+                                    ? r.status === 'draft'
+                                    : r.status !== 'submitted'
+                              );
+                        if (!filtered.length) {
+                          return (
+                            <TableRow>
+                              <TableCell colSpan={8} className="text-center py-8 text-xs text-muted-foreground">
+                                No staff responses yet. Staff members of this branch fill the form from their login.
+                              </TableCell>
+                            </TableRow>
+                          );
+                        }
+                        return filtered.map((resp) => (
+                          <TableRow
+                            key={resp.id}
+                            className="hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors text-xs cursor-pointer group"
+                            onClick={() => {
+                              setViewingResponse({
+                                branchId: resp.branchId,
+                                branchName: `${(resp as any).staffName || resp.submittedByName || 'Staff'} · ${resp.branchName}`,
+                                response: resp,
+                                survey: currentSelectedSurvey,
+                              });
+                              setViewResponseModalOpen(true);
+                            }}
+                          >
+                            <TableCell className="font-bold py-3.5">
+                              <div className="flex items-center gap-2.5">
+                                <div
+                                  className={`h-2.5 w-2.5 rounded-full ${
+                                    resp.status === 'submitted'
+                                      ? 'bg-emerald-500 ring-2 ring-emerald-300'
+                                      : 'bg-amber-400'
+                                  }`}
+                                />
+                                <div>
+                                  <p className="font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 transition-colors">
+                                    {(resp as any).staffName || resp.submittedByName || 'Staff Member'}
+                                  </p>
+                                  <p className="text-[10px] text-slate-400 font-mono">{resp.branchName}</p>
+                                </div>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center">
+                              {resp.status === 'submitted' ? (
+                                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-300 font-black text-[11px] gap-1 px-2.5 py-0.5">
+                                  ✅ Completed
+                                </Badge>
+                              ) : (
+                                <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-300 font-bold text-[11px] gap-1 px-2.5 py-0.5">
+                                  📝 Draft
+                                </Badge>
+                              )}
+                            </TableCell>
+                            {currentSelectedSurvey.questions.slice(0, 4).map((q) => {
+                              const ans = resp?.answers?.[q.id];
+                              let displayVal = '—';
+                              if (ans !== undefined && ans !== null && ans !== '') {
+                                if (typeof ans === 'boolean') displayVal = ans ? 'Yes' : 'No';
+                                else if (Array.isArray(ans)) displayVal = ans.join(', ');
+                                else displayVal = String(ans);
+                              }
+                              return (
+                                <TableCell key={q.id} className="text-center font-bold text-slate-700 dark:text-slate-300">
+                                  <span className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">{displayVal}</span>
+                                </TableCell>
+                              );
+                            })}
+                            <TableCell className="text-center font-medium text-slate-500">
+                              {resp.submittedAt ? new Date(resp.submittedAt).toLocaleDateString() : '—'}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <span className="text-[11px] font-bold text-indigo-600">View →</span>
+                            </TableCell>
+                          </TableRow>
+                        ));
+                      }
+                      return surveyMetrics.targetedBranches
                       .filter((branch) => {
                         const resp = getBranchResponse(currentSelectedSurvey.id, branch.id);
                         if (statusFilter === 'submitted') return resp?.status === 'submitted';
@@ -1216,7 +1426,7 @@ export function SurveysClient() {
                             </TableCell>
                           </TableRow>
                         );
-                      })}
+                      })()}
                   </TableBody>
                 </Table>
               </div>
@@ -1227,7 +1437,7 @@ export function SurveysClient() {
         {/* ========================================================================= */}
         {/* TAB 3: CREATE / EDIT FORM BUILDER */}
         {/* ========================================================================= */}
-        {isAdmin && (
+        {(isAdmin || isBranchUser) && (
           <TabsContent value="builder" className="space-y-6 m-0">
             <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
               <div className="h-2 w-full bg-gradient-to-r from-amber-500 via-indigo-600 to-emerald-500" />
@@ -1267,6 +1477,37 @@ export function SurveysClient() {
               </CardHeader>
 
               <CardContent className="space-y-6">
+                {/* Audience: Admin->Branches vs Branch->Staff (Google-Form style) */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-900">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-black uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
+                      Who will fill this form?
+                    </Label>
+                    <Select
+                      value={builderAudience}
+                      onValueChange={(val: any) => setBuilderAudience(val)}
+                      disabled={!isAdmin}
+                    >
+                      <SelectTrigger className="text-xs font-bold rounded-xl bg-white dark:bg-slate-900">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="branches">Branches (Admin → Branch)</SelectItem>
+                        <SelectItem value="staff">Staff (Branch → Staff)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {!isAdmin && (
+                      <p className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-300">
+                        Branch login: this form opens for your own staff ({currentBranchName}).
+                      </p>
+                    )}
+                  </div>
+                  <div className="text-[11px] font-semibold text-indigo-900 dark:text-indigo-200 bg-white/60 dark:bg-slate-900/50 rounded-xl p-3 leading-relaxed">
+                    {builderAudience === 'staff'
+                      ? 'Branch → Staff: each staff member submits their own response. Branch sees all staff answers in one matrix.'
+                      : 'Admin → Branches: each branch submits one consolidated response. Head office tracks branch-wise completion.'}
+                  </div>
+                </div>
                 {/* Meta details */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-100 dark:border-slate-800">
                   <div className="space-y-1.5">
