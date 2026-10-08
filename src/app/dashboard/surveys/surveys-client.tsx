@@ -66,6 +66,99 @@ import {
   PREBUILT_SURVEY_TEMPLATES,
 } from '@/lib/surveys-store';
 
+function StaffSurveyRows({
+  survey,
+  responses,
+  statusFilter,
+  onView,
+}: {
+  survey: SurveyForm;
+  responses: SurveyResponse[];
+  statusFilter: string;
+  onView: (resp: SurveyResponse) => void;
+}) {
+  const staffRows = responses.filter((r) => r.surveyId === survey.id);
+  const filtered =
+    statusFilter === 'all'
+      ? staffRows
+      : staffRows.filter((r) =>
+          statusFilter === 'submitted'
+            ? r.status === 'submitted'
+            : statusFilter === 'draft'
+              ? r.status === 'draft'
+              : r.status !== 'submitted'
+        );
+  if (!filtered.length) {
+    return (
+      <TableRow>
+        <TableCell colSpan={8} className="text-center py-8 text-xs text-muted-foreground">
+          No staff responses yet. Staff members of this branch fill the form from their login.
+        </TableCell>
+      </TableRow>
+    );
+  }
+  return (
+    <>
+      {filtered.map((resp) => (
+        <TableRow
+          key={resp.id}
+          className="hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors text-xs cursor-pointer group"
+          onClick={() => onView(resp)}
+        >
+          <TableCell className="font-bold py-3.5">
+            <div className="flex items-center gap-2.5">
+              <div
+                className={`h-2.5 w-2.5 rounded-full ${
+                  resp.status === 'submitted'
+                    ? 'bg-emerald-500 ring-2 ring-emerald-300'
+                    : 'bg-amber-400'
+                }`}
+              />
+              <div>
+                <p className="font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 transition-colors">
+                  {(resp as any).staffName || resp.submittedByName || 'Staff Member'}
+                </p>
+                <p className="text-[10px] text-slate-400 font-mono">{resp.branchName}</p>
+              </div>
+            </div>
+          </TableCell>
+          <TableCell className="text-center">
+            {resp.status === 'submitted' ? (
+              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-300 font-black text-[11px] gap-1 px-2.5 py-0.5">
+                ✅ Completed
+              </Badge>
+            ) : (
+              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-300 font-bold text-[11px] gap-1 px-2.5 py-0.5">
+                📝 Draft
+              </Badge>
+            )}
+          </TableCell>
+          {survey.questions.slice(0, 4).map((q) => {
+            const ans = resp?.answers?.[q.id];
+            let displayVal = '—';
+            if (ans !== undefined && ans !== null && ans !== '') {
+              if (typeof ans === 'boolean') displayVal = ans ? 'Yes' : 'No';
+              else if (Array.isArray(ans)) displayVal = ans.join(', ');
+              else displayVal = String(ans);
+            }
+            return (
+              <TableCell key={q.id} className="text-center font-bold text-slate-700 dark:text-slate-300">
+                <span className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">{displayVal}</span>
+              </TableCell>
+            );
+          })}
+          <TableCell className="text-center font-medium text-slate-500">
+            {resp.submittedAt ? new Date(resp.submittedAt).toLocaleDateString() : '—'}
+          </TableCell>
+          <TableCell className="text-right">
+            <span className="text-[11px] font-bold text-indigo-600">View →</span>
+          </TableCell>
+        </TableRow>
+      ))}
+    </>
+  );
+}
+
 export function SurveysClient() {
   const { isPunjabi } = useLanguage();
   const { toast } = useToast();
@@ -1207,96 +1300,23 @@ export function SurveysClient() {
                   </TableHeader>
 
                   <TableBody>
-                    {(() => {
-                      const isStaffMatrix =
-                        ((currentSelectedSurvey as any).audience || 'branches') === 'staff';
-                      if (isStaffMatrix) {
-                        const staffRows = responses.filter((r) => r.surveyId === currentSelectedSurvey.id);
-                        const filtered =
-                          statusFilter === 'all'
-                            ? staffRows
-                            : staffRows.filter((r) =>
-                                statusFilter === 'submitted'
-                                  ? r.status === 'submitted'
-                                  : statusFilter === 'draft'
-                                    ? r.status === 'draft'
-                                    : r.status !== 'submitted'
-                              );
-                        if (!filtered.length) {
-                          return (
-                            <TableRow>
-                              <TableCell colSpan={8} className="text-center py-8 text-xs text-muted-foreground">
-                                No staff responses yet. Staff members of this branch fill the form from their login.
-                              </TableCell>
-                            </TableRow>
-                          );
-                        }
-                        return filtered.map((resp) => (
-                          <TableRow
-                            key={resp.id}
-                            className="hover:bg-slate-50 dark:hover:bg-slate-900/50 transition-colors text-xs cursor-pointer group"
-                            onClick={() => {
-                              setViewingResponse({
-                                branchId: resp.branchId,
-                                branchName: `${(resp as any).staffName || resp.submittedByName || 'Staff'} · ${resp.branchName}`,
-                                response: resp,
-                                survey: currentSelectedSurvey,
-                              });
-                              setViewResponseModalOpen(true);
-                            }}
-                          >
-                            <TableCell className="font-bold py-3.5">
-                              <div className="flex items-center gap-2.5">
-                                <div
-                                  className={`h-2.5 w-2.5 rounded-full ${
-                                    resp.status === 'submitted'
-                                      ? 'bg-emerald-500 ring-2 ring-emerald-300'
-                                      : 'bg-amber-400'
-                                  }`}
-                                />
-                                <div>
-                                  <p className="font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 transition-colors">
-                                    {(resp as any).staffName || resp.submittedByName || 'Staff Member'}
-                                  </p>
-                                  <p className="text-[10px] text-slate-400 font-mono">{resp.branchName}</p>
-                                </div>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-center">
-                              {resp.status === 'submitted' ? (
-                                <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-300 font-black text-[11px] gap-1 px-2.5 py-0.5">
-                                  ✅ Completed
-                                </Badge>
-                              ) : (
-                                <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-300 font-bold text-[11px] gap-1 px-2.5 py-0.5">
-                                  📝 Draft
-                                </Badge>
-                              )}
-                            </TableCell>
-                            {currentSelectedSurvey.questions.slice(0, 4).map((q) => {
-                              const ans = resp?.answers?.[q.id];
-                              let displayVal = '—';
-                              if (ans !== undefined && ans !== null && ans !== '') {
-                                if (typeof ans === 'boolean') displayVal = ans ? 'Yes' : 'No';
-                                else if (Array.isArray(ans)) displayVal = ans.join(', ');
-                                else displayVal = String(ans);
-                              }
-                              return (
-                                <TableCell key={q.id} className="text-center font-bold text-slate-700 dark:text-slate-300">
-                                  <span className="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">{displayVal}</span>
-                                </TableCell>
-                              );
-                            })}
-                            <TableCell className="text-center font-medium text-slate-500">
-                              {resp.submittedAt ? new Date(resp.submittedAt).toLocaleDateString() : '—'}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              <span className="text-[11px] font-bold text-indigo-600">View →</span>
-                            </TableCell>
-                          </TableRow>
-                        ));
-                      }
-                      return surveyMetrics.targetedBranches
+                    {((currentSelectedSurvey as any).audience || 'branches') === 'staff' ? (
+                      <StaffSurveyRows
+                        survey={currentSelectedSurvey}
+                        responses={responses}
+                        statusFilter={statusFilter}
+                        onView={(resp: any) => {
+                          setViewingResponse({
+                            branchId: resp.branchId,
+                            branchName: `${resp.staffName || resp.submittedByName || 'Staff'} · ${resp.branchName}`,
+                            response: resp,
+                            survey: currentSelectedSurvey,
+                          });
+                          setViewResponseModalOpen(true);
+                        }}
+                      />
+                    ) : (
+                      surveyMetrics.targetedBranches
                       .filter((branch) => {
                         const resp = getBranchResponse(currentSelectedSurvey.id, branch.id);
                         if (statusFilter === 'submitted') return resp?.status === 'submitted';
@@ -1426,7 +1446,8 @@ export function SurveysClient() {
                             </TableCell>
                           </TableRow>
                         );
-                      })()}
+                      })}
+                    )}
                   </TableBody>
                 </Table>
               </div>
