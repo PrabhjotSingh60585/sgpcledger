@@ -1,0 +1,60 @@
+﻿    label: 'Human Resources & Leaves',
+    iconName: 'Users',
+    items: [
+      { id: 'canManageStaffProfiles', label: 'Staff Profile Mgmt', description: 'Manage staff credentials and records' },
+      { id: 'canRequestStaffProfileUpdates', label: 'Staff Dossier Self-Service', description: 'Allow the linked staff account to view and submit non-salary dossier updates for HR and branch approval' },
+      { id: 'canVerifyStaffDocuments', label: 'Staff Document Verification', description: 'Audit, verify, approve, and reject staff academic DMCs, joining reports, and credential dossiers' },
+      { id: 'canVerifyStaffData', label: 'HR Profile Update Verification', description: 'Verify staff-submitted non-salary profile changes and forward them to the branch manager' },
+      { id: 'canApproveLeaves', label: 'Leave Authorization', description: 'Sanction or decline staff leave applications' },
+      { id: 'canViewLeaveHistory', label: 'View Leave History', description: 'Access comprehensive leave records' },
+    ],
+  },
+];
+
+export interface PredefinedPreset {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  badgeColor: string;
+  iconName: string;
+  duties: Record<string, boolean>;
+}
+
+export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
+  {
+    id: 'payroll_hr',
+    name: 'Payroll, HR & Treasury Officer',
+    tagline: 'Salary, HR & Financial Treasury Specialist',
+    description: 'Unified operational clearance for employee payroll, biometric logs, leave workflows, staff document audits, advances, cheques, budgets, grants, and treasury registries.',
+    badgeColor: 'bg-emerald-600 text-white border-emerald-600',
+    iconName: 'Wallet',
+    duties: {
+      canAccessDashboard: true,
+      canAccessReports: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canManageSalary: true,
+      canManageSalaryConfig: true,
+      canManageShifts: true,
+      canManageEmployeeGroups: true,
+      canManageEmployees: true,
+      canApplyBulkSettings: true,
+      canManageAttendance: true,
+      canProcessSalary: true,
+      canCalculateArrears: true,
+      canManageSalaryDrafts: true,
+      canManageSalaryApprovals: true,
+      canAccessSalaryReports: true,
+      canManageStaffProfiles: true,
+      canVerifyStaffDocuments: true,
+      canApproveLeaves: true,
+      canViewLeaveHistory: true,
+      // Financial Treasury Clearance
+      canManageAdvances: true,
+      canManageCheques: true,
+      canManageBudgets: true,
+      canManageGrants: true,
+      canManageBankDetails: true,
+      canManageBRS: true,

@@ -1,0 +1,11 @@
+﻿=== STAFF_SLIDE_FEATURES usages ===
+route.ts:5
+route.ts:7
+permissions-tab.tsx:52
+permissions-tab.tsx:224
+permission-presets.ts:29
+=== Staff ID / staff-id page ===
+C:\sgpcledger-main\sgpcledger\src\app\api\staff
+C:\sgpcledger-main\sgpcledger\src\app\dashboard\staff-documents
+C:\sgpcledger-main\sgpcledger\src\app\login\staff
+C:\sgpcledger-main\sgpcledger\src\components\staff-documents

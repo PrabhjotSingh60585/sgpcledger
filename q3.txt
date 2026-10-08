@@ -1,0 +1,23 @@
+﻿=== fleet-client 938-955 ===
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs font-black uppercase text-orange-950 dark:text-orange-200">
+                        Multiple Vehicle Registration Numbers *
+                      </Label>
+                      <Badge variant="secondary" className="text-[9px] font-mono bg-orange-100 text-orange-800 border-none">
+                        {multiVehiclesInput.split(/[,\n]+/).map(r => r.trim()).filter(Boolean).length} vehicles queued
+                      </Badge>
+                    </div>
+                    <Textarea 
+                      rows={3} 
+                      placeholder="Enter vehicle numbers separated by comma or new line:&#10;PB 02 AB 1234&#10;PB 02 CD 5678&#10;PB 02 EF 9012" 
+                      value={multiVehiclesInput} 
+                      onChange={e => setMultiVehiclesInput(e.target.value)} 
+                      className="rounded-xl text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900" 
+                    />
+                    <p className="text-[10px] text-muted-foreground font-medium">All entered vehicles will be registered and linked simultaneously to the selected vendor.</p>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2">
+=== ui/textarea exists? ===
+True

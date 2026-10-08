@@ -1,0 +1,43 @@
+﻿=== data-context 2205-2245 ===
+    isSyncingCloudData,
+    syncAllCloudDataToOffline,
+    lastCloudSyncTime,
+    setUserPermissionOverride: async (userId: string, featureId: string, value: boolean | null) => {
+      if (!user) throw new Error('Sign in again before changing slide visibility.');
+      const token = await user.getIdToken();
+      const response = await fetch('/api/user-permissions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ userId, featureId, visible: value !== false }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || 'Could not update slide visibility.');
+      }
+    }
+  };
+
+  return (
+    <DataContext.Provider value={contextValue}>
+      {children}
+      <Universal2FADialog
+        open={secureModalState.open}
+        onOpenChange={(open) => setSecureModalState((prev) => ({ ...prev, open }))}
+        actionTitle={secureModalState.title}
+        actionDescription={secureModalState.description}
+        targetEmail={secureModalState.targetEmail}
+        totpSecret={secureModalState.totpSecret}
+        onSuccess={secureModalState.onSuccess}
+      />
+    </DataContext.Provider>
+  );
+}
+
+const defaultFallbackContext: DataContextType = {
+  updateUserProfile: async () => {},
+  currentUser: null,
+  currentUserProfile: null,
+  currentUserRole: 'user',

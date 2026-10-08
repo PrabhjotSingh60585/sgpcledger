@@ -1,0 +1,32 @@
+﻿=== complete-profile-client 70-100 ===
+      </span>
+    </div>
+  );
+}
+
+export function CompleteProfileClient({
+  preselectedEmployeeId,
+}: {
+  preselectedEmployeeId?: string;
+}) {
+  const {
+    currentUser,
+    currentUserProfile,
+    employees,
+    staffDocuments,
+    salaries,
+    currentUserRole,
+    userPermissionOverrides,
+    getGroupName,
+    getShiftName,
+    isLoading,
+  } = useData();
+
+  const targetEmployeeId = React.useMemo(() => {
+    const cleaned = (preselectedEmployeeId || '').trim();
+    return cleaned || null;
+  }, [preselectedEmployeeId]);
+
+  // Resolve the target staff member's employee record. If an employeeId/staffId is supplied,
+  // we open that roster record; otherwise we show the logged-in user's profile.
+  const myEmployee = React.useMemo<Employee | null>(() => {

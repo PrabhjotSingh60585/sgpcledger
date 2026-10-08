@@ -1,0 +1,46 @@
+﻿=== employees in data-context ===
+51: employees: Employee[];
+187: addEmployeesBatch: (employees: Omit<Employee, 'id'>[]) => Promise<void>;
+188: lockAllEmployees: () => Promise<void>;
+189: unlockAllEmployees: () => Promise<void>;
+206: applyStructureToEmployees: (structureId: string | null, employeeIds: string[], effectiveDate?: string) => Promise<void>;
+207: applyGroupToEmployees: (groupId: string | null, employeeIds: string[]) => Promise<void>;
+218: applyShiftToEmployees: (shiftId: string | null, employeeIds: string[]) => Promise<void>;
+395: 'parties', 'advances', 'expenses', 'bills', 'salaries', 'employees',
+634: if (currentUserRole === 'user') return null; // Standard employees don't need users lists
+721: const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(useMemoFirebase(() => {
+723: if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'employees');
+737: return query(collection(db, 'employees'), where('branchId', 'in', branchIds));
+739: return query(collection(db, 'employees'), where('branchId', '==', branchRootId));
+1230: const employeeRef = doc(db, 'employees', employeeId);
+1232: const employeeSnapshot = await transaction.get(employeeRef);
+1237: if (!employeeSnapshot.exists()) {
+1241: const employeeData = employeeSnapshot.data();
+1245: ? doc(db, 'employees', previousEmployeeId)
+1247: const previousEmployeeSnapshot = previousEmployeeRef
+1259: if (previousEmployeeRef && previousEmployeeSnapshot?.exists() && previousEmployeeSnapshot.data().userId === userId) {
+1307: const updateEmployee = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'employees', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
+1308: const deleteEmployee = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'employees', id)); }, [db]);
+1310: if (db && employees) {
+1311: const emp = employees.find(x => x.id === eid);
+1335: await updateDoc(doc(db, 'employees', eid), updatePayload);
+1337: }, [db, employees, sanitizeUpdate]);
+1340: if (db && employees) {
+1341: const emp = employees.find(x => x.id === eid);
+1377: await updateDoc(doc(db, 'employees', eid), updatePayload);
+1379: }, [db, employees, sanitizeUpdate]);
+1382: if (db && employees) {
+1383: const emp = employees.find(x => x.id === eid);
+1416: await updateDoc(doc(db, 'employees', eid), updatePayload);
+1418: }, [db, employees]);
+1421: if (db && employees) {
+1422: const emp = employees.find(x => x.id === eid);
+1437: await updateDoc(doc(db, 'employees', eid), { increments: upInc });
+1439: }, [db, employees, user, currentUserProfile]);
+1479: const addEmployeesBatch = React.useCallback(async (es: any[]) => { if (db && branchRootId) { const batch = writeBatch(db); es.forEach(e => { const id = uuidv4(); batch.set(doc(db, 'employees', id), { ...sanitizeUpdate(e), id, branchId: branchRootId }); }); await batch.commit(); } }, [db, branchRootId, sanitizeUpdate]);
+1480: const lockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: true })); await batch.commit(); } }, [db, employees]);
+1481: const unlockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: false })); await batch.commit(); } }, [db, employees]);
+1486: if (s === 'approved' && salaries && employees) {
+1489: const emp = employees.find(e => e.id === sal.employeeId);
+1497: await updateDoc(doc(db, 'employees', emp.id), {
+1506: }, [db, salaries, employees]);

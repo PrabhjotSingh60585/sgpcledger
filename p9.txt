@@ -1,0 +1,62 @@
+﻿=== data-context 700-760 ===
+        console.error('[Branch Directory] Could not load legacy team members:', error);
+        if (!cancelled) setLegacyBranchTeamMembers([]);
+      }
+    };
+
+    void loadBranchTeamMembers();
+    return () => { cancelled = true; };
+  }, [user, currentUserRole, currentUserProfile?.branchId, currentUserProfile?.branchCode]);
+  const teamMembers = React.useMemo(() => {
+    const membersById = new Map<string, TeamMember>();
+    (legacyBranchTeamMembers || []).forEach((member) => membersById.set(member.id, member));
+    (primaryTeamMembers || []).forEach((member) => membersById.set(member.id, member));
+    return Array.from(membersById.values());
+  }, [legacyBranchTeamMembers, primaryTeamMembers]);
+  const { data: roles } = useCollection<Role>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'roles'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
+  const { data: contractTypes } = useCollection<ContractTypeRecord>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'contract_types'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
+  const { data: parties, isLoading: isPartiesLoading } = useCollection<Party>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'parties') : null, [db, branchRootId]));
+  const { data: advances, isLoading: isAdvancesLoading } = useCollection<Advance>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'advances') : null, [db, branchRootId]));
+  const { data: expenses, isLoading: isExpensesLoading } = useCollection<Expense>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'expenses') : null, [db, branchRootId]));
+  const { data: bills } = useCollection<Bill>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bills') : null, [db, branchRootId]));
+  const { data: bankDetails, isLoading: isBankDetailsLoading } = useCollection<BankDetail>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bank_details') : null, [db, branchRootId]));
+  const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'employees');
+    if (branchRootId) {
+      const branch = branches?.find(
+        (candidate) =>
+          candidate.id === branchRootId || candidate.branchId === branchRootId
+      );
+      const branchIds = Array.from(
+        new Set(
+          [branchRootId, currentUserProfile?.branchCode, branch?.id, branch?.branchId].filter(
+            (id): id is string => Boolean(id)
+          )
+        )
+      );
+      if (branchIds.length > 1) {
+        return query(collection(db, 'employees'), where('branchId', 'in', branchIds));
+      }
+      return query(collection(db, 'employees'), where('branchId', '==', branchRootId));
+    }
+    return null;
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode]));
+  
+  const { data: salaries, isLoading: isSalariesLoading } = useCollection<Salary>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'salaries');
+    if (!branchRootId) return null;
+    return query(collection(db, 'salaries'), where('branchId', '==', branchRootId));
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
+
+  const { data: salaryStructures } = useCollection<SalaryStructure>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'salary_structures'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: employeeGroups } = useCollection<EmployeeGroup>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'employee_groups'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: shifts } = useCollection<Shift>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'shifts'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: stockItems } = useCollection<StockItem>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'stock_items') : null, [db, branchRootId]));
+  const { data: stockCategories } = useCollection<StockCategory>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'stock_categories') : null, [db, branchRootId]));
+  const { data: stockLedgerEntries } = useCollection<StockLedgerEntry>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'stock_ledger') : null, [db, branchRootId]));
+  const { data: stores } = useCollection<Store>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'stores') : null, [db, branchRootId])); 
+  const { data: storeItems } = useCollection<StoreItem>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'store_items') : null, [db, branchRootId]));
+  const { data: storeLedgerEntries } = useCollection<StoreLedgerEntry>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'store_ledger') : null, [db, branchRootId]));
+  const { data: fixedAssets } = useCollection<FixedAsset>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'fixed_assets') : null, [db, branchRootId]));

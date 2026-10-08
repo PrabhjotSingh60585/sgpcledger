@@ -1,0 +1,30 @@
+﻿'use client';
+
+import React, { useState, useEffect, useMemo } from 'react';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase/provider';
+import { useData } from '@/context/data-context';
+import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
+import { UserProfile } from '@/lib/types';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
+import { Building2, Search, ShieldCheck, Lock, Unlock, Eye, Sliders, AlertTriangle, Users, Landmark, DollarSign, CheckCircle2, ShieldAlert, ToggleLeft, ToggleRight } from 'lucide-react';
+
+export interface BranchPolicy {
+  branchId: string;
+  maxCashInHand: number;
+  dailyDisbursementLimit: number;
+  allowOverdraft: boolean;
+  auditLock: boolean;
+  notes?: string;
+  updatedAt?: string;
+}
+
+export function BranchOverlordManager() {
+  const db = useFirestore();

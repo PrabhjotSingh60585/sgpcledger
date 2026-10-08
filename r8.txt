@@ -1,0 +1,42 @@
+﻿=== overlord FEATURES def ===
+                onCheckedChange={(val) => setPolicyForm({ ...policyForm, allowOverdraft: val })}
+              />
+            </div>
+
+            <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900 border border-slate-800">
+              <div>
+                <span className="text-xs font-bold block text-slate-200">Strict Audit Lock (Read-Only)</span>
+                <span className="text-[10px] text-slate-400">Branch can view records but cannot modify or create.</span>
+              </div>
+              <Switch
+                checked={policyForm.auditLock}
+                onCheckedChange={(val) => setPolicyForm({ ...policyForm, auditLock: val })}
+              />
+            </div>
+
+            {/* â”€â”€ Per-Branch Feature Access â”€â”€ */}
+            {selectedBranchForPolicy && (() => {
+              const bUid = selectedBranchForPolicy.uid;
+              const overrides = userPermissionOverrides[bUid] || {};
+              const FEATURES = [
+                { id: 'salary', label: 'Salary Desk' },
+                { id: 'advance', label: 'Advance Hub' },
+                { id: 'leave', label: 'Leave Hub' },
+                { id: 'procurement', label: 'Procurement Hub' },
+                { id: 'inventory', label: 'Inventory Management' },
+                { id: 'grant', label: 'Grant Portfolio' },
+                { id: 'brs', label: 'BRS Terminal' },
+                { id: 'cheque', label: 'Instrument Registry' },
+                { id: 'bank', label: 'Bank Registry' },
+                { id: 'report', label: 'Audit Reports' },
+                { id: 'budgets', label: 'Budget Builder' },
+                { id: 'fee', label: 'Fee Management' },
+                { id: 'communication', label: 'Communication Hub' },
+                { id: 'staff_dossiers', label: 'Staff Data' },
+                { id: 'fleet', label: 'Fleet & Transport' },
+                { id: 'workflows', label: 'Approval Workflows' },
+              ];
+              return (
+                <div className="space-y-2 pt-2 border-t border-slate-800">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-400 flex items-center gap-1.5">
+=== imports of permission-presets in overlord ===

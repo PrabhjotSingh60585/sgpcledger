@@ -1,0 +1,31 @@
+﻿=== fleet-client line 910-930 ===
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleAddVehicle} className="space-y-4 pt-2">
+                <div className="p-3 bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 rounded-2xl space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <Label className="text-xs font-black uppercase text-amber-900 dark:text-amber-200 flex items-center gap-1.5">
+                        <Truck className="w-3.5 h-3.5" /> Vendor / Transport Contractor
+                      </Label>
+                      <p className="text-[10px] text-amber-800/80">Assign single or multiple vehicles to a vendor entity or contractor.</p>
+                    </div>
+                    <div className="flex items-center gap-2 bg-white dark:bg-slate-900 px-2.5 py-1 rounded-xl border border-amber-200/60 shadow-xs">
+                      <Label htmlFor="multiToggle" className="text-[10px] font-black text-amber-900 dark:text-amber-200 cursor-pointer uppercase">Batch Multiple</Label>
+                      <Switch id="multiToggle" checked={isMultiVehicleMode} onCheckedChange={setIsMultiVehicleMode} />
+                    </div>
+                  </div>
+                  <Select value={vendorId} onValueChange={setVendorId}>
+                    <SelectTrigger className="rounded-xl text-xs bg-white dark:bg-slate-900 font-bold border-amber-200/80 text-slate-900 shadow-xs">
+                      <SelectValue placeholder="No Vendor (Direct Institutional)" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl text-xs">
+                      <SelectItem value="none">No Vendor (Direct Institutional Fleet)</SelectItem>
+                      {vendors.map(v => (
+                        <SelectItem key={v.id} value={v.id} className="font-bold">{v.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {isMultiVehicleMode ? (

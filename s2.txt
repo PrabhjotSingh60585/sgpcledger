@@ -1,0 +1,2 @@
+﻿=== Switch in fleet ===
+fleet-client.tsx:919: <Switch id="multiToggle" checked={isMultiVehicleMode} onCheckedChange={setIsMultiVehicleMode} />

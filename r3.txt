@@ -1,0 +1,19 @@
+﻿=== getAdminRequestContext return shape ===
+17: export type AdminRequestContext = {
+20: isSuperAdmin: boolean;
+21: isAdmin: boolean;
+22: isBranch: boolean;
+29: export function isBranchOwnerOfUser(requester: AdminRequestContext, target: UserProfile): boolean {
+30: if (!requester.isBranch || (target.role !== 'user' && target.role !== 'staff')) return false;
+50: export function canManageUserProfile(requester: AdminRequestContext, target: UserProfile): boolean {
+51: if (requester.isSuperAdmin) return true;
+52: if (requester.isAdmin) {
+55: return isBranchOwnerOfUser(requester, target);
+58: export async function getAdminRequestContext(req: Request): Promise<AdminRequestContext | null> {
+67: const isSuperAdmin = SUPER_ADMIN_UIDS.includes(decodedToken.uid) ||
+72: const isAdmin = profile?.role === 'admin';
+73: const isBranch = profile?.role === 'branch' || profile?.role === 'branch_manager';
+74: if (!profile || (!isSuperAdmin && !isAdmin && !isBranch)) return null;
+80: isSuperAdmin,
+81: isAdmin,
+82: isBranch,

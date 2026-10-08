@@ -1,0 +1,14 @@
+﻿=== isLoading definition ===
+153: isLoading: boolean;
+445: const { data: rawUserProfile, isLoading: isProfileLoading } = useDoc<UserProfile>(userProfileRef);
+657: const { data: allUsersData, isLoading: isAllUsersLoading } = useCollection<UserProfile>(allUsersCollection);
+667: const { data: branchCreatedUsersData, isLoading: isBranchCreatedUsersLoading } =
+716: const { data: parties, isLoading: isPartiesLoading } = useCollection<Party>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'parties') : null, [db, branchRootId]));
+717: const { data: advances, isLoading: isAdvancesLoading } = useCollection<Advance>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'advances') : null, [db, branchRootId]));
+718: const { data: expenses, isLoading: isExpensesLoading } = useCollection<Expense>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'expenses') : null, [db, branchRootId]));
+720: const { data: bankDetails, isLoading: isBankDetailsLoading } = useCollection<BankDetail>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bank_details') : null, [db, branchRootId]));
+721: const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(useMemoFirebase(() => {
+744: const { data: salaries, isLoading: isSalariesLoading } = useCollection<Salary>(useMemoFirebase(() => {
+2179: const isLoading = isProfileLoading && !currentUserProfile;
+2197: markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading,
+2358: isLoading: true,

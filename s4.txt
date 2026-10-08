@@ -1,0 +1,140 @@
+﻿    const matches = salaries.filter(
+      (s) =>
+        s.employeeId === myEmployee.id ||
+        (myEmployee as any).userId === (s as any).createdBy ||
+        (s as any).email?.toLowerCase() === (myEmployee.email || '').toLowerCase()
+    );
+    matches.sort((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month));
+    return matches[0] || null;
+  }, [myEmployee, salaries, isSalaryLocked, canViewSalary]);
+
+  const myDocs = React.useMemo(() => {
+    if (!staffDocuments || !myEmployee) return [];
+    const uid = currentUser?.uid;
+    return staffDocuments.filter(
+      (d) =>
+        d.employeeId === myEmployee.id ||
+        d.staffUserId === uid ||
+        d.uploadedBy === uid ||
+        (d.staffName &&
+          myEmployee.name &&
+          d.staffName.toLowerCase().trim() === myEmployee.name.toLowerCase().trim())
+    );
+  }, [staffDocuments, myEmployee, currentUser]);
+
+  const verifiedDocs = myDocs.filter((d) => d.status === 'Verified').length;
+  const pendingDocs = myDocs.filter((d) => d.status === 'Pending').length;
+
+  const linkedName =
+    currentUserProfile?.displayName || currentUser?.displayName || currentUser?.email || 'Staff Member';
+  const pageTitle = targetEmployeeId ? (myEmployee?.name || 'Staff Complete Profile') : 'My Complete Profile';
+
+  if (isLoading && !myEmployee) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6 md:space-y-8 animate-in fade-in duration-500 w-full max-w-none text-slate-900 dark:text-slate-100">
+      {/* Page Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800 pb-6">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
+            <UserCheck className="h-3.5 w-3.5" />
+            Personnel Self-Service
+          </div>
+          <h1 className="text-3xl font-black tracking-tight md:text-4xl text-foreground">{pageTitle}</h1>
+          <p className="text-muted-foreground font-medium text-xs md:text-sm max-w-3xl">
+            {targetEmployeeId
+              ? `Official SGPC personnel dossier for ${myEmployee?.name || 'the selected staff member'} â€” kept in sync with the Staff Data Hub.`
+              : 'Your official SGPC personnel dossier, service particulars, and salary structure â€” kept in sync with the Staff Data Hub.'}
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {canViewStaffDossier && (
+            <>
+              <RequestProfileUpdateDialog employee={myEmployee || undefined} />
+              <UploadStaffDocumentDialog preselectedEmployeeId={myEmployee?.id} />
+              <Link href="/dashboard/staff-documents">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-1.5"
+                >
+                  <GraduationCap className="h-3.5 w-3.5" />
+                  <span>Open Staff Data Hub</span>
+                </Button>
+              </Link>
+            </>
+          )}
+        </div>
+      </div>
+
+      {!myEmployee ? (
+        <Card className="rounded-3xl border-2 border-dashed">
+          <CardContent className="py-16 text-center space-y-4">
+            <AlertCircle className="h-14 w-14 text-amber-500/60 mx-auto" />
+            <div className="space-y-1.5">
+              <h3 className="text-lg font-black text-foreground">No Linked Staff Record Found</h3>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                We could not match your login ({linkedName}) to an employee dossier in your branch. Please contact your
+                Branch Manager to link your account, or open the Staff Data Hub.
+              </p>
+            </div>
+            <Link href="/dashboard/staff-documents">
+              <Button className="rounded-2xl font-black uppercase text-xs tracking-wider gap-2">
+                <ArrowRight className="h-4 w-4" /> Go to Staff Data
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          {/* Identity Banner */}
+          <div className="p-6 md:p-8 rounded-[2.5rem] bg-gradient-to-br from-[#081b33] via-[#0d2a4f] to-[#08182b] text-white shadow-2xl relative overflow-hidden border border-white/10">
+            <div className="absolute right-0 top-0 translate-x-12 -translate-y-12 opacity-10 pointer-events-none">
+              <User className="h-64 w-64 text-white" />
+            </div>
+
+            <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center gap-6">
+              <div className="h-20 w-20 rounded-3xl bg-white/10 border border-white/20 flex items-center justify-center shrink-0 overflow-hidden">
+                {myEmployee.photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={myEmployee.photoUrl} alt={myEmployee.name} className="h-full w-full object-cover" />
+                ) : (
+                  <User className="h-10 w-10 text-white/70" />
+                )}
+              </div>
+
+              <div className="flex-1 space-y-1.5">
+                <h2 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-white">
+                  {myEmployee.title ? `${myEmployee.title} ` : ''}
+                  {myEmployee.name}
+                </h2>
+                <p className="text-slate-300 text-xs sm:text-sm font-medium">
+                  {myEmployee.designation || 'Institutional Employee'} â€¢{' '}
+                  {currentUserProfile?.branchName || 'SGPC Regional Unit'}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-black uppercase">
+                    Reg. Sr. No: {myEmployee.srNo || 'N/A'}
+                  </Badge>
+                  <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-black uppercase">
+                    Employee ID: {myEmployee.employeeId || myEmployee.id.slice(0, 8)}
+                  </Badge>
+                  <Badge className="bg-white/10 text-white/80 border border-white/20 text-[9px] font-black uppercase">
+                    {myEmployee.status || 'Active'}
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="w-full md:w-56 shrink-0 bg-white/5 border border-white/10 rounded-3xl p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-white/60">
+                    Profile Completeness
+                  </span>
+                  <span className="text-sm font-black text-emerald-300">{completeness}%</span>

@@ -1,0 +1,90 @@
+﻿          </div>
+        </SidebarFooter>
+      </Sidebar>
+    );
+  }
+  // END SUPER ADMIN SIDEBAR
+
+  // ---------------------------------------------------------------------------
+  // ADMIN / BRANCH / STAFF operational sidebar
+  // ---------------------------------------------------------------------------
+  const navGroups = [
+    {
+      label: isPunjabi ? 'à¨®à¨¨à©à©±à¨–à©€ à¨µà¨¸à©€à¨²à©‡' : 'HUMAN RESOURCES',
+      items: [
+        { href: '/dashboard/salary', label: isPunjabi ? 'à¨¤à¨¨à¨–à¨¾à¨¹' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/leaves', label: isPunjabi ? 'à¨›à©à©±à¨Ÿà©€à¨†à¨‚' : 'Leaves', icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
+        { href: '/dashboard/staff-documents', label: isPunjabi ? 'à¨¸à¨Ÿà¨¾à¨«à¨¼ à¨¡à¨¾à¨Ÿà¨¾' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
+      ]
+    },
+    {
+      label: isPunjabi ? 'à¨–à¨¼à¨°à©€à¨¦ à¨…à¨¤à©‡ à¨¸à¨Ÿà©‹à¨°' : 'PROCUREMENT & STORE',
+      items: [
+        { href: '/dashboard/bill-management', label: isPunjabi ? 'à¨–à¨¼à¨°à©€à¨¦' : 'Purchases', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
+        { href: '/dashboard/inventory', label: isPunjabi ? 'à¨¸à¨Ÿà¨¾à¨•' : 'Inventory', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
+      ]
+    },
+    {
+      label: isPunjabi ? 'à¨µà¨¿à©±à¨¤, à¨²à©‡à¨–à¨¾ à¨…à¨¤à©‡ à¨¬à©ˆà¨‚à¨•à¨¿à©°à¨—' : 'FINANCE, ACCOUNTS & BANKING',
+      items: [
+        {
+          href: '/dashboard/accounts',
+          label: isPunjabi ? 'à¨–à¨¾à¨¤à¨¾-à¨¬à¨¹à©€' : 'Accounts',
+          icon: Building2,
+          color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
+          featureId: 'accounts',
+        },
+        {
+          href: '/dashboard/banking',
+          label: isPunjabi ? 'à¨¬à©ˆà¨‚à¨•à¨¿à©°à¨—' : 'Banking',
+          icon: Landmark,
+          color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-blue-800',
+          featureId: 'bank',
+          subItems: [
+            { href: '/dashboard/banking?tab=brs', label: isPunjabi ? 'à¨¬à©ˆà¨‚à¨• à¨®à¨¿à¨²à¨¾à¨¨' : 'BRS Reconciliation', icon: Scale, featureId: 'brs' },
+            { href: '/dashboard/banking?tab=cheques', label: isPunjabi ? 'à¨šà©ˆà©±à¨• à¨°à¨œà¨¿à¨¸à¨Ÿà¨°' : 'Cheques', icon: FileCheck2, featureId: 'cheque' },
+            { href: '/dashboard/banking?tab=accounts', label: isPunjabi ? 'à¨¬à©ˆà¨‚à¨• à¨–à¨¾à¨¤à©‡' : 'Bank Accounts', icon: Landmark, featureId: 'bank_accounts' },
+          ]
+        },
+        { href: '/dashboard/advances', label: isPunjabi ? 'à¨à¨¡à¨µà¨¾à¨‚à¨¸' : (isAdmin ? 'Advance Audit' : 'Advances'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
+        { href: '/dashboard/fleet', label: isPunjabi ? 'à¨—à©±à¨¡à©€à¨†à¨‚' : 'Fleet', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', featureId: 'fleet' },
+        { href: '/dashboard/fee-management', label: isPunjabi ? 'à¨«à©€à¨¸à¨¾à¨‚' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', featureId: 'fee' },
+        { href: '/dashboard/budgets', label: isPunjabi ? 'à¨¬à¨œà¨Ÿ' : 'Budgets', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', featureId: 'budgets' },
+        { href: '/dashboard/grant', label: isPunjabi ? 'à¨—à©à¨°à¨¾à¨‚à¨Ÿà¨¾à¨‚' : 'Grants', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
+      ]
+    },
+    {
+      label: isPunjabi ? 'à¨†à¨® à¨ªà©à¨°à¨¸à¨¼à¨¾à¨¸à¨¨' : 'ADMINISTRATION & DAK',
+      items: [
+        {
+          href: '/dashboard/dispatch',
+          label: isPunjabi ? 'à¨¸à©°à¨šà¨¾à¨° à¨…à¨¤à©‡ à¨¡à¨¾à¨•' : 'Communication',
+          icon: Send,
+          color: 'bg-gradient-to-br from-sky-400 via-indigo-500 to-purple-700',
+          featureId: 'communication',
+        },
+        { href: '/dashboard/workflows', label: isPunjabi ? 'à¨•à¨¾à¨°à¨œ-à¨ªà©à¨°à¨£à¨¾à¨²à©€' : 'Workflows', icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', roles: ['admin'], featureId: 'workflows' },
+        {
+          href: '/dashboard/surveys',
+          label: isPunjabi ? 'à¨¸à¨°à¨µà©‡à¨–à¨£ à¨…à¨¤à©‡ à¨«à¨¾à¨°à¨®' : 'Surveys & Forms',
+          icon: ClipboardList,
+          color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-700',
+          featureId: 'surveys',
+        },
+        { href: '/dashboard/reports', label: isPunjabi ? 'à¨†à¨¡à¨¿à¨Ÿ à¨°à¨¿à¨ªà©‹à¨°à¨Ÿà¨¾à¨‚' : 'Reports', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' },
+      ]
+    },
+    {
+      label: isPunjabi ? 'à¨¸à©à¨°à©±à¨–à¨¿à¨†' : 'SECURITY & SETTINGS',
+      items: [
+        { href: '/dashboard/user-management', label: isPunjabi ? 'à¨¯à©‚à¨œà¨¼à¨° à¨ªà©à¨°à¨¬à©°à¨§' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
+        { href: '/dashboard/settings', label: isPunjabi ? 'à¨¸à©ˆà¨Ÿà¨¿à©°à¨—à¨¾à¨‚' : 'Settings', icon: Settings2, color: 'bg-gradient-to-br from-slate-400 via-zinc-600 to-stone-800', duty: 'canAccessSettings', featureId: 'configuration' },
+      ]
+    }
+  ];
+
+  const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
+    if (roles && !roles.includes(effectiveRole)) return null;
+    if (duty && !can(duty)) return null;
+
+    if (featureId) {

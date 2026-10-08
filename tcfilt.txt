@@ -1,0 +1,6 @@
+﻿src/app/dashboard/fleet/fleet-client.tsx(946,22): error TS2304: Cannot find name 'Textarea'.
+src/app/dashboard/fleet/fleet-client.tsx(950,33): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/context/data-context.tsx(2379,27): error TS2322: Type 'Promise<string>' is not assignable to type 'Promise<void>'.
+src/context/data-context.tsx(2405,35): error TS2322: Type 'Promise<string>' is not assignable to type 'Promise<void>'.
+src/context/data-context.tsx(2508,3): error TS2322: Type '() => Promise<void>' is not assignable to type '() => Promise<{ success: boolean; deletedCount?: number | undefined; message?: string | undefined; error?: string | undefined; deletedUsers?: any[] | undefined; }>'.
+TYPECHECK_EXIT=2

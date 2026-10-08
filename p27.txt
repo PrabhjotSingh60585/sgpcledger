@@ -1,0 +1,4 @@
+﻿C:\sgpcledger-main\sgpcledger\src\components\FirebaseErrorListener.tsx
+C:\sgpcledger-main\sgpcledger\src\components\super-admin\firebase-database-manager.tsx
+C:\sgpcledger-main\sgpcledger\src\firebase\firebase.ts
+C:\sgpcledger-main\sgpcledger\src\lib\firebase-admin.ts
