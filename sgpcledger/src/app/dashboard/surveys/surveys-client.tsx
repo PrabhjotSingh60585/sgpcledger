@@ -1446,7 +1446,7 @@ export function SurveysClient() {
                             </TableCell>
                           </TableRow>
                         );
-                      })}
+                      })
                     )}
                   </TableBody>
                 </Table>
