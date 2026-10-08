@@ -33,6 +33,8 @@ import { UploadStaffDocumentDialog } from '@/components/staff-documents/upload-s
 import { format, parseISO, isValid } from 'date-fns';
 import type { Employee } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';
+import { useFirestore } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -88,6 +90,7 @@ export function CompleteProfileClient({
     getGroupName,
     getShiftName,
     isLoading,
+    isEmployeesLoading,
   } = useData();
 
   const targetEmployeeId = React.useMemo(() => {
@@ -160,7 +163,65 @@ export function CompleteProfileClient({
     if (targetEmployeeId && targetEmployeeId !== resolvedEmployee.id) return null;
     return resolvedEmployee;
   }, [isStaffSelfService, currentUser, resolvedEmployee, currentUserProfile, targetEmployeeId]);
-  const myEmployee = effectiveEmployee;
+  const listEmployee = effectiveEmployee;
+  // The roster subscription above is branch-scoped, so a dossier that has already been
+  // linked to this login can still be absent from `employees` (branch-id mismatch, cold
+  // cache, or a rules-restricted query). Resolve the mapped record straight from its
+  // document id so a successful link never falls back to the empty state.
+  const firestore = useFirestore();
+  const [linkedFallbackEmployee, setLinkedFallbackEmployee] = React.useState<Employee | null>(null);
+  const [isLinkLookupPending, setIsLinkLookupPending] = React.useState(false);
+
+  React.useEffect(() => {
+    if (listEmployee) {
+      setLinkedFallbackEmployee(null);
+      setIsLinkLookupPending(false);
+      return;
+    }
+    if (isLoading || isEmployeesLoading) return;
+
+    const fallbackDocId = (
+      targetEmployeeId ||
+      currentUserProfile?.linkedEmployeeDocId ||
+      currentUserProfile?.employeeId ||
+      ''
+    ).trim();
+
+    if (!fallbackDocId || !firestore) {
+      setIsLinkLookupPending(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLinkLookupPending(true);
+
+    void (async () => {
+      try {
+        const snapshot = await getDoc(doc(firestore, 'employees', fallbackDocId));
+        if (!cancelled && snapshot.exists()) {
+          setLinkedFallbackEmployee({ ...(snapshot.data() as Employee), id: snapshot.id });
+        }
+      } catch {
+        // Leave the standard "no linked record" state in place when the read fails.
+      } finally {
+        if (!cancelled) setIsLinkLookupPending(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    listEmployee,
+    isLoading,
+    isEmployeesLoading,
+    firestore,
+    targetEmployeeId,
+    currentUserProfile?.linkedEmployeeDocId,
+    currentUserProfile?.employeeId,
+  ]);
+
+  const myEmployee = listEmployee || linkedFallbackEmployee;
 
   const completeness = React.useMemo(() => {
     if (!myEmployee) return 0;
@@ -242,7 +303,7 @@ export function CompleteProfileClient({
     currentUserProfile?.displayName || currentUser?.displayName || currentUser?.email || 'Staff Member';
   const pageTitle = targetEmployeeId ? (myEmployee?.name || 'Staff Complete Profile') : 'My Complete Profile';
 
-  if (isLoading && !myEmployee) {
+  if ((isLoading || isEmployeesLoading || isLinkLookupPending) && !myEmployee) {
     return (
       <div className="flex h-64 items-center justify-center">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />

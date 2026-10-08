@@ -7,6 +7,7 @@ import { useData } from '@/context/data-context';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
 import { UserProfile } from '@/lib/types';
+import { STAFF_SLIDE_FEATURES } from '@/lib/permission-presets';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -487,24 +488,9 @@ export function BranchOverlordManager() {
             {selectedBranchForPolicy && (() => {
               const bUid = selectedBranchForPolicy.uid;
               const overrides = userPermissionOverrides[bUid] || {};
-              const FEATURES = [
-                { id: 'salary', label: 'Salary Desk' },
-                { id: 'advance', label: 'Advance Hub' },
-                { id: 'leave', label: 'Leave Hub' },
-                { id: 'procurement', label: 'Procurement Hub' },
-                { id: 'inventory', label: 'Inventory Management' },
-                { id: 'grant', label: 'Grant Portfolio' },
-                { id: 'brs', label: 'BRS Terminal' },
-                { id: 'cheque', label: 'Instrument Registry' },
-                { id: 'bank', label: 'Bank Registry' },
-                { id: 'report', label: 'Audit Reports' },
-                { id: 'budgets', label: 'Budget Builder' },
-                { id: 'fee', label: 'Fee Management' },
-                { id: 'communication', label: 'Communication Hub' },
-                { id: 'staff_dossiers', label: 'Staff Data' },
-                { id: 'fleet', label: 'Fleet & Transport' },
-                { id: 'workflows', label: 'Approval Workflows' },
-              ];
+              // Single source of truth shared with the branch permission sheet, so the
+              // superadmin override can never drift out of sync with the canonical list.
+              const FEATURES = STAFF_SLIDE_FEATURES;
               return (
                 <div className="space-y-2 pt-2 border-t border-slate-800">
                   <p className="text-[10px] font-black uppercase tracking-widest text-amber-400 flex items-center gap-1.5">

@@ -212,7 +212,7 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
         
         <ScrollArea className="flex-1 px-8">
           <div className="space-y-8 py-8">
-            {currentUserRole === 'branch' && (user.role === 'user' || user.role === 'staff') && (
+            {['branch', 'admin', 'superadmin'].includes(currentUserRole) && (user.role === 'user' || user.role === 'staff') && (
               <section className="space-y-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
                 <div>
                   <h3 className="text-xs font-black uppercase tracking-widest text-primary">Staff Slide Visibility</h3>

@@ -28,9 +28,15 @@ export async function POST(req: Request) {
     const target = targetSnapshot.exists ? targetSnapshot.data() as UserProfile : null;
     let allowed = false;
 
+    const requestedTargetRole = String(target?.role || '').toLowerCase();
+
     if (requester.isSuperAdmin) {
-      // Super Admin retains higher-level authority over Branch Manager accounts.
-      allowed = target?.role === 'branch';
+      // Super Admin retains higher-level authority over Branch Manager accounts and may
+      // also configure visibility for branch staff. Only fellow superadmins are off limits.
+      allowed = Boolean(target) && !['superadmin', 'super-admin'].includes(requestedTargetRole);
+    } else if (requester.isAdmin) {
+      // Central admins administer branch staff and branch managers, but never peer admins.
+      allowed = Boolean(target) && !['admin', 'superadmin', 'super-admin'].includes(requestedTargetRole);
     } else if (requester.isBranch) {
       const branchRoots = Array.from(new Set([
         requester.uid,
