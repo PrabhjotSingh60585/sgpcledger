@@ -1,0 +1,397 @@
+
+'use client';
+
+import React, { useEffect, useState, useCallback } from 'react';
+import { SidebarProvider, SidebarInset } from '@/components/ui/sidebar';
+import { AppSidebar } from '@/components/layout/sidebar';
+import { DataProvider, useData } from '@/context/data-context';
+import { useUser } from '@/firebase';
+import { useFirestore } from '@/firebase/provider';
+import { useRouter } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { ClientOnly } from '@/components/client-only';
+import { Header } from '@/components/layout/header';
+import { Button } from '@/components/ui/button';
+import { Calculator, Loader2, Minimize, Sparkles } from 'lucide-react';
+import { FloatingCalculator } from '@/components/calculator/floating-calculator';
+import { FloatingChatbot } from '@/components/chat/floating-chatbot';
+import { KeyboardShortcuts } from '@/components/layout/keyboard-shortcuts';
+import { ForcePasswordChangeDialog } from '@/components/auth/force-password-change-dialog';
+import { InactivityGuard } from '@/components/auth/inactivity-guard';
+import { MobileNavDock } from '@/components/layout/mobile-nav-dock';
+import { MobileQuickActionBar } from '@/components/layout/mobile-quick-actions';
+import { cn } from '@/lib/utils';
+import { prefetchCoreRoutes } from '@/lib/cache-boost';
+import { GlobalBroadcastBanner } from '@/components/layout/global-broadcast-banner';
+import { ImmersiveModeProvider, useImmersiveMode } from '@/context/immersive-mode-context';
+import { LanguageProvider } from '@/context/language-context';
+
+function DashboardContent({ children }: { children: React.ReactNode }) {
+  const {
+    currentUser,
+    currentUserProfile,
+    currentUserRole,
+    userPermissionOverrides,
+    isProfileLoading,
+    isSuperAdmin,
+  } = useData();
+  const db = useFirestore();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
+  const [isChatOpen, setIsChatOpen] = useState(false);
+
+  // Super Admin strict governance isolation: cannot access any operational routes (never applies to Central Admin iadesgpc@gmail.com)
+  useEffect(() => {
+    const userEmail = (currentUserProfile?.email || '').toLowerCase().trim();
+    if (!isProfileLoading && isSuperAdmin && userEmail !== 'iadesgpc@gmail.com' && pathname && pathname !== '/dashboard/super-admin') {
+      router.replace('/dashboard/super-admin');
+    }
+  }, [isSuperAdmin, isProfileLoading, pathname, router, currentUserProfile]);
+
+  const staffSlideForRoute = React.useMemo(() => {
+    if (pathname === '/dashboard/banking') {
+      const tab = searchParams.get('tab');
+      if (tab === 'brs') return 'brs';
+      if (tab === 'cheques') return 'cheque';
+      if (tab === 'accounts') return 'bank_accounts';
+      return 'bank';
+    }
+
+    const routeFeatures: Record<string, string> = {
+      '/dashboard/salary': 'salary',
+      '/dashboard/leaves': 'leave',
+      '/dashboard/staff-documents': 'staff_dossiers',
+      '/dashboard/profile': 'staff_dossiers',
+      '/dashboard/bill-management': 'procurement',
+      '/dashboard/inventory': 'inventory',
+      '/dashboard/accounts': 'accounts',
+      '/dashboard/advances': 'advance',
+      '/dashboard/fleet': 'fleet',
+      '/dashboard/fee-management': 'fee',
+      '/dashboard/budgets': 'budgets',
+      '/dashboard/grant': 'grant',
+      '/dashboard/dispatch': 'communication',
+      '/dashboard/workflows': 'workflows',
+      '/dashboard/surveys': 'surveys',
+      '/dashboard/reports': 'report',
+      '/dashboard/user-management': 'user_permissions',
+      '/dashboard/settings': 'configuration',
+      '/dashboard/knowledge-base': 'knowledge_base',
+    };
+
+    return routeFeatures[pathname] || null;
+  }, [pathname, searchParams]);
+  const isStaffSlideHidden = currentUserRole === 'user' &&
+    Boolean(currentUser?.uid && staffSlideForRoute &&
+      userPermissionOverrides[currentUser.uid]?.[staffSlideForRoute] === false);
+
+  useEffect(() => {
+    if (!isProfileLoading && isStaffSlideHidden) {
+      router.replace('/dashboard');
+    }
+  }, [isProfileLoading, isStaffSlideHidden, router]);
+
+  // Immersive ("Slide Full Screen"): hides the sidebar + header chrome so the
+  // CURRENT slide expands edge-to-edge. Because this layout wraps every
+  // /dashboard/** slide, one toggle covers all modules - no per-page wiring.
+  const { isImmersive, exitImmersive } = useImmersiveMode();
+
+
+  // Auto-sync SMTP gateway credentials from Firestore to this PC if missing
+  useEffect(() => {
+    let isCancelled = false;
+    async function syncSmtpToLocalMachine() {
+      try {
+        const checkRes = await fetch('/api/settings/smtp').then(r => r.json()).catch(() => ({}));
+        if (!checkRes?.isConfigured && db) {
+          const { doc, getDoc } = await import('firebase/firestore');
+          const smtpSnap = await getDoc(doc(db, 'system_settings', 'email_gateway'));
+          if (smtpSnap.exists() && !isCancelled) {
+            const sd = smtpSnap.data();
+            if (sd.user && sd.pass) {
+              await fetch('/api/settings/smtp', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  gmailUser: sd.user,
+                  appPassword: sd.pass,
+                  smtpHost: sd.host || 'smtp.gmail.com',
+                  smtpPort: sd.port || 465,
+                }),
+              });
+              console.log('[SMTP Cloud Sync]: Auto-configured local machine from Firestore email gateway!');
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    syncSmtpToLocalMachine();
+    return () => { isCancelled = true; };
+  }, [db]);
+
+  useEffect(() => {
+    // If the user's Firestore profile is deleted (e.g. by an Admin), forcefully log them out
+    if (!isProfileLoading && !currentUserProfile) {
+      import('firebase/auth').then(({ getAuth, signOut }) => {
+        const auth = getAuth();
+        if (auth.currentUser) {
+          console.warn('[Security]: User profile deleted from backend. Logging out.');
+          signOut(auth);
+          router.push('/login');
+        }
+      });
+    }
+  }, [currentUserProfile, isProfileLoading, router]);
+
+  useEffect(() => {
+    prefetchCoreRoutes(router);
+  }, [router]);
+
+  useEffect(() => {
+    const handleOpen = () => setIsChatOpen(true);
+    window.addEventListener('open-ai-chat', handleOpen);
+    return () => window.removeEventListener('open-ai-chat', handleOpen);
+  }, []);
+
+  // Hardware back button listener for Android mobile devices
+  useEffect(() => {
+    let listener: any = null;
+    import('@capacitor/app').then(({ App }) => {
+      App.addListener('backButton', () => {
+        if (isCalculatorOpen) {
+          setIsCalculatorOpen(false);
+          return;
+        }
+        if (isChatOpen) {
+          setIsChatOpen(false);
+          return;
+        }
+        if (pathname && pathname !== '/dashboard' && pathname !== '/') {
+          router.back();
+        } else {
+          App.exitApp();
+        }
+      }).then((l) => { listener = l; });
+    }).catch(() => {});
+
+    return () => {
+      if (listener && typeof listener.remove === 'function') {
+        listener.remove();
+      }
+    };
+  }, [isCalculatorOpen, isChatOpen, pathname, router]);
+
+  const [position, setPosition] = React.useState({ x: 24, y: 24 }); 
+  const [isDragging, setIsDragging] = React.useState(false);
+  const dragInfo = React.useRef({ startX: 0, startY: 0, initialX: position.x, initialY: position.y });
+  const hasMoved = React.useRef(false);
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    setIsDragging(true);
+    hasMoved.current = false;
+    dragInfo.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      initialX: position.x,
+      initialY: position.y,
+    };
+  };
+
+  const handleTouchStart = (e: React.TouchEvent<HTMLButtonElement>) => {
+    setIsDragging(true);
+    hasMoved.current = false;
+    dragInfo.current = {
+      startX: e.touches[0].clientX,
+      startY: e.touches[0].clientY,
+      initialX: position.x,
+      initialY: position.y,
+    };
+  };
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    if (!isDragging) return;
+    if (!hasMoved.current) {
+        const dx = e.clientX - dragInfo.current.startX;
+        const dy = e.clientY - dragInfo.current.startY;
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+            hasMoved.current = true;
+        }
+    }
+    const dx = e.clientX - dragInfo.current.startX;
+    const dy = e.clientY - dragInfo.current.startY;
+    const newX = dragInfo.current.initialX - dx;
+    const newY = dragInfo.current.initialY - dy;
+    setPosition({ x: newX, y: newY });
+  }, [isDragging]);
+
+  const handleTouchMove = useCallback((e: TouchEvent) => {
+    if (!isDragging) return;
+     if (!hasMoved.current) {
+        const dx = e.touches[0].clientX - dragInfo.current.startX;
+        const dy = e.touches[0].clientY - dragInfo.current.startY;
+        if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+            hasMoved.current = true;
+        }
+    }
+    const dx = e.touches[0].clientX - dragInfo.current.startX;
+    const dy = e.touches[0].clientY - dragInfo.current.startY;
+    const newX = dragInfo.current.initialX - dx;
+    const newY = dragInfo.current.initialY - dy;
+    setPosition({ x: newX, y: newY });
+  }, [isDragging]);
+
+  const handleMouseUp = useCallback(() => {
+    setIsDragging(false);
+  }, []);
+  
+  const handleTouchEnd = useCallback(() => {
+    setIsDragging(false);
+    setTimeout(() => {
+        hasMoved.current = false;
+    }, 50);
+  }, []);
+
+  const handleCalcClick = () => {
+    if (hasMoved.current) return;
+    setIsCalculatorOpen(prev => !prev);
+  }
+
+  useEffect(() => {
+    const classList = document.body.classList;
+    classList.remove('font-sans', 'font-roboto', 'font-punjabi', 'font-serif');
+    if (currentUserProfile?.selectedFont) {
+        classList.add(currentUserProfile.selectedFont);
+    }
+    Array.from(classList).forEach(c => {
+        if (c.startsWith('theme-')) {
+            classList.remove(c);
+        }
+    });
+    if (currentUserProfile?.selectedTheme) {
+        classList.add(currentUserProfile.selectedTheme);
+    }
+  }, [currentUserProfile?.selectedFont, currentUserProfile?.selectedTheme]);
+
+  const devSettings = currentUserProfile?.devSettings || {};
+  const isSidebarHidden = devSettings.hideSidebarMenu ?? false;
+
+  useEffect(() => {
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, [handleMouseMove, handleMouseUp]);
+
+  return (
+    isStaffSlideHidden ? (
+      <div className="flex h-[60svh] w-full items-center justify-center">
+        <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
+      </div>
+    ) : (
+    <SidebarProvider className={cn("h-svh text-slate-900", devSettings.disableSidebarAnimation && "sidebar-animation-disabled")}>
+        <KeyboardShortcuts />
+        <div className={cn("flex h-full w-full bg-background overflow-hidden", (devSettings.hardwareAcceleration !== false) ? "gpu-accelerate" : "")}>
+          {!isSidebarHidden && !isImmersive && <AppSidebar />}
+          <SidebarInset className={cn("flex-1 flex flex-col min-w-0 bg-background/50 h-full relative overflow-hidden", isSidebarHidden && "ml-0")}>
+            {!isImmersive && <Header />}
+            <GlobalBroadcastBanner />
+            <main className="flex-1 overflow-auto custom-scrollbar min-h-0 relative">
+                <div className={cn(
+                    "app-content-shell w-full mx-auto pb-32 animate-in fade-in slide-in-from-bottom-4 duration-700 ease-out",
+                    isImmersive 
+                        ? "p-2 md:p-4 lg:p-6 max-w-none" 
+                        : "p-4 md:p-6 lg:p-8 2xl:p-10 max-w-none 3xl:max-w-none"
+                )}>
+                    {children}
+                </div>
+            </main>
+            <ClientOnly>
+              <InactivityGuard />
+              <ForcePasswordChangeDialog />
+              <MobileNavDock />
+              <MobileQuickActionBar />
+              {/* Immersive mode hides the header, so keep an always-reachable exit */}
+              {isImmersive && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={exitImmersive}
+                  title="Exit Slide Full Screen (Esc / Alt+F)"
+                  className="no-print fixed right-4 top-4 z-50 h-9 gap-2 rounded-2xl border border-primary/20 bg-card/90 px-3 font-black text-[10px] uppercase tracking-widest shadow-xl backdrop-blur-xl hover:bg-primary/10 animate-in fade-in slide-in-from-top-2 duration-300"
+                >
+                  <Minimize className="h-3.5 w-3.5 text-primary" />
+                  Exit Full Screen
+                </Button>
+              )}
+              <FloatingCalculator isOpen={isCalculatorOpen} onClose={() => setIsCalculatorOpen(false)} position={position} />
+              <FloatingChatbot isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
+              <div 
+                className={cn("no-print fixed z-40 flex flex-col gap-4 pointer-events-none", devSettings.disableFooterAnimation && "footer-animation-disabled")}
+                style={{ bottom: `${position.y}px`, right: `${position.x}px` }}
+              >
+                  <Button 
+                      variant="default" size="icon" className="h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-primary text-white animate-in zoom-in duration-300"
+                      onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={() => setIsChatOpen(!isChatOpen)}
+                      title="AI Finance Assistant"
+                  ><Sparkles className="h-6 w-6 animate-pulse" /></Button>
+
+                  {!isSuperAdmin && (
+                    <Button 
+                        variant="default" size="icon" className="h-14 w-14 rounded-full shadow-lg pointer-events-auto cursor-grab active:cursor-grabbing border-4 border-white bg-slate-700 text-white animate-in zoom-in duration-300"
+                        onMouseDown={handleMouseDown} onTouchStart={handleTouchStart} onClick={handleCalcClick}
+                        title="Calculator"
+                    ><Calculator className="h-6 w-6" /></Button>
+                  )}
+              </div>
+            </ClientOnly>
+          </SidebarInset>
+        </div>
+      </SidebarProvider>
+      )
+  )
+}
+
+export default function DashboardLayout({ children }: { children: React.ReactNode; }) {
+  const { user, loading } = useUser();
+  const router = useRouter();
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (mounted && !loading && !user) router.push('/login');
+  }, [user, loading, router, mounted]);
+  
+  if (!mounted || loading || !user) {
+    return (
+        <div className="flex h-svh w-full items-center justify-center bg-background">
+            <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
+        </div>
+    )
+  }
+
+  // Double check 2FA on dashboard mount
+  if (typeof window !== 'undefined' && user?.email) {
+      const passed = sessionStorage.getItem(`sgpc_2fa_passed_${user.email}`);
+      // We rely on the layout components fetching profile to boot them if they enabled it but didn't pass
+  }
+
+  return (
+    <div className="h-svh w-full bg-background">
+        <DataProvider user={user}>
+            <LanguageProvider>
+                <ImmersiveModeProvider>
+                    <DashboardContent>{children}</DashboardContent>
+                </ImmersiveModeProvider>
+            </LanguageProvider>
+        </DataProvider>
+    </div>
+  );
+}

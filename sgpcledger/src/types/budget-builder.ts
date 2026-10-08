@@ -1,0 +1,156 @@
+export type BudgetStatus =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'UNDER REVIEW'
+  | 'CHANGES REQUESTED'
+  | 'APPROVED'
+  | 'REGISTERED'
+  | 'ACTIVE'
+  | 'SUPERSEDED'
+  | 'CLOSED';
+
+export type BudgetType =
+  | 'Annual Budget'
+  | 'Revised Budget'
+  | 'Supplementary Budget'
+  | 'Special Budget';
+
+export type BudgetCategory = 'income' | 'pl_support' | 'expense';
+
+export interface BudgetMasterHead {
+  headId: string;
+  headCode: string;
+  punjabiName: string;
+  englishName: string;
+  category: BudgetCategory;
+  subCategory?: string;
+  active: boolean;
+  sortOrder: number;
+  openingBalanceAllowed: boolean;
+  quarterWiseBudgetAllowed: boolean;
+  actualTransactionsAllowed: boolean;
+  remarks?: string;
+}
+
+export interface BudgetHeadRow {
+  headId: string;
+  headCode: string;
+  punjabiName: string;
+  englishName: string;
+  category: BudgetCategory;
+  subCategory?: string;
+  sortOrder: number;
+
+  // Historical Years (e.g. 2022-23, 2023-24, 2024-25)
+  historicalYears: { [yearKey: string]: number };
+
+  // Opening Data
+  openingAmount: number; // Opening Income, Expense, or P/L
+  openingAdjustment?: number;
+  openingRemarks?: string;
+
+  // Quarters
+  q1: number;
+  q2: number;
+  q3: number;
+  // Note: q1_q2_q3 is computed: q1 + q2 + q3
+  q4: number;
+  // Note: fyTotal is computed: q1 + q2 + q3 + q4
+
+  // Proposed vs Approved
+  proposedAmount: number; // Entered during draft / preparation
+  approvedAmount: number; // Set upon approval
+  demandNextYear: number; // Demand 26-27 or next FY
+
+  // Actuals Tracking (fed automatically from transactions)
+  actualOpening?: number;
+  actualQ1?: number;
+  actualQ2?: number;
+  actualQ3?: number;
+  actualQ4?: number;
+
+  notes?: string;
+}
+
+export interface BudgetDocument {
+  id: string; // e.g. "doc-uuid" or "bud-2027-0001"
+  budgetId: string; // Official ID e.g. "BUD-2027-0001"
+  institutionId: string;
+  institutionName: string;
+  branchId?: string;
+  financialYear: string; // e.g. "2027-2028" or "2026-2027"
+  budgetName: string; // e.g. "School Budget 2027–28"
+  budgetHead: string; // e.g. "Baba Ajapal Singh Khalsa Public School, Nabha"
+  budgetType: BudgetType;
+  preparationDate: string;
+  effectiveFinancialYear: string;
+  description?: string;
+  preparedBy: string;
+  remarks?: string;
+
+  // Workflow & Approval
+  status: BudgetStatus;
+  version: number;
+  previousVersionId?: string;
+  submittedAt?: string;
+  submittedBy?: string;
+  reviewNotes?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  registeredAt?: string;
+  instructionId?: string;
+
+  // Historical Year Headers in grid
+  historicalYearHeaders: string[]; // e.g. ['2022-23', '2023-24', '2024-25']
+
+  // Rows
+  heads: BudgetHeadRow[];
+  lockedRows?: string[];
+  lockedColumns?: string[];
+  lockedByAdminId?: string;
+
+  // Totals Cache
+  proposedTotal: number;
+  approvedTotal: number;
+
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BudgetRegistryEntry {
+  registryId: string;
+  budgetId: string;
+  institutionId: string;
+  institutionName: string;
+  budgetName: string;
+  budgetHead: string;
+  financialYear: string;
+  status: 'ACTIVE' | 'SUPERSEDED' | 'CLOSED';
+  approvedAmount: number;
+  approvedDate: string;
+  approvedBy: string;
+  version: number;
+  instructionId?: string;
+  activeVersion: number;
+  documentId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface InstructionRegistryEntry {
+  id: string;
+  instructionId: string; // e.g. "INS-2027-089"
+  instructionNumber: string;
+  budgetId: string;
+  institutionId: string;
+  institutionName: string;
+  financialYear: string;
+  budgetVersion: number;
+  approvalStatus: string;
+  effectiveDate: string;
+  subject: string;
+  issuer: string; // e.g. "SGPC Directorate of Education"
+  notes?: string;
+  signedCopyUrl?: string;
+  createdAt: string;
+}

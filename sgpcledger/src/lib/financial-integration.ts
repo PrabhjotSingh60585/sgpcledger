@@ -1,0 +1,860 @@
+'use client';
+
+import {
+  StudentReceipt,
+  PurchaseOrder,
+  Expense,
+  Bill,
+  Advance,
+  Salary,
+  Donation,
+  GolakCount,
+  FiscalBudget,
+  Employee,
+} from '@/lib/types';
+import { SGPC_PREDEFINED_BUDGET_HEADS, SgpcBudgetHeadTemplate } from '@/app/dashboard/budgets/budget-heads-data';
+
+export type FinancialTransactionType = 'income' | 'expenditure';
+
+export type FinancialSourceType =
+  | 'student_receipt'
+  | 'donation'
+  | 'golak'
+  | 'purchase_order'
+  | 'expense'
+  | 'advance'
+  | 'salary'
+  | 'day_book';
+
+export interface FinancialTransaction {
+  id: string;
+  type: FinancialTransactionType;
+  source: FinancialSourceType;
+  date: string; // YYYY-MM-DD
+  fiscalYear: string; // e.g. "2026-2027"
+  quarter: 'Q1' | 'Q2' | 'Q3' | 'Q4';
+  monthKey: string; // "2026-04"
+  monthName: string; // "April 2026"
+  amount: number;
+  category: string;
+  budgetHeadId?: string;
+  budgetHeadName?: string;
+  particulars: string;
+  referenceNo: string;
+  branchId: string;
+  paymentMode: string;
+  status: string;
+  linkedEntityId?: string;
+  rawEntity?: any;
+}
+
+export interface CategorySummary {
+  category: string;
+  amount: number;
+  transactionCount: number;
+  percentage: number;
+}
+
+export interface PeriodSummary {
+  periodLabel: string;
+  totalIncome: number;
+  totalExpenditure: number;
+  netSurplus: number;
+  incomeCategories: CategorySummary[];
+  expenditureCategories: CategorySummary[];
+  transactions: FinancialTransaction[];
+}
+
+export interface BudgetVsActualItem {
+  id: string;
+  budgetHeadId: string;
+  budgetHeadName: string;
+  category: string;
+  headType: 'income' | 'expense';
+  fiscalYear: string;
+  branchId?: string;
+  plannedAmount: number;
+  actualAmount: number;
+  remainingAmount: number;
+  percentageUsed: number;
+  isOverBudget: boolean;
+  isOverThreshold: boolean;
+  warningThresholdPercent: number;
+  hardStop: boolean;
+  quarterly: {
+    q1: { planned: number; actual: number; remaining: number };
+    q2: { planned: number; actual: number; remaining: number };
+    q3: { planned: number; actual: number; remaining: number };
+    q4: { planned: number; actual: number; remaining: number };
+  };
+  transactions: FinancialTransaction[];
+}
+
+/**
+ * Determine Indian / SGPC Fiscal Year from a date string (April 1 to March 31)
+ */
+export function getFiscalYear(dateStr?: string | null): string {
+  if (!dateStr) return '2026-2027';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '2026-2027';
+    const year = d.getFullYear();
+    const month = d.getMonth() + 1; // 1-12
+    if (month >= 4) {
+      return `${year}-${year + 1}`;
+    } else {
+      return `${year - 1}-${year}`;
+    }
+  } catch {
+    return '2026-2027';
+  }
+}
+
+/**
+ * Determine Fiscal Quarter (Q1: Apr-Jun, Q2: Jul-Sep, Q3: Oct-Dec, Q4: Jan-Mar)
+ */
+export function getFiscalQuarter(dateStr?: string | null): 'Q1' | 'Q2' | 'Q3' | 'Q4' {
+  if (!dateStr) return 'Q1';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return 'Q1';
+    const month = d.getMonth() + 1;
+    if (month >= 4 && month <= 6) return 'Q1';
+    if (month >= 7 && month <= 9) return 'Q2';
+    if (month >= 10 && month <= 12) return 'Q3';
+    return 'Q4'; // Jan, Feb, Mar
+  } catch {
+    return 'Q1';
+  }
+}
+
+export function getMonthKeyAndName(dateStr?: string | null): { monthKey: string; monthName: string } {
+  if (!dateStr) return { monthKey: '2026-04', monthName: 'April 2026' };
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return { monthKey: '2026-04', monthName: 'April 2026' };
+    const monthNames = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December'
+    ];
+    const y = d.getFullYear();
+    const m = d.getMonth();
+    const mStr = String(m + 1).padStart(2, '0');
+    return {
+      monthKey: `${y}-${mStr}`,
+      monthName: `${monthNames[m]} ${y}`,
+    };
+  } catch {
+    return { monthKey: '2026-04', monthName: 'April 2026' };
+  }
+}
+
+/**
+ * Normalizes strings for matching
+ */
+function normalize(str?: string | null): string {
+  return (str || '').toLowerCase().trim();
+}
+
+/**
+ * Smart Budget Head Matcher:
+ * Connects any real transaction to an SGPC budget head either by direct budgetHeadId
+ * or by category / title semantic keywords.
+ */
+export function matchTransactionToBudgetHead(
+  budgetHeadId: string | undefined,
+  titleOrDesc: string,
+  type: 'income' | 'expense',
+  availableBudgets: FiscalBudget[] = []
+): { budgetHeadId: string; budgetHeadName: string; category: string } {
+  const normTitle = normalize(titleOrDesc);
+
+  // 1. Direct match by budgetHeadId against active fiscal budgets
+  if (budgetHeadId) {
+    const directBudget = availableBudgets.find(
+      b => b.id === budgetHeadId || normalize(b.budgetHeadId) === normalize(budgetHeadId) || normalize(b.budgetHeadName) === normalize(budgetHeadId)
+    );
+    if (directBudget) {
+      return {
+        budgetHeadId: directBudget.id,
+        budgetHeadName: directBudget.budgetHeadName,
+        category: (directBudget as any).category || (type === 'income' ? 'Academic Fee Revenue' : 'General Expenditure'),
+      };
+    }
+
+    // Direct match against predefined templates
+    const directTemplate = SGPC_PREDEFINED_BUDGET_HEADS.find(
+      t => normalize(t.code) === normalize(budgetHeadId) || normalize(t.englishName) === normalize(budgetHeadId)
+    );
+    if (directTemplate) {
+      return {
+        budgetHeadId: directTemplate.code,
+        budgetHeadName: `${directTemplate.punjabiName} (${directTemplate.englishName})`,
+        category: directTemplate.category,
+      };
+    }
+  }
+
+  // 2. Direct name substring matching with active fiscal budgets
+  const activeBudgetMatch = availableBudgets.find(b => {
+    const bName = normalize(b.budgetHeadName);
+    return bName.includes(normTitle.slice(0, 8)) || normTitle.includes(bName.slice(0, 8));
+  });
+  if (activeBudgetMatch) {
+    return {
+      budgetHeadId: activeBudgetMatch.id,
+      budgetHeadName: activeBudgetMatch.budgetHeadName,
+      category: (activeBudgetMatch as any).category || (type === 'income' ? 'Academic Fee Revenue' : 'General Expenditure'),
+    };
+  }
+
+  // 3. Heuristic matching by keyword for Income Heads
+  if (type === 'income') {
+    if (normTitle.includes('tuition') || normTitle.includes('ਟਿਉਸ਼ਨ') || normTitle.includes('quarterly fee')) {
+      return { budgetHeadId: 'SGPC-INC-01', budgetHeadName: 'ਟਿਉਸ਼ਨ ਫੀਸ (Student Tuition Fee Collections)', category: 'Academic Fee Revenue' };
+    }
+    if (normTitle.includes('annual') || normTitle.includes('ਸਲਾਨਾ') || normTitle.includes('development') || normTitle.includes('exam')) {
+      return { budgetHeadId: 'SGPC-INC-02', budgetHeadName: 'ਸਲਾਨਾ ਫੀਸ ਤੇ ਵਿਦਿਅਕ ਫੰਡ (Annual Composite Fee)', category: 'Academic Fee Revenue' };
+    }
+    if (normTitle.includes('admission') || normTitle.includes('ਦਾਖਲਾ') || normTitle.includes('registration') || normTitle.includes('new student')) {
+      return { budgetHeadId: 'SGPC-INC-03', budgetHeadName: 'ਦਾਖਲਾ ਫੀਸ (New Student Admission Fee)', category: 'Admissions Revenue' };
+    }
+    if (normTitle.includes('bus') || normTitle.includes('transport') || normTitle.includes('ਟਰਾਂਸਪੋਰਟ') || normTitle.includes('ਕਿਰਾਇਆ') || normTitle.includes('fleet')) {
+      return { budgetHeadId: 'SGPC-INC-04', budgetHeadName: 'ਪ੍ਰਾਇਵੇਟ ਬੱਸ ਕਿਰਾਇਆ ਫੀਸ (Student Fleet Transportation)', category: 'Transport Revenue' };
+    }
+    if (normTitle.includes('interest') || normTitle.includes('ਵਿਆਜ਼') || normTitle.includes('fdr') || normTitle.includes('bank dividend')) {
+      return { budgetHeadId: 'SGPC-INC-05', budgetHeadName: 'ਸੇਵਿੰਗ ਬੈਂਕ ਖਾਤੇ ਦਾ ਵਿਆਜ਼ (Bank Interest & FDR Yields)', category: 'Treasury Interest' };
+    }
+    if (normTitle.includes('donation') || normTitle.includes('ਦਾਨ') || normTitle.includes('golak') || normTitle.includes('ਗੋਲਕ') || normTitle.includes('daswandh') || normTitle.includes('bheta')) {
+      return { budgetHeadId: 'SGPC-INC-06', budgetHeadName: 'ਦਾਨ, ਗੋਲਕ ਭੇਟਾ ਤੇ ਸਹਿਯੋਗ (Charitable Donations & Daswandh)', category: 'Philanthropic Receipts' };
+    }
+    return { budgetHeadId: 'SGPC-INC-GEN', budgetHeadName: 'ਸਾਧਾਰਨ ਵਿਦਿਅਕ ਆਮਦਨ (General Institutional Income)', category: 'Academic Fee Revenue' };
+  }
+
+  // 4. Heuristic matching by keyword for Expense Heads
+  if (normTitle.includes('salary') || normTitle.includes('ਤਨਖਾਹ') || normTitle.includes('payroll') || normTitle.includes('teaching') || normTitle.includes('faculty')) {
+    return { budgetHeadId: 'SGPC-SCH-01', budgetHeadName: 'ਤਨਖਾਹ ਟੀਚਿੰਗ ਸਟਾਫ (Teaching Faculty Salaries)', category: 'School Payroll & Academics' };
+  }
+  if (normTitle.includes('clerical') || normTitle.includes('non-teaching') || normTitle.includes('staff')) {
+    return { budgetHeadId: 'SGPC-SCH-02', budgetHeadName: 'ਤਨਖਾਹ ਨਾਨ-ਟੀਚਿੰਗ ਸਟਾਫ (Non-Teaching Salaries)', category: 'School Payroll & Admin' };
+  }
+  if (normTitle.includes('bus hire') || normTitle.includes('bus contractor') || normTitle.includes('route contractor') || normTitle.includes('private bus')) {
+    return { budgetHeadId: 'SGPC-SCH-03', budgetHeadName: 'ਪ੍ਰਾਇਵੇਟ ਬੱਸਾਂ ਦਾ ਖਰਚਾ (Private Bus Fleet Subcontracts)', category: 'Student Fleet & Transport' };
+  }
+  if (normTitle.includes('diesel') || normTitle.includes('ਡੀਜ਼ਲ') || normTitle.includes('fuel') || normTitle.includes('petrol')) {
+    return { budgetHeadId: 'SGPC-SCH-04', budgetHeadName: 'ਸਕੂਲ ਬੱਸਾਂ ਦਾ ਡੀਜ਼ਲ ਖਰਚ (Bus Diesel & Fleet Fuel)', category: 'Student Fleet & Transport' };
+  }
+  if (normTitle.includes('bus repair') || normTitle.includes('rto') || normTitle.includes('fitness') || normTitle.includes('road tax') || normTitle.includes('fleet insurance')) {
+    return { budgetHeadId: 'SGPC-SCH-05', budgetHeadName: 'ਸਕੂਲ ਬੱਸ ਰਿਪੇਅਰ, ਟੈਕਸ, ਬੀਮਾ (Vehicle Fleet Repairs & Tax)', category: 'Student Fleet & Transport' };
+  }
+  if (normTitle.includes('construction') || normTitle.includes('ਉਸਾਰੀ') || normTitle.includes('building') || normTitle.includes('hostel') || normTitle.includes('civil')) {
+    return { budgetHeadId: 'SGPC-SCH-06', budgetHeadName: 'ਨਵੀਂ ਇਮਾਰਤ ਉਸਾਰੀ (Campus Building Construction)', category: 'Campus Infrastructure' };
+  }
+  if (normTitle.includes('sanitation') || normTitle.includes('plumbing') || normTitle.includes('ਮੁਰੰਮਤ') || normTitle.includes('repair') || normTitle.includes('maintenance')) {
+    return { budgetHeadId: 'SGPC-SCH-07', budgetHeadName: 'ਮੁਰੰਮਤ (Campus Sanitation & Maintenance)', category: 'Campus Maintenance' };
+  }
+  if (normTitle.includes('langar') || normTitle.includes('ਲੰਗਰ') || normTitle.includes('rasad') || normTitle.includes('flour') || normTitle.includes('rice') || normTitle.includes('milk')) {
+    return { budgetHeadId: 'SGPC-BUD-01', budgetHeadName: 'ਗੁਰੂ ਕਾ ਲੰਗਰ ਰਸਦ ਅਤੇ ਦੁੱਧ (Guru Ka Langar Provisions)', category: 'Langar & Provisions' };
+  }
+  if (normTitle.includes('electricity') || normTitle.includes('ਬਿਜਲੀ') || normTitle.includes('solar') || normTitle.includes('generator') || normTitle.includes('water')) {
+    return { budgetHeadId: 'SGPC-BUD-07', budgetHeadName: 'ਬਿਜਲੀ, ਸੋਲਰ ਪਲਾਂਟ, ਪਾਣੀ (Electricity Bills & Utilities)', category: 'Utilities & Energy' };
+  }
+  if (normTitle.includes('stationery') || normTitle.includes('ਸਟੇਸ਼ਨਰੀ') || normTitle.includes('printing') || normTitle.includes('computer') || normTitle.includes('software') || normTitle.includes('it')) {
+    return { budgetHeadId: 'SGPC-BUD-09', budgetHeadName: 'ਸਟੇਸ਼ਨਰੀ, ਪ੍ਰਿੰਟਿੰਗ ਤੇ ਕੰਪਿਊਟਰ ਆਈ.ਟੀ. (Office Stationery & IT)', category: 'Administration & IT' };
+  }
+  if (normTitle.includes('security') || normTitle.includes('cctv') || normTitle.includes('ਗਾਰਡ') || normTitle.includes('fire')) {
+    return { budgetHeadId: 'SGPC-BUD-10', budgetHeadName: 'ਸੁਰੱਖਿਆ, ਸੀ.ਸੀ.ਟੀ.ਵੀ. ਨਿਗਰਾਨੀ (Security Guard Force & CCTV)', category: 'Security & Safety' };
+  }
+
+  return {
+    budgetHeadId: 'SGPC-EXP-GEN',
+    budgetHeadName: 'ਸਾਧਾਰਨ ਸੰਸਥਾਗਤ ਖਰਚ (General Institutional Expenditure)',
+    category: 'Campus Operations',
+  };
+}
+
+export interface BuildFinancialLedgerInput {
+  studentReceipts?: StudentReceipt[];
+  donations?: Donation[];
+  golakCounts?: GolakCount[];
+  purchaseOrders?: PurchaseOrder[];
+  expenses?: Expense[];
+  bills?: Bill[];
+  advances?: Advance[];
+  salaries?: Salary[];
+  employees?: Employee[];
+  fiscalBudgets?: FiscalBudget[];
+  branchId?: string | null;
+}
+
+/**
+ * CORE ENGINE: Builds the single unified financial transaction ledger.
+ * Connects all transactional operations without creating duplicate entries or copies.
+ */
+export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput): {
+  incomeTransactions: FinancialTransaction[];
+  expenditureTransactions: FinancialTransaction[];
+  allTransactions: FinancialTransaction[];
+} {
+  const {
+    studentReceipts = [],
+    donations = [],
+    golakCounts = [],
+    purchaseOrders = [],
+    expenses = [],
+    advances = [],
+    salaries = [],
+    employees = [],
+    fiscalBudgets = [],
+    branchId,
+  } = input;
+
+  // Build employee lookup map
+  const employeeMap = new Map<string, Employee>();
+  employees.forEach(emp => {
+    if (emp.id) employeeMap.set(emp.id, emp);
+  });
+
+  const incomeTransactions: FinancialTransaction[] = [];
+  const expenditureTransactions: FinancialTransaction[] = [];
+
+  // Track reconciled POs and Advances to avoid double-counting
+  const poIdsInExpenses = new Set<string>();
+  expenses.forEach(e => {
+    if (e.poId) poIdsInExpenses.add(e.poId);
+  });
+
+  const advanceAdjustedAmounts = new Map<string, number>();
+  expenses.forEach(e => {
+    (e.adjustments || []).forEach(adj => {
+      if (adj.advanceId) {
+        const prev = advanceAdjustedAmounts.get(adj.advanceId) || 0;
+        advanceAdjustedAmounts.set(adj.advanceId, prev + (Number(adj.amount) || 0));
+      }
+    });
+  });
+
+  // =========================================================================
+  // 1. INCOME: STUDENT FEE COLLECTIONS (StudentReceipt)
+  // =========================================================================
+  studentReceipts.forEach(receipt => {
+    if (receipt.status === 'Cancelled') return;
+    if (branchId && receipt.branchId && receipt.branchId !== branchId) return;
+
+    const receiptDate = receipt.transactionDate || receipt.receivedOn || new Date().toISOString().slice(0, 10);
+    const amount = Number(receipt.amount) || 0;
+    if (amount <= 0) return;
+
+    const fy = getFiscalYear(receiptDate);
+    const quarter = getFiscalQuarter(receiptDate);
+    const { monthKey, monthName } = getMonthKeyAndName(receiptDate);
+
+    // If items exist, map to specific fee heads or combined
+    const itemsDescription = (receipt.items || []).map(i => i.headName).filter(Boolean).join(', ');
+    const particulars = itemsDescription ? `Fee Collection: ${itemsDescription}` : `Student Tuition & Institutional Fee (Receipt #${receipt.receiptNo || receipt.id})`;
+
+    const matchedHead = matchTransactionToBudgetHead(
+      receipt.items?.[0]?.headId,
+      itemsDescription || 'Tuition Fee',
+      'income',
+      fiscalBudgets
+    );
+
+    incomeTransactions.push({
+      id: `inc-rec-${receipt.id}`,
+      type: 'income',
+      source: 'student_receipt',
+      date: receiptDate,
+      fiscalYear: fy,
+      quarter,
+      monthKey,
+      monthName,
+      amount,
+      category: matchedHead.category,
+      budgetHeadId: matchedHead.budgetHeadId,
+      budgetHeadName: matchedHead.budgetHeadName,
+      particulars,
+      referenceNo: receipt.receiptNo || receipt.transactionId || receipt.id,
+      branchId: receipt.branchId || branchId || 'main',
+      paymentMode: receipt.paymentMode || receipt.mode || 'Cash',
+      status: receipt.status || 'Paid',
+      linkedEntityId: receipt.id,
+      rawEntity: receipt,
+    });
+  });
+
+  // =========================================================================
+  // 2. INCOME: DONATIONS & DASWANDH (Donation)
+  // =========================================================================
+  donations.forEach(donation => {
+    if (donation.status === 'Bounced') return;
+    if (branchId && donation.branchId && donation.branchId !== branchId) return;
+
+    const dDate = donation.date || donation.createdAt?.slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const amount = Number(donation.amount) || 0;
+    if (amount <= 0) return;
+
+    const fy = getFiscalYear(dDate);
+    const quarter = getFiscalQuarter(dDate);
+    const { monthKey, monthName } = getMonthKeyAndName(dDate);
+
+    const matchedHead = matchTransactionToBudgetHead(
+      undefined,
+      donation.fundType ? `Donation ${donation.fundType}` : 'Donation',
+      'income',
+      fiscalBudgets
+    );
+
+    incomeTransactions.push({
+      id: `inc-don-${donation.id}`,
+      type: 'income',
+      source: 'donation',
+      date: dDate,
+      fiscalYear: fy,
+      quarter,
+      monthKey,
+      monthName,
+      amount,
+      category: matchedHead.category,
+      budgetHeadId: matchedHead.budgetHeadId,
+      budgetHeadName: matchedHead.budgetHeadName,
+      particulars: `Donation [${donation.fundType || 'General'}]: ${donation.donorName || 'Devotee Sangat'}`,
+      referenceNo: donation.receiptNo || donation.referenceNo || donation.id,
+      branchId: donation.branchId || branchId || 'main',
+      paymentMode: donation.paymentMode || 'Cash',
+      status: donation.status || 'Realized',
+      linkedEntityId: donation.id,
+      rawEntity: donation,
+    });
+  });
+
+  // =========================================================================
+  // 3. INCOME: GOLAK OFFERINGS (GolakCount)
+  // =========================================================================
+  golakCounts.forEach(golak => {
+    if (golak.status === 'Draft') return;
+    if (branchId && golak.branchId && golak.branchId !== branchId) return;
+
+    const gDate = golak.date || golak.createdAt?.slice(0, 10) || new Date().toISOString().slice(0, 10);
+    const amount = Number(golak.totalAmount) || 0;
+    if (amount <= 0) return;
+
+    const fy = getFiscalYear(gDate);
+    const quarter = getFiscalQuarter(gDate);
+    const { monthKey, monthName } = getMonthKeyAndName(gDate);
+
+    const matchedHead = matchTransactionToBudgetHead(
+      undefined,
+      'Golak Bheta Offerings',
+      'income',
+      fiscalBudgets
+    );
+
+    incomeTransactions.push({
+      id: `inc-glk-${golak.id}`,
+      type: 'income',
+      source: 'golak',
+      date: gDate,
+      fiscalYear: fy,
+      quarter,
+      monthKey,
+      monthName,
+      amount,
+      category: matchedHead.category,
+      budgetHeadId: matchedHead.budgetHeadId,
+      budgetHeadName: matchedHead.budgetHeadName,
+      particulars: `Golak Offerings: ${golak.golakName || 'Main Sanctum Golak'}`,
+      referenceNo: golak.bankDepositReference || golak.id,
+      branchId: golak.branchId || branchId || 'main',
+      paymentMode: 'Cash / Bank Deposit',
+      status: golak.status || 'Verified',
+      linkedEntityId: golak.id,
+      rawEntity: golak,
+    });
+  });
+
+  // =========================================================================
+  // 4. EXPENDITURE: PURCHASES (PurchaseOrder)
+  // Automatic flow: Purchase created -> expenditure -> budget actual -> reports
+  // =========================================================================
+  purchaseOrders.forEach(po => {
+    // Only include valid purchases, avoid cancelled/draft
+    if (['Draft', 'Rejected by Branch', 'Rejected by Admin'].includes(po.status)) return;
+    if (branchId && po.branchId && po.branchId !== branchId) return;
+
+    // Check if this purchase is already converted into an Expense voucher.
+    // If so, we avoid double counting: the expense voucher will account for it.
+    if (poIdsInExpenses.has(po.id)) return;
+
+    const poDate = po.purchaseDetails?.purchaseDate || po.createdAt?.slice(0, 10) || new Date().toISOString().slice(0, 10);
+    
+    // Calculate total amount
+    let amount = 0;
+    if (po.purchaseDetails?.items?.length) {
+      amount = po.purchaseDetails.items.reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.rate) || 0), 0);
+    } else if (po.items?.length) {
+      amount = po.items.reduce((sum, it) => sum + (Number(it.estimatedAmount) || 0), 0);
+    }
+    if (amount <= 0) return;
+
+    const fy = getFiscalYear(poDate);
+    const quarter = getFiscalQuarter(poDate);
+    const { monthKey, monthName } = getMonthKeyAndName(poDate);
+
+    const itemsSummary = (po.items || []).map(i => i.name).filter(Boolean).join(', ');
+    const particulars = `Procurement & Purchase: ${po.purpose || itemsSummary || 'Institutional Supplies'}`;
+
+    const matchedHead = matchTransactionToBudgetHead(
+      po.budgetHeadId,
+      po.purpose || itemsSummary,
+      'expense',
+      fiscalBudgets
+    );
+
+    expenditureTransactions.push({
+      id: `exp-po-${po.id}`,
+      type: 'expenditure',
+      source: 'purchase_order',
+      date: poDate,
+      fiscalYear: fy,
+      quarter,
+      monthKey,
+      monthName,
+      amount,
+      category: matchedHead.category,
+      budgetHeadId: matchedHead.budgetHeadId,
+      budgetHeadName: matchedHead.budgetHeadName,
+      particulars,
+      referenceNo: po.purchaseDetails?.billNumber || `PO-${po.id.slice(0, 8)}`,
+      branchId: po.branchId || branchId || 'main',
+      paymentMode: po.paymentDetails?.mode || 'To be Paid',
+      status: po.status,
+      linkedEntityId: po.id,
+      rawEntity: po,
+    });
+  });
+
+  // =========================================================================
+  // 5. EXPENDITURE: DIRECT EXPENSES & BILLS (Expense)
+  // =========================================================================
+  expenses.forEach(exp => {
+    if (['Draft', 'Rejected'].includes(exp.status)) return;
+    if (branchId && exp.branchId && exp.branchId !== branchId) return;
+
+    const expDate = exp.date || new Date().toISOString().slice(0, 10);
+    const amount = Number(exp.amount) || 0;
+    if (amount <= 0) return;
+
+    const fy = getFiscalYear(expDate);
+    const quarter = getFiscalQuarter(expDate);
+    const { monthKey, monthName } = getMonthKeyAndName(expDate);
+
+    const matchedHead = matchTransactionToBudgetHead(
+      undefined,
+      exp.description,
+      'expense',
+      fiscalBudgets
+    );
+
+    expenditureTransactions.push({
+      id: `exp-bill-${exp.id}`,
+      type: 'expenditure',
+      source: 'expense',
+      date: expDate,
+      fiscalYear: fy,
+      quarter,
+      monthKey,
+      monthName,
+      amount,
+      category: matchedHead.category,
+      budgetHeadId: matchedHead.budgetHeadId,
+      budgetHeadName: matchedHead.budgetHeadName,
+      particulars: `Operational Expense: ${exp.description || 'Institutional Bill'}`,
+      referenceNo: exp.billNo || exp.letterNo || `EXP-${exp.id.slice(0, 8)}`,
+      branchId: exp.branchId || branchId || 'main',
+      paymentMode: exp.paymentMode || 'Bank',
+      status: exp.status || 'Approved',
+      linkedEntityId: exp.id,
+      rawEntity: exp,
+    });
+  });
+
+  // =========================================================================
+  // 6. EXPENDITURE: SALARIES (Salary)
+  // =========================================================================
+  salaries.forEach(sal => {
+    if (!['approved', 'submitted'].includes(sal.status)) return;
+    if (branchId && sal.branchId && sal.branchId !== branchId) return;
+
+    const year = sal.year || 2026;
+    const month = sal.month || 4;
+    const salDate = `${year}-${String(month).padStart(2, '0')}-01`;
+    const amount = Number(sal.netSalary) || Number(sal.grossSalary) || 0;
+    if (amount <= 0) return;
+
+    const fy = getFiscalYear(salDate);
+    const quarter = getFiscalQuarter(salDate);
+    const { monthKey, monthName } = getMonthKeyAndName(salDate);
+
+    const matchedHead = matchTransactionToBudgetHead(
+      'SGPC-SCH-01',
+      'Staff Salaries & Payroll',
+      'expense',
+      fiscalBudgets
+    );
+
+    const emp = sal.employeeId ? employeeMap.get(sal.employeeId) : undefined;
+    const empTitle = emp ? `${emp.srNo ? `${emp.srNo}. ` : ''}${emp.name}${emp.designation ? ` (${emp.designation})` : ''}` : (sal.description || 'Staff Member');
+    const salaryDetails = `Staff Salary: ${empTitle} - ${monthName} (Gross: ₹${(Number(sal.grossSalary) || Number(sal.baseAmount) || 0).toLocaleString('en-IN')}, Net: ₹${amount.toLocaleString('en-IN')})`;
+
+    expenditureTransactions.push({
+      id: `exp-sal-${sal.id}`,
+      type: 'expenditure',
+      source: 'salary',
+      date: salDate,
+      fiscalYear: fy,
+      quarter,
+      monthKey,
+      monthName,
+      amount,
+      category: matchedHead.category,
+      budgetHeadId: matchedHead.budgetHeadId,
+      budgetHeadName: matchedHead.budgetHeadName,
+      particulars: salaryDetails,
+      referenceNo: `SAL-${year}-${String(month).padStart(2, '0')}-${sal.id.slice(0, 6).toUpperCase()}`,
+      branchId: sal.branchId || branchId || 'main',
+      paymentMode: 'Bank Transfer / Direct Disbursal',
+      status: sal.status,
+      linkedEntityId: sal.id,
+      rawEntity: sal,
+    });
+  });
+
+  // =========================================================================
+  // 7. EXPENDITURE: ADVANCES (Advance - Unadjusted Component)
+  // Advances disburse funds. When fully adjusted, expense accounts for it.
+  // =========================================================================
+  advances.forEach(adv => {
+    if (['Draft', 'Rejected'].includes(adv.status)) return;
+    if (branchId && adv.branchId && adv.branchId !== branchId) return;
+
+    const advDate = adv.date || new Date().toISOString().slice(0, 10);
+    const totalAdvAmount = Number(adv.amount) || 0;
+    const recordedAdjusted = Number(adv.adjustedAmount) || 0;
+    const expenseAdjusted = advanceAdjustedAmounts.get(adv.id) || 0;
+    const totalAdjusted = Math.max(recordedAdjusted, expenseAdjusted);
+    
+    // The net unadjusted advance represents current net cash outflow before bill submission
+    const netOutstandingAdvance = Math.max(0, totalAdvAmount - totalAdjusted);
+    if (netOutstandingAdvance <= 0) return;
+
+    const fy = getFiscalYear(advDate);
+    const quarter = getFiscalQuarter(advDate);
+    const { monthKey, monthName } = getMonthKeyAndName(advDate);
+
+    const matchedHead = matchTransactionToBudgetHead(
+      adv.budgetHeadId,
+      adv.purpose || adv.budget || 'Advance Disbursement',
+      'expense',
+      fiscalBudgets
+    );
+
+    expenditureTransactions.push({
+      id: `exp-adv-${adv.id}`,
+      type: 'expenditure',
+      source: 'advance',
+      date: advDate,
+      fiscalYear: fy,
+      quarter,
+      monthKey,
+      monthName,
+      amount: netOutstandingAdvance,
+      category: matchedHead.category,
+      budgetHeadId: matchedHead.budgetHeadId,
+      budgetHeadName: matchedHead.budgetHeadName,
+      particulars: `Advance Disbursement [Net Outstanding]: ${adv.purpose || 'Official Advance'}`,
+      referenceNo: `ADV-${adv.id.slice(0, 8)}`,
+      branchId: adv.branchId || branchId || 'main',
+      paymentMode: 'Bank / Cash',
+      status: adv.status,
+      linkedEntityId: adv.id,
+      rawEntity: adv,
+    });
+  });
+
+  // Sort chronologically descending
+  incomeTransactions.sort((a, b) => b.date.localeCompare(a.date));
+  expenditureTransactions.sort((a, b) => b.date.localeCompare(a.date));
+
+  const allTransactions = [...incomeTransactions, ...expenditureTransactions].sort(
+    (a, b) => b.date.localeCompare(a.date)
+  );
+
+  return {
+    incomeTransactions,
+    expenditureTransactions,
+    allTransactions,
+  };
+}
+
+/**
+ * Groups and aggregates transactions by Category
+ */
+export function aggregateCategories(transactions: FinancialTransaction[]): CategorySummary[] {
+  const map = new Map<string, { amount: number; count: number }>();
+  let total = 0;
+
+  transactions.forEach(t => {
+    const cat = t.category || 'General';
+    const curr = map.get(cat) || { amount: 0, count: 0 };
+    curr.amount += t.amount;
+    curr.count += 1;
+    total += t.amount;
+    map.set(cat, curr);
+  });
+
+  const list: CategorySummary[] = [];
+  map.forEach((val, category) => {
+    list.push({
+      category,
+      amount: val.amount,
+      transactionCount: val.count,
+      percentage: total > 0 ? Math.round((val.amount / total) * 100) : 0,
+    });
+  });
+
+  return list.sort((a, b) => b.amount - a.amount);
+}
+
+/**
+ * Filter transactions by Period
+ */
+export function filterTransactionsByPeriod(
+  transactions: FinancialTransaction[],
+  fiscalYear: string,
+  periodType: 'all' | 'Q1' | 'Q2' | 'Q3' | 'Q4' | string
+): FinancialTransaction[] {
+  return transactions.filter(t => {
+    if (fiscalYear && t.fiscalYear !== fiscalYear) return false;
+    if (periodType === 'all') return true;
+    if (['Q1', 'Q2', 'Q3', 'Q4'].includes(periodType)) {
+      return t.quarter === periodType;
+    }
+    // Specific month (e.g. "2026-04")
+    return t.monthKey === periodType;
+  });
+}
+
+/**
+ * Compute full Income & Expenditure Statement for a chosen period
+ */
+export function computeIncomeAndExpenditureStatement(
+  allTransactions: FinancialTransaction[],
+  fiscalYear: string = '2026-2027',
+  periodType: 'all' | 'Q1' | 'Q2' | 'Q3' | 'Q4' | string = 'all'
+): PeriodSummary {
+  const filtered = filterTransactionsByPeriod(allTransactions, fiscalYear, periodType);
+  const incomeTx = filtered.filter(t => t.type === 'income');
+  const expenseTx = filtered.filter(t => t.type === 'expenditure');
+
+  const totalIncome = incomeTx.reduce((sum, t) => sum + t.amount, 0);
+  const totalExpenditure = expenseTx.reduce((sum, t) => sum + t.amount, 0);
+  const netSurplus = totalIncome - totalExpenditure;
+
+  const incomeCategories = aggregateCategories(incomeTx);
+  const expenditureCategories = aggregateCategories(expenseTx);
+
+  const periodLabel =
+    periodType === 'all'
+      ? `Full Financial Year (${fiscalYear})`
+      : ['Q1', 'Q2', 'Q3', 'Q4'].includes(periodType)
+      ? `${periodType} (${fiscalYear})`
+      : `${periodType}`;
+
+  return {
+    periodLabel,
+    totalIncome,
+    totalExpenditure,
+    netSurplus,
+    incomeCategories,
+    expenditureCategories,
+    transactions: filtered,
+  };
+}
+
+/**
+ * Computes live Budget vs Actuals using the exact same underlying transactions.
+ */
+export function computeBudgetVsActual(
+  fiscalBudgets: FiscalBudget[],
+  transactions: FinancialTransaction[],
+  fiscalYear: string = '2026-2027'
+): BudgetVsActualItem[] {
+  const fyBudgets = (fiscalBudgets || []).filter(b => b.fiscalYear === fiscalYear);
+  const fyTransactions = transactions.filter(t => t.fiscalYear === fiscalYear);
+
+  return fyBudgets.map(b => {
+    const normHeadName = normalize(b.budgetHeadName);
+    const normHeadCode = normalize(b.budgetHeadId);
+
+    // Matching transactions
+    const matchingTx = fyTransactions.filter(t => {
+      if (t.budgetHeadId && (t.budgetHeadId === b.id || normalize(t.budgetHeadId) === normHeadCode)) {
+        return true;
+      }
+      if (t.budgetHeadName && normalize(t.budgetHeadName) === normHeadName) {
+        return true;
+      }
+      if (normHeadName && normalize(t.particulars).includes(normHeadName.slice(0, 8))) {
+        return true;
+      }
+      return false;
+    });
+
+    const plannedAmount = b.revisedAmount || b.allocatedAmount || 0;
+    const actualAmount = matchingTx.reduce((sum, t) => sum + t.amount, 0);
+    const remainingAmount = plannedAmount - actualAmount;
+    const percentageUsed = plannedAmount > 0 ? Math.round((actualAmount / plannedAmount) * 100) : 0;
+    const isOverThreshold = percentageUsed >= (b.warningThresholdPercent || 80);
+    const isOverBudget = percentageUsed > 100;
+
+    // Quarterly breakdown
+    const q1Actual = matchingTx.filter(t => t.quarter === 'Q1').reduce((s, t) => s + t.amount, 0);
+    const q2Actual = matchingTx.filter(t => t.quarter === 'Q2').reduce((s, t) => s + t.amount, 0);
+    const q3Actual = matchingTx.filter(t => t.quarter === 'Q3').reduce((s, t) => s + t.amount, 0);
+    const q4Actual = matchingTx.filter(t => t.quarter === 'Q4').reduce((s, t) => s + t.amount, 0);
+
+    const q1Limit = b.quarterlyLimits?.q1 ?? Math.round(plannedAmount * 0.25);
+    const q2Limit = b.quarterlyLimits?.q2 ?? Math.round(plannedAmount * 0.25);
+    const q3Limit = b.quarterlyLimits?.q3 ?? Math.round(plannedAmount * 0.25);
+    const q4Limit = b.quarterlyLimits?.q4 ?? Math.round(plannedAmount * 0.25);
+
+    // Determine head type
+    const isIncome = normHeadName.includes('fee') || normHeadName.includes('ਫੀਸ') || normHeadName.includes('income') || normHeadName.includes('ਆਮਦਨ') || normHeadName.includes('donation') || normHeadName.includes('ਦਾਨ') || normHeadCode.startsWith('sgpc-inc');
+
+    return {
+      id: b.id,
+      budgetHeadId: b.budgetHeadId || b.id,
+      budgetHeadName: b.budgetHeadName,
+      category: (b as any).category || (isIncome ? 'Academic Fee Revenue' : 'Campus Operations'),
+      headType: isIncome ? 'income' : 'expense',
+      fiscalYear: b.fiscalYear,
+      branchId: b.branchId,
+      plannedAmount,
+      actualAmount,
+      remainingAmount,
+      percentageUsed,
+      isOverBudget,
+      isOverThreshold,
+      warningThresholdPercent: b.warningThresholdPercent || 80,
+      hardStop: Boolean(b.hardStop),
+      quarterly: {
+        q1: { planned: q1Limit, actual: q1Actual, remaining: q1Limit - q1Actual },
+        q2: { planned: q2Limit, actual: q2Actual, remaining: q2Limit - q2Actual },
+        q3: { planned: q3Limit, actual: q3Actual, remaining: q3Limit - q3Actual },
+        q4: { planned: q4Limit, actual: q4Actual, remaining: q4Limit - q4Actual },
+      },
+      transactions: matchingTx,
+    };
+  });
+}

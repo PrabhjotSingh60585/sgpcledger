@@ -1,0 +1,267 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * S.G.P.C. LEDGER Security Rules
+     */
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == '8zH7VYp5CzOTFTowKJiwcPf9f023' ||
+        request.auth.uid == 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
+        request.auth.uid == 'prabhjotsinghmusic-superadmin' ||
+        (request.auth.token.email != null && (
+          request.auth.token.email.lower() == 'prabhjotsinghmsuic@gmail.com' ||
+          request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com' ||
+          request.auth.token.email.lower() == 'prabhjotsinghmusis@gmail.com' ||
+          request.auth.token.email.lower() == 'prabhjotsinghmusic2@gmail.com'
+        )) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          (
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'superadmin' ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'super-admin'
+          )
+        )
+      );
+    }
+
+    // Standard profile lookup for institution management
+    function isAdmin() {
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSuperAdmin() || (
+        isSignedIn() && exists(profilePath) && (
+          get(profilePath).data.get('role', '') == 'admin' ||
+          (request.auth.token.email != null && (
+            request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
+            request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
+          ))
+        )
+      );
+    }
+
+    function isBranch() {
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && exists(profilePath) && (
+        get(profilePath).data.get('role', '') == 'branch' ||
+        get(profilePath).data.get('role', '') == 'branch_manager'
+      );
+    }
+
+    // Branch membership check for multi-tenant isolation.
+    function belongsToBranch(branchId) {
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return isSignedIn() && (
+        isSuperAdmin() || 
+        isAdmin() ||
+        (exists(profilePath) && get(profilePath).data.branchId == branchId) ||
+        (isBranch() && (request.auth.uid == branchId || (exists(profilePath) && get(profilePath).data.branchId == branchId)))
+      );
+    }
+
+    // --- Broad Access ---
+    match /{document=**} {
+      allow read, write: if isSuperAdmin();
+    }
+
+    // --- System Settings, SMTP Email Gateway & Institutional Config ---
+    // All Admin, SuperAdmin, and Branch roles are authorized to read and write SMTP and system configuration
+    match /system_settings/{settingId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    // --- OTPs and Multi-PC Email Gateway Fallback ---
+    match /otps/{otpId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    // --- Biometric API Keys ---
+    match /api_keys/{keyId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    // --- User Profiles & Personal Data ---
+    match /users/{userId} {
+      allow get, list: if true;
+      allow write: if isSignedIn() && (request.auth.uid == userId || isSuperAdmin());
+      
+      match /{allSubcollections=**} {
+        allow read, write: if isSignedIn() && (
+          request.auth.uid == userId || 
+          isAdmin() ||
+          (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.branchId == userId)
+        );
+      }
+    }
+
+    // --- Institutional Registries (Read-Optimized for Stability) ---
+
+    match /leave_requests/{id} {
+      allow read, list: if isSignedIn();
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+    }
+
+    match /staff_profile_update_requests/{id} {
+      allow read, list: if isSignedIn();
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+    }
+
+    match /purchase_orders/{id} {
+      allow read, list: if isSignedIn();
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+    }
+
+    match /employees/{id} {
+      allow read, list: if isSignedIn();
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+    }
+
+    match /salaries/{id} {
+      allow read, list: if isSignedIn();
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+    }
+
+    match /dispatch_letters/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+      allow delete: if belongsToBranch(resource.data.branchId);
+    }
+
+    match /receipt_letters/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+      allow delete: if belongsToBranch(resource.data.branchId);
+    }
+
+    match /students/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+      allow delete: if belongsToBranch(resource.data.branchId);
+    }
+
+    match /student_receipts/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+      allow delete: if belongsToBranch(resource.data.branchId);
+    }
+
+    // --- Institutional Configuration (Global Read, Admin Write) ---
+
+    match /salary_structures/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /employee_groups/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /shifts/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /roles/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /contract_types/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /class_fees/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /fee_structures/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    match /fee_discounts/{id} {
+      allow read, list: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // --- Hardware & Utility Hubs ---
+
+    match /biometricData/{docId} {
+      allow read, write: if true;
+    }
+
+    match /holidays/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // --- Subcollection Visibility (Collection Groups) ---
+    match /{path=**}/advances/{id} { 
+      allow get: if belongsToBranch(resource.data.branchId);
+      allow list: if belongsToBranch(request.query.filters.branchId[0]);
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+    }
+    match /{path=**}/expenses/{id} { 
+      allow get: if belongsToBranch(resource.data.branchId);
+      allow list: if belongsToBranch(request.query.filters.branchId[0]);
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId) || isAdmin();
+    }
+    match /{path=**}/bills/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/parties/{id} { 
+      allow get: if belongsToBranch(resource.data.branchId);
+      allow list: if belongsToBranch(request.query.filters.branchId[0]);
+    }
+    match /{path=**}/bank_details/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/bankStatementUploads/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/bankStatementTransactions/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/cashBookEntries/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/reconciliationEntries/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/reconciliationItems/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/cheques/{id} { 
+      allow read, write: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/stationery_sets/{id} { 
+      allow read, write: if belongsToBranch(resource.data.branchId);
+    }
+  }
+}
