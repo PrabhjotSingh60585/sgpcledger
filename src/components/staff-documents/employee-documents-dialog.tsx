@@ -257,10 +257,13 @@ export function EmployeeDocumentsDialog({ employee, trigger }: EmployeeDocuments
                             {doc.documentType}
                           </Badge>
                         </div>
-                        <p className="text-[10px] text-muted-foreground font-semibold flex items-center gap-2">
+                        <p className="text-[10px] text-muted-foreground font-semibold flex flex-wrap items-center gap-x-2 gap-y-1">
                           {doc.documentNumber && <span>Ref: {doc.documentNumber}</span>}
                           {doc.issueDate && <span>• Issued: {formatDateStr(doc.issueDate)}</span>}
                           <span>• Uploaded: {formatDateStr(doc.uploadedAt)}</span>
+                          {doc.staffId && (
+                            <span className="font-black text-primary">• Staff ID: {doc.staffId}</span>
+                          )}
                         </p>
                         {doc.rejectionReason && (
                           <p className="text-[10px] font-bold text-destructive">

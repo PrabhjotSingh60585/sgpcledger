@@ -2143,6 +2143,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       uploadedAt: new Date().toISOString(),
       status: 'Pending',
     };
+    // staffId is optional data passed through the form; it may be absent if the uploader
+    // did not select a roster entry (in which case we store the linking employeeId instead).
+    if (newDoc.staffId === undefined && newDoc.employeeId) {
+      newDoc.staffId = newDoc.employeeId;
+    }
     await setDoc(doc(db, 'staff_documents', id), newDoc);
   }, [user, db, branchRootId, currentUserProfile]);
 

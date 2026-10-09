@@ -254,8 +254,17 @@ export function UploadStaffDocumentDialog({
   const onSubmit = async (values: UploadDocFormValues) => {
     try {
       setIsSubmitting(true);
+      // Map the roster's staff ID (srNo / roster register number) onto the document so it is retained
+      // alongside the Firestore employeeId linkage.
+      const staffId =
+        (employees && values.employeeId
+          ? employees.find((e) => e.id === values.employeeId)?.srNo?.toString() || undefined
+          : undefined) ||
+        values.employeeId ||
+        undefined;
       await addStaffDocument({
         employeeId: values.employeeId || undefined,
+        staffId,
         staffUserId: currentUser?.uid,
         staffName: values.staffName,
         staffEmail: values.staffEmail || undefined,

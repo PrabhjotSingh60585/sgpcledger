@@ -1304,6 +1304,7 @@ export type StaffDocument = {
   branchId: string;
   employeeId?: string;
   staffUserId?: string;
+  staffId?: string;
   staffName: string;
   staffEmail?: string;
   designation?: string;
