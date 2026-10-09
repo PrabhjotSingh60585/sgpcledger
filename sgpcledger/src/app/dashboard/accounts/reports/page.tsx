@@ -42,6 +42,12 @@ export default function AccountsReportsPage() {
   const [accounts, setAccounts] = useState<AccountHead[]>([]);
   const [jvs, setJvs] = useState<JournalVoucher[]>([]);
   const [dayBook, setDayBook] = useState<DayBookEntry[]>([]);
+  // Indian financial year (Apr 1 - Mar 31) derived from today - no hardcoded FY
+  const fy = (() => {
+    const now = new Date();
+    const startYear = now.getMonth() + 1 >= 4 ? now.getFullYear() : now.getFullYear() - 1;
+    return { label: `${startYear}-${startYear + 1}`, startDate: `${startYear}-04-01` };
+  })();
   const [activeTab, setActiveTab] = useState('trial-balance');
   const [selectedLedgerAccountId, setSelectedLedgerAccountId] = useState<string>('acc-1020');
   const [ledgerSearchTerm, setLedgerSearchTerm] = useState('');
@@ -160,7 +166,7 @@ export default function AccountsReportsPage() {
 
     // Add opening balance row
     list.push({
-      date: '2026-04-01',
+      date: fy.startDate,
       vchNo: 'OP-BAL',
       particulars: 'Opening Balance B/F',
       debit: selectedAccount.balanceType === 'Dr' ? selectedAccount.openingBalance : 0,
@@ -258,7 +264,7 @@ export default function AccountsReportsPage() {
             <CardHeader className="p-4 md:p-6 pb-2 border-b flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <CardTitle className="text-lg font-black uppercase">
-                  Trial Balance for Fiscal Year 2026-2027
+                  Trial Balance for Fiscal Year {fy.label}
                 </CardTitle>
                 <CardDescription className="text-xs font-medium">
                   Audited Trial Balance verifying Double-Entry Equilibrium (Debit = Credit).

@@ -88,6 +88,7 @@ export function InAppExcelLedger() {
     salaries,
     employees,
     fiscalBudgets,
+    parties,
     currentBranchId,
   } = useData();
 
@@ -109,7 +110,9 @@ export function InAppExcelLedger() {
 
   // Load initial data from persistent store
   useEffect(() => {
-    const storedEntries = getStoredDayBook();
+    // Legacy dual-shape storage: this sheet persists flat ExcelDayBookRow
+    // objects under the shared day book key, so read them back as that shape.
+    const storedEntries = getStoredDayBook() as unknown as ExcelDayBookRow[];
     const storedAcc = getStoredAccounts();
     const storedJv = getStoredJournalVouchers();
 
@@ -118,7 +121,7 @@ export function InAppExcelLedger() {
 
     if (storedEntries && storedEntries.length > 0) {
       // Calculate running balances
-      let currentBal = 250000;
+      let currentBal = 0;
       const mapped: ExcelDayBookRow[] = storedEntries.map((e, idx) => {
         const inf = Number(e.inflow) || 0;
         const out = Number(e.outflow) || 0;
@@ -140,72 +143,14 @@ export function InAppExcelLedger() {
       });
       setDayBookRows(mapped);
     } else {
-      // Default initial spreadsheet rows
-      const initial: ExcelDayBookRow[] = [
-        {
-          id: 'vch-001',
-          date: '2026-09-20',
-          voucherNo: 'REC-0920-01',
-          voucherType: 'Receipt',
-          accountHead: 'Cash in Hand (General Golak & Counter)',
-          particulars: 'Daily Golak cash offering collection & verification',
-          inflow: 85000,
-          outflow: 0,
-          balance: 335000,
-          mode: 'Cash',
-          referenceNo: 'GLK-4019',
-          status: 'Audited',
-        },
-        {
-          id: 'vch-002',
-          date: '2026-09-21',
-          voucherNo: 'PAY-0921-02',
-          voucherType: 'Payment',
-          accountHead: 'Guru Ka Langar Provisions & Rations',
-          particulars: 'Flour (Atta), Rice & Desi Ghee bulk supply payment to Markfed',
-          inflow: 0,
-          outflow: 45000,
-          balance: 290000,
-          mode: 'Bank',
-          referenceNo: 'NEFT-881920',
-          status: 'Audited',
-        },
-        {
-          id: 'vch-003',
-          date: '2026-09-22',
-          voucherNo: 'REC-0922-03',
-          voucherType: 'Receipt',
-          accountHead: 'Student Academic & Tuition Fee',
-          particulars: 'Semester 1 academic fee collection through college counter',
-          inflow: 125000,
-          outflow: 0,
-          balance: 415000,
-          mode: 'Bank',
-          referenceNo: 'POS-00281',
-          status: 'Audited',
-        },
-        {
-          id: 'vch-004',
-          date: '2026-09-23',
-          voucherNo: 'PAY-0923-04',
-          voucherType: 'Payment',
-          accountHead: 'Electricity, Generator Diesel & Utilities',
-          particulars: 'Monthly PSPCL institutional electricity bill settlement',
-          inflow: 0,
-          outflow: 38400,
-          balance: 376600,
-          mode: 'Bank',
-          referenceNo: 'BBPS-9921',
-          status: 'Audited',
-        },
-      ];
-      setDayBookRows(initial);
+      // No stored entries yet - start with an empty spreadsheet (no seeded demo rows)
+      setDayBookRows([]);
     }
   }, []);
 
   // Recalculate running balances when inflows or outflows change
   const recalculateBalances = (rows: ExcelDayBookRow[]): ExcelDayBookRow[] => {
-    let running = 250000;
+    let running = 0;
     return rows.map((r) => {
       const inf = Number(r.inflow) || 0;
       const out = Number(r.outflow) || 0;
@@ -245,7 +190,7 @@ export function InAppExcelLedger() {
       voucherNo: `VCH-${dayBookRows.length + 1001}`,
       voucherType: 'Payment',
       accountHead: accounts[0]?.name || 'General Expense Head',
-      particulars: 'Enter transaction description...',
+      particulars: '',
       inflow: 0,
       outflow: 0,
       balance: 0,
@@ -281,6 +226,7 @@ export function InAppExcelLedger() {
       salaries,
       employees,
       fiscalBudgets,
+      parties,
       branchId: currentBranchId,
     });
 
@@ -292,7 +238,7 @@ export function InAppExcelLedger() {
       return;
     }
 
-    let running = 250000;
+    let running = 0;
     const all = [...incomeTransactions, ...expenditureTransactions].sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
     );
@@ -338,6 +284,7 @@ export function InAppExcelLedger() {
     salaries,
     employees,
     fiscalBudgets,
+    parties,
     currentBranchId,
     toast,
   ]);
@@ -346,7 +293,7 @@ export function InAppExcelLedger() {
   const handleSaveToLocalStore = () => {
     setIsSaving(true);
     try {
-      const storeEntries: DayBookEntry[] = dayBookRows.map((r) => ({
+      const storeEntries = dayBookRows.map((r) => ({
         id: r.id,
         date: r.date,
         voucherNo: r.voucherNo,
@@ -358,7 +305,8 @@ export function InAppExcelLedger() {
         mode: r.mode as any,
         referenceNo: r.referenceNo,
       }));
-      saveStoredDayBook(storeEntries);
+      // Legacy dual-shape: flat sheet rows persisted under the day book key
+      saveStoredDayBook(storeEntries as unknown as DayBookEntry[]);
       setHasUnsavedChanges(false);
       toast({
         title: 'Ledger Saved Locally 💾',
@@ -443,7 +391,7 @@ export function InAppExcelLedger() {
           return;
         }
 
-        let running = 250000;
+        let running = 0;
         const newRows: ExcelDayBookRow[] = rawJson.map((row, idx) => {
           const dateVal = row['Date'] || row['date'] || row['Transaction Date'] || new Date().toISOString().slice(0, 10);
           const vchVal = row['Voucher No'] || row['Voucher'] || row['voucherNo'] || `EXCEL-${idx + 1}`;
@@ -576,12 +524,8 @@ export function InAppExcelLedger() {
       'Payment Mode',
       'Reference No',
     ];
-    const sampleRows = [
-      ['2026-09-25', 'VCH-1001', 'Cash in Hand (General Golak & Counter)', 'Daily Golak counter collection', 50000, 0, 'Cash', 'REF-001'],
-      ['2026-09-25', 'VCH-1002', 'Guru Ka Langar Provisions & Rations', 'Vegetables, milk and sugar purchases', 0, 12000, 'Bank', 'NEFT-1234'],
-      ['2026-09-25', 'VCH-1003', 'Student Academic & Tuition Fee', 'Semester fee receipt from student', 25000, 0, 'Bank', 'POS-8899'],
-    ];
-    const ws = XLSX.utils.aoa_to_sheet([templateHeaders, ...sampleRows]);
+    // Template ships headers only - no sample/demo rows
+    const ws = XLSX.utils.aoa_to_sheet([templateHeaders]);
     XLSX.utils.book_append_sheet(wb, ws, 'Template');
     XLSX.writeFile(wb, 'SGPC_DayBook_Import_Template.xlsx');
   };
@@ -855,6 +799,13 @@ export function InAppExcelLedger() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
+                  {filteredRows.length === 0 && (
+                    <tr>
+                      <td colSpan={12} className="p-8 text-center text-xs font-bold text-muted-foreground">
+                        No ledger rows yet. Insert a row, import an Excel file, or sync the live app ledger to begin.
+                      </td>
+                    </tr>
+                  )}
                   {filteredRows.map((row, idx) => (
                     <tr
                       key={row.id}

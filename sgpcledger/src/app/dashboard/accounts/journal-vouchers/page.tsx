@@ -151,7 +151,6 @@ export default function JournalVouchersPage() {
       totalCredit,
       status: 'Posted',
       preparedBy: 'Chief Accountant',
-      approvedBy: 'Internal Auditor, SGPC',
       createdAt: new Date().toISOString(),
     };
 

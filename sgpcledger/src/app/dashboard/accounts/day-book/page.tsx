@@ -105,10 +105,10 @@ export default function DayBookPage() {
     const payments = allForDate
       .filter(e => e.voucherType === 'Payment' || (e.voucherType === 'Contra' && e.creditAccount.includes('Cash')))
       .reduce((sum, e) => sum + e.amount, 0);
-    const openingEstimate = 185400; // standard opening
+    const openingEstimate = accounts.find(a => a.name.includes('Cash in Hand'))?.openingBalance || 0;
     const closingEstimate = openingEstimate + receipts - payments;
     return { receipts, payments, openingEstimate, closingEstimate, totalVouchers: allForDate.length };
-  }, [entries, selectedDate]);
+  }, [entries, selectedDate, accounts]);
 
   // Handle Add Entry
   const handleSubmit = (e: React.FormEvent) => {
