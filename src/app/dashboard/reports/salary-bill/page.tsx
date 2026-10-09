@@ -800,7 +800,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         }) || (Number(reportTotals.tds) > 0);
 
         const headCol2: string[] = [
-            'SR.', 'NAME', 'DESIG', 'CONTRACT', 'BASIC', 'INC.', 'REVISED', 'DAYS', 'PRORATED', 'EPF', 'ESI', 'GROSS', 'EPF', hasTds ? 'ESI/TDS' : 'ESI', 'TOTAL DED', 'NET PAY'
+            'SR.', 'NAME', 'DESIG', 'CONTRACT', 'BASIC', 'INC.', 'REVISED', 'DAYS', 'PRORATED', 'ER-EPF', 'ER-ESI', 'GROSS', 'EE-EPF', hasTds ? 'EE-ESI/TDS' : 'EE-ESI', 'TOTAL DED', 'NET PAY'
         ];
         if (showRemarks) {
             headCol2.push('REMARK');
@@ -930,15 +930,15 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         });
 
         const fundsToSubmitBody: any[] = [
-            ['Total EPF Remittance (EPF Ded. + Admin)', Math.round(reportTotals.epf) + adminCharge], 
-            ['Total ESI Remittance (ESI Ded.)', Math.round(reportTotals.esi)], 
+            ['Total EPF Remittance (EE-EPF + ER-EPF + Admin)', Math.round(reportTotals.epf) + Math.round(reportTotals.eEpf) + adminCharge], 
+            ['Total ESI Remittance (EE-ESI + ER-ESI)', Math.round(reportTotals.esi) + Math.round(reportTotals.eEsi)], 
         ];
 
         if (hasTds && Math.round(reportTotals.tds) > 0) {
             fundsToSubmitBody.push(['Total Section 194C TDS Remittance', Math.round(reportTotals.tds)]);
-            fundsToSubmitBody.push(['Total Compliance Fund', Math.round(reportTotals.epf) + adminCharge + Math.round(reportTotals.esi) + Math.round(reportTotals.tds)]);
+            fundsToSubmitBody.push(['Total Compliance Fund', Math.round(reportTotals.epf) + Math.round(reportTotals.eEpf) + adminCharge + Math.round(reportTotals.esi) + Math.round(reportTotals.eEsi) + Math.round(reportTotals.tds)]);
         } else {
-            fundsToSubmitBody.push(['Total Compliance Fund', Math.round(reportTotals.epf) + adminCharge + Math.round(reportTotals.esi)]);
+            fundsToSubmitBody.push(['Total Compliance Fund', Math.round(reportTotals.epf) + Math.round(reportTotals.eEpf) + adminCharge + Math.round(reportTotals.esi) + Math.round(reportTotals.eEsi)]);
         }
 
         (doc as any).autoTable({
@@ -1362,11 +1362,13 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
         const summaryRow3 = ['Grand Institutional Cost', { t: 'n', f: `ROUND(L${totalRowIdx}+ROUND(M${totalRowIdx}/24, 0), 0)`, v: Math.round(reportTotals.gross + reportTotals.epf / 24) }];
 
         const remittanceHeader = ['FUNDS TO SUBMIT (EPF / ESI / TDS)', 'AMOUNT (INR)'];
-        const remittanceRow1 = ['Total EPF Remittance (EPF Ded. + Admin)', { t: 'n', f: `ROUND(M${totalRowIdx}+ROUND(M${totalRowIdx}/24, 0), 0)`, v: Math.round(reportTotals.epf + reportTotals.epf / 24) }];
-        const remittanceRow2 = ['Total ESI Remittance (ESI Ded.)', { t: 'n', f: `ROUND(N${totalRowIdx}, 0)`, v: Math.round(reportTotals.esi + reportTotals.tds) }];
-        const remittanceRow3 = ['Total Compliance Fund', { t: 'n', f: `ROUND(M${totalRowIdx}+ROUND(M${totalRowIdx}/24, 0)+N${totalRowIdx}, 0)`, v: Math.round(reportTotals.epf + reportTotals.epf / 24 + reportTotals.esi + reportTotals.tds) }];
+        const remittanceRow1 = ['Total EPF Remittance (EE-EPF + ER-EPF + Admin)', { t: 'n', f: `ROUND(M${totalRowIdx}+J${totalRowIdx}+ROUND(M${totalRowIdx}/24, 0), 0)`, v: Math.round(reportTotals.epf + reportTotals.eEpf + reportTotals.epf / 24) }];
+        // Col N in this sheet already mixes EE-ESI+TDS, so pure ESI = N - TDS; add ER-ESI (col K)
+        const remittanceRow2 = ['Total ESI Remittance (EE-ESI + ER-ESI)', { t: 'n', f: `ROUND(N${totalRowIdx}+K${totalRowIdx}-${Math.round(reportTotals.tds)}, 0)`, v: Math.round(reportTotals.esi + reportTotals.eEsi) }];
+        const remittanceRowTds: any[] = ['Total Section 194C TDS Remittance', Math.round(reportTotals.tds)];
+        const remittanceRow3 = ['Total Compliance Fund', { t: 'n', f: `ROUND(M${totalRowIdx}+J${totalRowIdx}+ROUND(M${totalRowIdx}/24, 0)+N${totalRowIdx}+K${totalRowIdx}, 0)`, v: Math.round(reportTotals.epf + reportTotals.eEpf + reportTotals.epf / 24 + reportTotals.esi + reportTotals.eEsi + reportTotals.tds) }];
 
-        const allSheetRows = [
+        const allSheetRows: any[] = [
             headers,
             ...dataRows,
             totalRow,
@@ -1379,6 +1381,7 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             remittanceHeader,
             remittanceRow1,
             remittanceRow2,
+            ...(Math.round(reportTotals.tds) > 0 ? [remittanceRowTds] : []),
             remittanceRow3
         ];
 

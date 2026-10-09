@@ -539,9 +539,9 @@ export async function exportSalariesToPdf(
   const headCol2: string[] = [
     'SR.', 'NAME', 'DESIG', 'CONTRACT',
     'BASIC', 'INC.', 'REVISED', 'DAYS', 'PRORATED',
-    'EPF', 'ESI',
+    'ER-EPF', 'ER-ESI',
     'GROSS',
-    'EPF', hasTds ? 'ESI/TDS' : 'ESI',
+    'EE-EPF', hasTds ? 'EE-ESI/TDS' : 'EE-ESI',
     'TOTAL DED',
     'NET PAY',
   ];
@@ -693,8 +693,8 @@ export async function exportSalariesToPdf(
     (doc as any).autoTable({
       head: [[ { content: 'Funds to Submit (EPF/ESI/TDS)', styles: { fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } }, { content: 'Amount (INR)', styles: { fillColor: TEAL, textColor: WHITE, fontStyle: 'bold', halign: 'right' } }]],
       body: [
-        [`Total EPF Remittance (EPF Ded + Admin)`, totalEpfRemittance.toLocaleString('en-IN')],
-        [`Total ESI Remittance (ESI Ded.)`, totalEsiRemittance.toLocaleString('en-IN')],
+        [`Total EPF Remittance (EE-EPF + ER-EPF + Admin)`, totalEpfRemittance.toLocaleString('en-IN')],
+        [`Total ESI Remittance (EE-ESI + ER-ESI)`, totalEsiRemittance.toLocaleString('en-IN')],
         ...(hasTds && totalTds > 0 ? [['Total TDS Remittance (194C)', totalTds.toLocaleString('en-IN')]] : []),
         ['Total Compliance Fund', totalComplianceFund.toLocaleString('en-IN')],
       ],
