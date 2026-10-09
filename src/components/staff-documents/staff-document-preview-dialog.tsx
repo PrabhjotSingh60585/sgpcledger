@@ -254,7 +254,6 @@ export function StaffDocumentPreviewDialog({
                 <span className="font-bold text-foreground">{document.staffName}</span>
                 {document.designation && <span>• {document.designation}</span>}
                 {document.documentNumber && <span>• Ref/Roll: {document.documentNumber}</span>}
-                 {document.staffId && <span className="font-black text-primary">• Staff ID: {document.staffId}</span>}
                 <span>• Uploaded: {formatDateStr(document.uploadedAt)}</span>
               </DialogDescription>
             </div>
@@ -413,12 +412,6 @@ export function StaffDocumentPreviewDialog({
                       <div className="flex justify-between py-1 border-b">
                         <span className="text-muted-foreground font-medium">Roll / Ref No.</span>
                         <span className="font-mono font-bold text-foreground text-right">{document.documentNumber}</span>
-                      </div>
-                    )}
-                    {document.staffId && (
-                      <div className="flex justify-between py-1 border-b">
-                        <span className="text-muted-foreground font-medium">Staff ID (Roster)</span>
-                        <span className="font-black font-mono text-foreground text-right">{document.staffId}</span>
                       </div>
                     )}
                     {document.issueDate && (
