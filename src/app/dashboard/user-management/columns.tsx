@@ -53,31 +53,14 @@ function StaffDossierLinkDialog({
   const [isSaving, setIsSaving] = React.useState(false);
   const { toast } = useToast();
 
-  const canonicalBranchId = React.useCallback(
-    (branchId?: string) => {
-      if (!branchId) return '';
-      return branches.find((branch) => branch.id === branchId || branch.branchId === branchId)?.id || branchId;
-    },
-    [branches]
-  );
-
   const linkedEmployeeId = member.linkedEmployeeDocId || member.employeeId || '';
   const linkedEmployee = employees.find((employee) => employee.id === linkedEmployeeId) ||
     employees.find((employee) => employee.employeeId === linkedEmployeeId);
-  const targetBranchIds = new Set(
-    [member.branchId, member.branchCode]
-      .filter((value): value is string => Boolean(value))
-      .map(canonicalBranchId)
-  );
   const query = search.trim().toLowerCase();
+  // Search the ENTIRE staff register, not just this account's branch, so any staff
+  // member can be matched regardless of which branch desk owns them.
   const candidates = employees
     .filter((employee) => {
-      const employeeBranchIds = [employee.branchId, (employee as Employee & { branchCode?: string }).branchCode]
-        .filter((value): value is string => Boolean(value))
-        .map(canonicalBranchId);
-      if (targetBranchIds.size && !employeeBranchIds.some((branchId) => targetBranchIds.has(branchId))) {
-        return false;
-      }
       if (!query) return true;
       return [
         employee.employeeId,
@@ -127,7 +110,7 @@ function StaffDossierLinkDialog({
         <DialogHeader>
           <DialogTitle>Link account to staff dossier</DialogTitle>
           <DialogDescription>
-            Search all staff records in this account&apos;s branch by any staff ID, biometric ID, serial number, linked user ID, or name. Existing links can be reassigned.
+            Search the entire staff register by any staff ID, biometric ID, serial number, linked user ID, or name. The owning branch is shown on each result, and existing links can be reassigned.
           </DialogDescription>
         </DialogHeader>
         <div className="relative">
@@ -162,17 +145,22 @@ function StaffDossierLinkDialog({
                       Staff ID: {getStaffId(employee)} · {employee.designation}
                     </span>
                   </span>
-                  <span className="shrink-0 text-[9px] text-muted-foreground">
-                    {employee.userId && employee.userId !== member.id
-                      ? `Linked to ${employee.userId.slice(0, 8)}…`
-                      : branch?.branchId || employee.branchId}
+                  <span className="shrink-0 text-right text-[9px] text-muted-foreground">
+                    {employee.userId && employee.userId !== member.id ? (
+                      <span className="block font-bold text-amber-600">
+                        Linked to {employee.userId.slice(0, 8)}…
+                      </span>
+                    ) : null}
+                    <span className="block">
+                      {branch?.branchName || branch?.branchId || employee.branchId || 'Unassigned'}
+                    </span>
                   </span>
                 </Button>
               );
             })
           ) : (
             <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-              No unlinked staff dossiers match this branch and search.
+              No staff dossiers match this search.
             </p>
           )}
         </div>
