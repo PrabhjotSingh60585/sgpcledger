@@ -284,7 +284,7 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         const employerEpf = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0);
         const employerEsi = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
         const gross = Math.round(Number(s.grossSalary) || 0);
-        const totalDed = Math.round(Number(s.totalDeductions) || (empEpf + empEsi + advanceOrTds));
+        const totalDed = Math.round(empEpf + empEsi + advanceOrTds);
         const net = Math.round(Number(s.netSalary) || (gross - totalDed));
 
         totalBase += baseAmount;

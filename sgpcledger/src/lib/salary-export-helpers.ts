@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -178,8 +178,7 @@ export function processSalariesForExport(
     const advance = Math.round(getActualAmount(s, 'advance', false));
 
     const totalDeductions = Math.round(
-      Number((s as any).totalDeductions) ||
-      (epfDeduction + esiDeduction + tdsDeduction + profTax + recovery + advance)
+      epfDeduction + esiDeduction + tdsDeduction + profTax + recovery + advance
     );
     const netSalary = Math.round(Number(s.netSalary) || (grossSalary - totalDeductions));
 

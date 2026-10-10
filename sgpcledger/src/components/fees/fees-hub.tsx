@@ -279,13 +279,26 @@ export function FeesHub() {
         XLSX.writeFile(wb, `Student_Roster_${new Date().toISOString().split('T')[0]}.xlsx`);
     }, [filteredStudents, classFees]);
 
+    const feeTopTabs = [
+        { id: 'fee_dashboard', label: 'Fee Dashboard', icon: LayoutGrid, count: null },
+        { id: 'collect', label: 'Collect Fee', icon: IndianRupee, count: null },
+        { id: 'dashboard', label: 'Student Matrix', icon: Users, count: null },
+        { id: 'allocation', label: 'Bulk Allocation', icon: Layers, count: null },
+        { id: 'collection-import', label: 'Upload Fee (Excel)', icon: FileSpreadsheet, count: null },
+        { id: 'bulk-admission', label: 'Bulk Admission', icon: Upload, count: null },
+        { id: 'admission', label: 'New Admission', icon: UserPlus, count: null },
+        { id: 'ai_assistant', label: 'AI Intelligence', icon: Sparkles, count: 'PRO' },
+        { id: 'concessions', label: 'Waiver Rules', icon: IndianRupee, count: null },
+        { id: 'configuration', label: 'Configuration', icon: Settings2, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
+        { id: 'audit', label: 'Fee Reports', icon: ShieldCheck, count: null },
+    ];
+
     if (selectedStudentId) {
         return (
             <StudentFeeLedger
                 student={selectedStudent}
                 onBack={() => {
                     setSelectedStudentId(null);
-                    setActiveAction('collect');
                 }}
             />
         );
@@ -293,22 +306,15 @@ export function FeesHub() {
 
     return (
         <div className="space-y-8 animate-in fade-in duration-500 max-w-[1600px] mx-auto text-slate-900 pb-16">
-            {/* Navigation Tabs (Moved to top for Native feel) */}
+            {/* Top Navigation Tabs */}
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                 <div className="bg-white border border-slate-200/80 p-2 rounded-3xl shadow-sm overflow-x-auto sticky top-4 z-50">
-                    <TabsList className="bg-transparent h-auto w-full flex justify-start lg:justify-between gap-1 p-0">
-                        {[
-                            { id: 'fee_dashboard', label: 'Fee Dashboard', icon: LayoutGrid, count: null },
-                            { id: 'dashboard', label: 'Student Matrix', icon: Users, count: null },
-                            { id: 'ai_assistant', label: 'AI Intelligence', icon: Sparkles, count: 'PRO' },
-                            { id: 'concessions', label: 'Waiver Rules', icon: IndianRupee, count: null },
-                            { id: 'configuration', label: 'Fee Configuration', icon: Settings2, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
-                            { id: 'audit', label: 'Fee Reports', icon: ShieldCheck, count: null },
-                        ].map(tab => (
+                    <TabsList className="bg-transparent h-auto min-w-full w-max flex justify-start gap-1 p-0">
+                        {feeTopTabs.map(tab => (
                             <TabsTrigger 
                                 key={tab.id} 
                                 value={tab.id}
-                                className="flex items-center gap-2 px-5 py-3 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-orange-500 data-[state=active]:text-white data-[state=active]:shadow-lg hover:text-slate-900"
+                                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl font-black text-xs uppercase tracking-wider text-slate-600 transition-all data-[state=active]:bg-orange-500 data-[state=active]:text-white data-[state=active]:shadow-lg hover:text-slate-900 shrink-0"
                             >
                                 <tab.icon className="h-4 w-4" />
                                 <span>{tab.label}</span>
@@ -324,6 +330,28 @@ export function FeesHub() {
                         ))}
                     </TabsList>
                 </div>
+
+                {/* Dialog Workflows */}
+                <BulkOperationsDialog
+                    hideTrigger
+                    open={openAction === 'allocation'}
+                    onOpenChange={isOpen => setOpenAction(isOpen ? 'allocation' : null)}
+                />
+                <ImportFeeCollectionDialog
+                    hideTrigger
+                    open={openAction === 'collection-import'}
+                    onOpenChange={isOpen => setOpenAction(isOpen ? 'collection-import' : null)}
+                />
+                <ImportStudentsDialog
+                    hideTrigger
+                    open={openAction === 'bulk-admission'}
+                    onOpenChange={isOpen => setOpenAction(isOpen ? 'bulk-admission' : null)}
+                />
+                <AddStudentDialog
+                    hideTrigger
+                    open={openAction === 'admission'}
+                    onOpenChange={isOpen => setOpenAction(isOpen ? 'admission' : null)}
+                />
 
                 <TabsContent value="fee_dashboard" className="m-0 focus-visible:ring-0 space-y-8 animate-in fade-in zoom-in-95 duration-500">
                     {/* Top Header */}
@@ -341,7 +369,6 @@ export function FeesHub() {
                                 Centralized fee recovery tracking, Razorpay & UPI digital gateway reconciliation, and automated student ledgers.
                             </p>
                         </div>
-
                     </div>
 
                     {!isAdmin && (
@@ -451,7 +478,7 @@ export function FeesHub() {
                                             </div>
                                             <Button
                                                 type="button"
-                                                onClick={() => launchWorkflow(action.id)}
+                                                onClick={() => launchWorkflow(action.id as FeeWorkflowAction)}
                                                 className="h-11 shrink-0 gap-2 rounded-xl bg-slate-900 px-5 font-extrabold text-white hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-slate-500"
                                             >
                                                 {action.launchLabel}
@@ -462,26 +489,6 @@ export function FeesHub() {
                                 ))}
                             </Tabs>
 
-                            <BulkOperationsDialog
-                                hideTrigger
-                                open={openAction === 'allocation'}
-                                onOpenChange={isOpen => setOpenAction(isOpen ? 'allocation' : null)}
-                            />
-                            <ImportFeeCollectionDialog
-                                hideTrigger
-                                open={openAction === 'collection-import'}
-                                onOpenChange={isOpen => setOpenAction(isOpen ? 'collection-import' : null)}
-                            />
-                            <ImportStudentsDialog
-                                hideTrigger
-                                open={openAction === 'bulk-admission'}
-                                onOpenChange={isOpen => setOpenAction(isOpen ? 'bulk-admission' : null)}
-                            />
-                            <AddStudentDialog
-                                hideTrigger
-                                open={openAction === 'admission'}
-                                onOpenChange={isOpen => setOpenAction(isOpen ? 'admission' : null)}
-                            />
                         </section>
                     )}
 
@@ -711,6 +718,165 @@ export function FeesHub() {
                 </Card>
             </div>
             </TabsContent>
+
+                {/* TAB: COLLECT FEE */}
+                <TabsContent value="collect" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
+                    <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden p-6">
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between border-b border-slate-100 pb-5">
+                            <div>
+                                <div className="flex items-center gap-2 text-orange-600 font-black uppercase tracking-wider text-[11px] mb-1">
+                                    <IndianRupee className="h-4 w-4" /> Real-time Fee Collection
+                                </div>
+                                <h2 className="text-xl font-black tracking-tight text-slate-900">Student Fee Collection Desk</h2>
+                                <p className="mt-1 text-xs text-slate-500">Search student by name, admission no, father's name or phone to open their fee ledger and collect payments.</p>
+                            </div>
+                            <div className="relative w-full sm:max-w-md">
+                                <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                                <Input
+                                    value={feeStudentSearch}
+                                    onChange={event => setFeeStudentSearch(event.target.value)}
+                                    placeholder="Search by name, adm. no, parent, phone…"
+                                    className="h-11 rounded-xl border-slate-200 bg-slate-50 pl-10 text-sm focus-visible:ring-orange-500"
+                                />
+                            </div>
+                        </div>
+
+                        <div className="mt-5 divide-y divide-slate-100 rounded-2xl border border-slate-100 overflow-hidden">
+                            {feeStudentResults.length > 0 ? feeStudentResults.map(student => {
+                                const className = classFees?.find(classFee => classFee.id === student.classId)?.name;
+                                return (
+                                    <button
+                                        key={student.id}
+                                        type="button"
+                                        onClick={() => setSelectedStudentId(student.id)}
+                                        className="group flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-orange-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+                                    >
+                                        <div className="min-w-0">
+                                            <span className="block truncate text-sm font-black text-slate-900 group-hover:text-orange-600 transition-colors">{student.name}</span>
+                                            <div className="mt-1 flex flex-wrap gap-x-3 text-xs text-slate-500">
+                                                <span className="font-mono font-bold text-orange-600">Adm. {student.admissionNo || '—'}</span>
+                                                {className && <span>{className}{student.section ? ` · ${student.section}` : ''}</span>}
+                                                {student.fatherName && <span>Parent: {student.fatherName}</span>}
+                                                {student.phoneNumber && <span>Phone: {student.phoneNumber}</span>}
+                                            </div>
+                                        </div>
+                                        <span className="flex shrink-0 items-center gap-2 text-xs font-black text-orange-600 bg-orange-50 px-3 py-1.5 rounded-xl border border-orange-200/60 group-hover:bg-orange-600 group-hover:text-white transition-all">
+                                            Open Ledger
+                                            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                                        </span>
+                                    </button>
+                                );
+                            }) : (
+                                <div className="px-4 py-12 text-center">
+                                    <Users className="h-8 w-8 mx-auto text-slate-300 mb-2" />
+                                    <p className="text-sm font-bold text-slate-700">
+                                        {feeStudentSearch.trim() ? 'No students match that search query.' : 'No student records found.'}
+                                    </p>
+                                    <p className="mt-1 text-xs text-slate-500">
+                                        {feeStudentSearch.trim() ? 'Check the spelling or try searching by admission number or phone.' : 'Add or import students to start collecting fees.'}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                    </Card>
+                </TabsContent>
+
+                {/* TAB: BULK ALLOCATION */}
+                <TabsContent value="allocation" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
+                    <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8">
+                        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                            <div className="flex items-start gap-4">
+                                <div className="h-14 w-14 rounded-2xl bg-violet-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-violet-200">
+                                    <Layers className="h-7 w-7" />
+                                </div>
+                                <div>
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-violet-600 bg-violet-50 px-2.5 py-1 rounded-md">Automated Bulk Allocation</span>
+                                    <h2 className="text-2xl font-black tracking-tight text-slate-900 mt-2">Bulk Fee & Concession Allocation Hub</h2>
+                                    <p className="text-sm text-slate-500 max-w-2xl mt-1">Assign standardized fee structures, apply automatic scholarships/concessions, and configure transport fee schedules across entire classes or grades in one click.</p>
+                                </div>
+                            </div>
+                            <Button
+                                onClick={() => setOpenAction('allocation')}
+                                className="h-12 rounded-2xl bg-violet-600 hover:bg-violet-700 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-violet-200"
+                            >
+                                Launch Allocation Wizard <ArrowRight className="h-4 w-4 ml-2" />
+                            </Button>
+                        </div>
+                    </Card>
+                </TabsContent>
+
+                {/* TAB: UPLOAD FEE COLLECTION EXCEL */}
+                <TabsContent value="collection-import" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
+                    <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8">
+                        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                            <div className="flex items-start gap-4">
+                                <div className="h-14 w-14 rounded-2xl bg-emerald-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-emerald-200">
+                                    <FileSpreadsheet className="h-7 w-7" />
+                                </div>
+                                <div>
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-md">Excel / CSV Batch Ingestion</span>
+                                    <h2 className="text-2xl font-black tracking-tight text-slate-900 mt-2">Upload Fee Collections from Spreadsheet</h2>
+                                    <p className="text-sm text-slate-500 max-w-2xl mt-1">Bulk ingest offline fee transactions, previous bank statements, or point-of-sale collections directly into student ledgers without manual receipt entry.</p>
+                                </div>
+                            </div>
+                            <Button
+                                onClick={() => setOpenAction('collection-import')}
+                                className="h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-emerald-200"
+                            >
+                                Upload Collection File <ArrowRight className="h-4 w-4 ml-2" />
+                            </Button>
+                        </div>
+                    </Card>
+                </TabsContent>
+
+                {/* TAB: BULK ADMISSION */}
+                <TabsContent value="bulk-admission" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
+                    <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8">
+                        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                            <div className="flex items-start gap-4">
+                                <div className="h-14 w-14 rounded-2xl bg-amber-500 flex items-center justify-center text-white shrink-0 shadow-lg shadow-amber-200">
+                                    <Upload className="h-7 w-7" />
+                                </div>
+                                <div>
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-md">Batch Enrollment</span>
+                                    <h2 className="text-2xl font-black tracking-tight text-slate-900 mt-2">Bulk Student Admission by Excel</h2>
+                                    <p className="text-sm text-slate-500 max-w-2xl mt-1">Import hundreds of student records, assign sections, roll numbers, and parent contacts in bulk using official Excel templates.</p>
+                                </div>
+                            </div>
+                            <Button
+                                onClick={() => setOpenAction('bulk-admission')}
+                                className="h-12 rounded-2xl bg-amber-500 hover:bg-amber-600 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-amber-200"
+                            >
+                                Upload Admission Workbook <ArrowRight className="h-4 w-4 ml-2" />
+                            </Button>
+                        </div>
+                    </Card>
+                </TabsContent>
+
+                {/* TAB: NEW ADMISSION */}
+                <TabsContent value="admission" className="m-0 focus-visible:ring-0 space-y-6 animate-in fade-in duration-500">
+                    <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8">
+                        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+                            <div className="flex items-start gap-4">
+                                <div className="h-14 w-14 rounded-2xl bg-sky-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-sky-200">
+                                    <UserPlus className="h-7 w-7" />
+                                </div>
+                                <div>
+                                    <span className="text-[10px] font-black uppercase tracking-wider text-sky-600 bg-sky-50 px-2.5 py-1 rounded-md">Individual Enrollment</span>
+                                    <h2 className="text-2xl font-black tracking-tight text-slate-900 mt-2">New Student Admission Registry</h2>
+                                    <p className="text-sm text-slate-500 max-w-2xl mt-1">Register a new student with admission number, class assignment, parent details, van transport requirements, and initial fee category.</p>
+                                </div>
+                            </div>
+                            <Button
+                                onClick={() => setOpenAction('admission')}
+                                className="h-12 rounded-2xl bg-sky-600 hover:bg-sky-700 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-sky-200"
+                            >
+                                Register New Student <ArrowRight className="h-4 w-4 ml-2" />
+                            </Button>
+                        </div>
+                    </Card>
+                </TabsContent>
+
                 <TabsContent value="dashboard" className="m-0 focus-visible:ring-0 space-y-5">
                     {/* Filters & Search Toolbar */}
                     <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-4">

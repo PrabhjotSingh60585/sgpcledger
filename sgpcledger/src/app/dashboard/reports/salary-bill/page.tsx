@@ -663,29 +663,34 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
                 inc = Math.round((Number(adj.amount) || 0) + (base * (Number(adj.percentage) || 0) / 100));
                 if (adj.type === 'decrease') inc = -inc;
             }
-            const epf = Math.round(Number(s.epfDeduction || s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0));
-            const esi = Math.round(Number(s.esiDeduction || s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0));
-            
+
+            const empEpf = isVanContractor ? 0 : Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
+            let empEsiOrTds = isVanContractor ? 0 : Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
+            let empTotalDed = Math.round(empEpf + empEsiOrTds);
+
             let tds = 0;
+            let esi = 0;
             if (isVanContractor) {
-                if (s.tdsDeduction !== undefined && s.tdsDeduction > 0) tds = Math.round(s.tdsDeduction);
-                else if (s.fleetBreakdown && s.fleetBreakdown.length > 0) tds = s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0);
-                else {
-                    const tdsDed = s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value;
-                    if (tdsDed) tds = Math.round(tdsDed);
-                    else tds = Math.round((Number(s.basicSalary) || 0) * 0.01);
-                }
+                const vanTds = s.tdsDeduction !== undefined && s.tdsDeduction > 0 
+                    ? Math.round(s.tdsDeduction) 
+                    : (s.fleetBreakdown && s.fleetBreakdown.length > 0 
+                        ? s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0)
+                        : Math.round(s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value || (s.basicSalary * 0.01)));
+                tds = vanTds;
+                empEsiOrTds = vanTds;
+                empTotalDed = vanTds;
             } else {
+                esi = empEsiOrTds;
                 const tdsDed = s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value;
                 if (tdsDed) tds = Math.round(tdsDed);
             }
 
-            const eEpf = Math.round(Number(s.employerEpf || s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0));
-            const eEsi = Math.round(Number(s.employerEsi || s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0));
+            const eEpf = isVanContractor ? 0 : Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0);
+            const eEsi = isVanContractor ? 0 : Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
             const basic = Math.round(Number(s.basicSalary) || 0);
             const gross = Math.round(Number(s.grossSalary) || 0);
             const net = Math.round(Number(s.netSalary) || 0);
-            const admin = Math.round(epf / 24);
+            const admin = Math.round(empEpf / 24);
 
             acc.base += base;
             acc.inc += inc;
@@ -694,15 +699,15 @@ function SalaryBillReportClient({ isReviewMode = false }: { isReviewMode?: boole
             acc.eEpf += eEpf;
             acc.eEsi += eEsi;
             acc.gross += gross;
-            acc.epf += epf;
+            acc.epf += empEpf;
             acc.esi += esi;
             acc.tds += tds;
-            acc.ded += (epf + esi + tds);
+            acc.ded += empTotalDed;
             acc.net += net;
             acc.admin += admin;
             return acc;
         }, { base: 0, inc: 0, rev: 0, pro: 0, eEpf: 0, eEsi: 0, gross: 0, epf: 0, esi: 0, tds: 0, ded: 0, net: 0, admin: 0 });
-    }, [filteredSalaries]);
+    }, [filteredSalaries, getEmployeeInfo]);
 
     const hasVanContractors = React.useMemo(() => {
         return filteredSalaries.some(s => {

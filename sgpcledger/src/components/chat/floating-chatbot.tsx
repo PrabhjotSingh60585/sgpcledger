@@ -39,9 +39,15 @@ interface Message {
 }
 
 const QUICK_ACTIONS = [
-    { label: "EPF 1/24 Logic", query: "Explain the EPF Admin Charges (1/24) calculation logic used in the institutional salary bill." },
-    { label: "BRS Steps", query: "What are the steps to reconcile a bank statement with the office cash book?" },
-    { label: "Grant Rules", query: "What are the rules for adjusting expenses against a Grant-in-Aid portfolio?" }
+    { label: "Fees & Collections", query: "Summarize student fee recovery, pending ledger dues, and digital gateway reconciliation." },
+    { label: "EPF 1/24 & Salary", query: "Explain the EPF Admin Charges (1/24) calculation logic used in the institutional salary bill." },
+    { label: "BRS & Cash Book", query: "What are the steps to reconcile a bank statement with the office cash book?" },
+    { label: "Procurement & PO", query: "Audit active purchase orders and check pending vendor bill reviews." },
+    { label: "Staff Advances", query: "Check outstanding staff advances from purchase and payroll recovery." },
+    { label: "Grant Rules", query: "What are the rules for adjusting expenses against a Grant-in-Aid portfolio?" },
+    { label: "Surveys & Forms", query: "How do I audit and clear survey responses or launch a staff posting form?" },
+    { label: "Fleet & Transport", query: "What are the fuel and route expense guidelines for branch vehicles?" },
+    { label: "Inventory & Stock", query: "Check low stock alerts and physical verification tally steps." }
 ];
 
 export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {

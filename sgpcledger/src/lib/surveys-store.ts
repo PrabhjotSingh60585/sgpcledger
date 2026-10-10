@@ -437,16 +437,14 @@ export async function getSurveys(): Promise<SurveyForm[]> {
 
   if (typeof window !== 'undefined') {
     const cached = localStorage.getItem(LOCAL_SURVEYS_KEY);
-    if (cached) {
+    if (cached !== null) {
       try {
         return JSON.parse(cached);
       } catch (_) {}
     }
-    // Seed initial
-    localStorage.setItem(LOCAL_SURVEYS_KEY, JSON.stringify(INITIAL_SEED_SURVEYS));
   }
 
-  return INITIAL_SEED_SURVEYS;
+  return [];
 }
 
 // Save or Update Survey
@@ -515,13 +513,10 @@ export async function getSurveyResponses(surveyId?: string): Promise<SurveyRespo
 
   if (list.length === 0 && typeof window !== 'undefined') {
     const cached = localStorage.getItem(LOCAL_RESPONSES_KEY);
-    if (cached) {
+    if (cached !== null) {
       try {
         list = JSON.parse(cached);
       } catch (_) {}
-    } else {
-      list = INITIAL_SEED_RESPONSES;
-      localStorage.setItem(LOCAL_RESPONSES_KEY, JSON.stringify(list));
     }
   }
 
@@ -632,3 +627,31 @@ export function exportSurveyResponsesCSV(
   link.click();
   document.body.removeChild(link);
 }
+
+// Clear all demo survey and response data (resets both local cache and Firestore collections)
+export async function clearAllSurveyData(): Promise<void> {
+  if (typeof window !== 'undefined') {
+    localStorage.removeItem(LOCAL_SURVEYS_KEY);
+    localStorage.removeItem(LOCAL_RESPONSES_KEY);
+    localStorage.setItem(LOCAL_SURVEYS_KEY, JSON.stringify([]));
+    localStorage.setItem(LOCAL_RESPONSES_KEY, JSON.stringify([]));
+  }
+
+  try {
+    if (firestore) {
+      // Clear survey_responses
+      const respSnap = await getDocs(collection(firestore, 'survey_responses'));
+      for (const d of respSnap.docs) {
+        await deleteDoc(doc(firestore, 'survey_responses', d.id));
+      }
+      // Clear surveys
+      const surveySnap = await getDocs(collection(firestore, 'surveys'));
+      for (const d of surveySnap.docs) {
+        await deleteDoc(doc(firestore, 'surveys', d.id));
+      }
+    }
+  } catch (err) {
+    console.warn('clearAllSurveyData Firestore notice:', err);
+  }
+}
+

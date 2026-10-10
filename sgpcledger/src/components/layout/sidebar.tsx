@@ -310,18 +310,6 @@ export function AppSidebar() {
   // ---------------------------------------------------------------------------
   const navGroups = [
     {
-      label: isPunjabi ? 'ਐਜੈਂਟ ਜਾਂਚ ਅਤੇ ਫਾਇਨੈਂਸ ਮੇਲਾਂਜ਼ੂਰੀ' : 'AI & Finance Assistant',
-      items: [
-        {
-          href: '/dashboard/ai',
-          label: isPunjabi ? 'ਐਜੈਂਟ ਜਾਂਚ' : 'AI Finance Assistant',
-          icon: Sparkles,
-          color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-800',
-          featureId: 'ai',
-        },
-      ],
-    },
-    {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },

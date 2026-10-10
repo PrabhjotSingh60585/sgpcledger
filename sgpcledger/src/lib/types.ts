@@ -872,7 +872,8 @@ export type AssetCategory =
   | 'Furniture & Fixtures'
   | 'Electrical & Generator Systems'
   | 'Books & Historical Manuscripts'
-  | 'General Equipment';
+  | 'General Equipment'
+  | (string & {});
 
 export type DepreciationMethod = 'Straight Line (SLM)' | 'Written Down Value (WDV)' | 'None / Non-Depreciating';
 

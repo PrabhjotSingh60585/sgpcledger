@@ -63,6 +63,7 @@ import {
   getSurveyResponses,
   saveSurveyResponse,
   exportSurveyResponsesCSV,
+  clearAllSurveyData,
   PREBUILT_SURVEY_TEMPLATES,
 } from '@/lib/surveys-store';
 
@@ -727,6 +728,27 @@ export function SurveysClient() {
                 </Button>
               </>
             )}
+
+            <Button
+              variant="outline"
+              onClick={async () => {
+                if (window.confirm('Clear all demo survey and response data? This will reset surveys to an empty state.')) {
+                  await clearAllSurveyData();
+                  setSurveys([]);
+                  setResponses([]);
+                  setSelectedSurveyId('');
+                  toast({
+                    title: 'Demo Data Cleared',
+                    description: 'All demo surveys and responses have been cleared.',
+                  });
+                }
+              }}
+              className="border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-200 font-semibold rounded-2xl h-11 gap-2 text-xs"
+              title="Clear Demo Data"
+            >
+              <Trash2 className="h-4 w-4 text-red-400" />
+              <span>Clear Demo Data</span>
+            </Button>
 
             <Button
               variant="outline"
