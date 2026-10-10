@@ -308,7 +308,18 @@ export function AppSidebar() {
   // ---------------------------------------------------------------------------
   // ADMIN / BRANCH / STAFF operational sidebar
   // ---------------------------------------------------------------------------
-  const navGroups = [
+    {
+      label: isPunjabi ? 'ਐਜੈਂਟ ਜਾਂਚ ਅਤੇ ਫਾਇਨੈਂਸ ਮੇਲਾਂਜ਼ੂਰੀ' : 'AI & Finance Assistant',
+      items: [
+        {
+          href: '/dashboard/ai',
+          label: isPunjabi ? 'ਐਜੈਂਟ ਜਾਂਚ' : 'AI Finance Assistant',
+          icon: Sparkles,
+          color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-800',
+          featureId: 'ai',
+        },
+      ],
+    },
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [

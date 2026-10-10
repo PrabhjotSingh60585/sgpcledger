@@ -29,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PlusCircle, Trash2, Loader2, Save, X } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
+import type { FeeStructure } from '@/lib/types';
 
 const MONTHS = [
   'April', 'May', 'June', 'July', 'August', 'September', 
@@ -58,11 +59,12 @@ const DEFAULT_HEADS = [
   'Notebooks', 'Non Receivable fee', 'Non-Recoverd Fees', 'Last Year Dues'
 ];
 
-export function FeeStructureDialog() {
-  const { addFeeStructure, classFees } = useData();
+export function FeeStructureDialog({ structure, trigger }: { structure?: FeeStructure; trigger?: React.ReactNode }) {
+  const { addFeeStructure, updateFeeStructure, deleteFeeStructure, classFees } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [confirmDelete, setConfirmDelete] = React.useState(false);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(feeStructureFormSchema),
@@ -86,13 +88,65 @@ export function FeeStructureDialog() {
     name: 'heads',
   });
 
+  React.useEffect(() => {
+    if (open && structure) {
+      form.reset({
+        studentCategory: structure.studentCategory || 'Regular',
+        classId: structure.classId || '',
+        section: structure.section || '',
+        stream: structure.stream || 'Select Stream',
+        admissionType: structure.admissionType || '',
+        heads: (structure.heads || []).map(h => ({
+          id: h.id || uuidv4(),
+          name: h.name || '',
+          collectionType: h.collectionType || 'Monthly',
+          monthlyAmounts: MONTHS.reduce((acc, month) => ({ ...acc, [month]: Number(h.monthlyAmounts?.[month]) || 0 }), {}),
+        })),
+      });
+    } else if (open && !structure) {
+      form.reset({
+        studentCategory: 'Regular',
+        classId: '',
+        section: '',
+        stream: 'Select Stream',
+        admissionType: '',
+        heads: DEFAULT_HEADS.map(name => ({
+          id: uuidv4(),
+          name,
+          collectionType: 'Monthly',
+          monthlyAmounts: MONTHS.reduce((acc, month) => ({ ...acc, [month]: 0 }), {}),
+        })),
+      });
+    }
+    setConfirmDelete(false);
+  }, [open, structure, form]);
+
   async function onSubmit(data: FormValues) {
     setIsSubmitting(true);
     try {
-      await addFeeStructure(data);
-      toast({ title: 'Success', description: 'Fee structure master template saved.' });
+      if (structure) {
+        await updateFeeStructure(structure.id, data);
+        toast({ title: 'Success', description: 'Fee structure template updated.' });
+      } else {
+        await addFeeStructure(data);
+        toast({ title: 'Success', description: 'Fee structure master template saved.' });
+      }
       setOpen(false);
       form.reset();
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  async function onDelete() {
+    if (!structure) return;
+    setIsSubmitting(true);
+    try {
+      await deleteFeeStructure(structure.id);
+      toast({ title: 'Deleted', description: 'Fee structure template removed.' });
+      setOpen(false);
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
     } finally {

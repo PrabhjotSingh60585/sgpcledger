@@ -25,7 +25,7 @@ import { Button } from '@/components/ui/button';
 import { Trash2, Send, PauseCircle, Undo, AlertCircle, CheckCircle2, QrCode, FileSpreadsheet, FileText, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
-import { exportSalariesToExcel, exportSalariesToPdf, exportApprovedSalaryWithQr } from '@/lib/salary-export-helpers';
+import { exportSalariesToExcel, exportSalariesToPdf, exportApprovedSalaryWithQr, exportSingleSalaryToPdf } from '@/lib/salary-export-helpers';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -102,12 +102,14 @@ const SalaryTable = ({
     getEmployee, 
     onAction,
     actions,
+    onDownloadPdf,
 }: { 
     salaries: Salary[], 
     allSalaries: Salary[],
     getEmployee: (id: string) => Employee | undefined,
     onAction: (salaryId: string, action: 'submit' | 'delete' | 'retract' | 'hold', reason?: string) => void,
-    actions: ('submit' | 'delete' | 'retract' | 'hold' | 'preview')[],
+    actions: ('submit' | 'delete' | 'retract' | 'hold' | 'preview' | 'downloadPdf')[],
+    onDownloadPdf?: (salary: Salary) => void;
 }) => (
     <Table>
         <TableHeader>
@@ -181,6 +183,11 @@ const SalaryTable = ({
                             {actions.length > 0 && (
                                 <TableCell className="flex justify-end gap-2">
                                      {actions.includes('preview') && employee && <SalaryPreviewDialog salary={salary} employee={employee} />}
+                                     {actions.includes('downloadPdf') && employee && (
+                                         <Button variant="outline" size="icon" className="h-9 w-9 border-rose-300 text-rose-700 hover:bg-rose-50" title="Download individual salary slip PDF" onClick={() => onDownloadPdf?.(salary)}>
+                                             <FileText className="h-4 w-4" />
+                                         </Button>
+                                     )}
                                     {actions.includes('submit') && (
                                         <Button variant="outline" size="sm" onClick={() => onAction(salary.id, 'submit')}>
                                             <Send className="mr-2 h-4 w-4" />
@@ -331,6 +338,22 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
     }
   };
   
+  const handleDownloadSinglePdf = async (salary: Salary) => {
+    const employee = employees.find(e => e.id === salary.employeeId);
+    const periodText = format(new Date(salary.year, salary.month - 1, 1), 'MMMM yyyy');
+    const branchName = currentUserProfile?.branchName || currentUserProfile?.displayName || 'Payroll Desk';
+    try {
+      await exportSingleSalaryToPdf(salary, employees, (salaries as any)?.employeeGroups || [], {
+        periodText,
+        branchName,
+        filename: `Salary_Slip_${employee?.srNo || salary.employeeId}_${format(new Date(salary.year, salary.month - 1, 1), 'MMM_yyyy')}`,
+      });
+      toast({ title: 'PDF Exported', description: `Salary slip for ${employee?.name || 'employee'} downloaded.` });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'PDF Failed', description: err.message || 'Error creating salary slip PDF' });
+    }
+  };
+
   const isFinalApprover = (currentUserProfile?.role as string) === 'final-approver';
 
   if (isFinalApprover) {
@@ -357,7 +380,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                             </div>
                         </AccordionTrigger>
                         <AccordionContent>
-                            <SalaryTable salaries={[...reviewSalaries, ...submittedSalaries]} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['submit', 'hold', 'delete', 'retract']} />
+                            <SalaryTable salaries={[...reviewSalaries, ...submittedSalaries]} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['submit', 'hold', 'delete', 'retract', 'downloadPdf']} onDownloadPdf={handleDownloadSinglePdf} />
                         </AccordionContent>
                     </AccordionItem>
                     <AccordionItem value="approved">
@@ -384,7 +407,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                             )}
                         </div>
                         <AccordionContent>
-                            <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['preview', 'delete']} />
+                            <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['preview', 'delete', 'downloadPdf']} onDownloadPdf={handleDownloadSinglePdf} />
                         </AccordionContent>
                     </AccordionItem>
                 </Accordion>
@@ -427,7 +450,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
-                    <SalaryTable salaries={reviewSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['submit', 'hold', 'delete', 'retract']} />
+                    <SalaryTable salaries={reviewSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['submit', 'hold', 'delete', 'retract', 'downloadPdf']} onDownloadPdf={handleDownloadSinglePdf} />
                 </AccordionContent>
             </AccordionItem>
             <AccordionItem value="drafts">
@@ -438,7 +461,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
-                    <SalaryTable salaries={draftSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['submit', 'delete']} />
+                    <SalaryTable salaries={draftSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['submit', 'delete', 'downloadPdf']} onDownloadPdf={handleDownloadSinglePdf} />
                 </AccordionContent>
             </AccordionItem>
             <AccordionItem value="pending-approval">
@@ -450,7 +473,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                 </AccordionTrigger>
                 <AccordionContent>
                     <p className='text-sm text-muted-foreground mb-4'>Salaries you have submitted and are waiting for an admin to approve. You can retract them back to drafts if needed.</p>
-                    <SalaryTable salaries={submittedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['retract', 'hold']} />
+                    <SalaryTable salaries={submittedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['retract', 'hold', 'downloadPdf']} onDownloadPdf={handleDownloadSinglePdf} />
                 </AccordionContent>
             </AccordionItem>
             <AccordionItem value="on-hold">
@@ -462,7 +485,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                 </AccordionTrigger>
                 <AccordionContent>
                     <p className='text-sm text-muted-foreground mb-4'>Salaries that are manually on hold. You can move them back to drafts or delete them.</p>
-                    <SalaryTable salaries={pendingSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['retract', 'delete']} />
+                    <SalaryTable salaries={pendingSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['retract', 'delete', 'downloadPdf']} onDownloadPdf={handleDownloadSinglePdf} />
                 </AccordionContent>
             </AccordionItem>
             <AccordionItem value="approved">
@@ -506,7 +529,7 @@ export default function FinalSubmitTab({ navigateToTab }: { navigateToTab: (tab:
                 </div>
                 <AccordionContent>
                     <p className='text-sm text-muted-foreground mb-4'>Official sanctioned payroll records authorized for bank release and disbursal.</p>
-                    <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['preview', 'delete']} />
+                    <SalaryTable salaries={approvedSalaries} allSalaries={salaries} getEmployee={getEmployee} onAction={handleAction} actions={['preview', 'delete', 'downloadPdf']} onDownloadPdf={handleDownloadSinglePdf} />
                 </AccordionContent>
             </AccordionItem>
         </Accordion>

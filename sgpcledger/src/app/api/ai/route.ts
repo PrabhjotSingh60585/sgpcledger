@@ -7,11 +7,16 @@ import { v4 as uuidv4 } from 'uuid';
 import { z } from "genkit";
 
 export async function POST(req: Request) {
+    let body;
     try {
-        const { prompt, history, mediaUrl, branchId, role, userId } = await req.json();
+        body = await req.json();
+    } catch {
+        body = {};
+    }
+    const { prompt = '', history, mediaUrl, branchId, role, userId } = body;
 
-        const currentBranchId = branchId || null;
-        const currentUserId = userId || null;
+    const currentBranchId = branchId || null;
+    const currentUserId = userId || null;
 
         // --- READ TOOLS ---
         const listEmployeesTool = ai.defineTool(
@@ -273,8 +278,9 @@ export async function POST(req: Request) {
         const currentParts: any[] = [];
         if (mediaUrl) {
             const match = mediaUrl.match(/^data:([^;]+);base64,(.+)$/);
+            let contentType: string | undefined;
             if (match) {
-                const contentType = match[1];
+                contentType = match[1];
                 currentParts.push({
                     media: {
                         url: mediaUrl,
