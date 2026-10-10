@@ -23,6 +23,7 @@ export interface DutyCategory {
   id: string;
   label: string;
   iconName: string;
+  featureId?: string; // Linked sidebar slide feature
   items: DutyItem[];
 }
 
@@ -69,6 +70,7 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
     id: 'salary',
     label: 'Salary & Payroll Desk',
     iconName: 'Wallet',
+    featureId: 'salary',
     items: [
       { id: 'canManageSalary', label: 'Salary Desk Access', description: 'Full access to salary calculation and ledger' },
       { id: 'canManageSalaryConfig', label: 'Salary Configuration', description: 'Configure pay scales, allowances and formulas' },
@@ -88,8 +90,9 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
     id: 'finance',
     label: 'Finance & Treasury',
     iconName: 'Receipt',
+    featureId: 'advance',
     items: [
-      { id: 'canManageAdvances', label: 'Advance Management', description: 'Request, disburse and settle staff advances' },
+      { id: 'canManageAdvances', label: 'Advance Management', description: 'Request, disburse and settle staff advances from purchase or payroll' },
       { id: 'canManageCheques', label: 'Cheque Registry', description: 'Issue and track bank cheque instruments' },
       { id: 'canManageBudgets', label: 'Budget Allocations', description: 'Monitor fiscal heads and spend caps' },
       { id: 'canManageGrants', label: 'Grant Portfolio', description: 'Manage institutional grants and endowments' },
@@ -102,6 +105,7 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
     id: 'bills',
     label: 'Procurement (PO) & Bills',
     iconName: 'ShieldCheck',
+    featureId: 'procurement',
     items: [
       { id: 'canManageBills', label: 'Direct Expense Booking', description: 'Post daily branch operational expenses' },
       { id: 'canAccessPurchaseWorkflow', label: 'Full Purchase Workflow', description: 'Access end-to-end procurement hub' },
@@ -117,6 +121,7 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
     id: 'inventory',
     label: 'Inventory & Store Ledger',
     iconName: 'Package',
+    featureId: 'inventory',
     items: [
       { id: 'canManageStock', label: 'Central Stock Mgmt', description: 'Maintain stock balances and thresholds' },
       { id: 'canManageStore', label: 'Local Warehouse Mgmt', description: 'Manage branch store and stationery items' },
@@ -128,6 +133,7 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
     id: 'communications',
     label: 'Dispatch & Receipt Matrix',
     iconName: 'Mail',
+    featureId: 'communication',
     items: [
       { id: 'canManageDispatch', label: 'Dispatch Register', description: 'Log outbound letters and parcels' },
       { id: 'canManageReceipt', label: 'Receipt Matrix', description: 'Log inbound dak and official correspondence' },
@@ -136,8 +142,9 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
   },
   {
     id: 'hr',
-    label: 'Human Resources & Leaves',
+    label: 'Human Resources & Staff Data',
     iconName: 'Users',
+    featureId: 'staff_dossiers',
     items: [
       { id: 'canManageStaffProfiles', label: 'Staff Profile Mgmt', description: 'Manage staff credentials and records' },
       { id: 'canRequestStaffProfileUpdates', label: 'Staff Dossier Self-Service', description: 'Allow the linked staff account to view and submit non-salary dossier updates for HR and branch approval' },
@@ -389,3 +396,22 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
   
   return false;
 }
+
+/**
+ * Returns the corresponding slide featureId for a given duty category, if one is mapped.
+ */
+export function getCategoryFeatureId(categoryId: string): string | undefined {
+  const cat = DUTY_CATEGORIES.find((c) => c.id === categoryId);
+  return cat?.featureId;
+}
+
+/**
+ * Determines whether any duty under a category is authorized for the given assigned duties.
+ */
+export function isCategoryAuthorized(categoryId: string, assignedDuties?: Record<string, boolean>): boolean {
+  if (!assignedDuties) return false;
+  const cat = DUTY_CATEGORIES.find((c) => c.id === categoryId);
+  if (!cat) return false;
+  return cat.items.some((item) => assignedDuties[item.id] === true);
+}
+

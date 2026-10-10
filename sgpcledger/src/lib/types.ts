@@ -1131,6 +1131,7 @@ export type Student = {
     admissionNo: string;
     name: string;
     classId: string;
+    className?: string;
     section: string;
     gender: 'Male' | 'Female' | 'Other';
     phoneNumber: string;

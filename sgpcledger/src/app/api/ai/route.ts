@@ -18,6 +18,7 @@ export async function POST(req: Request) {
     const currentBranchId = branchId || null;
     const currentUserId = userId || null;
 
+    try {
         // --- READ TOOLS ---
         const listEmployeesTool = ai.defineTool(
           {

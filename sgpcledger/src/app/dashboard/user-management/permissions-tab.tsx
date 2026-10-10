@@ -99,6 +99,17 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
     const preset = getPresetById(presetId);
     if (preset) {
       setLocalDuties({ ...preset.duties });
+
+      // Automatically sync slide feature visibility with preset duties
+      DUTY_CATEGORIES.forEach(async (cat) => {
+        if (cat.featureId) {
+          const hasAnyDuty = cat.items.some((it) => preset.duties[it.id] === true);
+          try {
+            await setUserPermissionOverride(user.uid, cat.featureId, hasAnyDuty ? null : false);
+          } catch (_) {}
+        }
+      });
+
       toast({
         title: 'Template Applied',
         description: `Applied ${preset.name} duty template. Click Save Permissions to persist.`,
@@ -117,6 +128,17 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
         assignedDuties: localDuties,
         assignedPresetId: localPresetId || undefined,
       };
+
+      // Ensure slide overrides mirror active duties on final save
+      for (const cat of DUTY_CATEGORIES) {
+        if (cat.featureId) {
+          const hasActiveDuty = cat.items.some((it) => localDuties[it.id] === true);
+          if (!hasActiveDuty) {
+            await setUserPermissionOverride(user.uid, cat.featureId, false);
+          }
+        }
+      }
+
       if (isTeamMemberRecord) {
         await updateTeamMember(user.uid, updates);
       } else {
@@ -124,7 +146,7 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
       }
       toast({
         title: 'Permissions Saved',
-        description: `Duties and authorization profile updated for ${user.displayName || user.email}.`,
+        description: `Duties and slide visibility updated for ${user.displayName || user.email}.`,
       });
     } catch (e) {
       toast({
@@ -212,65 +234,63 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
         
         <ScrollArea className="flex-1 px-8">
           <div className="space-y-8 py-8">
-            {['branch', 'admin', 'superadmin'].includes(currentUserRole) && (user.role === 'user' || user.role === 'staff') && (
-              <section className="space-y-4 rounded-2xl border border-primary/20 bg-primary/5 p-4">
-                <div>
-                  <h3 className="text-xs font-black uppercase tracking-widest text-primary">Staff Slide Visibility</h3>
-                  <p className="mt-1 text-[10px] text-muted-foreground">
-                    Choose which dashboard modules this staff member can see in your branch.
-                  </p>
-                </div>
-                <div className="grid gap-2">
-                  {STAFF_SLIDE_FEATURES.map((feature) => {
-                    const isVisible = userPermissionOverrides[user.uid]?.[feature.id] !== false;
-                    return (
-                      <div key={feature.id} className="flex items-center justify-between gap-3 rounded-xl bg-background/80 px-3 py-2">
-                        <Label htmlFor={`visibility-${user.uid}-${feature.id}`} className="text-xs font-bold">
-                          {feature.label}
-                        </Label>
-                        <Switch
-                          id={`visibility-${user.uid}-${feature.id}`}
-                          checked={isVisible}
-                          onCheckedChange={async (checked) => {
-                            try {
-                              await setUserPermissionOverride(user.uid, feature.id, checked ? null : false);
-                              toast({
-                                title: `${feature.label} ${checked ? 'Enabled' : 'Hidden'}`,
-                                description: `Updated slide visibility for ${user.displayName || user.email}.`,
-                              });
-                            } catch (error) {
-                              toast({
-                                variant: 'destructive',
-                                title: 'Visibility Update Failed',
-                                description: error instanceof Error ? error.message : 'Could not update staff slide visibility.',
-                              });
-                            }
-                          }}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
+            {/* UNIFIED DUTY GROUPS & SLIDE ACCESS CONTROL */}
             {DUTY_CATEGORIES.map((category) => {
               const IconComp = ICON_MAP[category.iconName] || LayoutGrid;
               const catActiveCount = category.items.filter((item) => localDuties[item.id] === true).length;
+              const catFeatureId = category.featureId;
+              const isSlideExplicitlyHidden = catFeatureId ? userPermissionOverrides[user.uid]?.[catFeatureId] === false : false;
 
               return (
-                <div key={category.id} className="space-y-4">
-                  <div className="flex items-center justify-between text-primary">
+                <div key={category.id} className="space-y-4 rounded-2xl border p-4 bg-card/40">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-primary">
                     <div className="flex items-center gap-3">
                       <div className="p-2 rounded-xl bg-primary/10">
                         <IconComp className="h-4 w-4" />
                       </div>
-                      <h3 className="text-xs font-black uppercase tracking-[0.15em]">{category.label}</h3>
+                      <div>
+                        <h3 className="text-xs font-black uppercase tracking-[0.15em]">{category.label}</h3>
+                        {catFeatureId && (
+                          <p className="text-[10px] text-muted-foreground">
+                            Sidebar Slide: {catActiveCount > 0 && !isSlideExplicitlyHidden ? (
+                              <span className="text-emerald-600 font-bold">Visible on Desk</span>
+                            ) : (
+                              <span className="text-slate-400 font-semibold">Hidden (No duties assigned)</span>
+                            )}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <Badge variant="secondary" className="text-[9px] font-bold">
-                      {catActiveCount} / {category.items.length} Active
-                    </Badge>
+                    <div className="flex items-center gap-2 self-start sm:self-auto">
+                      {catFeatureId && ['branch', 'admin', 'superadmin'].includes(currentUserRole) && (user.role === 'user' || user.role === 'staff') && (
+                        <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-muted/60 text-[10px] font-bold">
+                          <span>Slide:</span>
+                          <Switch
+                            id={`slide-${user.uid}-${catFeatureId}`}
+                            checked={!isSlideExplicitlyHidden && catActiveCount > 0}
+                            disabled={catActiveCount === 0 || isSaving}
+                            onCheckedChange={async (checked) => {
+                              try {
+                                await setUserPermissionOverride(user.uid, catFeatureId, checked ? null : false);
+                                toast({
+                                  title: `Slide ${checked ? 'Enabled' : 'Hidden'}`,
+                                  description: `Updated slide visibility for ${category.label}.`,
+                                });
+                              } catch (e) {
+                                toast({ variant: 'destructive', title: 'Error', description: 'Failed to update slide.' });
+                              }
+                            }}
+                            className="scale-75"
+                          />
+                        </div>
+                      )}
+                      <Badge variant="secondary" className="text-[9px] font-bold">
+                        {catActiveCount} / {category.items.length} Active
+                      </Badge>
+                    </div>
                   </div>
-                  <div className="grid gap-2.5 pl-4 sm:pl-9">
+
+                  <div className="grid gap-2.5 pl-2 sm:pl-9 pt-1">
                     {category.items.map((item) => (
                       <div key={item.id} className="flex items-center justify-between p-2.5 rounded-xl hover:bg-muted/30 transition-colors group">
                         <div className="pr-4">
@@ -287,14 +307,31 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
                         <Switch
                           id={`duty-${user.uid}-${item.id}`}
                           checked={localDuties[item.id] === true}
-                          onCheckedChange={(checked) => handleToggle(item.id, checked)}
+                          onCheckedChange={async (checked) => {
+                            handleToggle(item.id, checked);
+
+                            // When duty is toggled OFF, check if any other duty in this category remains active
+                            if (!checked && catFeatureId) {
+                              const remainingInCat = category.items.filter((it) => it.id !== item.id && localDuties[it.id] === true).length;
+                              if (remainingInCat === 0) {
+                                // Automatically hide the slide when no duties remain in this group
+                                try {
+                                  await setUserPermissionOverride(user.uid, catFeatureId, false);
+                                } catch (_) {}
+                              }
+                            } else if (checked && catFeatureId) {
+                              // If a duty is enabled, ensure the slide is visible
+                              try {
+                                await setUserPermissionOverride(user.uid, catFeatureId, null);
+                              } catch (_) {}
+                            }
+                          }}
                           disabled={isSaving}
                           className="data-[state=checked]:bg-primary shrink-0"
                         />
                       </div>
                     ))}
                   </div>
-                  <Separator className="opacity-50" />
                 </div>
               );
             })}

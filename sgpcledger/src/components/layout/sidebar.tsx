@@ -308,6 +308,7 @@ export function AppSidebar() {
   // ---------------------------------------------------------------------------
   // ADMIN / BRANCH / STAFF operational sidebar
   // ---------------------------------------------------------------------------
+  const navGroups = [
     {
       label: isPunjabi ? 'ਐਜੈਂਟ ਜਾਂਚ ਅਤੇ ਫਾਇਨੈਂਸ ਮੇਲਾਂਜ਼ੂਰੀ' : 'AI & Finance Assistant',
       items: [
@@ -544,16 +545,21 @@ export function AppSidebar() {
       )}
 
       <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-6 md:space-y-8 pt-2 md:pt-4">
-        {navGroups.map((group) => (
-          <SidebarGroup key={group.label} className="p-0">
-            <SidebarGroupLabel className="text-[8px] md:text-[9px] font-black uppercase text-white/20 tracking-[0.4em] px-4 mb-2 md:mb-3">
-              {group.label}
-            </SidebarGroupLabel>
-            <SidebarMenu className="gap-1 md:gap-1.5">
-              {group.items.map(renderItem)}
-            </SidebarMenu>
-          </SidebarGroup>
-        ))}
+        {navGroups.map((group) => {
+          const visibleItems = group.items.map(renderItem).filter(Boolean);
+          if (visibleItems.length === 0) return null;
+
+          return (
+            <SidebarGroup key={group.label} className="p-0">
+              <SidebarGroupLabel className="text-[8px] md:text-[9px] font-black uppercase text-white/20 tracking-[0.4em] px-4 mb-2 md:mb-3">
+                {group.label}
+              </SidebarGroupLabel>
+              <SidebarMenu className="gap-1 md:gap-1.5">
+                {visibleItems}
+              </SidebarMenu>
+            </SidebarGroup>
+          );
+        })}
       </SidebarContent>
 
       <SidebarFooter className="p-4 md:p-6 mt-auto">

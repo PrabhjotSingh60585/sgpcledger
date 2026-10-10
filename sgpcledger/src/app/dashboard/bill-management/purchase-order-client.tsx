@@ -133,9 +133,10 @@ export function PurchaseOrderClient() {
 
     const userFinanceItems = React.useMemo(() => {
         if (!advances || !currentUser || !parties) return [];
+        const myEmpId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId;
         return advances
             .filter(a => {
-                const isUser = a.userId === currentUser.uid;
+                const isUser = a.userId === currentUser.uid || (myEmpId && ((a as any).employeeId === myEmpId || a.userId === myEmpId));
                 const isApproved = a.status === 'Approved';
                 const head = parties.find(p => p.id === a.budgetHeadId);
                 const isActive = head ? (head.isActive !== false) : true;
