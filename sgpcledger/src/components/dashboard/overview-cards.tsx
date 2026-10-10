@@ -9,7 +9,9 @@ import {
     TrendingUp, 
     Target,
     AlertCircle,
-    AlertTriangle
+    AlertTriangle,
+    IndianRupee,
+    GraduationCap
 } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { cn } from '@/lib/utils';
@@ -51,7 +53,7 @@ const StatCard = React.memo(({ title, value, subtext, icon: Icon, color, trend, 
 StatCard.displayName = 'StatCard';
 
 export function OverviewCards({ startDate, endDate }: { startDate: string, endDate: string }) {
-  const { advances, expenses, parties, salaries, purchaseOrders } = useData();
+  const { advances, expenses, parties, salaries, purchaseOrders, studentReceipts } = useData();
 
   const interval = React.useMemo(() => {
     const s = parseISO(startDate);
@@ -66,11 +68,19 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
     // 1. Fiscal Corpus
     const corpus = (parties || []).filter(p => p.type === 'Budget Head' || p.type === 'Grant').reduce((sum, p) => sum + (p.preapprovedAmount || 0), 0);
 
-    // 2. Net Vault
+    // 2. Net Vault & Fees Realization
     const appAdvances = (advances || []).filter(a => a.status === 'Approved' && a.date && !isNaN(new Date(a.date).getTime()) && isWithinInterval(new Date(a.date), interval));
     const appExpenses = (expenses || []).filter(e => e.status === 'Approved' && e.date && !isNaN(new Date(e.date).getTime()) && isWithinInterval(new Date(e.date), interval));
     const totalCredits = appAdvances.reduce((sum, a) => sum + (Number(a.approvedAmount || a.amount) || 0), 0);
     const totalOutflow = appExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+
+    // Fee Inflow
+    const periodReceipts = (studentReceipts || []).filter(r => {
+      const d = new Date(r.transactionDate);
+      return !isNaN(d.getTime()) && isWithinInterval(d, interval);
+    });
+    const feeInflow = periodReceipts.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    const totalFeeCount = periodReceipts.length;
 
     // 3. Procurement Pipeline
     const poValue = (purchaseOrders || [])
@@ -92,15 +102,17 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
     return {
         corpus,
         vaultBalance: totalCredits - totalOutflow,
+        feeInflow,
+        totalFeeCount,
         outflow: totalOutflow,
         poValue,
         payrollNet,
         totalOutstanding,
     };
-  }, [advances, expenses, parties, salaries, interval, purchaseOrders]);
+  }, [advances, expenses, parties, salaries, interval, purchaseOrders, studentReceipts]);
 
   return (
-    <div className="grid gap-4 md:gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-4 md:gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       <StatCard 
         title="Fiscal Corpus" 
         value={`₹${currencyFormatter.format(stats.corpus)}`} 
@@ -109,6 +121,16 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
         color="bg-primary text-white" 
         footerLabel="Heads"
         footerValue="MASTER"
+      />
+      <StatCard 
+        title="Fee Collections Ingress" 
+        value={`₹${currencyFormatter.format(stats.feeInflow)}`} 
+        subtext="Fee Hub Realized Inflow" 
+        icon={IndianRupee} 
+        color="bg-orange-500 text-white" 
+        trend={`${stats.totalFeeCount} Receipts`}
+        footerLabel="Gateway & Counter"
+        footerValue="REALIZED"
       />
       <StatCard 
         title="Net Vault" 

@@ -37,8 +37,17 @@ import {
     Layers,
     FileSpreadsheet,
     Upload,
-    ArrowRight
+    ArrowRight,
+    FileDown,
+    Printer,
+    Download,
+    BarChart3,
+    TrendingDown,
+    ArrowDownRight,
+    RefreshCw,
+    AlertCircle
 } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
@@ -57,6 +66,8 @@ import { StudentPaymentQrDialog } from './student-payment-qr-dialog';
 import { ReceiptDesigner } from './receipt-designer';
 import { BulkOperationsDialog } from './bulk-operations-dialog';
 import { ImportFeeCollectionDialog } from './import-fee-collection-dialog';
+import { AIReportGenerator } from './ai-report-generator';
+
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
@@ -171,8 +182,17 @@ export function FeesHub() {
             .filter(r => new Date(r.transactionDate).toDateString() === new Date().toDateString())
             .reduce((sum, r) => sum + r.amount, 0);
 
+        const cashCollected = receipts.filter(r => r.mode === 'Cash').reduce((sum, r) => sum + r.amount, 0);
+        const onlineCollected = receipts.filter(r => r.mode === 'UPI' || r.mode === 'Online' || r.mode === 'Card').reduce((sum, r) => sum + r.amount, 0);
+        const bankCollected = receipts.filter(r => r.mode === 'Bank' || r.mode === 'Cheque').reduce((sum, r) => sum + r.amount, 0);
+
         const regularStudents = (students || []).filter(s => s.studentType !== 'New').length;
         const newStudents = (students || []).filter(s => s.studentType === 'New').length;
+
+        // Recent 5 transactions for quick view
+        const recentReceipts = [...receipts]
+            .sort((a, b) => new Date(b.transactionDate).getTime() - new Date(a.transactionDate).getTime())
+            .slice(0, 5);
 
         return {
             totalStudents: students?.length || 0,
@@ -180,6 +200,11 @@ export function FeesHub() {
             newStudents,
             totalCollected,
             todayCollected,
+            cashCollected,
+            onlineCollected,
+            bankCollected,
+            recentReceipts,
+            receiptsCount: receipts.length,
             activeStructures: feeStructures?.length || 0
         };
     }, [students, studentReceipts, feeStructures]);
@@ -232,6 +257,28 @@ export function FeesHub() {
         setOpenAction(action);
     };
 
+    const handleExportRoster = React.useCallback(() => {
+        if (!filteredStudents.length) return;
+        const exportData = filteredStudents.map(student => {
+            const className = classFees?.find(cf => cf.id === student.classId)?.name || 'N/A';
+            return {
+                'Admission No': student.admissionNo || '',
+                'Student Name': student.name || '',
+                'Father Name': student.fatherName || '',
+                'Class': className,
+                'Section': student.section || 'A',
+                'Admission Type': student.studentType || 'Regular',
+                'Phone': student.phoneNumber || '',
+                'Van Contact': student.privateVanMobile || '',
+            };
+        });
+
+        const ws = XLSX.utils.json_to_sheet(exportData);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Student Roster');
+        XLSX.writeFile(wb, `Student_Roster_${new Date().toISOString().split('T')[0]}.xlsx`);
+    }, [filteredStudents, classFees]);
+
     if (selectedStudentId) {
         return (
             <StudentFeeLedger
@@ -253,6 +300,7 @@ export function FeesHub() {
                         {[
                             { id: 'fee_dashboard', label: 'Fee Dashboard', icon: LayoutGrid, count: null },
                             { id: 'dashboard', label: 'Student Matrix', icon: Users, count: null },
+                            { id: 'ai_assistant', label: 'AI Intelligence', icon: Sparkles, count: 'PRO' },
                             { id: 'concessions', label: 'Waiver Rules', icon: IndianRupee, count: null },
                             { id: 'configuration', label: 'Fee Configuration', icon: Settings2, count: pendingOnlineCount > 0 ? pendingOnlineCount : null },
                             { id: 'audit', label: 'Fee Reports', icon: ShieldCheck, count: null },
@@ -265,7 +313,10 @@ export function FeesHub() {
                                 <tab.icon className="h-4 w-4" />
                                 <span>{tab.label}</span>
                                 {tab.count !== null && (
-                                    <span className="ml-1 bg-amber-400 text-slate-950 px-2 py-0.5 rounded-full text-[10px] font-black">
+                                    <span className={cn(
+                                        "ml-1 px-2 py-0.5 rounded-full text-[10px] font-black",
+                                        tab.id === 'ai_assistant' ? "bg-gradient-to-r from-amber-300 to-orange-400 text-slate-950 font-black tracking-wide" : "bg-amber-400 text-slate-950"
+                                    )}>
                                         {tab.count}
                                     </span>
                                 )}
@@ -530,6 +581,135 @@ export function FeesHub() {
                     </CardContent>
                 </Card>
             </div>
+
+            {/* Quick Analytics & Insights Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Real-time Mode Share Card */}
+                <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden lg:col-span-1">
+                    <CardHeader className="pb-3 border-b border-slate-100 bg-slate-50/50">
+                        <div className="flex items-center justify-between">
+                            <div>
+                                <CardTitle className="text-sm font-black text-slate-900">Realization Channels</CardTitle>
+                                <CardDescription className="text-xs text-slate-500">Breakdown by payment mode</CardDescription>
+                            </div>
+                            <BarChart3 className="h-4 w-4 text-orange-500" />
+                        </div>
+                    </CardHeader>
+                    <CardContent className="p-6 space-y-4">
+                        <div className="space-y-3">
+                            <div>
+                                <div className="flex justify-between text-xs font-bold mb-1">
+                                    <span className="text-slate-600 flex items-center gap-1.5">
+                                        <span className="h-2 w-2 rounded-full bg-emerald-500"></span> Cash Desk
+                                    </span>
+                                    <span className="text-slate-900 font-black">{currencyFormatter.format(stats.cashCollected)}</span>
+                                </div>
+                                <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                                    <div 
+                                        className="bg-emerald-500 h-2 rounded-full transition-all duration-500" 
+                                        style={{ width: `${stats.totalCollected > 0 ? Math.round((stats.cashCollected / stats.totalCollected) * 100) : 0}%` }}
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <div className="flex justify-between text-xs font-bold mb-1">
+                                    <span className="text-slate-600 flex items-center gap-1.5">
+                                        <span className="h-2 w-2 rounded-full bg-violet-500"></span> UPI & Online
+                                    </span>
+                                    <span className="text-slate-900 font-black">{currencyFormatter.format(stats.onlineCollected)}</span>
+                                </div>
+                                <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                                    <div 
+                                        className="bg-violet-500 h-2 rounded-full transition-all duration-500" 
+                                        style={{ width: `${stats.totalCollected > 0 ? Math.round((stats.onlineCollected / stats.totalCollected) * 100) : 0}%` }}
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <div className="flex justify-between text-xs font-bold mb-1">
+                                    <span className="text-slate-600 flex items-center gap-1.5">
+                                        <span className="h-2 w-2 rounded-full bg-blue-500"></span> Bank & Cheques
+                                    </span>
+                                    <span className="text-slate-900 font-black">{currencyFormatter.format(stats.bankCollected)}</span>
+                                </div>
+                                <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
+                                    <div 
+                                        className="bg-blue-500 h-2 rounded-full transition-all duration-500" 
+                                        style={{ width: `${stats.totalCollected > 0 ? Math.round((stats.bankCollected / stats.totalCollected) * 100) : 0}%` }}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                            <span>Total Receipts Logged</span>
+                            <span className="font-mono font-black text-slate-800">{stats.receiptsCount} entries</span>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {/* Recent Receipts Ingress Stream */}
+                <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden lg:col-span-2">
+                    <CardHeader className="pb-3 border-b border-slate-100 bg-slate-50/50 flex flex-row items-center justify-between">
+                        <div>
+                            <CardTitle className="text-sm font-black text-slate-900">Recent Transactions Feed</CardTitle>
+                            <CardDescription className="text-xs text-slate-500">Latest receipts generated across the counter</CardDescription>
+                        </div>
+                        <Button 
+                            variant="ghost" 
+                            size="sm" 
+                            onClick={() => setActiveTab('audit')} 
+                            className="text-xs font-bold text-orange-600 hover:bg-orange-50 gap-1 h-8 px-2"
+                        >
+                            View All Reports <ArrowRight className="h-3.5 w-3.5" />
+                        </Button>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                        {stats.recentReceipts.length > 0 ? (
+                            <div className="divide-y divide-slate-100">
+                                {stats.recentReceipts.map((r: any) => {
+                                    const student = students?.find(s => s.id === r.studentId);
+                                    const className = classFees?.find(cf => cf.id === student?.classId)?.name;
+                                    return (
+                                        <div key={r.id || r.receiptNo} className="p-4 flex items-center justify-between hover:bg-slate-50/60 transition-colors">
+                                            <div className="flex items-center gap-3">
+                                                <div className="h-9 w-9 rounded-xl bg-orange-100/60 border border-orange-200/50 flex items-center justify-center text-orange-600 font-black text-xs">
+                                                    ₹
+                                                </div>
+                                                <div>
+                                                    <div className="flex items-center gap-2">
+                                                        <span className="font-black text-xs text-slate-900">{student?.name || 'Student'}</span>
+                                                        <Badge variant="outline" className="text-[9px] font-bold py-0 h-4 border-slate-200 bg-slate-50">
+                                                            {r.receiptNo}
+                                                        </Badge>
+                                                    </div>
+                                                    <div className="text-[10px] text-slate-400 mt-0.5">
+                                                        {className ? `${className} • ` : ''}{r.mode} • {new Date(r.transactionDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div className="text-right">
+                                                <div className="font-black text-sm text-slate-900">
+                                                    {currencyFormatter.format(r.amount)}
+                                                </div>
+                                                <span className="text-[9px] font-black uppercase tracking-wider text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">
+                                                    Realized
+                                                </span>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <div className="p-8 text-center text-slate-400 text-xs">
+                                No receipts recorded yet in this cycle.
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+            </div>
             </TabsContent>
                 <TabsContent value="dashboard" className="m-0 focus-visible:ring-0 space-y-5">
                     {/* Filters & Search Toolbar */}
@@ -592,6 +772,15 @@ export function FeesHub() {
                                     Showing {filteredStudents.length} of {students?.length || 0} registered students
                                 </CardDescription>
                             </div>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleExportRoster}
+                                disabled={filteredStudents.length === 0}
+                                className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-slate-200 text-slate-700 hover:bg-slate-100"
+                            >
+                                <Download className="h-3.5 w-3.5 text-orange-600" /> Export Excel
+                            </Button>
                         </CardHeader>
 
                         <CardContent className="p-0">
@@ -692,6 +881,11 @@ export function FeesHub() {
                             </Table>
                         </CardContent>
                     </Card>
+                </TabsContent>
+
+                {/* TAB: AI INTELLIGENCE */}
+                <TabsContent value="ai_assistant" className="m-0 focus-visible:ring-0 animate-in fade-in duration-500">
+                    <AIReportGenerator />
                 </TabsContent>
 
                 {/* TAB 4: CONCESSIONS */}
