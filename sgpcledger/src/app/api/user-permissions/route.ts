@@ -13,13 +13,28 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { userId, featureId, visible } = await req.json();
-    if (
-      typeof userId !== 'string' ||
-      typeof featureId !== 'string' ||
-      !SLIDE_IDS.has(featureId) ||
-      typeof visible !== 'boolean'
-    ) {
+    const body = await req.json();
+    const { userId, featureId, visible, updates: batchUpdates } = body;
+
+    if (typeof userId !== 'string' || !userId) {
+      return NextResponse.json({ success: false, error: 'Invalid user ID.' }, { status: 400 });
+    }
+
+    // Determine normalized map of updates: Record<featureId, boolean>
+    const normalizedUpdates: Record<string, boolean> = {};
+    if (batchUpdates && typeof batchUpdates === 'object') {
+      for (const [fId, vis] of Object.entries(batchUpdates)) {
+        if (SLIDE_IDS.has(fId) && typeof vis === 'boolean') {
+          normalizedUpdates[fId] = vis;
+        }
+      }
+    } else if (typeof featureId === 'string' && typeof visible === 'boolean') {
+      if (SLIDE_IDS.has(featureId)) {
+        normalizedUpdates[featureId] = visible;
+      }
+    }
+
+    if (Object.keys(normalizedUpdates).length === 0) {
       return NextResponse.json({ success: false, error: 'Invalid staff visibility update.' }, { status: 400 });
     }
 
@@ -107,8 +122,11 @@ export async function POST(req: Request) {
       const overridesSnapshot = await transaction.get(overridesRef);
       const current = (overridesSnapshot.exists ? overridesSnapshot.data() : {}) as UserPermissionOverrides;
       const targetOverrides = { ...(current[userId] || {}) };
-      if (visible) delete targetOverrides[featureId];
-      else targetOverrides[featureId] = false;
+      
+      for (const [fId, vis] of Object.entries(normalizedUpdates)) {
+        if (vis) delete targetOverrides[fId];
+        else targetOverrides[fId] = false;
+      }
 
       const next = { ...current };
       if (Object.keys(targetOverrides).length > 0) next[userId] = targetOverrides;

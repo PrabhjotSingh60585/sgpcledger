@@ -88,6 +88,8 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
   const [headerBranchDetails, setHeaderBranchDetails] = React.useState('OFFICE OF THE SECRETARY / BRANCH MANAGER');
   const [headerAddress, setHeaderAddress] = React.useState('Golden Temple Complex, Amritsar, Punjab');
   const [headerContact, setHeaderContact] = React.useState('Contact: +91-183-2553957 | Email: info@sgpc.net');
+  const [branchLogo, setBranchLogo] = React.useState<string>('');
+  const [useBranchLogo, setUseBranchLogo] = React.useState<boolean>(true);
 
   const [signeeLeft, setSigneeLeft] = React.useState('Accountant');
   const [signeeCenter, setSigneeCenter] = React.useState('Principal');
@@ -168,37 +170,48 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
     if (showLetterHead) {
       if (customLetterheadImage) {
         // Draw the custom image
-        // We'll calculate a standard height or aspect ratio based on width
         const imgWidth = 210 - (2 * side);
         const imgHeight = 35; // Default height for letterhead
-        doc.addImage(customLetterheadImage, 'PNG', side, currentY, imgWidth, imgHeight);
+        try {
+          doc.addImage(customLetterheadImage, 'PNG', side, currentY, imgWidth, imgHeight);
+        } catch {
+          // fallback if format differs
+        }
         currentY += imgHeight + 5;
       } else {
+        if (useBranchLogo && branchLogo) {
+          try {
+            // Draw branch logo on the left or top-center
+            doc.addImage(branchLogo, 'PNG', side, currentY - 2, 18, 18);
+          } catch {
+            // ignore if svg or unsupported format
+          }
+        }
         doc.setFont('times', 'bold');
-      doc.setFontSize(14);
-      doc.setTextColor(184, 144, 28); // gold
-      doc.text(headerOrgName, 105, currentY, { align: 'center' });
-      
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(9);
-      doc.setTextColor(71, 85, 105);
-      currentY += 5;
-      doc.text(headerBranchDetails, 105, currentY, { align: 'center' });
-      
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(8);
-      doc.setTextColor(100, 116, 139);
-      currentY += 4;
-      doc.text(headerAddress, 105, currentY, { align: 'center' });
-      currentY += 4;
-      doc.text(headerContact, 105, currentY, { align: 'center' });
-      
-      currentY += 2;
-      doc.setDrawColor(212, 175, 55); // gold
-      doc.setLineWidth(0.5);
-      doc.line(side, currentY, 210 - side, currentY);
-      currentY += 6;
-    }
+        doc.setFontSize(14);
+        doc.setTextColor(184, 144, 28); // gold
+        doc.text(headerOrgName, 105, currentY, { align: 'center' });
+        
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(71, 85, 105);
+        currentY += 5;
+        doc.text(headerBranchDetails, 105, currentY, { align: 'center' });
+        
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(100, 116, 139);
+        currentY += 4;
+        doc.text(headerAddress, 105, currentY, { align: 'center' });
+        currentY += 4;
+        doc.text(headerContact, 105, currentY, { align: 'center' });
+        
+        currentY += 2;
+        doc.setDrawColor(212, 175, 55); // gold
+        doc.setLineWidth(0.5);
+        doc.line(side, currentY, 210 - side, currentY);
+        currentY += 6;
+      }
     }
 
     doc.setFont('helvetica', 'bold');
@@ -324,17 +337,26 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       setCustomLetterheadImage(initialLetter.customLetterheadImage || '');
       setShowSignatureLines(initialLetter.showSignatureLines !== false);
       setHeaderOrgName(initialLetter.headerOrgName || 'SHIROMANI GURDWARA PARBANDHAK COMMITTEE');
-      setHeaderBranchDetails(initialLetter.headerBranchDetails || 'OFFICE OF THE SECRETARY / BRANCH MANAGER');
+      setHeaderBranchDetails(initialLetter.headerBranchDetails || (currentUserProfile?.branchName ? `OFFICE OF ${currentUserProfile.branchName.toUpperCase()}` : 'OFFICE OF THE SECRETARY / BRANCH MANAGER'));
       setHeaderAddress(initialLetter.headerAddress || 'Golden Temple Complex, Amritsar, Punjab');
       setHeaderContact(initialLetter.headerContact || 'Contact: +91-183-2553957 | Email: info@sgpc.net');
+      setBranchLogo(initialLetter.branchLogo || currentUserProfile?.photoURL || '');
+      setUseBranchLogo(initialLetter.useBranchLogo !== false);
       setSigneeLeft(initialLetter.signeeLeft || 'Accountant');
       setSigneeCenter(initialLetter.signeeCenter || 'Principal');
       setSigneeRight(initialLetter.signeeRight || 'Secretary');
       if (editorRef.current) {
         editorRef.current.innerHTML = initialLetter.content || '';
       }
+    } else {
+      if (currentUserProfile?.branchName) {
+        setHeaderBranchDetails(`OFFICE OF ${currentUserProfile.branchName.toUpperCase()}`);
+      }
+      if (currentUserProfile?.photoURL) {
+        setBranchLogo(currentUserProfile.photoURL);
+      }
     }
-  }, [initialLetter]);
+  }, [initialLetter, currentUserProfile]);
 
   const execCommand = (command: string, value: string | undefined = undefined) => {
     if (editorRef.current) {
@@ -421,6 +443,8 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
         headerBranchDetails,
         headerAddress,
         headerContact,
+        branchLogo,
+        useBranchLogo,
         signeeLeft,
         signeeCenter,
         signeeRight,
@@ -473,9 +497,7 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
                 <img src="${customLetterheadImage}" class="custom-letterhead" />
                 ` : `
               <div class="letterhead">
-                <svg class="letterhead-logo" viewBox="0 0 24 24">
-                  <path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A1.5,1.5 0 0,1 13.5,5.5A1.5,1.5 0 0,1 12,7A1.5,1.5 0 0,1 10.5,5.5A1.5,1.5 0 0,1 12,4M12,18A1.5,1.5 0 0,1 10.5,16.5A1.5,1.5 0 0,1 12,15A1.5,1.5 0 0,1 13.5,16.5A1.5,1.5 0 0,1 12,18M17.5,13.5A1.5,1.5 0 0,1 16,12A1.5,1.5 0 0,1 17.5,10.5A1.5,1.5 0 0,1 19,12A1.5,1.5 0 0,1 17.5,13.5M6.5,13.5A1.5,1.5 0 0,1 5,12A1.5,1.5 0 0,1 6.5,10.5A1.5,1.5 0 0,1 8,12A1.5,1.5 0 0,1 6.5,13.5Z" />
-                </svg>
+                ${useBranchLogo && branchLogo ? `<img src="${branchLogo}" style="height: 16mm; width: 16mm; object-fit: contain; border-radius: 4px;" />` : `<svg class="letterhead-logo" viewBox="0 0 24 24"><path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A1.5,1.5 0 0,1 13.5,5.5A1.5,1.5 0 0,1 12,7A1.5,1.5 0 0,1 10.5,5.5A1.5,1.5 0 0,1 12,4M12,18A1.5,1.5 0 0,1 10.5,16.5A1.5,1.5 0 0,1 12,15A1.5,1.5 0 0,1 13.5,16.5A1.5,1.5 0 0,1 12,18M17.5,13.5A1.5,1.5 0 0,1 16,12A1.5,1.5 0 0,1 17.5,10.5A1.5,1.5 0 0,1 19,12A1.5,1.5 0 0,1 17.5,13.5M6.5,13.5A1.5,1.5 0 0,1 5,12A1.5,1.5 0 0,1 6.5,10.5A1.5,1.5 0 0,1 8,12A1.5,1.5 0 0,1 6.5,13.5Z" /></svg>`}
                 <div class="letterhead-text">
                   <h1 class="letterhead-org">${headerOrgName}</h1>
                   <p class="letterhead-branch">${headerBranchDetails}</p>
@@ -737,6 +759,55 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
                             </div>
                         )}
                     </div>
+                    <div className="grid gap-1">
+                        <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Branch Logo (Letter Head)</Label>
+                        <div className="flex items-center gap-2">
+                            <Input 
+                                type="file" 
+                                accept="image/*"
+                                onChange={(e) => {
+                                    const file = e.target.files?.[0];
+                                    if (file) {
+                                        const reader = new FileReader();
+                                        reader.onload = (event) => {
+                                            setBranchLogo(event.target?.result as string);
+                                            setUseBranchLogo(true);
+                                        };
+                                        reader.readAsDataURL(file);
+                                    }
+                                }}
+                                className="h-9 rounded-xl bg-muted/50 border-none font-bold text-xs flex-1" 
+                            />
+                            {branchLogo && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setUseBranchLogo(!useBranchLogo)}
+                                    className="text-[10px] font-bold h-9 px-2"
+                                >
+                                    {useBranchLogo ? '✓ In Use' : 'Disabled'}
+                                </Button>
+                            )}
+                        </div>
+                        {branchLogo && (
+                            <div className="relative mt-2 p-2 rounded-xl border bg-muted/10 flex items-center gap-3">
+                                <img src={branchLogo} alt="Branch Logo" className="h-10 w-10 object-contain rounded border" />
+                                <div className="text-[10px] font-medium text-slate-600">
+                                    <p className="font-bold text-slate-900">{headerBranchDetails}</p>
+                                    <p className="text-[9px] text-slate-400">Printed as official letterhead insignia</p>
+                                </div>
+                                <Button 
+                                    variant="destructive" 
+                                    size="icon" 
+                                    className="ml-auto h-6 w-6 rounded-full shadow-sm"
+                                    onClick={() => { setBranchLogo(''); setUseBranchLogo(false); }}
+                                >
+                                    <X className="h-3 w-3" />
+                                </Button>
+                            </div>
+                        )}
+                    </div>
                     {!customLetterheadImage && (
                       <>
                         <div className="grid gap-1">
@@ -969,9 +1040,17 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
                 className="flex items-center justify-center gap-6 pb-4 mb-6 border-b-2 border-[#D4AF37] text-center"
                 style={{ fontFamily: "'Times New Roman', serif" }}
               >
-                <svg className="h-16 w-16 fill-[#D4AF37] shrink-0" viewBox="0 0 24 24">
-                  <path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A1.5,1.5 0 0,1 13.5,5.5A1.5,1.5 0 0,1 12,7A1.5,1.5 0 0,1 10.5,5.5A1.5,1.5 0 0,1 12,4M12,18A1.5,1.5 0 0,1 10.5,16.5A1.5,1.5 0 0,1 12,15A1.5,1.5 0 0,1 13.5,16.5A1.5,1.5 0 0,1 12,18M17.5,13.5A1.5,1.5 0 0,1 16,12A1.5,1.5 0 0,1 17.5,10.5A1.5,1.5 0 0,1 19,12A1.5,1.5 0 0,1 17.5,13.5M6.5,13.5A1.5,1.5 0 0,1 5,12A1.5,1.5 0 0,1 6.5,10.5A1.5,1.5 0 0,1 8,12A1.5,1.5 0 0,1 6.5,13.5Z" />
-                </svg>
+                {useBranchLogo && branchLogo ? (
+                  <img 
+                    src={branchLogo} 
+                    alt="Branch Logo" 
+                    className="h-16 w-16 object-contain shrink-0 rounded-lg border border-[#D4AF37]/30 bg-white" 
+                  />
+                ) : (
+                  <svg className="h-16 w-16 fill-[#D4AF37] shrink-0" viewBox="0 0 24 24">
+                    <path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A1.5,1.5 0 0,1 13.5,5.5A1.5,1.5 0 0,1 12,7A1.5,1.5 0 0,1 10.5,5.5A1.5,1.5 0 0,1 12,4M12,18A1.5,1.5 0 0,1 10.5,16.5A1.5,1.5 0 0,1 12,15A1.5,1.5 0 0,1 13.5,16.5A1.5,1.5 0 0,1 12,18M17.5,13.5A1.5,1.5 0 0,1 16,12A1.5,1.5 0 0,1 17.5,10.5A1.5,1.5 0 0,1 19,12A1.5,1.5 0 0,1 17.5,13.5M6.5,13.5A1.5,1.5 0 0,1 5,12A1.5,1.5 0 0,1 6.5,10.5A1.5,1.5 0 0,1 8,12A1.5,1.5 0 0,1 6.5,13.5Z" />
+                  </svg>
+                )}
                 <div>
                   <h1 className="text-xl font-extrabold text-[#b8901c] tracking-wide m-0">{headerOrgName}</h1>
                   <p className="text-xs font-bold text-slate-700 m-0 mt-1">{headerBranchDetails}</p>

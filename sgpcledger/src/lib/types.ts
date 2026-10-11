@@ -986,6 +986,8 @@ export type DispatchLetter = {
   signeeRight?: string;
   internalRecipientId?: string;
   customLetterheadImage?: string;
+  branchLogo?: string;
+  useBranchLogo?: boolean;
 };
 
 export type ReceiptLetter = {

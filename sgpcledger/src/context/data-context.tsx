@@ -35,6 +35,7 @@ interface DataContextType {
   rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
   userPermissionOverrides: UserPermissionOverrides;
   setUserPermissionOverride: (userId: string, featureId: string, value: boolean | null) => Promise<void>;
+  setUserPermissionOverridesBatch: (userId: string, updates: Record<string, boolean>) => Promise<void>;
   currentBranchId: string | null;
   allUsers: UserProfile[];
   safeUsers: UserProfile[];
@@ -2275,6 +2276,22 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       if (!response.ok || !result?.success) {
         throw new Error(result?.error || 'Could not update slide visibility.');
       }
+    },
+    setUserPermissionOverridesBatch: async (userId: string, updates: Record<string, boolean>) => {
+      if (!user) throw new Error('Sign in again before changing slide visibility.');
+      const token = await user.getIdToken();
+      const response = await fetch('/api/user-permissions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ userId, updates }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || 'Could not update slide visibility.');
+      }
     }
   };
 
@@ -2305,6 +2322,7 @@ const defaultFallbackContext: DataContextType = {
   rolePermissions: { admin: {}, branch: {} },
   userPermissionOverrides: {},
   setUserPermissionOverride: async () => {},
+  setUserPermissionOverridesBatch: async () => {},
   currentBranchId: null,
   allUsers: [],
   safeUsers: [],

@@ -40,7 +40,9 @@ import {
     FileText,
     Sparkles,
     Sliders,
-    Scale
+    Scale,
+    CalendarDays,
+    GraduationCap
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
@@ -63,7 +65,9 @@ const ICON_MAP: Record<string, React.ElementType> = {
   Package,
   Mail,
   Users,
-  Scale
+  Scale,
+  CalendarDays,
+  GraduationCap
 };
 
 function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile; isTeamMemberRecord: boolean }) {
@@ -73,6 +77,7 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
     currentUserRole,
     userPermissionOverrides,
     setUserPermissionOverride,
+    setUserPermissionOverridesBatch,
   } = useData();
   const { toast } = useToast();
   const [localDuties, setLocalDuties] = React.useState<Record<string, boolean>>(user.assignedDuties || {});
@@ -100,14 +105,16 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
     if (preset) {
       setLocalDuties({ ...preset.duties });
 
-      // Automatically sync slide feature visibility with preset duties
-      DUTY_CATEGORIES.forEach(async (cat) => {
+      // Automatically sync slide feature visibility with preset duties in batch
+      const slideBatchUpdates: Record<string, boolean> = {};
+      DUTY_CATEGORIES.forEach((cat) => {
         if (cat.featureId) {
           const hasAnyDuty = cat.items.some((it) => preset.duties[it.id] === true);
-          try {
-            await setUserPermissionOverride(user.uid, cat.featureId, hasAnyDuty ? null : false);
-          } catch (_) {}
+          slideBatchUpdates[cat.featureId] = hasAnyDuty;
         }
+      });
+      setUserPermissionOverridesBatch(user.uid, slideBatchUpdates).catch((err) => {
+        console.warn('Batch slide sync error:', err);
       });
 
       toast({
@@ -129,15 +136,18 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
         assignedPresetId: localPresetId || undefined,
       };
 
-      // Ensure slide overrides mirror active duties on final save
+      // Ensure slide overrides mirror active duties on final save in one single batch
+      const slideBatchUpdates: Record<string, boolean> = {};
       for (const cat of DUTY_CATEGORIES) {
         if (cat.featureId) {
           const hasActiveDuty = cat.items.some((it) => localDuties[it.id] === true);
-          if (!hasActiveDuty) {
-            await setUserPermissionOverride(user.uid, cat.featureId, false);
-          }
+          slideBatchUpdates[cat.featureId] = hasActiveDuty;
         }
       }
+
+      await setUserPermissionOverridesBatch(user.uid, slideBatchUpdates).catch((err) => {
+        console.warn('Batch slide overrides error:', err);
+      });
 
       if (isTeamMemberRecord) {
         await updateTeamMember(user.uid, updates);

@@ -813,23 +813,23 @@ export function SurveysClient() {
             </TabsTrigger>
 
             {(isAdmin || isBranchUser) && (
-              <>
-                <TabsTrigger
-                  value="builder"
-                  className="rounded-xl px-4 py-2 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md"
-                >
-                  <Plus className="h-4 w-4 text-amber-500" />
-                  {isPunjabi ? 'ਫਾਰਮ ਬਣਾਓ' : isAdmin ? 'Create Form' : 'Staff Form Builder'}
-                </TabsTrigger>
+              <TabsTrigger
+                value="builder"
+                className="rounded-xl px-4 py-2 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md"
+              >
+                <Plus className="h-4 w-4 text-amber-500" />
+                {isPunjabi ? 'ਫਾਰਮ ਬਣਾਓ' : isAdmin ? 'Create Form' : 'Staff Form Builder'}
+              </TabsTrigger>
+            )}
 
-                <TabsTrigger
-                  value="templates"
-                  className="rounded-xl px-4 py-2 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md"
-                >
-                  <Sparkles className="h-4 w-4 text-purple-500" />
-                  {isPunjabi ? 'ਟੈਂਪਲੇਟਸ' : 'Templates'}
-                </TabsTrigger>
-              </>
+            {isAdmin && (
+              <TabsTrigger
+                value="templates"
+                className="rounded-xl px-4 py-2 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md"
+              >
+                <Sparkles className="h-4 w-4 text-purple-500" />
+                {isPunjabi ? 'ਟੈਂਪਲੇਟਸ' : 'Templates'}
+              </TabsTrigger>
             )}
           </TabsList>
         </div>

@@ -348,7 +348,7 @@ export function AppSidebar() {
         },
         { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ' : (isAdmin ? 'Advance Audit' : 'Advances'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
         { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ' : 'Fleet', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', featureId: 'fleet' },
-        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', featureId: 'fee' },
+        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
         { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ' : 'Budgets', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', featureId: 'budgets' },
         { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ' : 'Grants', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
       ]

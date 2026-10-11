@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AuthorizeGmailDialog } from '../receipt/authorize-gmail-dialog';
-import { sendGmailEmailAction, listGoogleDriveFilesAction, uploadApprovedSalaryToDriveAction, createGoogleCalendarEventAction } from '@/app/actions';
+import { sendGmailEmailAction, listGoogleDriveFilesAction, uploadApprovedSalaryToDriveAction, createGoogleCalendarEventAction, syncGmailReceiptsAction } from '@/app/actions';
 import type { DispatchLetter } from '@/lib/types';
 import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
@@ -32,6 +32,8 @@ export function DispatchClient() {
     receiptLetters,
     addDispatchLetter, 
     deleteDispatchLetter, 
+    addReceiptLetter,
+    disconnectGmail,
     isLoading, 
     getUserName, 
     currentUserRole, 
@@ -75,6 +77,87 @@ export function DispatchClient() {
   const [uploadFileBase64, setUploadFileBase64] = React.useState<string | null>(null);
   const [uploadFileName, setUploadFileName] = React.useState('');
   const [isUploadingGlobal, setIsUploadingGlobal] = React.useState(false);
+
+  // Gmail Inward Letter Sync
+  const [isSyncingGmail, setIsSyncingGmail] = React.useState(false);
+  const [syncDaysBack, setSyncDaysBack] = React.useState('15');
+
+  const handleSyncGmailLetters = async () => {
+    if (!currentUserProfile?.gmailAuthorized) {
+      setGoogleAuthDialogOpen(true);
+      return;
+    }
+    const token = currentUserProfile?.gmailAccessToken;
+    if (!token) {
+      setGoogleAuthDialogOpen(true);
+      return;
+    }
+    setIsSyncingGmail(true);
+    try {
+      const days = parseInt(syncDaysBack, 10) || 15;
+      const start = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const end = new Date();
+      const startDate = format(start, 'yyyy-MM-dd');
+      const endDate = format(end, 'yyyy-MM-dd');
+
+      const { data, error } = await syncGmailReceiptsAction({
+        accessToken: token,
+        startDate,
+        endDate,
+        ignoreNoReply: true
+      });
+
+      if (error) {
+        if (error.includes('GMAIL_TOKEN_EXPIRED') || error.includes('401')) {
+          disconnectGmail?.();
+          toast({
+            variant: 'destructive',
+            title: 'Gmail Token Expired',
+            description: 'Please reconnect your Google/Gmail account.'
+          });
+          setGoogleAuthDialogOpen(true);
+          return;
+        }
+        throw new Error(error);
+      }
+
+      if (Array.isArray(data) && data.length > 0) {
+        let count = 0;
+        for (const item of data) {
+          if (item && item.isReceipt) {
+            await addReceiptLetter({
+              receiptNo: item.receiptNo || `REC/${new Date().getFullYear()}/GMAIL-${Math.floor(1000 + Math.random() * 9000)}`,
+              date: new Date(item.date).toISOString(),
+              sender: item.sender || 'Gmail External Correspondent',
+              subject: item.subject || 'Official Communication via Branch Gmail',
+              notes: `Directly fetched from Branch Gmail (${currentUserProfile?.branchName || 'Office'}). Date range: ${startDate} to ${endDate}.`,
+              fileUrl: 'https://placehold.co/600x400/png?text=Official+Gmail+Letter',
+              fileName: 'branch_gmail_letter.png',
+              fileType: 'image/png'
+            });
+            count++;
+          }
+        }
+        toast({
+          title: 'Gmail Sync Complete',
+          description: count > 0 ? `Successfully fetched and logged ${count} letter(s) into Inward DAK.` : 'No new unlogged letters found in this date window.'
+        });
+      } else {
+        toast({
+          title: 'No Correspondence Found',
+          description: 'No new letters identified in branch Gmail for the selected period.'
+        });
+      }
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Gmail Fetch Error',
+        description: err.message || 'Unable to fetch branch emails.'
+      });
+    } finally {
+      setIsSyncingGmail(false);
+    }
+  };
 
   const fetchDriveFiles = React.useCallback(async () => {
     if (!currentUserProfile?.gmailAuthorized) return;
@@ -494,46 +577,110 @@ export function DispatchClient() {
             </TabsList>
         </div>
 
-        <TabsContent value="inbox" className="m-0 focus-visible:ring-0">
-            <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden">
-                <CardHeader className="bg-muted/30 border-b py-6 flex-row items-center justify-between">
-                    <div>
-                        <CardTitle className="text-xl font-black">Internal Inbox</CardTitle>
-                        <CardDescription className="text-sm font-medium">Letters and communications dispatched internally to your office.</CardDescription>
+        <TabsContent value="inbox" className="m-0 focus-visible:ring-0 space-y-4">
+            <Card className="rounded-[2.5rem] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden bg-white dark:bg-slate-900">
+                <CardHeader className="bg-slate-50/70 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800 py-5 px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                            <Mail className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <div className="flex items-center gap-2">
+                                <CardTitle className="text-lg font-black text-slate-900 dark:text-white">Internal Mail & Dispatch Inbox</CardTitle>
+                                <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-bold">
+                                    {inboxLetters.length} Messages
+                                </Badge>
+                            </div>
+                            <CardDescription className="text-xs font-medium text-slate-500">Official correspondence, memos and letters addressed to this office from SGPC institutions.</CardDescription>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-[10px] font-mono text-slate-500 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1">
+                            Internal Secure Mailroom
+                        </Badge>
                     </div>
                 </CardHeader>
-                <CardContent className="p-0">
-                    <Table>
-                        <TableHeader className="bg-muted/50 border-none">
-                            <TableRow className="border-none">
-                                <TableHead className="pl-8 text-[10px] font-black uppercase tracking-widest">Ref. No.</TableHead>
-                                <TableHead className="text-[10px] font-black uppercase tracking-widest text-center">Date</TableHead>
-                                <TableHead className="text-[10px] font-black uppercase tracking-widest">From Branch</TableHead>
-                                <TableHead className="text-[10px] font-black uppercase tracking-widest">Subject</TableHead>
-                                <TableHead className="text-right pr-8 text-[10px] font-black uppercase tracking-widest">Actions</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {inboxLetters.length > 0 ? (
-                                inboxLetters.map(letter => (
-                                    <TableRow key={letter.id} className="border-muted/50 hover:bg-muted/20 transition-all">
-                                        <TableCell className="pl-8 font-mono text-[10px] font-black text-primary uppercase">{letter.dispatchNo}</TableCell>
-                                        <TableCell className="text-center font-bold text-xs">{format(new Date(letter.date), 'dd/MM/yyyy')}</TableCell>
-                                        <TableCell className="max-w-[200px] truncate font-black text-xs uppercase tracking-tight">{getUserName(letter.branchId)}</TableCell>
-                                        <TableCell className="max-w-[300px] truncate text-muted-foreground text-[11px] font-medium">{letter.subject}</TableCell>
-                                        <TableCell className="text-right pr-8">
-                                            <div className="flex items-center justify-end gap-2">
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary" onClick={() => handlePrint(letter)} title="View/Print"><Printer className="h-4 w-4" /></Button>
-                                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl hover:bg-primary/5 text-primary" onClick={() => handleDownloadPdf(letter)} title="Download PDF"><Download className="h-4 w-4" /></Button>
+                <CardContent className="p-0 divide-y divide-slate-100 dark:divide-slate-800">
+                    {inboxLetters.length > 0 ? (
+                        inboxLetters.map(letter => {
+                            const senderName = getUserName(letter.branchId) || 'SGPC Authority';
+                            const initials = senderName.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase() || 'SG';
+                            return (
+                                <div 
+                                    key={letter.id} 
+                                    className="p-4 sm:px-6 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group"
+                                >
+                                    <div className="flex items-start gap-4 min-w-0 flex-1">
+                                        <div className="h-11 w-11 rounded-2xl bg-gradient-to-br from-indigo-500 to-primary text-white font-black text-xs flex items-center justify-center shrink-0 shadow-sm shadow-primary/20">
+                                            {initials}
+                                        </div>
+                                        <div className="min-w-0 flex-1 space-y-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-black text-xs text-slate-900 dark:text-slate-100 tracking-tight">
+                                                    {senderName}
+                                                </span>
+                                                <Badge variant="outline" className="font-mono text-[9px] font-bold text-primary border-primary/30 bg-primary/5 px-2 py-0">
+                                                    Ref: {letter.dispatchNo}
+                                                </Badge>
+                                                {letter.confidential && (
+                                                    <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-300 text-[9px] font-bold">
+                                                        Confidential
+                                                    </Badge>
+                                                )}
+                                                {letter.urgent && (
+                                                    <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-300 text-[9px] font-bold">
+                                                        Urgent
+                                                    </Badge>
+                                                )}
                                             </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
-                            ) : (
-                                <TableRow><TableCell colSpan={5} className="h-64 text-center text-muted-foreground italic">No letters in your inbox.</TableCell></TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                                            <p className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                                                {letter.subject}
+                                            </p>
+                                            <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 leading-relaxed">
+                                                {letter.content?.replace(/<[^>]*>?/gm, '') || 'Official institutional communication...'}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between md:justify-end gap-3 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 dark:border-slate-800">
+                                        <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 shrink-0">
+                                            {isValid(new Date(letter.date)) ? format(new Date(letter.date), 'dd MMM yyyy') : letter.date}
+                                        </span>
+                                        <div className="flex items-center gap-1.5 opacity-90 group-hover:opacity-100 transition-opacity">
+                                            <Button 
+                                                variant="outline" 
+                                                size="sm" 
+                                                className="h-8 px-3 rounded-xl text-xs font-bold gap-1.5 border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800" 
+                                                onClick={() => handlePrint(letter)} 
+                                                title="View / Print Letter"
+                                            >
+                                                <Printer className="h-3.5 w-3.5 text-primary" />
+                                                <span>Print</span>
+                                            </Button>
+                                            <Button 
+                                                variant="outline" 
+                                                size="sm" 
+                                                className="h-8 px-3 rounded-xl text-xs font-bold gap-1.5 border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800" 
+                                                onClick={() => handleDownloadPdf(letter)} 
+                                                title="Download PDF"
+                                            >
+                                                <Download className="h-3.5 w-3.5 text-emerald-600" />
+                                                <span>PDF</span>
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })
+                    ) : (
+                        <div className="text-center py-16 px-4">
+                            <MailOpen className="h-12 w-12 mx-auto mb-3 opacity-20 text-primary" />
+                            <p className="font-extrabold text-sm text-slate-700 dark:text-slate-300">Internal Inbox is Empty</p>
+                            <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
+                                No letters have been dispatched specifically to this branch context yet. All official correspondence sent by Head Office or sister institutions will appear here.
+                            </p>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
         </TabsContent>
@@ -595,17 +742,54 @@ export function DispatchClient() {
 
         <TabsContent value="incoming-dak" className="m-0 focus-visible:ring-0">
             <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden">
-                <CardHeader className="bg-muted/30 border-b py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <CardHeader className="bg-muted/30 border-b py-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div>
                         <div className="flex items-center gap-2">
                           <CardTitle className="text-xl font-black">Inward DAK Registry</CardTitle>
                           <Badge className="bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border-emerald-500/40 text-[10px]">ਆਮਦ ਡਾਕ ਰਜਿਸਟਰ</Badge>
+                          {currentUserProfile?.gmailAuthorized ? (
+                            <Badge className="bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-400/30 text-[10px] gap-1">
+                              <CheckCircle2 className="w-3 h-3 text-blue-600" /> Branch Gmail Linked
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-amber-700 border-amber-300 bg-amber-50 dark:bg-amber-950/40 text-[10px]">
+                              Gmail Unlinked
+                            </Badge>
+                          )}
                         </div>
-                        <CardDescription className="text-sm font-medium mt-1">Official incoming correspondence, ministerial notices, and diary records received by this office.</CardDescription>
+                        <CardDescription className="text-sm font-medium mt-1">Official incoming correspondence, letters from branch Gmail ID, and diary records received by this office.</CardDescription>
                     </div>
-                    <Button onClick={() => window.location.href = '/dashboard/receipt'} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shrink-0">
-                        <Inbox className="w-4 h-4" /> Open Inward DAK Desk & Scanner
-                    </Button>
+
+                    <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="flex items-center gap-1.5 bg-white dark:bg-slate-900 border rounded-2xl px-2.5 py-1 text-xs">
+                          <span className="text-[10px] font-bold text-slate-500 uppercase">Fetch:</span>
+                          <Select value={syncDaysBack} onValueChange={setSyncDaysBack}>
+                            <SelectTrigger className="h-7 border-none text-xs font-black p-0 w-20 shadow-none">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-xl">
+                              <SelectItem value="7">Last 7 days</SelectItem>
+                              <SelectItem value="15">Last 15 days</SelectItem>
+                              <SelectItem value="30">Last 30 days</SelectItem>
+                              <SelectItem value="60">Last 60 days</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <Button 
+                          onClick={handleSyncGmailLetters} 
+                          disabled={isSyncingGmail}
+                          variant="outline" 
+                          className="gap-2 border-blue-300 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300 rounded-2xl text-xs font-bold shrink-0 shadow-sm"
+                        >
+                          {isSyncingGmail ? <Loader2 className="w-4 h-4 animate-spin text-blue-600" /> : <RefreshCw className="w-4 h-4 text-blue-600" />}
+                          {isSyncingGmail ? 'Syncing...' : 'Fetch Letters from Branch Gmail'}
+                        </Button>
+
+                        <Button onClick={() => window.location.href = '/dashboard/receipt'} className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold shrink-0 shadow-sm">
+                            <Inbox className="w-4 h-4" /> Open Inward Desk & Scanner
+                        </Button>
+                    </div>
                 </CardHeader>
                 <CardContent className="p-0">
                     <Table>

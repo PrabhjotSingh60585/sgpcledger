@@ -10,6 +10,8 @@ import {
   Lock,
   Scale,
   Sparkles,
+  CalendarDays,
+  GraduationCap,
   LucideIcon
 } from 'lucide-react';
 
@@ -87,6 +89,16 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
     ],
   },
   {
+    id: 'leaves',
+    label: 'Leave Management & Sanctions',
+    iconName: 'CalendarDays',
+    featureId: 'leave',
+    items: [
+      { id: 'canApproveLeaves', label: 'Leave Sanction Clearance', description: 'Sanction, verify, or decline employee leave applications' },
+      { id: 'canViewLeaveHistory', label: 'Audit Leave Register', description: 'Access institutional leave cards and annual leave logs' },
+    ],
+  },
+  {
     id: 'finance',
     label: 'Finance & Treasury',
     iconName: 'Receipt',
@@ -99,6 +111,16 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
       { id: 'canManageBankDetails', label: 'Bank Account Registry', description: 'Maintain institutional bank records' },
       { id: 'canManageBRS', label: 'BRS & Bank Reconciliation', description: 'Reconcile passbooks with cash books' },
       { id: 'canManageParties', label: 'Beneficiary & Parties', description: 'Manage vendor and beneficiary master records' },
+    ],
+  },
+  {
+    id: 'fees',
+    label: 'Student Fee Bureau & Recovery',
+    iconName: 'Receipt',
+    featureId: 'fee',
+    items: [
+      { id: 'canManageFees', label: 'Fee Collection & Counter Desk', description: 'Access student fee ledgers, collect payments, and generate digital receipts' },
+      { id: 'canConfigureFeeStructures', label: 'Fee Structures & Waivers', description: 'Define class fee slabs, student category concessions, and discount policies' },
     ],
   },
   {
@@ -150,8 +172,6 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
       { id: 'canRequestStaffProfileUpdates', label: 'Staff Dossier Self-Service', description: 'Allow the linked staff account to view and submit non-salary dossier updates for HR and branch approval' },
       { id: 'canVerifyStaffDocuments', label: 'Staff Document Verification', description: 'Audit, verify, approve, and reject staff academic DMCs, joining reports, and credential dossiers' },
       { id: 'canVerifyStaffData', label: 'HR Profile Update Verification', description: 'Verify staff-submitted non-salary profile changes and forward them to the branch manager' },
-      { id: 'canApproveLeaves', label: 'Leave Authorization', description: 'Sanction or decline staff leave applications' },
-      { id: 'canViewLeaveHistory', label: 'View Leave History', description: 'Access comprehensive leave records' },
     ],
   },
 ];
@@ -208,6 +228,27 @@ export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
       canRecordPayments: true,
       canAccessBillReview: true,
       canAccessPurchaseWorkflow: false,
+      canManageFees: true,
+      canConfigureFeeStructures: true,
+    },
+  },
+  {
+    id: 'fee_cashier',
+    name: 'Fee Collection & Accounts Cashier',
+    tagline: 'Student Fee Terminal & Concessions Specialist',
+    description: 'Handles student fee collection desk, online payment reconciliation, concession rules, waiver applications, and student ledger verification.',
+    badgeColor: 'bg-orange-600 text-white border-orange-600',
+    iconName: 'Receipt',
+    duties: {
+      canAccessDashboard: true,
+      canAccessReports: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canManageFees: true,
+      canConfigureFeeStructures: true,
+      canManageSalary: false,
+      canManageAdvances: false,
     },
   },
   {
