@@ -42,6 +42,7 @@ import Image from 'next/image';
 import { hasPermission } from '@/lib/permission-presets';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 import { VendorAdvanceRequestDialog } from '@/components/advances/vendor-advance-request-dialog';
+import { ClearAdvanceBillDialog } from '@/components/advances/clear-advance-bill-dialog';
 import type { AdvanceProof, Salary, LeaveRequest, Advance } from '@/lib/types';
 
 export function StaffSelfServiceDashboard() {
@@ -116,19 +117,43 @@ export function StaffSelfServiceDashboard() {
       .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
   }, [salaries, targetEmpId, userUid, userEmail]);
 
-  // Filter advances for this employee (including vendor advances requisitioned by this employee)
+  // Staff identifier tokens to match against advance records
+  const staffTokens = React.useMemo(() => {
+    const list: string[] = [];
+    if (userUid) list.push(userUid.toLowerCase());
+    if (targetEmpId) list.push(targetEmpId.toLowerCase());
+    if (currentUserProfile?.employeeId) list.push(currentUserProfile.employeeId.toLowerCase());
+    if (currentUserProfile?.linkedEmployeeDocId) list.push(currentUserProfile.linkedEmployeeDocId.toLowerCase());
+    if (matchedEmployee?.name) list.push(matchedEmployee.name.toLowerCase().trim());
+    if (currentUserProfile?.displayName) list.push(currentUserProfile.displayName.toLowerCase().trim());
+    if (currentUserProfile?.name) list.push(currentUserProfile.name.toLowerCase().trim());
+    if (userEmail) list.push(userEmail);
+    return Array.from(new Set(list.filter(Boolean)));
+  }, [userUid, targetEmpId, currentUserProfile, matchedEmployee, userEmail]);
+
+  // Filter advances for this staff member (including vendor advances requisitioned by/under this staff)
   const myAdvances = React.useMemo(() => {
     if (!advances) return [];
     return advances
       .filter((a) => {
+        // Direct UID/employeeId match
         if (userUid && a.userId === userUid) return true;
         if (targetEmpId && (a as any).employeeId === targetEmpId) return true;
         if (currentUserProfile?.employeeId && (a as any).employeeId === currentUserProfile.employeeId) return true;
         if (currentUserProfile?.linkedEmployeeDocId && (a as any).employeeId === currentUserProfile.linkedEmployeeDocId) return true;
-        return false;
+
+        // Check if staff name or ID is assigned under partyId, employeeName, or description
+        const empName = String((a as any).employeeName || '').toLowerCase().trim();
+        const desc = String(a.description || a.purpose || '').toLowerCase();
+        const budget = String(a.budget || '').toLowerCase();
+
+        return staffTokens.some((tok) => {
+          if (!tok || tok.length < 3) return false;
+          return empName.includes(tok) || desc.includes(tok) || budget.includes(tok);
+        });
       })
       .sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
-  }, [advances, userUid, targetEmpId, currentUserProfile]);
+  }, [advances, userUid, targetEmpId, currentUserProfile, staffTokens]);
 
   // Filter leave requests for this employee only
   const myLeaves = React.useMemo(() => {
@@ -215,7 +240,11 @@ export function StaffSelfServiceDashboard() {
   const totalOutstandingAdvance = React.useMemo(() => {
     return myAdvances
       .filter((a) => a.status === 'Approved' || a.status === 'IN_SUMMARY')
-      .reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+      .reduce((sum, a) => {
+        const sanctioned = Number(a.approvedAmount || a.amount || 0);
+        const settled = Number(a.adjustedAmount || 0);
+        return sum + Math.max(0, sanctioned - settled);
+      }, 0);
   }, [myAdvances]);
 
   const totalAdvanceRequests = myAdvances.length;
@@ -520,21 +549,46 @@ export function StaffSelfServiceDashboard() {
                             </span>
                           </div>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right space-y-1">
                           <p className="text-sm font-black text-slate-900 dark:text-white">
                             ₹{Number(a.amount || 0).toLocaleString('en-IN')}
                           </p>
-                          <Badge
-                            className={`text-[9px] uppercase px-2 py-0 border-none font-black ${
-                              a.status === 'Approved'
-                                ? 'bg-emerald-500 text-white'
-                                : a.status === 'Draft' || a.status === 'Pending'
-                                ? 'bg-amber-500 text-slate-950'
-                                : 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200'
-                            }`}
-                          >
-                            {a.status === 'Draft' ? 'Pending Branch' : a.status}
-                          </Badge>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Badge
+                              className={`text-[9px] uppercase px-2 py-0 border-none font-black ${
+                                a.status === 'Approved'
+                                  ? 'bg-emerald-500 text-white'
+                                  : a.status === 'Draft' || a.status === 'Pending'
+                                  ? 'bg-amber-500 text-slate-950'
+                                  : 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200'
+                              }`}
+                            >
+                              {a.status === 'Draft' ? 'Pending Branch' : a.status}
+                            </Badge>
+                          </div>
+                          {(() => {
+                            const sanctioned = Number(a.approvedAmount || a.amount || 0);
+                            const settled = Number(a.adjustedAmount || 0);
+                            const outstanding = Math.max(0, sanctioned - settled);
+                            if (outstanding > 0 && !(a as any).clearanceRequested) {
+                              return (
+                                <ClearAdvanceBillDialog
+                                  advance={a}
+                                  employee={matchedEmployee || undefined}
+                                  trigger={
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      className="h-6 px-2 text-[10px] font-bold text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/30 p-0"
+                                    >
+                                      Clear ₹{outstanding.toLocaleString('en-IN')}
+                                    </Button>
+                                  }
+                                />
+                              );
+                            }
+                            return null;
+                          })()}
                         </div>
                       </div>
                     ))
@@ -861,16 +915,59 @@ export function StaffSelfServiceDashboard() {
                               </div>
                             </div>
 
-                            <div className="text-left sm:text-right shrink-0">
-                              <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Sanction Amount</p>
-                              <p className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">
-                                ₹{Number(adv.amount || 0).toLocaleString('en-IN')}
-                              </p>
+                            <div className="text-left sm:text-right shrink-0 space-y-1.5">
+                              <div>
+                                <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Sanction Amount</p>
+                                <p className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">
+                                  ₹{Number(adv.amount || 0).toLocaleString('en-IN')}
+                                </p>
+                              </div>
                               {adv.adjustedAmount > 0 && (
-                                <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                                  Adjusted / Settled: ₹{Number(adv.adjustedAmount).toLocaleString('en-IN')}
+                                <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                  Adjusted: ₹{Number(adv.adjustedAmount).toLocaleString('en-IN')}
                                 </p>
                               )}
+                              {/* Outstanding Balance */}
+                              {(() => {
+                                const sanctioned = Number(adv.approvedAmount || adv.amount || 0);
+                                const settled = Number(adv.adjustedAmount || 0);
+                                const outstanding = Math.max(0, sanctioned - settled);
+
+                                if (outstanding <= 0) {
+                                  return (
+                                    <Badge className="bg-emerald-500/15 text-emerald-600 text-[10px] font-black uppercase border-none">
+                                      Fully Cleared
+                                    </Badge>
+                                  );
+                                }
+
+                                return (
+                                  <div className="space-y-1">
+                                    <p className="text-[11px] font-black text-amber-600 dark:text-amber-400">
+                                      Outstanding: ₹{outstanding.toLocaleString('en-IN')}
+                                    </p>
+                                    {(adv as any).clearanceRequested ? (
+                                      <Badge className="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[9px] font-black uppercase border-none">
+                                        Clearance Bill Awaiting Branch
+                                      </Badge>
+                                    ) : (
+                                      <ClearAdvanceBillDialog
+                                        advance={adv}
+                                        employee={matchedEmployee || undefined}
+                                        trigger={
+                                          <Button
+                                            size="sm"
+                                            className="h-7 px-2.5 rounded-lg font-black text-[10px] uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm"
+                                          >
+                                            <Receipt className="h-3 w-3 mr-1" />
+                                            Clear with Bill
+                                          </Button>
+                                        }
+                                      />
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
 
