@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { hasPermission } from '@/lib/permission-presets';
+import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 
 export function StaffSelfServiceDashboard() {
   const {
@@ -53,13 +54,11 @@ export function StaffSelfServiceDashboard() {
   const canViewStaffDossier =
     isSlideVisible('staff_dossiers') && assignedDuties?.canRequestStaffProfileUpdates !== false;
 
-  const profileTargetEmployeeId = React.useMemo(() => {
-    if (!employees || employees.length === 0) {
-      return currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || currentUser?.uid || null;
-    }
-
+  // The resolved employee doc (for display and the edit dialog)
+  const matchedEmployee = React.useMemo(() => {
+    if (!employees || employees.length === 0) return null;
     const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
-    const match = employees.find((employee) => {
+    return employees.find((employee) => {
       const rec = employee as any;
       if (linkedEmployeeId && employee.id === linkedEmployeeId) return true;
       if (userUid && String(rec.userId || '').trim() === userUid) return true;
@@ -69,10 +68,10 @@ export function StaffSelfServiceDashboard() {
         .map((value) => String(value).toLowerCase().trim());
       if (userEmail && emails.includes(userEmail)) return true;
       return false;
-    });
-
-    return match?.id || linkedEmployeeId || currentUser?.uid || null;
+    }) || null;
   }, [employees, currentUser, currentUserProfile, userEmail, userUid]);
+
+  const profileTargetEmployeeId = matchedEmployee?.id || currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || currentUser?.uid || null;
 
   // Filter salaries for this employee only.
   // The roster already holds every detail, so self-service never leaks another
@@ -175,20 +174,21 @@ export function StaffSelfServiceDashboard() {
               Welcome, {currentUserProfile?.displayName || currentUserProfile?.name || 'Staff Member'}
             </h1>
             <p className="text-slate-300 text-xs sm:text-sm font-medium max-w-xl leading-relaxed">
-              {currentUserProfile?.designation || 'Institutional Employee'} • {currentUserProfile?.branchName || 'SGPC Regional Unit'} • Employee ID: <span className="font-mono font-bold text-amber-400">{currentUserProfile?.employeeId || 'EMP-SGPC'}</span>
+              {currentUserProfile?.designation || 'Institutional Employee'} • {currentUserProfile?.branchName || 'SGPC Regional Unit'} • Staff ID: <span className="font-mono font-bold text-amber-400">{matchedEmployee?.id || currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || '—'}</span>
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             {canViewStaffDossier && (
-              <Link
-                href={profileTargetEmployeeId ? `/dashboard/profile?employeeId=${encodeURIComponent(profileTargetEmployeeId)}` : '/dashboard/profile'}
-              >
-                <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg active:scale-95 transition-all">
-                  <UserCheck className="h-4 w-4 mr-2" />
-                  Complete Profile
-                </Button>
-              </Link>
+              <RequestProfileUpdateDialog
+                employee={matchedEmployee || undefined}
+                trigger={
+                  <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg active:scale-95 transition-all">
+                    <UserCheck className="h-4 w-4 mr-2" />
+                    Complete Profile
+                  </Button>
+                }
+              />
             )}
             {canViewLeaves && (
               <Link href="/dashboard/leaves">
