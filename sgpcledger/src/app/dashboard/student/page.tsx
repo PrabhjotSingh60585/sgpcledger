@@ -615,8 +615,6 @@ export default function StudentParentPortalPage() {
                   )}
                 </CardContent>
               </Card>
-            </TabsContent>
-
           </div>
 
         </>
