@@ -41,9 +41,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { hasPermission } from '@/lib/permission-presets';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
+import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
 import { VendorAdvanceRequestDialog } from '@/components/advances/vendor-advance-request-dialog';
 import { ClearAdvanceBillDialog } from '@/components/advances/clear-advance-bill-dialog';
-import type { AdvanceProof, Salary, LeaveRequest, Advance } from '@/lib/types';
+import { useFirestore } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import type { AdvanceProof, Salary, LeaveRequest, Advance, Employee } from '@/lib/types';
 
 export function StaffSelfServiceDashboard() {
   const {
@@ -77,10 +80,15 @@ export function StaffSelfServiceDashboard() {
   const canViewStaffDossier =
     isSlideVisible('staff_dossiers') && assignedDuties?.canRequestStaffProfileUpdates !== false;
 
+  const firestore = useFirestore();
+  const [firestoreFallbackEmployee, setFirestoreFallbackEmployee] = React.useState<Employee | null>(null);
+
   // The resolved employee doc (for display and the edit dialog)
-  const matchedEmployee = React.useMemo(() => {
+  const matchedEmployeeInList = React.useMemo(() => {
     if (!employees || employees.length === 0) return null;
     const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
+    const nameMatch = (currentUserProfile?.displayName || currentUserProfile?.name || currentUser?.displayName || '').toLowerCase().trim();
+
     return (
       employees.find((employee) => {
         const rec = employee as any;
@@ -96,10 +104,59 @@ export function StaffSelfServiceDashboard() {
           .filter(Boolean)
           .map((value) => String(value).toLowerCase().trim());
         if (userEmail && emails.includes(userEmail)) return true;
+        if (nameMatch && employee.name && employee.name.toLowerCase().trim() === nameMatch) return true;
         return false;
       }) || null
     );
   }, [employees, currentUser, currentUserProfile, userEmail, userUid]);
+
+  // Fallback direct doc read if branch filter or cold cache prevents finding employee in the list
+  React.useEffect(() => {
+    if (matchedEmployeeInList) {
+      setFirestoreFallbackEmployee(null);
+      return;
+    }
+    const fallbackId = (currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || '').trim();
+    if (!fallbackId || !firestore) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const snap = await getDoc(doc(firestore, 'employees', fallbackId));
+        if (!cancelled && snap.exists()) {
+          setFirestoreFallbackEmployee({ ...(snap.data() as Employee), id: snap.id });
+        }
+      } catch (err) {
+        console.error('Error loading fallback employee:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [matchedEmployeeInList, currentUserProfile?.linkedEmployeeDocId, currentUserProfile?.employeeId, firestore]);
+
+  // If still not matched, synthesize a fallback employee object from currentUserProfile so form fields are pre-filled!
+  const matchedEmployee = React.useMemo<Employee | null>(() => {
+    if (matchedEmployeeInList) return matchedEmployeeInList;
+    if (firestoreFallbackEmployee) return firestoreFallbackEmployee;
+
+    if (currentUserProfile || currentUser) {
+      const displayName = currentUserProfile?.displayName || currentUserProfile?.name || currentUser?.displayName || '';
+      const email = currentUserProfile?.email || currentUser?.email || '';
+      return {
+        id: currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || currentUser?.uid || 'staff-profile',
+        name: displayName || 'Staff Member',
+        email: email,
+        designation: currentUserProfile?.designation || 'Institutional Employee',
+        phoneNumber: currentUserProfile?.phoneNumber || '',
+        status: 'Active',
+        dossierStatus: 'Draft',
+        calculationSource: 'Basic Salary',
+        amount: 0,
+      } as Employee;
+    }
+    return null;
+  }, [matchedEmployeeInList, firestoreFallbackEmployee, currentUserProfile, currentUser]);
 
   const targetEmpId = matchedEmployee?.id || currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || null;
 
@@ -278,8 +335,9 @@ export function StaffSelfServiceDashboard() {
 
           <div className="flex flex-wrap items-center gap-3">
             {canViewStaffDossier && (
-              <RequestProfileUpdateDialog
-                employee={matchedEmployee || undefined}
+              <AddStaffDossierDialog
+                employeeToEdit={matchedEmployee || null}
+                isSelfService={true}
                 trigger={
                   <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-lg active:scale-95 transition-all">
                     <UserCheck className="h-4 w-4 mr-2" />

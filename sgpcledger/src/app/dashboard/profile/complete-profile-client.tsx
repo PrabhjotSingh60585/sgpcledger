@@ -35,6 +35,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
+import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
 import { UploadStaffDocumentDialog } from '@/components/staff-documents/upload-staff-document-dialog';
 import { format, parseISO, isValid } from 'date-fns';
 import type { Employee } from '@/lib/types';
@@ -391,15 +392,15 @@ export function CompleteProfileClient({
         <div className="flex flex-wrap items-center gap-2.5">
           {canViewStaffDossier && (
             <>
-              <RequestProfileUpdateDialog
-                employee={myEmployee || undefined}
+              <AddStaffDossierDialog
+                employeeToEdit={myEmployee || null}
+                isSelfService={isStaffSelfService}
                 trigger={
                   <Button
-                    variant="outline"
-                    className="rounded-2xl font-bold h-10 px-4 border-amber-300 text-amber-900 bg-amber-50 hover:bg-amber-100 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-300 shadow-sm gap-2"
+                    className="rounded-2xl font-black text-xs uppercase tracking-wider h-10 px-5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md gap-2"
                   >
-                    <Send className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                    <span>Submit Details for Branch Verification</span>
+                    <UserCheck className="h-4 w-4" />
+                    <span>Edit Staff Dossier</span>
                   </Button>
                 }
               />

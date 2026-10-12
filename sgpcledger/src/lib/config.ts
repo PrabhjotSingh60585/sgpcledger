@@ -18,4 +18,5 @@ export const defaultShortcutConfig: ShortcutConfigItem[] = [
     { key: 'l', modifier: 'cmd_ctrl', path: '/dashboard/dispatch', label: 'Communication & Dispatch' },
     { key: 'j', modifier: 'cmd_ctrl', path: '/dashboard/brs', label: 'BRS Management' },
     { key: 'q', modifier: 'cmd_ctrl', path: '/dashboard/cheque-register', label: 'Cheque Register' },
+    { key: 'k', modifier: 'cmd_ctrl', path: '/dashboard/profile', action: 'openStaffProfileUpdate', label: 'Update Staff Profile / Dossier' },
 ];

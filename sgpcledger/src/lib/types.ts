@@ -1287,7 +1287,7 @@ export type ShortcutConfigItem = {
   modifier: ShortcutModifier;
   label: string;
   path?: string;
-  action?: 'toggleSidebar';
+  action?: 'toggleSidebar' | 'openStaffProfileUpdate';
   disabled?: boolean;
 };
 

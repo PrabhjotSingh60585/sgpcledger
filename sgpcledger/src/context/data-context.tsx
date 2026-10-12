@@ -938,7 +938,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [allUsersData, adminCreatedUsersData, branchCreatedUsersData, branchCodeUsersData, isBranch, isSuperAdmin, isSuperAdminUser]);
 
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
-  const safeNonAdminUsers = React.useMemo(() => safeUsers.filter(u => u.role === 'branch'), [safeUsers]);
+  const safeNonAdminUsers = React.useMemo(() => {
+    return safeUsers.filter(u => {
+      if (u.role !== 'branch') return false;
+      const status = String(u.status || 'active').toLowerCase().trim();
+      return status !== 'suspended' && status !== 'deleted' && status !== 'inactive' && status !== 'frozen';
+    });
+  }, [safeUsers]);
   const sanitizeUpdate = React.useCallback((obj: any): any => {
     if (obj === null || typeof obj !== 'object') return obj;
     return Object.keys(obj).reduce((acc: any, key) => {

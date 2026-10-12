@@ -101,7 +101,7 @@ const themeOptions = [
 ];
 
 function ShortcutsCard() {
-    const { updateUserProfile, keyboardShortcuts } = useData();
+    const { updateUserProfile, keyboardShortcuts, currentUserProfile } = useData();
     const { toast } = useToast();
     const [isMac, setIsMac] = React.useState(false);
 
@@ -124,17 +124,48 @@ function ShortcutsCard() {
         }
     };
 
+    const handleResetShortcutsForStaff = async () => {
+        try {
+            const staffId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || 'staff';
+            const updated = (keyboardShortcuts || []).map(sc => {
+                if (sc.action === 'openStaffProfileUpdate') {
+                    return { ...sc, disabled: false, label: `Update Staff Profile (ID: ${staffId})` };
+                }
+                return { ...sc, disabled: false };
+            });
+            await updateUserProfile({ keyboardShortcuts: updated as any });
+            toast({
+                title: 'Shortcuts Synced with Staff ID ⚡',
+                description: `All navigation hotkeys and Ctrl+K (Staff Profile #${staffId}) are actively bound and enabled.`,
+            });
+        } catch (e: any) {
+            toast({ variant: 'destructive', title: 'Sync Failed', description: e.message });
+        }
+    };
+
     return (
         <Card className="rounded-[2.5rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
             <CardHeader className="bg-primary/5 py-5 px-8 border-b">
-                <div className="flex items-center gap-3">
-                    <div className="h-9 w-9 rounded-xl bg-white flex items-center justify-center text-primary shadow-sm border border-primary/10">
-                        <Keyboard className="h-4 w-4" />
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-xl bg-white flex items-center justify-center text-primary shadow-sm border border-primary/10">
+                            <Keyboard className="h-4 w-4" />
+                        </div>
+                        <div>
+                            <CardTitle className="text-lg font-black tracking-tight">Keyboard Command Center</CardTitle>
+                            <CardDescription className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Interactive hotkeys configured for staff and admin</CardDescription>
+                        </div>
                     </div>
-                    <div>
-                        <CardTitle className="text-lg font-black tracking-tight">Keyboard Command Center</CardTitle>
-                        <CardDescription className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Interactive hotkeys</CardDescription>
-                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleResetShortcutsForStaff}
+                        className="h-8 rounded-xl font-black text-[10px] uppercase tracking-wider bg-white dark:bg-slate-900 border-primary/30 text-primary hover:bg-primary/10 gap-1.5"
+                    >
+                        <Zap className="h-3.5 w-3.5 text-amber-500" />
+                        <span>Update / Sync by Staff ID</span>
+                    </Button>
                 </div>
             </CardHeader>
             <CardContent className="p-0">
