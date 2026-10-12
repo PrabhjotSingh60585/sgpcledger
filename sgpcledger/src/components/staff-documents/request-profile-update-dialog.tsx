@@ -18,7 +18,8 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { UserCheck, Loader2, Send, Edit3, ShieldAlert, LockKeyhole } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { UserCheck, Loader2, Send, Edit3, ShieldAlert, LockKeyhole, Lock, DollarSign, Wallet, Calendar, Building, Briefcase } from 'lucide-react';
 import type { Employee } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';
 
@@ -310,61 +311,164 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
           <div className="p-4 rounded-2xl bg-amber-50 border-2 border-dashed border-amber-200 flex items-start gap-3">
             <ShieldAlert className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
             <div className="text-xs font-medium text-amber-800">
-              <strong>Approval and lock:</strong> Submitted changes do not immediately overwrite the dossier. HR verifies them first, then the Branch Manager approves them. You cannot submit another profile update until this request is approved or rejected. Salary and payroll information is excluded.
+              <strong>Approval and verification:</strong> Submitted changes do not immediately overwrite the roster dossier. HR and the Branch Manager verify and approve them. Salary and payroll terms are locked by institutional authority and cannot be modified here.
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {selfServiceFields.map((field) => (
-              <div
-                key={field.key}
-                className={`space-y-1.5 ${field.multiline ? 'md:col-span-2' : ''}`}
-              >
-                <Label htmlFor={`staff-profile-${field.key}`} className="text-[10px] font-black uppercase text-slate-500">
-                  {field.label}
-                </Label>
-                {field.options ? (
-                  <Select
-                    value={formValues[field.key] || '__unset__'}
-                    onValueChange={(value) =>
-                      setFormValues((previous) => ({
-                        ...previous,
-                        [field.key]: value === '__unset__' ? '' : value,
-                      }))
-                    }
-                  >
-                    <SelectTrigger id={`staff-profile-${field.key}`} className="h-11 rounded-2xl bg-muted/50 border-none font-bold">
-                      <SelectValue placeholder={`Select ${field.label.toLowerCase()}`} />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-2xl shadow-2xl">
-                      <SelectItem value="__unset__">Not specified</SelectItem>
-                      {field.options.map((option) => (
-                        <SelectItem key={option} value={option}>{option}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : field.multiline ? (
-                  <Textarea
-                    id={`staff-profile-${field.key}`}
-                    value={formValues[field.key] || ''}
-                    onChange={(event) =>
-                      setFormValues((previous) => ({ ...previous, [field.key]: event.target.value }))
-                    }
-                    className="min-h-[70px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
-                  />
-                ) : (
-                  <Input
-                    id={`staff-profile-${field.key}`}
-                    type={field.type || 'text'}
-                    value={formValues[field.key] || ''}
-                    onChange={(event) =>
-                      setFormValues((previous) => ({ ...previous, [field.key]: event.target.value }))
-                    }
-                    className="h-11 rounded-2xl bg-muted/50 border-none font-bold"
-                  />
-                )}
+          {/* 1. INSTITUTIONAL EMPLOYMENT & SALARY DETAILS (LOCKED) */}
+          <div className="p-5 rounded-3xl bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="h-8 w-8 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-400 flex items-center justify-center font-bold">
+                  <Lock className="h-4 w-4" />
+                </div>
+                <div>
+                  <h4 className="text-xs font-black uppercase tracking-tight text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <span>Institutional Employment & Salary Allocation</span>
+                    <Badge variant="outline" className="text-[9px] font-black uppercase text-amber-700 bg-amber-100/60 border-amber-300">
+                      Locked / Read-Only
+                    </Badge>
+                  </h4>
+                  <p className="text-[10px] text-muted-foreground">
+                    Regulated by Institutional Appointment Authority & Head Office Payroll Board.
+                  </p>
+                </div>
               </div>
-            ))}
+              <Badge className="bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-mono border-none shrink-0 self-start sm:self-auto">
+                Roster ID: {targetEmployee?.id || '—'}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 text-xs">
+              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                <p className="text-[10px] font-black uppercase text-slate-400 flex items-center gap-1">
+                  <Briefcase className="h-3 w-3" /> Designation
+                </p>
+                <p className="font-black text-slate-800 dark:text-slate-100 truncate">
+                  {targetEmployee?.designation || 'Not Assigned'}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                <p className="text-[10px] font-black uppercase text-slate-400 flex items-center gap-1">
+                  <Wallet className="h-3 w-3 text-emerald-600" /> Basic / Rate
+                </p>
+                <p className="font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  ₹{Number(targetEmployee?.amount || 0).toLocaleString('en-IN')}
+                  <Lock className="h-3 w-3 text-amber-500 inline ml-0.5" />
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                <p className="text-[10px] font-black uppercase text-slate-400 flex items-center gap-1">
+                  <Building className="h-3 w-3" /> Calc Source
+                </p>
+                <p className="font-black text-slate-800 dark:text-slate-100 truncate">
+                  {targetEmployee?.calculationSource || 'Basic Salary'}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                <p className="text-[10px] font-black uppercase text-slate-400">Scale / Grade</p>
+                <p className="font-black text-slate-800 dark:text-slate-100 truncate">
+                  {targetEmployee?.payScaleName || targetEmployee?.grade || 'Standard Grade'}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                <p className="text-[10px] font-black uppercase text-slate-400 flex items-center gap-1">
+                  <Calendar className="h-3 w-3" /> Appointment Date
+                </p>
+                <p className="font-black text-slate-800 dark:text-slate-100 truncate">
+                  {targetEmployee?.appointmentDate || targetEmployee?.joiningDate || '—'}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                <p className="text-[10px] font-black uppercase text-slate-400">Contract Type</p>
+                <p className="font-black text-slate-800 dark:text-slate-100 truncate">
+                  {targetEmployee?.contractType || 'Regular'}
+                </p>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                <p className="text-[10px] font-black uppercase text-slate-400">Roster Status</p>
+                <Badge className={`text-[9px] uppercase font-black px-2 py-0 border-none ${targetEmployee?.status === 'Active' ? 'bg-emerald-500 text-white' : 'bg-slate-300 text-slate-700'}`}>
+                  {targetEmployee?.status || 'Active'}
+                </Badge>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700/80 space-y-1">
+                <p className="text-[10px] font-black uppercase text-slate-400">Payroll Lock</p>
+                <p className="text-[10px] font-bold text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                  <Lock className="h-3 w-3" /> Institutional Authority
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* 2. EDITABLE STAFF ROSTER PARTICULARS */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2 pb-1 border-b">
+              <UserCheck className="h-4 w-4 text-emerald-600" />
+              <h4 className="text-xs font-black uppercase tracking-tight text-slate-800 dark:text-slate-200">
+                Staff Roster Dossier Data (Editable for Verification)
+              </h4>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {selfServiceFields.map((field) => (
+                <div
+                  key={field.key}
+                  className={`space-y-1.5 ${field.multiline ? 'md:col-span-2' : ''}`}
+                >
+                  <Label htmlFor={`staff-profile-${field.key}`} className="text-[10px] font-black uppercase text-slate-500">
+                    {field.label}
+                  </Label>
+                  {field.options ? (
+                    <Select
+                      value={formValues[field.key] || '__unset__'}
+                      onValueChange={(value) =>
+                        setFormValues((previous) => ({
+                          ...previous,
+                          [field.key]: value === '__unset__' ? '' : value,
+                        }))
+                      }
+                    >
+                      <SelectTrigger id={`staff-profile-${field.key}`} className="h-11 rounded-2xl bg-muted/50 border-none font-bold">
+                        <SelectValue placeholder={`Select ${field.label.toLowerCase()}`} />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-2xl shadow-2xl">
+                        <SelectItem value="__unset__">Not specified</SelectItem>
+                        {field.options.map((option) => (
+                          <SelectItem key={option} value={option}>{option}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : field.multiline ? (
+                    <Textarea
+                      id={`staff-profile-${field.key}`}
+                      value={formValues[field.key] || ''}
+                      onChange={(event) =>
+                        setFormValues((previous) => ({ ...previous, [field.key]: event.target.value }))
+                      }
+                      className="min-h-[70px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
+                    />
+                  ) : (
+                    <Input
+                      id={`staff-profile-${field.key}`}
+                      type={field.type || 'text'}
+                      value={formValues[field.key] || ''}
+                      onChange={(event) =>
+                        setFormValues((previous) => ({ ...previous, [field.key]: event.target.value }))
+                      }
+                      className="h-11 rounded-2xl bg-muted/50 border-none font-bold"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
 
             {/* Reason for Update */}
             <div className="space-y-1.5 md:col-span-2">
@@ -377,7 +481,6 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
                 className="min-h-[70px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
               />
             </div>
-          </div>
 
           <DialogFooter className="gap-2 border-t pt-6">
             <Button type="button" variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>
