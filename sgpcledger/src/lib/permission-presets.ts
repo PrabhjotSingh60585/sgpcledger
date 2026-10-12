@@ -425,7 +425,6 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
   // Core self-service duties available to all authenticated employees
   const selfServiceDuties = [
     'canManageSalary',
-    'canManageAdvances',
     'canApproveLeaves',
     'canAccessSettings',
     'canAccessHelp',

@@ -72,7 +72,7 @@ export function StaffSelfServiceDashboard() {
   const slideOverrides = userPermissionOverrides[userUid || ''] || {};
   const isSlideVisible = (featureId: string) => slideOverrides[featureId] !== false;
   const canViewSalary = isSlideVisible('salary') && hasPermission('canManageSalary', effectiveRole, assignedDuties);
-  const canViewAdvances = isSlideVisible('advance') && hasPermission('canManageAdvances', effectiveRole, assignedDuties);
+  const canViewAdvances = isSlideVisible('advance') && (assignedDuties?.canManageAdvances !== false);
   const canViewLeaves = isSlideVisible('leave') && hasPermission('canApproveLeaves', effectiveRole, assignedDuties);
   const canViewStaffDossier =
     isSlideVisible('staff_dossiers') && assignedDuties?.canRequestStaffProfileUpdates !== false;
