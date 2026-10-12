@@ -5,6 +5,14 @@ import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import {
   UserCheck,
   Wallet,
@@ -21,10 +29,20 @@ import {
   AlertCircle,
   CheckCircle2,
   Sparkles,
+  Upload,
+  Receipt,
+  FileSpreadsheet,
+  Send,
+  Eye,
+  FileCheck,
+  ExternalLink,
 } from 'lucide-react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { hasPermission } from '@/lib/permission-presets';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
+import { VendorAdvanceRequestDialog } from '@/components/advances/vendor-advance-request-dialog';
+import type { AdvanceProof, Salary, LeaveRequest, Advance } from '@/lib/types';
 
 export function StaffSelfServiceDashboard() {
   const {
@@ -40,7 +58,11 @@ export function StaffSelfServiceDashboard() {
     holidays,
     classFees,
     students,
+    parties,
   } = useData();
+
+  const [activeTab, setActiveTab] = React.useState('overview');
+  const [selectedProofPreview, setSelectedProofPreview] = React.useState<AdvanceProof | null>(null);
 
   const userUid = currentUser?.uid || currentUserProfile?.uid;
   const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
@@ -58,73 +80,110 @@ export function StaffSelfServiceDashboard() {
   const matchedEmployee = React.useMemo(() => {
     if (!employees || employees.length === 0) return null;
     const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
-    return employees.find((employee) => {
-      const rec = employee as any;
-      if (linkedEmployeeId && employee.id === linkedEmployeeId) return true;
-      if (userUid && String(rec.userId || '').trim() === userUid) return true;
-      if (currentUserProfile?.employeeId && (employee.id === currentUserProfile.employeeId || String(rec.employeeId || '').trim() === String(currentUserProfile.employeeId).trim())) return true;
-      const emails = [employee.email, employee.officialEmail, employee.personalEmail]
-        .filter(Boolean)
-        .map((value) => String(value).toLowerCase().trim());
-      if (userEmail && emails.includes(userEmail)) return true;
-      return false;
-    }) || null;
+    return (
+      employees.find((employee) => {
+        const rec = employee as any;
+        if (linkedEmployeeId && employee.id === linkedEmployeeId) return true;
+        if (userUid && String(rec.userId || '').trim() === userUid) return true;
+        if (
+          currentUserProfile?.employeeId &&
+          (employee.id === currentUserProfile.employeeId ||
+            String(rec.employeeId || '').trim() === String(currentUserProfile.employeeId).trim())
+        )
+          return true;
+        const emails = [employee.email, employee.officialEmail, employee.personalEmail]
+          .filter(Boolean)
+          .map((value) => String(value).toLowerCase().trim());
+        if (userEmail && emails.includes(userEmail)) return true;
+        return false;
+      }) || null
+    );
   }, [employees, currentUser, currentUserProfile, userEmail, userUid]);
 
-  const profileTargetEmployeeId = matchedEmployee?.id || currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || currentUser?.uid || null;
+  const targetEmpId = matchedEmployee?.id || currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || null;
 
   // Filter salaries for this employee only.
-  // The roster already holds every detail, so self-service never leaks another
-  // employee's pay (e.g. Kamaljot Kaur only sees Kamaljot Kaur).
   const mySalaries = React.useMemo(() => {
     if (!salaries) return [];
-    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     return salaries
-      .filter((s) =>
-        (linkedEmployeeId && s.employeeId === linkedEmployeeId) ||
-        (linkedEmployeeId && (s as any).employeeId === linkedEmployeeId) ||
-        s.employeeId === currentUserProfile?.employeeId ||
-        s.employeeId === currentUserProfile?.linkedEmployeeDocId ||
-        s.employeeId === userUid ||
-        s.createdBy === userUid ||
-        (s as any).email?.toLowerCase() === userEmail
-      )
-      .slice(0, 5);
-  }, [salaries, currentUserProfile, userUid, userEmail]);
+      .filter((s) => {
+        if (targetEmpId && s.employeeId === targetEmpId) return true;
+        if (targetEmpId && (s as any).employeeId === targetEmpId) return true;
+        if (userUid && (s.employeeId === userUid || s.createdBy === userUid)) return true;
+        if (userEmail && (s as any).email?.toLowerCase() === userEmail) return true;
+        return false;
+      })
+      .sort((a, b) => (b.year * 12 + b.month) - (a.year * 12 + a.month));
+  }, [salaries, targetEmpId, userUid, userEmail]);
 
-  // Filter advances for this employee
+  // Filter advances for this employee (including vendor advances requisitioned by this employee)
   const myAdvances = React.useMemo(() => {
     if (!advances) return [];
     return advances
-      .filter((a) => a.userId === userUid || (a as any).employeeId === currentUserProfile?.employeeId || (a as any).employeeId === currentUserProfile?.linkedEmployeeDocId)
-      .slice(0, 5);
-  }, [advances, userUid, currentUserProfile]);
+      .filter((a) => {
+        if (userUid && a.userId === userUid) return true;
+        if (targetEmpId && (a as any).employeeId === targetEmpId) return true;
+        if (currentUserProfile?.employeeId && (a as any).employeeId === currentUserProfile.employeeId) return true;
+        if (currentUserProfile?.linkedEmployeeDocId && (a as any).employeeId === currentUserProfile.linkedEmployeeDocId) return true;
+        return false;
+      })
+      .sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
+  }, [advances, userUid, targetEmpId, currentUserProfile]);
 
   // Filter leave requests for this employee only
   const myLeaves = React.useMemo(() => {
     if (!leaveRequests) return [];
-    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     return leaveRequests
-      .filter((l) =>
-        l.requestedBy === userUid ||
-        (linkedEmployeeId && (l as any).employeeId === linkedEmployeeId) ||
-        (l as any).employeeId === currentUserProfile?.employeeId
-      )
-      .slice(0, 5);
-  }, [leaveRequests, userUid, currentUserProfile]);
+      .filter((l) => {
+        if (userUid && l.requestedBy === userUid) return true;
+        if (targetEmpId && (l as any).employeeId === targetEmpId) return true;
+        if (currentUserProfile?.employeeId && (l as any).employeeId === currentUserProfile.employeeId) return true;
+        if (currentUserProfile?.linkedEmployeeDocId && (l as any).employeeId === currentUserProfile.linkedEmployeeDocId) return true;
+        return false;
+      })
+      .sort((a, b) => new Date(b.startDate || 0).getTime() - new Date(a.startDate || 0).getTime());
+  }, [leaveRequests, userUid, targetEmpId, currentUserProfile]);
+
+  // Leave balances calculation
+  const leaveStats = React.useMemo(() => {
+    const allowedCL = Number(matchedEmployee?.allowedCL ?? 12);
+    const allowedML = Number(matchedEmployee?.allowedML ?? 10);
+    const carriedForward = Number(matchedEmployee?.carriedForwardLeaves ?? 0);
+    const totalCL = allowedCL + carriedForward;
+
+    const approvedLeaves = myLeaves.filter((l) => l.status === 'Approved');
+    const usedCL =
+      matchedEmployee?.usedCL !== undefined && matchedEmployee?.usedCL !== null
+        ? Number(matchedEmployee.usedCL)
+        : approvedLeaves.filter((l) => l.type === 'CL').length;
+    const usedML =
+      matchedEmployee?.usedML !== undefined && matchedEmployee?.usedML !== null
+        ? Number(matchedEmployee.usedML)
+        : approvedLeaves.filter((l) => l.type === 'ML').length;
+
+    return {
+      totalCL,
+      usedCL,
+      remainingCL: Math.max(0, totalCL - usedCL),
+      allowedML,
+      usedML,
+      remainingML: Math.max(0, allowedML - usedML),
+      pendingLeaves: myLeaves.filter((l) => l.status === 'Pending').length,
+      totalApproved: approvedLeaves.length,
+    };
+  }, [matchedEmployee, myLeaves]);
 
   // Filter staff dossier documents for this employee only
   const myDocuments = React.useMemo(() => {
     if (!staffDocuments) return [];
-    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     return staffDocuments
-      .filter((d) =>
-        d.staffUserId === userUid ||
-        d.uploadedBy === userUid ||
-        (linkedEmployeeId && (d.employeeId === linkedEmployeeId || (d as any).staffUserId === linkedEmployeeId))
-      )
+      .filter((d) => {
+        if (userUid && (d.staffUserId === userUid || d.uploadedBy === userUid)) return true;
+        if (targetEmpId && (d.employeeId === targetEmpId || (d as any).staffUserId === targetEmpId)) return true;
+        return false;
+      })
       .slice(0, 5);
-  }, [staffDocuments, userUid, currentUserProfile]);
+  }, [staffDocuments, userUid, targetEmpId]);
 
   const assignedDutiesList = React.useMemo(() => {
     const duties = currentUserProfile?.assignedDuties || {};
@@ -133,19 +192,22 @@ export function StaffSelfServiceDashboard() {
 
   const assignedClasses = React.useMemo(() => {
     if (!classFees || !userUid) return [];
-    return classFees.filter(cf => cf.inChargeStaffIds?.includes(userUid));
+    return classFees.filter((cf) => cf.inChargeStaffIds?.includes(userUid));
   }, [classFees, userUid]);
 
   const getFeesStatsForClass = (classId: string) => {
     if (!students) return { totalStudents: 0, feesCollected: 0 };
-    const classStudents = students.filter(s => s.classId === classId);
+    const classStudents = students.filter((s) => s.classId === classId);
     let collected = 0;
-    classStudents.forEach(stu => {
-      collected += ((stu as any).receipts || []).reduce((sum: number, r: any) => sum + (Number(r.amount) || 0), 0);
+    classStudents.forEach((stu) => {
+      collected += ((stu as any).receipts || []).reduce(
+        (sum: number, r: any) => sum + (Number(r.amount) || 0),
+        0
+      );
     });
     return {
       totalStudents: classStudents.length,
-      feesCollected: collected
+      feesCollected: collected,
     };
   };
 
@@ -155,6 +217,9 @@ export function StaffSelfServiceDashboard() {
       .filter((a) => a.status === 'Approved' || a.status === 'IN_SUMMARY')
       .reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
   }, [myAdvances]);
+
+  const totalAdvanceRequests = myAdvances.length;
+  const pendingBranchAdvances = myAdvances.filter((a) => a.status === 'Draft' || a.status === 'Pending').length;
 
   return (
     <div className="space-y-6 md:space-y-10 animate-in fade-in duration-500 text-slate-900 dark:text-slate-100">
@@ -171,10 +236,14 @@ export function StaffSelfServiceDashboard() {
               <span>Staff Personnel Self-Service Terminal</span>
             </div>
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-white">
-              Welcome, {currentUserProfile?.displayName || currentUserProfile?.name || 'Staff Member'}
+              Welcome, {currentUserProfile?.displayName || currentUserProfile?.name || matchedEmployee?.name || 'Staff Member'}
             </h1>
             <p className="text-slate-300 text-xs sm:text-sm font-medium max-w-xl leading-relaxed">
-              {currentUserProfile?.designation || 'Institutional Employee'} • {currentUserProfile?.branchName || 'SGPC Regional Unit'} • Staff ID: <span className="font-mono font-bold text-amber-400">{matchedEmployee?.id || currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || '—'}</span>
+              {matchedEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee'} •{' '}
+              {currentUserProfile?.branchName || 'SGPC Regional Unit'} • Staff ID:{' '}
+              <span className="font-mono font-bold text-amber-400">
+                {matchedEmployee?.id || currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || '—'}
+              </span>
             </p>
           </div>
 
@@ -190,19 +259,21 @@ export function StaffSelfServiceDashboard() {
                 }
               />
             )}
+            {/* Vendor Advance Requisition & Bill Upload Trigger */}
+            <VendorAdvanceRequestDialog
+              employee={matchedEmployee || undefined}
+              trigger={
+                <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg active:scale-95 transition-all">
+                  <HandCoins className="h-4 w-4 mr-2" />
+                  Vendor Advance & Bill Upload
+                </Button>
+              }
+            />
             {canViewLeaves && (
               <Link href="/dashboard/leaves">
-                <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg active:scale-95 transition-all">
-                  <CalendarDays className="h-4 w-4 mr-2" />
-                  Apply for Leave
-                </Button>
-              </Link>
-            )}
-            {canViewAdvances && (
-              <Link href="/dashboard/advances">
                 <Button variant="outline" className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-white/20 bg-white/10 hover:bg-white/20 text-white shadow-lg active:scale-95 transition-all">
-                  <HandCoins className="h-4 w-4 mr-2 text-amber-300" />
-                  Request Advance
+                  <CalendarDays className="h-4 w-4 mr-2 text-sky-300" />
+                  Apply Leave
                 </Button>
               </Link>
             )}
@@ -214,197 +285,630 @@ export function StaffSelfServiceDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
         {/* Latest Salary */}
         {canViewSalary && (
-        <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Latest Salary Slip</p>
-              <h3 className="text-2xl font-black mt-1 text-slate-900 dark:text-white">
-                ₹{latestSalary ? (Number(latestSalary.netPayable || latestSalary.netSalary || 0)).toLocaleString('en-IN') : '0'}
-              </h3>
-              <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
-                {latestSalary ? `${latestSalary.status?.toUpperCase()} • Month ${latestSalary.month}/${latestSalary.year}` : 'No active slip'}
-              </p>
-            </div>
-            <div className="h-12 w-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
-              <Wallet className="h-6 w-6" />
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Latest Salary Slip</p>
+                <h3 className="text-2xl font-black mt-1 text-slate-900 dark:text-white">
+                  ₹{latestSalary ? Number(latestSalary.netPayable || latestSalary.netSalary || 0).toLocaleString('en-IN') : '0'}
+                </h3>
+                <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+                  {latestSalary ? `${latestSalary.status?.toUpperCase()} • Month ${latestSalary.month}/${latestSalary.year}` : 'No active slip'}
+                </p>
+              </div>
+              <div className="h-12 w-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+                <Wallet className="h-6 w-6" />
+              </div>
+            </CardContent>
+          </Card>
         )}
 
-        {/* Active Advance Balance */}
+        {/* Vendor & Staff Advances */}
         {canViewAdvances && (
-        <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Outstanding Advance</p>
-              <h3 className="text-2xl font-black mt-1 text-slate-900 dark:text-white">
-                ₹{(Number(totalOutstandingAdvance || 0)).toLocaleString('en-IN')}
-              </h3>
-              <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-1">
-                {myAdvances.length} Total Advance Request(s)
-              </p>
-            </div>
-            <div className="h-12 w-12 rounded-2xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
-              <HandCoins className="h-6 w-6" />
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Outstanding Advances</p>
+                <h3 className="text-2xl font-black mt-1 text-slate-900 dark:text-white">
+                  ₹{Number(totalOutstandingAdvance || 0).toLocaleString('en-IN')}
+                </h3>
+                <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-1">
+                  {pendingBranchAdvances > 0 ? `${pendingBranchAdvances} Pending Branch Verification` : `${totalAdvanceRequests} Total Requisitions`}
+                </p>
+              </div>
+              <div className="h-12 w-12 rounded-2xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+                <HandCoins className="h-6 w-6" />
+              </div>
+            </CardContent>
+          </Card>
         )}
 
-        {/* Leave Requests */}
+        {/* Leave Balances */}
         {canViewLeaves && (
-        <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">My Leave Registry</p>
-              <h3 className="text-2xl font-black mt-1 text-slate-900 dark:text-white">
-                {myLeaves.filter((l) => l.status === 'Approved').length} Approved
-              </h3>
-              <p className="text-[10px] font-bold text-sky-600 dark:text-sky-400 mt-1">
-                {myLeaves.filter((l) => l.status === 'Pending').length} Pending Approval
-              </p>
-            </div>
-            <div className="h-12 w-12 rounded-2xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
-              <CalendarDays className="h-6 w-6" />
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Leave Balances</p>
+                <h3 className="text-2xl font-black mt-1 text-slate-900 dark:text-white">
+                  {leaveStats.remainingCL} CL <span className="text-xs font-normal text-muted-foreground">/ {leaveStats.remainingML} ML</span>
+                </h3>
+                <p className="text-[10px] font-bold text-sky-600 dark:text-sky-400 mt-1">
+                  {leaveStats.pendingLeaves} Pending Approval • {leaveStats.totalApproved} Taken
+                </p>
+              </div>
+              <div className="h-12 w-12 rounded-2xl bg-sky-500/15 border border-sky-500/25 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
+                <CalendarDays className="h-6 w-6" />
+              </div>
+            </CardContent>
+          </Card>
         )}
 
         {/* Dossier & Documents */}
         {canViewStaffDossier && (
-        <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
-          <CardContent className="p-5 flex items-center justify-between">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Personnel Dossier</p>
-              <h3 className="text-2xl font-black mt-1 text-slate-900 dark:text-white">
-                {myDocuments.filter((d) => d.status === 'Verified').length} Verified
-              </h3>
-              <p className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-1">
-                {myDocuments.length} Uploaded Documents
-              </p>
-            </div>
-            <div className="h-12 w-12 rounded-2xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
-              <GraduationCap className="h-6 w-6" />
-            </div>
-          </CardContent>
-        </Card>
+          <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
+            <CardContent className="p-5 flex items-center justify-between">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Personnel Dossier</p>
+                <h3 className="text-2xl font-black mt-1 text-slate-900 dark:text-white">
+                  {myDocuments.filter((d) => d.status === 'Verified').length} Verified
+                </h3>
+                <p className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-1">
+                  {myDocuments.length} Uploaded Documents
+                </p>
+              </div>
+              <div className="h-12 w-12 rounded-2xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+                <GraduationCap className="h-6 w-6" />
+              </div>
+            </CardContent>
+          </Card>
         )}
       </div>
 
-      {/* 3. CORE SELF-SERVICE MODULES */}
-      {(canViewSalary || canViewAdvances) && (
-      <div className={`grid grid-cols-1 ${canViewSalary && canViewAdvances ? 'lg:grid-cols-2' : ''} gap-6 md:gap-8`}>
-        {/* Salary History Card */}
-        {canViewSalary && (
-        <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
-          <CardHeader className="p-6 md:p-8 pb-4 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
-            <div>
-              <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-                <Wallet className="h-5 w-5 text-emerald-500" />
-                <span>My Salary Dispatches</span>
-              </CardTitle>
-              <CardDescription className="text-xs">Recent monthly payroll dispatches and verified salary slips.</CardDescription>
-            </div>
-            <Link href="/dashboard/salary">
-              <Button variant="ghost" size="sm" className="h-9 px-3 text-xs font-bold gap-1 text-primary">
-                <span>View All</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
-          </CardHeader>
-          <CardContent className="p-6 md:p-8 space-y-3">
-            {mySalaries.length === 0 ? (
-              <div className="p-8 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed">
-                <FileText className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                <p className="text-xs font-bold">No salary slips generated yet for this period.</p>
-              </div>
-            ) : (
-              mySalaries.map((s, idx) => (
-                <div key={idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-black uppercase text-slate-900 dark:text-white">
-                      Month {s.month}/{s.year} • {s.branchId || 'Branch'}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground font-medium">
-                      Gross: ₹{(Number(s.grossSalary || 0)).toLocaleString('en-IN')} • Deductions: ₹{(Number(s.totalDeductions || 0)).toLocaleString('en-IN')}
-                    </p>
+      {/* 3. INTERACTIVE STAFF SELF-SERVICE TABS (Salary, Leaves, Advances & Bill Upload) */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <TabsList className="bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl h-auto gap-1">
+            <TabsTrigger
+              value="overview"
+              className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm"
+            >
+              Overview
+            </TabsTrigger>
+            {canViewSalary && (
+              <TabsTrigger
+                value="salary"
+                className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+              >
+                <Wallet className="h-3.5 w-3.5 text-emerald-500" />
+                <span>Salary Slips ({mySalaries.length})</span>
+              </TabsTrigger>
+            )}
+            {canViewLeaves && (
+              <TabsTrigger
+                value="leaves"
+                className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+              >
+                <CalendarDays className="h-3.5 w-3.5 text-sky-500" />
+                <span>Leaves & Balances</span>
+              </TabsTrigger>
+            )}
+            {canViewAdvances && (
+              <TabsTrigger
+                value="advances"
+                className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+              >
+                <HandCoins className="h-3.5 w-3.5 text-amber-500" />
+                <span>Vendor Advances & Bills ({myAdvances.length})</span>
+              </TabsTrigger>
+            )}
+          </TabsList>
+
+          <div className="flex items-center gap-2">
+            <VendorAdvanceRequestDialog
+              employee={matchedEmployee || undefined}
+              trigger={
+                <Button size="sm" className="h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-sm">
+                  <Upload className="h-3.5 w-3.5 mr-1.5" />
+                  Submit Advance Requisition
+                </Button>
+              }
+            />
+          </div>
+        </div>
+
+        {/* TAB 1: OVERVIEW */}
+        <TabsContent value="overview" className="space-y-6 mt-0">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 md:gap-8">
+            {/* Quick Salary Card */}
+            {canViewSalary && (
+              <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                <CardHeader className="p-6 md:p-8 pb-4 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
+                  <div>
+                    <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                      <Wallet className="h-5 w-5 text-emerald-500" />
+                      <span>Recent Salary Dispatches</span>
+                    </CardTitle>
+                    <CardDescription className="text-xs">Your verified salary slips and disbursement ledger.</CardDescription>
                   </div>
-                  <div className="text-right flex items-center gap-3">
-                    <div>
-                      <p className="text-sm font-black text-emerald-600 dark:text-emerald-400">
-                        ₹{(Number(s.netPayable || s.netSalary || 0)).toLocaleString('en-IN')}
-                      </p>
-                      <Badge className="text-[9px] uppercase px-2 py-0 border-none font-black bg-emerald-500/15 text-emerald-600">
-                        {s.status}
-                      </Badge>
+                  <Button variant="ghost" size="sm" className="h-9 px-3 text-xs font-bold text-primary" onClick={() => setActiveTab('salary')}>
+                    <span>View Details</span>
+                    <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-6 md:p-8 space-y-3">
+                  {mySalaries.length === 0 ? (
+                    <div className="p-8 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed">
+                      <FileText className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                      <p className="text-xs font-bold">No salary slips generated yet for your account.</p>
                     </div>
-                  </div>
-                </div>
-              ))
+                  ) : (
+                    mySalaries.slice(0, 3).map((s, idx) => (
+                      <div key={idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                        <div className="space-y-0.5">
+                          <p className="text-xs font-black uppercase text-slate-900 dark:text-white">
+                            Month {s.month}/{s.year} • {s.branchId || 'Branch Unit'}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground font-medium">
+                            Gross: ₹{Number(s.grossSalary || 0).toLocaleString('en-IN')} • Deductions: ₹{Number(s.totalDeductions || 0).toLocaleString('en-IN')}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-black text-emerald-600 dark:text-emerald-400">
+                            ₹{Number(s.netPayable || s.netSalary || 0).toLocaleString('en-IN')}
+                          </p>
+                          <Badge className="text-[9px] uppercase px-2 py-0 border-none font-black bg-emerald-500/15 text-emerald-600">
+                            {s.status}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
             )}
-          </CardContent>
-        </Card>
+
+            {/* Quick Vendor Advance & Bill Card */}
+            {canViewAdvances && (
+              <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                <CardHeader className="p-6 md:p-8 pb-4 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
+                  <div>
+                    <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                      <HandCoins className="h-5 w-5 text-amber-500" />
+                      <span>Vendor Advances & Bill Verifications</span>
+                    </CardTitle>
+                    <CardDescription className="text-xs">Advances requisitioned against vendors and attached bill proofs.</CardDescription>
+                  </div>
+                  <Button variant="ghost" size="sm" className="h-9 px-3 text-xs font-bold text-primary" onClick={() => setActiveTab('advances')}>
+                    <span>View All</span>
+                    <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-6 md:p-8 space-y-3">
+                  {myAdvances.length === 0 ? (
+                    <div className="p-8 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed">
+                      <HandCoins className="h-8 w-8 mx-auto mb-2 opacity-40" />
+                      <p className="text-xs font-bold">No active advance requisitions found.</p>
+                      <VendorAdvanceRequestDialog
+                        employee={matchedEmployee || undefined}
+                        trigger={
+                          <Button variant="outline" size="sm" className="mt-3 rounded-xl text-xs font-bold">
+                            <PlusCircle className="h-3.5 w-3.5 mr-1.5" />
+                            Request Advance from Vendor
+                          </Button>
+                        }
+                      />
+                    </div>
+                  ) : (
+                    myAdvances.slice(0, 3).map((a, idx) => (
+                      <div key={idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                        <div className="space-y-0.5 max-w-[65%]">
+                          <p className="text-xs font-black uppercase text-slate-900 dark:text-white truncate">
+                            {(a as any).vendorName || a.budget || (a as any).purpose || 'Vendor Requisition'}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground font-medium truncate">
+                            {a.description || a.purpose || 'Institutional Requisition'}
+                          </p>
+                          <div className="flex items-center gap-2 mt-1">
+                            {a.proofs && a.proofs.length > 0 && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                                <Receipt className="h-3 w-3" />
+                                {a.proofs.length} Bill Proof(s)
+                              </span>
+                            )}
+                            <span className="text-[10px] text-muted-foreground">
+                              {a.date ? new Date(a.date).toLocaleDateString('en-IN') : '—'}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className="text-sm font-black text-slate-900 dark:text-white">
+                            ₹{Number(a.amount || 0).toLocaleString('en-IN')}
+                          </p>
+                          <Badge
+                            className={`text-[9px] uppercase px-2 py-0 border-none font-black ${
+                              a.status === 'Approved'
+                                ? 'bg-emerald-500 text-white'
+                                : a.status === 'Draft' || a.status === 'Pending'
+                                ? 'bg-amber-500 text-slate-950'
+                                : 'bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-200'
+                            }`}
+                          >
+                            {a.status === 'Draft' ? 'Pending Branch' : a.status}
+                          </Badge>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </CardContent>
+              </Card>
+            )}
+          </div>
+        </TabsContent>
+
+        {/* TAB 2: DETAILED SALARY SLIPS */}
+        {canViewSalary && (
+          <TabsContent value="salary" className="space-y-6 mt-0">
+            <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+              <CardHeader className="p-6 md:p-8 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                    <Wallet className="h-5 w-5 text-emerald-500" />
+                    <span>Comprehensive Salary & Payroll Slips</span>
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    View complete breakdown of Basic, Allowances (DA/HRA), Provident Fund, Advance Recoveries & Net Pay.
+                  </CardDescription>
+                </div>
+                <Link href="/dashboard/salary">
+                  <Button variant="outline" size="sm" className="h-9 px-3 text-xs font-bold gap-1 rounded-xl">
+                    <ExternalLink className="h-3.5 w-3.5 mr-1" />
+                    <span>Open Full Payroll Module</span>
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                {mySalaries.length === 0 ? (
+                  <div className="p-12 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed">
+                    <FileText className="h-10 w-10 mx-auto mb-3 opacity-40" />
+                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No salary slips found for your account.</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Salary slips will appear here as soon as the monthly payroll batch is generated and sanctioned by the Branch Administrator.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {mySalaries.map((s, idx) => {
+                      const net = Number(s.netPayable || s.netSalary || 0);
+                      const gross = Number(s.grossSalary || 0);
+                      const deductions = Number(s.totalDeductions || 0);
+                      const basic = Number((s as any).basicPay || (s as any).basic || 0);
+                      const da = Number((s as any).da || (s as any).allowances || 0);
+                      const pf = Number((s as any).pf || (s as any).providentFund || 0);
+                      const advDed = Number((s as any).advanceDeduction || (s as any).advanceRecovery || 0);
+
+                      return (
+                        <div
+                          key={idx}
+                          className="p-5 md:p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/30 transition-all space-y-4"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200/60 dark:border-slate-700/60 pb-3">
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-2">
+                                <h4 className="text-sm md:text-base font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                                  Payroll Slip: Month {s.month} / {s.year}
+                                </h4>
+                                <Badge className="text-[9px] uppercase px-2 py-0 border-none font-black bg-emerald-500/15 text-emerald-600">
+                                  {s.status}
+                                </Badge>
+                              </div>
+                              <p className="text-xs text-muted-foreground font-medium">
+                                Employee: {matchedEmployee?.name || currentUserProfile?.displayName || 'Staff'} • Branch ID: {s.branchId || 'Head Office'}
+                              </p>
+                            </div>
+                            <div className="text-left sm:text-right">
+                              <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Net Disbursement</p>
+                              <p className="text-xl md:text-2xl font-black text-emerald-600 dark:text-emerald-400">
+                                ₹{net.toLocaleString('en-IN')}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Breakdown Grid */}
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Basic Pay</p>
+                              <p className="text-sm font-black mt-0.5 text-slate-800 dark:text-slate-200">
+                                ₹{basic > 0 ? basic.toLocaleString('en-IN') : '—'}
+                              </p>
+                            </div>
+                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Gross Earnings</p>
+                              <p className="text-sm font-black mt-0.5 text-slate-800 dark:text-slate-200">
+                                ₹{gross.toLocaleString('en-IN')}
+                              </p>
+                            </div>
+                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Total Deductions</p>
+                              <p className="text-sm font-black mt-0.5 text-rose-600 dark:text-rose-400">
+                                -₹{deductions.toLocaleString('en-IN')}
+                              </p>
+                            </div>
+                            <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800">
+                              <p className="text-[10px] font-bold text-muted-foreground uppercase">Advance Recovery</p>
+                              <p className="text-sm font-black mt-0.5 text-amber-600 dark:text-amber-400">
+                                {advDed > 0 ? `-₹${advDed.toLocaleString('en-IN')}` : '₹0'}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
         )}
 
-        {/* Advance Requests Card */}
-        {canViewAdvances && (
-        <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
-          <CardHeader className="p-6 md:p-8 pb-4 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
-            <div>
-              <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-                <HandCoins className="h-5 w-5 text-amber-500" />
-                <span>My Advance Ledger</span>
-              </CardTitle>
-              <CardDescription className="text-xs">Institutional salary advances and running recoveries.</CardDescription>
-            </div>
-            <Link href="/dashboard/advances">
-              <Button variant="ghost" size="sm" className="h-9 px-3 text-xs font-bold gap-1 text-primary">
-                <span>Request</span>
-                <PlusCircle className="h-3.5 w-3.5" />
-              </Button>
-            </Link>
-          </CardHeader>
-          <CardContent className="p-6 md:p-8 space-y-3">
-            {myAdvances.length === 0 ? (
-              <div className="p-8 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed">
-                <HandCoins className="h-8 w-8 mx-auto mb-2 opacity-40" />
-                <p className="text-xs font-bold">No active advance requests found.</p>
-              </div>
-            ) : (
-              myAdvances.map((a, idx) => (
-                <div key={idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                  <div className="space-y-0.5">
-                    <p className="text-xs font-black uppercase text-slate-900 dark:text-white">
-                      {(a as any).reason || a.purpose || a.description || 'Staff Advance Request'}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground font-medium">
-                      Date: {a.date} • Repayment: {(a as any).repaymentMonths || 'Standard'} mo
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm font-black text-slate-900 dark:text-white">
-                      ₹{(Number(a.amount || 0)).toLocaleString('en-IN')}
-                    </p>
-                    <Badge
-                      className={`text-[9px] uppercase px-2 py-0 border-none font-black ${
-                        a.status === 'Approved'
-                          ? 'bg-emerald-500 text-white'
-                          : 'bg-amber-500 text-slate-950'
-                      }`}
-                    >
-                      {a.status}
-                    </Badge>
-                  </div>
+        {/* TAB 3: LEAVES & BALANCES */}
+        {canViewLeaves && (
+          <TabsContent value="leaves" className="space-y-6 mt-0">
+            {/* Balances Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="p-5 rounded-3xl bg-gradient-to-br from-sky-500/10 via-sky-500/5 to-transparent border border-sky-500/20">
+                <p className="text-xs font-black uppercase text-sky-700 dark:text-sky-300">Casual Leave (CL)</p>
+                <div className="flex items-baseline gap-2 mt-2">
+                  <span className="text-3xl font-black text-slate-900 dark:text-white">{leaveStats.remainingCL}</span>
+                  <span className="text-xs text-muted-foreground font-bold">Remaining / {leaveStats.totalCL} Entitled</span>
                 </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mt-1">
+                  Used: {leaveStats.usedCL} days this session
+                </p>
+              </div>
+
+              <div className="p-5 rounded-3xl bg-gradient-to-br from-indigo-500/10 via-indigo-500/5 to-transparent border border-indigo-500/20">
+                <p className="text-xs font-black uppercase text-indigo-700 dark:text-indigo-300">Medical Leave (ML)</p>
+                <div className="flex items-baseline gap-2 mt-2">
+                  <span className="text-3xl font-black text-slate-900 dark:text-white">{leaveStats.remainingML}</span>
+                  <span className="text-xs text-muted-foreground font-bold">Remaining / {leaveStats.allowedML} Entitled</span>
+                </div>
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mt-1">
+                  Used: {leaveStats.usedML} days this session
+                </p>
+              </div>
+
+              <div className="p-5 rounded-3xl bg-gradient-to-br from-emerald-500/10 via-emerald-500/5 to-transparent border border-emerald-500/20 flex flex-col justify-between">
+                <div>
+                  <p className="text-xs font-black uppercase text-emerald-700 dark:text-emerald-300">Leave Applications</p>
+                  <p className="text-2xl font-black text-slate-900 dark:text-white mt-1">
+                    {leaveStats.totalApproved} Approved
+                  </p>
+                  <p className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">
+                    {leaveStats.pendingLeaves} Awaiting Verification
+                  </p>
+                </div>
+                <Link href="/dashboard/leaves">
+                  <Button size="sm" className="w-full mt-3 rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-500 text-white">
+                    Apply for New Leave
+                  </Button>
+                </Link>
+              </div>
+            </div>
+
+            {/* Leave Applications History */}
+            <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+              <CardHeader className="p-6 md:p-8 pb-4 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
+                <div>
+                  <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                    <CalendarDays className="h-5 w-5 text-sky-500" />
+                    <span>My Leave Application History</span>
+                  </CardTitle>
+                  <CardDescription className="text-xs">All submitted leaves, dates, medical proofs and approval status.</CardDescription>
+                </div>
+                <Link href="/dashboard/leaves">
+                  <Button variant="outline" size="sm" className="h-9 px-3 text-xs font-bold gap-1 rounded-xl">
+                    <PlusCircle className="h-3.5 w-3.5" />
+                    <span>New Leave</span>
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                {myLeaves.length === 0 ? (
+                  <div className="p-12 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed">
+                    <CalendarDays className="h-10 w-10 mx-auto mb-3 opacity-40" />
+                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No leave applications registered yet.</p>
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Apply for Casual Leave (CL), Medical Leave (ML) or Duty Leave when required.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {myLeaves.map((l, idx) => (
+                      <div
+                        key={idx}
+                        className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2">
+                            <Badge variant="outline" className="font-mono text-xs font-black uppercase px-2 py-0.5">
+                              {l.type}
+                            </Badge>
+                            <span className="text-xs font-black text-slate-900 dark:text-white">
+                              {l.startDate} {l.endDate && l.endDate !== l.startDate ? `→ ${l.endDate}` : ''}
+                            </span>
+                            <Badge
+                              className={`text-[9px] uppercase px-2 py-0 border-none font-black ${
+                                l.status === 'Approved'
+                                  ? 'bg-emerald-500 text-white'
+                                  : l.status === 'Pending'
+                                  ? 'bg-amber-500 text-slate-950'
+                                  : 'bg-rose-500 text-white'
+                              }`}
+                            >
+                              {l.status}
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground font-medium">
+                            Reason: {l.reason || 'Personal / Academic duty'}
+                          </p>
+                        </div>
+                        <div className="text-left sm:text-right text-xs">
+                          <p className="font-bold text-slate-700 dark:text-slate-300">
+                            Duration: {l.daysCount || l.leaveCount || 1} day(s)
+                          </p>
+                          <p className="text-[10px] text-muted-foreground">
+                            Applied: {l.createdAt ? new Date(l.createdAt).toLocaleDateString('en-IN') : 'Recent'}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
         )}
-      </div>
-      )}
+
+        {/* TAB 4: VENDOR ADVANCES, BILL UPLOAD & BRANCH VERIFICATION */}
+        {canViewAdvances && (
+          <TabsContent value="advances" className="space-y-6 mt-0">
+            {/* Header Action Banner */}
+            <div className="p-6 rounded-[2rem] bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-black uppercase tracking-wider">
+                  <FileCheck className="h-3 w-3" />
+                  <span>Institutional Procurement & Requisition Desk</span>
+                </div>
+                <h3 className="text-lg md:text-xl font-black uppercase tracking-tight text-slate-900 dark:text-white">
+                  Vendor Advance Requisitions & Attached Bills
+                </h3>
+                <p className="text-xs text-muted-foreground max-w-xl">
+                  Requisition advances directly against authorized vendors, attach quotation/tax invoices, and submit straight to Branch Manager & Accounts Desk for verification.
+                </p>
+              </div>
+
+              <VendorAdvanceRequestDialog
+                employee={matchedEmployee || undefined}
+                trigger={
+                  <Button className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg active:scale-95 transition-all shrink-0">
+                    <PlusCircle className="h-4 w-4 mr-2" />
+                    New Advance & Bill Requisition
+                  </Button>
+                }
+              />
+            </div>
+
+            {/* Advance Ledger Table / List */}
+            <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+              <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800">
+                <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                  <HandCoins className="h-5 w-5 text-amber-500" />
+                  <span>Requisition History & Verification Status</span>
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Real-time status of advance sanctions, bill documents, and branch verification.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                {myAdvances.length === 0 ? (
+                  <div className="p-12 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed">
+                    <HandCoins className="h-10 w-10 mx-auto mb-3 opacity-40 text-amber-500" />
+                    <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No advance requisitions found.</p>
+                    <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+                      Use the button above to request an advance against an institutional vendor or supplier and attach supporting bills.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {myAdvances.map((adv, idx) => {
+                      const proofsList = adv.proofs || [];
+                      const isPendingBranch = adv.status === 'Draft' || adv.status === 'Pending';
+
+                      return (
+                        <div
+                          key={idx}
+                          className="p-5 md:p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 hover:border-amber-500/30 transition-all space-y-4"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                            <div className="space-y-1 max-w-xl">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="text-sm md:text-base font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                                  {(adv as any).vendorName || adv.budget || (adv as any).purpose || 'Vendor Requisition'}
+                                </h4>
+                                <Badge
+                                  className={`text-[9px] uppercase px-2 py-0 border-none font-black ${
+                                    adv.status === 'Approved'
+                                      ? 'bg-emerald-500 text-white'
+                                      : isPendingBranch
+                                      ? 'bg-amber-500 text-slate-950'
+                                      : 'bg-slate-300 text-slate-900'
+                                  }`}
+                                >
+                                  {isPendingBranch ? 'Submitted to Branch for Verification' : adv.status}
+                                </Badge>
+                              </div>
+                              <p className="text-xs text-muted-foreground font-medium leading-relaxed">
+                                {adv.description || adv.purpose || 'Institutional Advance Requisition'}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 mt-1">
+                                <span>Date: {adv.date ? new Date(adv.date).toLocaleDateString('en-IN') : '—'}</span>
+                                {(adv as any).billInvoiceNumber && (
+                                  <span className="font-mono font-bold text-slate-700 dark:text-slate-300">
+                                    Bill #{ (adv as any).billInvoiceNumber }
+                                  </span>
+                                )}
+                                <span>Request ID: <span className="font-mono">{adv.requestId || adv.id}</span></span>
+                              </div>
+                            </div>
+
+                            <div className="text-left sm:text-right shrink-0">
+                              <p className="text-xs text-muted-foreground font-bold uppercase tracking-wider">Sanction Amount</p>
+                              <p className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">
+                                ₹{Number(adv.amount || 0).toLocaleString('en-IN')}
+                              </p>
+                              {adv.adjustedAmount > 0 && (
+                                <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                  Adjusted / Settled: ₹{Number(adv.adjustedAmount).toLocaleString('en-IN')}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Attached Bill Documents */}
+                          {proofsList.length > 0 && (
+                            <div className="pt-3 border-t border-slate-200/60 dark:border-slate-700/60">
+                              <p className="text-[11px] font-black uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2 flex items-center gap-1.5">
+                                <Receipt className="h-3.5 w-3.5 text-amber-600" />
+                                <span>Attached Bill Proofs ({proofsList.length})</span>
+                              </p>
+                              <div className="flex flex-wrap gap-2">
+                                {proofsList.map((proof, pIdx) => (
+                                  <Button
+                                    key={pIdx}
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-8 rounded-xl text-xs font-bold gap-1.5 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800"
+                                    onClick={() => setSelectedProofPreview(proof)}
+                                  >
+                                    <FileText className="h-3.5 w-3.5 text-amber-500" />
+                                    <span className="truncate max-w-[140px]">{proof.fileName || `Bill ${pIdx + 1}`}</span>
+                                    <Eye className="h-3 w-3 ml-1 text-muted-foreground" />
+                                  </Button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+      </Tabs>
 
       {/* 4. OPERATIONAL CLEARANCE & DUTIES */}
       <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
@@ -481,6 +985,39 @@ export function StaffSelfServiceDashboard() {
           </CardContent>
         </Card>
       )}
+
+      {/* PROOF / BILL PREVIEW DIALOG */}
+      <Dialog open={!!selectedProofPreview} onOpenChange={(open) => !open && setSelectedProofPreview(null)}>
+        <DialogContent className="sm:max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black uppercase">
+              {selectedProofPreview?.fileName || 'Attached Bill Document'}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Supporting bill/invoice uploaded for institutional branch verification.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-4 flex items-center justify-center bg-slate-50 dark:bg-slate-900 rounded-2xl p-4 border border-dashed border-slate-200 dark:border-slate-800 min-h-[300px]">
+            {selectedProofPreview?.dataUrl && (
+              selectedProofPreview.fileType?.includes('pdf') ? (
+                <iframe
+                  src={selectedProofPreview.dataUrl}
+                  className="w-full h-[500px] rounded-xl border-none"
+                  title="PDF Document"
+                />
+              ) : (
+                <div className="relative w-full max-h-[500px] flex items-center justify-center">
+                  <img
+                    src={selectedProofPreview.dataUrl}
+                    alt={selectedProofPreview.fileName}
+                    className="max-h-[500px] w-auto object-contain rounded-xl shadow-md"
+                  />
+                </div>
+              )
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
