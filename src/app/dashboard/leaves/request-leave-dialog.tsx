@@ -25,10 +25,11 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
-import { PlusCircle, Loader2, Sparkles, Camera, Upload, Trash2, X, ShieldAlert, UserCheck } from 'lucide-react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { PlusCircle, Loader2, Sparkles, Camera, Upload, Trash2, X, ShieldAlert, UserCheck, AlertTriangle, ChevronRight, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 
@@ -46,6 +47,78 @@ const leaveFormSchema = z.object({
   })).optional(),
 });
 
+// Confirmation dialog shown after a staff member submits a leave request.
+// It asks the staff member to confirm/escalate the request before the submitter
+// moves on to the next action (e.g. submitting another leave, going back to hub).
+function ConfirmLeaveRequestDialog({
+    open,
+    onOpenChange,
+    employeeName,
+    leaveType,
+    startDate,
+    endDate,
+    reason,
+    onConfirm,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    employeeName: string;
+    leaveType: string;
+    startDate: string;
+    endDate: string;
+    reason: string;
+    onConfirm: () => void;
+}) {
+    const { toast } = useToast();
+
+    const handleConfirm = () => {
+        onConfirm();
+        toast({
+            title: 'Leave Request Escalated',
+            description: `Your leave request for ${employeeName} (${leaveType}, ${startDate} to ${endDate}) has been submitted and the request flow has been initiated.`,
+        });
+    };
+
+    return (
+        <AlertDialog open={open} onOpenChange={onOpenChange}>
+            <AlertDialogContent className="sm:max-w-md rounded-[2.5rem] border-none shadow-2xl p-0 text-slate-900">
+                <AlertDialogHeader className="p-8 pt-10">
+                    <div className="flex gap-3">
+                        <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0" />
+                        <div>
+                            <AlertDialogTitle className="text-xl font-black">Confirm Leave Request</AlertDialogTitle>
+                            <AlertDialogDescription className="mt-1 font-medium text-slate-600">
+                                You have filled a leave requisition for <strong>{employeeName}</strong>. Would you like to confirm and escalate it for review?
+                            </AlertDialogDescription>
+                        </div>
+                    </div>
+                </AlertDialogHeader>
+                <div className="p-6 space-y-4 text-sm">
+                    <div className="space-y-2 rounded-2xl bg-muted/40 p-4">
+                        <div className="flex items-center gap-2 font-black uppercase tracking-wider text-xs text-muted-foreground">Leave Type</div>
+                        <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">Type:</span><span className="font-black text-slate-900">{leaveType}</span></div>
+                        <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">From:</span><span className="font-black text-slate-900">{startDate}</span></div>
+                        <div className="flex items-center gap-2"><span className="text-xs text-muted-foreground">To:</span><span className="font-black text-slate-900">{endDate}</span></div>
+                    </div>
+                    <div className="space-y-2 rounded-2xl bg-muted/40 p-4">
+                        <div className="flex items-center gap-2 font-black uppercase tracking-wider text-xs text-muted-foreground">Reason</div>
+                        <p className="text-xs font-medium text-slate-800">{reason || 'No specific reason provided.'}</p>
+                    </div>
+                </div>
+                <AlertDialogFooter className="gap-3 border-t pt-6">
+                    <AlertDialogCancel className="rounded-xl font-bold h-12 px-8 border">Cancel</AlertDialogCancel>
+                    <AlertDialogAction
+                        className="rounded-xl font-black px-12 h-12 shadow-xl active:scale-95 transition-all bg-primary text-white"
+                        onClick={handleConfirm}
+                    >
+                        <ArrowRight className="mr-2 h-4 w-4" />
+                        Confirm & Escalate
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
 type FormValues = z.infer<typeof leaveFormSchema>;
 
 export function RequestLeaveDialog() {
@@ -53,6 +126,7 @@ export function RequestLeaveDialog() {
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
@@ -96,6 +170,17 @@ export function RequestLeaveDialog() {
       proofs: [],
     },
   });
+
+  const formValues = form.watch();
+  const employeeType = formValues?.type || 'Unassigned';
+  const employeeStartDate = formValues?.startDate || new Date().toISOString().split('T')[0];
+  const employeeEndDate = formValues?.endDate || new Date().toISOString().split('T')[0];
+  const employeeReason = formValues?.reason || '';
+
+  const myEmployeeName = React.useMemo(() => {
+    if (!myEmployee) return '';
+    return `${myEmployee.srNo ? `${myEmployee.srNo}. ` : ''}${myEmployee.name}${myEmployee.designation ? ` (${myEmployee.designation})` : ''}`;
+  }, [myEmployee]);
 
   // Keep employeeId synced when dialog opens or myEmployee resolves.
   // Staff self-service is strictly locked to the logged-in employee.
@@ -265,6 +350,7 @@ export function RequestLeaveDialog() {
       }
 
       setOpen(false);
+      setConfirmOpen(true);
       form.reset();
       toast({ 
         title: isDirectApproval ? 'Leave Authorized & Recorded' : 'Requisition Submitted for HR Verification', 
@@ -461,6 +547,18 @@ export function RequestLeaveDialog() {
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4 text-amber-400" />}
                 Log Request
               </Button>
+              <ConfirmLeaveRequestDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                employeeName={myEmployeeName}
+                leaveType={employeeType}
+                startDate={employeeStartDate}
+                endDate={employeeEndDate}
+                reason={employeeReason}
+                onConfirm={() => {
+                  form.handleSubmit(onSubmit)();
+                }}
+              />
             </DialogFooter>
           </form>
         </Form>
