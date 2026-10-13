@@ -656,5 +656,25 @@ service cloud.firestore {
       allow update: if isSignedIn() && (isSuperAdmin() || isAdmin() || belongsToBranch(resource.data.branchId));
       allow delete: if isSuperAdmin();
     }
+
+    // --- Staff Feedback & Grievance Registry ---
+    match /staff_grievances/{ticketId} {
+      // Any signed-in user can submit feedback or grievances
+      allow create: if isSignedIn();
+      // Staff can read their own tickets; Admins, SuperAdmins, and Branch managers can read tickets in their branch
+      allow read, list: if isSignedIn() && (
+        isSuperAdmin() ||
+        isAdmin() ||
+        (resource.data.staffUid is string && resource.data.staffUid == request.auth.uid) ||
+        (resource.data.branchId is string && canAccessBranch(resource.data.branchId))
+      );
+      // Status resolutions can be updated by SuperAdmin, Admin, or the Branch manager for that branch
+      allow update: if isSignedIn() && (
+        isSuperAdmin() ||
+        isAdmin() ||
+        (resource.data.branchId is string && canAccessBranch(resource.data.branchId))
+      );
+      allow delete: if isSuperAdmin();
+    }
   }
 }

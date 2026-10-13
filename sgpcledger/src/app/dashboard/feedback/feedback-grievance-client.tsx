@@ -179,37 +179,66 @@ export function FeedbackGrievanceClient() {
       const staffDesignation = myEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee';
       const staffEmpId = myEmployee?.id || currentUserProfile?.employeeId || userUid;
 
-      const ticketNumber = `GRV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-
-      const rawTicketPayload = {
-        ticketNo: ticketNumber,
+      const ticketPayload = {
         type: ticketType,
         category: ticketCategory,
         priority,
         subject: subject.trim(),
         description: description.trim(),
         isAnonymous,
-        status: 'Open',
-        staffUid: userUid || 'staff-user',
         staffName,
         staffEmail: staffEmailVal,
         staffDesignation: isAnonymous ? 'Protected Staff' : staffDesignation,
         staffEmployeeId: isAnonymous ? null : (staffEmpId || null),
         branchId: currentUserProfile?.branchId || currentUserProfile?.branchCode || 'HEAD_OFFICE',
         branchName,
-        createdAt: new Date().toISOString(),
       };
 
-      // Strip out any undefined values so Firestore addDoc never throws
-      const newTicketPayload = Object.fromEntries(
-        Object.entries(rawTicketPayload).filter(([_, v]) => v !== undefined)
-      );
+      let successTicketNo = '';
 
-      const docRef = await addDoc(collection(firestore, 'staff_grievances'), newTicketPayload);
+      // 1. Try server API with authorization token (bypasses Firestore client security limits)
+      try {
+        const idToken = await currentUser?.getIdToken();
+        if (idToken) {
+          const res = await fetch('/api/feedback', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify(ticketPayload),
+          });
+          const data = await res.json();
+          if (res.ok && data?.success) {
+            successTicketNo = data.ticketNo;
+          }
+        }
+      } catch (apiErr) {
+        console.warn('API feedback dispatch fallback to client Firestore:', apiErr);
+      }
+
+      // 2. Client-side fallback if server API route wasn't used or succeeded
+      if (!successTicketNo) {
+        const ticketNumber = `GRV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+        const rawTicketPayload = {
+          ...ticketPayload,
+          ticketNo: ticketNumber,
+          status: 'Open',
+          staffUid: userUid || 'staff-user',
+          createdAt: new Date().toISOString(),
+        };
+
+        const newTicketPayload = Object.fromEntries(
+          Object.entries(rawTicketPayload).filter(([_, v]) => v !== undefined)
+        );
+
+        await addDoc(collection(firestore, 'staff_grievances'), newTicketPayload);
+        successTicketNo = ticketNumber;
+      }
 
       toast({
         title: 'Grievance / Feedback Registered',
-        description: `Ticket ${ticketNumber} dispatched to the Central Governance & HR Committee.`,
+        description: `Ticket ${successTicketNo} dispatched to the Central Governance & HR Committee.`,
       });
 
       // Reset form

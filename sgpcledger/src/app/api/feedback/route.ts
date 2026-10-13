@@ -1,0 +1,93 @@
+import { NextResponse } from 'next/server';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
+
+export async function POST(req: Request) {
+  try {
+    const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
+    if (!token) {
+      return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    }
+
+    let decoded;
+    try {
+      decoded = await getAdminAuth().verifyIdToken(token);
+    } catch {
+      return NextResponse.json({ success: false, error: 'Invalid or expired authentication session.' }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const {
+      type = 'Grievance',
+      category = 'Workplace Environment',
+      priority = 'Normal',
+      subject,
+      description,
+      isAnonymous = false,
+      staffName,
+      staffEmail,
+      staffDesignation,
+      staffEmployeeId,
+      branchId,
+      branchName,
+    } = body;
+
+    if (!subject?.trim() || !description?.trim()) {
+      return NextResponse.json({ success: false, error: 'Subject and description are required.' }, { status: 400 });
+    }
+
+    const db = getAdminDb();
+    const userDoc = await db.collection('users').doc(decoded.uid).get();
+    const userData = userDoc.exists ? userDoc.data() : null;
+
+    const resolvedBranchId = branchId || userData?.branchId || userData?.branchCode || 'HEAD_OFFICE';
+    const resolvedBranchName = branchName || userData?.branchName || 'Institutional Branch';
+    const resolvedStaffName = isAnonymous
+      ? 'Confidential Staff Member'
+      : (staffName || userData?.displayName || userData?.name || decoded.name || 'Staff Member');
+    const resolvedStaffEmail = isAnonymous
+      ? 'confidential@sgpcledger.org'
+      : (staffEmail || userData?.email || decoded.email || 'staff@sgpcledger.org');
+    const resolvedStaffDesignation = isAnonymous
+      ? 'Protected Staff'
+      : (staffDesignation || userData?.designation || 'Institutional Employee');
+    const resolvedStaffEmployeeId = isAnonymous
+      ? null
+      : (staffEmployeeId || userData?.employeeId || decoded.uid);
+
+    const ticketNumber = `GRV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const newTicket = {
+      ticketNo: ticketNumber,
+      type,
+      category,
+      priority,
+      subject: subject.trim(),
+      description: description.trim(),
+      isAnonymous: Boolean(isAnonymous),
+      status: 'Open',
+      staffUid: decoded.uid,
+      staffName: resolvedStaffName,
+      staffEmail: resolvedStaffEmail,
+      staffDesignation: resolvedStaffDesignation,
+      staffEmployeeId: resolvedStaffEmployeeId,
+      branchId: resolvedBranchId,
+      branchName: resolvedBranchName,
+      createdAt: new Date().toISOString(),
+    };
+
+    const docRef = await db.collection('staff_grievances').add(newTicket);
+
+    return NextResponse.json({
+      success: true,
+      ticketId: docRef.id,
+      ticketNo: ticketNumber,
+      message: 'Feedback/Grievance registered successfully.',
+    });
+  } catch (error: any) {
+    console.error('[staff_grievances] Submission failed:', error);
+    return NextResponse.json({
+      success: false,
+      error: error?.message || 'Could not record feedback or grievance.',
+    }, { status: 500 });
+  }
+}
