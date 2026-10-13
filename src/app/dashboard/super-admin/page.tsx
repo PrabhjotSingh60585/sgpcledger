@@ -33,6 +33,7 @@ import { SmtpSuperControl } from '@/components/super-admin/smtp-super-control';
 import { BiometricSqlConsole } from '@/components/super-admin/biometric-sql-console';
 import { WorkflowSmtpControl } from '@/components/super-admin/workflow-smtp-control';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
+import { DeveloperFeedbackTerminal } from '@/components/super-admin/developer-feedback-terminal';
 
 type SuperAdminConfig = {
   smtpHost: string;
@@ -173,6 +174,7 @@ export function SuperAdminPageContent() {
   };
 
   const tabs: [string, string][] = [
+    ['developer_feedback', isPunjabi ? 'ਡਿਵੈਲਪਰ ਡੈਸਕ & ਸੁਝਾਅ' : 'Developer Desk & Suggestions'],
     ['staff_portal', isPunjabi ? 'ਸਟਾਫ਼ ਪੋਰਟਲ' : 'Staff Portal'],
     ['smtp_super_control', isPunjabi ? 'ਈਮੇਲ ਗੇਟਵੇ' : 'Email Gateway'],
     ['workflow_smtp_control', isPunjabi ? 'ਕਾਰਜ ਸੂਚਨਾਵਾਂ' : 'Workflow Alerts'],
@@ -241,6 +243,11 @@ export function SuperAdminPageContent() {
         </TabsList>
 
         <div className="rounded-3xl border bg-card p-6 shadow-sm">
+          {/* TAB: DEVELOPER FEEDBACK & SUGGESTIONS */}
+          <TabsContent value="developer_feedback" className="mt-0">
+            <DeveloperFeedbackTerminal />
+          </TabsContent>
+
           {/* TAB: STAFF PORTAL */}
           <TabsContent value="staff_portal" className="mt-0">
              <div className="bg-white dark:bg-slate-950 rounded-3xl p-6 border shadow-sm">

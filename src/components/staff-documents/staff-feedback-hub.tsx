@@ -36,7 +36,8 @@ import {
   Search,
   ExternalLink,
   ChevronRight,
-  ClipboardList
+  ClipboardList,
+  Sparkles,
 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import Link from 'next/link';
@@ -66,6 +67,33 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
   const [subject, setSubject] = React.useState('');
   const [description, setDescription] = React.useState('');
   const [isAnonymous, setIsAnonymous] = React.useState(false);
+  const [attachmentName, setAttachmentName] = React.useState<string>('');
+  const [attachmentUrl, setAttachmentUrl] = React.useState<string>('');
+
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      toast({
+        variant: 'destructive',
+        title: 'File Too Large',
+        description: 'Evidence / document must be less than 5MB.',
+      });
+      return;
+    }
+
+    setAttachmentName(file.name);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setAttachmentUrl(reader.result as string);
+      toast({
+        title: 'Document Attached',
+        description: `${file.name} attached successfully.`,
+      });
+    };
+    reader.readAsDataURL(file);
+  };
 
   const loadData = React.useCallback(async () => {
     setIsLoading(true);
@@ -141,12 +169,15 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
         staffPhone: isAnonymous ? undefined : currentEmployee?.phoneNumber || undefined,
         branchId: resolvedBranchId,
         branchName: currentUserProfile?.branchName || 'Institution Branch',
+        submitterRole: currentUserRole || currentUserProfile?.role || 'staff',
         targetStaffId: targetStaffId !== 'none' ? targetStaffId : undefined,
         targetStaffName: targetEmp ? targetEmp.name : undefined,
         category,
         priority,
         subject,
         description,
+        attachmentUrl: attachmentUrl || undefined,
+        attachmentName: attachmentName || undefined,
         isAnonymous,
         status: 'Pending',
         createdAt: new Date().toISOString(),
@@ -155,8 +186,10 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
 
       await saveStaffFeedback(newFeedback);
       toast({
-        title: 'Feedback / Issue Submitted',
-        description: 'Your report has been securely registered with branch management.',
+        title: category === 'Developer Feedback / Suggestion' ? 'Developer Suggestion Transmitted' : 'Feedback / Issue Submitted',
+        description: category === 'Developer Feedback / Suggestion' 
+          ? 'Your suggestions have been routed directly to Central Superadmin & Developer Desk.' 
+          : 'Your report and attached evidence have been securely registered with branch management.',
       });
 
       setSubject('');
@@ -165,6 +198,8 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
       setPriority('Medium');
       setTargetStaffId('none');
       setIsAnonymous(false);
+      setAttachmentName('');
+      setAttachmentUrl('');
       setSubmitDialogOpen(false);
       loadData();
     } catch (err: any) {
@@ -223,6 +258,7 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
                           <SelectItem value="Grievance / Complaint" className="font-bold text-rose-600">Complaint About Staff Member</SelectItem>
                           <SelectItem value="Workplace Environment" className="font-bold">Workplace Environment</SelectItem>
                           <SelectItem value="Suggestion / Improvement" className="font-bold text-emerald-600">Suggestion / Improvement</SelectItem>
+                          <SelectItem value="Developer Feedback / Suggestion" className="font-bold text-indigo-600">Help Developer / System Feedback</SelectItem>
                           <SelectItem value="Harassment / Safety" className="font-bold text-red-600">Harassment / Safety</SelectItem>
                           <SelectItem value="General Query" className="font-bold">General Query</SelectItem>
                         </SelectContent>
@@ -244,6 +280,18 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
                       </Select>
                     </div>
                   </div>
+
+                  {category === 'Developer Feedback / Suggestion' && (
+                    <div className="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-900 dark:text-indigo-300 text-xs font-medium space-y-1">
+                      <p className="font-bold flex items-center gap-1.5">
+                        <Sparkles className="h-4 w-4 text-indigo-600" />
+                        <span>Direct Channel to Central Developer Desk</span>
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Your feedback, UI suggestions, or bug reports will be beamed straight to the Super Admin Terminal for the core dev team.
+                      </p>
+                    </div>
+                  )}
 
                   {category === 'Grievance / Complaint' && (
                     <div className="space-y-1.5 p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20">
@@ -287,6 +335,27 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
                       onChange={(e) => setDescription(e.target.value)}
                       className="rounded-2xl text-xs font-medium min-h-[110px]"
                     />
+                  </div>
+
+                  {/* Document / Evidence Attachment */}
+                  <div className="space-y-1.5 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                    <Label className="text-[11px] font-black uppercase flex items-center justify-between">
+                      <span>Attach Document / Evidence (Optional)</span>
+                      <span className="text-[10px] text-muted-foreground font-normal">PDF, Image or Docs (Max 5MB)</span>
+                    </Label>
+                    <div className="flex items-center gap-3">
+                      <Input
+                        type="file"
+                        onChange={handleFileUpload}
+                        className="rounded-xl text-xs file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-primary/10 file:text-primary cursor-pointer"
+                      />
+                    </div>
+                    {attachmentName && (
+                      <p className="text-[11px] font-bold text-emerald-600 flex items-center gap-1 mt-1">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>Attached: {attachmentName}</span>
+                      </p>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-2 pt-1">
@@ -393,6 +462,22 @@ export function StaffFeedbackHub({ currentEmployee }: StaffFeedbackHubProps) {
 
                       <h5 className="text-sm font-black text-foreground">{item.subject}</h5>
                       <p className="text-xs text-muted-foreground line-clamp-2">{item.description}</p>
+
+                      {item.attachmentUrl && (
+                        <div className="pt-1">
+                          <a
+                            href={item.attachmentUrl}
+                            download={item.attachmentName || 'evidence_document'}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold transition-colors"
+                          >
+                            <FileText className="h-3 w-3 text-primary" />
+                            <span>Attached Document: {item.attachmentName || 'View Document'}</span>
+                            <ExternalLink className="h-2.5 w-2.5 ml-0.5 text-muted-foreground" />
+                          </a>
+                        </div>
+                      )}
 
                       {item.adminResponse && (
                         <div className="mt-2 p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs font-semibold text-emerald-800 dark:text-emerald-300">

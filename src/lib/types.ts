@@ -1864,7 +1864,7 @@ export type SurveyResponse = {
   submittedAt?: string;
 };
 
-export type FeedbackCategory = 'Institutional Issue' | 'Grievance / Complaint' | 'Workplace Environment' | 'Suggestion / Improvement' | 'Harassment / Safety' | 'General Query';
+export type FeedbackCategory = 'Institutional Issue' | 'Grievance / Complaint' | 'Workplace Environment' | 'Suggestion / Improvement' | 'Harassment / Safety' | 'General Query' | 'Developer Feedback / Suggestion';
 export type FeedbackPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
 export type FeedbackStatus = 'Pending' | 'In Review' | 'Resolved' | 'Closed';
 
@@ -1878,12 +1878,15 @@ export type StaffFeedback = {
   staffPhone?: string;
   branchId: string;
   branchName?: string;
+  submitterRole?: string; // 'branch_admin' | 'staff' | 'student' | 'admin'
   targetStaffId?: string; // if reporting/complaining about a particular staff member
   targetStaffName?: string; // name of that particular staff member
   category: FeedbackCategory;
   priority: FeedbackPriority;
   subject: string;
   description: string;
+  attachmentUrl?: string; // document/evidence data URL or link
+  attachmentName?: string; // document file name
   isAnonymous?: boolean;
   status: FeedbackStatus;
   adminResponse?: string;

@@ -36,12 +36,14 @@ import {
   Eye,
   FileCheck,
   ExternalLink,
+  MessageSquare,
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { hasPermission } from '@/lib/permission-presets';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
+import { StaffFeedbackHub } from '@/components/staff-documents/staff-feedback-hub';
 import { VendorAdvanceRequestDialog } from '@/components/advances/vendor-advance-request-dialog';
 import { ClearAdvanceBillDialog } from '@/components/advances/clear-advance-bill-dialog';
 import { useFirestore } from '@/firebase';
@@ -488,6 +490,13 @@ export function StaffSelfServiceDashboard() {
                 <span>Vendor Advances & Bills ({myAdvances.length})</span>
               </TabsTrigger>
             )}
+            <TabsTrigger
+              value="feedback"
+              className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+            >
+              <MessageSquare className="h-3.5 w-3.5 text-indigo-500" />
+              <span>Feedback &amp; Grievances</span>
+            </TabsTrigger>
           </TabsList>
 
           <div className="flex items-center gap-2">
@@ -1063,6 +1072,11 @@ export function StaffSelfServiceDashboard() {
             </Card>
           </TabsContent>
         )}
+
+        {/* TAB 5: FEEDBACK, COMPLAINTS & GRIEVANCES */}
+        <TabsContent value="feedback" className="mt-0">
+          <StaffFeedbackHub currentEmployee={matchedEmployee} />
+        </TabsContent>
       </Tabs>
 
       {/* 4. OPERATIONAL CLEARANCE & DUTIES */}
