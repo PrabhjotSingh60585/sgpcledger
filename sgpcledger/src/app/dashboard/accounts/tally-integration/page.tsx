@@ -203,38 +203,73 @@ ${bodyData}
   const handleTestTallyPing = async () => {
     setIsTestingConnection(true);
     setConnectionStatus({ tested: false, connected: false });
-    try {
-      const res = await fetch('/api/tally', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'ping',
-          host: tallyHost.trim(),
-          port: Number(tallyPort) || 9000,
-        }),
-      });
+    const targetHost = tallyHost.trim() || '127.0.0.1';
+    const targetPort = Number(tallyPort) || 9000;
 
-      const data = await res.json();
-      if (data.connected) {
+    try {
+      // 1. Try server-side proxy route (/api/tally)
+      let isOnline = false;
+      let errMsg = '';
+      let rawInfo = '';
+
+      try {
+        const res = await fetch('/api/tally', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'ping',
+            host: targetHost,
+            port: targetPort,
+          }),
+        });
+
+        const data = await res.json();
+        if (data.connected) {
+          isOnline = true;
+          rawInfo = data.rawResponse || 'HTTP 200 OK';
+        } else {
+          errMsg = data.error || data.hint || '';
+        }
+      } catch (proxyErr: any) {
+        errMsg = proxyErr.message;
+      }
+
+      // 2. Client-side direct browser fallback if proxy failed (handles local intranet)
+      if (!isOnline && typeof window !== 'undefined') {
+        try {
+          const directPing = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Trial Balance</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
+          const directRes = await fetch(`http://${targetHost}:${targetPort}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/xml;charset=utf-8' },
+            body: directPing,
+          });
+          if (directRes.ok) {
+            isOnline = true;
+            rawInfo = await directRes.text();
+          }
+        } catch (_) {}
+      }
+
+      if (isOnline) {
         setConnectionStatus({
           tested: true,
           connected: true,
-          message: `Connected to TallyPrime on http://${tallyHost}:${tallyPort}`,
+          message: `Connected to TallyPrime on http://${targetHost}:${targetPort}`,
         });
         toast({
           title: 'TallyPrime Online! 🟢',
-          description: `Direct XML server responding on port ${tallyPort}.`,
+          description: `Direct XML server responding on port ${targetPort}. Ready for live sync.`,
         });
       } else {
         setConnectionStatus({
           tested: true,
           connected: false,
-          error: data.error || 'Connection failed',
+          error: errMsg || `Could not connect to TallyPrime on port ${targetPort}`,
         });
         toast({
           variant: 'destructive',
           title: 'Tally Connection Failed',
-          description: data.hint || data.error || 'Ensure TallyPrime is open with port 9000 enabled.',
+          description: `Port ${targetPort} is unreachable. Ensure TallyPrime is open with Connectivity Port ${targetPort} enabled.`,
         });
       }
     } catch (e: any) {
@@ -257,21 +292,48 @@ ${bodyData}
   const handlePushLiveToTally = async () => {
     setIsPushingLive(true);
     setLivePushResult(null);
-    try {
-      const res = await fetch('/api/tally', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'push',
-          host: tallyHost.trim(),
-          port: Number(tallyPort) || 9000,
-          xmlPayload: tallyXml,
-        }),
-      });
+    const targetHost = tallyHost.trim() || '127.0.0.1';
+    const targetPort = Number(tallyPort) || 9000;
 
-      const data = await res.json();
-      setLivePushResult(data);
-      if (data.success) {
+    try {
+      let pushData: any = null;
+
+      // 1. Try server-side proxy
+      try {
+        const res = await fetch('/api/tally', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'push',
+            host: targetHost,
+            port: targetPort,
+            xmlPayload: tallyXml,
+          }),
+        });
+        pushData = await res.json();
+      } catch (proxyErr: any) {
+        console.warn('Proxy push notice:', proxyErr);
+      }
+
+      // 2. Direct browser fallback if proxy failed
+      if ((!pushData || !pushData.success) && typeof window !== 'undefined') {
+        try {
+          const directRes = await fetch(`http://${targetHost}:${targetPort}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/xml;charset=utf-8' },
+            body: tallyXml,
+          });
+          const directText = await directRes.text();
+          pushData = {
+            success: directRes.ok && (directText.includes('<CREATED>') || !directText.includes('<LINEERROR>')),
+            targetUrl: `http://${targetHost}:${targetPort}`,
+            rawResponse: directText,
+          };
+        } catch (_) {}
+      }
+
+      setLivePushResult(pushData);
+      if (pushData && pushData.success) {
         toast({
           title: 'TallyPrime Synced Successfully! 🟢',
           description: `Vouchers and ledgers posted directly into your Tally company.`,
@@ -280,7 +342,7 @@ ${bodyData}
         toast({
           variant: 'destructive',
           title: 'Tally Push Notice',
-          description: data.error || 'Check response log below for Tally compiler message.',
+          description: pushData?.error || 'Check response log below for Tally compiler message.',
         });
       }
     } catch (e: any) {
