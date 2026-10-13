@@ -601,17 +601,17 @@ export function ImportFeeCollectionDialog({
               type="file"
               ref={fileInputRef}
               onChange={handleFileChange}
-              accept=".xlsx, .xls, .csv"
+              accept=".xlsx, .xls, .csv, .tsv, .ods, .txt"
               className="hidden"
             />
             <div className="h-14 w-14 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3">
               <FileSpreadsheet className="h-7 w-7" />
             </div>
             <h4 className="text-base font-black text-slate-900">
-              {file ? file.name : 'Select or Drop Fee Collection Report (.xlsx, .xls)'}
+              {file ? file.name : 'Select or Drop Fee Collection Report (.xlsx, .xls, .csv, .ods, .tsv)'}
             </h4>
             <p className="text-xs text-slate-500 max-w-md mt-1">
-              Supports columns: Admission No, Student Name, Receipt No, Receipt Date, Amount, Payment Mode, Ref No.
+              Supports Excel (.xlsx, .xls), CSV, TSV, OpenDocument (.ods), and text tables.
             </p>
             <div className="flex items-center gap-3 mt-4">
               <Button

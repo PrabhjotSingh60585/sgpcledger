@@ -760,6 +760,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
     const [startDate, setStartDate] = React.useState(format(startOfMonth(targetDate || new Date()), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = React.useState(format(endOfMonth(targetDate || new Date()), 'yyyy-MM-dd'));
     const [isStrictFiscal, setIsStrictFiscal] = React.useState(true); 
+    const [hideZeroActivityHeads, setHideZeroActivityHeads] = React.useState(false);
     const [refreshKey, setRefreshKey] = React.useState(0);
     const [isFinalizing, setIsFinalizing] = React.useState(false);
     const [overrides, setOverrides] = React.useState<SummaryOverrides>({
@@ -884,6 +885,16 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
 
             if (headExpensesInPeriod.length === 0 && advancesToIncludeForApproval.length === 0 && openingBalanceForHead === 0 && receivedInPeriodForHead === 0 && !hasAllotment) return;
 
+            // When "Hide Inactive Budget Heads" is toggled, hide budget heads not including in bank payments, previous advances, and request new advances
+            if (hideZeroActivityHeads) {
+                const hasBankPayments = headExpensesInPeriod.some(e => e.paymentMode === 'Bank' || Number(e.amount || 0) > 0);
+                const hasPreviousAdvances = (openingBalanceForHead > 0) || (receivedInPeriodForHead > 0);
+                const hasNewAdvanceRequest = advancesToIncludeForApproval.length > 0;
+                if (!hasBankPayments && !hasPreviousAdvances && !hasNewAdvanceRequest) {
+                    return;
+                }
+            }
+
             const totalExpenseForPeriod = headExpensesInPeriod.reduce((sum, exp) => sum + Number(exp.amount || 0), 0);
             const preApprovedForPeriod = openingBalanceForHead + receivedInPeriodForHead;
             const advMinusExpForPeriod = preApprovedForPeriod - totalExpenseForPeriod;
@@ -932,7 +943,7 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
             totalPrincipalApproval: rows.reduce((s, r) => s + (r.principalApprovalAmount || 0), 0),
             totalSgpcPermission: rows.reduce((s, r) => s + (r.sgpcPermissionAmount || 0), 0),
         };
-    }, [startDate, endDate, targetUser, reportOwnerId, parties, advances, expenses, isStrictFiscal, statusToFilter, refreshKey, FISCAL_2026_START]);
+    }, [startDate, endDate, targetUser, reportOwnerId, parties, advances, expenses, isStrictFiscal, hideZeroActivityHeads, statusToFilter, refreshKey, FISCAL_2026_START]);
 
     // Apply granular row-level and tile-level overrides
     const processedReportData = React.useMemo(() => {
@@ -1209,6 +1220,42 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
             }
         });
 
+        // Compute Consolidated Aggregates for Final Table TOTAL Row across all rows
+        const totals = processedReportData.rows.reduce((acc: any, r: ReportRow) => {
+            acc.approved += (r.approvedAmount || 0);
+            acc.utilized += (r.totalUtilized || 0);
+            acc.balance += (r.balance || 0);
+            acc.periodExp += (r.totalExpenseForPeriod || 0);
+            acc.periodPre += (r.preApprovedForPeriod || 0);
+            acc.periodNet += (r.advMinusExpForPeriod || 0);
+            acc.principal += (r.principalApprovalAmount || 0);
+            acc.sgpc += (r.sgpcPermissionAmount || 0);
+            (r.transactions || []).forEach((t: any) => {
+                const rawNum = parseFloat(String(t?.bankPaymentAmount || '').replace(/[^0-9.-]/g, '')) || 0;
+                acc.bankPayTotal += rawNum;
+            });
+            return acc;
+        }, { approved: 0, utilized: 0, balance: 0, periodExp: 0, periodPre: 0, periodNet: 0, principal: 0, sgpc: 0, bankPayTotal: 0 });
+
+        const totalRow: any[] = [
+            { content: '', styles: { fontStyle: 'bold', fillColor: [225, 231, 239] } },
+            { content: 'TOTAL / PORTFOLIO AGGREGATE', styles: { fontStyle: 'bold', fillColor: [225, 231, 239], textColor: [0, 0, 0] } },
+            { content: currencyFormatter.format(totals.approved), styles: { fontStyle: 'bold', fillColor: [225, 231, 239], halign: 'right' } },
+            { content: currencyFormatter.format(totals.utilized), styles: { fontStyle: 'bold', fillColor: [225, 231, 239], halign: 'right' } },
+            { content: currencyFormatter.format(totals.balance), styles: { fontStyle: 'bold', fillColor: [225, 231, 239], halign: 'right' } },
+            { content: currencyFormatter.format(totals.periodExp), styles: { fontStyle: 'bold', fillColor: [254, 226, 226], halign: 'right', textColor: [185, 28, 28] } },
+            { content: currencyFormatter.format(totals.periodPre), styles: { fontStyle: 'bold', fillColor: [225, 231, 239], halign: 'right' } },
+            { content: currencyFormatter.format(totals.periodNet), styles: { fontStyle: 'bold', fillColor: [225, 231, 239], halign: 'right', textColor: totals.periodNet >= 0 ? [21, 128, 61] : [185, 28, 28] } },
+            { content: '', styles: { fillColor: [225, 231, 239] } },
+            { content: currencyFormatter.format(totals.bankPayTotal), styles: { fontStyle: 'bold', fillColor: [225, 231, 239], halign: 'right' } },
+            ...(pdfSettings.showExpenseDetails ? [{ content: '', styles: { fillColor: [225, 231, 239] } }] : []),
+            { content: currencyFormatter.format(totals.principal), styles: { fontStyle: 'bold', fillColor: [225, 231, 239], halign: 'right' } },
+            { content: currencyFormatter.format(totals.sgpc), styles: { fontStyle: 'bold', fillColor: [225, 231, 239], halign: 'right' } },
+            { content: '', styles: { fillColor: [225, 231, 239] } }
+        ];
+
+        body.push(totalRow);
+
         (doc as any).autoTable({ 
             head, body,
             startY: (doc as any).lastAutoTable?.finalY ? (doc as any).lastAutoTable.finalY + 20 : 130, 
@@ -1308,6 +1355,30 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                 ];
             });
         });
+
+        const excelTotals = processedReportData.rows.reduce((acc: any, r: any) => {
+            acc.approved += (r.approvedAmount || 0);
+            acc.utilized += (r.totalUtilized || 0);
+            acc.balance += (r.balance || 0);
+            acc.periodExp += (r.totalExpenseForPeriod || 0);
+            acc.periodPre += (r.preApprovedForPeriod || 0);
+            acc.periodNet += (r.advMinusExpForPeriod || 0);
+            acc.principal += (r.principalApprovalAmount || 0);
+            acc.sgpc += (r.sgpcPermissionAmount || 0);
+            (r.transactions || []).forEach((t: any) => {
+                const rawNum = parseFloat(String(t?.bankPaymentAmount || '').replace(/[^0-9.-]/g, '')) || 0;
+                acc.bankPayTotal += rawNum;
+            });
+            return acc;
+        }, { approved: 0, utilized: 0, balance: 0, periodExp: 0, periodPre: 0, periodNet: 0, principal: 0, sgpc: 0, bankPayTotal: 0 });
+
+        tableRows.push([
+            'TOTAL', 'PORTFOLIO AGGREGATE',
+            excelTotals.approved, excelTotals.utilized, excelTotals.balance,
+            excelTotals.periodExp, excelTotals.periodPre, excelTotals.periodNet,
+            '', excelTotals.bankPayTotal, '',
+            excelTotals.principal, excelTotals.sgpc, ''
+        ]);
 
         const worksheet = XLSX.utils.aoa_to_sheet([
             ...headerRows,
@@ -1445,14 +1516,21 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                             <button type="button" onClick={() => setSummaryDatePreset('quarter')} className="text-[10px] font-black uppercase px-3 py-1 rounded-xl bg-muted hover:bg-primary/10 hover:text-primary transition-colors">Current Quarter</button>
                             <button type="button" onClick={() => setSummaryDatePreset('fiscal')} className="text-[10px] font-black uppercase px-3 py-1 rounded-xl bg-muted hover:bg-primary/10 hover:text-primary transition-colors">FY 2026-27</button>
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 items-end">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
                             <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">Audit Cycle From</Label><input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner p-3 w-full text-slate-900" /></div>
                             <div className="grid gap-2"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1 tracking-widest">Audit Cycle To</Label><input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="h-12 rounded-2xl bg-muted/50 border-none font-bold shadow-inner p-3 w-full text-slate-900" /></div>
-                            <div className="md:col-span-2 flex items-center justify-center p-6 rounded-[2rem] border-2 border-dashed bg-orange-50/30 border-orange-200 gap-6">
+                            <div className="flex items-center justify-center p-4 rounded-[2rem] border-2 border-dashed bg-orange-50/30 border-orange-200 gap-4">
                                 <Switch id="fiscal-strict-mode" checked={isStrictFiscal} onCheckedChange={setIsStrictFiscal} className="data-[state=checked]:bg-orange-500" />
-                                <div className="space-y-1">
-                                    <Label htmlFor="fiscal-strict-mode" className="text-sm font-black text-orange-900 uppercase">Strict Fiscal 2026 Integrity</Label>
-                                    <p className="text-[9px] font-black uppercase text-orange-700/60 tracking-tighter">Only count spends logged after April 1st, 2026</p>
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="fiscal-strict-mode" className="text-xs font-black text-orange-900 uppercase">Strict Fiscal 2026</Label>
+                                    <p className="text-[9px] font-black uppercase text-orange-700/60 tracking-tighter">Only spends after Apr 1, 2026</p>
+                                </div>
+                            </div>
+                            <div className="flex items-center justify-center p-4 rounded-[2rem] border-2 border-dashed bg-blue-50/40 border-blue-200 gap-4">
+                                <Switch id="hide-zero-heads-mode" checked={hideZeroActivityHeads} onCheckedChange={setHideZeroActivityHeads} className="data-[state=checked]:bg-blue-600" />
+                                <div className="space-y-0.5">
+                                    <Label htmlFor="hide-zero-heads-mode" className="text-xs font-black text-blue-900 uppercase">Hide Inactive Budget Heads</Label>
+                                    <p className="text-[9px] font-black uppercase text-blue-700/60 tracking-tighter">Only show Bank Payments, Prior Advances & New Requests</p>
                                 </div>
                             </div>
                         </div>

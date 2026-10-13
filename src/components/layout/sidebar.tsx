@@ -342,6 +342,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਖਾਤਾ-ਬਹੀ' : 'Accounts',
           icon: Building2,
           color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
+          duty: 'canManageBankDetails',
           featureId: 'accounts',
         },
         {
@@ -349,6 +350,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਬੈਂਕਿੰਗ' : 'Banking',
           icon: Landmark,
           color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-blue-800',
+          duty: 'canManageBankDetails',
           featureId: 'bank',
           subItems: [
             { href: '/dashboard/banking?tab=brs', label: isPunjabi ? 'ਬੈਂਕ ਮਿਲਾਨ' : 'BRS Reconciliation', icon: Scale, featureId: 'brs' },
@@ -357,9 +359,9 @@ export function AppSidebar() {
           ]
         },
         { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ' : (isAdmin ? 'Advance Audit' : 'Advances'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
-        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ' : 'Fleet', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', featureId: 'fleet' },
-        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', featureId: 'fee' },
-        { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ' : 'Budgets', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', featureId: 'budgets' },
+        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ' : 'Fleet', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' },
+        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
+        { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ' : 'Budgets', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
         { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ' : 'Grants', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
       ]
     },
@@ -371,6 +373,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਡਾਕ' : 'Communication',
           icon: Send,
           color: 'bg-gradient-to-br from-sky-400 via-indigo-500 to-purple-700',
+          duty: 'canManageDispatch',
           featureId: 'communication',
         },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'Workflows', icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', roles: ['admin'], featureId: 'workflows' },
@@ -543,16 +546,21 @@ export function AppSidebar() {
       )}
 
       <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-6 md:space-y-8 pt-2 md:pt-4">
-        {navGroups.map((group) => (
-          <SidebarGroup key={group.label} className="p-0">
-            <SidebarGroupLabel className="text-[8px] md:text-[9px] font-black uppercase text-white/20 tracking-[0.4em] px-4 mb-2 md:mb-3">
-              {group.label}
-            </SidebarGroupLabel>
-            <SidebarMenu className="gap-1 md:gap-1.5">
-              {group.items.map(renderItem)}
-            </SidebarMenu>
-          </SidebarGroup>
-        ))}
+        {navGroups.map((group) => {
+          const visibleItems = group.items.map(renderItem).filter(Boolean);
+          if (visibleItems.length === 0) return null;
+
+          return (
+            <SidebarGroup key={group.label} className="p-0">
+              <SidebarGroupLabel className="text-[8px] md:text-[9px] font-black uppercase text-white/20 tracking-[0.4em] px-4 mb-2 md:mb-3">
+                {group.label}
+              </SidebarGroupLabel>
+              <SidebarMenu className="gap-1 md:gap-1.5">
+                {visibleItems}
+              </SidebarMenu>
+            </SidebarGroup>
+          );
+        })}
       </SidebarContent>
 
       <SidebarFooter className="p-4 md:p-6 mt-auto">

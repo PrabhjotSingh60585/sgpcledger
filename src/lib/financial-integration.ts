@@ -11,6 +11,7 @@ import {
   GolakCount,
   FiscalBudget,
   Employee,
+  Party,
 } from '@/lib/types';
 import { SGPC_PREDEFINED_BUDGET_HEADS, SgpcBudgetHeadTemplate } from '@/app/dashboard/budgets/budget-heads-data';
 
@@ -94,10 +95,15 @@ export interface BudgetVsActualItem {
  * Determine Indian / SGPC Fiscal Year from a date string (April 1 to March 31)
  */
 export function getFiscalYear(dateStr?: string | null): string {
-  if (!dateStr) return '2026-2027';
+  const fallbackFY = () => {
+    const n = new Date();
+    const y = n.getFullYear();
+    return n.getMonth() + 1 >= 4 ? `${y}-${y + 1}` : `${y - 1}-${y}`;
+  };
+  if (!dateStr) return fallbackFY();
   try {
     const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return '2026-2027';
+    if (isNaN(d.getTime())) return fallbackFY();
     const year = d.getFullYear();
     const month = d.getMonth() + 1; // 1-12
     if (month >= 4) {
@@ -106,7 +112,7 @@ export function getFiscalYear(dateStr?: string | null): string {
       return `${year - 1}-${year}`;
     }
   } catch {
-    return '2026-2027';
+    return fallbackFY();
   }
 }
 
@@ -129,10 +135,18 @@ export function getFiscalQuarter(dateStr?: string | null): 'Q1' | 'Q2' | 'Q3' | 
 }
 
 export function getMonthKeyAndName(dateStr?: string | null): { monthKey: string; monthName: string } {
-  if (!dateStr) return { monthKey: '2026-04', monthName: 'April 2026' };
+  const fallbackMonth = () => {
+    const n = new Date();
+    const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    return {
+      monthKey: `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`,
+      monthName: `${names[n.getMonth()]} ${n.getFullYear()}`,
+    };
+  };
+  if (!dateStr) return fallbackMonth();
   try {
     const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return { monthKey: '2026-04', monthName: 'April 2026' };
+    if (isNaN(d.getTime())) return fallbackMonth();
     const monthNames = [
       'January', 'February', 'March', 'April', 'May', 'June',
       'July', 'August', 'September', 'October', 'November', 'December'
@@ -145,7 +159,7 @@ export function getMonthKeyAndName(dateStr?: string | null): { monthKey: string;
       monthName: `${monthNames[m]} ${y}`,
     };
   } catch {
-    return { monthKey: '2026-04', monthName: 'April 2026' };
+    return fallbackMonth();
   }
 }
 
@@ -165,7 +179,8 @@ export function matchTransactionToBudgetHead(
   budgetHeadId: string | undefined,
   titleOrDesc: string,
   type: 'income' | 'expense',
-  availableBudgets: FiscalBudget[] = []
+  availableBudgets: FiscalBudget[] = [],
+  availableParties: Party[] = []
 ): { budgetHeadId: string; budgetHeadName: string; category: string } {
   const normTitle = normalize(titleOrDesc);
 
@@ -192,6 +207,25 @@ export function matchTransactionToBudgetHead(
         budgetHeadName: `${directTemplate.punjabiName} (${directTemplate.englishName})`,
         category: directTemplate.category,
       };
+    }
+
+    // 1b. Direct match by party ID/name against live Budget Head / Grant
+    // allocations. POs, advances and expenses reference these party IDs as
+    // their budgetHeadId/partyId, so grant-funded spending attributes to the
+    // grant itself instead of falling through to keyword heuristics.
+    if (availableParties.length) {
+      const normKey = normalize(budgetHeadId);
+      const party = availableParties.find(
+        p =>
+          (p.type === 'Budget Head' || p.type === 'Grant') &&
+          (normalize(p.id) === normKey || normalize(p.name) === normKey)
+      );
+      if (party) {
+        // Derive the report category from the party name via the same chain
+        // (fiscal budget name match, then keyword heuristics).
+        const derived = matchTransactionToBudgetHead(undefined, party.name, type, availableBudgets);
+        return { budgetHeadId: party.id, budgetHeadName: party.name, category: derived.category };
+      }
     }
   }
 
@@ -284,6 +318,8 @@ export interface BuildFinancialLedgerInput {
   salaries?: Salary[];
   employees?: Employee[];
   fiscalBudgets?: FiscalBudget[];
+  /** Live Budget Head / Grant parties — enables grant & budget-head attribution. */
+  parties?: Party[];
   branchId?: string | null;
 }
 
@@ -306,6 +342,7 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     salaries = [],
     employees = [],
     fiscalBudgets = [],
+    parties = [],
     branchId,
   } = input;
 
@@ -508,7 +545,8 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       po.budgetHeadId,
       po.purpose || itemsSummary,
       'expense',
-      fiscalBudgets
+      fiscalBudgets,
+      parties
     );
 
     expenditureTransactions.push({
@@ -550,10 +588,11 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
     const { monthKey, monthName } = getMonthKeyAndName(expDate);
 
     const matchedHead = matchTransactionToBudgetHead(
-      undefined,
+      exp.partyId,
       exp.description,
       'expense',
-      fiscalBudgets
+      fiscalBudgets,
+      parties
     );
 
     expenditureTransactions.push({
@@ -656,7 +695,8 @@ export function buildIntegratedFinancialLedger(input: BuildFinancialLedgerInput)
       adv.budgetHeadId,
       adv.purpose || adv.budget || 'Advance Disbursement',
       'expense',
-      fiscalBudgets
+      fiscalBudgets,
+      parties
     );
 
     expenditureTransactions.push({
@@ -750,7 +790,7 @@ export function filterTransactionsByPeriod(
  */
 export function computeIncomeAndExpenditureStatement(
   allTransactions: FinancialTransaction[],
-  fiscalYear: string = '2026-2027',
+  fiscalYear: string = getFiscalYear(),
   periodType: 'all' | 'Q1' | 'Q2' | 'Q3' | 'Q4' | string = 'all'
 ): PeriodSummary {
   const filtered = filterTransactionsByPeriod(allTransactions, fiscalYear, periodType);
@@ -788,7 +828,7 @@ export function computeIncomeAndExpenditureStatement(
 export function computeBudgetVsActual(
   fiscalBudgets: FiscalBudget[],
   transactions: FinancialTransaction[],
-  fiscalYear: string = '2026-2027'
+  fiscalYear: string = getFiscalYear()
 ): BudgetVsActualItem[] {
   const fyBudgets = (fiscalBudgets || []).filter(b => b.fiscalYear === fiscalYear);
   const fyTransactions = transactions.filter(t => t.fiscalYear === fiscalYear);

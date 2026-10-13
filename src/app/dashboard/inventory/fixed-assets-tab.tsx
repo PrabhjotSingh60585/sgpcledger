@@ -228,6 +228,78 @@ export function FixedAssetsTab() {
   const [activeMaintenanceDialog, setActiveMaintenanceDialog] = React.useState<FixedAsset | null>(null);
   const [activeDisposalDialog, setActiveDisposalDialog] = React.useState<FixedAsset | null>(null);
 
+  // Custom Categories & Asset Names Store
+  const [customCategories, setCustomCategories] = React.useState<string[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem('sgpc_custom_asset_categories');
+        return stored ? JSON.parse(stored) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    return [];
+  });
+
+  const [customAssetNames, setCustomAssetNames] = React.useState<string[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem('sgpc_custom_asset_names');
+        return stored ? JSON.parse(stored) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    return [];
+  });
+
+  const [isCategoryManagerOpen, setIsCategoryManagerOpen] = React.useState(false);
+  const [newCategoryName, setNewCategoryName] = React.useState('');
+  const [newAssetPresetName, setNewAssetPresetName] = React.useState('');
+
+  const handleAddCustomCategory = (catName: string) => {
+    const trimmed = catName.trim();
+    if (!trimmed) return;
+    if (Object.keys(CATEGORY_DEFAULTS).includes(trimmed) || customCategories.includes(trimmed)) {
+      toast({ title: 'Category Exists', description: `"${trimmed}" already exists.` });
+      return;
+    }
+    const updated = [...customCategories, trimmed];
+    setCustomCategories(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sgpc_custom_asset_categories', JSON.stringify(updated));
+    }
+    toast({ title: 'Category Added', description: `New category "${trimmed}" created.` });
+    setNewCategoryName('');
+  };
+
+  const handleAddCustomAssetName = (assetName: string) => {
+    const trimmed = assetName.trim();
+    if (!trimmed) return;
+    if (customAssetNames.includes(trimmed)) {
+      toast({ title: 'Asset Name Exists', description: `"${trimmed}" already in presets.` });
+      return;
+    }
+    const updated = [...customAssetNames, trimmed];
+    setCustomAssetNames(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('sgpc_custom_asset_names', JSON.stringify(updated));
+    }
+    toast({ title: 'Asset Name Preset Added', description: `"${trimmed}" added to presets.` });
+    setNewAssetPresetName('');
+  };
+
+  const allAvailableCategories = React.useMemo(() => {
+    const defaultCats = Object.keys(CATEGORY_DEFAULTS);
+    const existingInAssets = fixedAssets.map(a => a.category).filter(Boolean);
+    return Array.from(new Set([...defaultCats, ...customCategories, ...existingInAssets]));
+  }, [customCategories, fixedAssets]);
+
+  const allAvailableAssetNames = React.useMemo(() => {
+    const existingInAssets = fixedAssets.map(a => a.name).filter(Boolean);
+    return Array.from(new Set([...customAssetNames, ...existingInAssets]));
+  }, [customAssetNames, fixedAssets]);
+
   // Form State for Add / Edit
   const [isAddDialogOpen, setIsAddDialogOpen] = React.useState(false);
   const [editingAssetId, setEditingAssetId] = React.useState<string | null>(null);
@@ -576,6 +648,17 @@ export function FixedAssetsTab() {
 
           {canManageStock && (
             <Button
+              onClick={() => setIsCategoryManagerOpen(true)}
+              variant="outline"
+              className="h-10 px-4 rounded-xl border font-bold text-xs uppercase tracking-wider bg-white dark:bg-slate-900 shadow-sm hover:bg-amber-500/10 hover:text-amber-600 border-amber-500/30"
+            >
+              <Tag className="h-4 w-4 mr-1.5 text-amber-500" />
+              Manage Categories & Presets
+            </Button>
+          )}
+
+          {canManageStock && (
+            <Button
               onClick={handleOpenAddDialog}
               className="h-10 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-md active:scale-95 transition-all"
             >
@@ -680,12 +763,12 @@ export function FixedAssetsTab() {
         <div className="flex items-center gap-2">
           <Filter className="h-3.5 w-3.5 text-muted-foreground" />
           <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-            <SelectTrigger className="h-10 w-44 rounded-xl text-xs font-bold bg-muted/40 border-none shadow-inner">
+            <SelectTrigger className="h-10 w-48 rounded-xl text-xs font-bold bg-muted/40 border-none shadow-inner">
               <SelectValue placeholder="All Categories" />
             </SelectTrigger>
             <SelectContent className="rounded-2xl shadow-2xl">
               <SelectItem value="all">All Categories</SelectItem>
-              {Object.keys(CATEGORY_DEFAULTS).map((cat) => (
+              {allAvailableCategories.map((cat) => (
                 <SelectItem key={cat} value={cat}>
                   {cat}
                 </SelectItem>
@@ -1073,24 +1156,46 @@ export function FixedAssetsTab() {
           <form onSubmit={handleSaveAsset} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Asset Name / Description*</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Asset Name / Description*</Label>
+                  {allAvailableAssetNames.length > 0 && (
+                    <span className="text-[9px] text-muted-foreground font-semibold">
+                      Type name or select from {allAvailableAssetNames.length} presets
+                    </span>
+                  )}
+                </div>
                 <Input
                   required
+                  list="asset-names-preset-list"
                   placeholder="e.g. Cummins 125 KVA Silent Diesel Generator"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="h-11 rounded-xl bg-muted/40 border-none font-bold text-xs shadow-inner"
                 />
+                <datalist id="asset-names-preset-list">
+                  {allAvailableAssetNames.map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+                </datalist>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Asset Category*</Label>
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Asset Category*</Label>
+                  <button
+                    type="button"
+                    onClick={() => setIsCategoryManagerOpen(true)}
+                    className="text-[9px] font-bold text-amber-600 hover:underline uppercase tracking-wider"
+                  >
+                    + Add New Category
+                  </button>
+                </div>
                 <Select value={category} onValueChange={(val) => handleCategoryChange(val as AssetCategory)}>
                   <SelectTrigger className="h-11 rounded-xl bg-muted/40 border-none font-bold text-xs shadow-inner">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="rounded-2xl shadow-2xl">
-                    {Object.keys(CATEGORY_DEFAULTS).map((cat) => (
+                  <SelectContent className="rounded-2xl shadow-2xl max-h-64">
+                    {allAvailableCategories.map((cat) => (
                       <SelectItem key={cat} value={cat}>
                         {cat}
                       </SelectItem>
@@ -1477,6 +1582,169 @@ export function FixedAssetsTab() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Categories & Asset Names Presets Management Dialog */}
+      <Dialog open={isCategoryManagerOpen} onOpenChange={setIsCategoryManagerOpen}>
+        <DialogContent className="sm:max-w-[550px] rounded-[2.5rem] p-6 bg-white dark:bg-slate-900 border-none shadow-2xl text-slate-900 dark:text-slate-100">
+          <DialogHeader className="pb-3 border-b">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-amber-500/10 flex items-center justify-center text-amber-500">
+                <Tag className="h-5 w-5" />
+              </div>
+              <div>
+                <DialogTitle className="text-base font-black uppercase tracking-tight">
+                  Asset Categories & Name Presets
+                </DialogTitle>
+                <DialogDescription className="text-xs text-muted-foreground">
+                  Define custom institutional asset categories and standardized item names for faster registration.
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+
+          <div className="space-y-6 pt-3 max-h-[70vh] overflow-y-auto pr-1">
+            {/* Add Custom Category Section */}
+            <div className="p-4 rounded-2xl bg-muted/40 space-y-3">
+              <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <PlusCircle className="h-3.5 w-3.5 text-amber-500" />
+                Add New Fixed Asset Category
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  placeholder="e.g. Solar Energy Infrastructure / Gym Equipment"
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustomCategory(newCategoryName);
+                    }
+                  }}
+                  className="h-10 rounded-xl bg-white dark:bg-slate-800 border-none font-medium text-xs shadow-inner"
+                />
+                <Button
+                  type="button"
+                  onClick={() => handleAddCustomCategory(newCategoryName)}
+                  className="h-10 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs uppercase shrink-0"
+                >
+                  Add
+                </Button>
+              </div>
+
+              {/* List of Custom Categories */}
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[9px] font-bold uppercase text-muted-foreground block">
+                  Active Custom Categories ({customCategories.length})
+                </span>
+                {customCategories.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground italic">No custom categories added yet. Default categories are active.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {customCategories.map((cat) => (
+                      <Badge
+                        key={cat}
+                        variant="secondary"
+                        className="rounded-xl px-2.5 py-1 text-xs font-bold flex items-center gap-1.5 bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20"
+                      >
+                        {cat}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = customCategories.filter((c) => c !== cat);
+                            setCustomCategories(updated);
+                            if (typeof window !== 'undefined') {
+                              localStorage.setItem('sgpc_custom_asset_categories', JSON.stringify(updated));
+                            }
+                          }}
+                          className="hover:text-rose-600 ml-1 text-xs"
+                          title="Remove Category"
+                        >
+                          ×
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Add Asset Name Presets Section */}
+            <div className="p-4 rounded-2xl bg-muted/40 space-y-3">
+              <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                <Boxes className="h-3.5 w-3.5 text-sky-500" />
+                Standard Asset Name / Item Presets
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  placeholder="e.g. Daikin 2-Ton Inverter AC / Mahindra Bolero Camper"
+                  value={newAssetPresetName}
+                  onChange={(e) => setNewAssetPresetName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddCustomAssetName(newAssetPresetName);
+                    }
+                  }}
+                  className="h-10 rounded-xl bg-white dark:bg-slate-800 border-none font-medium text-xs shadow-inner"
+                />
+                <Button
+                  type="button"
+                  onClick={() => handleAddCustomAssetName(newAssetPresetName)}
+                  className="h-10 px-4 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs uppercase shrink-0"
+                >
+                  Save Preset
+                </Button>
+              </div>
+
+              {/* List of Custom Asset Name Presets */}
+              <div className="space-y-1.5 pt-1">
+                <span className="text-[9px] font-bold uppercase text-muted-foreground block">
+                  Saved Asset Name Presets ({customAssetNames.length})
+                </span>
+                {customAssetNames.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground italic">Add common item names to auto-suggest when registering new assets.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                    {customAssetNames.map((item) => (
+                      <Badge
+                        key={item}
+                        variant="secondary"
+                        className="rounded-xl px-2.5 py-1 text-xs font-medium flex items-center gap-1.5 bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20"
+                      >
+                        {item}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = customAssetNames.filter((n) => n !== item);
+                            setCustomAssetNames(updated);
+                            if (typeof window !== 'undefined') {
+                              localStorage.setItem('sgpc_custom_asset_names', JSON.stringify(updated));
+                            }
+                          }}
+                          className="hover:text-rose-600 ml-1 text-xs"
+                          title="Remove Preset"
+                        >
+                          ×
+                        </button>
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="pt-2">
+            <Button
+              type="button"
+              onClick={() => setIsCategoryManagerOpen(false)}
+              className="rounded-xl font-bold px-6 bg-slate-900 text-white hover:bg-slate-800"
+            >
+              Done
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

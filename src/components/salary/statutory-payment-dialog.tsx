@@ -66,20 +66,24 @@ export function StatutoryPaymentDialog({
     let tdsContributors = 0;
 
     (salaries || []).forEach((s) => {
-      const epf = Number(s.epfDeduction) || 0;
-      const empEpf = Number(s.employerEpf) || Math.round(epf / 2);
-      const esi = Number(s.esiDeduction) || 0;
-      const empEsi = Number(s.employerEsi) || esi;
+      const epf = Math.round(Number(s.epfDeduction || s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0));
+      const empEpf = Math.round(Number(s.employerEpf || s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0));
+      const esi = Math.round(Number(s.esiDeduction || s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0));
+      const empEsi = Math.round(Number(s.employerEsi || s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0));
       const tds = Number(s.tdsDeduction) || 0;
 
-      if (epf > 0) {
+      // EPF: count a contributor if EITHER the employee or employer share exists,
+      // and derive a missing employer share from the employee side when absent.
+      if (epf > 0 || empEpf > 0) {
+        const empEpfResolved = empEpf > 0 ? empEpf : Math.round(epf / 2);
         totalEmployeeEpf += epf;
-        totalEmployerEpf += empEpf;
+        totalEmployerEpf += empEpfResolved;
         epfContributors++;
       }
-      if (esi > 0) {
+      if (esi > 0 || empEsi > 0) {
+        const empEsiResolved = empEsi > 0 ? empEsi : esi;
         totalEmployeeEsi += esi;
-        totalEmployerEsi += empEsi;
+        totalEmployerEsi += empEsiResolved;
         esiContributors++;
       }
       if (tds > 0) {

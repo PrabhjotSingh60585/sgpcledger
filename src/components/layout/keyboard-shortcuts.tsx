@@ -43,7 +43,18 @@ export function KeyboardShortcuts() {
             if (shortcut) {
                 event.preventDefault();
                 
-                if (shortcut.path) {
+                if (shortcut.action === 'openStaffProfileUpdate') {
+                    if (typeof window !== 'undefined') {
+                        window.dispatchEvent(new CustomEvent('sgpc-open-staff-profile-update'));
+                    }
+                    if (pathname !== '/dashboard/profile') {
+                        router.push('/dashboard/profile');
+                    }
+                    toast({
+                        title: 'Staff Profile Dossier',
+                        description: 'Opening staff profile editor...',
+                    });
+                } else if (shortcut.path) {
                     if (pathname !== shortcut.path) {
                          router.push(shortcut.path);
                          toast({

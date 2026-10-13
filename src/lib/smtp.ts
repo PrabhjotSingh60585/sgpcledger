@@ -264,15 +264,16 @@ export function getActiveSmtpCredentials(): {
   if (!fromEmail) fromEmail = envFile.SGPC_NOREPLY_EMAIL || envFile.GMAIL_USER || envFile.SMTP_USER || '';
   if (!fromName) fromName = envFile.SGPC_FROM_NAME || 'SGPC LEDGER';
 
-  // 4. Check permanent smtp-config.json and bundled fallback
-  if (!user && permanentConfig?.user) user = permanentConfig.user;
-  if (!pass && permanentConfig?.pass) pass = permanentConfig.pass;
+  // 4. Check permanent smtp-config.json and bundled fallback (host only — that
+  // file intentionally ships with empty user/pass so stale secrets can never
+  // shadow a real credential).
   if ((!host || host === 'smtp.gmail.com') && permanentConfig?.host) host = permanentConfig.host;
-  if ((!port || port === 465 || port === 587) && permanentConfig?.port) port = permanentConfig.port;
   if (!fromEmail && permanentConfig?.fromEmail) fromEmail = permanentConfig.fromEmail;
   if ((!fromName || fromName === 'SGPC LEDGER') && permanentConfig?.fromName) fromName = permanentConfig.fromName;
 
   if (!host) host = 'smtp.gmail.com';
+  // Respect the explicitly chosen port (465 vs 587). Only fall back when
+  // nothing was resolved at all.
   if (!port) port = 587;
 
   const cleanUser = user.trim();
@@ -334,6 +335,14 @@ export async function fetchCloudSmtpConfig(force = false): Promise<Partial<SmtpC
     // 2. Fallback to system_settings/email_gateway
     if (!docSnap.exists) {
       docSnap = await adminDb.collection('system_settings').doc('email_gateway').get();
+    }
+
+    // 3. Fallbacks written by the Super Control plane
+    if (!docSnap.exists) {
+      docSnap = await adminDb.collection('system_settings').doc('smtp_config').get();
+    }
+    if (!docSnap.exists) {
+      docSnap = await adminDb.collection('system_settings').doc('smtp_settings').get();
     }
 
     if (!docSnap.exists) {
@@ -420,9 +429,11 @@ export function createSmtpTransporter(config: SmtpConfig) {
   const host = (config.host || 'smtp.gmail.com').trim();
   const port = Number(config.port) || 587;
   const isSecure = port === 465 || (config.secure !== undefined ? !!config.secure : false);
-  const connectionTimeout = 15000;
-  const greetingTimeout = 15000;
-  const socketTimeout = 20000;
+  // Shorter than the serverless function ceiling so a blocked SMTP port on
+  // Vercel surfaces as a clear transport error instead of a hung request.
+  const connectionTimeout = Number(process.env.SMTP_CONNECTION_TIMEOUT_MS) || 9000;
+  const greetingTimeout = Number(process.env.SMTP_GREETING_TIMEOUT_MS) || 9000;
+  const socketTimeout = Number(process.env.SMTP_SOCKET_TIMEOUT_MS) || 12000;
   const cleanUser = (config.user || '').trim();
   const cleanPass = (config.pass || '').replace(/[\s"'-]+/g, '');
 
@@ -479,6 +490,8 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
     const effectivePass = (config?.pass || creds.pass || '').replace(/[\s"'-]+/g, '');
     const effectiveHost = (config?.host || creds.host || 'smtp.gmail.com').trim();
     const initialPort = Number(config?.port) || creds.port || 587;
+    // Bounds the whole verify (both ports) so serverless functions never hang.
+    const connectionTimeoutMs = Number(process.env.SMTP_CONNECTION_TIMEOUT_MS) || 9000;
 
     if (!isUsableSmtpCredential(effectiveUser, effectivePass)) {
       return {
@@ -501,7 +514,12 @@ export async function verifySmtpCredentials(config?: Partial<SmtpConfig>): Promi
         fromEmail: config?.fromEmail || creds.fromEmail,
       };
       const transporter = createSmtpTransporter(primaryConfig);
-      await transporter.verify();
+      await Promise.race([
+        transporter.verify(),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error(`SMTP verify timed out after ${connectionTimeoutMs}ms (${effectiveHost}:${initialPort}). The network may be blocking outbound SMTP — check firewall/Vercel egress or switch to port 465.`)), connectionTimeoutMs)
+        ),
+      ]);
 
       return {
         success: true,
@@ -600,7 +618,10 @@ export async function sendSmtpMail(
     }
 
     const fromName = mail.fromName || config.fromName || 'SGPC LEDGER';
-    const fromEmail = mail.fromEmail || config.fromEmail || cleanUser || 'babaajapalsingh@gmail.com';
+    // Never fall back to another mailbox: Gmail rejects (or rewrites) a From
+    // header that doesn't match the authenticated account, which silently
+    // breaks delivery reporting. The authenticated user is always valid.
+    const fromEmail = mail.fromEmail || config.fromEmail || cleanUser;
     const replyTo = mail.replyTo || `"${fromName} Support" <${fromEmail}>`;
 
     const isConsumerGmail =

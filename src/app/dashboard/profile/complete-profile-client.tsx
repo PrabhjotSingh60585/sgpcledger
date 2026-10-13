@@ -27,8 +27,15 @@ import {
   Phone,
   MapPin,
   Users,
+  Lock,
+  LockKeyhole,
+  CalendarCheck,
+  Clock,
+  Send,
+  ShieldAlert,
 } from 'lucide-react';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
+import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
 import { UploadStaffDocumentDialog } from '@/components/staff-documents/upload-staff-document-dialog';
 import { StaffFeedbackHub } from '@/components/staff-documents/staff-feedback-hub';
 import { format, parseISO, isValid } from 'date-fns';
@@ -86,6 +93,8 @@ export function CompleteProfileClient({
     employees,
     staffDocuments,
     salaries,
+    leaveRequests,
+    staffProfileUpdateRequests,
     currentUserRole,
     userPermissionOverrides,
     getGroupName,
@@ -258,21 +267,32 @@ export function CompleteProfileClient({
     );
   }, [currentUser, currentUserProfile, myEmployee, targetEmployeeId]);
 
-  const isSalaryLocked = React.useMemo(() => {
-    const isNonAdminViewer = !currentUserRole || !['admin', 'branch', 'superadmin'].includes(currentUserRole.toLowerCase());
+  // Salary particulars can be viewed by the employee themselves, or by authorized roles (admin, branch, hr, etc.)
+  // If targetEmployeeId is viewed by an unauthorized user who is NOT self, it's restricted.
+  const isSalaryRestricted = React.useMemo(() => {
+    const isNonAdminViewer = !currentUserRole || !['admin', 'branch', 'superadmin', 'hr', 'payroll_officer'].includes(currentUserRole.toLowerCase());
     return Boolean(targetEmployeeId) && isNonAdminViewer && !isSelfProfile;
   }, [currentUserRole, isSelfProfile, targetEmployeeId]);
-  const canViewSalary = hasPermission(
-    'canManageSalary',
-    currentUserRole || currentUserProfile?.role,
-    currentUserProfile?.assignedDuties
-  ) && userPermissionOverrides[currentUser?.uid || currentUserProfile?.uid || '']?.salary !== false;
+
+  // Staff members can always view their own salary particulars on their dossier, or users with canManageSalary duty
+  const canViewSalary = React.useMemo(() => {
+    if (isSalaryRestricted) return false;
+    if (isSelfProfile) return true;
+    return (
+      hasPermission(
+        'canManageSalary',
+        currentUserRole || currentUserProfile?.role,
+        currentUserProfile?.assignedDuties
+      ) && userPermissionOverrides[currentUser?.uid || currentUserProfile?.uid || '']?.salary !== false
+    );
+  }, [isSalaryRestricted, isSelfProfile, currentUserRole, currentUserProfile, userPermissionOverrides, currentUser]);
+
   const canViewStaffDossier =
     currentUserProfile?.assignedDuties?.canRequestStaffProfileUpdates !== false &&
     userPermissionOverrides[currentUser?.uid || currentUserProfile?.uid || '']?.staff_dossiers !== false;
 
   const mySalary = React.useMemo(() => {
-    if (!myEmployee || !salaries || isSalaryLocked || !canViewSalary) return null;
+    if (!myEmployee || !salaries || isSalaryRestricted || !canViewSalary) return null;
     const matches = salaries.filter(
       (s) =>
         s.employeeId === myEmployee.id ||
@@ -281,7 +301,48 @@ export function CompleteProfileClient({
     );
     matches.sort((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month));
     return matches[0] || null;
-  }, [myEmployee, salaries, isSalaryLocked, canViewSalary]);
+  }, [myEmployee, salaries, isSalaryRestricted, canViewSalary]);
+
+  // Leave balances & roster leaves
+  const allowedCL = Number(myEmployee?.allowedCL ?? 12);
+  const allowedML = Number(myEmployee?.allowedML ?? 10);
+  const allowedOther = Number(myEmployee?.allowedOtherLeaves ?? 0);
+  const carriedForward = Number(myEmployee?.carriedForwardLeaves ?? 0);
+  const totalEntitledCL = allowedCL + carriedForward;
+
+  const myLeaves = React.useMemo(() => {
+    if (!leaveRequests || !myEmployee) return [];
+    return leaveRequests.filter(
+      (l) =>
+        l.employeeId === myEmployee.id ||
+        (l.staffSnapshot && l.staffSnapshot.staffId === myEmployee.id) ||
+        (currentUser?.uid && l.requestedBy === currentUser.uid)
+    );
+  }, [leaveRequests, myEmployee, currentUser]);
+
+  // Calculate actual approved leaves from leave requests if used counts aren't pre-stored
+  const calculatedUsedCL = React.useMemo(() => {
+    if (myEmployee?.usedCL !== undefined && myEmployee?.usedCL !== null) return Number(myEmployee.usedCL);
+    return myLeaves.filter((l) => l.status === 'Approved' && l.type === 'CL').length;
+  }, [myEmployee, myLeaves]);
+
+  const calculatedUsedML = React.useMemo(() => {
+    if (myEmployee?.usedML !== undefined && myEmployee?.usedML !== null) return Number(myEmployee.usedML);
+    return myLeaves.filter((l) => l.status === 'Approved' && l.type === 'ML').length;
+  }, [myEmployee, myLeaves]);
+
+  const remainingCL = Math.max(0, totalEntitledCL - calculatedUsedCL);
+  const remainingML = Math.max(0, allowedML - calculatedUsedML);
+
+  // Active profile update verification requests submitted to branch
+  const myProfileUpdateRequests = React.useMemo(() => {
+    if (!staffProfileUpdateRequests || !myEmployee) return [];
+    return staffProfileUpdateRequests.filter((r) => r.employeeId === myEmployee.id);
+  }, [staffProfileUpdateRequests, myEmployee]);
+
+  const pendingVerificationRequest = myProfileUpdateRequests.find(
+    (r) => r.status === 'Pending' || r.status === 'HR_Verified'
+  );
 
   const myDocs = React.useMemo(() => {
     if (!staffDocuments || !myEmployee) return [];
@@ -332,15 +393,26 @@ export function CompleteProfileClient({
         <div className="flex flex-wrap items-center gap-2.5">
           {canViewStaffDossier && (
             <>
-              <RequestProfileUpdateDialog employee={myEmployee || undefined} />
+              <AddStaffDossierDialog
+                employeeToEdit={myEmployee || null}
+                isSelfService={isStaffSelfService}
+                trigger={
+                  <Button
+                    className="rounded-2xl font-black text-xs uppercase tracking-wider h-10 px-5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-md gap-2"
+                  >
+                    <UserCheck className="h-4 w-4" />
+                    <span>Edit Staff Dossier</span>
+                  </Button>
+                }
+              />
               <UploadStaffDocumentDialog preselectedEmployeeId={myEmployee?.id} />
               <Link href="/dashboard/staff-documents">
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-1.5"
+                  className="h-10 rounded-2xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-1.5 px-4"
                 >
-                  <GraduationCap className="h-3.5 w-3.5" />
+                  <GraduationCap className="h-4 w-4" />
                   <span>Open Staff Data Hub</span>
                 </Button>
               </Link>
@@ -348,6 +420,27 @@ export function CompleteProfileClient({
           )}
         </div>
       </div>
+
+      {/* Verification submission alert banner if pending request exists */}
+      {pendingVerificationRequest && (
+        <div className="flex items-center justify-between gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200">
+          <div className="flex items-center gap-3">
+            <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <div>
+              <p className="text-xs font-black uppercase tracking-wider">
+                Branch Verification In Progress ({pendingVerificationRequest.status})
+              </p>
+              <p className="text-[11px] font-medium text-amber-700/90 dark:text-amber-300/80">
+                You submitted a personnel dossier correction request on{' '}
+                {formatDateStr(pendingVerificationRequest.createdAt)}. It is currently being reviewed and verified by HR and Branch administration.
+              </p>
+            </div>
+          </div>
+          <Badge className="bg-amber-500 text-white font-black text-[10px] shrink-0 uppercase">
+            Awaiting Approval
+          </Badge>
+        </div>
+      )}
 
       {!myEmployee ? (
         <Card className="rounded-3xl border-2 border-dashed">
@@ -418,7 +511,7 @@ export function CompleteProfileClient({
                 <p className="text-[9px] text-white/50 font-semibold">
                   {completeness >= 90
                     ? 'Dossier complete — no action needed.'
-                    : 'Complete pending fields via Request Update.'}
+                    : 'Submit pending fields to branch for verification.'}
                 </p>
               </div>
             </div>
@@ -429,52 +522,48 @@ export function CompleteProfileClient({
             {canViewSalary && (
             <Card className="rounded-3xl border shadow-md bg-card">
               <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
-                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                  {myEmployee.calculationSource || 'Basic Salary'} Rate
+                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
+                  <Lock className="h-3 w-3 text-amber-500" />
+                  {myEmployee.calculationSource || 'Basic Salary'} (Locked)
                 </CardTitle>
                 <div className="h-8 w-8 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
                   <Wallet className="h-4 w-4" />
                 </div>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-black tracking-tight text-foreground">
-                  {isSalaryLocked ? 'Locked' : currencyFormatter.format(Number(myEmployee.amount) || 0)}
+                <div className="text-2xl font-black tracking-tight text-foreground flex items-baseline gap-1">
+                  {currencyFormatter.format(Number(myEmployee.amount) || 0)}
+                  <span className="text-[10px] font-bold text-muted-foreground">
+                    / {myEmployee.calculationSource === 'Daily Wage' ? 'day' : 'mo'}
+                  </span>
                 </div>
-                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">
-                  {isSalaryLocked ? 'Restricted' : (myEmployee.payScaleName || myEmployee.grade || 'Standard Pay Scale')}
-                </p>
+                <div className="flex items-center gap-1 text-[9px] font-bold text-amber-600 dark:text-amber-400 mt-1 uppercase">
+                  <LockKeyhole className="h-2.5 w-2.5" />
+                  <span>Salary Locked • Read Only</span>
+                </div>
               </CardContent>
             </Card>
             )}
 
-            {canViewSalary && (
+            {/* Leave Balance Quota Card */}
             <Card className="rounded-3xl border shadow-md bg-card">
               <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
                 <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                  Latest Net Pay
+                  Leave Balance (CL / ML)
                 </CardTitle>
-                <div className="h-8 w-8 rounded-xl bg-indigo-500/15 text-indigo-600 flex items-center justify-center">
-                  <TrendingUp className="h-4 w-4" />
+                <div className="h-8 w-8 rounded-xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
+                  <CalendarCheck className="h-4 w-4" />
                 </div>
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-black tracking-tight text-foreground">
-                  {isSalaryLocked
-                    ? 'Locked'
-                    : mySalary
-                      ? currencyFormatter.format(Number(mySalary.netPayable || mySalary.netSalary || 0))
-                      : '—'}
+                  {remainingCL} <span className="text-xs text-muted-foreground font-bold">CL</span> / {remainingML} <span className="text-xs text-muted-foreground font-bold">ML</span>
                 </div>
                 <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">
-                  {isSalaryLocked
-                    ? 'Restricted by HR'
-                    : mySalary
-                      ? `${format(new Date(mySalary.year, mySalary.month - 1), 'MMM yyyy')} payroll`
-                      : 'No payroll record'}
+                  Used: {calculatedUsedCL} CL • {calculatedUsedML} ML
                 </p>
               </CardContent>
             </Card>
-            )}
 
             <Card className="rounded-3xl border shadow-md bg-card">
               <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
@@ -521,13 +610,6 @@ export function CompleteProfileClient({
           </div>
 
           {/* Detailed Dossier Tabs */}
-          {isSalaryLocked && (
-            <div className="mb-4 flex items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-900 shadow-sm">
-              <ShieldCheck className="h-4 w-4 shrink-0" />
-              Salary details are restricted for this roster record. Only authorised HR / branch personnel can view payroll figures.
-            </div>
-          )}
-
           <Card className="rounded-3xl border shadow-md overflow-hidden">
             <CardHeader className="border-b bg-muted/30">
               <CardTitle className="text-lg font-black uppercase tracking-tight">
@@ -557,9 +639,15 @@ export function CompleteProfileClient({
                       value="salary"
                       className="rounded-xl data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs gap-1.5 h-10 px-4"
                     >
-                      <Wallet className="h-3.5 w-3.5" /> Salary &amp; Pay Rate
+                      <Wallet className="h-3.5 w-3.5" /> Salary &amp; Pay (Locked)
                     </TabsTrigger>
                   )}
+                  <TabsTrigger
+                    value="leaves"
+                    className="rounded-xl data-[state=active]:bg-white data-[state=active]:shadow-sm font-bold text-xs gap-1.5 h-10 px-4"
+                  >
+                    <CalendarCheck className="h-3.5 w-3.5" /> Leaves &amp; Attendance
+                  </TabsTrigger>
                   {canViewStaffDossier && (
                     <TabsTrigger
                       value="documents"
@@ -612,54 +700,212 @@ export function CompleteProfileClient({
                   </div>
                 </TabsContent>
 
-                {canViewSalary && <TabsContent value="salary" className="m-0 space-y-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
-                      <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                        Salary Rate
-                      </p>
-                      <p className="text-xl font-black text-emerald-800 dark:text-emerald-300 mt-0.5">
-                        {isSalaryLocked ? 'Locked' : currencyFormatter.format(Number(myEmployee.amount) || 0)}
-                        {!isSalaryLocked && (
+                {canViewSalary && (
+                  <TabsContent value="salary" className="m-0 space-y-6">
+                    {/* Read-Only / Salary Locked Banner */}
+                    <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-900 dark:text-amber-200">
+                      <div className="flex items-center gap-3">
+                        <div className="h-9 w-9 rounded-xl bg-amber-500/20 flex items-center justify-center shrink-0">
+                          <Lock className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                        </div>
+                        <div>
+                          <p className="text-xs font-black uppercase tracking-wider">
+                            Salary &amp; Pay Scale Locked (Branch Admin Controlled)
+                          </p>
+                          <p className="text-[11px] font-medium text-amber-700/90 dark:text-amber-300/80">
+                            Staff members cannot modify salary figures, pay scales, or allowances. All payroll structures are strictly managed and locked by Branch &amp; Head Office.
+                          </p>
+                        </div>
+                      </div>
+                      <Badge className="bg-amber-600 hover:bg-amber-600 text-white font-black text-[10px] shrink-0 uppercase">
+                        Read-Only Lock
+                      </Badge>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div className="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
+                        <div className="flex items-center justify-between">
+                          <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                            Salary Rate
+                          </p>
+                          <Lock className="h-3.5 w-3.5 text-emerald-600/70" />
+                        </div>
+                        <p className="text-2xl font-black text-emerald-800 dark:text-emerald-300 mt-1">
+                          {currencyFormatter.format(Number(myEmployee.amount) || 0)}
                           <span className="text-[10px] font-bold text-emerald-600/80 ml-1">
                             / {myEmployee.calculationSource === 'Daily Wage' ? 'day' : myEmployee.calculationSource === 'Monthly Rent' ? 'month (rent)' : 'month'}
                           </span>
-                        )}
+                        </p>
+                      </div>
+                      <div className="p-5 rounded-2xl bg-muted/40 border">
+                        <div className="flex items-center justify-between">
+                          <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Pay Basis</p>
+                          <Lock className="h-3.5 w-3.5 text-muted-foreground/60" />
+                        </div>
+                        <p className="text-base font-black text-slate-900 dark:text-slate-100 mt-1">
+                          {myEmployee.calculationSource || 'Basic Salary'}
+                        </p>
+                      </div>
+                      <div className="p-5 rounded-2xl bg-muted/40 border">
+                        <div className="flex items-center justify-between">
+                          <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                            Pay Scale / Grade
+                          </p>
+                          <Lock className="h-3.5 w-3.5 text-muted-foreground/60" />
+                        </div>
+                        <p className="text-base font-black text-slate-900 dark:text-slate-100 mt-1">
+                          {myEmployee.payScaleName || myEmployee.grade || 'Standard Pay Scale'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
+                      <div>
+                        <InfoRow label="Latest Net Pay" icon={TrendingUp} value={mySalary ? currencyFormatter.format(Number(mySalary.netPayable || mySalary.netSalary || 0)) : '—'} />
+                        <InfoRow label="Latest Payroll Month" icon={CalendarDays} value={mySalary ? format(new Date(mySalary.year, mySalary.month - 1), 'MMMM yyyy') : '—'} />
+                        <InfoRow label="Working Days / Month" value={myEmployee.workingDays || 26} />
+                        <InfoRow label="EPF UAN" value={myEmployee.epfUan} />
+                        <InfoRow label="ESI Number" value={myEmployee.esiNumber} />
+                      </div>
+                      <div>
+                        <InfoRow label="Bank Name" icon={Landmark} value={myEmployee.bankName} />
+                        <InfoRow label="Bank Branch" value={myEmployee.bankBranch} />
+                        <InfoRow label="Account Number" icon={CreditCard} value={myEmployee.accountNumber} />
+                        <InfoRow label="IFSC Code" value={myEmployee.ifscCode} />
+                        <InfoRow label="Registered Sr. No" value={myEmployee.srNo} />
+                      </div>
+                    </div>
+                  </TabsContent>
+                )}
+
+                {/* Leaves & Attendance Tab */}
+                <TabsContent value="leaves" className="m-0 space-y-6">
+                  {/* Leaves Overview Banner */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                        Casual Leave (CL) Balance
+                      </p>
+                      <p className="text-2xl font-black text-emerald-800 dark:text-emerald-300 mt-0.5">
+                        {remainingCL} <span className="text-xs font-bold text-emerald-600/80">/ {totalEntitledCL}</span>
+                      </p>
+                      <p className="text-[10px] font-bold text-muted-foreground mt-1">
+                        Used: {calculatedUsedCL} {carriedForward > 0 ? `(CF: +${carriedForward})` : ''}
                       </p>
                     </div>
-                    <div className="p-4 rounded-2xl bg-muted/40 border">
-                      <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Pay Basis</p>
-                      <p className="text-sm font-black text-slate-900 dark:text-slate-100 mt-0.5">
-                        {isSalaryLocked ? 'Restricted' : (myEmployee.calculationSource || 'Basic Salary')}
+
+                    <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/30">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                        Medical Leave (ML) Balance
+                      </p>
+                      <p className="text-2xl font-black text-blue-800 dark:text-blue-300 mt-0.5">
+                        {remainingML} <span className="text-xs font-bold text-blue-600/80">/ {allowedML}</span>
+                      </p>
+                      <p className="text-[10px] font-bold text-muted-foreground mt-1">
+                        Used: {calculatedUsedML}
                       </p>
                     </div>
-                    <div className="p-4 rounded-2xl bg-muted/40 border">
+
+                    <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/30">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-purple-700 dark:text-purple-400">
+                        Other / Duty Leaves
+                      </p>
+                      <p className="text-2xl font-black text-purple-800 dark:text-purple-300 mt-0.5">
+                        {allowedOther}
+                      </p>
+                      <p className="text-[10px] font-bold text-muted-foreground mt-1">
+                        Quota per year
+                      </p>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-slate-500/10 border border-slate-500/30">
                       <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                        Pay Scale / Grade
+                        Total Requests Filed
                       </p>
-                      <p className="text-sm font-black text-slate-900 dark:text-slate-100 mt-0.5">
-                        {isSalaryLocked ? 'Restricted' : (myEmployee.payScaleName || myEmployee.grade || 'Standard')}
+                      <p className="text-2xl font-black text-foreground mt-0.5">
+                        {myLeaves.length}
+                      </p>
+                      <p className="text-[10px] font-bold text-muted-foreground mt-1">
+                        {myLeaves.filter(l => l.status === 'Approved').length} Approved • {myLeaves.filter(l => l.status === 'Pending').length} Pending
                       </p>
                     </div>
                   </div>
 
+                  {/* Leave Breakdown Details */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8">
                     <div>
-                      <InfoRow label="Latest Net Pay" icon={TrendingUp} value={isSalaryLocked ? 'Locked' : (mySalary ? currencyFormatter.format(Number(mySalary.netPayable || mySalary.netSalary || 0)) : undefined)} />
-                      <InfoRow label="Latest Payroll Month" icon={CalendarDays} value={isSalaryLocked ? 'Restricted' : (mySalary ? format(new Date(mySalary.year, mySalary.month - 1), 'MMMM yyyy') : undefined)} />
-                      <InfoRow label="Working Days / Month" value={isSalaryLocked ? 'Restricted' : myEmployee.workingDays} />
-                      <InfoRow label="EPF UAN" value={isSalaryLocked ? 'Restricted' : myEmployee.epfUan} />
-                      <InfoRow label="ESI Number" value={isSalaryLocked ? 'Restricted' : myEmployee.esiNumber} />
+                      <InfoRow label="Annual Allowed CL" value={`${allowedCL} days`} />
+                      <InfoRow label="Carried Forward CL" value={`${carriedForward} days`} />
+                      <InfoRow label="Total Allowed CL" value={`${totalEntitledCL} days`} />
+                      <InfoRow label="Consumed CL" value={`${calculatedUsedCL} days`} />
+                      <InfoRow label="Remaining CL Balance" value={`${remainingCL} days`} />
                     </div>
                     <div>
-                      <InfoRow label="Bank Name" icon={Landmark} value={isSalaryLocked ? 'Restricted' : myEmployee.bankName} />
-                      <InfoRow label="Bank Branch" value={isSalaryLocked ? 'Restricted' : myEmployee.bankBranch} />
-                      <InfoRow label="Account Number" icon={CreditCard} value={isSalaryLocked ? 'Restricted' : myEmployee.accountNumber} />
-                      <InfoRow label="IFSC Code" value={isSalaryLocked ? 'Restricted' : myEmployee.ifscCode} />
-                      <InfoRow label="Registered Sr. No" value={myEmployee.srNo} />
+                      <InfoRow label="Annual Allowed ML" value={`${allowedML} days`} />
+                      <InfoRow label="Consumed ML" value={`${calculatedUsedML} days`} />
+                      <InfoRow label="Remaining ML Balance" value={`${remainingML} days`} />
+                      <InfoRow label="Monthly CL Cap" value={`${myEmployee.allowedLeavesPerMonth || 1} day(s)/mo`} />
+                      <InfoRow label="Biometric Machine ID" value={myEmployee.biometricId || 'Not Configured'} />
                     </div>
                   </div>
-                </TabsContent>}
+
+                  {/* Recent Leave Requests List */}
+                  <div className="space-y-3 pt-2">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-xs font-black uppercase tracking-wider text-muted-foreground">
+                        Recent Leave Applications &amp; Status
+                      </h4>
+                      <Link href="/dashboard/leaves">
+                        <Button variant="link" size="sm" className="text-xs font-bold text-primary p-0 h-auto">
+                          Open Leave Desk →
+                        </Button>
+                      </Link>
+                    </div>
+
+                    {myLeaves.length === 0 ? (
+                      <div className="p-8 rounded-2xl border-2 border-dashed text-center text-muted-foreground space-y-1">
+                        <CalendarCheck className="h-8 w-8 mx-auto text-muted-foreground/40" />
+                        <p className="text-xs font-bold">No leave applications recorded for this session.</p>
+                      </div>
+                    ) : (
+                      <div className="space-y-2">
+                        {myLeaves.slice(0, 5).map((l) => (
+                          <div
+                            key={l.id}
+                            className="p-3.5 rounded-2xl border bg-card flex items-center justify-between gap-4"
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex items-center gap-2">
+                                <Badge variant="outline" className="text-[9px] font-black uppercase">
+                                  {l.type}
+                                </Badge>
+                                <span className="text-xs font-bold text-foreground">
+                                  {formatDateStr(l.startDate)} {l.endDate !== l.startDate ? `to ${formatDateStr(l.endDate)}` : ''}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-muted-foreground truncate">
+                                {l.reason || 'Leave application'}
+                              </p>
+                            </div>
+                            {l.status === 'Approved' ? (
+                              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 text-[9px] font-black uppercase shrink-0">
+                                Approved
+                              </Badge>
+                            ) : l.status === 'Rejected' ? (
+                              <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30 text-[9px] font-black uppercase shrink-0">
+                                Rejected
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30 text-[9px] font-black uppercase shrink-0">
+                                Pending Verification
+                              </Badge>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </TabsContent>
 
                 {canViewStaffDossier && <TabsContent value="documents" className="m-0">
                   {myDocs.length === 0 ? (

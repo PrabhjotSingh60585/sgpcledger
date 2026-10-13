@@ -122,9 +122,10 @@ interface AddStaffDossierDialogProps {
   employeeToEdit?: Employee | null;
   trigger?: React.ReactNode;
   onSuccess?: (employee: Employee) => void;
+  isSelfService?: boolean;
 }
 
-export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: AddStaffDossierDialogProps) {
+export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSelfService = false }: AddStaffDossierDialogProps) {
   const { employees, addEmployeesBatch, updateEmployee, employeeGroups, salaryStructures, shifts, roles, vehicles } = useData();
   const { toast } = useToast();
 
@@ -136,6 +137,21 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
   const [photoUrl, setPhotoUrl] = React.useState<string>('');
   const [isCropped, setIsCropped] = React.useState<boolean>(false);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
+
+  // Listen for global keyboard shortcut event (e.g. Ctrl+K)
+  React.useEffect(() => {
+    const handleOpenFromShortcut = () => {
+      setOpen(true);
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('sgpc-open-staff-profile-update', handleOpenFromShortcut);
+    }
+    return () => {
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('sgpc-open-staff-profile-update', handleOpenFromShortcut);
+      }
+    };
+  }, []);
 
   // Form states
   const [formData, setFormData] = React.useState({
@@ -555,11 +571,14 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
       toast({ variant: 'destructive', title: 'Missing Staff Name', description: 'Staff name is required.' });
       return false;
     }
-    if (!formData.biometricId?.trim()) {
+    // In self-service mode, biometricId and amount can be preserved from existing roster profile
+    const effectiveBiometric = formData.biometricId?.trim() || employeeToEdit?.biometricId;
+    if (!isSelfService && !effectiveBiometric) {
       toast({ variant: 'destructive', title: 'Missing Biometric ID', description: 'Biometric Machine Log ID is mandatory for all staff.' });
       return false;
     }
-    if (!formData.amount || Number(formData.amount) <= 0) {
+    const effectiveAmount = Number(formData.amount) || Number(employeeToEdit?.amount) || 0;
+    if (!isSelfService && effectiveAmount <= 0) {
       toast({ variant: 'destructive', title: 'Missing Salary Details', description: 'Salary Base Rate / Amount is mandatory for all staff.' });
       return false;
     }
@@ -719,18 +738,29 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="bg-primary/10 text-primary font-black uppercase text-[10px] tracking-widest px-2.5 py-0.5 rounded-full flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5" /> SGPC Institutional Staff Dossier
+                <span className={`font-black uppercase text-[10px] tracking-widest px-2.5 py-0.5 rounded-full flex items-center gap-1.5 ${
+                  isSelfService 
+                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' 
+                    : 'bg-primary/10 text-primary'
+                }`}>
+                  <ShieldCheck className="h-3.5 w-3.5" /> {isSelfService ? 'Staff Self-Service Personnel Dossier' : 'SGPC Institutional Staff Dossier'}
                 </span>
                 <Badge variant="outline" className="font-mono text-[10px] font-bold">
                   Code: SGPC-{String(nextSrNo).padStart(4, '0')}
                 </Badge>
+                {isSelfService && (
+                  <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 text-[9px] font-black uppercase">
+                    Salary Locked / Institutional Authority
+                  </Badge>
+                )}
               </div>
               <DialogTitle className="text-2xl md:text-3xl font-black tracking-tight text-slate-900 dark:text-slate-50">
-                {employeeToEdit ? `Edit Staff Profile: ${employeeToEdit.name}` : 'Staff Faculty Dossier Registration'}
+                {employeeToEdit ? `Staff Profile: ${employeeToEdit.name}` : 'Staff Faculty Dossier Registration'}
               </DialogTitle>
               <DialogDescription className="text-xs font-semibold text-slate-600 dark:text-slate-400">
-                Complete the official personnel, contact, identity, subject assignments, and qualification particulars.
+                {isSelfService 
+                  ? 'Update your personal, academic, contact, driver, and institutional particulars. Salary scale is locked by institutional authority.' 
+                  : 'Complete the official personnel, contact, identity, subject assignments, and qualification particulars.'}
               </DialogDescription>
             </div>
 
@@ -1755,18 +1785,30 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
             {/* 7. FINANCIAL & SALARY MATRIX (OPTIONAL EXPANDABLE) */}
             <Card className="rounded-3xl border shadow-sm bg-white dark:bg-slate-900 overflow-hidden">
               <CardHeader className="p-6 pb-4 border-b bg-muted/20">
-                <CardTitle className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <DollarSign className="h-4 w-4 text-emerald-600" /> Financial & Banking Matrix (Optional / Desk Sync)
-                </CardTitle>
-                <CardDescription className="text-xs font-semibold text-muted-foreground">
-                  Initial payroll rates and bank details (can also be synced later via Salary Desk).
-                </CardDescription>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <CardTitle className="text-sm font-black uppercase tracking-wider text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                      <DollarSign className="h-4 w-4 text-emerald-600" /> Financial &amp; Banking Matrix {isSelfService && '(Institutional Payroll - Locked)'}
+                    </CardTitle>
+                    <CardDescription className="text-xs font-semibold text-muted-foreground">
+                      {isSelfService 
+                        ? 'Salary rates, pay scales, and groups are regulated by Institutional Appointment Authority & Head Office Payroll Board (Read-only).'
+                        : 'Initial payroll rates and bank details (can also be synced later via Salary Desk).'}
+                    </CardDescription>
+                  </div>
+                  {isSelfService && (
+                    <Badge variant="outline" className="text-[9px] font-black uppercase text-amber-700 bg-amber-100/60 border-amber-300 self-start sm:self-auto gap-1">
+                      <ShieldCheck className="h-3 w-3" /> Locked by Authority
+                    </Badge>
+                  )}
+                </div>
               </CardHeader>
               <CardContent className="p-6">
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">Institutional Group</Label>
                     <Select
+                      disabled={isSelfService}
                       value={formData.groupId}
                       onValueChange={(val) => setFormData({ ...formData, groupId: val })}
                     >
@@ -1787,6 +1829,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">Wage Basis / Calculation</Label>
                     <Select
+                      disabled={isSelfService}
                       value={formData.calculationSource}
                       onValueChange={(val: any) => setFormData({ ...formData, calculationSource: val })}
                     >
@@ -1817,20 +1860,22 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                             <p className="text-[10px] text-indigo-700/80 dark:text-indigo-300/80">Configure multiple transport vehicles, route numbers, and monthly payouts for this contractor/vendor.</p>
                           </div>
                         </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          className="h-8 rounded-xl font-bold bg-white dark:bg-slate-900 text-indigo-600 border-indigo-200 shadow-xs hover:bg-indigo-50 shrink-0"
-                          onClick={() => {
-                            const newFleet = [...fleet, { id: uuidv4(), vanNumber: '', routeNo: '', amount: 0, salaryStructureId: '' }];
-                            setFleet(newFleet);
-                            const total = newFleet.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
-                            setFormData(prev => ({ ...prev, amount: total }));
-                          }}
-                        >
-                          <Plus className="h-3.5 w-3.5 mr-1" /> Add Vehicle
-                        </Button>
+                        {!isSelfService && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 rounded-xl font-bold bg-white dark:bg-slate-900 text-indigo-600 border-indigo-200 shadow-xs hover:bg-indigo-50 shrink-0"
+                            onClick={() => {
+                              const newFleet = [...fleet, { id: uuidv4(), vanNumber: '', routeNo: '', amount: 0, salaryStructureId: '' }];
+                              setFleet(newFleet);
+                              const total = newFleet.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
+                              setFormData(prev => ({ ...prev, amount: total }));
+                            }}
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" /> Add Vehicle
+                          </Button>
+                        )}
                       </div>
 
                       {fleet.length === 0 ? (
@@ -1844,9 +1889,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                               <div className="sm:col-span-4 space-y-1">
                                 <Label className="text-[9px] font-black uppercase text-muted-foreground">Van Reg No. *</Label>
                                 <Input
+                                  readOnly={isSelfService}
                                   placeholder="PB 02 AB 1234"
                                   value={van.vanNumber || ''}
                                   onChange={(e) => {
+                                    if (isSelfService) return;
                                     const updated = [...fleet];
                                     updated[index] = { ...updated[index], vanNumber: e.target.value.toUpperCase() };
                                     setFleet(updated);
@@ -1857,9 +1904,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                               <div className="sm:col-span-3 space-y-1">
                                 <Label className="text-[9px] font-black uppercase text-muted-foreground">Route No.</Label>
                                 <Input
+                                  readOnly={isSelfService}
                                   placeholder="Route 1"
                                   value={van.routeNo || ''}
                                   onChange={(e) => {
+                                    if (isSelfService) return;
                                     const updated = [...fleet];
                                     updated[index] = { ...updated[index], routeNo: e.target.value };
                                     setFleet(updated);
@@ -1870,9 +1919,11 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                               <div className="sm:col-span-4 space-y-1">
                                 <Label className="text-[9px] font-black uppercase text-muted-foreground">Monthly Rent (₹) *</Label>
                                 <Input
+                                  readOnly={isSelfService}
                                   type="number"
                                   value={van.amount ?? 0}
                                   onChange={(e) => {
+                                    if (isSelfService) return;
                                     const val = Number(e.target.value) || 0;
                                     const updated = [...fleet];
                                     updated[index] = { ...updated[index], amount: val };
@@ -1883,22 +1934,24 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                                   className="h-9 rounded-xl font-black text-xs text-indigo-700 dark:text-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/50"
                                 />
                               </div>
-                              <div className="sm:col-span-1 flex justify-end pb-0.5">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 text-destructive rounded-full hover:bg-destructive/10"
-                                  onClick={() => {
-                                    const updated = fleet.filter((_, i) => i !== index);
-                                    setFleet(updated);
-                                    const total = updated.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
-                                    setFormData(prev => ({ ...prev, amount: total }));
-                                  }}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
+                              {!isSelfService && (
+                                <div className="sm:col-span-1 flex justify-end pb-0.5">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className="h-8 w-8 text-destructive rounded-full hover:bg-destructive/10"
+                                    onClick={() => {
+                                      const updated = fleet.filter((_, i) => i !== index);
+                                      setFleet(updated);
+                                      const total = updated.reduce((sum, v) => sum + (Number(v.amount) || 0), 0);
+                                      setFormData(prev => ({ ...prev, amount: total }));
+                                    }}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              )}
                             </div>
                           ))}
                         </div>
@@ -1909,6 +1962,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">Salary Structure</Label>
                     <Select
+                      disabled={isSelfService}
                       value={formData.salaryStructureId}
                       onValueChange={(val) => setFormData({ ...formData, salaryStructureId: val })}
                     >
@@ -1929,6 +1983,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                   <div className="space-y-1.5">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground">Working Shift</Label>
                     <Select
+                      disabled={isSelfService}
                       value={formData.shiftId}
                       onValueChange={(val) => setFormData({ ...formData, shiftId: val })}
                     >
@@ -1947,32 +2002,53 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess }: Ad
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Sanctioned Basic Pay (INR)</Label>
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center justify-between">
+                      <span>Sanctioned Basic Pay (INR)</span>
+                      {isSelfService && <span className="text-[9px] text-amber-600 font-bold uppercase">Locked</span>}
+                    </Label>
                     <Input
+                      readOnly={isSelfService}
+                      disabled={isSelfService}
                       type="number"
                       value={formData.amount}
                       onChange={(e) => setFormData({ ...formData, amount: Number(e.target.value) || 0 })}
-                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-black text-emerald-700 dark:text-emerald-400"
+                      className={`h-11 rounded-2xl font-black text-emerald-700 dark:text-emerald-400 ${
+                        isSelfService ? 'bg-slate-100 dark:bg-slate-800 cursor-not-allowed opacity-90' : 'bg-slate-50 dark:bg-slate-800'
+                      }`}
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Pay Scale / Title</Label>
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center justify-between">
+                      <span>Pay Scale / Title</span>
+                      {isSelfService && <span className="text-[9px] text-amber-600 font-bold uppercase">Locked</span>}
+                    </Label>
                     <Input
+                      readOnly={isSelfService}
+                      disabled={isSelfService}
                       value={formData.payScaleName}
                       onChange={(e) => setFormData({ ...formData, payScaleName: e.target.value })}
                       placeholder="e.g. Master Pay Scale"
-                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold"
+                      className={`h-11 rounded-2xl font-bold ${
+                        isSelfService ? 'bg-slate-100 dark:bg-slate-800 cursor-not-allowed opacity-90' : 'bg-slate-50 dark:bg-slate-800'
+                      }`}
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase text-muted-foreground">Pay Grade / Level</Label>
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground flex items-center justify-between">
+                      <span>Pay Grade / Level</span>
+                      {isSelfService && <span className="text-[9px] text-amber-600 font-bold uppercase">Locked</span>}
+                    </Label>
                     <Input
+                      readOnly={isSelfService}
+                      disabled={isSelfService}
                       value={formData.grade}
                       onChange={(e) => setFormData({ ...formData, grade: e.target.value })}
                       placeholder="e.g. Level-7"
-                      className="h-11 rounded-2xl bg-slate-50 dark:bg-slate-800 font-bold"
+                      className={`h-11 rounded-2xl font-bold ${
+                        isSelfService ? 'bg-slate-100 dark:bg-slate-800 cursor-not-allowed opacity-90' : 'bg-slate-50 dark:bg-slate-800'
+                      }`}
                     />
                   </div>
 

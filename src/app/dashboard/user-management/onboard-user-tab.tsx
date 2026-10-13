@@ -100,18 +100,9 @@ const CATEGORY_ICONS: Record<string, React.ElementType> = {
 interface OnboardUserTabProps {
   onSuccess?: () => void;
   onNavigateTab?: (tab: string) => void;
-  /** Employee doc ID to pre-select and pre-fill the enrolment form with. */
-  initialEmployeeId?: string | null;
-  /** Called once the incoming pre-selection has been consumed. */
-  onInitialEmployeeConsumed?: () => void;
 }
 
-export function OnboardUserTab({
-  onSuccess,
-  onNavigateTab,
-  initialEmployeeId,
-  onInitialEmployeeConsumed,
-}: OnboardUserTabProps) {
+export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps) {
   const {
     employees = [],
     allUsers = [],
@@ -207,10 +198,7 @@ export function OnboardUserTab({
       const matchDesig = emp.designation?.toLowerCase().includes(q);
       const matchPhone = emp.mobileNumber?.includes(q) || emp.phoneNumber?.includes(q) || emp.phone?.includes(q);
       const matchSr = String(emp.srNo || '').includes(q);
-      // Match the Staff ID itself (employeeId / biometricId), not just the serial number.
-      const matchStaffId = String(emp.employeeId || '').toLowerCase().includes(q) ||
-        String(emp.biometricId || '').toLowerCase().includes(q);
-      return Boolean(matchName || matchDesig || matchPhone || matchSr || matchStaffId);
+      return Boolean(matchName || matchDesig || matchPhone || matchSr);
     });
   }, [employees, linkedEmployeeIds, existingUserEmails, filterUnonboardedOnly, staffSearchQuery]);
 
@@ -271,26 +259,6 @@ export function OnboardUserTab({
     const suggestedPreset = guessPresetFromDesignation(emp.designation || '');
     handleSelectPreset(suggestedPreset);
   };
-
-  // Consume an incoming pre-selection (e.g. from the "Grant Access" staff search).
-  // We switch into staff mode and reveal already-onboarded staff so the requested
-  // record is guaranteed to be visible and selected even if it has prior access.
-  React.useEffect(() => {
-    if (!initialEmployeeId) return;
-    // Wait for the roster to load before resolving the pre-selection, otherwise the
-    // pending ID would be discarded and the grant-access handoff would be lost.
-    if (!(employees || []).length) return;
-    const target = (employees || []).find((emp) => emp.id === initialEmployeeId);
-    if (!target) {
-      onInitialEmployeeConsumed?.();
-      return;
-    }
-    setCreationMode('staff');
-    setFilterUnonboardedOnly(false);
-    handleSelectEmployee(target);
-    onInitialEmployeeConsumed?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialEmployeeId, employees]);
 
   // Handle Preset selection
   const handleSelectPreset = (presetId: string) => {
@@ -869,11 +837,6 @@ export function OnboardUserTab({
                                 {emp.srNo && (
                                   <Badge variant="outline" className="text-[8px] font-mono px-1 py-0 h-4">
                                     #{emp.srNo}
-                                  </Badge>
-                                )}
-                                {(emp.employeeId || emp.biometricId) && (
-                                  <Badge variant="outline" className="text-[8px] font-mono px-1 py-0 h-4" title="Staff ID">
-                                    ID: {emp.employeeId || emp.biometricId}
                                   </Badge>
                                 )}
                               </div>

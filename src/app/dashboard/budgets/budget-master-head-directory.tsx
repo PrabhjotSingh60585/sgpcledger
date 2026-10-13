@@ -8,14 +8,80 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Search, Sparkles, CheckCircle2, XCircle, Filter, BookOpen } from 'lucide-react';
 import { SGPC_OFFICIAL_ACCOUNT_HEADS } from './budget-master-heads';
-import { BudgetMasterHead } from '@/types/budget-builder';
+import { BudgetMasterHead, BudgetCategory } from '@/types/budget-builder';
+import { Plus, X } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+
+const CUSTOM_HEADS_KEY = 'sgpc_custom_budget_master_heads';
 
 export function BudgetMasterHeadDirectory() {
+  const { toast } = useToast();
   const [filterCategory, setFilterCategory] = React.useState<'all' | 'income' | 'pl_support' | 'expense'>('all');
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [customHeads, setCustomHeads] = React.useState<BudgetMasterHead[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const stored = localStorage.getItem(CUSTOM_HEADS_KEY);
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [isAddOpen, setIsAddOpen] = React.useState(false);
+  const [newCode, setNewCode] = React.useState('');
+  const [newPunjabi, setNewPunjabi] = React.useState('');
+  const [newEnglish, setNewEnglish] = React.useState('');
+  const [newCategory, setNewCategory] = React.useState<BudgetCategory>('expense');
+  const [newSubCategory, setNewSubCategory] = React.useState('Institutional Operational');
+  const [newRemarks, setNewRemarks] = React.useState('');
+
+  const allHeads = React.useMemo(() => {
+    return [...SGPC_OFFICIAL_ACCOUNT_HEADS, ...customHeads];
+  }, [customHeads]);
+
+  const handleAddHead = () => {
+    if (!newPunjabi.trim() && !newEnglish.trim()) {
+      toast({ variant: 'destructive', title: 'Missing Info', description: 'Please provide at least a Punjabi or English head name.' });
+      return;
+    }
+    const sort = allHeads.length + 1;
+    const code = newCode.trim() || `${newCategory === 'income' ? 'INC' : newCategory === 'pl_support' ? 'PL' : 'EXP'}-${String(sort).padStart(2, '0')}`;
+    const head: BudgetMasterHead = {
+      headId: `custom_hd_${Date.now()}`,
+      headCode: code,
+      punjabiName: newPunjabi.trim() || newEnglish.trim(),
+      englishName: newEnglish.trim() || newPunjabi.trim(),
+      category: newCategory,
+      subCategory: newSubCategory.trim() || 'General Head',
+      active: true,
+      sortOrder: sort,
+      openingBalanceAllowed: true,
+      quarterWiseBudgetAllowed: true,
+      actualTransactionsAllowed: true,
+      remarks: newRemarks.trim() || 'Custom Added Institutional Master Head'
+    };
+
+    const updated = [...customHeads, head];
+    setCustomHeads(updated);
+    try {
+      localStorage.setItem(CUSTOM_HEADS_KEY, JSON.stringify(updated));
+    } catch (e) {
+      console.error(e);
+    }
+    toast({ title: 'Master Head Created', description: `Successfully added ${head.punjabiName} (${head.headCode}) to master directory.` });
+    setNewCode('');
+    setNewPunjabi('');
+    setNewEnglish('');
+    setNewRemarks('');
+    setIsAddOpen(false);
+  };
 
   const filteredHeads = React.useMemo(() => {
-    return SGPC_OFFICIAL_ACCOUNT_HEADS.filter(head => {
+    return allHeads.filter(head => {
       if (filterCategory !== 'all' && head.category !== filterCategory) return false;
       if (!searchQuery.trim()) return true;
 
@@ -27,7 +93,7 @@ export function BudgetMasterHeadDirectory() {
         (head.subCategory && head.subCategory.toLowerCase().includes(q))
       );
     });
-  }, [filterCategory, searchQuery]);
+  }, [allHeads, filterCategory, searchQuery]);
 
   return (
     <Card className="border border-slate-200 dark:border-slate-800 shadow-sm">
@@ -79,7 +145,7 @@ export function BudgetMasterHeadDirectory() {
           </div>
         </div>
 
-        <div className="pt-2">
+        <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="relative w-full sm:w-80">
             <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -89,6 +155,97 @@ export function BudgetMasterHeadDirectory() {
               className="pl-8 h-8 text-xs"
             />
           </div>
+
+          <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+            <DialogTrigger asChild>
+              <Button size="sm" className="h-8 gap-1.5 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-lg shadow-sm">
+                <Plus className="w-3.5 h-3.5" />
+                Add Master Head
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[480px] rounded-2xl">
+              <DialogHeader>
+                <DialogTitle className="text-base font-bold">Add Budget Master Head</DialogTitle>
+                <DialogDescription className="text-xs">
+                  Create a new institutional budget and ledger account head.
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="grid gap-3 py-2 text-xs">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[10px] uppercase font-bold text-slate-500">Head Code (Optional)</Label>
+                    <Input
+                      placeholder="e.g. EXP-62"
+                      value={newCode}
+                      onChange={e => setNewCode(e.target.value)}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[10px] uppercase font-bold text-slate-500">Category *</Label>
+                    <Select value={newCategory} onValueChange={(val: any) => setNewCategory(val)}>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="income">Income / ਆਮਦਨ</SelectItem>
+                        <SelectItem value="pl_support">P/L Support / ਸਹਾਇਤਾ</SelectItem>
+                        <SelectItem value="expense">Expense / ਖਰਚਾ</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] uppercase font-bold text-slate-500">Punjabi Name (ਨਾਮ ਖਾਤਾ ਗੁਰਮੁਖੀ) *</Label>
+                  <Input
+                    placeholder="ਜਿਵੇਂ: ਵਿਸ਼ੇਸ਼ ਪ੍ਰੋਜੈਕਟ ਗ੍ਰਾਂਟ ਖ਼ਰਚ"
+                    value={newPunjabi}
+                    onChange={e => setNewPunjabi(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] uppercase font-bold text-slate-500">English Name *</Label>
+                  <Input
+                    placeholder="e.g. Special Project Grant Expense"
+                    value={newEnglish}
+                    onChange={e => setNewEnglish(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] uppercase font-bold text-slate-500">Sub-Category</Label>
+                  <Input
+                    placeholder="e.g. Institutional Operational"
+                    value={newSubCategory}
+                    onChange={e => setNewSubCategory(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-[10px] uppercase font-bold text-slate-500">Remarks / Purpose</Label>
+                  <Input
+                    placeholder="e.g. Approved under Institutional Master Directives"
+                    value={newRemarks}
+                    onChange={e => setNewRemarks(e.target.value)}
+                    className="h-8 text-xs"
+                  />
+                </div>
+              </div>
+
+              <DialogFooter className="gap-2 sm:gap-0">
+                <Button variant="ghost" size="sm" onClick={() => setIsAddOpen(false)} className="text-xs h-8">
+                  Cancel
+                </Button>
+                <Button size="sm" onClick={handleAddHead} className="text-xs h-8 bg-brand-600 hover:bg-brand-700 text-white font-bold">
+                  Save Master Head
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </div>
       </CardHeader>
       <CardContent className="p-0">

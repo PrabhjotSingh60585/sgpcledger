@@ -127,8 +127,10 @@ export function AdvancesClient() {
     const userDraftAdvances = React.useMemo(() => {
         if (!currentUser) return [];
         const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser.uid);
+        const myEmpId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId;
         let drafts = advances.filter(a => a.status === 'Draft' && (
             a.userId === currentUser.uid ||
+            (myEmpId && ((a as any).employeeId === myEmpId || a.userId === myEmpId)) ||
             a.branchId === targetBranch ||
             a.branchId === 'babaajapalsingh@gmail.com' ||
             (isBabaAjapal && (a.branchId === 'babaajapalsingh@gmail.com' || a.userId === currentUser.uid))
@@ -139,9 +141,11 @@ export function AdvancesClient() {
     const awaitingApprovalAdvances = React.useMemo(() => {
         if (!currentUser) return [];
         const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser.uid);
+        const myEmpId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId;
         const pendingStatuses: Advance['status'][] = ['IN_SUMMARY', 'Pending'];
         let pending = advances.filter(a => pendingStatuses.includes(a.status) && (
             a.userId === currentUser.uid ||
+            (myEmpId && ((a as any).employeeId === myEmpId || a.userId === myEmpId)) ||
             a.branchId === targetBranch ||
             a.branchId === 'babaajapalsingh@gmail.com' ||
             (isBabaAjapal && (a.branchId === 'babaajapalsingh@gmail.com' || a.userId === currentUser.uid))
@@ -161,8 +165,10 @@ export function AdvancesClient() {
         let items = (advances || []).filter(a => a.status === 'Approved');
         if (viewMode === 'branch') {
             const targetBranch = currentBranchId || currentUserProfile?.branchId || (isBabaAjapal ? 'babaajapalsingh@gmail.com' : currentUser?.uid);
+            const myEmpId = currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId;
             items = items.filter(a => 
                 a.userId === currentUser?.uid || 
+                (myEmpId && ((a as any).employeeId === myEmpId || a.userId === myEmpId)) ||
                 a.branchId === targetBranch ||
                 a.branchId === 'babaajapalsingh@gmail.com'
             );

@@ -13,7 +13,6 @@ import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, Ke
 import { SmtpQuickConfigDialog } from '@/components/system/smtp-quick-config-dialog';
 import { BackendAccountManagerDialog } from '@/components/system/backend-account-manager-dialog';
 import { BulkUploadUsersDialog } from './bulk-upload-users-dialog';
-import { GrantStaffAccessDialog } from './grant-staff-access-dialog';
 import { useSearchParams } from 'next/navigation';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
@@ -144,8 +143,6 @@ export function UserManagementClient() {
   const { teamMembers, employees, branches, linkEmployeeToUser, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction, isSuperAdmin } = useData();
   const [filterRole, setFilterRole] = React.useState<string>('all');
   const [searchQuery, setSearchQuery] = React.useState('');
-  // Staff record chosen from the "Grant Access" search, handed to the onboarding tab.
-  const [pendingEmployeeForAccess, setPendingEmployeeForAccess] = React.useState<string | null>(null);
   const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({});
   const [colPickerOpen, setColPickerOpen] = React.useState(false);
   const colPickerRef = React.useRef<HTMLDivElement>(null);
@@ -571,29 +568,6 @@ export function UserManagementClient() {
     return list.sort((a, b) => a.name.localeCompare(b.name));
   }, [allUsers, teamMembers, isBranch, isAdmin, isSuperAdmin, currentUser, currentUserProfile, filterRole, searchQuery, verifiedDirectoryUserIds, directoryVerificationFailed]);
 
-  // Employee doc IDs that already resolve to a provisioned account, so the
-  // "Grant Access" search can label staff who already have ledger access.
-  const grantedEmployeeIds = React.useMemo(() => {
-    const ids = new Set<string>();
-    (allUsers || []).forEach((u) => {
-      if (u.employeeId) ids.add(u.employeeId);
-      if ((u as any).linkedEmployeeDocId) ids.add((u as any).linkedEmployeeDocId);
-    });
-    (teamMembers || []).forEach((m) => {
-      if (m.employeeId) ids.add(m.employeeId);
-      if ((m as any).linkedEmployeeDocId) ids.add((m as any).linkedEmployeeDocId);
-    });
-    (employees || []).forEach((e: any) => {
-      if (e.userId || e.hasUserAccount) ids.add(e.id);
-    });
-    return ids;
-  }, [allUsers, teamMembers, employees]);
-
-  const handleGrantStaffAccess = (employeeId: string) => {
-    setPendingEmployeeForAccess(employeeId);
-    setActiveTab('onboard');
-  };
-
   const pendingInvites = React.useMemo(() => {
     return usersToDisplay.filter(u => u.mustChangePassword || u.isTemporaryPassword || u.inviteStatus === 'pending');
   }, [usersToDisplay]);
@@ -854,11 +828,6 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             <BackendAccountManagerDialog />
           )}
           <BulkUploadUsersDialog />
-          <GrantStaffAccessDialog
-            employees={employees || []}
-            grantedEmployeeIds={grantedEmployeeIds}
-            onGrantAccess={handleGrantStaffAccess}
-          />
           <Button
             onClick={() => setActiveTab('onboard')}
             size="sm"
@@ -1404,12 +1373,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
       </TabsContent>
 
       <TabsContent value="onboard" className="m-0 focus-visible:ring-0">
-        <OnboardUserTab
-          onNavigateTab={(t) => setActiveTab(t)}
-          onSuccess={() => {}}
-          initialEmployeeId={pendingEmployeeForAccess}
-          onInitialEmployeeConsumed={() => setPendingEmployeeForAccess(null)}
-        />
+        <OnboardUserTab onNavigateTab={(t) => setActiveTab(t)} onSuccess={() => {}} />
       </TabsContent>
 
       {(isAdmin || isBranch) && (

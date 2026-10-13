@@ -7,12 +7,18 @@ import { v4 as uuidv4 } from 'uuid';
 import { z } from "genkit";
 
 export async function POST(req: Request) {
+    let body;
     try {
-        const { prompt, history, mediaUrl, branchId, role, userId } = await req.json();
+        body = await req.json();
+    } catch {
+        body = {};
+    }
+    const { prompt = '', history, mediaUrl, branchId, role, userId } = body;
 
-        const currentBranchId = branchId || null;
-        const currentUserId = userId || null;
+    const currentBranchId = branchId || null;
+    const currentUserId = userId || null;
 
+    try {
         // --- READ TOOLS ---
         const listEmployeesTool = ai.defineTool(
           {
@@ -147,6 +153,80 @@ export async function POST(req: Request) {
           }
         );
 
+        const listFeesTool = ai.defineTool(
+          {
+            name: 'listFees',
+            description: 'Retrieve student fee receipts, collection records, and student fee ledger balances for the current branch.',
+            inputSchema: z.object({}),
+            outputSchema: z.any(),
+          },
+          async () => {
+            if (!currentBranchId) return { error: "No branch ID provided" };
+            const q = query(collection(firestore, 'studentReceipts'), where('branchId', '==', currentBranchId));
+            const snap = await getDocs(q);
+            return snap.docs.map(d => {
+                const data = d.data();
+                return {
+                    id: d.id,
+                    studentId: data.studentId,
+                    amount: data.amount,
+                    mode: data.mode,
+                    receiptNo: data.receiptNo,
+                    transactionDate: data.transactionDate
+                };
+            });
+          }
+        );
+
+        const listBudgetsTool = ai.defineTool(
+          {
+            name: 'listBudgets',
+            description: 'Retrieve institutional budget heads, spend allocations, and variance tracking for the current branch.',
+            inputSchema: z.object({}),
+            outputSchema: z.any(),
+          },
+          async () => {
+            if (!currentBranchId) return { error: "No branch ID provided" };
+            const q = collection(firestore, 'users', currentBranchId, 'budgetHeads');
+            const snap = await getDocs(q);
+            return snap.docs.map(d => {
+                const data = d.data();
+                return {
+                    id: d.id,
+                    name: data.name,
+                    allocatedAmount: data.allocatedAmount,
+                    spentAmount: data.spentAmount,
+                    remainingAmount: data.remainingAmount
+                };
+            });
+          }
+        );
+
+        const listInventoryTool = ai.defineTool(
+          {
+            name: 'listInventory',
+            description: 'Retrieve branch inventory stock levels, warehouse items, and low-stock alerts.',
+            inputSchema: z.object({}),
+            outputSchema: z.any(),
+          },
+          async () => {
+            if (!currentBranchId) return { error: "No branch ID provided" };
+            const q = collection(firestore, 'users', currentBranchId, 'stockItems');
+            const snap = await getDocs(q);
+            return snap.docs.map(d => {
+                const data = d.data();
+                return {
+                    id: d.id,
+                    name: data.name,
+                    quantity: data.quantity,
+                    unit: data.unit,
+                    category: data.category,
+                    minThreshold: data.minThreshold
+                };
+            });
+          }
+        );
+
         // --- WRITE TOOLS ---
         const createAdvanceRequestTool = ai.defineTool(
           {
@@ -273,8 +353,9 @@ export async function POST(req: Request) {
         const currentParts: any[] = [];
         if (mediaUrl) {
             const match = mediaUrl.match(/^data:([^;]+);base64,(.+)$/);
+            let contentType: string | undefined;
             if (match) {
-                const contentType = match[1];
+                contentType = match[1];
                 currentParts.push({
                     media: {
                         url: mediaUrl,
@@ -391,11 +472,14 @@ export async function POST(req: Request) {
                     listExpensesTool,
                     listSalariesTool,
                     listPartiesTool,
+                    listFeesTool,
+                    listBudgetsTool,
+                    listInventoryTool,
                     createAdvanceRequestTool,
                     createPurchaseOrderTool,
                     createCashBookEntryTool
                 ],
-                system: "You are the LedgerLink Institutional Audit and Finance Assistant. You help branch admins and auditors audit vouchers, manage stock categories, review salary bases, handle advances, and cross-reconcile bank statements against cash book entries.\n\nYou have direct write and read tools to query and manipulate the branch's records (employees, advances, expenses, salaries, parties). Use them when asked about actual database records or when requested to perform actions like creating advances, purchase orders, or cash book entries. Answer in a professional, concise, and structured tone."
+                system: "You are the LedgerLink Institutional Audit, Operations and Finance Assistant. You help branch admins, auditors, and staff manage and audit all slide modules: Student Fees & recovery, Salary & payroll (EPF 1/24, arrears, deductions), Staff Advances, BRS Bank Reconciliation & Cash Book entries, Procurement & Purchase Orders, Inventory & Store stock, Budgets, and Surveys & Forms.\n\nYou have direct write and read tools to query and manipulate the branch's records (employees, advances, expenses, salaries, parties, student fees, budgets, inventory). Use them when asked about actual database records or when requested to perform actions like creating advances, purchase orders, or cash book entries. Answer in a professional, concise, and structured tone."
             });
             responseStream = genkitResult.stream;
         } catch (apiErr) {

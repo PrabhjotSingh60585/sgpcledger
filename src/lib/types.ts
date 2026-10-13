@@ -872,7 +872,8 @@ export type AssetCategory =
   | 'Furniture & Fixtures'
   | 'Electrical & Generator Systems'
   | 'Books & Historical Manuscripts'
-  | 'General Equipment';
+  | 'General Equipment'
+  | (string & {});
 
 export type DepreciationMethod = 'Straight Line (SLM)' | 'Written Down Value (WDV)' | 'None / Non-Depreciating';
 
@@ -985,6 +986,8 @@ export type DispatchLetter = {
   signeeRight?: string;
   internalRecipientId?: string;
   customLetterheadImage?: string;
+  branchLogo?: string;
+  useBranchLogo?: boolean;
 };
 
 export type ReceiptLetter = {
@@ -1131,6 +1134,7 @@ export type Student = {
     admissionNo: string;
     name: string;
     classId: string;
+    className?: string;
     section: string;
     gender: 'Male' | 'Female' | 'Other';
     phoneNumber: string;
@@ -1283,7 +1287,7 @@ export type ShortcutConfigItem = {
   modifier: ShortcutModifier;
   label: string;
   path?: string;
-  action?: 'toggleSidebar';
+  action?: 'toggleSidebar' | 'openStaffProfileUpdate';
   disabled?: boolean;
 };
 

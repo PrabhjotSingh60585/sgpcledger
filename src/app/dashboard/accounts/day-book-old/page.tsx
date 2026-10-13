@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { ArchivedDayBookEntry } from '@/lib/types';
 import { getStoredArchivedDayBook, saveStoredArchivedDayBook } from '@/lib/accounts-store';
+import { getFiscalYear } from '@/lib/financial-integration';
 import * as XLSX from 'xlsx';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -39,7 +40,7 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 export default function DayBookOldPage() {
   const { toast } = useToast();
   const [entries, setEntries] = useState<ArchivedDayBookEntry[]>([]);
-  const [selectedFY, setSelectedFY] = useState<string>('2024-2025');
+  const [selectedFY, setSelectedFY] = useState<string>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [importText, setImportText] = useState('');
@@ -86,7 +87,7 @@ export default function DayBookOldPage() {
         if (!line || (i === 0 && line.toLowerCase().includes('date'))) continue; // skip header
         const parts = line.split(',').map(s => s.trim().replace(/^"|"$/g, ''));
         if (parts.length >= 4) {
-          const date = parts[0] || '2024-03-31';
+          const date = parts[0] || new Date().toISOString().slice(0, 10);
           const voucherNo = parts[1] || `LEGACY-${Date.now()}-${i}`;
           const accountHead = parts[2] || 'Historical Ledger Head';
           const particulars = parts[3] || 'Legacy Day Book Import';
@@ -96,7 +97,7 @@ export default function DayBookOldPage() {
 
           newItems.push({
             id: `arc-${Date.now()}-${i}`,
-            financialYear: selectedFY === 'ALL' ? '2024-2025' : selectedFY,
+            financialYear: selectedFY === 'ALL' ? getFiscalYear(date) : selectedFY,
             date,
             voucherNo,
             voucherType: inflow > 0 ? 'Receipt' : 'Payment',
@@ -260,7 +261,7 @@ export default function DayBookOldPage() {
                   <textarea
                     rows={8}
                     className="w-full rounded-2xl border border-slate-300 p-3 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-amber-500"
-                    placeholder={`2024-03-31, VCH-8801, Golak Collection, Public Diwan Offering, 25000, 0, 12500000\n2024-03-30, VCH-8802, Langar Ration, Dairy Supplier Bill, 0, 14500, 12485500`}
+                    placeholder={`YYYY-MM-DD, VCH-1001, Cash in Hand, Daily collection summary, 5000, 0, 5000\nYYYY-MM-DD, VCH-1002, Stores & Stationery, Ledger paper purchase, 0, 1200, 3800`}
                     value={importText}
                     onChange={e => setImportText(e.target.value)}
                     required

@@ -24,19 +24,33 @@ import {
 import { getStoredJournalVouchers, getStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
 
 export default function TallyIntegrationPage() {
+  const toISODate = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const { toast } = useToast();
   const [selectedLedger, setSelectedLedger] = useState('ALL');
   const [selectedFormat, setSelectedFormat] = useState<'TallyPrime' | 'TallyERP9'>('TallyPrime');
-  const [startDate, setStartDate] = useState('2026-09-01');
-  const [endDate, setEndDate] = useState('2026-09-30');
+  const [startDate, setStartDate] = useState(() => {
+    const now = new Date();
+    return toISODate(new Date(now.getFullYear(), now.getMonth(), 1));
+  });
+  const [endDate, setEndDate] = useState(() => {
+    const now = new Date();
+    return toISODate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  });
   const [isCopied, setIsCopied] = useState(false);
 
   const jvs = useMemo(() => getStoredJournalVouchers(), []);
   const dayBook = useMemo(() => getStoredDayBook(), []);
 
+  // Only vouchers inside the selected From-To window are exported
+  const filteredJvs = useMemo(
+    () => jvs.filter(jv => (!startDate || jv.date >= startDate) && (!endDate || jv.date <= endDate)),
+    [jvs, startDate, endDate]
+  );
+
   // Generate Tally-compliant XML
   const tallyXml = useMemo(() => {
-    const voucherXmlList = jvs.map((jv, index) => {
+    const voucherXmlList = filteredJvs.map((jv, index) => {
       const tallyDate = jv.date.replace(/-/g, '');
       const ledgerEntries = jv.entries.map(e => `
         <ALLLEDGERENTRIES.LIST>
@@ -78,7 +92,7 @@ ${voucherXmlList}
         </IMPORTDATA>
     </BODY>
 </ENVELOPE>`;
-  }, [jvs]);
+  }, [filteredJvs]);
 
   const handleDownloadXml = () => {
     const blob = new Blob([tallyXml], { type: 'application/xml;charset=utf-8' });
@@ -194,7 +208,7 @@ ${voucherXmlList}
             <div className="p-3.5 rounded-xl bg-slate-50 border space-y-1.5 text-xs font-bold text-slate-800">
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Ready Vouchers:</span>
-                <span className="font-mono">{jvs.length} Vouchers</span>
+                <span className="font-mono">{filteredJvs.length} Vouchers</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Tally XML Schema:</span>

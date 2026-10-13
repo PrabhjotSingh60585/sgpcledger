@@ -7,12 +7,39 @@ import { Input } from '@/components/ui/input';
 import { Sparkles, Send, Bot, FileText, Download, RotateCcw, Search } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useData } from '@/context/data-context';
+import * as XLSX from 'xlsx';
 
 export function AIReportGenerator() {
-    const { students, studentReceipts } = useData();
+    const { students, studentReceipts, feeStructures, classFees } = useData();
     const [prompt, setPrompt] = React.useState('');
     const [isGenerating, setIsGenerating] = React.useState(false);
     const [generatedReport, setGeneratedReport] = React.useState<any>(null);
+
+    const getStudentDues = React.useCallback((studentId: string) => {
+        const s = (students || []).find(x => x.id === studentId);
+        if (!s) return { demand: 0, paid: 0, dues: 0 };
+        const structure = (feeStructures || []).find(
+            (fs: any) => fs.classId === s.classId && (!s.section || fs.section === s.section)
+        );
+        const demand = structure?.heads?.reduce(
+            (sum: number, h: any) => sum + Object.values(h.monthlyAmounts || {}).reduce((a: number, v: any) => a + (Number(v) || 0), 0),
+            0
+        ) || 0;
+        const paid = (studentReceipts || []).filter(r => r.studentId === studentId).reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+        return { demand, paid, dues: Math.max(0, demand - paid) };
+    }, [students, studentReceipts, feeStructures]);
+
+    const getClassName = React.useCallback((classId?: string) =>
+        (classFees || []).find((c: any) => c.id === classId)?.name || 'N/A',
+    [classFees]);
+
+    const handleExportExcel = React.useCallback(() => {
+        if (!generatedReport?.data?.length) return;
+        const ws = XLSX.utils.json_to_sheet(generatedReport.data);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'AI Report');
+        XLSX.writeFile(wb, `${(generatedReport.title || 'AI_Report').replace(/[^a-zA-Z0-9]+/g, '_')}.xlsx`);
+    }, [generatedReport]);
 
     const handleGenerate = (e: React.FormEvent) => {
         e.preventDefault();
@@ -35,14 +62,27 @@ export function AIReportGenerator() {
             if (lowerPrompt.includes('defaulter') || lowerPrompt.includes('due') || lowerPrompt.includes('arrear')) {
                 title = 'Outstanding Dues Report (AI Generated)';
                 description = 'Students with pending balances identified from natural language query.';
-                columns = ['Student Name', 'Admission No', 'Class', 'Total Dues'];
-                
-                data = (students || []).slice(0, 15).map(s => ({
-                    'Student Name': s.name,
-                    'Admission No': s.admissionNo,
-                    'Class': s.classId || 'N/A',
-                    'Total Dues': '₹ ' + (Math.floor(Math.random() * 5000) + 1000)
-                }));
+                columns = ['Student Name', 'Admission No', 'Class', 'Total Demand', 'Paid', 'Total Dues'];
+
+                data = (students || []).map(s => {
+                    const { demand, paid, dues } = getStudentDues(s.id);
+                    return {
+                        'Student Name': s.name,
+                        'Admission No': s.admissionNo,
+                        'Class': getClassName(s.classId),
+                        'Total Demand': '₹ ' + demand.toLocaleString('en-IN'),
+                        'Paid': '₹ ' + paid.toLocaleString('en-IN'),
+                        'Total Dues': '₹ ' + dues.toLocaleString('en-IN'),
+                        __dues: dues,
+                    };
+                })
+                .filter(r => r.__dues > 0)
+                .sort((a, b) => b.__dues - a.__dues)
+                .slice(0, 50)
+                .map(({ __dues, ...rest }) => rest);
+                if (data.length === 0) {
+                    description = 'No outstanding dues found — all assigned fee demands are fully realized.';
+                }
             } else if (lowerPrompt.includes('collection') || lowerPrompt.includes('receipt') || lowerPrompt.includes('cash')) {
                 title = 'Recent Collections Summary (AI Generated)';
                 description = 'Recent transactions matching your query criteria.';
@@ -157,8 +197,8 @@ export function AIReportGenerator() {
                                 </CardDescription>
                             </div>
                             <div className="flex gap-2">
-                                <Button variant="outline" size="sm" className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-slate-200">
-                                    <Download className="h-3.5 w-3.5" /> Export PDF
+                                <Button variant="outline" size="sm" className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-slate-200" onClick={handleExportExcel} disabled={!generatedReport?.data?.length}>
+                                    <Download className="h-3.5 w-3.5" /> Export Excel
                                 </Button>
                                 <Button variant="ghost" size="icon" className="h-9 w-9 rounded-xl" onClick={() => setGeneratedReport(null)}>
                                     <RotateCcw className="h-4 w-4 text-slate-500" />

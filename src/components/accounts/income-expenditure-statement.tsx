@@ -39,6 +39,7 @@ import {
   buildIntegratedFinancialLedger,
   computeIncomeAndExpenditureStatement,
   FinancialTransaction,
+  getFiscalYear,
 } from '@/lib/financial-integration';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -60,13 +61,17 @@ export function IncomeExpenditureStatement() {
     salaries,
     employees,
     fiscalBudgets,
+    parties,
     branches,
     currentBranchId,
-    isAdmin,
+    currentUserRole,
     isSuperAdmin,
   } = useData();
 
-  const [selectedFiscalYear, setSelectedFiscalYear] = useState('2026-2027');
+  // DataContextType has no `isAdmin` flag — derive per app-wide convention
+  const isAdmin = currentUserRole === 'admin';
+
+  const [selectedFiscalYear, setSelectedFiscalYear] = useState(() => getFiscalYear());
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
   const [selectedBranchId, setSelectedBranchId] = useState<string>(currentBranchId || 'ALL');
   const [auditSearchQuery, setAuditSearchQuery] = useState('');
@@ -86,6 +91,7 @@ export function IncomeExpenditureStatement() {
       salaries,
       employees,
       fiscalBudgets,
+      parties,
       branchId: selectedBranchId !== 'ALL' ? selectedBranchId : null,
     });
   }, [
@@ -99,6 +105,7 @@ export function IncomeExpenditureStatement() {
     salaries,
     employees,
     fiscalBudgets,
+    parties,
     selectedBranchId,
   ]);
 
@@ -106,6 +113,45 @@ export function IncomeExpenditureStatement() {
   const statement = useMemo(() => {
     return computeIncomeAndExpenditureStatement(allTransactions, selectedFiscalYear, selectedPeriod);
   }, [allTransactions, selectedFiscalYear, selectedPeriod]);
+
+  // Fiscal-year dropdown options: current FY + two prior (derived, not hardcoded)
+  const fiscalYearOptions = useMemo(() => {
+    const currentStart = parseInt(getFiscalYear().split('-')[0], 10) || new Date().getFullYear();
+    return [0, 1, 2].map(offset => {
+      const startYear = currentStart - offset;
+      const value = `${startYear}-${startYear + 1}`;
+      const suffix = offset === 0 ? ' (Active)' : offset === 1 ? ' (Prior)' : ' (Archive)';
+      return { value, label: `${value}${suffix}` };
+    });
+  }, []);
+
+  // Month options follow the selected fiscal year (Apr -> Mar)
+  const fiscalMonthOptions = useMemo(() => {
+    const startYear = parseInt(selectedFiscalYear.split('-')[0], 10) || new Date().getFullYear();
+    const endYear = startYear + 1;
+    const monthDefs: Array<[string, string]> = [
+      ['04', 'April'], ['05', 'May'], ['06', 'June'], ['07', 'July'], ['08', 'August'], ['09', 'September'],
+      ['10', 'October'], ['11', 'November'], ['12', 'December'], ['01', 'January'], ['02', 'February'], ['03', 'March'],
+    ];
+    return monthDefs.map(([key, name]) => {
+      const year = key === '01' || key === '02' || key === '03' ? endYear : startYear;
+      return { value: `${year}-${key}`, label: `${name} ${year}` };
+    });
+  }, [selectedFiscalYear]);
+
+  // Reset a month filter that no longer belongs to the chosen fiscal year
+  const handleFiscalYearChange = (value: string) => {
+    setSelectedFiscalYear(value);
+    const [periodYear, periodMonth] = selectedPeriod.split('-');
+    if (/^\d{4}$/.test(periodYear) && periodMonth) {
+      const startYear = parseInt(value.split('-')[0], 10);
+      const belongs =
+        periodMonth === '01' || periodMonth === '02' || periodMonth === '03'
+          ? parseInt(periodYear, 10) === startYear + 1
+          : parseInt(periodYear, 10) === startYear;
+      if (!belongs) setSelectedPeriod('all');
+    }
+  };
 
   // Period wise monthly breakdown
   const monthlyBreakdown = useMemo(() => {
@@ -125,7 +171,7 @@ export function IncomeExpenditureStatement() {
     ];
 
     const fyParts = selectedFiscalYear.split('-');
-    const startYear = parseInt(fyParts[0], 10) || 2026;
+    const startYear = parseInt(fyParts[0], 10) || new Date().getFullYear();
     const endYear = parseInt(fyParts[1], 10) || 2027;
 
     return months.map(m => {
@@ -367,14 +413,16 @@ export function IncomeExpenditureStatement() {
             <label className="text-[10px] font-black uppercase text-slate-500 tracking-wider">
               ਵਿੱਤੀ ਵਰ੍ਹਾ • Fiscal Year
             </label>
-            <Select value={selectedFiscalYear} onValueChange={setSelectedFiscalYear}>
+            <Select value={selectedFiscalYear} onValueChange={handleFiscalYearChange}>
               <SelectTrigger className="h-10 w-36 rounded-xl font-black text-xs bg-slate-50 border-slate-300">
                 <SelectValue placeholder="Fiscal Year" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="2026-2027" className="font-bold text-xs">2026-2027 (Active)</SelectItem>
-                <SelectItem value="2025-2026" className="font-bold text-xs">2025-2026 (Prior)</SelectItem>
-                <SelectItem value="2024-2025" className="font-bold text-xs">2024-2025 (Archive)</SelectItem>
+                {fiscalYearOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value} className="font-bold text-xs">
+                    {option.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -394,18 +442,11 @@ export function IncomeExpenditureStatement() {
                 <SelectItem value="Q2" className="font-bold text-xs">Q2 (July - September)</SelectItem>
                 <SelectItem value="Q3" className="font-bold text-xs">Q3 (October - December)</SelectItem>
                 <SelectItem value="Q4" className="font-bold text-xs">Q4 (January - March)</SelectItem>
-                <SelectItem value="2026-04" className="font-bold text-xs">April 2026</SelectItem>
-                <SelectItem value="2026-05" className="font-bold text-xs">May 2026</SelectItem>
-                <SelectItem value="2026-06" className="font-bold text-xs">June 2026</SelectItem>
-                <SelectItem value="2026-07" className="font-bold text-xs">July 2026</SelectItem>
-                <SelectItem value="2026-08" className="font-bold text-xs">August 2026</SelectItem>
-                <SelectItem value="2026-09" className="font-bold text-xs">September 2026</SelectItem>
-                <SelectItem value="2026-10" className="font-bold text-xs">October 2026</SelectItem>
-                <SelectItem value="2026-11" className="font-bold text-xs">November 2026</SelectItem>
-                <SelectItem value="2026-12" className="font-bold text-xs">December 2026</SelectItem>
-                <SelectItem value="2027-01" className="font-bold text-xs">January 2027</SelectItem>
-                <SelectItem value="2027-02" className="font-bold text-xs">February 2027</SelectItem>
-                <SelectItem value="2027-03" className="font-bold text-xs">March 2027</SelectItem>
+                {fiscalMonthOptions.map(option => (
+                  <SelectItem key={option.value} value={option.value} className="font-bold text-xs">
+                    {option.label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>

@@ -93,6 +93,7 @@ export function BudgetsClient() {
   const { isPunjabi, t } = useLanguage();
   const {
     fiscalBudgets,
+    parties,
     advances,
     expenses,
     bills,
@@ -185,6 +186,7 @@ export function BudgetsClient() {
       salaries,
       employees,
       fiscalBudgets,
+      parties,
       branchId: currentBranchId,
     });
   }, [
@@ -198,6 +200,7 @@ export function BudgetsClient() {
     salaries,
     employees,
     fiscalBudgets,
+    parties,
     currentBranchId,
   ]);
 

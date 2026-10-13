@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -178,8 +178,7 @@ export function processSalariesForExport(
     const advance = Math.round(getActualAmount(s, 'advance', false));
 
     const totalDeductions = Math.round(
-      Number((s as any).totalDeductions) ||
-      (epfDeduction + esiDeduction + tdsDeduction + profTax + recovery + advance)
+      epfDeduction + esiDeduction + tdsDeduction + profTax + recovery + advance
     );
     const netSalary = Math.round(Number(s.netSalary) || (grossSalary - totalDeductions));
 
@@ -330,6 +329,9 @@ export function exportSalariesToExcel(
   const totalPt = processed.reduce((sum, r) => sum + r.profTax, 0);
   const totalRec = processed.reduce((sum, r) => sum + r.recovery, 0);
   const totalAdv = processed.reduce((sum, r) => sum + r.advance, 0);
+  // Grand totals must match the column values row-for-row: sum the stored
+  // per-row totals (which already include EPF+ESI+TDS+PT+recovery+advance)
+  // instead of recombining components (stale stored rows would mismatch).
   const totalDed = processed.reduce((sum, r) => sum + r.totalDeductions, 0);
   const totalNet = processed.reduce((sum, r) => sum + r.netSalary, 0);
 
@@ -539,9 +541,9 @@ export async function exportSalariesToPdf(
   const headCol2: string[] = [
     'SR.', 'NAME', 'DESIG', 'CONTRACT',
     'BASIC', 'INC.', 'REVISED', 'DAYS', 'PRORATED',
-    'ER-EPF', 'ER-ESI',
+    'EPF', 'ESI',
     'GROSS',
-    'EE-EPF', hasTds ? 'EE-ESI/TDS' : 'EE-ESI',
+    'EPF', hasTds ? 'ESI/TDS' : 'ESI',
     'TOTAL DED',
     'NET PAY',
   ];
@@ -579,9 +581,11 @@ export async function exportSalariesToPdf(
   const totalEsiOnly = processed.reduce((s, r) => s + r.esiDeduction, 0);
   const totalTds   = processed.reduce((s, r) => s + r.tdsDeduction, 0);
   const totalEsiTds = hasTds ? processed.reduce((s, r) => s + r.esiDeduction + r.tdsDeduction, 0) : totalEsiOnly;
-  const totalDed   = totalEpf + totalEsiOnly + totalTds
-    + processed.reduce((s, r) => s + r.profTax + r.recovery + r.advance, 0);
-  const totalNet   = Math.max(0, totalGross - totalDed);
+  // Grand totals must match the column values row-for-row: sum the stored
+  // per-row totals (which already include EPF+ESI+TDS+PT+recovery+advance)
+  // instead of recombining components (stale stored rows would mismatch).
+  const totalDed   = processed.reduce((s, r) => s + r.totalDeductions, 0);
+  const totalNet   = processed.reduce((s, r) => s + r.netSalary, 0);
 
   const totalRow: any[] = [
     { content: `TOTAL`, colSpan: 1, styles: { fontStyle: 'bold', halign: 'center', fillColor: SLATE_LIGHT } },
@@ -693,8 +697,8 @@ export async function exportSalariesToPdf(
     (doc as any).autoTable({
       head: [[ { content: 'Funds to Submit (EPF/ESI/TDS)', styles: { fillColor: TEAL, textColor: WHITE, fontStyle: 'bold' } }, { content: 'Amount (INR)', styles: { fillColor: TEAL, textColor: WHITE, fontStyle: 'bold', halign: 'right' } }]],
       body: [
-        [`Total EPF Remittance (EE-EPF + ER-EPF + Admin)`, totalEpfRemittance.toLocaleString('en-IN')],
-        [`Total ESI Remittance (EE-ESI + ER-ESI)`, totalEsiRemittance.toLocaleString('en-IN')],
+        [`Total EPF Remittance (EPF Ded + Admin)`, totalEpfRemittance.toLocaleString('en-IN')],
+        [`Total ESI Remittance (ESI Ded.)`, totalEsiRemittance.toLocaleString('en-IN')],
         ...(hasTds && totalTds > 0 ? [['Total TDS Remittance (194C)', totalTds.toLocaleString('en-IN')]] : []),
         ['Total Compliance Fund', totalComplianceFund.toLocaleString('en-IN')],
       ],
@@ -792,6 +796,102 @@ export async function exportSalariesToPdf(
 
   const safeFilename = options.filename.endsWith('.pdf') ? options.filename : `${options.filename}.pdf`;
   doc.save(safeFilename);
+  return doc;
+}
+
+/**
+ * Exports a single employee's approved salary as an individual payslip-style PDF.
+ * Used for the per-row "Download PDF" button in the Approved ledger.
+ */
+export async function exportSingleSalaryToPdf(
+  salary: Salary,
+  employees: Employee[],
+  employeeGroups: EmployeeGroup[],
+  options: {
+    periodText: string;
+    branchName?: string;
+    filename?: string;
+  }
+): Promise<any> {
+  const processed = processSalariesForExport([salary], employees, employeeGroups);
+  const r = processed[0];
+  if (!r) return null;
+
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  const TEAL: [number, number, number] = [0, 128, 128];
+  const SLATE_DARK: [number, number, number] = [15, 23, 42];
+  const GREEN_DARK: [number, number, number] = [4, 120, 87];
+  const WHITE: [number, number, number] = [255, 255, 255];
+
+  const institution = (options.branchName || 'S.G.P.C. INSTITUTIONAL PAYROLL').toUpperCase();
+  const dateStr = format(new Date(), 'dd-MMM-yyyy HH:mm:ss');
+
+  // Header band
+  const headerH = 78;
+  doc.setFillColor(...TEAL);
+  doc.rect(0, 0, pageWidth, headerH, 'F');
+  doc.setTextColor(...WHITE);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(15);
+  doc.text(institution, pageWidth / 2, 26, { align: 'center' });
+  doc.setFontSize(10);
+  doc.text('APPROVED SALARY SLIP (SANCTIONED & DISBURSED)', pageWidth / 2, 42, { align: 'center' });
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.text(`PERIOD: ${options.periodText}  |  STATUS: [APPROVED]  |  DATE: ${dateStr}`, pageWidth / 2, 56, { align: 'center' });
+  doc.text(`${r.name}  |  ${r.designation}  |  ${r.period}`, pageWidth / 2, 68, { align: 'center' });
+
+  (doc as any).autoTable({
+    startY: headerH + 14,
+    margin: { left: 40, right: 40 },
+    tableWidth: pageWidth - 80,
+    theme: 'grid',
+    styles: { fontSize: 9, cellPadding: 5, textColor: SLATE_DARK, lineColor: [180, 210, 210], lineWidth: 0.4 },
+    head: [[{ content: 'APPROVED SALARY SLIP', colSpan: 2, styles: { halign: 'center', fillColor: TEAL, textColor: WHITE, fontStyle: 'bold', fontSize: 10 } }]],
+    body: [
+      ['Employee', `${r.name}  (${r.empSrNo})`],
+      ['Designation / Department', `${r.designation} / ${r.department}`],
+      ['Contract / Period', `${r.contract} / ${r.period}`],
+      ['Payable Days', `${r.payableDays}  (Total ${r.totalDays}, LWP ${r.lwp})`],
+      ['Base Amount / Revised', `${r.baseAmount.toLocaleString('en-IN')} / ${r.revisedBase.toLocaleString('en-IN')}`],
+      ['Prorated Basic', r.basicSalary.toLocaleString('en-IN')],
+      ['HRA / DA / Medical', `${r.hra.toLocaleString('en-IN')} / ${r.da.toLocaleString('en-IN')} / ${r.medical.toLocaleString('en-IN')}`],
+      ['Employer EPF', r.employerEpf.toLocaleString('en-IN')],
+      ['Employer ESI', r.employerEsi.toLocaleString('en-IN')],
+      ['Other Earnings', r.otherEarnings.toLocaleString('en-IN')],
+      ['Gross Salary', r.grossSalary.toLocaleString('en-IN')],
+      ['EPF Deduction', r.epfDeduction.toLocaleString('en-IN')],
+      ['ESI Deduction', r.esiDeduction.toLocaleString('en-IN')],
+      ['TDS Deduction', r.tdsDeduction.toLocaleString('en-IN')],
+      ...(r.profTax > 0 ? [['Professional Tax', r.profTax.toLocaleString('en-IN')]] : []),
+      ...(r.recovery > 0 ? [['Recovery', r.recovery.toLocaleString('en-IN')]] : []),
+      ...(r.advance > 0 ? [['Advance', r.advance.toLocaleString('en-IN')]] : []),
+      ['Total Deductions', r.totalDeductions.toLocaleString('en-IN')],
+      [{ content: 'Net Payable Salary', styles: { fontStyle: 'bold' } }, { content: r.netSalary.toLocaleString('en-IN'), styles: { fontStyle: 'bold', textColor: GREEN_DARK } }],
+      ['Payment Mode / Bank', `${r.paymentMode} / ${r.bankAccount}`],
+    ],
+    columnStyles: { 0: { halign: 'left', fontStyle: 'bold', cellWidth: 170 }, 1: { halign: 'right' } },
+  });
+
+  // Signature block
+  const sigY = doc.internal.pageSize.getHeight() - 60;
+  doc.setDrawColor(...TEAL);
+  doc.setLineWidth(0.5);
+  const sigPositions = [60, pageWidth / 2, pageWidth - 60];
+  const sigLabels = ['Accountant', 'Principal', 'Secretary Education'];
+  sigPositions.forEach((x, i) => {
+    const align = i === 0 ? 'left' : i === 1 ? 'center' : 'right';
+    doc.line(i === 0 ? x : (i === 1 ? x - 75 : x - 130), sigY - 8, i === 0 ? x + 130 : (i === 1 ? x + 75 : x), sigY - 8);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(...SLATE_DARK);
+    doc.text(sigLabels[i], x, sigY, { align });
+  });
+
+  const safeFilename = options.filename || `Salary_Slip_${String(r.empSrNo).replace(/[^a-zA-Z0-9_-]/g, '_')}_${r.period.replace(/\s+/g, '_')}`;
+  doc.save(safeFilename.endsWith('.pdf') ? safeFilename : `${safeFilename}.pdf`);
   return doc;
 }
 
