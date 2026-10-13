@@ -124,7 +124,12 @@ function ConfirmLeaveRequestDialog({
 }
 type FormValues = z.infer<typeof leaveFormSchema>;
 
-export function RequestLeaveDialog() {
+interface RequestLeaveDialogProps {
+  initialEmployeeId?: string;
+  triggerButton?: React.ReactNode;
+}
+
+export function RequestLeaveDialog({ initialEmployeeId, triggerButton }: RequestLeaveDialogProps = {}) {
   const { employees, salaries, allUsers, addLeaveRequest, currentUserRole, currentUserProfile, currentUser } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
@@ -250,13 +255,19 @@ export function RequestLeaveDialog() {
     return `${myEmployee.srNo ? `${myEmployee.srNo}. ` : ''}${myEmployee.name}${myEmployee.designation ? ` (${myEmployee.designation})` : ''}`;
   }, [myEmployee]);
 
-  // Keep employeeId synced when dialog opens or myEmployee resolves.
+  // Keep employeeId synced when dialog opens, with initialEmployeeId priority for admins/branches
   // Staff self-service is strictly locked to the logged-in employee.
   React.useEffect(() => {
-    if (open && myEmployee) {
-      form.setValue('employeeId', myEmployee.id);
+    if (open) {
+      if (isStaffSelfService && myEmployee) {
+        form.setValue('employeeId', myEmployee.id);
+      } else if (initialEmployeeId) {
+        form.setValue('employeeId', initialEmployeeId);
+      } else if (myEmployee) {
+        form.setValue('employeeId', myEmployee.id);
+      }
     }
-  }, [open, myEmployee, form]);
+  }, [open, myEmployee, initialEmployeeId, isStaffSelfService, form]);
 
   const { fields: proofFields, append: appendProof, remove: removeProof } = useFieldArray({
     control: form.control,
@@ -444,9 +455,13 @@ export function RequestLeaveDialog() {
         if (!val) stopCamera();
     }}>
       <DialogTrigger asChild>
-        <Button size="lg" className="h-12 px-8 rounded-2xl font-black text-base shadow-xl active:scale-95 transition-all bg-primary text-white">
-          <PlusCircle className="mr-2 h-5 w-5" /> Request Leave
-        </Button>
+        {triggerButton ? (
+          triggerButton
+        ) : (
+          <Button size="lg" className="h-12 px-8 rounded-2xl font-black text-base shadow-xl active:scale-95 transition-all bg-primary text-white">
+            <PlusCircle className="mr-2 h-5 w-5" /> Request Leave
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl max-h-[90svh] overflow-y-auto rounded-[2.5rem] border-none shadow-2xl p-0 text-slate-900">
         <DialogHeader className="p-8 bg-primary/5 border-b shrink-0">

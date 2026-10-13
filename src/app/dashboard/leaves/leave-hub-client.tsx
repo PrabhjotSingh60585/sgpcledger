@@ -1484,7 +1484,14 @@ export function LeaveHubClient() {
                                                                 />
                                                             </>
                                                         )}
-                                                        <RequestLeaveDialog />
+                                                        <RequestLeaveDialog
+                                                            initialEmployeeId={item.employee.id}
+                                                            triggerButton={
+                                                                <Button size="sm" variant="default" className="rounded-xl h-8 px-2.5 text-[10px] font-bold bg-primary text-white gap-1 shadow-sm">
+                                                                    <PlusCircle className="h-3 w-3" /> Apply
+                                                                </Button>
+                                                            }
+                                                        />
                                                     </div>
                                                 </TableCell>
                                             </TableRow>
