@@ -395,15 +395,24 @@ export function AppSidebar() {
   ];
 
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
-    if (roles && !roles.includes(effectiveRole)) return null;
-    if (duty && !can(duty)) return null;
+    const uid = currentUser?.uid || currentUserProfile?.uid;
+    const override = (uid && featureId && userPermissionOverrides[uid] !== undefined)
+      ? userPermissionOverrides[uid][featureId]
+      : undefined;
 
-    if (featureId) {
-      const uid = currentUser?.uid || currentUserProfile?.uid;
-      if (uid && userPermissionOverrides[uid] !== undefined) {
-        const override = userPermissionOverrides[uid][featureId];
-        if (override === false) return null;
-      } else {
+    // 1. Explicit per-user override always takes precedence if configured
+    if (override === false) return null;
+    if (override === true) {
+      // Explicitly enabled by branch manager or admin for this user
+    } else {
+      // 2. Role restriction check (only applies if not explicitly overridden to true)
+      if (roles && !roles.includes(effectiveRole)) return null;
+
+      // 3. Operational duty check
+      if (duty && !can(duty)) return null;
+
+      // 4. Role default feature toggle check (rolePermissions)
+      if (featureId) {
         const checkRolePerm = (perms: Record<string, boolean> | undefined) => {
           if (!perms) return true;
           if (perms[featureId] === false) return false;
@@ -411,9 +420,14 @@ export function AppSidebar() {
           if (featureId === 'fee' && perms['feeManagement'] === false) return false;
           return true;
         };
-        if (roleType === 'admin' && !checkRolePerm(rolePermissions?.admin)) return null;
-        if (roleType === 'branch' && !checkRolePerm(rolePermissions?.branch)) return null;
-        if (roleType === 'user' && !checkRolePerm((rolePermissions as any)?.user)) return null;
+
+        // If user has operational duty granted for this feature, grant slide access
+        const hasDutyAccess = duty ? can(duty) : false;
+        if (!hasDutyAccess) {
+          if (roleType === 'admin' && !checkRolePerm(rolePermissions?.admin)) return null;
+          if (roleType === 'branch' && !checkRolePerm(rolePermissions?.branch)) return null;
+          if (roleType === 'user' && !checkRolePerm((rolePermissions as any)?.user)) return null;
+        }
       }
     }
 

@@ -439,6 +439,106 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
 }
 
 /**
+ * Maps each individual operational duty to its corresponding sidebar slide featureId.
+ */
+export const DUTY_TO_FEATURE_MAP: Record<string, string> = {
+  // Salary
+  canManageSalary: 'salary',
+  canManageSalaryConfig: 'salary',
+  canManageShifts: 'salary',
+  canManageEmployeeGroups: 'salary',
+  canManageEmployees: 'salary',
+  canApplyBulkSettings: 'salary',
+  canManageAttendance: 'salary',
+  canProcessSalary: 'salary',
+  canCalculateArrears: 'salary',
+  canManageSalaryDrafts: 'salary',
+  canManageSalaryApprovals: 'salary',
+  canAccessSalaryReports: 'salary',
+
+  // Leaves
+  canApproveLeaves: 'leave',
+  canViewLeaveHistory: 'leave',
+
+  // Advances & Finance
+  canManageAdvances: 'advance',
+  canManageCheques: 'advance',
+  canManageBudgets: 'budgets',
+  canManageGrants: 'grant',
+  canManageBankDetails: 'accounts',
+  canManageBRS: 'advance',
+  canManageParties: 'advance',
+
+  // Fees
+  canManageFees: 'fee',
+  canConfigureFeeStructures: 'fee',
+
+  // Procurement & Bills
+  canManageBills: 'procurement',
+  canAccessPurchaseWorkflow: 'procurement',
+  canCreatePurchaseOrders: 'procurement',
+  canApprovePurchaseOrders: 'procurement',
+  canAccessPurchaseCommittee: 'procurement',
+  canAccessStoreReceipt: 'procurement',
+  canAccessBillReview: 'procurement',
+  canRecordPayments: 'procurement',
+
+  // Inventory
+  canManageStock: 'inventory',
+  canManageStore: 'inventory',
+  canUpdateStockLevels: 'inventory',
+  canViewStockLedger: 'inventory',
+
+  // Communications / Dak
+  canManageDispatch: 'communication',
+  canManageReceipt: 'communication',
+  canSyncGmail: 'communication',
+
+  // HR & Staff Dossiers
+  canManageStaffProfiles: 'staff_dossiers',
+  canRequestStaffProfileUpdates: 'staff_dossiers',
+  canVerifyStaffDocuments: 'staff_dossiers',
+  canVerifyStaffData: 'staff_dossiers',
+
+  // Core & Reports / Settings
+  canAccessReports: 'report',
+  canAccessSettings: 'configuration',
+};
+
+/**
+ * Returns the slide featureId associated with a specific operational duty.
+ */
+export function getFeatureIdForDuty(duty: string): string | undefined {
+  return DUTY_TO_FEATURE_MAP[duty];
+}
+
+/**
+ * Derives the active slide feature map from a set of duties.
+ * For every featureId, returns true if at least one duty mapped to it is enabled.
+ */
+export function deriveSlideBatchFromDuties(duties: Record<string, boolean>): Record<string, boolean> {
+  const result: Record<string, boolean> = {};
+
+  // Check DUTY_CATEGORIES
+  DUTY_CATEGORIES.forEach((cat) => {
+    if (cat.featureId) {
+      result[cat.featureId] = cat.items.some((it) => duties[it.id] === true);
+    }
+  });
+
+  // Check individual duties in DUTY_TO_FEATURE_MAP
+  Object.entries(DUTY_TO_FEATURE_MAP).forEach(([dutyId, featureId]) => {
+    if (duties[dutyId] === true) {
+      result[featureId] = true;
+    } else if (result[featureId] === undefined) {
+      result[featureId] = false;
+    }
+  });
+
+  return result;
+}
+
+/**
  * Returns the corresponding slide featureId for a given duty category, if one is mapped.
  */
 export function getCategoryFeatureId(categoryId: string): string | undefined {

@@ -124,13 +124,11 @@ export async function POST(req: Request) {
       const targetOverrides = { ...(current[userId] || {}) };
       
       for (const [fId, vis] of Object.entries(normalizedUpdates)) {
-        if (vis) delete targetOverrides[fId];
-        else targetOverrides[fId] = false;
+        targetOverrides[fId] = vis;
       }
 
       const next = { ...current };
-      if (Object.keys(targetOverrides).length > 0) next[userId] = targetOverrides;
-      else delete next[userId];
+      next[userId] = targetOverrides;
       transaction.set(overridesRef, next);
     });
     return NextResponse.json({ success: true });

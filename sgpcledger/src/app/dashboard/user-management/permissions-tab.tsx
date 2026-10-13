@@ -54,7 +54,9 @@ import {
   STAFF_SLIDE_FEATURES,
   getPresetById,
   detectMatchingPreset,
-  getDutySummary
+  getDutySummary,
+  deriveSlideBatchFromDuties,
+  DUTY_TO_FEATURE_MAP,
 } from '@/lib/permission-presets';
 
 const ICON_MAP: Record<string, React.ElementType> = {
@@ -103,16 +105,11 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
     setLocalPresetId(presetId);
     const preset = getPresetById(presetId);
     if (preset) {
-      setLocalDuties({ ...preset.duties });
+      const nextDuties = { ...preset.duties };
+      setLocalDuties(nextDuties);
 
       // Automatically sync slide feature visibility with preset duties in batch
-      const slideBatchUpdates: Record<string, boolean> = {};
-      DUTY_CATEGORIES.forEach((cat) => {
-        if (cat.featureId) {
-          const hasAnyDuty = cat.items.some((it) => preset.duties[it.id] === true);
-          slideBatchUpdates[cat.featureId] = hasAnyDuty;
-        }
-      });
+      const slideBatchUpdates = deriveSlideBatchFromDuties(nextDuties);
       setUserPermissionOverridesBatch(user.uid, slideBatchUpdates).catch((err) => {
         console.warn('Batch slide sync error:', err);
       });
@@ -125,7 +122,11 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
   };
 
   const handleToggle = (dutyId: string, checked: boolean) => {
-    setLocalDuties((prev) => ({ ...prev, [dutyId]: checked }));
+    setLocalDuties((prev) => {
+      const updated = { ...prev, [dutyId]: checked };
+      // Also update preset selection if it deviates
+      return updated;
+    });
   };
 
   const handleSave = async () => {
@@ -137,22 +138,19 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
       };
 
       // Ensure slide overrides mirror active duties on final save in one single batch
-      const slideBatchUpdates: Record<string, boolean> = {};
-      for (const cat of DUTY_CATEGORIES) {
-        if (cat.featureId) {
-          const hasActiveDuty = cat.items.some((it) => localDuties[it.id] === true);
-          slideBatchUpdates[cat.featureId] = hasActiveDuty;
-        }
-      }
+      const slideBatchUpdates = deriveSlideBatchFromDuties(localDuties);
 
       await setUserPermissionOverridesBatch(user.uid, slideBatchUpdates).catch((err) => {
         console.warn('Batch slide overrides error:', err);
       });
 
+      // Persist across both profile and teamMember records to guarantee immediate consistency
       if (isTeamMemberRecord) {
         await updateTeamMember(user.uid, updates);
+        await updateUserProfile(updates, user.uid).catch(() => {});
       } else {
         await updateUserProfile(updates, user.uid);
+        await updateTeamMember(user.uid, updates).catch(() => {});
       }
       toast({
         title: 'Permissions Saved',
@@ -281,7 +279,7 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
                             disabled={catActiveCount === 0 || isSaving}
                             onCheckedChange={async (checked) => {
                               try {
-                                await setUserPermissionOverride(user.uid, catFeatureId, checked ? null : false);
+                                await setUserPermissionOverride(user.uid, catFeatureId, checked ? true : false);
                                 toast({
                                   title: `Slide ${checked ? 'Enabled' : 'Hidden'}`,
                                   description: `Updated slide visibility for ${category.label}.`,
@@ -320,20 +318,24 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
                           onCheckedChange={async (checked) => {
                             handleToggle(item.id, checked);
 
-                            // When duty is toggled OFF, check if any other duty in this category remains active
-                            if (!checked && catFeatureId) {
-                              const remainingInCat = category.items.filter((it) => it.id !== item.id && localDuties[it.id] === true).length;
-                              if (remainingInCat === 0) {
-                                // Automatically hide the slide when no duties remain in this group
+                            const targetFeatureId = catFeatureId || DUTY_TO_FEATURE_MAP[item.id];
+                            if (targetFeatureId) {
+                              if (!checked) {
+                                // Check if any other duty mapped to this category / feature remains active
+                                const remainingActive = Object.entries(localDuties).some(
+                                  ([dId, isActive]) => dId !== item.id && isActive === true && (DUTY_TO_FEATURE_MAP[dId] === targetFeatureId || category.items.some(ci => ci.id === dId))
+                                );
+                                if (!remainingActive) {
+                                  try {
+                                    await setUserPermissionOverride(user.uid, targetFeatureId, false);
+                                  } catch (_) {}
+                                }
+                              } else {
+                                // If a duty is enabled, ensure the slide is visible
                                 try {
-                                  await setUserPermissionOverride(user.uid, catFeatureId, false);
+                                  await setUserPermissionOverride(user.uid, targetFeatureId, true);
                                 } catch (_) {}
                               }
-                            } else if (checked && catFeatureId) {
-                              // If a duty is enabled, ensure the slide is visible
-                              try {
-                                await setUserPermissionOverride(user.uid, catFeatureId, null);
-                              } catch (_) {}
                             }
                           }}
                           disabled={isSaving}
