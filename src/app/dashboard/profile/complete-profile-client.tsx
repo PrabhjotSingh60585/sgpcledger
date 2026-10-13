@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 import { UploadStaffDocumentDialog } from '@/components/staff-documents/upload-staff-document-dialog';
+import { StaffFeedbackHub } from '@/components/staff-documents/staff-feedback-hub';
 import { format, parseISO, isValid } from 'date-fns';
 import type { Employee } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';
@@ -717,6 +718,9 @@ export function CompleteProfileClient({
               </Tabs>
             </CardContent>
           </Card>
+
+          {/* Staff Feedback, Grievances, Complaint Inbox & Notices */}
+          <StaffFeedbackHub currentEmployee={myEmployee} />
 
           {/* Footer Note */}
           <div className="flex items-start gap-3 p-5 rounded-3xl bg-primary/5 border border-primary/20">

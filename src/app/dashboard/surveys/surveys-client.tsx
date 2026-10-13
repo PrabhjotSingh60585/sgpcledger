@@ -177,7 +177,7 @@ export function SurveysClient() {
   const effectiveRole = currentUserRole || currentUserProfile?.role || (isCentralAdmin ? 'admin' : 'user');
   const isSuper = isSuperAdmin || (effectiveRole as string) === 'superadmin' || (effectiveRole as string) === 'super-admin';
   const isAdmin = isSuper || effectiveRole === 'admin' || isCentralAdmin;
-  const isBranchUser = !isAdmin && (effectiveRole === 'branch' || effectiveRole === 'user');
+  const isBranchUser = !isAdmin && effectiveRole === 'branch';
 
   // Resolved branch ID for current user
   const currentBranchId =

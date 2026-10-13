@@ -75,11 +75,16 @@ export function StaffDocumentsClient() {
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
-  const canVerify =
+  const canManageStaff =
     isAdmin ||
     isBranch ||
+    currentUserProfile?.assignedDuties?.['canManageStaffProfiles'] === true ||
+    currentUserProfile?.assignedDuties?.['canManageEmployees'] === true;
+  const canVerify =
+    canManageStaff ||
     currentUserProfile?.assignedDuties?.['canVerifyStaffDocuments'] === true ||
     currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
+  const canAccessAllRecords = canVerify || canManageStaff;
   const canRequestDossierUpdates =
     currentUserRole === 'user' &&
     hasPermission(
@@ -88,12 +93,12 @@ export function StaffDocumentsClient() {
       currentUserProfile?.assignedDuties
     );
 
-  // If regular user with no verifier permission, default to personal dossier tab
+  // If regular user with no verifier/manager permission, default to personal dossier tab
   React.useEffect(() => {
-    if (!canVerify && activeTab === 'verification-desk') {
+    if (!canAccessAllRecords && activeTab === 'verification-desk') {
       setActiveTab('my-dossier');
     }
-  }, [canVerify, activeTab]);
+  }, [canAccessAllRecords, activeTab]);
 
   const allDocs = staffDocuments || [];
 
@@ -183,18 +188,22 @@ export function StaffDocumentsClient() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {canRequestDossierUpdates && <RequestProfileUpdateDialog />}
-          <Link href="/dashboard/user-management?tab=onboard">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-1.5"
-            >
-              <UserCheck className="h-3.5 w-3.5" />
-              <span>Onboard Staff User</span>
-            </Button>
-          </Link>
-          <BulkUpdateStaffDossierDialog />
-          <AddStaffDossierDialog />
+          {canManageStaff && (
+            <>
+              <Link href="/dashboard/user-management?tab=onboard">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-1.5"
+                >
+                  <UserCheck className="h-3.5 w-3.5" />
+                  <span>Onboard Staff User</span>
+                </Button>
+              </Link>
+              <BulkUpdateStaffDossierDialog />
+              <AddStaffDossierDialog />
+            </>
+          )}
           <UploadStaffDocumentDialog />
         </div>
       </div>
@@ -301,13 +310,15 @@ export function StaffDocumentsClient() {
               </TabsTrigger>
             )}
 
-            <TabsTrigger
-              value="all-documents"
-              className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-            >
-              <FileText className="h-3.5 w-3.5 text-primary" />
-              <span>All Documents ({allDocs.length})</span>
-            </TabsTrigger>
+            {canAccessAllRecords && (
+              <TabsTrigger
+                value="all-documents"
+                className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <FileText className="h-3.5 w-3.5 text-primary" />
+                <span>All Documents ({allDocs.length})</span>
+              </TabsTrigger>
+            )}
 
             <TabsTrigger
               value="my-dossier"
@@ -317,13 +328,15 @@ export function StaffDocumentsClient() {
               <span>My Submissions ({myDocs.length})</span>
             </TabsTrigger>
 
-            <TabsTrigger
-              value="roster-dossier"
-              className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
-            >
-              <Users className="h-3.5 w-3.5 text-indigo-500" />
-              <span>Staff Roster Matrix</span>
-            </TabsTrigger>
+            {canAccessAllRecords && (
+              <TabsTrigger
+                value="roster-dossier"
+                className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
+              >
+                <Users className="h-3.5 w-3.5 text-indigo-500" />
+                <span>Staff Roster Matrix</span>
+              </TabsTrigger>
+            )}
 
             <TabsTrigger
               value="profile-updates"

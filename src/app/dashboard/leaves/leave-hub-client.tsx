@@ -91,10 +91,16 @@ export function LeaveHubClient() {
 
     const isAdmin = currentUserRole === 'admin';
     const isBranch = currentUserRole === 'branch';
+    const hasLeaveManagementDuty = 
+        currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
+        currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true ||
+        currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
+    const hasLeaveViewDuty = 
+        currentUserProfile?.assignedDuties?.['canViewLeaveHistory'] === true;
+
     const isHR = currentUserProfile?.role === 'hr' || 
                  currentUserProfile?.role === 'payroll_officer' || 
-                 currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
-                 currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
+                 hasLeaveManagementDuty;
     const canApprove = isAdmin || isBranch || hasPermission('canApproveLeaves', currentUserRole, currentUserProfile?.assignedDuties);
 
     // Default tab based on role
@@ -149,9 +155,8 @@ export function LeaveHubClient() {
     }, [employees]);
 
     // Filtered requests with multi-dimensional criteria.
-    // Staff self-service (non-admin / non-branch / non-HR) can only ever see
-    // their own leave (e.g. Kamaljot Kaur only sees Kamaljot Kaur).
-    const isStaffSelfService = !isAdmin && !isBranch && !isHR;
+    // Standard staff self-service only sees their own leave, unless granted institutional leave inspection/management duty.
+    const isStaffSelfService = !isAdmin && !isBranch && !isHR && !hasLeaveViewDuty;
     const filteredRequests = React.useMemo(() => {
         let list = [...(leaveRequests || [])];
 

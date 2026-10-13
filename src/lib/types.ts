@@ -1859,3 +1859,52 @@ export type SurveyResponse = {
   updatedAt: string;
   submittedAt?: string;
 };
+
+export type FeedbackCategory = 'Institutional Issue' | 'Grievance / Complaint' | 'Workplace Environment' | 'Suggestion / Improvement' | 'Harassment / Safety' | 'General Query';
+export type FeedbackPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
+export type FeedbackStatus = 'Pending' | 'In Review' | 'Resolved' | 'Closed';
+
+export type StaffFeedback = {
+  id: string;
+  staffUserId: string; // auth uid
+  staffEmployeeId?: string; // roster employee ID
+  staffName: string;
+  staffDesignation?: string;
+  staffEmail?: string;
+  staffPhone?: string;
+  branchId: string;
+  branchName?: string;
+  targetStaffId?: string; // if reporting/complaining about a particular staff member
+  targetStaffName?: string; // name of that particular staff member
+  category: FeedbackCategory;
+  priority: FeedbackPriority;
+  subject: string;
+  description: string;
+  isAnonymous?: boolean;
+  status: FeedbackStatus;
+  adminResponse?: string;
+  respondedBy?: string;
+  respondedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type StaffNotice = {
+  id: string;
+  title: string;
+  content: string;
+  noticeType: 'Official Letter' | 'Memo' | 'Warning Notice' | 'Circular' | 'Appreciation';
+  targetStaffId?: string; // specific staff member ID or 'all'
+  targetStaffName?: string;
+  targetBranchId: string; // branch ID or 'all'
+  senderId: string;
+  senderName: string;
+  senderRole?: string;
+  issueDate: string;
+  referenceNo?: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  isRead?: boolean;
+  acknowledgedAt?: string;
+  createdAt: string;
+};
