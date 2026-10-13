@@ -207,10 +207,10 @@ ${bodyData}
     const targetPort = Number(tallyPort) || 9000;
 
     try {
-      // 1. Try server-side proxy route (/api/tally)
+      // 1. Primary: Server-side proxy route (/api/tally) - eliminates browser CORS & network restrictions
       let isOnline = false;
       let errMsg = '';
-      let rawInfo = '';
+      let endpointUsed = `http://${targetHost}:${targetPort}`;
 
       try {
         const res = await fetch('/api/tally', {
@@ -226,7 +226,7 @@ ${bodyData}
         const data = await res.json();
         if (data.connected) {
           isOnline = true;
-          rawInfo = data.rawResponse || 'HTTP 200 OK';
+          endpointUsed = data.targetUrl || `http://${data.hostUsed || targetHost}:${targetPort}`;
         } else {
           errMsg = data.error || data.hint || '';
         }
@@ -234,7 +234,7 @@ ${bodyData}
         errMsg = proxyErr.message;
       }
 
-      // 2. Client-side direct browser fallback if proxy failed (handles local intranet)
+      // 2. Client-side direct browser fallback if proxy failed (e.g. running standalone client)
       if (!isOnline && typeof window !== 'undefined') {
         try {
           const directPing = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Trial Balance</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
@@ -245,7 +245,7 @@ ${bodyData}
           });
           if (directRes.ok) {
             isOnline = true;
-            rawInfo = await directRes.text();
+            endpointUsed = `http://${targetHost}:${targetPort}`;
           }
         } catch (_) {}
       }
@@ -254,7 +254,7 @@ ${bodyData}
         setConnectionStatus({
           tested: true,
           connected: true,
-          message: `Connected to TallyPrime on http://${targetHost}:${targetPort}`,
+          message: `Connected to TallyPrime (${endpointUsed})`,
         });
         toast({
           title: 'TallyPrime Online! 🟢',
@@ -458,8 +458,44 @@ ${bodyData}
                     placeholder="127.0.0.1 or 192.168.1.X"
                     className="h-10 rounded-xl font-mono font-bold text-xs"
                   />
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="text-[9px] text-muted-foreground font-semibold">Presets:</span>
+                    <button
+                      type="button"
+                      onClick={() => setTallyHost('127.0.0.1')}
+                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border transition-all ${
+                        tallyHost === '127.0.0.1'
+                          ? 'bg-orange-600 text-white border-orange-600'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-200'
+                      }`}
+                    >
+                      127.0.0.1
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTallyHost('localhost')}
+                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border transition-all ${
+                        tallyHost === 'localhost'
+                          ? 'bg-orange-600 text-white border-orange-600'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-200'
+                      }`}
+                    >
+                      localhost
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTallyHost('192.168.1.37')}
+                      className={`text-[9px] font-mono font-bold px-2 py-0.5 rounded-md border transition-all ${
+                        tallyHost === '192.168.1.37'
+                          ? 'bg-orange-600 text-white border-orange-600'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border-slate-200'
+                      }`}
+                    >
+                      192.168.1.37 (LAN)
+                    </button>
+                  </div>
                   <p className="text-[9px] text-muted-foreground">
-                    Use <code>127.0.0.1</code> for same PC, or local IP for LAN PC running Tally.
+                    Use <code>127.0.0.1</code> for same PC, or LAN IP if accessing from another device.
                   </p>
                 </div>
 

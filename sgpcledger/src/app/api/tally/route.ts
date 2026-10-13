@@ -1,11 +1,102 @@
 import { NextRequest, NextResponse } from 'next/server';
+import http from 'http';
 
 /**
  * Tally Prime ODBC / XML Direct Gateway API
  * Default Tally Prime XML Server listens on HTTP Port 9000 (configurable).
  * This endpoint acts as a server-side proxy to bridge browser requests with
- * local/networked TallyPrime instances without CORS or protocol blocks.
+ * local/networked TallyPrime instances without CORS, Private Network Access blocks,
+ * or Node IPv6 resolution failures.
  */
+
+interface TallyDispatchResult {
+  ok: boolean;
+  status: number;
+  text: string;
+  hostUsed: string;
+}
+
+function dispatchToTally(
+  host: string,
+  port: number,
+  xmlPayload: string,
+  timeoutMs: number = 8000
+): Promise<TallyDispatchResult> {
+  return new Promise((resolve, reject) => {
+    const postData = Buffer.from(xmlPayload, 'utf-8');
+
+    const req = http.request(
+      {
+        hostname: host,
+        port: port,
+        path: '/',
+        method: 'POST',
+        family: 4, // Force IPv4 to prevent Windows ::1 IPv6 socket resets
+        headers: {
+          'Content-Type': 'text/xml;charset=utf-8',
+          'Content-Length': postData.length,
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let body = '';
+        res.setEncoding('utf-8');
+        res.on('data', (chunk) => {
+          body += chunk;
+        });
+        res.on('end', () => {
+          resolve({
+            ok: (res.statusCode ?? 500) >= 200 && (res.statusCode ?? 500) < 300,
+            status: res.statusCode ?? 500,
+            text: body,
+            hostUsed: host,
+          });
+        });
+      }
+    );
+
+    req.on('error', (err) => {
+      reject(err);
+    });
+
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error(`Connection to Tally on ${host}:${port} timed out (${timeoutMs}ms)`));
+    });
+
+    req.write(postData);
+    req.end();
+  });
+}
+
+async function executeWithFallback(
+  primaryHost: string,
+  port: number,
+  xmlPayload: string,
+  timeoutMs: number = 8000
+): Promise<TallyDispatchResult> {
+  // Candidate hosts to try sequentially in case loopback or local binding differs
+  const candidates = Array.from(new Set([
+    primaryHost,
+    '127.0.0.1',
+    'localhost',
+    '192.168.1.37',
+  ].filter(Boolean)));
+
+  let lastError: any = null;
+
+  for (const candidate of candidates) {
+    try {
+      const result = await dispatchToTally(candidate, port, xmlPayload, timeoutMs);
+      return result;
+    } catch (err: any) {
+      lastError = err;
+    }
+  }
+
+  throw lastError || new Error(`Failed to connect to Tally on port ${port}`);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -16,64 +107,35 @@ export async function POST(req: NextRequest) {
       action = 'query' 
     } = body;
 
-    const targetUrl = `http://${host}:${port}`;
+    const parsedPort = Number(port) || 9000;
+    const cleanHost = String(host).trim() || '127.0.0.1';
 
     if (action === 'ping') {
-      // Test basic connectivity to Tally Prime XML server
-      // <REPORTNAME>Trial Balance</REPORTNAME> is universally supported across all Tally versions
+      // Trial Balance request is supported across all TallyPrime & Tally.ERP9 versions
       const pingPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Trial Balance</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
-      
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 6000);
 
       try {
-        let response = null;
-        try {
-          response = await fetch(targetUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'text/xml;charset=utf-8',
-            },
-            body: pingPayload,
-            signal: controller.signal,
-          });
-        } catch (fetchErr) {
-          // If 127.0.0.1 failed, try localhost
-          if (host === '127.0.0.1') {
-            response = await fetch(`http://localhost:${port}`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'text/xml;charset=utf-8',
-              },
-              body: pingPayload,
-              signal: controller.signal,
-            });
-          } else {
-            throw fetchErr;
-          }
-        }
-        clearTimeout(timeoutId);
+        const result = await executeWithFallback(cleanHost, parsedPort, pingPayload, 5000);
 
-        if (!response.ok) {
+        if (!result.ok) {
           return NextResponse.json({
             connected: false,
-            error: `Tally server responded with HTTP status ${response.status}`,
+            error: `Tally server responded with HTTP status ${result.status}`,
           }, { status: 200 });
         }
 
-        const text = await response.text();
         return NextResponse.json({
           connected: true,
-          targetUrl,
-          rawResponse: text.substring(0, 500),
-          message: 'Connected to TallyPrime XML Server',
+          targetUrl: `http://${result.hostUsed}:${parsedPort}`,
+          hostUsed: result.hostUsed,
+          rawResponse: result.text.substring(0, 500),
+          message: `Connected to TallyPrime XML Server via ${result.hostUsed}:${parsedPort}`,
         });
       } catch (connErr: any) {
-        clearTimeout(timeoutId);
         return NextResponse.json({
           connected: false,
           error: connErr.message || 'Cannot reach Tally on specified host/port',
-          hint: 'Ensure TallyPrime is running with "Client/Server configuration" enabled on Port ' + port,
+          hint: `Ensure TallyPrime is open with "Client/Server configuration" enabled on Port ${parsedPort}`,
         }, { status: 200 });
       }
     }
@@ -82,31 +144,27 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'xmlPayload is required for Tally transmission' }, { status: 400 });
     }
 
-    // Direct push of Journal Vouchers / Day Book / Masters to TallyPrime
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    // Push Journal Vouchers / Day Book / Masters to TallyPrime
+    try {
+      const pushResult = await executeWithFallback(cleanHost, parsedPort, xmlPayload, 12000);
+      const responseText = pushResult.text;
 
-    const tallyResponse = await fetch(targetUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'text/xml;charset=utf-8',
-      },
-      body: xmlPayload,
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
+      const isSuccess = responseText.includes('<CREATED>1</CREATED>') || 
+                        responseText.includes('<ALTERED>1</ALTERED>') || 
+                        (!responseText.includes('<LINEERROR>') && !responseText.includes('<EXCEPTION>'));
 
-    const responseText = await tallyResponse.text();
-
-    const isSuccess = responseText.includes('<CREATED>1</CREATED>') || 
-                      responseText.includes('<ALTERED>1</ALTERED>') || 
-                      !responseText.includes('<LINEERROR>');
-
-    return NextResponse.json({
-      success: isSuccess,
-      targetUrl,
-      rawResponse: responseText,
-    });
+      return NextResponse.json({
+        success: isSuccess,
+        targetUrl: `http://${pushResult.hostUsed}:${parsedPort}`,
+        hostUsed: pushResult.hostUsed,
+        rawResponse: responseText,
+      });
+    } catch (pushErr: any) {
+      return NextResponse.json({
+        success: false,
+        error: pushErr.message || 'Error transmitting payload to TallyPrime',
+      }, { status: 200 });
+    }
   } catch (error: any) {
     return NextResponse.json({
       success: false,
