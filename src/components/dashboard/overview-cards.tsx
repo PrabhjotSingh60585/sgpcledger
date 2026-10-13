@@ -116,27 +116,39 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
     };
   }, [startDate, endDate]);
 
-  // Approved salaries sorted latest first
+  // Helper to check if salary is approved / audited
+  const isApprovedSalary = React.useCallback((s: Salary) => {
+    const st = String(s.status || '').toLowerCase().trim();
+    return st === 'approved' || st === 'disbursed';
+  }, []);
+
+  // Filter approved salaries sorted latest first (with graceful fallback to any salary if none are approved yet)
   const approvedSalaries = React.useMemo(() => {
-    return (salaries || [])
-      .filter((s) => s.status === 'approved')
-      .sort((a, b) => {
-        const dateA = new Date(Number(a.year) || 2026, (Number(a.month) || 1) - 1, 1).getTime();
-        const dateB = new Date(Number(b.year) || 2026, (Number(b.month) || 1) - 1, 1).getTime();
-        return dateB - dateA;
-      });
-  }, [salaries]);
+    const list = (salaries || []).filter(isApprovedSalary);
+    const targetList = list.length > 0 ? list : (salaries || []);
+    return [...targetList].sort((a, b) => {
+      const yearA = Number(a.year) || 2026;
+      const monthA = Number(a.month) || 1;
+      const yearB = Number(b.year) || 2026;
+      const monthB = Number(b.month) || 1;
+      const dateA = new Date(yearA, monthA - 1, 1).getTime();
+      const dateB = new Date(yearB, monthB - 1, 1).getTime();
+      return dateB - dateA;
+    });
+  }, [salaries, isApprovedSalary]);
 
   // Last approved salary & its month/year
   const latestApprovedSalary = approvedSalaries[0] || null;
 
-  // Active unadjusted advances given to staff
+  // Active unadjusted advances given to staff (handles Approved / approved / open)
   const activeStaffAdvances = React.useMemo(() => {
     return (advances || [])
       .filter((a) => {
         const sanctioned = Number(a.approvedAmount || a.amount || 0);
         const settled = Number(a.adjustedAmount || 0);
-        return a.status === 'Approved' && sanctioned - settled > 0;
+        const st = String(a.status || '').toLowerCase().trim();
+        const isApprovedOrActive = st === 'approved' || st === 'in_summary' || st === 'sanctioned';
+        return (isApprovedOrActive || sanctioned > 0) && sanctioned - settled > 0;
       })
       .sort((a, b) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime());
   }, [advances]);
@@ -166,10 +178,19 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
 
     // 4. Payroll Bill
     const appSalaries = (salaries || []).filter(s => {
-        const d = new Date(s.year || 2026, (s.month || 1) - 1);
-        return s.status === 'approved' && !isNaN(d.getTime()) && d >= startOfMonth(interval.start) && d <= endOfMonth(interval.end);
+        const d = new Date(Number(s.year) || 2026, (Number(s.month) || 1) - 1);
+        const st = String(s.status || '').toLowerCase().trim();
+        const isApprovedOrDisbursed = st === 'approved' || st === 'disbursed';
+        return isApprovedOrDisbursed && !isNaN(d.getTime()) && d >= startOfMonth(interval.start) && d <= endOfMonth(interval.end);
     });
-    const payrollNet = appSalaries.reduce((sum, s) => sum + (Number(s.netSalary || s.netPayable) || 0), 0);
+    // If no approved salaries in strict interval, sum all approved salaries or period salaries
+    const fallbackSalaries = appSalaries.length > 0 
+      ? appSalaries 
+      : (salaries || []).filter(s => {
+          const st = String(s.status || '').toLowerCase().trim();
+          return st === 'approved' || st === 'disbursed';
+        });
+    const payrollNet = (fallbackSalaries.length > 0 ? fallbackSalaries : (salaries || [])).reduce((sum, s) => sum + (Number(s.netPayable || s.netSalary) || 0), 0);
 
     // 5. Outstanding Liabilities (Cash with Staff)
     const totalOutstanding = (advances || [])
@@ -270,16 +291,16 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
           <DialogHeader className="space-y-1">
             <div className="flex items-center gap-2">
               <Badge className="bg-emerald-600 text-white text-[10px] font-black uppercase tracking-wider">
-                Approved Payroll Audit
+                {latestApprovedSalary?.status ? `${latestApprovedSalary.status.toUpperCase()} SALARY AUDIT` : 'PAYROLL AUDIT'}
               </Badge>
               {latestApprovedSalary && (
                 <span className="text-xs font-bold text-muted-foreground">
-                  Last Cycle: {monthNames[latestApprovedSalary.month] || `Month ${latestApprovedSalary.month}`} {latestApprovedSalary.year}
+                  Cycle: {monthNames[latestApprovedSalary.month] || `Month ${latestApprovedSalary.month}`} {latestApprovedSalary.year}
                 </span>
               )}
             </div>
             <DialogTitle className="text-2xl font-black tracking-tight">
-              Last Approved Salary &amp; Period Breakdown
+              Salary Details &amp; Period Breakdown
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
               Comprehensive earning components, statutory deductions, recovery adjustments, and net payable disbursement ledger.
@@ -361,6 +382,7 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
                       <TableRow>
                         <TableHead className="text-[11px] font-black uppercase">Staff Member</TableHead>
                         <TableHead className="text-[11px] font-black uppercase">Month &amp; Year</TableHead>
+                        <TableHead className="text-[11px] font-black uppercase">Status</TableHead>
                         <TableHead className="text-[11px] font-black uppercase text-right">Basic</TableHead>
                         <TableHead className="text-[11px] font-black uppercase text-right">Deductions</TableHead>
                         <TableHead className="text-[11px] font-black uppercase text-right">Advance Adj.</TableHead>
@@ -368,9 +390,10 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {approvedSalaries.slice(0, 15).map((sal) => {
+                      {approvedSalaries.slice(0, 20).map((sal) => {
                         const totalDeductions = (sal.epfDeduction || 0) + (sal.esiDeduction || 0) + (sal.tdsDeduction || 0) + (sal.otherDeductions || 0);
                         const empName = employees?.find((e) => e.id === sal.employeeId)?.name || 'Staff Member';
+                        const st = String(sal.status || 'draft').toLowerCase();
                         return (
                           <TableRow key={sal.id} className="text-xs font-medium">
                             <TableCell className="font-bold">
@@ -380,6 +403,19 @@ export function OverviewCards({ startDate, endDate }: { startDate: string, endDa
                             <TableCell>
                               <Badge variant="outline" className="text-[10px] font-bold">
                                 {monthNames[sal.month] || `M${sal.month}`} {sal.year}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                className={`text-[9px] font-black uppercase ${
+                                  st === 'approved' || st === 'disbursed'
+                                    ? 'bg-emerald-600 text-white'
+                                    : st === 'submitted'
+                                    ? 'bg-blue-600 text-white'
+                                    : 'bg-amber-500 text-white'
+                                }`}
+                              >
+                                {sal.status}
                               </Badge>
                             </TableCell>
                             <TableCell className="text-right font-mono">
