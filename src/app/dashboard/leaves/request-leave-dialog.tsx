@@ -30,6 +30,9 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { PlusCircle, Loader2, Sparkles, Camera, Upload, Trash2, X, ShieldAlert, UserCheck, AlertTriangle, ChevronRight, ArrowRight } from 'lucide-react';
+import { useFirestore } from '@/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import type { Employee } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
 
@@ -140,16 +143,27 @@ export function RequestLeaveDialog() {
   const videoRef = React.useRef<HTMLVideoElement>(null);
   const [showCamera, setShowCamera] = React.useState(false);
 
+  const firestore = useFirestore();
+  const [firestoreFallbackEmployee, setFirestoreFallbackEmployee] = React.useState<Employee | null>(null);
+
   // Match logged-in staff member to employee database record
-  const myEmployee = React.useMemo(() => {
+  const matchedEmployeeInList = React.useMemo(() => {
     if (!employees || !currentUser) return null;
     const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     const userEmail = (currentUser.email || currentUserProfile?.email || '').toLowerCase().trim();
     const userName = (currentUserProfile?.displayName || currentUser.displayName || '').toLowerCase().trim();
+    const userUid = currentUser.uid || currentUserProfile?.uid;
+
+    if (linkedEmployeeId) {
+      const directMatch = employees.find(e => e.id === linkedEmployeeId || (e as any).employeeId === linkedEmployeeId);
+      if (directMatch) return directMatch;
+    }
+
     return employees.find(e => {
-      if (linkedEmployeeId && e.id === linkedEmployeeId) return true;
-      if (currentUser.uid && e.userId === currentUser.uid) return true;
-      if (currentUserProfile?.employeeId && e.employeeId === currentUserProfile.employeeId) return true;
+      const rec = e as any;
+      if (linkedEmployeeId && (e.id === linkedEmployeeId || rec.employeeId === linkedEmployeeId)) return true;
+      if (userUid && (rec.userId === userUid || e.id === userUid)) return true;
+      if (currentUserProfile?.employeeId && rec.employeeId === currentUserProfile.employeeId) return true;
       const offEmail = (e.officialEmail || '').toLowerCase().trim();
       const perEmail = (e.personalEmail || '').toLowerCase().trim();
       const genEmail = (e.email || '').toLowerCase().trim();
@@ -158,6 +172,57 @@ export function RequestLeaveDialog() {
       return false;
     }) || null;
   }, [employees, currentUser, currentUserProfile]);
+
+  // Fallback direct document fetch if branch filter or cold cache prevents finding employee in the list
+  React.useEffect(() => {
+    if (matchedEmployeeInList) {
+      setFirestoreFallbackEmployee(null);
+      return;
+    }
+    const fallbackId = (currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || '').trim();
+    if (!fallbackId || !firestore) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const snap = await getDoc(doc(firestore, 'employees', fallbackId));
+        if (!cancelled && snap.exists()) {
+          setFirestoreFallbackEmployee({ ...(snap.data() as Employee), id: snap.id });
+        }
+      } catch (err) {
+        console.error('Error loading fallback employee:', err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [matchedEmployeeInList, currentUserProfile?.linkedEmployeeDocId, currentUserProfile?.employeeId, firestore]);
+
+  // Resolved staff dossier (with fallback synthesis if mapped in profile)
+  const myEmployee = React.useMemo<Employee | null>(() => {
+    if (matchedEmployeeInList) return matchedEmployeeInList;
+    if (firestoreFallbackEmployee) return firestoreFallbackEmployee;
+
+    // If profile has linked employee or staff credentials, synthesize a record so staff can submit leaves seamlessly
+    if (currentUserProfile || currentUser) {
+      const linkedId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || currentUser?.uid;
+      const displayName = currentUserProfile?.displayName || currentUser?.displayName;
+      if (linkedId || displayName) {
+        return {
+          id: linkedId || 'staff-profile',
+          name: displayName || 'Staff Member',
+          email: currentUser?.email || currentUserProfile?.email || '',
+          designation: currentUserProfile?.designation || 'Staff Member',
+          phoneNumber: currentUserProfile?.phoneNumber || '',
+          status: 'Active',
+          dossierStatus: 'Draft',
+          calculationSource: 'Basic Salary',
+          amount: 0,
+        } as Employee;
+      }
+    }
+    return null;
+  }, [matchedEmployeeInList, firestoreFallbackEmployee, currentUserProfile, currentUser]);
 
   const isStaffSelfService = !isAdmin && !isBranch && !isHR;
 
