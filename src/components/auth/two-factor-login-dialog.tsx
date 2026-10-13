@@ -34,6 +34,7 @@ interface TwoFactorLoginDialogProps {
   onOpenChange: (open: boolean) => void;
   config: TwoFactorChallengeConfig | null;
   onSuccess: () => void;
+  onCancel?: () => void;
 }
 
 export function TwoFactorLoginDialog({

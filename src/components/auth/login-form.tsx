@@ -70,6 +70,7 @@ import {
   getLoginLockoutStatus,
   recordFailedLoginAttempt,
   clearLoginLockout,
+  clearAllLockouts,
   type LockoutStatus,
 } from '@/lib/login-lockout';
 import {
@@ -130,6 +131,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      clearAllLockouts();
       const reason = new URLSearchParams(window.location.search).get('reason');
       if (reason === 'inactivity') {
         setInactivityReason(true);

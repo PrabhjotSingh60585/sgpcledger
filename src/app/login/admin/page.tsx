@@ -13,7 +13,7 @@ import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
 import { OtpPasswordResetDialog } from '@/components/auth/otp-password-reset-dialog';
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
-import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
+import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout, clearAllLockouts } from '@/lib/login-lockout';
 import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/offline-auth';
 import Link from 'next/link';
 
@@ -32,6 +32,10 @@ export default function AdminLoginPage() {
   const { user, loading } = useUser();
   const { toast } = useToast();
   const auth = useAuth();
+
+  useEffect(() => {
+    clearAllLockouts();
+  }, []);
 
   useEffect(() => {
     let active = true;

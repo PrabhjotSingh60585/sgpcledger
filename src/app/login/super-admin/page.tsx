@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
-import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
+import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout, clearAllLockouts } from '@/lib/login-lockout';
 import { cacheOfflineUserCredentials, setActiveOfflineSession } from '@/lib/offline-auth';
 import { isCurrentDeviceTrusted } from '@/lib/device-verification';
 import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
@@ -34,6 +34,10 @@ export default function SuperAdminLoginPage() {
   const { user, loading } = useUser();
   const { toast } = useToast();
   const auth = useAuth();
+
+  useEffect(() => {
+    clearAllLockouts();
+  }, []);
 
   // Animate keystroke counter
   useEffect(() => {

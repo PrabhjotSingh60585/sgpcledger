@@ -1,7 +1,8 @@
 'use client';
 
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes in milliseconds
+// Set to 0 and MAX_FAILED_ATTEMPTS high to disable lockout timer for now as requested
+const MAX_FAILED_ATTEMPTS = 50;
+const LOCKOUT_DURATION_MS = 0; // Temporarily reset login lockout duration to 0
 
 export interface LockoutStatus {
   isLocked: boolean;
@@ -17,127 +18,60 @@ function getStorageKey(email: string): string {
 }
 
 /**
- * Get current security lockout status for a specific email
+ * Clear all stored login lockout records across all accounts in local storage
  */
-export function getLoginLockoutStatus(email: string): LockoutStatus {
-  if (typeof window === 'undefined' || !email) {
-    return {
-      isLocked: false,
-      attempts: 0,
-      remainingAttempts: MAX_FAILED_ATTEMPTS,
-      remainingSeconds: 0,
-      lockedUntil: null,
-    };
-  }
-
+export function clearAllLockouts(): void {
+  if (typeof window === 'undefined') return;
   try {
-    const raw = localStorage.getItem(getStorageKey(email));
-    if (!raw) {
-      return {
-        isLocked: false,
-        attempts: 0,
-        remainingAttempts: MAX_FAILED_ATTEMPTS,
-        remainingSeconds: 0,
-        lockedUntil: null,
-      };
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && (key.startsWith('sgpc_login_lockout_') || key.startsWith('login_lockout_'))) {
+        keysToRemove.push(key);
+      }
     }
+    keysToRemove.forEach((k) => localStorage.removeItem(k));
+  } catch {}
+}
 
-    const data = JSON.parse(raw);
-    const now = Date.now();
-
-    // Check if currently locked
-    if (data.lockedUntil && data.lockedUntil > now) {
-      const remainingSeconds = Math.ceil((data.lockedUntil - now) / 1000);
-      return {
-        isLocked: true,
-        attempts: data.attempts || MAX_FAILED_ATTEMPTS,
-        remainingAttempts: 0,
-        remainingSeconds,
-        lockedUntil: data.lockedUntil,
-      };
-    }
-
-    // If lockout duration has elapsed, auto-reset
-    if (data.lockedUntil && data.lockedUntil <= now) {
-      localStorage.removeItem(getStorageKey(email));
-      return {
-        isLocked: false,
-        attempts: 0,
-        remainingAttempts: MAX_FAILED_ATTEMPTS,
-        remainingSeconds: 0,
-        lockedUntil: null,
-      };
-    }
-
-    const attempts = data.attempts || 0;
-    return {
-      isLocked: false,
-      attempts,
-      remainingAttempts: Math.max(0, MAX_FAILED_ATTEMPTS - attempts),
-      remainingSeconds: 0,
-      lockedUntil: null,
-    };
-  } catch {
-    return {
-      isLocked: false,
-      attempts: 0,
-      remainingAttempts: MAX_FAILED_ATTEMPTS,
-      remainingSeconds: 0,
-      lockedUntil: null,
-    };
-  }
+/**
+ * Get current security lockout status for a specific email
+ * (Bypassed / reset for now so login portal works without lockout delay)
+ */
+export function getLoginLockoutStatus(email?: string): LockoutStatus {
+  // Always return unlocked for now so login portal works without lockout delays
+  return {
+    isLocked: false,
+    attempts: 0,
+    remainingAttempts: MAX_FAILED_ATTEMPTS,
+    remainingSeconds: 0,
+    lockedUntil: null,
+  };
 }
 
 /**
  * Record a failed password attempt.
- * If attempts reach 5, activates a 15-minute lockout.
+ * When lockout duration is 0, this will not lock the user out.
  */
 export function recordFailedLoginAttempt(email: string): LockoutStatus {
   if (typeof window === 'undefined' || !email) {
     return getLoginLockoutStatus(email);
   }
 
-  try {
-    const status = getLoginLockoutStatus(email);
-    const now = Date.now();
+  // Clear any existing stored lockout key so user is never blocked
+  clearLoginLockout(email);
 
-    if (status.isLocked) {
-      return status;
-    }
-
-    const nextAttempts = status.attempts + 1;
-    let lockedUntil: number | null = null;
-    let isLocked = false;
-    let remainingSeconds = 0;
-
-    if (nextAttempts >= MAX_FAILED_ATTEMPTS) {
-      isLocked = true;
-      lockedUntil = now + LOCKOUT_DURATION_MS;
-      remainingSeconds = Math.ceil(LOCKOUT_DURATION_MS / 1000);
-    }
-
-    const payload = {
-      attempts: nextAttempts,
-      lockedUntil,
-      lastAttemptAt: now,
-    };
-
-    localStorage.setItem(getStorageKey(email), JSON.stringify(payload));
-
-    return {
-      isLocked,
-      attempts: nextAttempts,
-      remainingAttempts: Math.max(0, MAX_FAILED_ATTEMPTS - nextAttempts),
-      remainingSeconds,
-      lockedUntil,
-    };
-  } catch {
-    return getLoginLockoutStatus(email);
-  }
+  return {
+    isLocked: false,
+    attempts: 0,
+    remainingAttempts: MAX_FAILED_ATTEMPTS,
+    remainingSeconds: 0,
+    lockedUntil: null,
+  };
 }
 
 /**
- * Clear the lockout and reset attempt counters upon successful login or OTP reset
+ * Clear the lockout and reset attempt counters upon successful login or manual reset
  */
 export function clearLoginLockout(email: string): void {
   if (typeof window === 'undefined' || !email) return;

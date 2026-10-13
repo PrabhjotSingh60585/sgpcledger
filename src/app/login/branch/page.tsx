@@ -13,7 +13,7 @@ import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
 import { OtpPasswordResetDialog } from '@/components/auth/otp-password-reset-dialog';
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
-import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
+import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout, clearAllLockouts } from '@/lib/login-lockout';
 import { cacheOfflineUserCredentials, verifyOfflineCredentials, setActiveOfflineSession } from '@/lib/offline-auth';
 import { resolveRealUserProfile, isGenuineUid, syncUserIdentityToCloud, cleanupAccidentalEmailUserDoc } from '@/lib/user-identity-resolver';
 import type { UserProfile } from '@/lib/types';
@@ -35,6 +35,10 @@ export default function BranchLoginPage() {
   const { user, loading } = useUser();
   const { toast } = useToast();
   const auth = useAuth();
+
+  useEffect(() => {
+    clearAllLockouts();
+  }, []);
 
   const refreshLockout = useCallback((e: string) => {
     setLockoutStatus(getLoginLockoutStatus(e));
