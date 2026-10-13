@@ -1113,7 +1113,7 @@ export function LeaveHubClient() {
                             className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
                         >
                             <Users className="h-3.5 w-3.5" />
-                            <span>Staff Quotas &amp; Ledger</span>
+                            <span>{isStaffSelfService ? 'My Leave Quota & Balance' : 'Staff Quotas & Ledger'}</span>
                         </TabsTrigger>
                         <TabsTrigger 
                             value="calendar" 
@@ -1273,7 +1273,9 @@ export function LeaveHubClient() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                                 <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
                                     <CardHeader className="pb-2">
-                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-green-600">Total CL Liability</CardTitle>
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-green-600">
+                                            {isStaffSelfService ? 'My Remaining CL' : 'Total CL Liability'}
+                                        </CardTitle>
                                     </CardHeader>
                                     <CardContent>
                                         <div className="flex items-end justify-between">
@@ -1281,7 +1283,9 @@ export function LeaveHubClient() {
                                                 <div className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white font-mono">
                                                     {staffLeaveLedger.reduce((acc, item) => acc + item.remainingCl, 0)} <span className="text-sm text-muted-foreground font-bold">days</span>
                                                 </div>
-                                                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Institutional CL Balance</p>
+                                                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">
+                                                    {isStaffSelfService ? 'Available Casual Leaves' : 'Institutional CL Balance'}
+                                                </p>
                                             </div>
                                             <div className="text-right">
                                                 <div className="text-xs font-black text-green-600">Taken: {staffLeaveLedger.reduce((acc, item) => acc + item.clDays, 0)}</div>
@@ -1292,7 +1296,9 @@ export function LeaveHubClient() {
 
                                 <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
                                     <CardHeader className="pb-2">
-                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600">Total ML Liability</CardTitle>
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600">
+                                            {isStaffSelfService ? 'My Remaining ML' : 'Total ML Liability'}
+                                        </CardTitle>
                                     </CardHeader>
                                     <CardContent>
                                         <div className="flex items-end justify-between">
@@ -1300,7 +1306,9 @@ export function LeaveHubClient() {
                                                 <div className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white font-mono">
                                                     {staffLeaveLedger.reduce((acc, item) => acc + item.remainingMl, 0)} <span className="text-sm text-muted-foreground font-bold">days</span>
                                                 </div>
-                                                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Institutional ML Balance</p>
+                                                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">
+                                                    {isStaffSelfService ? 'Available Medical Leaves' : 'Institutional ML Balance'}
+                                                </p>
                                             </div>
                                             <div className="text-right">
                                                 <div className="text-xs font-black text-blue-600">Taken: {staffLeaveLedger.reduce((acc, item) => acc + item.mlDays, 0)}</div>
@@ -1311,19 +1319,25 @@ export function LeaveHubClient() {
 
                                 <Card className="rounded-[2rem] border-none shadow-xl bg-red-600 text-white overflow-hidden">
                                     <CardHeader className="pb-2">
-                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Total LWP Taken</CardTitle>
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">
+                                            {isStaffSelfService ? 'My Unpaid LWP' : 'Total LWP Taken'}
+                                        </CardTitle>
                                     </CardHeader>
                                     <CardContent>
                                         <div className="text-3xl font-black tracking-tighter text-white font-mono">
                                             {staffLeaveLedger.reduce((acc, item) => acc + item.lwpDays, 0)} <span className="text-sm text-white/70 font-bold">days</span>
                                         </div>
-                                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Unpaid Leaves Total</p>
+                                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">
+                                            {isStaffSelfService ? 'Leaves Without Pay' : 'Unpaid Leaves Total'}
+                                        </p>
                                     </CardContent>
                                 </Card>
 
                                 <Card className="rounded-[2rem] border-none shadow-xl bg-purple-600 text-white overflow-hidden">
                                     <CardHeader className="pb-2">
-                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Total OD Taken</CardTitle>
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">
+                                            {isStaffSelfService ? 'My On Duty Absences' : 'Total OD Taken'}
+                                        </CardTitle>
                                     </CardHeader>
                                     <CardContent>
                                         <div className="text-3xl font-black tracking-tighter text-white font-mono">
@@ -1337,18 +1351,26 @@ export function LeaveHubClient() {
                         <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                             <CardHeader className="bg-muted/30 border-b py-6 px-10 flex flex-row items-center justify-between flex-wrap gap-4">
                                 <div>
-                                    <CardTitle className="text-xl font-black text-slate-900">Institutional Leave Quota &amp; Balances</CardTitle>
-                                    <CardDescription className="font-medium">Annual employee allocations (CL/ML), carried forward balances, and active leaves taken.</CardDescription>
+                                    <CardTitle className="text-xl font-black text-slate-900">
+                                        {isStaffSelfService ? 'My Leave Quotas & Annual Entitlement' : 'Institutional Leave Quota & Balances'}
+                                    </CardTitle>
+                                    <CardDescription className="font-medium">
+                                        {isStaffSelfService 
+                                            ? 'Annual leave allocations (CL/ML), carried forward quota, consumed leaves, and available balances for your profile.' 
+                                            : 'Annual employee allocations (CL/ML), carried forward balances, and active leaves taken across branch.'}
+                                    </CardDescription>
                                 </div>
-                                <Button 
-                                    variant="outline" 
-                                    size="sm"
-                                    onClick={handleExportQuotaExcel}
-                                    className="rounded-2xl font-bold h-10 px-4 border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 shadow-sm gap-2"
-                                >
-                                    <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                                    Export Quota Ledger (XLSX)
-                                </Button>
+                                {!isStaffSelfService && (
+                                    <Button 
+                                        variant="outline" 
+                                        size="sm"
+                                        onClick={handleExportQuotaExcel}
+                                        className="rounded-2xl font-bold h-10 px-4 border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 shadow-sm gap-2"
+                                    >
+                                        <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                                        Export Quota Ledger (XLSX)
+                                    </Button>
+                                )}
                             </CardHeader>
                             <CardContent className="p-0">
                                 <Table>
@@ -1442,22 +1464,26 @@ export function LeaveHubClient() {
                                                 </TableCell>
                                                 <TableCell className="text-right pr-10">
                                                     <div className="flex items-center justify-end gap-1.5">
-                                                        <SetLeaveBalanceDialog
-                                                            initialEmployeeId={item.employee.id}
-                                                            triggerButton={
-                                                                <Button size="sm" variant="outline" className="rounded-xl h-8 px-2 text-[10px] font-bold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 gap-1">
-                                                                    <Sliders className="h-3 w-3" /> Quota
-                                                                </Button>
-                                                            }
-                                                        />
-                                                        <AddHistoricalLeaveDialog
-                                                            initialEmployeeId={item.employee.id}
-                                                            triggerButton={
-                                                                <Button size="sm" variant="outline" className="rounded-xl h-8 px-2 text-[10px] font-bold border-amber-200 text-amber-800 bg-amber-50/50 hover:bg-amber-100 gap-1">
-                                                                    <History className="h-3 w-3" /> Past
-                                                                </Button>
-                                                            }
-                                                        />
+                                                        {canApprove && (
+                                                            <>
+                                                                <SetLeaveBalanceDialog
+                                                                    initialEmployeeId={item.employee.id}
+                                                                    triggerButton={
+                                                                        <Button size="sm" variant="outline" className="rounded-xl h-8 px-2 text-[10px] font-bold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 gap-1">
+                                                                            <Sliders className="h-3 w-3" /> Quota
+                                                                        </Button>
+                                                                    }
+                                                                />
+                                                                <AddHistoricalLeaveDialog
+                                                                    initialEmployeeId={item.employee.id}
+                                                                    triggerButton={
+                                                                        <Button size="sm" variant="outline" className="rounded-xl h-8 px-2 text-[10px] font-bold border-amber-200 text-amber-800 bg-amber-50/50 hover:bg-amber-100 gap-1">
+                                                                            <History className="h-3 w-3" /> Past
+                                                                        </Button>
+                                                                    }
+                                                                />
+                                                            </>
+                                                        )}
                                                         <RequestLeaveDialog />
                                                     </div>
                                                 </TableCell>
