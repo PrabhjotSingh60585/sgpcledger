@@ -36,6 +36,7 @@ import {
   CalendarDays,
   Inbox,
   Search,
+  ShieldCheck,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -172,7 +173,7 @@ export function FeedbackGrievanceClient() {
     setIsSubmitting(true);
     try {
       const branchObj = branches?.find((b) => b.id === currentUserProfile?.branchId || b.id === currentUserProfile?.branchCode);
-      const branchName = currentUserProfile?.branchName || branchObj?.name || 'Institutional Branch';
+      const branchName = currentUserProfile?.branchName || (branchObj as any)?.name || (branchObj as any)?.branchName || 'Institutional Branch';
       const staffName = isAnonymous ? 'Confidential Staff Member' : (currentUserProfile?.displayName || currentUser?.displayName || myEmployee?.name || 'Staff Member');
       const staffEmailVal = isAnonymous ? 'confidential@sgpcledger.org' : (userEmail || 'staff@sgpcledger.org');
       const staffDesignation = myEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee';
@@ -180,7 +181,7 @@ export function FeedbackGrievanceClient() {
 
       const ticketNumber = `GRV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-      const newTicketPayload: Omit<GrievanceTicket, 'id'> = {
+      const rawTicketPayload = {
         ticketNo: ticketNumber,
         type: ticketType,
         category: ticketCategory,
@@ -189,15 +190,20 @@ export function FeedbackGrievanceClient() {
         description: description.trim(),
         isAnonymous,
         status: 'Open',
-        staffUid: userUid,
+        staffUid: userUid || 'staff-user',
         staffName,
         staffEmail: staffEmailVal,
         staffDesignation: isAnonymous ? 'Protected Staff' : staffDesignation,
-        staffEmployeeId: isAnonymous ? undefined : staffEmpId,
+        staffEmployeeId: isAnonymous ? null : (staffEmpId || null),
         branchId: currentUserProfile?.branchId || currentUserProfile?.branchCode || 'HEAD_OFFICE',
         branchName,
         createdAt: new Date().toISOString(),
       };
+
+      // Strip out any undefined values so Firestore addDoc never throws
+      const newTicketPayload = Object.fromEntries(
+        Object.entries(rawTicketPayload).filter(([_, v]) => v !== undefined)
+      );
 
       const docRef = await addDoc(collection(firestore, 'staff_grievances'), newTicketPayload);
 

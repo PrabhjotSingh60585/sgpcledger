@@ -305,7 +305,7 @@ function SalaryAuditContent() {
             headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255] }
         });
 
-        await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+        await generateSecurePdf(firestore, doc, 'Document Export', currentUser?.uid || 'Unknown', currentUserProfile?.branchId || 'Unknown', { approvalStatus: 'Draft' });
         doc.save(`Salary_Audit_Journal_${year}_${month}.pdf`);
         toast({ title: "PDF Exported Successfully" });
     };

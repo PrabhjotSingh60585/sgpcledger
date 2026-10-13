@@ -31,9 +31,22 @@ import {
   Building,
   Clock,
   Sparkles,
-  Info
+  Info,
+  Trash2
 } from 'lucide-react';
 import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 import { PrintReceiptDialog } from '@/components/fees/print-receipt-dialog';
 import type { Student, StudentReceipt, ClassFee } from '@/lib/types';
 import { format, parseISO, isValid } from 'date-fns';
@@ -51,12 +64,15 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 
 export default function StudentParentPortalPage() {
   const { user, loading: userLoading } = useUser();
-  const { students, classFees, feeStructures, studentReceipts, transportRoutes } = useData();
+  const { students, classFees, feeStructures, studentReceipts, transportRoutes, deleteStudentReceipt, currentUserRole } = useData();
+  const { toast } = useToast();
 
   const [userProfile, setUserProfile] = useState<any>(null);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'receipts'>('receipts');
+
+  const canDeleteReceipt = (currentUserRole as string) === 'admin' || (currentUserRole as string) === 'superadmin' || userProfile?.role === 'admin' || userProfile?.role === 'superadmin';
 
   // Receipt printing modal state
   const [selectedReceiptForPrint, setSelectedReceiptForPrint] = useState<StudentReceipt | null>(null);
@@ -602,13 +618,61 @@ export default function StudentParentPortalPage() {
                               </span>
                             </div>
 
-                            <Button
-                              onClick={() => handleOpenPrint(r)}
-                              className="rounded-xl h-9 px-4 text-xs font-bold gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/30"
-                            >
-                              <Printer className="h-4 w-4" />
-                              <span>View & Print</span>
-                            </Button>
+                            <div className="flex items-center gap-2">
+                              <Button
+                                onClick={() => handleOpenPrint(r)}
+                                className="rounded-xl h-9 px-4 text-xs font-bold gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md shadow-blue-600/30"
+                              >
+                                <Printer className="h-4 w-4" />
+                                <span>View & Print</span>
+                              </Button>
+
+                              {canDeleteReceipt && (
+                                <AlertDialog>
+                                  <AlertDialogTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-9 w-9 rounded-xl border text-rose-500 hover:bg-rose-50 hover:text-rose-600"
+                                      title="Delete Receipt"
+                                    >
+                                      <Trash2 className="h-4 w-4" />
+                                    </Button>
+                                  </AlertDialogTrigger>
+                                  <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                                    <AlertDialogHeader>
+                                      <AlertDialogTitle className="text-xl font-black">Archive Receipt #{r.receiptNo}?</AlertDialogTitle>
+                                      <AlertDialogDescription className="font-medium text-sm text-slate-600">
+                                        Permanently remove this payment record. The student's fee dues and ledger balance will automatically recalculate.
+                                      </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                      <AlertDialogCancel className="rounded-2xl font-bold h-11 px-6">Keep Receipt</AlertDialogCancel>
+                                      <AlertDialogAction
+                                        onClick={async () => {
+                                          try {
+                                            await deleteStudentReceipt(r.id);
+                                            toast({
+                                              title: 'Receipt Deleted 🟢',
+                                              description: `Receipt #${r.receiptNo} has been removed and ledger updated.`,
+                                            });
+                                          } catch (err: any) {
+                                            toast({
+                                              variant: 'destructive',
+                                              title: 'Delete Failed',
+                                              description: err?.message || 'Could not delete receipt.',
+                                            });
+                                          }
+                                        }}
+                                        className="rounded-2xl font-black bg-rose-600 hover:bg-rose-700 text-white h-11 px-8 shadow-lg border-none"
+                                      >
+                                        Delete Record
+                                      </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                  </AlertDialogContent>
+                                </AlertDialog>
+                              )}
+                            </div>
                           </div>
                         </div>
                       ))

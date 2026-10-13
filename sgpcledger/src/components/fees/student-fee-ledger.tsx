@@ -404,7 +404,26 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
       </Badge>
     ) : null}
   </div>
-</TableCell><TableCell className="py-3 font-black text-[13px]">{currencyFormatter.format(r.amount)}</TableCell><TableCell className="py-3 text-[10px] font-bold text-slate-500">{format(new Date(r.receivedOn), 'dd/MM/yyyy')}</TableCell><TableCell className="pr-6 py-3 text-right"><div className="flex justify-end gap-2">{canManageReceipts && <EditReceiptDialog receipt={r} />}{canManageReceipts && (<AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 rounded-full border text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Receipt?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm text-slate-600">Permanently remove receipt <b>{r.receiptNo}</b>.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold h-12 px-8">Keep Record</AlertDialogCancel><AlertDialogAction onClick={() => deleteStudentReceipt(r.id)} className="rounded-2xl font-black bg-destructive text-white h-12 px-10 shadow-lg border-none">Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>)}<Button variant="ghost" size="icon" className="h-7 w-7 rounded-full border text-primary" onClick={() => handlePrintReceipt(r)}><Printer className="h-3.5 w-3.5" /></Button></div></TableCell></TableRow>)) : (<TableRow><TableCell colSpan={4} className="h-64 text-center opacity-20 uppercase font-black text-[10px]">No records found</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
+</TableCell><TableCell className="py-3 font-black text-[13px]">{currencyFormatter.format(r.amount)}</TableCell><TableCell className="py-3 text-[10px] font-bold text-slate-500">{format(new Date(r.receivedOn), 'dd/MM/yyyy')}</TableCell><TableCell className="pr-6 py-3 text-right"><div className="flex justify-end gap-2">{canManageReceipts && <EditReceiptDialog receipt={r} />}{canManageReceipts && (<AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9 rounded-full border text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Receipt?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm text-slate-600">Permanently remove receipt <b>{r.receiptNo}</b>.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold h-12 px-8">Keep Record</AlertDialogCancel><AlertDialogAction
+  onClick={async () => {
+    try {
+      await deleteStudentReceipt(r.id);
+      toast({
+        title: 'Fee Receipt Deleted 🟢',
+        description: `Receipt ${r.receiptNo} has been removed. Student fee dues recalculated.`,
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Delete Failed',
+        description: err?.message || 'Could not delete receipt.',
+      });
+    }
+  }}
+  className="rounded-2xl font-black bg-destructive text-white h-12 px-10 shadow-lg border-none"
+>
+  Delete
+</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>)}<Button variant="ghost" size="icon" className="h-7 w-7 rounded-full border text-primary" onClick={() => handlePrintReceipt(r)}><Printer className="h-3.5 w-3.5" /></Button></div></TableCell></TableRow>)) : (<TableRow><TableCell colSpan={4} className="h-64 text-center opacity-20 uppercase font-black text-[10px]">No records found</TableCell></TableRow>)}</TableBody></Table></CardContent></Card>
         </div>
       </div>
 

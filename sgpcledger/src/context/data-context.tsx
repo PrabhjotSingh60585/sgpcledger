@@ -287,6 +287,8 @@ interface DataContextType {
   updateStudentReceipt: (id: string, u: any) => Promise<void>;
   deleteStudentReceipt: (id: string) => Promise<void>;
   addClassFee: (data: any) => Promise<void>;
+  updateClassFee: (id: string, updates: Partial<ClassFee>) => Promise<void>;
+  deleteClassFee: (id: string) => Promise<void>;
   addDispatchLetter: (data: any) => Promise<void>;
   deleteDispatchLetter: (id: string) => Promise<void>;
   addReceiptLetter: (letterData: Omit<ReceiptLetter, 'id' | 'branchId' | 'uploadedBy'>) => Promise<void>;
@@ -1918,19 +1920,21 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteCheque = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'cheques', id)); }, [db, branchRootId]);
 
   const addLeaveRequest = React.useCallback(async (d: any) => {
-    if (!user || !db || !branchRootId) return;
+    if (!user || !db) throw new Error('Database connection or user session not available');
+    const effectiveBranchId = branchRootId || currentUserProfile?.branchId || currentUserProfile?.branchCode || user.uid;
+    if (!effectiveBranchId) throw new Error('No valid branch association found for user account');
     const id = uuidv4();
     await setDoc(doc(db, 'leave_requests', id), sanitizeUpdate({
       status: 'Pending',
       stage: 'HR_Review',
       ...d,
       id,
-      branchId: branchRootId,
+      branchId: effectiveBranchId,
       requestedBy: user.uid,
       createdAt: new Date().toISOString()
     }));
     return id;
-  }, [user, db, branchRootId, sanitizeUpdate]);
+  }, [user, db, branchRootId, currentUserProfile, sanitizeUpdate]);
   const updateLeaveRequest = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'leave_requests', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteLeaveRequest = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'leave_requests', id)); }, [db]);
   const verifyLeaveRequestByHR = React.useCallback(async (id: string, hrRemarks: string, hrName: string) => {
@@ -2096,6 +2100,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteStudentReceipt = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'student_receipts', id)); }, [db]);
 
   const addClassFee = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'class_fees', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);
+  const updateClassFee = React.useCallback(async (id: string, updates: Partial<ClassFee>) => { if (db) await updateDoc(doc(db, 'class_fees', id), updates); }, [db]);
+  const deleteClassFee = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'class_fees', id)); }, [db]);
   
   const addDispatchLetter = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'dispatch_letters', id), { ...d, id, branchId: branchRootId, createdBy: user.uid }); } }, [user, db, branchRootId]);
   const deleteDispatchLetter = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'dispatch_letters', id)); }, [db]);
@@ -2258,7 +2264,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     bankStatementUploads: bankStatementUploads || [], bankStatementTransactions: bankStatementTransactions || [], cashBookEntries: cashBookEntries || [], reconciliationEntries: reconciliationEntries || [], reconciliationItems: reconciliationItems || [],
     notifications: notifications || [], cheques: cheques || [], leaveRequests: leaveRequests || [], staffProfileUpdateRequests: staffProfileUpdateRequests || [], dispatchLetters: dispatchLetters || [], receiptLetters: receiptLetters || [], communications: communications || [], staffDocuments: staffDocuments || [], students: students || [], classFees: classFees || [], feeStructures: feeStructures || [], feeDiscounts: feeDiscounts || [], studentReceipts: studentReceipts || [],
     markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, isEmployeesLoading,
-    addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, addDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument, 
+    addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, updateClassFee, deleteClassFee, addDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument, 
     addFixedAsset, updateFixedAsset, deleteFixedAsset, addAssetMaintenanceLog, disposeFixedAsset,
     addCommunication, updateCommunication, deleteCommunication,
     authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA,
@@ -2438,6 +2444,7 @@ const defaultFallbackContext: DataContextType = {
   isLoading: true,
   isProfileLoading: true,
   isSalariesLoading: true,
+  isEmployeesLoading: true,
   addParty: async () => '',
   updateParty: async () => {},
   deleteParty: async () => {},
@@ -2455,10 +2462,10 @@ const defaultFallbackContext: DataContextType = {
   clearAllManualCredits: async () => {},
   submitDraftsToSummary: async () => {},
   updateAdvance: async () => {},
-  addExpense: async () => '',
+  addExpense: async () => {},
   updateExpense: async () => {},
   updateExpenseStatus: async () => {},
-  deleteExpense: async () => {},
+  deleteExpense: () => {},
   clearAllUtilizedAmounts: async () => {},
   getEntityName: () => '',
   getUserName: () => '',
@@ -2478,10 +2485,10 @@ const defaultFallbackContext: DataContextType = {
   deleteAllApprovedSalariesForAllUsers: async () => {},
   updateAllDraftsToReview: async () => {},
   deleteAllDraftSalaries: async () => {},
-  saveBiometricAttendance: async () => {},
-  clearBiometricData: async () => {},
+  saveBiometricAttendance: () => {},
+  clearBiometricData: () => {},
   updateHolidays: async () => {},
-  addSalaryStructure: async () => '',
+  addSalaryStructure: async () => {},
   updateSalaryStructure: async () => {},
   deleteSalaryStructure: async () => {},
   lockAllSalaryStructures: async () => {},
@@ -2568,6 +2575,8 @@ const defaultFallbackContext: DataContextType = {
   updateStudentReceipt: async () => {},
   deleteStudentReceipt: async () => {},
   addClassFee: async () => {},
+  updateClassFee: async () => {},
+  deleteClassFee: async () => {},
   addDispatchLetter: async () => {},
   deleteDispatchLetter: async () => {},
   addReceiptLetter: async () => {},
@@ -2586,7 +2595,7 @@ const defaultFallbackContext: DataContextType = {
   deleteCommunication: async () => {},
   authorizeGmail: async () => {},
   disconnectGmail: async () => {},
-  cleanupOrphanedAuthUsers: async () => {},
+  cleanupOrphanedAuthUsers: async () => ({ success: true }),
   bulkUpdate2FA: async () => ({ success: true, count: 0 }),
   twoFactorPolicies: defaultTwoFactorPolicyTree,
   executeSecureAction: async () => {},

@@ -87,8 +87,8 @@ export default function StockLedgerTab() {
       theme: 'grid'
     });
 
-    await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
-        doc.save(`stock-ledger-${categoryName?.replace(/ /g, '_')}-${format(new Date(), 'yyyyMMdd')}.pdf`);
+    await generateSecurePdf(firestore, doc, 'Document Export', currentUser?.uid || 'Unknown', currentUserProfile?.branchId || 'Unknown', { approvalStatus: 'Draft' });
+    doc.save(`stock-ledger-${categoryName?.replace(/ /g, '_')}-${format(new Date(), 'yyyyMMdd')}.pdf`);
   };
 
   return (

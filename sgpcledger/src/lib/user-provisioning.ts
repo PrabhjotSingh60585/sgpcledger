@@ -27,6 +27,7 @@ export interface ProvisionUserParams {
   phone?: string;
   db?: any;
   allUsers?: any[];
+  productionId?: string;
 }
 
 export interface ProvisionUserResult {
@@ -34,9 +35,10 @@ export interface ProvisionUserResult {
   message?: string;
   user?: {
     uid: string;
-    displayName: string;
+    displayName?: string;
     email: string;
     role: string;
+    secondaryRole?: string;
     designation: string;
     branchId: string;
     temporaryPassword?: string;

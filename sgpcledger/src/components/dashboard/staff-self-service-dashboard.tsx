@@ -275,15 +275,23 @@ export function StaffSelfServiceDashboard() {
   }, [currentUserProfile]);
 
   const assignedClasses = React.useMemo(() => {
-    if (!classFees || !userUid) return [];
-    return classFees.filter((cf) => cf.inChargeStaffIds?.includes(userUid));
-  }, [classFees, userUid]);
+    if (!classFees) return [];
+    return classFees.filter((cf) => {
+      const inChargeList = cf.inChargeStaffIds || [];
+      return (userUid && inChargeList.includes(userUid)) || (targetEmpId && inChargeList.includes(targetEmpId));
+    });
+  }, [classFees, userUid, targetEmpId]);
+
+  const [selectedClassForRoster, setSelectedClassForRoster] = React.useState<any | null>(null);
 
   const getFeesStatsForClass = (classId: string) => {
-    if (!students) return { totalStudents: 0, feesCollected: 0 };
+    if (!students) return { totalStudents: 0, feesCollected: 0, totalDue: 0 };
     const classStudents = students.filter((s) => s.classId === classId);
     let collected = 0;
+    let totalFee = 0;
     classStudents.forEach((stu) => {
+      const stuFee = Number((stu as any).netFee || (stu as any).totalFee || (stu as any).annualFee || 0);
+      totalFee += stuFee;
       collected += ((stu as any).receipts || []).reduce(
         (sum: number, r: any) => sum + (Number(r.amount) || 0),
         0
@@ -292,6 +300,7 @@ export function StaffSelfServiceDashboard() {
     return {
       totalStudents: classStudents.length,
       feesCollected: collected,
+      totalDue: Math.max(0, totalFee - collected),
     };
   };
 
@@ -1109,13 +1118,23 @@ export function StaffSelfServiceDashboard() {
       {isSlideVisible('fee') && assignedClasses.length > 0 && (
         <Card className="rounded-[2.5rem] border-orange-200 dark:border-orange-900/50 shadow-xl bg-orange-50/30 dark:bg-orange-950/20 overflow-hidden">
           <CardHeader className="p-6 md:p-8 pb-4 border-b border-orange-100 dark:border-orange-900/50">
-            <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-              <Building2 className="h-5 w-5 text-orange-500" />
-              <span className="text-orange-900 dark:text-orange-100">Class In-Charge: Fee Reports</span>
-            </CardTitle>
-            <CardDescription className="text-xs text-orange-700/70 dark:text-orange-300/70">
-              Overview of student strength and fee collections for the classes you manage.
-            </CardDescription>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-orange-500" />
+                  <span className="text-orange-900 dark:text-orange-100">Class In-Charge: Fee & Student Roster</span>
+                </CardTitle>
+                <CardDescription className="text-xs text-orange-700/70 dark:text-orange-300/70">
+                  Overview of student strength, fee collections, dues, and student details for your assigned classes.
+                </CardDescription>
+              </div>
+              <Link href="/dashboard/fees">
+                <Button variant="outline" size="sm" className="h-8 rounded-xl text-xs font-bold border-orange-200 dark:border-orange-800 bg-white dark:bg-slate-900 hover:bg-orange-50 dark:hover:bg-orange-950/40 text-orange-700 dark:text-orange-300">
+                  <span>Open Full Fee Hub</span>
+                  <ExternalLink className="h-3.5 w-3.5 ml-1.5" />
+                </Button>
+              </Link>
+            </div>
           </CardHeader>
           <CardContent className="p-6 md:p-8">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1126,20 +1145,39 @@ export function StaffSelfServiceDashboard() {
                     <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none group-hover:opacity-10 transition-opacity group-hover:scale-110">
                       <Wallet className="h-16 w-16 text-orange-600" />
                     </div>
-                    <div className="relative z-10">
-                      <h4 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                        {cls.className || cls.name} <span className="text-orange-500">Sec {cls.section}</span>
-                      </h4>
-                      <div className="mt-4 space-y-3">
-                        <div className="flex justify-between items-center text-sm">
+                    <div className="relative z-10 space-y-3">
+                      <div className="flex items-start justify-between">
+                        <h4 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                          {cls.className || cls.name} <span className="text-orange-500">Sec {cls.section}</span>
+                        </h4>
+                        <Badge className="bg-orange-100 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border-none text-[10px] font-black uppercase">
+                          In-Charge
+                        </Badge>
+                      </div>
+                      <div className="space-y-2 text-sm pt-1">
+                        <div className="flex justify-between items-center">
                           <span className="text-slate-500 font-medium">Class Strength</span>
                           <span className="font-black text-slate-700 dark:text-slate-300">{stats.totalStudents} Students</span>
                         </div>
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-slate-500 font-medium">Total Fees Collected</span>
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500 font-medium">Fees Collected</span>
                           <span className="font-black text-emerald-600 dark:text-emerald-400">₹{stats.feesCollected.toLocaleString('en-IN')}</span>
                         </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500 font-medium">Outstanding Dues</span>
+                          <span className="font-black text-amber-600 dark:text-amber-400">₹{stats.totalDue.toLocaleString('en-IN')}</span>
+                        </div>
                       </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="w-full mt-2 h-8 rounded-xl text-xs font-bold border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/40"
+                        onClick={() => setSelectedClassForRoster(cls)}
+                      >
+                        <Eye className="h-3.5 w-3.5 mr-1.5" />
+                        View Student Roster ({stats.totalStudents})
+                      </Button>
                     </div>
                   </div>
                 );
@@ -1148,6 +1186,97 @@ export function StaffSelfServiceDashboard() {
           </CardContent>
         </Card>
       )}
+
+      {/* CLASS ROSTER MODAL FOR IN-CHARGE */}
+      <Dialog open={!!selectedClassForRoster} onOpenChange={(open) => !open && setSelectedClassForRoster(null)}>
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto rounded-3xl p-6">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <GraduationCap className="h-6 w-6 text-orange-500" />
+              <div>
+                <DialogTitle className="text-lg font-black uppercase">
+                  {selectedClassForRoster?.className || selectedClassForRoster?.name} Section {selectedClassForRoster?.section} — Student Roster
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Detailed student roster and fee payment status for this class.
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+          <div className="mt-4 space-y-3">
+            {(() => {
+              if (!selectedClassForRoster) return null;
+              const classStudents = (students || []).filter((s) => s.classId === selectedClassForRoster.id);
+              if (classStudents.length === 0) {
+                return (
+                  <div className="p-8 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-900 border border-dashed">
+                    <GraduationCap className="h-8 w-8 mx-auto mb-2 opacity-40 text-orange-500" />
+                    <p className="text-xs font-bold">No students registered in this class yet.</p>
+                  </div>
+                );
+              }
+              return (
+                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase font-black text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
+                        <tr>
+                          <th className="px-4 py-3">Adm No / Roll</th>
+                          <th className="px-4 py-3">Student Name</th>
+                          <th className="px-4 py-3">Father / Guardian</th>
+                          <th className="px-4 py-3">Contact</th>
+                          <th className="px-4 py-3 text-right">Fee Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                        {classStudents.map((stu) => {
+                          const paid = ((stu as any).receipts || []).reduce((sum: number, r: any) => sum + (Number(r.amount) || 0), 0);
+                          const total = Number((stu as any).netFee || (stu as any).totalFee || (stu as any).annualFee || 0);
+                          const due = Math.max(0, total - paid);
+                          return (
+                            <tr key={stu.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                              <td className="px-4 py-3 font-mono font-bold text-slate-600 dark:text-slate-400">
+                                {stu.admissionNo || (stu as any).admissionNumber || (stu as any).rollNumber || '—'}
+                              </td>
+                              <td className="px-4 py-3 font-black text-slate-900 dark:text-white">
+                                {stu.name || (stu as any).studentName}
+                              </td>
+                              <td className="px-4 py-3 text-slate-600 dark:text-slate-300 font-medium">
+                                {stu.fatherName || '—'}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-slate-500">
+                                {stu.phone || (stu as any).phoneNumber || (stu as any).emergencyContact || '—'}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                {due <= 0 && total > 0 ? (
+                                  <Badge className="bg-emerald-500/15 text-emerald-600 border-none font-black text-[10px] uppercase">
+                                    Paid (₹{paid.toLocaleString('en-IN')})
+                                  </Badge>
+                                ) : due > 0 ? (
+                                  <div className="space-y-0.5">
+                                    <Badge className="bg-amber-500/15 text-amber-600 border-none font-black text-[10px] uppercase">
+                                      Due ₹{due.toLocaleString('en-IN')}
+                                    </Badge>
+                                    <div className="text-[10px] text-muted-foreground">Paid: ₹{paid.toLocaleString('en-IN')}</div>
+                                  </div>
+                                ) : (
+                                  <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-none font-bold text-[10px]">
+                                    ₹{paid.toLocaleString('en-IN')}
+                                  </Badge>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* PROOF / BILL PREVIEW DIALOG */}
       <Dialog open={!!selectedProofPreview} onOpenChange={(open) => !open && setSelectedProofPreview(null)}>

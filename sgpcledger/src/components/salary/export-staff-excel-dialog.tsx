@@ -99,12 +99,12 @@ export function ExportStaffExcelDialog({
       let monthlyBasic = sal?.basicSalary ?? sal?.baseAmount ?? 0;
       let monthlyGross = sal?.grossSalary ?? 0;
 
-      if (!monthlyBasic && emp.baseAmount) {
-        monthlyBasic = Number(emp.baseAmount) || 0;
+      if (!monthlyBasic && (emp as any).baseAmount) {
+        monthlyBasic = Number((emp as any).baseAmount) || 0;
       }
       if (!monthlyBasic && emp.salaryStructureId) {
         const struct = salaryStructures.find((s) => s.id === emp.salaryStructureId);
-        monthlyBasic = struct?.baseSalary || 0;
+        monthlyBasic = (struct as any)?.baseSalary || (struct as any)?.basicSalary || 0;
       }
       if (!monthlyGross) {
         monthlyGross = monthlyBasic;

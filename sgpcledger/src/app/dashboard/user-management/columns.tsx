@@ -247,6 +247,14 @@ export const userManagementColumns = (
     header: 'Account Status',
     cell: ({ row }) => {
       const member = row.original;
+      if (member.status === 'suspended') {
+        return (
+          <div className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-black text-[10px] uppercase">
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+            <span>Disabled / Suspended</span>
+          </div>
+        );
+      }
       const isTemp = member.mustChangePassword || member.isTemporaryPassword;
       return isTemp ? (
         <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-black text-[10px] uppercase">

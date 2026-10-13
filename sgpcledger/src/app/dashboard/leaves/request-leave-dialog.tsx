@@ -188,57 +188,66 @@ export function RequestLeaveDialog({ triggerButton }: { triggerButton?: React.Re
       const empName = targetEmp?.name || currentUserProfile?.displayName || 'Staff Member';
       const isDirectApproval = canApprove && data.status === 'Approved';
 
-      await addLeaveRequest({
+      const cleanStaffSnapshot = targetEmp
+        ? {
+            staffId: targetEmp.biometricId || targetEmp.employeeId || targetEmp.id.slice(0, 6),
+            name: targetEmp.name,
+            designation: targetEmp.designation || '',
+            ...(targetEmp.srNo !== undefined ? { srNo: targetEmp.srNo } : {}),
+          }
+        : undefined;
+
+      const cleanSalarySnapshot = latestApprovedSalary
+        ? {
+            month: latestApprovedSalary.month,
+            year: latestApprovedSalary.year,
+            payableDays: Number(latestApprovedSalary.payableDays) || 0,
+            totalDays: Number(latestApprovedSalary.totalDays) || 0,
+            baseAmount: Number(latestApprovedSalary.baseAmount) || 0,
+            basicSalary: Number(latestApprovedSalary.basicSalary) || 0,
+            hra: Number(latestApprovedSalary.hra) || 0,
+            da: Number(latestApprovedSalary.da) || 0,
+            medicalAllowance: Number(latestApprovedSalary.medicalAllowance) || 0,
+            otherAllowances: Number(latestApprovedSalary.otherAllowances) || 0,
+            earnings: (latestApprovedSalary.earnings || []).map((earning) => ({
+              name: earning.name,
+              amount: Number(earning.value) || 0,
+            })),
+            grossSalary: Number(latestApprovedSalary.grossSalary) || 0,
+            epfDeduction: Number(latestApprovedSalary.epfDeduction) || 0,
+            esiDeduction: Number(latestApprovedSalary.esiDeduction) || 0,
+            tdsDeduction: Number(latestApprovedSalary.tdsDeduction) || 0,
+            professionalTax: Number(latestApprovedSalary.professionalTax) || 0,
+            advanceDeduction: Number(latestApprovedSalary.advanceDeduction ?? latestApprovedSalary.advance) || 0,
+            recovery: Number(latestApprovedSalary.recovery) || 0,
+            otherDeductions: Number(latestApprovedSalary.otherDeductions) || 0,
+            deductions: (latestApprovedSalary.deductions || []).map((deduction) => ({
+              name: deduction.name,
+              amount: Number(deduction.value) || 0,
+            })),
+            totalDeductions: Number(latestApprovedSalary.totalDeductions) || 0,
+            employerEpf: Number(latestApprovedSalary.employerEpf) || 0,
+            employerEsi: Number(latestApprovedSalary.employerEsi) || 0,
+            netPayable: Number(latestApprovedSalary.netPayable ?? latestApprovedSalary.netSalary ?? 0),
+          }
+        : undefined;
+
+      const leavePayload: any = {
         ...data,
         employeeId: effectiveEmployeeId,
-        staffSnapshot: targetEmp
-          ? {
-              staffId: targetEmp.biometricId || targetEmp.employeeId || targetEmp.id.slice(0, 6),
-              name: targetEmp.name,
-              designation: targetEmp.designation || '',
-              ...(targetEmp.srNo !== undefined ? { srNo: targetEmp.srNo } : {}),
-            }
-          : undefined,
-        salarySnapshot: latestApprovedSalary
-          ? {
-              month: latestApprovedSalary.month,
-              year: latestApprovedSalary.year,
-              payableDays: Number(latestApprovedSalary.payableDays) || 0,
-              totalDays: Number(latestApprovedSalary.totalDays) || 0,
-              baseAmount: Number(latestApprovedSalary.baseAmount) || 0,
-              basicSalary: Number(latestApprovedSalary.basicSalary) || 0,
-              hra: Number(latestApprovedSalary.hra) || 0,
-              da: Number(latestApprovedSalary.da) || 0,
-              medicalAllowance: Number(latestApprovedSalary.medicalAllowance) || 0,
-              otherAllowances: Number(latestApprovedSalary.otherAllowances) || 0,
-              earnings: (latestApprovedSalary.earnings || []).map((earning) => ({
-                name: earning.name,
-                amount: Number(earning.value) || 0,
-              })),
-              grossSalary: Number(latestApprovedSalary.grossSalary) || 0,
-              epfDeduction: Number(latestApprovedSalary.epfDeduction) || 0,
-              esiDeduction: Number(latestApprovedSalary.esiDeduction) || 0,
-              tdsDeduction: Number(latestApprovedSalary.tdsDeduction) || 0,
-              professionalTax: Number(latestApprovedSalary.professionalTax) || 0,
-              advanceDeduction: Number(latestApprovedSalary.advanceDeduction ?? latestApprovedSalary.advance) || 0,
-              recovery: Number(latestApprovedSalary.recovery) || 0,
-              otherDeductions: Number(latestApprovedSalary.otherDeductions) || 0,
-              deductions: (latestApprovedSalary.deductions || []).map((deduction) => ({
-                name: deduction.name,
-                amount: Number(deduction.value) || 0,
-              })),
-              totalDeductions: Number(latestApprovedSalary.totalDeductions) || 0,
-              employerEpf: Number(latestApprovedSalary.employerEpf) || 0,
-              employerEsi: Number(latestApprovedSalary.employerEsi) || 0,
-              netPayable: Number(latestApprovedSalary.netPayable ?? latestApprovedSalary.netSalary ?? 0),
-            }
-          : undefined,
         type: data.type || 'Unassigned',
         status: isDirectApproval ? 'Approved' : 'Pending',
         stage: isDirectApproval ? 'Approved' : 'HR_Review',
-        approvedBy: isDirectApproval ? currentUser?.uid : undefined,
-        approvedAt: isDirectApproval ? new Date().toISOString() : undefined,
-      });
+      };
+
+      if (cleanStaffSnapshot) leavePayload.staffSnapshot = cleanStaffSnapshot;
+      if (cleanSalarySnapshot) leavePayload.salarySnapshot = cleanSalarySnapshot;
+      if (isDirectApproval) {
+        if (currentUser?.uid) leavePayload.approvedBy = currentUser.uid;
+        leavePayload.approvedAt = new Date().toISOString();
+      }
+
+      await addLeaveRequest(leavePayload);
 
       if (!isDirectApproval) {
         // Collect HR and Admin emails to dispatch Stage 1 alert

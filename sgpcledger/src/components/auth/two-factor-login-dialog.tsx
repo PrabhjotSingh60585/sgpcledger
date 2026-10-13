@@ -34,6 +34,7 @@ interface TwoFactorLoginDialogProps {
   onOpenChange: (open: boolean) => void;
   config: TwoFactorChallengeConfig | null;
   onSuccess: () => void;
+  onCancel?: () => void;
 }
 
 export function TwoFactorLoginDialog({
@@ -41,6 +42,7 @@ export function TwoFactorLoginDialog({
   onOpenChange,
   config,
   onSuccess,
+  onCancel,
 }: TwoFactorLoginDialogProps) {
   const { toast } = useToast();
   const [code, setCode] = React.useState('');
