@@ -50,7 +50,18 @@ export function isBranchOwnerOfUser(requester: AdminRequestContext, target: User
 export function canManageUserProfile(requester: AdminRequestContext, target: UserProfile): boolean {
   if (requester.isSuperAdmin) return true;
   if (requester.isAdmin) {
-    return target.adminId === requester.uid || target.createdBy === requester.uid;
+    if (target.adminId === requester.uid || target.createdBy === requester.uid) return true;
+    // Admins can also manage non-superadmin accounts within their managed branch hierarchy
+    if (target.role !== 'superadmin' && (target.role === 'branch' || target.role === 'branch_manager' || target.role === 'user' || target.role === 'staff')) {
+      const requesterBranch = normalizeBranchIdentifier(requester.profile.branchId || requester.profile.branchCode);
+      const targetBranch = normalizeBranchIdentifier(target.branchId || target.branchCode);
+      if (requesterBranch && targetBranch && requesterBranch === targetBranch) return true;
+      // If target's adminId matches requester's email or uid
+      if (normalizeBranchIdentifier(target.adminId) === normalizeBranchIdentifier(requester.uid) ||
+          normalizeBranchIdentifier(target.adminId) === normalizeBranchIdentifier(requester.authEmail)) {
+        return true;
+      }
+    }
   }
   return isBranchOwnerOfUser(requester, target);
 }

@@ -1245,7 +1245,7 @@ export function StaffSelfServiceDashboard() {
                                 {stu.fatherName || '—'}
                               </td>
                               <td className="px-4 py-3 font-mono text-slate-500">
-                                {stu.phone || (stu as any).phoneNumber || (stu as any).emergencyContact || '—'}
+                                {(stu as any).phone || (stu as any).phoneNumber || (stu as any).emergencyContact || '—'}
                               </td>
                               <td className="px-4 py-3 text-right">
                                 {due <= 0 && total > 0 ? (

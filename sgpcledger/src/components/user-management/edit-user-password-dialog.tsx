@@ -102,7 +102,12 @@ export function EditUserPasswordDialog({ member }: EditUserPasswordDialogProps) 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="icon" className="h-8 w-8">
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-8 w-8 rounded-xl shadow-sm hover:border-amber-500 hover:text-amber-500 text-slate-700 dark:text-slate-200"
+          title={`Change Password for ${member.name}`}
+        >
             <KeyRound className="h-4 w-4" />
         </Button>
       </DialogTrigger>

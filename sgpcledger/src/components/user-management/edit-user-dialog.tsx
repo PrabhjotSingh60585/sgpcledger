@@ -39,6 +39,8 @@ import { useData } from '@/context/data-context';
 
 import { Phone, Mail, Lock, UserCheck, UserX } from 'lucide-react';
 import { updateAuthUserPassword } from '@/app/actions';
+import { validatePasswordPolicy } from '@/lib/password-policy';
+import { PasswordPolicyChecklist } from '@/components/auth/password-policy-checklist';
 
 const EditUserFormSchema = (isBranch: boolean) => z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
@@ -104,8 +106,13 @@ export function EditUserDialog({ member }: EditUserDialogProps) {
 
       // 1. Update password if provided
       if (data.newPassword && data.newPassword.trim().length > 0) {
-        if (data.newPassword.trim().length < 6) {
-          toast({ variant: 'destructive', title: 'Password Too Short', description: 'Password must be at least 6 characters.' });
+        const policy = validatePasswordPolicy(data.newPassword.trim());
+        if (!policy.isValid) {
+          toast({
+            variant: 'destructive',
+            title: 'Password Security Policy',
+            description: policy.errors[0] || 'Password must be at least 12 characters with uppercase, lowercase, number, and symbol.',
+          });
           setIsSubmitting(false);
           return;
         }
@@ -114,6 +121,8 @@ export function EditUserDialog({ member }: EditUserDialogProps) {
           const pwdResult = await updateAuthUserPassword(member.id, data.newPassword.trim(), data.email || member.email, idToken);
           if (!pwdResult.success) {
             toast({ variant: 'destructive', title: 'Password Notice', description: pwdResult.error || 'Could not update auth password.' });
+            setIsSubmitting(false);
+            return;
           } else {
             updates.mustChangePassword = false;
             updates.isTemporaryPassword = false;
@@ -212,8 +221,13 @@ export function EditUserDialog({ member }: EditUserDialogProps) {
                     <Lock className="h-3 w-3 text-amber-500" /> New Password (Optional)
                   </FormLabel>
                   <FormControl>
-                    <Input {...field} type="password" placeholder="Leave blank to keep existing password" className="h-10 rounded-xl font-mono text-xs bg-muted/40 border-none" />
+                    <Input {...field} type="password" placeholder="Leave blank to keep existing password, or enter new password" className="h-10 rounded-xl font-mono text-xs bg-muted/40 border-none" />
                   </FormControl>
+                  {field.value && field.value.length > 0 && (
+                    <div className="pt-1">
+                      <PasswordPolicyChecklist password={field.value} />
+                    </div>
+                  )}
                   <FormMessage />
                 </FormItem>
               )}
