@@ -14,7 +14,7 @@ import { Mail, Loader2, CheckCircle2, ShieldCheck, Globe, AlertTriangle, Externa
 import { useData } from '@/context/data-context';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
-import { GoogleAuthProvider, signInWithPopup, signInWithRedirect } from 'firebase/auth';
+import { GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult } from 'firebase/auth';
 import { useAuth } from '@/firebase';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { googleAuthConfig } from '@/firebase/config';
@@ -24,6 +24,40 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
   const auth = useAuth();
   const { toast } = useToast();
   const [step, setStep] = React.useState<'intro' | 'connecting' | 'success'>('intro');
+
+  // Listen for Redirect Result if user returned from Google redirect mode
+  React.useEffect(() => {
+    if (!auth) return;
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (!result) return;
+        const credential = GoogleAuthProvider.credentialFromResult(result);
+        const accessToken = credential?.accessToken;
+        const email = result.user?.email;
+        if (accessToken && email) {
+          await authorizeGmail(accessToken, email);
+          try {
+            await fetch('/api/settings/smtp', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'oauth', accessToken, email }),
+            });
+          } catch (_) {}
+          toast({
+            title: 'Gmail Connected via Redirect Mode! 🟢',
+            description: `Successfully linked ${email} with project ${googleAuthConfig.projectId}.`,
+          });
+          setStep('success');
+          setTimeout(() => {
+            onOpenChange(false);
+            setStep('intro');
+          }, 2000);
+        }
+      })
+      .catch((err) => {
+        console.warn('Redirect auth result notice:', err);
+      });
+  }, [auth, authorizeGmail, onOpenChange, toast]);
 
   const handleConnect = async (mode: 'popup' | 'redirect' = 'popup') => {
     if (!auth) return;

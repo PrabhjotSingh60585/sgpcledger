@@ -147,8 +147,8 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
   );
   const isProfileLocked = Boolean(
     pendingRequest ||
-      (submittedRequestId &&
-        (!submittedRequest || (submittedRequest.status !== 'Approved' && submittedRequest.status !== 'Rejected')))
+    (submittedRequestId &&
+      (!submittedRequest || (submittedRequest.status !== 'Approved' && submittedRequest.status !== 'Rejected')))
   );
 
   React.useEffect(() => {
@@ -301,8 +301,8 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
           </div>
           <DialogTitle className="text-2xl font-black text-white">Request Staff Data Update</DialogTitle>
           <DialogDescription className="text-white/80 font-medium text-xs mt-1">
-            Edit your personal and staff dossier details for <strong>{targetEmployee?.name || 'Staff Member'}</strong>.
-            Salary and payroll fields cannot be changed here. Submitted changes require HR and Branch approval.
+            Edit your personal and staff dossie
+            nged here. Submitted changes require HR and Branch approval.
           </DialogDescription>
         </DialogHeader>
 
@@ -470,17 +470,17 @@ export function RequestProfileUpdateDialog({ employee, trigger, onSuccess }: Req
             </div>
           </div>
 
-            {/* Reason for Update */}
-            <div className="space-y-1.5 md:col-span-2">
-              <Label className="text-[10px] font-black uppercase text-slate-500">Reason / Justification for Correction*</Label>
-              <Textarea 
-                required
-                value={reason} 
-                onChange={e => setReason(e.target.value)}
-                placeholder="e.g., Updated bank account details as requested by institutional accounts branch."
-                className="min-h-[70px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
-              />
-            </div>
+          {/* Reason for Update */}
+          <div className="space-y-1.5 md:col-span-2">
+            <Label className="text-[10px] font-black uppercase text-slate-500">Reason / Justification for Correction*</Label>
+            <Textarea
+              required
+              value={reason}
+              onChange={e => setReason(e.target.value)}
+              placeholder="e.g., Updated bank account details as requested by institutional accounts branch."
+              className="min-h-[70px] rounded-2xl bg-muted/50 border-none font-medium resize-none p-3"
+            />
+          </div>
 
           <DialogFooter className="gap-2 border-t pt-6">
             <Button type="button" variant="ghost" className="rounded-xl font-bold" onClick={() => setOpen(false)}>

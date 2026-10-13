@@ -29,7 +29,10 @@ import {
   Cpu,
   Languages,
   RefreshCw,
+  CalendarDays,
+  MessageSquare,
 } from 'lucide-react';
+import { hasPermission } from '@/lib/permission-presets';
 import { Button } from '../ui/button';
 import { useAuth } from '@/firebase';
 import * as React from 'react';
@@ -346,42 +349,64 @@ export function Header() {
                                 </DropdownMenuItem>
                               </>
                             ) : (
-                              <>
-                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                    <Link href="/dashboard" className="flex items-center w-full">
-                                        <Home className="mr-3 h-4 w-4 text-amber-500" />
-                                        <span className="font-black uppercase text-[10px] tracking-wider">Main Home Dashboard</span>
-                                    </Link>
-                                </DropdownMenuItem>
+                                <>
+                                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                      <Link href="/dashboard" className="flex items-center w-full">
+                                          <Home className="mr-3 h-4 w-4 text-amber-500" />
+                                          <span className="font-black uppercase text-[10px] tracking-wider">Main Home Dashboard</span>
+                                      </Link>
+                                  </DropdownMenuItem>
 
-                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                    <Link href="/dashboard/salary" className="flex items-center w-full">
-                                        <Wallet className="mr-3 h-4 w-4 text-emerald-500" />
-                                        <span className="font-black uppercase text-[10px] tracking-wider">Staff & Salary Matrix</span>
-                                    </Link>
-                                </DropdownMenuItem>
+                                  {(isAdmin || currentUserRole === 'branch' || hasPermission('canManageSalary', currentUserRole, currentUserProfile?.assignedDuties)) && (
+                                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                        <Link href="/dashboard/salary" className="flex items-center w-full">
+                                            <Wallet className="mr-3 h-4 w-4 text-emerald-500" />
+                                            <span className="font-black uppercase text-[10px] tracking-wider">Staff & Salary Matrix</span>
+                                        </Link>
+                                    </DropdownMenuItem>
+                                  )}
 
-                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                    <Link href="/biometric" className="flex items-center w-full">
-                                        <Fingerprint className="mr-3 h-4 w-4 text-indigo-500" />
-                                        <span className="font-black uppercase text-[10px] tracking-wider">Biometric Punch Terminal</span>
-                                    </Link>
-                                </DropdownMenuItem>
+                                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                      <Link href="/dashboard/leaves" className="flex items-center w-full">
+                                          <CalendarDays className="mr-3 h-4 w-4 text-sky-500" />
+                                          <span className="font-black uppercase text-[10px] tracking-wider">
+                                            {currentUserRole === 'admin' ? 'Leave Sanctions' : currentUserRole === 'branch' ? 'Branch Leaves Desk' : 'Leaves & Balance'}
+                                          </span>
+                                      </Link>
+                                  </DropdownMenuItem>
 
-                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                    <Link href="/dashboard/reports" className="flex items-center w-full">
-                                        <FileText className="mr-3 h-4 w-4 text-sky-500" />
-                                        <span className="font-black uppercase text-[10px] tracking-wider">Audit Reports Hub</span>
-                                    </Link>
-                                </DropdownMenuItem>
+                                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                      <Link href="/dashboard/feedback" className="flex items-center w-full">
+                                          <MessageSquare className="mr-3 h-4 w-4 text-rose-500" />
+                                          <span className="font-black uppercase text-[10px] tracking-wider">Feedback & Grievance</span>
+                                      </Link>
+                                  </DropdownMenuItem>
 
-                                <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                    <Link href="/dashboard/settings" className="flex items-center w-full">
-                                        <Settings className="mr-3 h-4 w-4 text-slate-500" />
-                                        <span className="font-black uppercase text-[10px] tracking-wider">System Configuration</span>
-                                    </Link>
-                                </DropdownMenuItem>
-                              </>
+                                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                      <Link href="/biometric" className="flex items-center w-full">
+                                          <Fingerprint className="mr-3 h-4 w-4 text-indigo-500" />
+                                          <span className="font-black uppercase text-[10px] tracking-wider">Biometric Punch Terminal</span>
+                                      </Link>
+                                  </DropdownMenuItem>
+
+                                  {(isAdmin || currentUserRole === 'branch' || hasPermission('canAccessSalaryReports', currentUserRole, currentUserProfile?.assignedDuties)) && (
+                                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                        <Link href="/dashboard/reports" className="flex items-center w-full">
+                                            <FileText className="mr-3 h-4 w-4 text-sky-500" />
+                                            <span className="font-black uppercase text-[10px] tracking-wider">Audit Reports Hub</span>
+                                        </Link>
+                                    </DropdownMenuItem>
+                                  )}
+
+                                  {(isAdmin || currentUserRole === 'branch' || hasPermission('canAccessSettings', currentUserRole, currentUserProfile?.assignedDuties)) && (
+                                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                        <Link href="/dashboard/settings" className="flex items-center w-full">
+                                            <Settings className="mr-3 h-4 w-4 text-slate-500" />
+                                            <span className="font-black uppercase text-[10px] tracking-wider">System Configuration</span>
+                                        </Link>
+                                    </DropdownMenuItem>
+                                  )}
+                                </>
                             )}
                         </div>
 

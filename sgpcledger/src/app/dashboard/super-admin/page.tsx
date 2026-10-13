@@ -62,8 +62,8 @@ const defaultConfig: SuperAdminConfig = {
   logAuthenticationEvents: true,
   enabledFeatures: { staffDossiers: true, beneficiaryLedger: true, gmailDispatch: true, offlineMode: true, budgetBuilder: false, feeManagement: false, communicationHub: true },
   rolePermissions: {
-    admin: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, fleet: true, budgets: true, workflows: true },
-    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, fleet: true, budgets: true, workflows: true }
+    admin: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, fleet: true, budgets: true, workflows: true, feedback: true },
+    branch: { salary: true, advance: true, leave: true, procurement: true, inventory: true, grant: true, brs: true, cheque: true, bank: true, report: true, budget: true, fee: true, communication: true, staff_dossiers: true, user_permissions: true, beneficiaries: true, configuration: true, knowledge_base: true, fleet: true, budgets: true, workflows: true, feedback: true }
   },
   globalSmtpEnabled: true,
   twoFactorPolicies: defaultTwoFactorPolicyTree,

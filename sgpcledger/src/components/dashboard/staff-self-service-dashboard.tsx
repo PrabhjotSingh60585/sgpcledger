@@ -36,6 +36,8 @@ import {
   Eye,
   FileCheck,
   ExternalLink,
+  MessageSquare,
+  HelpCircle,
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -76,7 +78,7 @@ export function StaffSelfServiceDashboard() {
   const isSlideVisible = (featureId: string) => slideOverrides[featureId] !== false;
   const canViewSalary = isSlideVisible('salary') && hasPermission('canManageSalary', effectiveRole, assignedDuties);
   const canViewAdvances = isSlideVisible('advance') && (assignedDuties?.canManageAdvances !== false);
-  const canViewLeaves = isSlideVisible('leave') && hasPermission('canApproveLeaves', effectiveRole, assignedDuties);
+  const canViewLeaves = isSlideVisible('leave');
   const canViewStaffDossier =
     isSlideVisible('staff_dossiers') && assignedDuties?.canRequestStaffProfileUpdates !== false;
 
@@ -360,10 +362,16 @@ export function StaffSelfServiceDashboard() {
               <Link href="/dashboard/leaves">
                 <Button variant="outline" className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-white/20 bg-white/10 hover:bg-white/20 text-white shadow-lg active:scale-95 transition-all">
                   <CalendarDays className="h-4 w-4 mr-2 text-sky-300" />
-                  Apply Leave
+                  Leaves & Balance
                 </Button>
               </Link>
             )}
+            <Link href="/dashboard/feedback">
+              <Button variant="outline" className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-rose-400/30 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 shadow-lg active:scale-95 transition-all">
+                <MessageSquare className="h-4 w-4 mr-2 text-rose-300" />
+                Feedback & Grievance
+              </Button>
+            </Link>
           </div>
         </div>
       </div>

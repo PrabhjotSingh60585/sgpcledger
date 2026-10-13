@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { 
@@ -14,21 +15,36 @@ import {
   Copy, 
   CheckCircle2, 
   FileCode, 
-  ArrowRight, 
   ShieldCheck, 
   Building2, 
   RefreshCw,
   ExternalLink,
-  Layers
+  Layers,
+  Send,
+  Radio,
+  Server,
+  AlertCircle,
+  HelpCircle,
+  Cpu,
+  Check,
+  Loader2,
+  FileSpreadsheet
 } from 'lucide-react';
 import { getStoredJournalVouchers, getStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
+import { useData } from '@/context/data-context';
 
 export default function TallyIntegrationPage() {
   const toISODate = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  
   const { toast } = useToast();
-  const [selectedLedger, setSelectedLedger] = useState('ALL');
+  const { currentUserProfile } = useData();
+
+  // Mode: XML File Export vs Direct Live Sync
   const [selectedFormat, setSelectedFormat] = useState<'TallyPrime' | 'TallyERP9'>('TallyPrime');
+  const [selectedScope, setSelectedScope] = useState<'ALL' | 'JV' | 'DAYBOOK' | 'MASTERS'>('ALL');
+  
+  // Date Filtering
   const [startDate, setStartDate] = useState(() => {
     const now = new Date();
     return toISODate(new Date(now.getFullYear(), now.getMonth(), 1));
@@ -37,20 +53,64 @@ export default function TallyIntegrationPage() {
     const now = new Date();
     return toISODate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   });
+
+  // Direct Live Tally Connection Settings
+  const [tallyHost, setTallyHost] = useState('127.0.0.1');
+  const [tallyPort, setTallyPort] = useState('9000');
+  const [isTestingConnection, setIsTestingConnection] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<{
+    tested: boolean;
+    connected: boolean;
+    message?: string;
+    error?: string;
+  }>({ tested: false, connected: false });
+  
+  const [isPushingLive, setIsPushingLive] = useState(false);
+  const [livePushResult, setLivePushResult] = useState<any>(null);
   const [isCopied, setIsCopied] = useState(false);
 
+  // Stored Records
   const jvs = useMemo(() => getStoredJournalVouchers(), []);
   const dayBook = useMemo(() => getStoredDayBook(), []);
+  const accounts = useMemo(() => getStoredAccounts(), []);
 
-  // Only vouchers inside the selected From-To window are exported
+  // Filter Vouchers by Date
   const filteredJvs = useMemo(
     () => jvs.filter(jv => (!startDate || jv.date >= startDate) && (!endDate || jv.date <= endDate)),
     [jvs, startDate, endDate]
   );
 
-  // Generate Tally-compliant XML
+  const filteredDayBook = useMemo(
+    () => dayBook.filter(d => (!startDate || d.date >= startDate) && (!endDate || d.date <= endDate)),
+    [dayBook, startDate, endDate]
+  );
+
+  // Generate Tally Masters Ledger XML
+  const mastersXml = useMemo(() => {
+    const ledgerList = accounts.map(acc => {
+      const parentGroup = acc.category === 'Asset' ? 'Current Assets' 
+        : acc.category === 'Liability' ? 'Current Liabilities'
+        : acc.category === 'Income' ? 'Direct Incomes' : 'Direct Expenses';
+      
+      return `
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+            <LEDGER NAME="${acc.name}" ACTION="Create">
+                <NAME>${acc.name}</NAME>
+                <PARENT>${parentGroup}</PARENT>
+                <OPENINGBALANCE>${acc.openingBalance ? (acc.balanceType === 'Dr' ? `-${acc.openingBalance}` : acc.openingBalance) : '0'}</OPENINGBALANCE>
+                <ISBILLWISEON>No</ISBILLWISEON>
+                <ISCOSTCENTRESON>No</ISCOSTCENTRESON>
+            </LEDGER>
+        </TALLYMESSAGE>`;
+    }).join('\n');
+
+    return ledgerList;
+  }, [accounts]);
+
+  // Generate Comprehensive Tally XML Payload
   const tallyXml = useMemo(() => {
-    const voucherXmlList = filteredJvs.map((jv, index) => {
+    // 1. Journal Vouchers
+    const jvXmlList = filteredJvs.map((jv, index) => {
       const tallyDate = jv.date.replace(/-/g, '');
       const ledgerEntries = jv.entries.map(e => `
         <ALLLEDGERENTRIES.LIST>
@@ -60,19 +120,63 @@ export default function TallyIntegrationPage() {
         </ALLLEDGERENTRIES.LIST>`).join('');
 
       return `
-    <VOUCHER VCHTYPE="Journal" ACTION="Create">
-        <DATE>${tallyDate}</DATE>
-        <GUID>SGPC-JV-${jv.voucherNumber}-${index}</GUID>
-        <NARRATION>${jv.narration}</NARRATION>
-        <VOUCHERTYPENAME>Journal</VOUCHERTYPENAME>
-        <VOUCHERNUMBER>${jv.voucherNumber}</VOUCHERNUMBER>
-        <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
-        <EFFECTIVEDATE>${tallyDate}</EFFECTIVEDATE>
-        <ISFORJOBWORKIN>No</ISFORJOBWORKIN>
-        <ALLOWCONSUMPTION>No</ALLOWCONSUMPTION>
-        ${ledgerEntries}
-    </VOUCHER>`;
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+            <VOUCHER VCHTYPE="Journal" ACTION="Create">
+                <DATE>${tallyDate}</DATE>
+                <GUID>SGPC-JV-${jv.voucherNumber}-${index}</GUID>
+                <NARRATION>${jv.narration}</NARRATION>
+                <VOUCHERTYPENAME>Journal</VOUCHERTYPENAME>
+                <VOUCHERNUMBER>${jv.voucherNumber}</VOUCHERNUMBER>
+                <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
+                <EFFECTIVEDATE>${tallyDate}</EFFECTIVEDATE>
+                <ISFORJOBWORKIN>No</ISFORJOBWORKIN>
+                <ALLOWCONSUMPTION>No</ALLOWCONSUMPTION>
+                ${ledgerEntries}
+            </VOUCHER>
+        </TALLYMESSAGE>`;
     }).join('\n');
+
+    // 2. Day Book Cash/Receipt/Payment Entries
+    const dayBookXmlList = filteredDayBook.map((dbEntry, index) => {
+      const tallyDate = dbEntry.date.replace(/-/g, '');
+      const isReceipt = dbEntry.type === 'Receipt';
+      const vchType = isReceipt ? 'Receipt' : 'Payment';
+      const amount = dbEntry.amount;
+
+      return `
+        <TALLYMESSAGE xmlns:UDF="TallyUDF">
+            <VOUCHER VCHTYPE="${vchType}" ACTION="Create">
+                <DATE>${tallyDate}</DATE>
+                <GUID>SGPC-DB-${dbEntry.id}-${index}</GUID>
+                <NARRATION>${dbEntry.particulars} (Mode: ${dbEntry.paymentMode})</NARRATION>
+                <VOUCHERTYPENAME>${vchType}</VOUCHERTYPENAME>
+                <VOUCHERNUMBER>${dbEntry.voucherNo}</VOUCHERNUMBER>
+                <PERSISTEDVIEW>Accounting Voucher View</PERSISTEDVIEW>
+                <EFFECTIVEDATE>${tallyDate}</EFFECTIVEDATE>
+                <ALLLEDGERENTRIES.LIST>
+                    <LEDGERNAME>${dbEntry.accountHead || 'General Operational Head'}</LEDGERNAME>
+                    <ISDEEMEDPOSITIVE>${isReceipt ? 'No' : 'Yes'}</ISDEEMEDPOSITIVE>
+                    <AMOUNT>${isReceipt ? amount : `-${amount}`}</AMOUNT>
+                </ALLLEDGERENTRIES.LIST>
+                <ALLLEDGERENTRIES.LIST>
+                    <LEDGERNAME>${dbEntry.paymentMode === 'Bank' ? 'State Bank of India (Treasury A/c 30129)' : 'Cash in Hand (General Golak & Counter)'}</LEDGERNAME>
+                    <ISDEEMEDPOSITIVE>${isReceipt ? 'Yes' : 'No'}</ISDEEMEDPOSITIVE>
+                    <AMOUNT>${isReceipt ? `-${amount}` : amount}</AMOUNT>
+                </ALLLEDGERENTRIES.LIST>
+            </VOUCHER>
+        </TALLYMESSAGE>`;
+    }).join('\n');
+
+    let bodyData = '';
+    if (selectedScope === 'MASTERS') {
+      bodyData = mastersXml;
+    } else if (selectedScope === 'JV') {
+      bodyData = jvXmlList;
+    } else if (selectedScope === 'DAYBOOK') {
+      bodyData = dayBookXmlList;
+    } else {
+      bodyData = `${jvXmlList}\n${dayBookXmlList}`;
+    }
 
     return `<!-- SGPC Institutional LedgerLink - Tally Export Gateway -->
 <ENVELOPE>
@@ -82,17 +186,113 @@ export default function TallyIntegrationPage() {
     <BODY>
         <IMPORTDATA>
             <REQUESTDESC>
-                <REPORTNAME>All Masters</REPORTNAME>
+                <REPORTNAME>${selectedScope === 'MASTERS' ? 'All Masters' : 'Vouchers'}</REPORTNAME>
+                <STATICVARIABLES>
+                    <SVCURRENTCOMPANY>${currentUserProfile?.branchName || 'SGPC Institutional Unit'}</SVCURRENTCOMPANY>
+                </STATICVARIABLES>
             </REQUESTDESC>
             <REQUESTDATA>
-                <TALLYMESSAGE xmlns:UDF="TallyUDF">
-${voucherXmlList}
-                </TALLYMESSAGE>
+${bodyData}
             </REQUESTDATA>
         </IMPORTDATA>
     </BODY>
 </ENVELOPE>`;
-  }, [filteredJvs]);
+  }, [filteredJvs, filteredDayBook, selectedScope, mastersXml, currentUserProfile]);
+
+  // Test Direct Connection to TallyPrime
+  const handleTestTallyPing = async () => {
+    setIsTestingConnection(true);
+    setConnectionStatus({ tested: false, connected: false });
+    try {
+      const res = await fetch('/api/tally', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'ping',
+          host: tallyHost.trim(),
+          port: Number(tallyPort) || 9000,
+        }),
+      });
+
+      const data = await res.json();
+      if (data.connected) {
+        setConnectionStatus({
+          tested: true,
+          connected: true,
+          message: `Connected to TallyPrime on http://${tallyHost}:${tallyPort}`,
+        });
+        toast({
+          title: 'TallyPrime Online! 🟢',
+          description: `Direct XML server responding on port ${tallyPort}.`,
+        });
+      } else {
+        setConnectionStatus({
+          tested: true,
+          connected: false,
+          error: data.error || 'Connection failed',
+        });
+        toast({
+          variant: 'destructive',
+          title: 'Tally Connection Failed',
+          description: data.hint || data.error || 'Ensure TallyPrime is open with port 9000 enabled.',
+        });
+      }
+    } catch (e: any) {
+      setConnectionStatus({
+        tested: true,
+        connected: false,
+        error: e.message,
+      });
+      toast({
+        variant: 'destructive',
+        title: 'Connection Error',
+        description: e.message,
+      });
+    } finally {
+      setIsTestingConnection(false);
+    }
+  };
+
+  // Direct Live Push to TallyPrime
+  const handlePushLiveToTally = async () => {
+    setIsPushingLive(true);
+    setLivePushResult(null);
+    try {
+      const res = await fetch('/api/tally', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'push',
+          host: tallyHost.trim(),
+          port: Number(tallyPort) || 9000,
+          xmlPayload: tallyXml,
+        }),
+      });
+
+      const data = await res.json();
+      setLivePushResult(data);
+      if (data.success) {
+        toast({
+          title: 'TallyPrime Synced Successfully! 🟢',
+          description: `Vouchers and ledgers posted directly into your Tally company.`,
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Tally Push Notice',
+          description: data.error || 'Check response log below for Tally compiler message.',
+        });
+      }
+    } catch (e: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Push Failed',
+        description: e.message,
+      });
+    } finally {
+      setIsPushingLive(false);
+    }
+  };
 
   const handleDownloadXml = () => {
     const blob = new Blob([tallyXml], { type: 'application/xml;charset=utf-8' });
@@ -115,20 +315,25 @@ ${voucherXmlList}
   };
 
   return (
-    <div className="space-y-6 text-slate-900 pb-16">
+    <div className="space-y-6 text-slate-900 pb-16 animate-in fade-in duration-500">
       {/* HEADER */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b pb-5">
         <div>
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-2xl bg-amber-500/20 text-amber-600 flex items-center justify-center font-black shadow-inner">
+            <div className="h-11 w-11 rounded-2xl bg-amber-500/20 text-amber-600 flex items-center justify-center font-black shadow-inner text-xl">
               ੴ
             </div>
             <div>
-              <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-slate-900">
-                Tally Integration Gateway
-              </h1>
-              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                ਟੈਲੀ ਇੰਟੀਗ੍ਰੇਸ਼ਨ • Official XML Sync for TallyPrime & Tally ERP 9
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-slate-900">
+                  TallyPrime Interactive Gateway
+                </h1>
+                <Badge className="bg-orange-600 text-white font-mono text-[9px] uppercase px-2 py-0.5">
+                  Live Sync + XML Bridge
+                </Badge>
+              </div>
+              <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest mt-0.5">
+                ਟੈਲੀ ਪ੍ਰਾਈਮ ਸਿੰਕ • Real-Time Interactive Integration with TallyPrime & Tally ERP 9
               </p>
             </div>
           </div>
@@ -137,139 +342,363 @@ ${voucherXmlList}
         <div className="flex items-center gap-2.5">
           <Button
             onClick={handleDownloadXml}
-            className="h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md"
+            variant="outline"
+            className="h-10 px-4 rounded-xl font-bold text-xs uppercase tracking-wider border-slate-300 shadow-sm"
           >
-            <Download className="h-4 w-4 mr-2" /> Download Tally XML
+            <Download className="h-4 w-4 mr-2" /> Download XML
+          </Button>
+          <Button
+            onClick={handlePushLiveToTally}
+            disabled={isPushingLive}
+            className="h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md active:scale-95 transition-all"
+          >
+            {isPushingLive ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Radio className="h-4 w-4 mr-2" />}
+            Direct Push to Tally
           </Button>
         </div>
       </div>
 
-      {/* FILTER & CONFIGURATION */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="rounded-2xl shadow-sm border-slate-200 md:col-span-1">
-          <CardHeader className="p-5 pb-3 border-b">
-            <CardTitle className="text-base font-black uppercase">
-              Export Parameters
-            </CardTitle>
-            <CardDescription className="text-xs font-medium">
-              Filter records and format XML schema.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-5 space-y-4">
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Target Software Version</Label>
-              <Select value={selectedFormat} onValueChange={(v: any) => setSelectedFormat(v)}>
-                <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="TallyPrime">TallyPrime Release 3.x / 4.x (Standard)</SelectItem>
-                  <SelectItem value="TallyERP9">Tally ERP 9 (Legacy)</SelectItem>
-                </SelectContent>
-              </Select>
+      {/* INTERACTIVE MODE TABS */}
+      <Tabs defaultValue="direct" className="space-y-6">
+        <TabsList className="bg-slate-100 p-1 rounded-2xl border">
+          <TabsTrigger value="direct" className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm">
+            <Radio className="h-3.5 w-3.5 mr-2" /> Live Direct Connection (Port 9000)
+          </TabsTrigger>
+          <TabsTrigger value="file" className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm">
+            <FileSpreadsheet className="h-3.5 w-3.5 mr-2" /> XML File Import / Export
+          </TabsTrigger>
+          <TabsTrigger value="guide" className="rounded-xl font-black text-xs uppercase px-5 py-2.5 data-[state=active]:bg-white data-[state=active]:text-orange-600 data-[state=active]:shadow-sm">
+            <HelpCircle className="h-3.5 w-3.5 mr-2" /> TallyPrime Setup Guide
+          </TabsTrigger>
+        </TabsList>
+
+        {/* TAB 1: LIVE DIRECT CONNECTION */}
+        <TabsContent value="direct" className="space-y-6 m-0">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Card className="rounded-3xl shadow-sm border-slate-200 md:col-span-1">
+              <CardHeader className="p-5 pb-3 border-b bg-slate-50 rounded-t-3xl">
+                <CardTitle className="text-sm font-black uppercase text-slate-900 flex items-center gap-2">
+                  <Server className="h-4 w-4 text-orange-600" />
+                  Tally XML Server Endpoint
+                </CardTitle>
+                <CardDescription className="text-xs font-medium">
+                  Connect to your local or office networked TallyPrime machine.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-5 space-y-4">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                    Tally Machine Host / IP Address
+                  </Label>
+                  <Input
+                    value={tallyHost}
+                    onChange={e => setTallyHost(e.target.value)}
+                    placeholder="127.0.0.1 or 192.168.1.X"
+                    className="h-10 rounded-xl font-mono font-bold text-xs"
+                  />
+                  <p className="text-[9px] text-muted-foreground">
+                    Use <code>127.0.0.1</code> for same PC, or local IP for LAN PC running Tally.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                    HTTP XML Port (Default: 9000)
+                  </Label>
+                  <Input
+                    value={tallyPort}
+                    onChange={e => setTallyPort(e.target.value)}
+                    placeholder="9000"
+                    className="h-10 rounded-xl font-mono font-bold text-xs"
+                  />
+                </div>
+
+                <Button
+                  onClick={handleTestTallyPing}
+                  disabled={isTestingConnection}
+                  variant="outline"
+                  className="w-full h-10 rounded-xl font-black text-xs uppercase tracking-wider border-orange-500/30 text-orange-700 hover:bg-orange-50"
+                >
+                  {isTestingConnection ? <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5 mr-2" />}
+                  Test Connection to Tally
+                </Button>
+
+                {connectionStatus.tested && (
+                  <div className={`p-3.5 rounded-2xl border text-xs font-bold ${
+                    connectionStatus.connected 
+                      ? 'bg-emerald-50 border-emerald-300 text-emerald-800' 
+                      : 'bg-rose-50 border-rose-300 text-rose-800'
+                  }`}>
+                    {connectionStatus.connected ? (
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <span>{connectionStatus.message}</span>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-2">
+                        <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="font-bold">Offline / Blocked</p>
+                          <p className="text-[10px] font-normal mt-0.5 opacity-90">{connectionStatus.error}</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="pt-2 border-t space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                    Push Scope
+                  </Label>
+                  <Select value={selectedScope} onValueChange={(v: any) => setSelectedScope(v)}>
+                    <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All Journal Vouchers & Day Book</SelectItem>
+                      <SelectItem value="JV">Journal Vouchers Only</SelectItem>
+                      <SelectItem value="DAYBOOK">Day Book (Cash/Bank) Only</SelectItem>
+                      <SelectItem value="MASTERS">Chart of Accounts (Master Ledgers)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <Button
+                  onClick={handlePushLiveToTally}
+                  disabled={isPushingLive}
+                  className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md active:scale-95 transition-all"
+                >
+                  {isPushingLive ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
+                  Execute Live Push Sync
+                </Button>
+              </CardContent>
+            </Card>
+
+            <div className="md:col-span-2 space-y-6">
+              <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+                <CardHeader className="p-4 bg-slate-900 text-white flex flex-row items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Radio className="h-4 w-4 text-orange-400 animate-pulse" />
+                    <span className="font-mono text-xs font-black uppercase">
+                      TallyPrime Live Direct Response Monitor
+                    </span>
+                  </div>
+                  {livePushResult && (
+                    <Badge className={livePushResult.success ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}>
+                      {livePushResult.success ? 'SYNC COMPLETE' : 'CHECK LOG'}
+                    </Badge>
+                  )}
+                </CardHeader>
+                <CardContent className="p-4 bg-slate-950 font-mono text-[11px] text-amber-200/90 max-h-[420px] overflow-y-auto leading-relaxed">
+                  {livePushResult ? (
+                    <div>
+                      <p className="text-emerald-400 font-bold mb-2">
+                        Target: {livePushResult.targetUrl}
+                      </p>
+                      <pre className="whitespace-pre-wrap">{livePushResult.rawResponse || JSON.stringify(livePushResult, null, 2)}</pre>
+                    </div>
+                  ) : (
+                    <div className="text-slate-400 py-12 text-center space-y-2">
+                      <Server className="h-10 w-10 mx-auto opacity-30 text-amber-400" />
+                      <p className="font-bold text-xs uppercase tracking-wider text-slate-300">
+                        Live Response Terminal Ready
+                      </p>
+                      <p className="text-[10px] max-w-md mx-auto text-slate-400">
+                        Click "Execute Live Push Sync" to transmit your accounts vouchers directly to TallyPrime without manual XML file imports.
+                      </p>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Status summary */}
+              <div className="grid grid-cols-3 gap-4">
+                <div className="p-4 rounded-2xl bg-white border shadow-sm">
+                  <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Active JVs</p>
+                  <p className="text-xl font-black text-slate-900 mt-1 font-mono">{filteredJvs.length}</p>
+                </div>
+                <div className="p-4 rounded-2xl bg-white border shadow-sm">
+                  <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Day Book Entries</p>
+                  <p className="text-xl font-black text-slate-900 mt-1 font-mono">{filteredDayBook.length}</p>
+                </div>
+                <div className="p-4 rounded-2xl bg-white border shadow-sm">
+                  <p className="text-[9px] font-black uppercase text-muted-foreground tracking-wider">Account Heads</p>
+                  <p className="text-xl font-black text-slate-900 mt-1 font-mono">{accounts.length}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* TAB 2: XML FILE IMPORT / EXPORT */}
+        <TabsContent value="file" className="space-y-6 m-0">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <Card className="rounded-3xl shadow-sm border-slate-200 md:col-span-1">
+              <CardHeader className="p-5 pb-3 border-b bg-slate-50 rounded-t-3xl">
+                <CardTitle className="text-sm font-black uppercase text-slate-900">
+                  Export Parameters
+                </CardTitle>
+                <CardDescription className="text-xs font-medium">
+                  Filter transactions and format XML schema.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-5 space-y-4">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Target Software Version</Label>
+                  <Select value={selectedFormat} onValueChange={(v: any) => setSelectedFormat(v)}>
+                    <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="TallyPrime">TallyPrime Release 3.x / 4.x (Standard)</SelectItem>
+                      <SelectItem value="TallyERP9">Tally ERP 9 (Legacy)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Transaction Scope</Label>
+                  <Select value={selectedScope} onValueChange={(v: any) => setSelectedScope(v)}>
+                    <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ALL">All Journal Vouchers & Day Book Entries</SelectItem>
+                      <SelectItem value="JV">Journal Vouchers Only</SelectItem>
+                      <SelectItem value="DAYBOOK">Day Book (Cash/Bank) Only</SelectItem>
+                      <SelectItem value="MASTERS">Chart of Accounts (Master Ledgers)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">From Date</Label>
+                    <Input
+                      type="date"
+                      value={startDate}
+                      onChange={e => setStartDate(e.target.value)}
+                      className="h-10 rounded-xl font-bold text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">To Date</Label>
+                    <Input
+                      type="date"
+                      value={endDate}
+                      onChange={e => setEndDate(e.target.value)}
+                      className="h-10 rounded-xl font-bold text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* AUDIT SUMMARY */}
+                <div className="p-3.5 rounded-xl bg-slate-50 border space-y-1.5 text-xs font-bold text-slate-800">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Ready Vouchers:</span>
+                    <span className="font-mono">{filteredJvs.length + filteredDayBook.length} Records</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Tally XML Schema:</span>
+                    <span className="text-emerald-700 font-mono">Verified Compliant</span>
+                  </div>
+                </div>
+
+                <Button
+                  onClick={handleDownloadXml}
+                  className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md active:scale-95 transition-all"
+                >
+                  <Download className="h-4 w-4 mr-2" /> Download XML File
+                </Button>
+              </CardContent>
+            </Card>
+
+            <div className="md:col-span-2 space-y-6">
+              <Card className="rounded-3xl border-slate-200 shadow-sm overflow-hidden">
+                <CardHeader className="p-4 bg-slate-900 text-white flex flex-row items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <FileCode className="h-4 w-4 text-amber-400" />
+                    <span className="font-mono text-xs font-black">TALLY_INTERCHANGE_PAYLOAD.XML</span>
+                  </div>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCopy}
+                    className="h-8 text-xs font-bold text-slate-300 hover:text-white hover:bg-white/10"
+                  >
+                    {isCopied ? <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
+                    {isCopied ? 'Copied' : 'Copy XML'}
+                  </Button>
+                </CardHeader>
+                <CardContent className="p-0 bg-slate-950">
+                  <pre className="p-4 font-mono text-[11px] text-amber-200/90 overflow-x-auto max-h-[380px] custom-scrollbar leading-relaxed">
+                    {tallyXml}
+                  </pre>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* TAB 3: STEP-BY-STEP TALLY GUIDE */}
+        <TabsContent value="guide" className="space-y-6 m-0">
+          <Card className="rounded-3xl border-amber-500/30 bg-amber-50/50 shadow-sm p-6 space-y-6">
+            <div>
+              <h3 className="text-lg font-black uppercase text-amber-950 flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-amber-700" />
+                How to Enable Live TallyPrime XML Connection (ਸਟੈੱਪ ਬਾਈ ਸਟੈੱਪ ਗਾਈਡ)
+              </h3>
+              <p className="text-xs text-amber-900 font-medium mt-1">
+                Follow these standard instructions in your TallyPrime installation to connect with the Institutional Ledger app:
+              </p>
             </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Transaction Scope</Label>
-              <Select value={selectedLedger} onValueChange={setSelectedLedger}>
-                <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ALL">All Journal Vouchers & Day Book Entries</SelectItem>
-                  <SelectItem value="JV">Journal Vouchers Only</SelectItem>
-                  <SelectItem value="CASH">Cash & Bank Transactions Only</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
+                <div className="flex items-center gap-2 font-black text-amber-900">
+                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">1</div>
+                  Enable ODBC / XML Server in TallyPrime
+                </div>
+                <p className="text-slate-600 leading-relaxed">
+                  In TallyPrime, press <strong>F1 (Help) &rarr; Settings &rarr; Connectivity</strong>.
+                  Set <strong>Client/Server configuration</strong> to <em>Both</em> or <em>Server</em>, and specify <strong>Port: 9000</strong>.
+                </p>
+              </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">From Date</Label>
-                <Input
-                  type="date"
-                  value={startDate}
-                  onChange={e => setStartDate(e.target.value)}
-                  className="h-10 rounded-xl font-bold text-xs"
-                />
+              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
+                <div className="flex items-center gap-2 font-black text-amber-900">
+                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">2</div>
+                  Restart TallyPrime
+                </div>
+                <p className="text-slate-600 leading-relaxed">
+                  Restart TallyPrime to apply the port changes. Ensure your institutional company is open on the Gateway of Tally.
+                </p>
               </div>
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">To Date</Label>
-                <Input
-                  type="date"
-                  value={endDate}
-                  onChange={e => setEndDate(e.target.value)}
-                  className="h-10 rounded-xl font-bold text-xs"
-                />
-              </div>
-            </div>
 
-            {/* AUDIT SUMMARY */}
-            <div className="p-3.5 rounded-xl bg-slate-50 border space-y-1.5 text-xs font-bold text-slate-800">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Ready Vouchers:</span>
-                <span className="font-mono">{filteredJvs.length} Vouchers</span>
+              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
+                <div className="flex items-center gap-2 font-black text-amber-900">
+                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">3</div>
+                  Test Connection
+                </div>
+                <p className="text-slate-600 leading-relaxed">
+                  Under the <strong>"Live Direct Connection"</strong> tab above, enter Host <code>127.0.0.1</code> and Port <code>9000</code>, then click <strong>"Test Connection to Tally"</strong>.
+                </p>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Tally XML Schema:</span>
-                <span className="text-emerald-700 font-mono">Verified Compliant</span>
+
+              <div className="p-4 rounded-2xl bg-white border border-amber-200 space-y-2">
+                <div className="flex items-center gap-2 font-black text-amber-900">
+                  <div className="h-6 w-6 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center font-bold text-xs">4</div>
+                  Sync Directly or via XML
+                </div>
+                <p className="text-slate-600 leading-relaxed">
+                  Hit <strong>"Execute Live Push Sync"</strong> to create all Journal Vouchers automatically in your Tally Day Book, or click <strong>Download XML</strong> to import via <strong>Alt + O &rarr; Transactions</strong>.
+                </p>
               </div>
             </div>
-
-            <Button
-              onClick={handleDownloadXml}
-              className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md"
-            >
-              <Download className="h-4 w-4 mr-2" /> Download XML File
-            </Button>
-          </CardContent>
-        </Card>
-
-        {/* XML PREVIEW & IMPORT INSTRUCTIONS */}
-        <div className="md:col-span-2 space-y-6">
-          {/* STEP BY STEP GUIDE */}
-          <Card className="rounded-2xl border-amber-500/20 bg-amber-50/40 shadow-sm">
-            <CardHeader className="p-4 pb-2">
-              <CardTitle className="text-sm font-black uppercase text-amber-900 flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-amber-700" />
-                How to Import into TallyPrime (ਸਟੈੱਪ ਬਾਈ ਸਟੈੱਪ ਗਾਈਡ)
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 pt-1 text-xs space-y-2 text-amber-950 font-medium">
-              <p>1. Click <strong>"Download Tally XML"</strong> to save the generated file to your local computer.</p>
-              <p>2. Open your institution company in <strong>TallyPrime</strong>.</p>
-              <p>3. Go to <strong>Import</strong> (Alt + O) &rarr; Select <strong>Transactions</strong>.</p>
-              <p>4. Select file path of the downloaded XML file and press Enter.</p>
-              <p>5. Tally will automatically create and balance the journal vouchers in your Day Book!</p>
-            </CardContent>
           </Card>
-
-          {/* CODE VIEWER */}
-          <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
-            <CardHeader className="p-4 bg-slate-900 text-white flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileCode className="h-4 w-4 text-amber-400" />
-                <span className="font-mono text-xs font-black">TALLY_JOURNAL_VOUCHERS.XML</span>
-              </div>
-
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleCopy}
-                className="h-8 text-xs font-bold text-slate-300 hover:text-white hover:bg-white/10"
-              >
-                {isCopied ? <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
-                {isCopied ? 'Copied' : 'Copy XML'}
-              </Button>
-            </CardHeader>
-            <CardContent className="p-0 bg-slate-950">
-              <pre className="p-4 font-mono text-[11px] text-amber-200/90 overflow-x-auto max-h-[380px] custom-scrollbar leading-relaxed">
-                {tallyXml}
-              </pre>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

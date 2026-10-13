@@ -48,7 +48,7 @@ const leaveFormSchema = z.object({
 
 type FormValues = z.infer<typeof leaveFormSchema>;
 
-export function RequestLeaveDialog() {
+export function RequestLeaveDialog({ triggerButton }: { triggerButton?: React.ReactNode } = {}) {
   const { employees, salaries, allUsers, addLeaveRequest, currentUserRole, currentUserProfile, currentUser } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
@@ -290,9 +290,13 @@ export function RequestLeaveDialog() {
         if (!val) stopCamera();
     }}>
       <DialogTrigger asChild>
-        <Button size="lg" className="h-12 px-8 rounded-2xl font-black text-base shadow-xl active:scale-95 transition-all bg-primary text-white">
-          <PlusCircle className="mr-2 h-5 w-5" /> Request Leave
-        </Button>
+        {triggerButton ? (
+          triggerButton
+        ) : (
+          <Button size="lg" className="h-12 px-8 rounded-2xl font-black text-base shadow-xl active:scale-95 transition-all bg-primary text-white">
+            <PlusCircle className="mr-2 h-5 w-5" /> Request Leave
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl max-h-[90svh] overflow-y-auto rounded-[2.5rem] border-none shadow-2xl p-0 text-slate-900">
         <DialogHeader className="p-8 bg-primary/5 border-b shrink-0">

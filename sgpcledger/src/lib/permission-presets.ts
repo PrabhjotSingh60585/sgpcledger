@@ -53,6 +53,7 @@ export const STAFF_SLIDE_FEATURES = [
   { id: 'configuration', label: 'Settings' },
   { id: 'knowledge_base', label: 'Knowledge Base' },
   { id: 'beneficiaries', label: 'Beneficiaries' },
+  { id: 'feedback', label: 'Staff Grievance & Feedback' },
 ] as const;
 
 export const DUTY_CATEGORIES: DutyCategory[] = [

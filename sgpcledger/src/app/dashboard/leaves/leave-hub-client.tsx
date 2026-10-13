@@ -747,13 +747,15 @@ export function LeaveHubClient() {
                 <div className="space-y-1">
                     <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                         <CalendarDays className="h-3.5 w-3.5" />
-                        Human Resource & Leave Authority
+                        {isStaffSelfService ? 'Staff Personnel Attendance & Leave Portal' : 'Human Resource & Leave Authority'}
                     </div>
                     <h1 className="text-3xl font-black tracking-tight md:text-4xl text-slate-900 dark:text-slate-50">
-                        Leave Management Hub
+                        {isStaffSelfService ? 'My Leaves & Balance Terminal' : 'Leave Management Hub'}
                     </h1>
                     <p className="text-muted-foreground font-medium text-xs md:text-sm">
-                        Multi-tier workflow: Staff Requisition &rarr; HR/Payroll Verification (Stage 1) &rarr; Branch Final Authorization (Stage 2).
+                        {isStaffSelfService 
+                            ? 'Track your active leaves, Casual (CL) & Medical (ML) quotas, submit absence requisitions and view authorization status.'
+                            : 'Multi-tier workflow: Staff Requisition → HR/Payroll Verification (Stage 1) → Branch Final Authorization (Stage 2).'}
                     </p>
                 </div>
                 
@@ -810,63 +812,133 @@ export function LeaveHubClient() {
             </div>
 
             {/* KPI Metrics */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                {(!isBranch || isAdmin) && (
-                    <Card className="rounded-[2rem] border-none shadow-xl bg-amber-500 text-white overflow-hidden">
+            {isStaffSelfService ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white overflow-hidden">
                         <CardHeader className="pb-2">
-                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 1: HR Review</CardTitle>
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Casual Leaves (CL)</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage1Pending.length}</div>
-                            <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending HR Verification</p>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-3xl font-black tracking-tighter text-white font-mono">{staffLeaveLedger[0]?.remainingCl ?? 0}</span>
+                                <span className="text-xs font-bold text-white/70">Remaining / {staffLeaveLedger[0]?.allowedCl ?? 12}</span>
+                            </div>
+                            <p className="text-[10px] font-bold text-emerald-200 mt-1 uppercase">
+                                Taken: {staffLeaveLedger[0]?.clDays ?? 0} days {staffLeaveLedger[0]?.carriedForward ? `(+${staffLeaveLedger[0].carriedForward} c/f)` : ''}
+                            </p>
                         </CardContent>
                     </Card>
-                )}
 
-                <Card className="rounded-[2rem] border-none shadow-xl bg-blue-600 text-white overflow-hidden">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 2: Branch Approval</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage2Pending.length}</div>
-                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending Branch Final Signoff</p>
-                    </CardContent>
-                </Card>
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Medical Leaves (ML)</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-3xl font-black tracking-tighter text-white font-mono">{staffLeaveLedger[0]?.remainingMl ?? 0}</span>
+                                <span className="text-xs font-bold text-white/70">Remaining / {staffLeaveLedger[0]?.allowedMl ?? 10}</span>
+                            </div>
+                            <p className="text-[10px] font-bold text-blue-200 mt-1 uppercase">
+                                Taken: {staffLeaveLedger[0]?.mlDays ?? 0} days this session
+                            </p>
+                        </CardContent>
+                    </Card>
 
-                <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-green-600">Casual Leaves (CL)</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-green-700 font-mono">
-                            {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'CL').length}
-                        </div>
-                        <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Authorized paid days</p>
-                    </CardContent>
-                </Card>
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">In Pipeline</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-white font-mono">
+                                {myRequests.filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length}
+                            </div>
+                            <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Awaiting Authorization</p>
+                        </CardContent>
+                    </Card>
 
-                <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600">Medical Leaves (ML)</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-blue-700 font-mono">
-                            {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'ML').length}
-                        </div>
-                        <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Medical certified</p>
-                    </CardContent>
-                </Card>
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-rose-600">Unpaid Leaves (LWP)</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-rose-700 font-mono">
+                                {staffLeaveLedger[0]?.lwpDays ?? 0} <span className="text-xs font-bold text-muted-foreground">days</span>
+                            </div>
+                            <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Loss of Pay Deductions</p>
+                        </CardContent>
+                    </Card>
 
-                <Card className="rounded-[2rem] border-none shadow-xl bg-slate-900 text-white overflow-hidden">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-400">On Leave Today</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-amber-400 font-mono">{activeLeavesToday.length}</div>
-                        <p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Active absences today</p>
-                    </CardContent>
-                </Card>
-            </div>
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-slate-900 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-400">Total Leaves Taken</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-amber-400 font-mono">
+                                {staffLeaveLedger[0]?.totalLeaves ?? myRequests.filter(r => r.status === 'Approved').length}
+                            </div>
+                            <p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Approved absence days</p>
+                        </CardContent>
+                    </Card>
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    {(!isBranch || isAdmin) && (
+                        <Card className="rounded-[2rem] border-none shadow-xl bg-amber-500 text-white overflow-hidden">
+                            <CardHeader className="pb-2">
+                                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 1: HR Review</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage1Pending.length}</div>
+                                <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending HR Verification</p>
+                            </CardContent>
+                        </Card>
+                    )}
+
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-blue-600 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 2: Branch Approval</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage2Pending.length}</div>
+                            <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending Branch Final Signoff</p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-green-600">Casual Leaves (CL)</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-green-700 font-mono">
+                                {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'CL').length}
+                            </div>
+                            <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Authorized paid days</p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600">Medical Leaves (ML)</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-blue-700 font-mono">
+                                {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'ML').length}
+                            </div>
+                            <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Medical certified</p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-slate-900 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-400">On Leave Today</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-amber-400 font-mono">{activeLeavesToday.length}</div>
+                            <p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Active absences today</p>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
 
             {/* Filter Controls Bar */}
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 p-3.5 backdrop-blur-md shadow-sm">
@@ -1038,21 +1110,21 @@ export function LeaveHubClient() {
                             className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
                         >
                             <Clock className="h-3.5 w-3.5" />
-                            <span>My Requests ({myRequests.length})</span>
-                        </TabsTrigger>
-                        <TabsTrigger 
-                            value="history" 
-                            className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-                        >
-                            <History className="h-3.5 w-3.5" />
-                            <span>Audit History ({historyRequests.length})</span>
+                            <span>{isStaffSelfService ? 'My Applications' : 'My Requests'} ({myRequests.length})</span>
                         </TabsTrigger>
                         <TabsTrigger 
                             value="staff-balances" 
                             className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
                         >
                             <Users className="h-3.5 w-3.5" />
-                            <span>Staff Quotas &amp; Ledger</span>
+                            <span>{isStaffSelfService ? 'My Quota & Balances' : 'Staff Quotas & Ledger'}</span>
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="history" 
+                            className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                        >
+                            <History className="h-3.5 w-3.5" />
+                            <span>{isStaffSelfService ? 'Past Approvals' : 'Audit History'} ({historyRequests.length})</span>
                         </TabsTrigger>
                         <TabsTrigger 
                             value="calendar" 
@@ -1302,7 +1374,7 @@ export function LeaveHubClient() {
                                             <TableHead className="text-center text-red-700">LWP (Unpaid)</TableHead>
                                             <TableHead className="text-center text-purple-700">OD Days</TableHead>
                                             <TableHead className="text-center font-black">Total Leaves</TableHead>
-                                            <TableHead className="text-right pr-10">Manage &amp; Grant</TableHead>
+                                            <TableHead className="text-right pr-10">{isStaffSelfService ? 'Action' : 'Manage & Grant'}</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -1381,23 +1453,33 @@ export function LeaveHubClient() {
                                                 </TableCell>
                                                 <TableCell className="text-right pr-10">
                                                     <div className="flex items-center justify-end gap-1.5">
-                                                        <SetLeaveBalanceDialog
-                                                            initialEmployeeId={item.employee.id}
+                                                        {!isStaffSelfService && (
+                                                            <>
+                                                                <SetLeaveBalanceDialog
+                                                                    initialEmployeeId={item.employee.id}
+                                                                    triggerButton={
+                                                                        <Button size="sm" variant="outline" className="rounded-xl h-8 px-2 text-[10px] font-bold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 gap-1">
+                                                                            <Sliders className="h-3 w-3" /> Quota
+                                                                        </Button>
+                                                                    }
+                                                                />
+                                                                <AddHistoricalLeaveDialog
+                                                                    initialEmployeeId={item.employee.id}
+                                                                    triggerButton={
+                                                                        <Button size="sm" variant="outline" className="rounded-xl h-8 px-2 text-[10px] font-bold border-amber-200 text-amber-800 bg-amber-50/50 hover:bg-amber-100 gap-1">
+                                                                            <History className="h-3 w-3" /> Past
+                                                                        </Button>
+                                                                    }
+                                                                />
+                                                            </>
+                                                        )}
+                                                        <RequestLeaveDialog 
                                                             triggerButton={
-                                                                <Button size="sm" variant="outline" className="rounded-xl h-8 px-2 text-[10px] font-bold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 gap-1">
-                                                                    <Sliders className="h-3 w-3" /> Quota
+                                                                <Button size="sm" className="rounded-xl h-8 px-3 text-xs font-bold bg-primary text-white hover:bg-primary/90 gap-1">
+                                                                    <PlusCircle className="h-3.5 w-3.5" /> Apply
                                                                 </Button>
                                                             }
                                                         />
-                                                        <AddHistoricalLeaveDialog
-                                                            initialEmployeeId={item.employee.id}
-                                                            triggerButton={
-                                                                <Button size="sm" variant="outline" className="rounded-xl h-8 px-2 text-[10px] font-bold border-amber-200 text-amber-800 bg-amber-50/50 hover:bg-amber-100 gap-1">
-                                                                    <History className="h-3 w-3" /> Past
-                                                                </Button>
-                                                            }
-                                                        />
-                                                        <RequestLeaveDialog />
                                                     </div>
                                                 </TableCell>
                                             </TableRow>

@@ -1,0 +1,884 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { useToast } from '@/hooks/use-toast';
+import { useFirestore } from '@/firebase';
+import { collection, addDoc, query, where, orderBy, getDocs, updateDoc, doc } from 'firebase/firestore';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog';
+import {
+  MessageSquare,
+  ShieldAlert,
+  Send,
+  Loader2,
+  CheckCircle2,
+  Clock,
+  Sparkles,
+  AlertTriangle,
+  HelpCircle,
+  Mail,
+  UserCheck,
+  Building2,
+  Eye,
+  PlusCircle,
+  FileText,
+  LifeBuoy,
+  Lock,
+  MessageCircle,
+  CalendarDays,
+  Inbox,
+  Search,
+} from 'lucide-react';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import Link from 'next/link';
+
+export type GrievanceTicket = {
+  id: string;
+  ticketNo: string;
+  type: 'Grievance' | 'Feedback' | 'Workplace Query' | 'Payroll Inquiry' | 'Suggestion';
+  category: 'Salary & Allowances' | 'Leave & Attendance' | 'Workplace Environment' | 'Harassment & Safety' | 'Management & Transfer' | 'IT & Portal System' | 'General Suggestion';
+  priority: 'Normal' | 'Urgent' | 'Critical';
+  subject: string;
+  description: string;
+  isAnonymous: boolean;
+  status: 'Open' | 'Under Review' | 'In Progress' | 'Resolved' | 'Closed';
+  staffUid: string;
+  staffName: string;
+  staffEmail: string;
+  staffDesignation: string;
+  staffEmployeeId?: string;
+  branchId: string;
+  branchName: string;
+  adminRemarks?: string;
+  resolutionSummary?: string;
+  resolvedBy?: string;
+  resolvedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
+export function FeedbackGrievanceClient() {
+  const {
+    currentUser,
+    currentUserProfile,
+    currentUserRole,
+    employees,
+    branches,
+    allUsers,
+  } = useData();
+
+  const { toast } = useToast();
+  const firestore = useFirestore();
+
+  const userUid = currentUser?.uid || currentUserProfile?.uid || '';
+  const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
+  const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
+  const isAdmin = effectiveRole === 'admin' || effectiveRole === 'superadmin';
+  const isBranch = effectiveRole === 'branch';
+  const isStaff = !isAdmin && !isBranch;
+
+  // Resolved employee profile for current staff
+  const myEmployee = React.useMemo(() => {
+    if (!employees || !currentUser) return null;
+    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
+    return employees.find((e) => {
+      if (linkedEmployeeId && e.id === linkedEmployeeId) return true;
+      if (userUid && (e as any).userId === userUid) return true;
+      if (currentUserProfile?.employeeId && (e as any).employeeId === currentUserProfile.employeeId) return true;
+      const offEmail = (e.officialEmail || '').toLowerCase().trim();
+      const perEmail = (e.personalEmail || '').toLowerCase().trim();
+      const genEmail = (e.email || '').toLowerCase().trim();
+      if (userEmail && (offEmail === userEmail || perEmail === userEmail || genEmail === userEmail)) return true;
+      return false;
+    }) || null;
+  }, [employees, currentUser, currentUserProfile, userUid, userEmail]);
+
+  const [activeTab, setActiveTab] = React.useState<string>('new-ticket');
+  const [tickets, setTickets] = React.useState<GrievanceTicket[]>([]);
+  const [isLoadingTickets, setIsLoadingTickets] = React.useState<boolean>(true);
+  const [isSubmitting, setIsSubmitting] = React.useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = React.useState<string>('');
+  const [statusFilter, setStatusFilter] = React.useState<string>('all');
+  const [selectedTicket, setSelectedTicket] = React.useState<GrievanceTicket | null>(null);
+
+  // Form states
+  const [ticketType, setTicketType] = React.useState<'Grievance' | 'Feedback' | 'Workplace Query' | 'Payroll Inquiry' | 'Suggestion'>('Grievance');
+  const [ticketCategory, setTicketCategory] = React.useState<GrievanceTicket['category']>('Salary & Allowances');
+  const [priority, setPriority] = React.useState<'Normal' | 'Urgent' | 'Critical'>('Normal');
+  const [subject, setSubject] = React.useState<string>('');
+  const [description, setDescription] = React.useState<string>('');
+  const [isAnonymous, setIsAnonymous] = React.useState<boolean>(false);
+
+  // Admin resolution dialog state
+  const [resolveDialogOpen, setResolveDialogOpen] = React.useState(false);
+  const [resolutionStatus, setResolutionStatus] = React.useState<GrievanceTicket['status']>('Resolved');
+  const [resolutionRemarks, setResolutionRemarks] = React.useState<string>('');
+  const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
+
+  // Load tickets from Firestore
+  const loadTickets = React.useCallback(async () => {
+    if (!firestore || !userUid) return;
+    setIsLoadingTickets(true);
+    try {
+      const ticketsRef = collection(firestore, 'staff_grievances');
+      let q = query(ticketsRef, orderBy('createdAt', 'desc'));
+
+      // If normal staff member, query their own tickets only
+      if (isStaff) {
+        q = query(ticketsRef, where('staffUid', '==', userUid));
+      }
+
+      const snap = await getDocs(q);
+      const list: GrievanceTicket[] = [];
+      snap.forEach((d) => {
+        list.push({ id: d.id, ...(d.data() as any) });
+      });
+
+      // Sort client-side in case index requires fallback
+      list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+      setTickets(list);
+    } catch (err) {
+      console.warn('Error loading grievance tickets:', err);
+    } finally {
+      setIsLoadingTickets(false);
+    }
+  }, [firestore, userUid, isStaff]);
+
+  React.useEffect(() => {
+    loadTickets();
+  }, [loadTickets]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subject.trim() || !description.trim()) {
+      toast({ variant: 'destructive', title: 'Missing details', description: 'Please provide both subject and explanation.' });
+      return;
+    }
+
+    if (!firestore) {
+      toast({ variant: 'destructive', title: 'System Error', description: 'Database service is temporarily unavailable.' });
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const branchObj = branches?.find((b) => b.id === currentUserProfile?.branchId || b.id === currentUserProfile?.branchCode);
+      const branchName = currentUserProfile?.branchName || branchObj?.name || 'Institutional Branch';
+      const staffName = isAnonymous ? 'Confidential Staff Member' : (currentUserProfile?.displayName || currentUser?.displayName || myEmployee?.name || 'Staff Member');
+      const staffEmailVal = isAnonymous ? 'confidential@sgpcledger.org' : (userEmail || 'staff@sgpcledger.org');
+      const staffDesignation = myEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee';
+      const staffEmpId = myEmployee?.id || currentUserProfile?.employeeId || userUid;
+
+      const ticketNumber = `GRV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      const newTicketPayload: Omit<GrievanceTicket, 'id'> = {
+        ticketNo: ticketNumber,
+        type: ticketType,
+        category: ticketCategory,
+        priority,
+        subject: subject.trim(),
+        description: description.trim(),
+        isAnonymous,
+        status: 'Open',
+        staffUid: userUid,
+        staffName,
+        staffEmail: staffEmailVal,
+        staffDesignation: isAnonymous ? 'Protected Staff' : staffDesignation,
+        staffEmployeeId: isAnonymous ? undefined : staffEmpId,
+        branchId: currentUserProfile?.branchId || currentUserProfile?.branchCode || 'HEAD_OFFICE',
+        branchName,
+        createdAt: new Date().toISOString(),
+      };
+
+      const docRef = await addDoc(collection(firestore, 'staff_grievances'), newTicketPayload);
+
+      toast({
+        title: 'Grievance / Feedback Registered',
+        description: `Ticket ${ticketNumber} dispatched to the Central Governance & HR Committee.`,
+      });
+
+      // Reset form
+      setSubject('');
+      setDescription('');
+      setIsAnonymous(false);
+      setPriority('Normal');
+      setActiveTab('my-tickets');
+
+      // Reload
+      loadTickets();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Dispatch Failed', description: err?.message || 'Could not record ticket.' });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleUpdateStatus = async () => {
+    if (!selectedTicket || !firestore) return;
+    setIsUpdatingStatus(true);
+    try {
+      const ticketRef = doc(firestore, 'staff_grievances', selectedTicket.id);
+      const adminName = currentUserProfile?.displayName || currentUser?.displayName || 'Administrator';
+      await updateDoc(ticketRef, {
+        status: resolutionStatus,
+        adminRemarks: resolutionRemarks,
+        resolutionSummary: resolutionRemarks,
+        resolvedBy: adminName,
+        resolvedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      });
+
+      toast({
+        title: 'Ticket Status Updated',
+        description: `Ticket ${selectedTicket.ticketNo} marked as ${resolutionStatus}.`,
+      });
+
+      setResolveDialogOpen(false);
+      setResolutionRemarks('');
+      setSelectedTicket(null);
+      loadTickets();
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Update Failed', description: err?.message || 'Could not update ticket.' });
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
+  const filteredTickets = React.useMemo(() => {
+    let list = [...tickets];
+    if (statusFilter !== 'all') {
+      list = list.filter((t) => t.status === statusFilter);
+    }
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (t) =>
+          t.ticketNo.toLowerCase().includes(q) ||
+          t.subject.toLowerCase().includes(q) ||
+          t.description.toLowerCase().includes(q) ||
+          t.category.toLowerCase().includes(q) ||
+          t.staffName.toLowerCase().includes(q)
+      );
+    }
+    return list;
+  }, [tickets, statusFilter, searchQuery]);
+
+  return (
+    <div className="space-y-8 animate-in fade-in duration-500 w-full max-w-none text-slate-900 dark:text-slate-100 pb-20">
+      {/* 1. HERO BANNER */}
+      <div className="p-6 md:p-8 rounded-[2.5rem] bg-gradient-to-br from-[#1e1026] via-[#2d113d] to-[#14081c] text-white shadow-2xl relative overflow-hidden border border-rose-500/20">
+        <div className="absolute right-0 top-0 translate-x-12 -translate-y-12 opacity-10 pointer-events-none">
+          <MessageSquare className="h-64 w-64 text-rose-400" />
+        </div>
+
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-rose-500/20 border border-rose-500/30 text-[10px] font-black uppercase tracking-wider text-rose-300">
+              <span className="h-2 w-2 rounded-full bg-rose-400 animate-pulse" />
+              <span>Staff Grievance & Administrative Feedback Channel</span>
+            </div>
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-white">
+              Feedback & Grievance Desk
+            </h1>
+            <p className="text-rose-100/80 text-xs sm:text-sm font-medium max-w-2xl leading-relaxed">
+              Safe, confidential channel for institutional staff to report workplace grievances, salary discrepancies, leave anomalies, or propose administrative improvements directly to the Directorate.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/dashboard/leaves">
+              <Button
+                variant="outline"
+                className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-white/20 bg-white/10 hover:bg-white/20 text-white shadow-lg active:scale-95 transition-all"
+              >
+                <CalendarDays className="h-4 w-4 mr-2 text-sky-300" />
+                Leaves & Balance
+              </Button>
+            </Link>
+            <Button
+              onClick={() => setActiveTab('new-ticket')}
+              className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider bg-rose-500 hover:bg-rose-400 text-white shadow-lg active:scale-95 transition-all"
+            >
+              <PlusCircle className="h-4 w-4 mr-2" />
+              Submit Grievance
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* 2. STATS AT A GLANCE */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
+          <CardContent className="p-5 flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">My Total Tickets</p>
+              <h3 className="text-2xl font-black mt-1 text-slate-900 dark:text-white">{tickets.length}</h3>
+              <p className="text-[10px] font-bold text-muted-foreground mt-0.5">Recorded on institutional file</p>
+            </div>
+            <div className="h-12 w-12 rounded-2xl bg-rose-500/15 border border-rose-500/25 flex items-center justify-center text-rose-600 dark:text-rose-400 shrink-0">
+              <MessageSquare className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
+          <CardContent className="p-5 flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">In Review / Active</p>
+              <h3 className="text-2xl font-black mt-1 text-amber-600 dark:text-amber-400">
+                {tickets.filter((t) => t.status === 'Open' || t.status === 'Under Review' || t.status === 'In Progress').length}
+              </h3>
+              <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-0.5">Under Directorate review</p>
+            </div>
+            <div className="h-12 w-12 rounded-2xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
+              <Clock className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
+          <CardContent className="p-5 flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Resolved Tickets</p>
+              <h3 className="text-2xl font-black mt-1 text-emerald-600 dark:text-emerald-400">
+                {tickets.filter((t) => t.status === 'Resolved' || t.status === 'Closed').length}
+              </h3>
+              <p className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">Actioned & closed</p>
+            </div>
+            <div className="h-12 w-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shrink-0">
+              <CheckCircle2 className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="rounded-3xl border-slate-200 dark:border-slate-800 shadow-lg bg-white dark:bg-slate-900">
+          <CardContent className="p-5 flex items-center justify-between">
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Confidentiality Guarantee</p>
+              <h3 className="text-lg font-black mt-1 text-indigo-600 dark:text-indigo-400">Protected</h3>
+              <p className="text-[10px] font-bold text-muted-foreground mt-0.5">Direct encrypted channel</p>
+            </div>
+            <div className="h-12 w-12 rounded-2xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+              <Lock className="h-6 w-6" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* 3. MAIN TABS INTERFACE */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <TabsList className="bg-slate-100 dark:bg-slate-800/80 p-1 rounded-2xl h-auto gap-1">
+            <TabsTrigger
+              value="new-ticket"
+              className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+            >
+              <PlusCircle className="h-3.5 w-3.5 text-rose-500" />
+              <span>Raise Ticket</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="my-tickets"
+              className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+            >
+              <Inbox className="h-3.5 w-3.5 text-indigo-500" />
+              <span>{isStaff ? 'My Submitted Tickets' : 'All Institutional Tickets'} ({tickets.length})</span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="guidelines"
+              className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+            >
+              <LifeBuoy className="h-3.5 w-3.5 text-amber-500" />
+              <span>Charter & Redressal Protocol</span>
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        {/* TAB 1: RAISE GRIEVANCE / FEEDBACK */}
+        <TabsContent value="new-ticket" className="space-y-6 mt-0">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="lg:col-span-2">
+              <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div className="flex items-center gap-2 text-rose-600 dark:text-rose-400 font-black text-xs uppercase tracking-wider">
+                    <ShieldAlert className="h-4 w-4" />
+                    <span>Official Staff Communication</span>
+                  </div>
+                  <CardTitle className="text-xl md:text-2xl font-black tracking-tight mt-1">
+                    Submit Workplace Grievance or Constructive Feedback
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Your submission will be immediately routed to the Head Office Administrative Redressal Committee.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-6 md:p-8 space-y-6">
+                  <form onSubmit={handleSubmit} className="space-y-6">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      {/* Type */}
+                      <div className="space-y-2">
+                        <Label className="text-xs font-black uppercase text-slate-700 dark:text-slate-300">
+                          Communication Nature
+                        </Label>
+                        <Select value={ticketType} onValueChange={(val: any) => setTicketType(val)}>
+                          <SelectTrigger className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-bold text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl shadow-xl">
+                            <SelectItem value="Grievance" className="font-bold text-rose-600">Workplace Grievance</SelectItem>
+                            <SelectItem value="Feedback" className="font-bold text-blue-600">Administrative Feedback</SelectItem>
+                            <SelectItem value="Payroll Inquiry" className="font-bold text-emerald-600">Payroll / Salary Inquiry</SelectItem>
+                            <SelectItem value="Workplace Query" className="font-bold text-amber-600">Leave / Attendance Query</SelectItem>
+                            <SelectItem value="Suggestion" className="font-bold text-purple-600">Constructive Suggestion</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* Category */}
+                      <div className="space-y-2">
+                        <Label className="text-xs font-black uppercase text-slate-700 dark:text-slate-300">
+                          Domain Category
+                        </Label>
+                        <Select value={ticketCategory} onValueChange={(val: any) => setTicketCategory(val)}>
+                          <SelectTrigger className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-bold text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl shadow-xl">
+                            <SelectItem value="Salary & Allowances" className="font-bold">Salary & Allowances</SelectItem>
+                            <SelectItem value="Leave & Attendance" className="font-bold">Leave & Attendance</SelectItem>
+                            <SelectItem value="Workplace Environment" className="font-bold">Workplace Environment</SelectItem>
+                            <SelectItem value="Harassment & Safety" className="font-bold text-rose-600">Harassment & Safety</SelectItem>
+                            <SelectItem value="Management & Transfer" className="font-bold">Management & Branch Duties</SelectItem>
+                            <SelectItem value="IT & Portal System" className="font-bold">IT & Portal System</SelectItem>
+                            <SelectItem value="General Suggestion" className="font-bold">General Institutional Suggestion</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* Priority */}
+                      <div className="space-y-2">
+                        <Label className="text-xs font-black uppercase text-slate-700 dark:text-slate-300">
+                          Urgency Level
+                        </Label>
+                        <Select value={priority} onValueChange={(val: any) => setPriority(val)}>
+                          <SelectTrigger className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-bold text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl shadow-xl">
+                            <SelectItem value="Normal" className="font-bold text-slate-700">Normal (72hr SLA)</SelectItem>
+                            <SelectItem value="Urgent" className="font-bold text-amber-600">Urgent (24hr SLA)</SelectItem>
+                            <SelectItem value="Critical" className="font-bold text-rose-600">Critical Priority</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    {/* Subject */}
+                    <div className="space-y-2">
+                      <Label className="text-xs font-black uppercase text-slate-700 dark:text-slate-300">
+                        Subject / Brief Title <span className="text-rose-500">*</span>
+                      </Label>
+                      <Input
+                        value={subject}
+                        onChange={(e) => setSubject(e.target.value)}
+                        placeholder="e.g. Leave quota miscalculation for medical absence in November"
+                        className="h-12 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-bold text-sm"
+                        required
+                      />
+                    </div>
+
+                    {/* Detailed Description */}
+                    <div className="space-y-2">
+                      <Label className="text-xs font-black uppercase text-slate-700 dark:text-slate-300">
+                        Detailed Statement & Evidence <span className="text-rose-500">*</span>
+                      </Label>
+                      <Textarea
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="State all relevant facts, dates, employee ID numbers, duty orders, or specific requests clearly..."
+                        className="min-h-[160px] rounded-2xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-medium text-sm p-4 resize-none"
+                        required
+                      />
+                    </div>
+
+                    {/* Confidential Anonymous Checkbox */}
+                    <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-start gap-3">
+                      <input
+                        type="checkbox"
+                        id="anonymous-check"
+                        checked={isAnonymous}
+                        onChange={(e) => setIsAnonymous(e.target.checked)}
+                        className="mt-1 h-4 w-4 rounded text-rose-600 border-slate-300 focus:ring-rose-500"
+                      />
+                      <div className="space-y-0.5">
+                        <label htmlFor="anonymous-check" className="text-xs font-black text-slate-900 dark:text-white cursor-pointer flex items-center gap-1.5">
+                          <Lock className="h-3 w-3 text-rose-500" />
+                          <span>Submit Confidentially (Mask Name & Employee Identity)</span>
+                        </label>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                          Your identity will be masked with &quot;Confidential Staff Member&quot; on the supervisory review console. Only committee conveners will process the resolution.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex justify-end pt-2">
+                      <Button
+                        type="submit"
+                        size="lg"
+                        disabled={isSubmitting || !subject.trim() || !description.trim()}
+                        className="h-12 px-8 rounded-2xl font-black text-sm uppercase tracking-wider bg-rose-600 hover:bg-rose-500 text-white shadow-xl active:scale-95 transition-all gap-2"
+                      >
+                        {isSubmitting ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                            Dispatching Ticket...
+                          </>
+                        ) : (
+                          <>
+                            <Send className="h-4 w-4" />
+                            Dispatch Official Ticket
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Sidebar Guidelines & Staff Info */}
+            <div className="space-y-6">
+              <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                <CardHeader className="p-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2">
+                    <UserCheck className="h-4 w-4 text-emerald-500" />
+                    <span>Staff Personnel Identification</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-6 space-y-3 text-xs">
+                  <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-muted-foreground">Staff Member:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {currentUserProfile?.displayName || currentUser?.displayName || myEmployee?.name || 'Staff Member'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-muted-foreground">Designation:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {myEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-1.5 border-b border-slate-100 dark:border-slate-800">
+                    <span className="text-muted-foreground">Branch Unit:</span>
+                    <span className="font-bold text-slate-900 dark:text-white">
+                      {currentUserProfile?.branchName || 'SGPC Institutional Unit'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center py-1.5">
+                    <span className="text-muted-foreground">Official Staff ID:</span>
+                    <span className="font-mono font-bold text-amber-500">
+                      {myEmployee?.id || currentUserProfile?.employeeId || '—'}
+                    </span>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card className="rounded-[2.5rem] border-rose-200/50 dark:border-rose-900/40 shadow-xl bg-gradient-to-br from-rose-50/50 via-white to-pink-50/30 dark:from-slate-900 dark:to-slate-950 overflow-hidden">
+                <CardHeader className="p-6 pb-3">
+                  <CardTitle className="text-sm font-black uppercase tracking-tight flex items-center gap-2 text-rose-700 dark:text-rose-300">
+                    <ShieldAlert className="h-4 w-4" />
+                    <span>Redressal Standards</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-6 pt-0 space-y-3 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                  <p>
+                    • Every grievance is logged with an irreversible tracking index (GRV-YYYY-XXXX).
+                  </p>
+                  <p>
+                    • Urgent and Harassment matters are immediately prioritized to senior Directorate auditors.
+                  </p>
+                  <p>
+                    • Transparent feedback on systemic improvements is reviewed in monthly administrative sessions.
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+        </TabsContent>
+
+        {/* TAB 2: MY TICKETS / REGISTER */}
+        <TabsContent value="my-tickets" className="space-y-6 mt-0">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center gap-3 flex-1">
+              <div className="relative flex-1 min-w-[220px] max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  placeholder="Search tickets by ID, subject, category..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 h-9 rounded-xl font-bold text-xs bg-slate-50 dark:bg-slate-800 border-none"
+                />
+              </div>
+
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="h-9 w-40 rounded-xl bg-slate-50 dark:bg-slate-800 border-none font-bold text-xs">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  <SelectItem value="all" className="font-bold">All Statuses</SelectItem>
+                  <SelectItem value="Open" className="font-bold text-amber-600">Open</SelectItem>
+                  <SelectItem value="Under Review" className="font-bold text-blue-600">Under Review</SelectItem>
+                  <SelectItem value="In Progress" className="font-bold text-purple-600">In Progress</SelectItem>
+                  <SelectItem value="Resolved" className="font-bold text-emerald-600">Resolved</SelectItem>
+                  <SelectItem value="Closed" className="font-bold text-slate-500">Closed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadTickets}
+              disabled={isLoadingTickets}
+              className="h-9 rounded-xl font-bold text-xs"
+            >
+              {isLoadingTickets ? <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" /> : <Inbox className="h-3.5 w-3.5 mr-1.5 text-primary" />}
+              Refresh Registry
+            </Button>
+          </div>
+
+          <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+            <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800">
+              <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                <Inbox className="h-5 w-5 text-rose-500" />
+                <span>Recorded Grievances & Redressal Ledger</span>
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Historical list of submissions, committee status, and formal resolutions.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-6 md:p-8">
+              {isLoadingTickets ? (
+                <div className="p-12 text-center text-muted-foreground">
+                  <Loader2 className="h-8 w-8 mx-auto mb-2 animate-spin text-rose-500 opacity-60" />
+                  <p className="text-xs font-bold">Loading grievance register...</p>
+                </div>
+              ) : filteredTickets.length === 0 ? (
+                <div className="p-12 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed">
+                  <MessageSquare className="h-10 w-10 mx-auto mb-3 opacity-30 text-rose-500" />
+                  <p className="text-sm font-bold text-slate-700 dark:text-slate-300">No records found matching criteria.</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Use the &quot;Raise Ticket&quot; tab to register a new communication.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {filteredTickets.map((ticket) => (
+                    <div
+                      key={ticket.id}
+                      className="p-5 md:p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 hover:border-rose-500/30 transition-all space-y-3"
+                    >
+                      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                        <div className="space-y-1 max-w-2xl">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-black text-rose-600 dark:text-rose-400">
+                              {ticket.ticketNo}
+                            </span>
+                            <Badge variant="outline" className="text-[10px] font-black uppercase">
+                              {ticket.type}
+                            </Badge>
+                            <Badge variant="secondary" className="text-[10px] font-bold">
+                              {ticket.category}
+                            </Badge>
+                            {ticket.priority === 'Critical' && (
+                              <Badge className="bg-rose-500 text-white text-[9px] font-black uppercase">
+                                Critical
+                              </Badge>
+                            )}
+                            {ticket.isAnonymous && (
+                              <Badge variant="outline" className="text-[9px] font-black border-amber-300 text-amber-700 bg-amber-50">
+                                <Lock className="h-2.5 w-2.5 mr-1" /> Confidential
+                              </Badge>
+                            )}
+                          </div>
+                          <h4 className="text-base font-black text-slate-900 dark:text-white mt-1">
+                            {ticket.subject}
+                          </h4>
+                          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                            {ticket.description}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-muted-foreground">
+                            <span>Logged: {ticket.createdAt ? format(new Date(ticket.createdAt), 'dd MMM yyyy, hh:mm a') : '—'}</span>
+                            <span>•</span>
+                            <span>Branch: {ticket.branchName}</span>
+                            {!ticket.isAnonymous && (
+                              <>
+                                <span>•</span>
+                                <span>Staff: {ticket.staffName}</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col items-start sm:items-end gap-2 shrink-0">
+                          <Badge
+                            className={`text-[10px] font-black uppercase px-2.5 py-0.5 border-none ${
+                              ticket.status === 'Resolved' || ticket.status === 'Closed'
+                                ? 'bg-emerald-500 text-white'
+                                : ticket.status === 'In Progress' || ticket.status === 'Under Review'
+                                ? 'bg-blue-600 text-white'
+                                : 'bg-amber-500 text-slate-950'
+                            }`}
+                          >
+                            {ticket.status}
+                          </Badge>
+
+                          {/* Admin Resolution Trigger */}
+                          {(isAdmin || isBranch) && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedTicket(ticket);
+                                setResolutionStatus(ticket.status);
+                                setResolutionRemarks(ticket.adminRemarks || '');
+                                setResolveDialogOpen(true);
+                              }}
+                              className="h-8 rounded-xl text-xs font-bold gap-1 mt-1 border-rose-200 dark:border-rose-900"
+                            >
+                              <ShieldCheck className="h-3 w-3 text-rose-500" />
+                              Update Resolution
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Resolution summary banner if present */}
+                      {(ticket.adminRemarks || ticket.resolutionSummary) && (
+                        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 text-xs space-y-1">
+                          <div className="flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                            <span>Directorate Resolution / Remarks:</span>
+                            {ticket.resolvedBy && <span className="font-normal opacity-80">(by {ticket.resolvedBy})</span>}
+                          </div>
+                          <p className="text-slate-700 dark:text-slate-300 leading-relaxed font-medium">
+                            {ticket.adminRemarks || ticket.resolutionSummary}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* TAB 3: GUIDELINES & PROTOCOL */}
+        <TabsContent value="guidelines" className="space-y-6 mt-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 p-8 space-y-4">
+              <div className="h-12 w-12 rounded-2xl bg-rose-500/15 flex items-center justify-center text-rose-600">
+                <LifeBuoy className="h-6 w-6" />
+              </div>
+              <h3 className="text-lg font-black uppercase tracking-tight">Staff Redressal Charter</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                The Shiromani Gurdwara Parbandhak Committee guarantees that every employee, counter clerk, sevadar, teacher, and administrator has an uninhibited, non-retaliatory channel to report legitimate grievances or process difficulties.
+              </p>
+              <div className="space-y-2 pt-2 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 font-medium">
+                  <strong>1. Zero Retaliation Policy:</strong> Submissions made in good faith shall under no circumstance impact annual increments, appraisals, or duties.
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 font-medium">
+                  <strong>2. Resolution Timeframes:</strong> Standard tickets are assessed within 72 hours; critical or safety items within 24 hours.
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 font-medium">
+                  <strong>3. Right to Escalate:</strong> If unsatisfied with branch outcomes, tickets are reviewable by the Chief System Architect and General Secretary.
+                </div>
+              </div>
+            </Card>
+
+            <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 p-8 space-y-4">
+              <div className="h-12 w-12 rounded-2xl bg-indigo-500/15 flex items-center justify-center text-indigo-600">
+                <Mail className="h-6 w-6" />
+              </div>
+              <h3 className="text-lg font-black uppercase tracking-tight">Technical Escalation Desk</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                For urgent portal bugs, database synchronization errors, or biometric machine anomalies, contact the technical authority directly.
+              </p>
+              <div className="p-5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/20 border border-indigo-200 dark:border-indigo-900 space-y-2 text-xs">
+                <p className="font-bold text-indigo-900 dark:text-indigo-200">Prabhjot Singh</p>
+                <p className="text-muted-foreground">Chief System Architect & Technology Director</p>
+                <p className="font-mono text-indigo-600 dark:text-indigo-400">prabhjotsinghmusic@gmail.com</p>
+              </div>
+            </Card>
+          </div>
+        </TabsContent>
+      </Tabs>
+
+      {/* RESOLUTION DIALOG (FOR ADMINS / MANAGERS) */}
+      <Dialog open={resolveDialogOpen} onOpenChange={setResolveDialogOpen}>
+        <DialogContent className="sm:max-w-md rounded-3xl p-6">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black uppercase">
+              Action Ticket {selectedTicket?.ticketNo}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Provide formal administration remarks and update redressal status.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label className="text-xs font-bold uppercase">Update Status</Label>
+              <Select value={resolutionStatus} onValueChange={(v: any) => setResolutionStatus(v)}>
+                <SelectTrigger className="rounded-xl font-bold text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  <SelectItem value="Open" className="font-bold text-amber-600">Open</SelectItem>
+                  <SelectItem value="Under Review" className="font-bold text-blue-600">Under Review</SelectItem>
+                  <SelectItem value="In Progress" className="font-bold text-purple-600">In Progress</SelectItem>
+                  <SelectItem value="Resolved" className="font-bold text-emerald-600">Resolved</SelectItem>
+                  <SelectItem value="Closed" className="font-bold text-slate-500">Closed</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-xs font-bold uppercase">Committee / Directorate Remarks</Label>
+              <Textarea
+                value={resolutionRemarks}
+                onChange={(e) => setResolutionRemarks(e.target.value)}
+                placeholder="State actions taken, adjustments authorized, or official guidance..."
+                className="rounded-xl font-medium text-xs min-h-[100px] resize-none"
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setResolveDialogOpen(false)} className="rounded-xl font-bold">
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleUpdateStatus}
+              disabled={isUpdatingStatus}
+              className="rounded-xl font-black bg-rose-600 hover:bg-rose-500 text-white"
+            >
+              {isUpdatingStatus ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <CheckCircle2 className="h-4 w-4 mr-1" />}
+              Save Resolution
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

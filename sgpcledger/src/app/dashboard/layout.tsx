@@ -79,6 +79,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       '/dashboard/user-management': 'user_permissions',
       '/dashboard/settings': 'configuration',
       '/dashboard/knowledge-base': 'knowledge_base',
+      '/dashboard/feedback': 'feedback',
     };
 
     return routeFeatures[pathname] || null;
