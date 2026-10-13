@@ -55,7 +55,11 @@ export function WorkflowsClient() {
     deleteApprovalRequest,
     currentUser,
     currentUserProfile,
-    currentBranchId
+    currentBranchId,
+    branches,
+    safeNonAdminUsers,
+    selectedUserIdForAdmin,
+    setSelectedUserIdForAdmin,
   } = useData();
 
   const db = useFirestore();
@@ -736,9 +740,14 @@ export function WorkflowsClient() {
                     <CardHeader className="pb-3">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <Badge variant="outline" className="font-semibold text-brand-900 bg-brand-50 border-brand-200">
                               {req.module}
+                            </Badge>
+                            <Badge variant="secondary" className="font-bold text-xs bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300">
+                              {branches?.find(b => b.id === req.branchId || b.branchId === req.branchId)?.branchName ||
+                               safeNonAdminUsers?.find(u => u.uid === req.branchId)?.displayName ||
+                               'Branch'}
                             </Badge>
                             <span className="font-mono text-xs text-muted-foreground font-medium">
                               Ref: {req.referenceId}
