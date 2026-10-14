@@ -57,6 +57,29 @@ export function getAuthErrorMessage(error: any, remainingAttempts?: number, isLo
     };
   }
 
+  if (
+    error?.name === 'QuotaExceededError' ||
+    error?.message?.includes('QuotaExceededError') ||
+    error?.message?.includes('INTERNAL ASSERTION FAILED') ||
+    error?.message?.includes('exceeded the quota')
+  ) {
+    // Attempt automatic client storage purge of bloated keys
+    if (typeof window !== 'undefined') {
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (k && (k.startsWith('firestore_') || k.includes('firestore'))) {
+            localStorage.removeItem(k);
+          }
+        }
+      } catch (_) {}
+    }
+    return {
+      title: 'Browser Storage Cache Cleared',
+      message: 'Browser local storage quota was reached by Firestore client cache. Cache was automatically purged. Please click Login again!',
+    };
+  }
+
   const rawMsg = error?.message ? String(error.message).replace(/Firebase:\s*/gi, '') : 'Authentication failed. Please verify your credentials.';
   return {
     title: 'Login Failed',
