@@ -815,9 +815,40 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: leaveRequests } = useCollection<LeaveRequest>(useMemoFirebase(() => {
     if (!db) return null;
     if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'leave_requests');
-    if (branchRootId) return query(collection(db, 'leave_requests'), where('branchId', '==', branchRootId));
+    if (branchRootId) {
+      const branch = branches?.find(
+        (candidate) => candidate.id === branchRootId || candidate.branchId === branchRootId
+      );
+      const branchIds = Array.from(
+        new Set(
+          [
+            branchRootId,
+            currentUserProfile?.branchId,
+            currentUserProfile?.branchCode,
+            branch?.id,
+            branch?.branchId,
+          ].filter((id): id is string => Boolean(id))
+        )
+      );
+      if (branchIds.length > 10) {
+        return query(collection(db, 'leave_requests'), where('branchId', 'in', branchIds.slice(0, 10)));
+      }
+      if (branchIds.length > 1) {
+        return query(collection(db, 'leave_requests'), where('branchId', 'in', branchIds));
+      }
+      return query(collection(db, 'leave_requests'), where('branchId', '==', branchRootId));
+    }
+    // If HR/admin/payroll officer without an explicit branchRootId, fetch all leave requests
+    if (
+      currentUserProfile?.role === 'hr' ||
+      currentUserProfile?.role === 'payroll_officer' ||
+      currentUserProfile?.assignedDuties?.canManageLeaves ||
+      currentUserProfile?.assignedDuties?.canVerifyStaffData
+    ) {
+      return collection(db, 'leave_requests');
+    }
     return null;
-  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin, branches, currentUserProfile]));
   const { data: staffProfileUpdateRequests } = useCollection<StaffProfileUpdateRequest>(useMemoFirebase(() => {
     if (!db) return null;
     if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'staff_profile_update_requests');

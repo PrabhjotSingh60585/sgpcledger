@@ -100,13 +100,19 @@ export function LeaveHubClient() {
     const hasLeaveViewDuty = 
         currentUserProfile?.assignedDuties?.['canViewLeaveHistory'] === true;
 
+    const designationStr = (currentUserProfile?.designation || '').toLowerCase();
     const isHR = currentUserProfile?.role === 'hr' || 
+                 currentUserProfile?.role === 'hr_reviewer' ||
+                 currentUserProfile?.role === 'hr_manager' ||
                  currentUserProfile?.role === 'payroll_officer' || 
+                 designationStr.includes('hr') ||
+                 designationStr.includes('human resource') ||
+                 designationStr.includes('payroll') ||
                  hasLeaveManagementDuty;
     const canApprove = isAdmin || isBranch || hasPermission('canApproveLeaves', currentUserRole, currentUserProfile?.assignedDuties);
 
-    // Default tab based on role
-    const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-branch' : isHR ? 'stage1-hr' : 'my-requests';
+    // Default tab based on role: HR users default to Stage 1 HR Review
+    const defaultInitialTab = isHR ? 'stage1-hr' : (isAdmin || isBranch) ? 'stage2-branch' : 'my-requests';
     const [activeTab, setActiveTab] = React.useState<string>(defaultInitialTab);
 
     // Advanced Filters
@@ -1066,7 +1072,7 @@ export function LeaveHubClient() {
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                 <div className="w-full overflow-x-auto no-scrollbar py-1">
                     <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
-                        {(isHR || isAdmin) && !isBranch && (
+                        {(isHR || isAdmin) && (
                             <TabsTrigger 
                                 value="stage1-hr" 
                                 className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
@@ -1127,7 +1133,7 @@ export function LeaveHubClient() {
 
                 <div className="pt-2">
                     {/* Stage 1: HR Verification Queue */}
-                    {(isHR || isAdmin) && !isBranch && (
+                    {(isHR || isAdmin) && (
                         <TabsContent value="stage1-hr" className="m-0 focus-visible:ring-0">
                             <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                                 <CardHeader className="bg-amber-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">
