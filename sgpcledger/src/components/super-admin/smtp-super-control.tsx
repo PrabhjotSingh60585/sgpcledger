@@ -150,10 +150,9 @@ export function SmtpSuperControl() {
       try {
         data = JSON.parse(rawText);
       } catch {
+        const snippet = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
         throw new Error(
-          res.status >= 500
-            ? `Server Error (${res.status}): The server returned an HTML error page instead of JSON. Ensure the server is running.`
-            : `Network Error (${res.status}): Server returned unexpected non-JSON response.`
+          snippet || `Server response format invalid (HTTP ${res.status}). Ensure the API route is running.`
         );
       }
 
@@ -238,10 +237,9 @@ export function SmtpSuperControl() {
       try {
         data = JSON.parse(rawText);
       } catch {
+        const snippet = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
         throw new Error(
-          res.status >= 500
-            ? `Server Error (${res.status}): Server returned an error page.`
-            : `Network Error (${res.status}): Unexpected response format.`
+          snippet || `Server response format invalid (HTTP ${res.status}). Ensure the API route is running.`
         );
       }
 

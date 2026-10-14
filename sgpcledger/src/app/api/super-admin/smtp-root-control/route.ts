@@ -161,30 +161,37 @@ export async function GET(req: Request) {
       },
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error?.message || 'Server error loading SMTP status' }, { status: 200 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => ({}));
-    const {
-      action = 'save_and_sync',
-      gmailUser,
-      appPassword,
-      smtpHost = 'smtp.gmail.com',
-      smtpPort = 587,
-      fromName = 'SGPC LEDGER',
-      fromEmail,
-      testRecipient,
-      vercelToken,
-      vercelProjectId,
-      vercelTeamId,
-      saveVercelTokenInCloud = true,
-      requesterEmail,
-      requesterRole,
-      requesterUid,
-    } = body;
+    const rawText = await req.text();
+    let body: any = {};
+    try {
+      body = JSON.parse(rawText);
+    } catch (_) {
+      try {
+        body = JSON.parse(decodeURIComponent(rawText));
+      } catch (_) {}
+    }
+
+    const action = body.action || 'save_and_sync';
+    const gmailUser = body.gmailUser || body.user || body.email || body.GMAIL_USER || '';
+    const appPassword = body.appPassword || body.pass || body.password || body.GMAIL_APP_PASSWORD || '';
+    const smtpHost = body.smtpHost || body.host || body.SMTP_HOST || 'smtp.gmail.com';
+    const smtpPort = body.smtpPort || body.port || body.SMTP_PORT || 587;
+    const fromName = body.fromName || body.SGPC_FROM_NAME || 'SGPC LEDGER';
+    const fromEmail = body.fromEmail || body.SGPC_NOREPLY_EMAIL || gmailUser;
+    const testRecipient = body.testRecipient || body.recipient || body.to || '';
+    const vercelToken = body.vercelToken || body.VERCEL_TOKEN || '';
+    const vercelProjectId = body.vercelProjectId || body.VERCEL_PROJECT_ID || '';
+    const vercelTeamId = body.vercelTeamId || body.VERCEL_TEAM_ID || '';
+    const saveVercelTokenInCloud = body.saveVercelTokenInCloud !== false;
+    const requesterEmail = body.requesterEmail || body.currentUserEmail || '';
+    const requesterRole = body.requesterRole || body.currentUserRole || '';
+    const requesterUid = body.requesterUid || body.currentUserId || '';
 
     // Strict Super Admin Access Control for Setup & Testing
     if (
@@ -264,17 +271,23 @@ export async function POST(req: Request) {
       return NextResponse.json(result);
     }
 
-    // ACTION: SAVE AND ROOT MULTI-TARGET SYNC (Cloud, Vercel, Local All In One)
-    const cleanUser = (gmailUser || '').trim();
-    const cleanPass = (appPassword || '').trim().replace(/[\s"'-]+/g, '');
+    const cleanUser = (
+      gmailUser ||
+      body.user ||
+      body.email ||
+      body.GMAIL_USER ||
+      (typeof body === 'string' && body.includes('@') ? body : '')
+    ).trim();
+    const cleanPass = (appPassword || body.pass || body.password || body.GMAIL_APP_PASSWORD || '').trim().replace(/[\s"'-]+/g, '');
     const cleanHost = (smtpHost || 'smtp.gmail.com').trim();
     const portNum = Number(smtpPort) || 587;
     const cleanFromName = (fromName || 'SGPC LEDGER').trim();
     const cleanFromEmail = (fromEmail || cleanUser).trim();
 
     if (!cleanUser || !cleanUser.includes('@')) {
+      console.warn('[Root SMTP]: Invalid email parsed. Received body keys:', Object.keys(body), 'rawText snippet:', rawText.substring(0, 100));
       return NextResponse.json(
-        { success: false, error: 'Please enter a valid Gmail / Institutional email address.' },
+        { success: false, error: 'Please enter a valid Gmail / Institutional email address.', debugReceived: { keys: Object.keys(body), rawSnippet: rawText.substring(0, 60) } },
         { status: 400 }
       );
     }
