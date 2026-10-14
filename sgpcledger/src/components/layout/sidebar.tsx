@@ -64,7 +64,7 @@ import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
-import { hasPermission } from '@/lib/permission-presets';
+import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
 import { Button } from '@/components/ui/button';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 function Icon3D({
@@ -318,7 +318,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Branch Leaves Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, featureId: 'leave' },
+        { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Branch Leaves Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
         { href: '/dashboard/feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਅਤੇ ਸ਼ਿਕਾਇਤ' : 'Feedback & Grievance', icon: MessageSquare, color: 'bg-gradient-to-br from-rose-400 via-pink-600 to-purple-800', featureId: 'feedback' },
         { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਟਾ' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
       ]
@@ -410,13 +410,27 @@ export function AppSidebar() {
     if (override === true) {
       // Explicitly enabled by branch manager or admin for this user
     } else {
-      // 2. Role restriction check (only applies if not explicitly overridden to true)
-      if (roles && !roles.includes(effectiveRole)) return null;
+      // 2. Compute whether the user has duty access or role-level clearance for this feature
+      const isFeaturePermitted = featureId
+        ? isFeatureAuthorized(featureId, effectiveRole, currentUserProfile?.assignedDuties)
+        : false;
 
-      // 3. Operational duty check
-      if (duty && !can(duty)) return null;
+      const hasSpecificDutyAccess = duty ? can(duty) : false;
+      const hasAnyDutyAccess = isFeaturePermitted || hasSpecificDutyAccess;
 
-      // 4. Role default feature toggle check (rolePermissions)
+      // 3. Role restriction check:
+      // If the user has explicit duty clearance or preset clearance for this slide, bypass the generic role restriction
+      if (roles && !roles.includes(effectiveRole) && !hasAnyDutyAccess) {
+        return null;
+      }
+
+      // 4. Operational duty check:
+      // If a specific duty is configured, check it, but if the whole feature is authorized by other duties in its category, permit access
+      if (duty && !hasSpecificDutyAccess && !isFeaturePermitted) {
+        return null;
+      }
+
+      // 5. Role default feature toggle check (rolePermissions)
       if (featureId) {
         const checkRolePerm = (perms: Record<string, boolean> | undefined) => {
           if (!perms) return true;
@@ -426,9 +440,8 @@ export function AppSidebar() {
           return true;
         };
 
-        // If user has operational duty granted for this feature, grant slide access
-        const hasDutyAccess = duty ? can(duty) : false;
-        if (!hasDutyAccess) {
+        // If user does not have operational duty granted for this feature, check rolePermissions
+        if (!hasAnyDutyAccess) {
           if (roleType === 'admin' && !checkRolePerm(rolePermissions?.admin)) return null;
           if (roleType === 'branch' && !checkRolePerm(rolePermissions?.branch)) return null;
           if (roleType === 'user' && !checkRolePerm((rolePermissions as any)?.user)) return null;

@@ -554,3 +554,50 @@ export function isCategoryAuthorized(categoryId: string, assignedDuties?: Record
   return cat.items.some((item) => assignedDuties[item.id] === true);
 }
 
+/**
+ * Checks whether a feature/slide is authorized based on role or any assigned duty mapped to it.
+ */
+export function isFeatureAuthorized(
+  featureId: string,
+  role?: string,
+  assignedDuties?: Record<string, boolean>
+): boolean {
+  // Admins and Superadmins have all features
+  if (role === 'admin' || role === 'superadmin' || role === 'super-admin') return true;
+
+  // HR and Payroll Officer roles have HR-specific feature clearance
+  if (role === 'hr' || role === 'payroll_officer') {
+    if (['salary', 'leave', 'staff_dossiers', 'report'].includes(featureId)) return true;
+  }
+
+  // Branch managers have access to standard branch features
+  if (role === 'branch') {
+    // Workflows approval is admin-only unless specifically overridden
+    if (featureId === 'workflows') return false;
+    return true;
+  }
+
+  // Check if any duty in DUTY_CATEGORIES mapped to this featureId is active
+  const matchingCategory = DUTY_CATEGORIES.find((c) => c.featureId === featureId);
+  if (matchingCategory && assignedDuties) {
+    if (matchingCategory.items.some((it) => assignedDuties[it.id] === true)) {
+      return true;
+    }
+  }
+
+  // Check individual duties in DUTY_TO_FEATURE_MAP
+  if (assignedDuties) {
+    for (const [dutyId, mappedFeature] of Object.entries(DUTY_TO_FEATURE_MAP)) {
+      if (mappedFeature === featureId && assignedDuties[dutyId] === true) {
+        return true;
+      }
+    }
+  }
+
+  // Universal features accessible to all authenticated staff
+  if (['configuration', 'feedback'].includes(featureId)) return true;
+
+  return false;
+}
+
+
