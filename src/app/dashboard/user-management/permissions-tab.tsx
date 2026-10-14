@@ -42,7 +42,8 @@ import {
     Sliders,
     Scale,
     CalendarDays,
-    GraduationCap
+    GraduationCap,
+    Truck
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
@@ -67,7 +68,8 @@ const ICON_MAP: Record<string, React.ElementType> = {
   Users,
   Scale,
   CalendarDays,
-  GraduationCap
+  GraduationCap,
+  Truck
 };
 
 function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile; isTeamMemberRecord: boolean }) {

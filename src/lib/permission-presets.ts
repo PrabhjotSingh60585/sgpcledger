@@ -12,6 +12,7 @@ import {
   Sparkles,
   CalendarDays,
   GraduationCap,
+  Truck,
   LucideIcon
 } from 'lucide-react';
 
@@ -172,6 +173,27 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
       { id: 'canRequestStaffProfileUpdates', label: 'Staff Dossier Self-Service', description: 'Allow the linked staff account to view and submit non-salary dossier updates for HR and branch approval' },
       { id: 'canVerifyStaffDocuments', label: 'Staff Document Verification', description: 'Audit, verify, approve, and reject staff academic DMCs, joining reports, and credential dossiers' },
       { id: 'canVerifyStaffData', label: 'HR Profile Update Verification', description: 'Verify staff-submitted non-salary profile changes and forward them to the branch manager' },
+    ],
+  },
+  {
+    id: 'fleet',
+    label: 'Fleet & Vehicle Logistics',
+    iconName: 'Truck',
+    featureId: 'fleet',
+    items: [
+      { id: 'canManageFleet', label: 'Fleet & Vehicle Operations', description: 'Full access to institutional vehicle records, routes, and fleet maintenance' },
+      { id: 'canManageFuelLogs', label: 'Fuel Logs & Consumption', description: 'Log fuel receipts, meter entries, and mileage audits' },
+      { id: 'canManageVehicleMaintenance', label: 'Vehicle Service & Fitness', description: 'Record repairs, maintenance schedules, pollution and fitness expiries' },
+      { id: 'canManageTransportRoutes', label: 'Student Route Allocation', description: 'Create and assign bus routes and student passenger allocations' },
+    ],
+  },
+  {
+    id: 'surveys',
+    label: 'Surveys & Forms Desk',
+    iconName: 'Scale',
+    featureId: 'surveys',
+    items: [
+      { id: 'canManageSurveys', label: 'Survey Authoring & Analysis', description: 'Create and broadcast institutional survey questionnaires and inspect branch replies' },
     ],
   },
 ];
@@ -347,6 +369,27 @@ export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
       canManageSalaryDrafts: true,
       canManageSalaryApprovals: true,
       canAccessSalaryReports: true,
+    },
+  },
+  {
+    id: 'transport_fleet',
+    name: 'Transport & Fleet Incharge',
+    tagline: 'Vehicles, Fuel Registers & Route Coordination',
+    description: 'Manages institutional buses, private van contracts, driver allocations, fuel log verification, pollution & fitness renewals, and student bus passenger rosters.',
+    badgeColor: 'bg-rose-600 text-white border-rose-600',
+    iconName: 'Truck',
+    duties: {
+      canAccessDashboard: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canManageFleet: true,
+      canManageFuelLogs: true,
+      canManageVehicleMaintenance: true,
+      canManageTransportRoutes: true,
+      canAccessReports: true,
+      canManageSalary: false,
+      canManageAdvances: false,
     },
   },
 ];
