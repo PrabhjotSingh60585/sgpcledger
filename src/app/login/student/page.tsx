@@ -98,10 +98,12 @@ export default function StudentLoginPage() {
       }
     } catch (err: any) {
       console.error(err);
+      const { getAuthErrorMessage } = await import('@/lib/auth-error');
+      const errInfo = getAuthErrorMessage(err);
       toast({ 
         variant: 'destructive', 
-        title: isLogin ? 'Login Failed' : 'Sign Up Failed', 
-        description: err.message || 'Please check your details and try again.' 
+        title: isLogin ? errInfo.title : 'Sign Up Failed', 
+        description: isLogin ? errInfo.message : (err.message || 'Please check your details and try again.') 
       });
     } finally {
       setIsSubmitting(false);

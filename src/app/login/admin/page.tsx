@@ -131,7 +131,9 @@ export default function AdminLoginPage() {
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
       setLockoutStatus(updated);
-      toast({ variant: 'destructive', title: 'Login Failed', description: updated.isLocked ? 'Account locked for 15 minutes.' : `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
+      const { getAuthErrorMessage } = await import('@/lib/auth-error');
+      const errInfo = getAuthErrorMessage(err, updated.remainingAttempts, updated.isLocked);
+      toast({ variant: 'destructive', title: errInfo.title, description: errInfo.message });
     } finally {
       setIsSubmitting(false);
     }

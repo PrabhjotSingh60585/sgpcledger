@@ -625,32 +625,10 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       const updatedStatus = recordFailedLoginAttempt(email);
       setLockoutStatus(updatedStatus);
 
-      let title = 'Authentication Failed';
-      let message = 'Incorrect credentials. Please verify your email and password.';
-
-      if (error?.code === 'auth/unauthorized-domain') {
-        title = 'Domain Not Authorized in Firebase';
-        const currentDomain = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
-        message = `This domain (${currentDomain}) is not added to Firebase Authorized Domains. In Firebase Console > Authentication > Settings > Authorized Domains, add "${currentDomain}".`;
-      } else if (error?.code === 'auth/user-not-found') {
-        title = 'Account Not Provisioned';
-        message = 'This email is not registered in Firebase Authentication. Run the secure Super Admin provisioning command first.';
-      } else if (error?.code === 'auth/user-disabled') {
-        title = 'Account Disabled';
-        message = 'This account is disabled. Contact the Super Admin or restore the Firebase Authentication account.';
-      } else if (error?.code === 'auth/invalid-credential' || error?.code === 'auth/wrong-password') {
-        title = 'Invalid Credentials';
-        message = `Firebase Authentication rejected this email or password (${error?.code || 'auth/invalid-credential'}). If you recently changed the password, make sure there are no accidental spaces, or use 'Reset Password via OTP'.`;
-      } else if (error?.message) {
-        message = `${error.message} (${error.code || 'unknown'})`;
-      }
-
-      if (updatedStatus.isLocked) {
-        title = 'Account Security Lockout';
-        message = `Maximum 10 failed attempts reached. Your account is locked for 15 minutes. Use "Reset Password via OTP" or wait.`;
-      } else if (updatedStatus.attempts >= 5) {
-        message = `Incorrect password. ${updatedStatus.remainingAttempts} attempt(s) remaining before a 15-minute security lockout.`;
-      }
+      const { getAuthErrorMessage } = await import('@/lib/auth-error');
+      const errInfo = getAuthErrorMessage(error, updatedStatus.remainingAttempts, updatedStatus.isLocked);
+      let title = errInfo.title;
+      let message = errInfo.message;
 
       toast({
         variant: 'destructive',

@@ -151,45 +151,54 @@ export default function SuperAdminLoginPage() {
 
     // Try Firebase auth for Firestore-registered super admins
     if (auth) {
-      try {
-        const { signInWithEmailAndPassword } = await import('firebase/auth');
-        const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-        let profile: any = null;
-        if (firestore) {
-          const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
-          if (snap.exists()) profile = snap.data();
-        }
-        if (profile && (profile.role === 'superadmin' || profile.role === 'super-admin')) {
-          const isTrusted = isCurrentDeviceTrusted();
-          if (!isTrusted) {
-            setShowDeviceChallenge(true);
+        let authErr: any = null;
+        try {
+          const { signInWithEmailAndPassword } = await import('firebase/auth');
+          const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+          let profile: any = null;
+          if (firestore) {
+            const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
+            if (snap.exists()) profile = snap.data();
+          }
+          if (profile && (profile.role === 'superadmin' || profile.role === 'super-admin')) {
+            const isTrusted = isCurrentDeviceTrusted();
+            if (!isTrusted) {
+              setShowDeviceChallenge(true);
+              setIsSubmitting(false);
+              return;
+            }
+
+            clearLoginLockout(cleanEmail);
+            toast({ title: '🟢 Super Admin Access & Device Verified', description: `Welcome, ${profile.displayName || cleanEmail}.` });
+            router.push('/dashboard/super-admin');
             setIsSubmitting(false);
             return;
           }
-
-          clearLoginLockout(cleanEmail);
-          toast({ title: '🟢 Super Admin Access & Device Verified', description: `Welcome, ${profile.displayName || cleanEmail}.` });
-          router.push('/dashboard/super-admin');
+          // Not super admin — reject
+          await import('firebase/auth').then(({ signOut }) => signOut(auth));
+          toast({ variant: 'destructive', title: '🚫 Access Denied', description: 'This portal is restricted to Super Admin only.' });
+          const updated = recordFailedLoginAttempt(cleanEmail);
+          setLockoutStatus(updated);
           setIsSubmitting(false);
           return;
+        } catch (err: any) {
+          authErr = err;
         }
-        // Not super admin — reject
-        await import('firebase/auth').then(({ signOut }) => signOut(auth));
-        toast({ variant: 'destructive', title: '🚫 Access Denied', description: 'This portal is restricted to Super Admin only.' });
+
         const updated = recordFailedLoginAttempt(cleanEmail);
         setLockoutStatus(updated);
+        const { getAuthErrorMessage } = await import('@/lib/auth-error');
+        const errInfo = getAuthErrorMessage(authErr, updated.remainingAttempts, updated.isLocked);
+        toast({ variant: 'destructive', title: errInfo.title, description: errInfo.message });
         setIsSubmitting(false);
         return;
-      } catch (err: any) {
-        // Fall through to failure handling
       }
-    }
 
-    const updated = recordFailedLoginAttempt(cleanEmail);
-    setLockoutStatus(updated);
-    toast({ variant: 'destructive', title: '🚫 Authentication Failed', description: updated.isLocked ? 'Root access blocked for 15 minutes.' : `Invalid root credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
-    setIsSubmitting(false);
-  };
+      const updated = recordFailedLoginAttempt(cleanEmail);
+      setLockoutStatus(updated);
+      toast({ variant: 'destructive', title: '🚫 Authentication Failed', description: updated.isLocked ? 'Root access blocked for 15 minutes.' : `Invalid root credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
+      setIsSubmitting(false);
+    };
 
   if (loading) {
     return (
