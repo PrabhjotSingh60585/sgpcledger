@@ -326,13 +326,25 @@ export function StaffSelfServiceDashboard() {
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-white">
               Welcome, {currentUserProfile?.displayName || currentUserProfile?.name || matchedEmployee?.name || 'Staff Member'}
             </h1>
-            <p className="text-slate-300 text-xs sm:text-sm font-medium max-w-xl leading-relaxed">
-              {matchedEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee'} •{' '}
-              {currentUserProfile?.branchName || 'SGPC Regional Unit'} • Staff ID:{' '}
-              <span className="font-mono font-bold text-amber-400">
-                {matchedEmployee?.id || currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || '—'}
+            <div className="flex flex-wrap items-center gap-2 text-slate-300 text-xs sm:text-sm font-medium leading-relaxed">
+              <span>{matchedEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee'}</span>
+              <span>•</span>
+              <span>{currentUserProfile?.branchName || 'SGPC Regional Unit'}</span>
+              <span>•</span>
+              <span className="inline-flex items-center gap-1.5">
+                Staff ID:
+                <span className="font-mono font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-lg border border-amber-400/20">
+                  {matchedEmployee?.id && !matchedEmployee.id.startsWith('staff-profile') && !matchedEmployee.id.startsWith('auto-')
+                    ? matchedEmployee.id
+                    : (currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || 'PENDING-ENROLLMENT')}
+                </span>
               </span>
-            </p>
+              {currentUserProfile?.assignedPresetId && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                  Duty: {currentUserProfile.assignedPresetId.replace(/_/g, ' ')}
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

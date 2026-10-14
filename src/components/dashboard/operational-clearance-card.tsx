@@ -53,7 +53,7 @@ const MODULE_QUICK_LINKS: Record<string, { href: string; label: string; duty: st
 };
 
 export function OperationalClearanceCard() {
-  const { currentUserProfile, currentUserRole } = useData();
+  const { currentUserProfile, currentUserRole, currentUser, employees } = useData();
   const [isExpanded, setIsExpanded] = React.useState(false);
 
   const isAdmin = currentUserRole === 'admin';
@@ -61,6 +61,23 @@ export function OperationalClearanceCard() {
 
   const userDuties = currentUserProfile?.assignedDuties || {};
   const userPresetId = currentUserProfile?.assignedPresetId;
+
+  const resolvedStaffId = React.useMemo(() => {
+    if (currentUserProfile?.employeeId) return currentUserProfile.employeeId;
+    if (currentUserProfile?.linkedEmployeeDocId) return currentUserProfile.linkedEmployeeDocId;
+    const userEmail = (currentUserProfile?.email || currentUser?.email || '').toLowerCase().trim();
+    const userName = (currentUserProfile?.displayName || currentUserProfile?.name || '').toLowerCase().trim();
+    if (employees && employees.length > 0) {
+      const match = employees.find((e) => {
+        if (e.id === currentUserProfile?.uid || (e as any).userId === currentUserProfile?.uid) return true;
+        if (userEmail && (e.email?.toLowerCase().trim() === userEmail || e.officialEmail?.toLowerCase().trim() === userEmail || e.personalEmail?.toLowerCase().trim() === userEmail)) return true;
+        if (userName && e.name?.toLowerCase().trim() === userName) return true;
+        return false;
+      });
+      if (match?.id) return match.id;
+    }
+    return null;
+  }, [currentUserProfile, currentUser, employees]);
 
   const matchedPreset = React.useMemo(() => {
     if (isAdmin) {
@@ -122,19 +139,25 @@ export function OperationalClearanceCard() {
               <ShieldCheck className="h-7 w-7" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-[10px] font-black uppercase tracking-[0.2em] text-primary">
                   Operational Clearance & Privileges
                 </span>
                 <Badge className="text-[9px] font-black uppercase bg-primary/15 text-primary border-none py-0.5 px-2">
                   {matchedPreset.name}
                 </Badge>
+                {resolvedStaffId && (
+                  <Badge variant="outline" className="text-[9px] font-mono font-bold border-amber-300 dark:border-amber-700 bg-amber-50/80 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 py-0.5 px-2">
+                    ID: {resolvedStaffId}
+                  </Badge>
+                )}
               </div>
               <CardTitle className="text-xl md:text-2xl font-black tracking-tight text-foreground mt-0.5">
                 {currentUserProfile?.displayName || currentUserProfile?.email || 'Active User'}
               </CardTitle>
               <CardDescription className="text-xs font-medium text-muted-foreground">
                 {currentUserProfile?.designation || (isAdmin ? 'Internal Auditor & Central Administrator' : 'Branch Officer')} • {matchedPreset.tagline}
+                {resolvedStaffId ? ` • Staff Ref: ${resolvedStaffId}` : ''}
               </CardDescription>
             </div>
           </div>
