@@ -405,9 +405,28 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           const userDocRef = doc(firestore, 'users', user.uid);
           const userDocSnap = await getDoc(userDocRef);
 
-          if (userDocSnap.exists()) {
-            const profile = userDocSnap.data();
+          let profile: any = null;
 
+          if (userDocSnap.exists()) {
+            profile = userDocSnap.data();
+          } else {
+            // Check fallback resolution (e.g. document keyed by email or in otps/reg registry)
+            try {
+              const fallback = await resolveRealUserProfile(firestore, normalizedEmail);
+              if (fallback) {
+                profile = fallback;
+                // Auto-sync to users/{user.uid} so future logins are instant
+                try {
+                  const { setDoc } = await import('firebase/firestore');
+                  await setDoc(userDocRef, { ...fallback, uid: user.uid }, { merge: true });
+                } catch (_) {}
+              }
+            } catch (rErr) {
+              console.warn('Fallback identity resolution notice:', rErr);
+            }
+          }
+
+          if (profile) {
             // Save encrypted offline cache for field resilience
             try {
               await cacheOfflineUserCredentials(email, password, {
@@ -445,15 +464,8 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               console.warn('Super admin policy check notice:', cfgErr);
             }
           } else {
-            // User was deleted from Firestore backend
-            await import('firebase/auth').then(({ signOut }) => signOut(auth));
-            toast({ 
-              variant: 'destructive', 
-              title: 'Account Disabled', 
-              description: 'This account has been permanently removed or deactivated by the Administrator. Please contact support if you believe this is an error.' 
-            });
-            setIsSubmitting(false);
-            return;
+            // User authenticated in Firebase Auth but has no profile document anywhere in system
+            console.warn('Authenticated user has no profile doc in Firestore users collection:', user.uid);
           }
         } catch (fErr) {
           console.warn('Firestore profile lookup notice:', fErr);
