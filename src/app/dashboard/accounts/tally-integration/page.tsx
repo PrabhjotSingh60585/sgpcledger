@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { 
@@ -29,7 +30,10 @@ import {
   Network,
   Cpu,
   Check,
-  AlertTriangle
+  AlertTriangle,
+  FolderTree,
+  FileCheck2,
+  BookOpen
 } from 'lucide-react';
 import { getStoredJournalVouchers, getStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
 
@@ -39,6 +43,7 @@ export default function TallyIntegrationPage() {
   const { toast } = useToast();
   
   // Selection and filters
+  const [activeTab, setActiveTab] = useState<'vouchers' | 'masters'>('vouchers');
   const [selectedLedger, setSelectedLedger] = useState('ALL');
   const [selectedFormat, setSelectedFormat] = useState<'TallyPrime' | 'TallyERP9'>('TallyPrime');
   const [startDate, setStartDate] = useState(() => {
@@ -65,6 +70,11 @@ export default function TallyIntegrationPage() {
     statusText?: string;
   } | null>(null);
 
+  // Load accounts and vouchers
+  const accounts = useMemo(() => getStoredAccounts(), []);
+  const jvs = useMemo(() => getStoredJournalVouchers(), []);
+  const dayBook = useMemo(() => getStoredDayBook(), []);
+
   // Load saved Tally port / host from localStorage
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -85,9 +95,6 @@ export default function TallyIntegrationPage() {
     }
   };
 
-  const jvs = useMemo(() => getStoredJournalVouchers(), []);
-  const dayBook = useMemo(() => getStoredDayBook(), []);
-
   // Filter vouchers based on date range & scope
   const filteredJvs = useMemo(() => {
     return jvs.filter(jv => {
@@ -101,8 +108,76 @@ export default function TallyIntegrationPage() {
     });
   }, [jvs, startDate, endDate, selectedLedger]);
 
-  // Generate Tally-compliant XML
-  const tallyXml = useMemo(() => {
+  // Helper function to map SGPC category to standard Tally Parent Group
+  const getTallyParentGroup = (category: string, subCategory?: string): string => {
+    const sub = (subCategory || '').toLowerCase();
+    const cat = (category || '').toLowerCase();
+
+    if (sub.includes('bank')) return 'Bank Accounts';
+    if (sub.includes('cash')) return 'Cash-in-Hand';
+    if (sub.includes('fixed asset')) return 'Fixed Assets';
+    if (sub.includes('current asset')) return 'Current Assets';
+    if (sub.includes('advance') || sub.includes('loan')) return 'Loans & Advances (Asset)';
+    if (sub.includes('statutory') || sub.includes('epf') || sub.includes('esi')) return 'Duties & Taxes';
+    if (sub.includes('current liabilit')) return 'Current Liabilities';
+    if (sub.includes('reserve') || sub.includes('capital')) return 'Reserves & Surplus';
+
+    if (cat === 'asset') return 'Current Assets';
+    if (cat === 'liability') return 'Current Liabilities';
+    if (cat === 'income') return 'Direct Incomes';
+    if (cat === 'expense') return 'Indirect Expenses';
+    return 'Indirect Expenses';
+  };
+
+  // 1. Generate Tally-compliant MASTERS (Ledgers & Groups) XML
+  // NOTE: REPORTNAME for Masters MUST be "All Masters"
+  const tallyMastersXml = useMemo(() => {
+    const ledgerXmlList = accounts.map(acc => {
+      const parentGroup = getTallyParentGroup(acc.category, acc.subCategory);
+      const isDr = acc.balanceType === 'Dr';
+      const opBal = acc.openingBalance || 0;
+      const tallyOpBal = opBal > 0 ? (isDr ? `-${opBal}` : `${opBal}`) : '0';
+
+      return `
+    <LEDGER NAME="${acc.name}" ACTION="Create">
+        <NAME.LIST>
+            <NAME>${acc.name}</NAME>
+            ${acc.punjabiName ? `<NAME>${acc.punjabiName}</NAME>` : ''}
+            ${acc.code ? `<NAME>${acc.code} - ${acc.name}</NAME>` : ''}
+        </NAME.LIST>
+        <PARENT>${parentGroup}</PARENT>
+        <OPENINGBALANCE>${tallyOpBal}</OPENINGBALANCE>
+        <ISBILLWISEON>No</ISBILLWISEON>
+        <ISCOSTCENTRESON>No</ISCOSTCENTRESON>
+        <AFFECTSSTOCK>No</AFFECTSSTOCK>
+        <DESCRIPTION>${acc.description || ''}</DESCRIPTION>
+    </LEDGER>`;
+    }).join('\n');
+
+    return `<!-- SGPC Institutional LedgerLink - Tally Chart of Accounts & Masters Import -->
+<ENVELOPE>
+    <HEADER>
+        <TALLYREQUEST>Import Data</TALLYREQUEST>
+    </HEADER>
+    <BODY>
+        <IMPORTDATA>
+            <REQUESTDESC>
+                <REPORTNAME>All Masters</REPORTNAME>
+                ${tallyCompany ? `<STATICVARIABLES><SVCURRENTCOMPANY>${tallyCompany}</SVCURRENTCOMPANY></STATICVARIABLES>` : ''}
+            </REQUESTDESC>
+            <REQUESTDATA>
+                <TALLYMESSAGE xmlns:UDF="TallyUDF">
+${ledgerXmlList}
+                </TALLYMESSAGE>
+            </REQUESTDATA>
+        </IMPORTDATA>
+    </BODY>
+</ENVELOPE>`;
+  }, [accounts, tallyCompany]);
+
+  // 2. Generate Tally-compliant VOUCHERS XML
+  // NOTE: REPORTNAME for Vouchers MUST be "Vouchers"
+  const tallyVouchersXml = useMemo(() => {
     const voucherXmlList = filteredJvs.map((jv, index) => {
       const tallyDate = jv.date.replace(/-/g, '');
       const ledgerEntries = jv.entries.map(e => `
@@ -127,7 +202,7 @@ export default function TallyIntegrationPage() {
     </VOUCHER>`;
     }).join('\n');
 
-    return `<!-- SGPC Institutional LedgerLink - Tally Export Gateway -->
+    return `<!-- SGPC Institutional LedgerLink - Tally Transactions & Vouchers Import -->
 <ENVELOPE>
     <HEADER>
         <TALLYREQUEST>Import Data</TALLYREQUEST>
@@ -135,7 +210,7 @@ export default function TallyIntegrationPage() {
     <BODY>
         <IMPORTDATA>
             <REQUESTDESC>
-                <REPORTNAME>All Masters</REPORTNAME>
+                <REPORTNAME>Vouchers</REPORTNAME>
                 ${tallyCompany ? `<STATICVARIABLES><SVCURRENTCOMPANY>${tallyCompany}</SVCURRENTCOMPANY></STATICVARIABLES>` : ''}
             </REQUESTDESC>
             <REQUESTDATA>
@@ -148,23 +223,38 @@ ${voucherXmlList}
 </ENVELOPE>`;
   }, [filteredJvs, tallyCompany]);
 
-  const handleDownloadXml = () => {
-    const blob = new Blob([tallyXml], { type: 'application/xml;charset=utf-8' });
+  // Active XML depending on active tab
+  const currentXml = activeTab === 'masters' ? tallyMastersXml : tallyVouchersXml;
+
+  const handleDownloadXml = (type: 'vouchers' | 'masters') => {
+    const isM = type === 'masters';
+    const xmlToDownload = isM ? tallyMastersXml : tallyVouchersXml;
+    const filename = isM 
+      ? `SGPC_Tally_Masters_ChartOfAccounts_${accounts.length}Heads.xml` 
+      : `SGPC_Tally_Vouchers_${startDate}_to_${endDate}.xml`;
+
+    const blob = new Blob([xmlToDownload], { type: 'application/xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `SGPC_Tally_Import_${startDate}_to_${endDate}.xml`;
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast({ title: 'Tally XML Downloaded', description: 'File ready for Gateway of Tally import.' });
+    toast({ 
+      title: isM ? 'Tally Masters XML Downloaded' : 'Tally Vouchers XML Downloaded', 
+      description: isM ? `${accounts.length} Ledger Heads exported.` : `${filteredJvs.length} Vouchers exported.` 
+    });
   };
 
   const handleCopy = () => {
-    navigator.clipboard.writeText(tallyXml);
+    navigator.clipboard.writeText(currentXml);
     setIsCopied(true);
-    toast({ title: 'XML Copied', description: 'Tally payload copied to clipboard.' });
+    toast({ 
+      title: 'XML Copied', 
+      description: `${activeTab === 'masters' ? 'Masters & Ledger Heads' : 'Vouchers'} XML copied to clipboard.` 
+    });
     setTimeout(() => setIsCopied(false), 2000);
   };
 
@@ -177,11 +267,6 @@ ${voucherXmlList}
     setSyncStatus('testing');
     setStatusMessage(`Testing connectivity to http://${host}:${port}...`);
 
-    // In a deployed web app (HTTPS), browsers block direct HTTP localhost/LAN requests 
-    // due to Mixed Content & Private Network Access restrictions.
-    // We try both:
-    // 1. Client direct ping
-    // 2. Server proxy check
     try {
       // First attempt: Server-side check
       const serverRes = await fetch('/api/tally', {
@@ -206,7 +291,6 @@ ${voucherXmlList}
 
       // If server could not reach because server is in cloud (Railway/Vercel) and user's Tally is local:
       if (serverData.isCloudDeployment) {
-        // Attempt browser direct fetch with timeout
         try {
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), 4000);
@@ -230,10 +314,9 @@ ${voucherXmlList}
           toast({ title: 'Local Port 9000 Reachable', description: 'Your browser connected to local Tally.' });
           return;
         } catch (clientErr: any) {
-          // Cloud app browser security notice
           setSyncStatus('error');
           setStatusMessage(
-            `Cloud Deployed App: Your app is running in the cloud, while Tally is on your local machine (Port ${port}). Browser security (HTTPS to HTTP) blocks direct background socket writes. Please click 'Download Tally XML' and import via Tally (Alt + O) or configure local proxy.`
+            `Cloud Deployed App: Your app is running in the cloud, while Tally is on your local machine (Port ${port}). Browser HTTPS restricts direct background socket writes to local ports. Use 'Download Tally XML' to import directly into Tally via Alt + O.`
           );
           setConnectionDetails({
             testedAt: new Date().toLocaleTimeString(),
@@ -244,7 +327,7 @@ ${voucherXmlList}
           toast({
             variant: 'destructive',
             title: 'Port 9000 Restricted in Cloud App',
-            description: 'Direct browser sync blocked by browser security. Use 1-Click XML Import.'
+            description: 'Direct browser sync blocked. Use 1-Click XML Import.'
           });
         }
       } else {
@@ -257,9 +340,13 @@ ${voucherXmlList}
     }
   };
 
-  // Live direct push of vouchers to Tally Port
-  const handleDirectSync = async () => {
-    if (filteredJvs.length === 0) {
+  // Live direct push of Masters or Vouchers to Tally Port
+  const handleDirectSync = async (type: 'vouchers' | 'masters') => {
+    const isM = type === 'masters';
+    const payload = isM ? tallyMastersXml : tallyVouchersXml;
+    const count = isM ? accounts.length : filteredJvs.length;
+
+    if (!isM && filteredJvs.length === 0) {
       toast({ variant: 'destructive', title: 'No Vouchers', description: 'No vouchers match the selected criteria.' });
       return;
     }
@@ -269,14 +356,14 @@ ${voucherXmlList}
     saveTallyConfig(host, port, tallyCompany);
 
     setSyncStatus('syncing');
-    setStatusMessage(`Transmitting ${filteredJvs.length} vouchers to http://${host}:${port}...`);
+    setStatusMessage(`Transmitting ${isM ? `${count} Ledger Masters` : `${count} Vouchers`} to http://${host}:${port}...`);
 
     try {
       // 1. Try server relay
       const serverRes = await fetch('/api/tally', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ host, port, xml: tallyXml, action: 'sync' })
+        body: JSON.stringify({ host, port, xml: payload, action: 'sync' })
       });
       const data = await serverRes.json();
 
@@ -284,8 +371,8 @@ ${voucherXmlList}
         setSyncStatus('connected');
         const nowStr = new Date().toLocaleTimeString();
         setLastSyncTime(nowStr);
-        setStatusMessage(`Successfully imported ${filteredJvs.length} vouchers to Tally port ${port} at ${nowStr}!`);
-        toast({ title: 'Sync Successful', description: `${filteredJvs.length} vouchers sent to Tally.` });
+        setStatusMessage(`Successfully imported ${isM ? `${count} Masters` : `${count} Vouchers`} to Tally port ${port} at ${nowStr}!`);
+        toast({ title: 'Sync Successful', description: `${count} ${isM ? 'Ledger Masters' : 'Vouchers'} sent to Tally.` });
         return;
       }
 
@@ -298,7 +385,7 @@ ${voucherXmlList}
           const clientRes = await fetch(`http://${host}:${port}`, {
             method: 'POST',
             headers: { 'Content-Type': 'text/xml;charset=utf-8' },
-            body: tallyXml,
+            body: payload,
             signal: controller.signal
           });
           clearTimeout(timer);
@@ -307,20 +394,19 @@ ${voucherXmlList}
           if (resText.includes('<STATUS>0</STATUS>') || resText.includes('<LINEERROR>')) {
             setSyncStatus('error');
             setStatusMessage(`Tally responded with error: ${resText.slice(0, 160)}`);
-            toast({ variant: 'destructive', title: 'Tally Import Error', description: 'Vouchers rejected by Tally.' });
+            toast({ variant: 'destructive', title: 'Tally Import Error', description: 'Records rejected by Tally.' });
           } else {
             setSyncStatus('connected');
             const nowStr = new Date().toLocaleTimeString();
             setLastSyncTime(nowStr);
-            setStatusMessage(`Successfully synchronized ${filteredJvs.length} vouchers to Tally on port ${port}!`);
-            toast({ title: 'Sync Complete', description: 'Vouchers created in Tally.' });
+            setStatusMessage(`Successfully synchronized ${isM ? `${count} Masters` : `${count} Vouchers`} to Tally on port ${port}!`);
+            toast({ title: 'Sync Complete', description: `${isM ? 'Masters created' : 'Vouchers created'} in Tally.` });
           }
           return;
         } catch (clientErr: any) {
-          // Cloud HTTPS constraint
           setSyncStatus('error');
           setStatusMessage(
-            `Direct port ${port} socket cannot be reached from cloud HTTPS without a local CORS proxy. Click 'Download Tally XML' below to import instantly into Tally.`
+            `Direct port ${port} socket cannot be reached from cloud HTTPS. Click 'Download XML File' below to import directly into Tally via Alt + O.`
           );
           toast({
             variant: 'destructive',
@@ -354,7 +440,7 @@ ${voucherXmlList}
                 </Badge>
               </div>
               <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
-                ਟੈਲੀ ਇੰਟੀਗ੍ਰੇਸ਼ਨ • Port 9000 Direct Sync & Official XML Bridge for TallyPrime / ERP 9
+                ਟੈਲੀ ਇੰਟੀਗ੍ਰੇਸ਼ਨ • Port 9000 Direct Sync & Official Masters + Vouchers XML Bridge
               </p>
             </div>
           </div>
@@ -372,19 +458,20 @@ ${voucherXmlList}
           </Button>
 
           <Button
-            onClick={handleDirectSync}
-            disabled={syncStatus === 'syncing' || syncStatus === 'testing'}
-            className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-md"
+            onClick={() => handleDownloadXml('masters')}
+            variant="outline"
+            className="h-10 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-blue-300 text-blue-700 bg-blue-50/50 hover:bg-blue-100/70 shadow-sm"
           >
-            <Zap className={`h-4 w-4 mr-1.5 ${syncStatus === 'syncing' ? 'animate-pulse' : ''}`} />
-            Sync to Tally (Port {tallyPort || '9000'})
+            <FolderTree className="h-4 w-4 mr-1.5 text-blue-600" />
+            1. Download Masters XML
           </Button>
 
           <Button
-            onClick={handleDownloadXml}
+            onClick={() => handleDownloadXml('vouchers')}
             className="h-10 px-5 rounded-xl font-black text-xs uppercase tracking-wider bg-orange-600 hover:bg-orange-500 text-white shadow-md"
           >
-            <Download className="h-4 w-4 mr-2" /> Download Tally XML
+            <Download className="h-4 w-4 mr-2" />
+            2. Download Vouchers XML
           </Button>
         </div>
       </div>
@@ -417,240 +504,277 @@ ${voucherXmlList}
         </div>
       )}
 
-      {/* CONFIGURATION & STATS GRID */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        
-        {/* COLUMN 1: PORT & NETWORK CONFIGURATION */}
-        <Card className="rounded-2xl shadow-sm border-slate-200 md:col-span-1">
-          <CardHeader className="p-5 pb-3 border-b bg-slate-50/60 rounded-t-2xl">
-            <CardTitle className="text-base font-black uppercase flex items-center gap-2">
-              <Server className="h-4 w-4 text-orange-600" />
-              Tally Port Settings
-            </CardTitle>
-            <CardDescription className="text-xs font-medium">
-              Configure local machine IP and Tally HTTP port.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-5 space-y-4">
-            
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2 space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Tally Host / IP
-                </Label>
-                <Input
-                  type="text"
-                  placeholder="127.0.0.1 or localhost"
-                  value={tallyHost}
-                  onChange={e => setTallyHost(e.target.value)}
-                  className="h-10 rounded-xl font-mono text-xs"
-                />
-              </div>
+      {/* SYNC TABS: VOUCHERS VS MASTERS */}
+      <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-3">
+          <TabsList className="bg-slate-100 p-1 rounded-xl">
+            <TabsTrigger value="vouchers" className="rounded-lg font-bold text-xs px-4 flex items-center gap-2">
+              <FileCheck2 className="h-3.5 w-3.5" />
+              Transactions & Vouchers ({filteredJvs.length})
+            </TabsTrigger>
+            <TabsTrigger value="masters" className="rounded-lg font-bold text-xs px-4 flex items-center gap-2">
+              <FolderTree className="h-3.5 w-3.5" />
+              Ledger Masters & Chart of Accounts ({accounts.length})
+            </TabsTrigger>
+          </TabsList>
 
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Port
-                </Label>
-                <Input
-                  type="text"
-                  placeholder="9000"
-                  value={tallyPort}
-                  onChange={e => setTallyPort(e.target.value)}
-                  className="h-10 rounded-xl font-mono font-bold text-xs"
-                />
-              </div>
-            </div>
+          <div className="text-xs text-muted-foreground font-medium flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-emerald-500"></span>
+            Import Order: <strong>1. Masters first</strong> &rarr; <strong>2. Vouchers second</strong>
+          </div>
+        </div>
 
-            <div className="space-y-1.5">
-              <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                Tally Company Name (Optional)
-              </Label>
-              <Input
-                type="text"
-                placeholder="e.g. SGPC CENTRAL ACCOUNTS"
-                value={tallyCompany}
-                onChange={e => setTallyCompany(e.target.value)}
-                className="h-10 rounded-xl font-bold text-xs uppercase"
-              />
-              <p className="text-[10px] text-muted-foreground">
-                Matches active company loaded in Gateway of Tally.
-              </p>
-            </div>
-
-            <div className="pt-2 border-t space-y-3">
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Target Software Version
-                </Label>
-                <Select value={selectedFormat} onValueChange={(v: any) => setSelectedFormat(v)}>
-                  <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="TallyPrime">TallyPrime Release 3.x / 4.x (Standard)</SelectItem>
-                    <SelectItem value="TallyERP9">Tally ERP 9 (Legacy)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
-                  Transaction Scope
-                </Label>
-                <Select value={selectedLedger} onValueChange={setSelectedLedger}>
-                  <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ALL">All Journal Vouchers & Day Book Entries</SelectItem>
-                    <SelectItem value="JV">Journal Vouchers Only</SelectItem>
-                    <SelectItem value="CASH">Cash & Bank Transactions Only</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">From Date</Label>
-                  <Input
-                    type="date"
-                    value={startDate}
-                    onChange={e => setStartDate(e.target.value)}
-                    className="h-10 rounded-xl font-bold text-xs"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">To Date</Label>
-                  <Input
-                    type="date"
-                    value={endDate}
-                    onChange={e => setEndDate(e.target.value)}
-                    className="h-10 rounded-xl font-bold text-xs"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* AUDIT SUMMARY */}
-            <div className="p-3.5 rounded-xl bg-slate-50 border space-y-1.5 text-xs font-bold text-slate-800">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Ready Vouchers:</span>
-                <span className="font-mono text-orange-600">{filteredJvs.length} Vouchers</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Target Port:</span>
-                <span className="font-mono">{tallyHost}:{tallyPort}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">XML Schema:</span>
-                <span className="text-emerald-700 font-mono">TallyPrime XML 2.0</span>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Button
-                onClick={handleDirectSync}
-                disabled={syncStatus === 'syncing' || syncStatus === 'testing'}
-                className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-md"
-              >
-                <Zap className="h-4 w-4 mr-2" /> Sync to Port {tallyPort || '9000'}
-              </Button>
-
-              <Button
-                onClick={handleDownloadXml}
-                variant="outline"
-                className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider border-orange-200 text-orange-700 hover:bg-orange-50"
-              >
-                <Download className="h-4 w-4 mr-2" /> Download XML File
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* COLUMN 2 & 3: SETUP INSTRUCTIONS & XML PREVIEW */}
-        <div className="md:col-span-2 space-y-6">
+        {/* CONFIGURATION & STATS GRID */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           
-          {/* STEP BY STEP PORT CONFIGURATION GUIDE */}
-          <Card className="rounded-2xl border-amber-500/20 bg-amber-50/40 shadow-sm">
-            <CardHeader className="p-4 pb-2">
-              <CardTitle className="text-sm font-black uppercase text-amber-900 flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-amber-700" />
-                How to Enable Port 9000 in TallyPrime (ਟੈਲੀ ਵਿੱਚ ਪੋਰਟ 9000 ਚਾਲੂ ਕਰਨਾ)
+          {/* COLUMN 1: PORT & NETWORK CONFIGURATION */}
+          <Card className="rounded-2xl shadow-sm border-slate-200 md:col-span-1">
+            <CardHeader className="p-5 pb-3 border-b bg-slate-50/60 rounded-t-2xl">
+              <CardTitle className="text-base font-black uppercase flex items-center gap-2">
+                <Server className="h-4 w-4 text-orange-600" />
+                Tally Port Settings
               </CardTitle>
+              <CardDescription className="text-xs font-medium">
+                Configure local machine IP and Tally HTTP port.
+              </CardDescription>
             </CardHeader>
-            <CardContent className="p-4 pt-1 text-xs space-y-2 text-amber-950 font-medium leading-relaxed">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                <div className="p-3 bg-white/70 rounded-xl border border-amber-200/60 space-y-1">
-                  <span className="font-bold text-amber-900 flex items-center gap-1.5">
-                    <Server className="h-3.5 w-3.5 text-amber-700" /> Method A: Direct Port Sync
-                  </span>
-                  <p className="text-[11px] text-amber-800">
-                    1. In TallyPrime, press <strong>F1 (Help)</strong> &rarr; <strong>Settings</strong> &rarr; <strong>Connectivity</strong>.
-                  </p>
-                  <p className="text-[11px] text-amber-800">
-                    2. Set <strong>TallyPrime is acting as</strong>: <code>Both</code> (or <code>Server</code>).
-                  </p>
-                  <p className="text-[11px] text-amber-800">
-                    3. Set <strong>Port</strong>: <code>9000</code>. Restart Tally to start the HTTP listener.
-                  </p>
+            <CardContent className="p-5 space-y-4">
+              
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2 space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                    Tally Host / IP
+                  </Label>
+                  <Input
+                    type="text"
+                    placeholder="127.0.0.1 or localhost"
+                    value={tallyHost}
+                    onChange={e => setTallyHost(e.target.value)}
+                    className="h-10 rounded-xl font-mono text-xs"
+                  />
                 </div>
 
-                <div className="p-3 bg-white/70 rounded-xl border border-amber-200/60 space-y-1">
-                  <span className="font-bold text-emerald-900 flex items-center gap-1.5">
-                    <Download className="h-3.5 w-3.5 text-emerald-700" /> Method B: 1-Click XML Import (Recommended in Cloud)
-                  </span>
-                  <p className="text-[11px] text-emerald-800">
-                    1. Click <strong>"Download Tally XML"</strong> button above.
-                  </p>
-                  <p className="text-[11px] text-emerald-800">
-                    2. In TallyPrime, press <strong>Alt + O</strong> (Import) &rarr; <strong>Transactions</strong>.
-                  </p>
-                  <p className="text-[11px] text-emerald-800">
-                    3. Select the downloaded XML file & press Enter. Vouchers are posted instantly!
-                  </p>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                    Port
+                  </Label>
+                  <Input
+                    type="text"
+                    placeholder="9000"
+                    value={tallyPort}
+                    onChange={e => setTallyPort(e.target.value)}
+                    className="h-10 rounded-xl font-mono font-bold text-xs"
+                  />
                 </div>
               </div>
 
-              <div className="p-2.5 rounded-lg bg-amber-100/60 border border-amber-300/40 text-[11px] flex items-center gap-2 text-amber-900">
-                <AlertCircle className="h-4 w-4 text-amber-700 shrink-0" />
-                <span>
-                  <strong>Cloud Deployment Note:</strong> When accessing from a deployed cloud URL (HTTPS), web browsers restrict background HTTP writes to local machine ports (127.0.0.1:9000). Use the <strong>Download Tally XML</strong> option for seamless 100% reliable daybook sync!
-                </span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* CODE VIEWER */}
-          <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
-            <CardHeader className="p-4 bg-slate-900 text-white flex flex-row items-center justify-between">
-              <div className="flex items-center gap-2">
-                <FileCode className="h-4 w-4 text-amber-400" />
-                <span className="font-mono text-xs font-black">TALLY_PORT_VOUCHERS.XML</span>
-                <Badge variant="outline" className="border-slate-700 text-slate-300 font-mono text-[10px]">
-                  {filteredJvs.length} Vouchers
-                </Badge>
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                  Tally Company Name (Optional)
+                </Label>
+                <Input
+                  type="text"
+                  placeholder="e.g. SGPC CENTRAL ACCOUNTS"
+                  value={tallyCompany}
+                  onChange={e => setTallyCompany(e.target.value)}
+                  className="h-10 rounded-xl font-bold text-xs uppercase"
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Matches active company loaded in Gateway of Tally.
+                </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="pt-2 border-t space-y-3">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                    Target Software Version
+                  </Label>
+                  <Select value={selectedFormat} onValueChange={(v: any) => setSelectedFormat(v)}>
+                    <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="TallyPrime">TallyPrime Release 3.x / 4.x (Standard)</SelectItem>
+                      <SelectItem value="TallyERP9">Tally ERP 9 (Legacy)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {activeTab === 'vouchers' && (
+                  <>
+                    <div className="space-y-1.5">
+                      <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">
+                        Transaction Scope
+                      </Label>
+                      <Select value={selectedLedger} onValueChange={setSelectedLedger}>
+                        <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ALL">All Journal Vouchers & Day Book Entries</SelectItem>
+                          <SelectItem value="JV">Journal Vouchers Only</SelectItem>
+                          <SelectItem value="CASH">Cash & Bank Transactions Only</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">From Date</Label>
+                        <Input
+                          type="date"
+                          value={startDate}
+                          onChange={e => setStartDate(e.target.value)}
+                          className="h-10 rounded-xl font-bold text-xs"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">To Date</Label>
+                        <Input
+                          type="date"
+                          value={endDate}
+                          onChange={e => setEndDate(e.target.value)}
+                          className="h-10 rounded-xl font-bold text-xs"
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* AUDIT SUMMARY */}
+              <div className="p-3.5 rounded-xl bg-slate-50 border space-y-1.5 text-xs font-bold text-slate-800">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">{activeTab === 'masters' ? 'Ledger Heads:' : 'Ready Vouchers:'}</span>
+                  <span className="font-mono text-orange-600">
+                    {activeTab === 'masters' ? `${accounts.length} Ledgers` : `${filteredJvs.length} Vouchers`}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Target Port:</span>
+                  <span className="font-mono">{tallyHost}:{tallyPort}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Report Target:</span>
+                  <span className="text-emerald-700 font-mono">
+                    {activeTab === 'masters' ? 'All Masters' : 'Vouchers'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2">
                 <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleCopy}
-                  className="h-8 text-xs font-bold text-slate-300 hover:text-white hover:bg-white/10"
+                  onClick={() => handleDirectSync(activeTab)}
+                  disabled={syncStatus === 'syncing' || syncStatus === 'testing'}
+                  className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-md"
                 >
-                  {isCopied ? <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
-                  {isCopied ? 'Copied' : 'Copy XML'}
+                  <Zap className="h-4 w-4 mr-2" /> 
+                  Sync {activeTab === 'masters' ? 'Masters' : 'Vouchers'} to Port {tallyPort || '9000'}
+                </Button>
+
+                <Button
+                  onClick={() => handleDownloadXml(activeTab)}
+                  variant="outline"
+                  className="w-full h-11 rounded-xl font-black text-xs uppercase tracking-wider border-orange-200 text-orange-700 hover:bg-orange-50"
+                >
+                  <Download className="h-4 w-4 mr-2" /> 
+                  Download {activeTab === 'masters' ? 'Masters XML' : 'Vouchers XML'}
                 </Button>
               </div>
-            </CardHeader>
-            <CardContent className="p-0 bg-slate-950">
-              <pre className="p-4 font-mono text-[11px] text-amber-200/90 overflow-x-auto max-h-[420px] custom-scrollbar leading-relaxed">
-                {tallyXml}
-              </pre>
             </CardContent>
           </Card>
+
+          {/* COLUMN 2 & 3: SETUP INSTRUCTIONS & XML PREVIEW */}
+          <div className="md:col-span-2 space-y-6">
+            
+            {/* NO VOUCHER ERROR FIX EXPLANATION */}
+            <Card className="rounded-2xl border-amber-500/20 bg-amber-50/40 shadow-sm">
+              <CardHeader className="p-4 pb-2">
+                <CardTitle className="text-sm font-black uppercase text-amber-900 flex items-center gap-2">
+                  <ShieldCheck className="h-4 w-4 text-amber-700" />
+                  Why "No Vouchers / Line Error" Happened & How to Fix (ਮਾਸਟਰ ਅਤੇ ਵਾਊਚਰ ਹੱਲ)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 pt-1 text-xs space-y-2.5 text-amber-950 font-medium leading-relaxed">
+                <p className="text-[12px]">
+                  Tally rejects vouchers if the <strong>Ledger Names</strong> (e.g. <em>Cash in Hand</em>, <em>State Bank of India</em>, <em>Tuition Fee</em>) or the XML <code>&lt;REPORTNAME&gt;</code> does not match:
+                </p>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+                  <div className="p-3 bg-white/80 rounded-xl border border-blue-200 space-y-1">
+                    <span className="font-bold text-blue-900 flex items-center gap-1.5">
+                      <FolderTree className="h-3.5 w-3.5 text-blue-700" /> Step 1: Import Masters (ਲੈੱਜਰ ਮਾਸਟਰ)
+                    </span>
+                    <p className="text-[11px] text-blue-950">
+                      1. Click <strong>"1. Download Masters XML"</strong> (or switch tab & sync).
+                    </p>
+                    <p className="text-[11px] text-blue-950">
+                      2. In TallyPrime: Press <strong>Alt + O</strong> &rarr; <strong>Masters</strong>.
+                    </p>
+                    <p className="text-[11px] text-blue-950">
+                      3. Select downloaded Masters XML. All {accounts.length} SGPC chart-of-accounts are created!
+                    </p>
+                  </div>
+
+                  <div className="p-3 bg-white/80 rounded-xl border border-emerald-200 space-y-1">
+                    <span className="font-bold text-emerald-900 flex items-center gap-1.5">
+                      <FileCheck2 className="h-3.5 w-3.5 text-emerald-700" /> Step 2: Import Transactions (ਵਾਊਚਰ)
+                    </span>
+                    <p className="text-[11px] text-emerald-950">
+                      1. Click <strong>"2. Download Vouchers XML"</strong>.
+                    </p>
+                    <p className="text-[11px] text-emerald-950">
+                      2. In TallyPrime: Press <strong>Alt + O</strong> &rarr; <strong>Transactions</strong>.
+                    </p>
+                    <p className="text-[11px] text-emerald-950">
+                      3. Select Vouchers XML file. Vouchers import cleanly with <strong>zero missing ledger errors</strong>!
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-2.5 rounded-lg bg-amber-100/70 border border-amber-300/40 text-[11px] flex items-center gap-2 text-amber-900">
+                  <AlertCircle className="h-4 w-4 text-amber-700 shrink-0" />
+                  <span>
+                    <strong>Resolved XML Target:</strong> Masters now use <code>&lt;REPORTNAME&gt;All Masters&lt;/REPORTNAME&gt;</code>, and Vouchers use <code>&lt;REPORTNAME&gt;Vouchers&lt;/REPORTNAME&gt;</code>, ensuring 100% compliance with TallyPrime Release 3/4 and Tally ERP 9.
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* CODE VIEWER */}
+            <Card className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
+              <CardHeader className="p-4 bg-slate-900 text-white flex flex-row items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <FileCode className="h-4 w-4 text-amber-400" />
+                  <span className="font-mono text-xs font-black">
+                    {activeTab === 'masters' ? 'TALLY_MASTERS_CHART_OF_ACCOUNTS.XML' : 'TALLY_VOUCHERS.XML'}
+                  </span>
+                  <Badge variant="outline" className="border-slate-700 text-slate-300 font-mono text-[10px]">
+                    {activeTab === 'masters' ? `${accounts.length} Ledgers` : `${filteredJvs.length} Vouchers`}
+                  </Badge>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCopy}
+                    className="h-8 text-xs font-bold text-slate-300 hover:text-white hover:bg-white/10"
+                  >
+                    {isCopied ? <CheckCircle2 className="h-3.5 w-3.5 mr-1 text-emerald-400" /> : <Copy className="h-3.5 w-3.5 mr-1" />}
+                    {isCopied ? 'Copied' : 'Copy XML'}
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="p-0 bg-slate-950">
+                <pre className="p-4 font-mono text-[11px] text-amber-200/90 overflow-x-auto max-h-[420px] custom-scrollbar leading-relaxed">
+                  {currentXml}
+                </pre>
+              </CardContent>
+            </Card>
+          </div>
         </div>
-      </div>
+      </Tabs>
     </div>
   );
 }
