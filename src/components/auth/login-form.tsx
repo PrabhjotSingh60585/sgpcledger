@@ -613,15 +613,19 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       let title = 'Authentication Failed';
       let message = 'Incorrect credentials. Please verify your email and password.';
 
-      if (error?.code === 'auth/user-not-found') {
-        title = 'Super Admin Account Not Provisioned';
+      if (error?.code === 'auth/unauthorized-domain') {
+        title = 'Domain Not Authorized in Firebase';
+        const currentDomain = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+        message = `This domain (${currentDomain}) is not added to Firebase Authorized Domains. In Firebase Console > Authentication > Settings > Authorized Domains, add "${currentDomain}".`;
+      } else if (error?.code === 'auth/user-not-found') {
+        title = 'Account Not Provisioned';
         message = 'This email is not registered in Firebase Authentication. Run the secure Super Admin provisioning command first.';
       } else if (error?.code === 'auth/user-disabled') {
         title = 'Account Disabled';
         message = 'This account is disabled. Contact the Super Admin or restore the Firebase Authentication account.';
       } else if (error?.code === 'auth/invalid-credential' || error?.code === 'auth/wrong-password') {
         title = 'Login Not Accepted';
-        message = 'Firebase did not accept this email and password. Confirm that the Super Admin account is provisioned in Firebase Authentication and that the password is correct.';
+        message = 'Firebase did not accept this email and password. Confirm that the account is provisioned in Firebase Authentication and that the password is correct.';
       }
 
       if (updatedStatus.isLocked) {
