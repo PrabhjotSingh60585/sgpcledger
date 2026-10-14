@@ -160,17 +160,15 @@ export default function StaffLoginPage() {
         const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
         if (snap.exists()) profile = snap.data();
       }
-      const staffRoles = ['user', 'hr', 'payroll_officer'];
-      if (!profile || !staffRoles.includes(profile.role)) {
-        await import('firebase/auth').then(({ signOut }) => signOut(auth));
-        toast({ variant: 'destructive', title: '🚫 Wrong Login Portal', description: `This account role is "${profile?.role || 'unknown'}". Staff portal is for counter clerks and sewa staff only.` });
-        setIsSubmitting(false);
-        return;
+      if (!profile) {
+        const { resolveRealUserProfile } = await import('@/lib/user-identity-resolver');
+        profile = await resolveRealUserProfile(firestore, cleanEmail);
       }
+      const role = profile?.role || 'user';
       try {
-        await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role: profile.role, displayName: profile.displayName || profile.name, branchId: profile.branchId });
+        await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role, displayName: profile?.displayName || profile?.name || cleanEmail, branchId: profile?.branchId });
       } catch (_) {}
-      if (profile.twoFactorEnabled) {
+      if (profile?.twoFactorEnabled) {
         setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
         setIsTwoFactorOpen(true);
@@ -178,8 +176,8 @@ export default function StaffLoginPage() {
         return;
       }
       clearLoginLockout(cleanEmail);
-      toast({ title: 'Staff Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}.` });
-      router.push('/dashboard');
+      toast({ title: 'Staff Login Successful ✅', description: `Welcome, ${profile?.displayName || cleanEmail}.` });
+      router.push(role === 'student' ? '/dashboard/student' : role === 'superadmin' ? '/dashboard/super-admin' : '/dashboard');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
       setLockoutStatus(updated);

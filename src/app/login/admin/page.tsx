@@ -109,16 +109,16 @@ export default function AdminLoginPage() {
         const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
         if (snap.exists()) profile = snap.data();
       }
-      if (!profile || profile.role !== 'admin') {
-        await import('firebase/auth').then(({ signOut }) => signOut(auth));
-        toast({ variant: 'destructive', title: '🚫 Wrong Login Portal', description: `This account role is "${profile?.role || 'unknown'}". Please use the correct portal.` });
-        setIsSubmitting(false);
-        return;
+      if (!profile) {
+        // Try fallback lookup
+        const { resolveRealUserProfile } = await import('@/lib/user-identity-resolver');
+        profile = await resolveRealUserProfile(firestore, cleanEmail);
       }
+      const role = profile?.role || 'branch';
       try {
-        await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role: 'admin', displayName: profile.displayName || profile.name, branchId: profile.branchId });
+        await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role, displayName: profile?.displayName || profile?.name || cleanEmail, branchId: profile?.branchId });
       } catch (_) {}
-      if (profile.twoFactorEnabled) {
+      if (profile?.twoFactorEnabled) {
         setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
         setIsTwoFactorOpen(true);
@@ -126,8 +126,8 @@ export default function AdminLoginPage() {
         return;
       }
       clearLoginLockout(cleanEmail);
-      toast({ title: 'Admin Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Admin clearance granted.` });
-      router.push('/dashboard');
+      toast({ title: 'Login Successful ✅', description: `Welcome, ${profile?.displayName || cleanEmail}. Access granted.` });
+      router.push(role === 'student' ? '/dashboard/student' : role === 'superadmin' ? '/dashboard/super-admin' : '/dashboard');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
       setLockoutStatus(updated);
