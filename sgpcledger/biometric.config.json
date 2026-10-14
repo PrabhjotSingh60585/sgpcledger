@@ -17,5 +17,8 @@
     "database": "sgpc ledger",
     "port": 3306,
     "table": "AttendanceLogs"
-  }
+  },
+  "smtpAlertEmail": "babaajapalsingh@gmail.com",
+  "smtpGatewayUser": "babaajapalsingh@gmail.com",
+  "updatedAt": "2026-10-14T16:17:51.920Z"
 }
