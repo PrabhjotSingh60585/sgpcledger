@@ -110,7 +110,7 @@ export function AppSidebar() {
   const searchParams = useSearchParams();
   const {
     currentUserRole, currentUserProfile, currentUser, salaries, advances, leaveRequests, staffDocuments,
-    isSuperAdmin, rolePermissions, userPermissionOverrides, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers
+    approvalRequests, isSuperAdmin, rolePermissions, userPermissionOverrides, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers
   } = useData();
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
@@ -164,6 +164,11 @@ export function AppSidebar() {
     }
     return staffDocuments.filter(d => (d.uploadedBy === currentUser?.uid || d.staffUserId === currentUser?.uid) && d.status === 'Rejected').length;
   }, [isAdmin, isBranch, staffDocuments, currentUserProfile, currentUser]);
+
+  const pendingApprovalsCount = React.useMemo(() => {
+    if (!approvalRequests) return 0;
+    return approvalRequests.filter(r => r.status === 'Pending').length;
+  }, [approvalRequests]);
 
   const [expandedKeys, setExpandedKeys] = React.useState<Record<string, boolean>>({});
   const toggleExpand = (key: string, e: React.MouseEvent) => {
@@ -375,7 +380,7 @@ export function AppSidebar() {
           duty: 'canManageDispatch',
           featureId: 'communication',
         },
-        { href: '/dashboard/workflows', label: isPunjabi ? 'ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'Workflows', icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', roles: ['admin'], featureId: 'workflows' },
+        { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (isAdmin ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin'], featureId: 'workflows' },
         {
           href: '/dashboard/surveys',
           label: isPunjabi ? 'ਸਰਵੇਖਣ ਅਤੇ ਫਾਰਮ' : 'Surveys & Forms',

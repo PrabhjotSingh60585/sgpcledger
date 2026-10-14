@@ -803,7 +803,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: storeLedgerEntries } = useCollection<StoreLedgerEntry>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'store_ledger') : null, [db, branchRootId]));
   const { data: fixedAssets } = useCollection<FixedAsset>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'fixed_assets') : null, [db, branchRootId]));
   const { data: stationerySets } = useCollection<StationerySet>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'stationery_sets') : null, [db, branchRootId]));
-  const { data: purchaseOrders } = useCollection<PurchaseOrder>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'purchase_orders'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: purchaseOrders } = useCollection<PurchaseOrder>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'purchase_orders');
+    if (branchRootId) return query(collection(db, 'purchase_orders'), where('branchId', '==', branchRootId));
+    return null;
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
   const { data: purchasePermissions } = useCollection<PurchasePermission>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'purchase_permissions') : null, [db, branchRootId]));
   const { data: notifications } = useCollection<Notification>(useMemoFirebase(() => (user && db && currentUserProfile) ? query(collection(db, 'users', user.uid, 'notifications'), orderBy('createdAt', 'desc')) : null, [user, db, currentUserProfile]));
   const { data: cheques } = useCollection<Cheque>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'cheques') : null, [db, branchRootId]));
@@ -863,8 +868,18 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: vehicleMaintenances } = useCollection<VehicleMaintenance>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fleet_maintenance'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: transportRoutes } = useCollection<TransportRoute>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'transport_routes'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: fiscalBudgets } = useCollection<FiscalBudget>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fiscal_budgets'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
-  const { data: workflowDefinitions } = useCollection<WorkflowDefinition>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'workflow_definitions'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
-  const { data: approvalRequests } = useCollection<ApprovalRequest>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'approval_requests'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: workflowDefinitions } = useCollection<WorkflowDefinition>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'workflow_definitions');
+    if (branchRootId) return query(collection(db, 'workflow_definitions'), where('branchId', '==', branchRootId));
+    return null;
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
+  const { data: approvalRequests } = useCollection<ApprovalRequest>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'approval_requests');
+    if (branchRootId) return query(collection(db, 'approval_requests'), where('branchId', '==', branchRootId));
+    return null;
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
   const { data: students } = useCollection<Student>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'students'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: classFees } = useCollection<ClassFee>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'class_fees'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: feeStructures } = useCollection<FeeStructure>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fee_structures'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));

@@ -17,6 +17,7 @@ import { SuperAdminCommandCenter } from '@/components/super-admin/super-admin-co
 import { BudgetsHub } from '@/components/budgets/budgets-hub';
 import { FeesHub } from '@/components/fees/fees-hub';
 import { BranchApprovalDispatch } from '@/components/dashboard/branch-approval-dispatch';
+import { AdminMultiBranchApprovalsHub } from '@/components/dashboard/admin-multi-branch-approvals';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -226,6 +227,9 @@ export default function DashboardPage() {
 
       {/* Operational Duties & Permissions Clearance Card */}
       <OperationalClearanceCard />
+
+      {/* Admin Multi-Branch Approval Command Hub */}
+      {isAdmin && <AdminMultiBranchApprovalsHub />}
 
       {/* Branch Approval Dispatch — only visible to branch users */}
       {isBranch && <BranchApprovalDispatch />}
