@@ -393,10 +393,12 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       return;
     }
 
+    const cleanPassword = password.trim();
+
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const userCredential = await signInWithEmailAndPassword(auth, cleanEmail, cleanPassword);
       const user = userCredential.user;
-      const normalizedEmail = (user.email || email).trim().toLowerCase();
+      const normalizedEmail = (user.email || cleanEmail).trim().toLowerCase();
 
       let is2faActive = false;
       let totpSecret: string | undefined = undefined;
@@ -637,8 +639,10 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
         title = 'Account Disabled';
         message = 'This account is disabled. Contact the Super Admin or restore the Firebase Authentication account.';
       } else if (error?.code === 'auth/invalid-credential' || error?.code === 'auth/wrong-password') {
-        title = 'Login Not Accepted';
-        message = 'Firebase did not accept this email and password. Confirm that the account is provisioned in Firebase Authentication and that the password is correct.';
+        title = 'Invalid Credentials';
+        message = `Firebase Authentication rejected this email or password (${error?.code || 'auth/invalid-credential'}). If you recently changed the password, make sure there are no accidental spaces, or use 'Reset Password via OTP'.`;
+      } else if (error?.message) {
+        message = `${error.message} (${error.code || 'unknown'})`;
       }
 
       if (updatedStatus.isLocked) {
