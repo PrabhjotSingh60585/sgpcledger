@@ -329,29 +329,66 @@ export async function fetchCloudSmtpConfig(force = false): Promise<Partial<SmtpC
 
   try {
     const adminDb = getAdminDb();
+    let data: any = null;
 
-    // 1. Try otps/email_gateway first
-    let docSnap = await adminDb.collection('otps').doc('email_gateway').get();
+    if (adminDb) {
+      // 1. Try otps/email_gateway first
+      let docSnap = await adminDb.collection('otps').doc('email_gateway').get();
 
-    // 2. Fallback to system_settings/email_gateway
-    if (!docSnap.exists) {
-      docSnap = await adminDb.collection('system_settings').doc('email_gateway').get();
+      // 2. Fallback to system_settings/email_gateway
+      if (!docSnap.exists) {
+        docSnap = await adminDb.collection('system_settings').doc('email_gateway').get();
+      }
+
+      // 3. Fallbacks written by the Super Control plane
+      if (!docSnap.exists) {
+        docSnap = await adminDb.collection('system_settings').doc('smtp_config').get();
+      }
+      if (!docSnap.exists) {
+        docSnap = await adminDb.collection('system_settings').doc('smtp_settings').get();
+      }
+
+      if (docSnap.exists) {
+        data = docSnap.data();
+      }
+    } else {
+      // Fallback via Firestore REST API (works on Vercel without admin SDK credentials)
+      const projectId = firebaseConfig?.projectId || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
+      const apiKey = firebaseConfig?.apiKey || process.env.NEXT_PUBLIC_FIREBASE_API_KEY;
+      if (projectId && apiKey) {
+        try {
+          const endpoints = [
+            `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/otps/email_gateway?key=${apiKey}`,
+            `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/system_settings/smtp_config?key=${apiKey}`,
+          ];
+          for (const url of endpoints) {
+            const resp = await fetch(url, { headers: { 'Content-Type': 'application/json' }, cache: 'no-store' });
+            if (resp.ok) {
+              const json = await resp.json();
+              if (json?.fields) {
+                data = {
+                  user: json.fields.user?.stringValue || '',
+                  pass: json.fields.pass?.stringValue || '',
+                  host: json.fields.host?.stringValue || 'smtp.gmail.com',
+                  port: Number(json.fields.port?.integerValue || json.fields.port?.stringValue || 587),
+                  fromEmail: json.fields.fromEmail?.stringValue || '',
+                  fromName: json.fields.fromName?.stringValue || 'SGPC LEDGER',
+                };
+                break;
+              }
+            }
+          }
+        } catch (restErr: any) {
+          console.warn('[SMTP REST Sync Warning]:', restErr?.message || restErr);
+        }
+      }
     }
 
-    // 3. Fallbacks written by the Super Control plane
-    if (!docSnap.exists) {
-      docSnap = await adminDb.collection('system_settings').doc('smtp_config').get();
-    }
-    if (!docSnap.exists) {
-      docSnap = await adminDb.collection('system_settings').doc('smtp_settings').get();
-    }
-
-    if (!docSnap.exists) {
+    if (!data) {
       cloudSmtpCache = { fetchedAt: now, config: null };
       return null;
     }
 
-    const data = docSnap.data() || {};
     const user = String(data.user || '').trim();
     const pass = String(data.pass || '').replace(/[\s"'-]+/g, '');
     const host = String(data.host || 'smtp.gmail.com').trim();

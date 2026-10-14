@@ -585,6 +585,17 @@ export async function POST(req: Request) {
           { key: 'SGPC_FROM_NAME', value: cleanFromName, type: 'plain', target: ['production', 'preview', 'development'] },
         ];
 
+        // Also sync Firebase credentials to Vercel if available in process.env
+        if (process.env.FIREBASE_PROJECT_ID) {
+          envVarsToSync.push({ key: 'FIREBASE_PROJECT_ID', value: process.env.FIREBASE_PROJECT_ID, type: 'plain', target: ['production', 'preview', 'development'] });
+        }
+        if (process.env.FIREBASE_CLIENT_EMAIL) {
+          envVarsToSync.push({ key: 'FIREBASE_CLIENT_EMAIL', value: process.env.FIREBASE_CLIENT_EMAIL, type: 'plain', target: ['production', 'preview', 'development'] });
+        }
+        if (process.env.FIREBASE_PRIVATE_KEY) {
+          envVarsToSync.push({ key: 'FIREBASE_PRIVATE_KEY', value: process.env.FIREBASE_PRIVATE_KEY, type: 'secret', target: ['production', 'preview', 'development'] });
+        }
+
         let updatedCount = 0;
         let createdCount = 0;
 
