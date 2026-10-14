@@ -301,13 +301,15 @@ export function StaffDocumentsClient() {
               </TabsTrigger>
             )}
 
-            <TabsTrigger
-              value="all-documents"
-              className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-            >
-              <FileText className="h-3.5 w-3.5 text-primary" />
-              <span>All Documents ({allDocs.length})</span>
-            </TabsTrigger>
+            {canVerify && (
+              <TabsTrigger
+                value="all-documents"
+                className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+              >
+                <FileText className="h-3.5 w-3.5 text-primary" />
+                <span>All Documents ({allDocs.length})</span>
+              </TabsTrigger>
+            )}
 
             <TabsTrigger
               value="my-dossier"
@@ -317,13 +319,15 @@ export function StaffDocumentsClient() {
               <span>My Submissions ({myDocs.length})</span>
             </TabsTrigger>
 
-            <TabsTrigger
-              value="roster-dossier"
-              className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
-            >
-              <Users className="h-3.5 w-3.5 text-indigo-500" />
-              <span>Staff Roster Matrix</span>
-            </TabsTrigger>
+            {canVerify && (
+              <TabsTrigger
+                value="roster-dossier"
+                className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
+              >
+                <Users className="h-3.5 w-3.5 text-indigo-500" />
+                <span>Staff Roster Matrix</span>
+              </TabsTrigger>
+            )}
 
             <TabsTrigger
               value="profile-updates"

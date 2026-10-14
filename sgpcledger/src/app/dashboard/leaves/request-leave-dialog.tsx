@@ -56,8 +56,11 @@ export function RequestLeaveDialog({ triggerButton }: { triggerButton?: React.Re
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
-  const isHR = currentUserProfile?.role === 'hr' || currentUserProfile?.role === 'payroll_officer' || currentUserProfile?.assignedDuties?.['canManageLeaves'] === true;
-  const canApprove = !currentUserProfile?.assignedDuties || currentUserProfile?.assignedDuties['canApproveLeaves'] !== false || isAdmin || isBranch;
+  const isHR = currentUserProfile?.role === 'hr' || 
+               currentUserProfile?.role === 'payroll_officer' || 
+               currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
+               currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true;
+  const canApprove = isAdmin || isBranch || currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true;
 
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const videoRef = React.useRef<HTMLVideoElement>(null);

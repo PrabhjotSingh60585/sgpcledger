@@ -94,12 +94,20 @@ export function LeaveHubClient() {
     const isHR = currentUserProfile?.role === 'hr' || 
                  currentUserProfile?.role === 'payroll_officer' || 
                  currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
+                 currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true ||
                  currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
-    const canApprove = isAdmin || isBranch || hasPermission('canApproveLeaves', currentUserRole, currentUserProfile?.assignedDuties);
+    const canApprove = isAdmin || isBranch || currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true;
 
-    // Default tab based on role
+    // Default tab based on role and clearances
     const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-branch' : isHR ? 'stage1-hr' : 'my-requests';
     const [activeTab, setActiveTab] = React.useState<string>(defaultInitialTab);
+
+    // Keep activeTab aligned when clearances load or update
+    React.useEffect(() => {
+        if (!isAdmin && !isBranch && isHR) {
+            setActiveTab(prev => (prev === 'stage2-branch' || prev === 'my-requests') ? 'stage1-hr' : prev);
+        }
+    }, [isAdmin, isBranch, isHR]);
 
     // Advanced Filters
     const [statusFilter, setStatusFilter] = React.useState<string>('all');

@@ -24,6 +24,7 @@ import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { firestore } from '@/firebase/firebase';
 import { cn } from '@/lib/utils';
+import { hasPermission } from '@/lib/permission-presets';
 
 export function DispatchClient() {
   const { 
@@ -43,15 +44,42 @@ export function DispatchClient() {
     currentUser,
   } = useData();
 
+  const isAdmin = currentUserRole === 'admin';
+  const isBranch = currentUserRole === 'branch';
+  const can = (perm: string) => isAdmin || isBranch || hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
+
+  const canManageDispatch = can('canManageDispatch');
+  const canManageReceipt = can('canManageReceipt');
+  const canSyncGmail = can('canSyncGmail');
+
+  const availableTabs = React.useMemo(() => {
+    return [
+      { id: 'inbox', label: 'Internal Inbox', icon: Inbox },
+      canManageDispatch && { id: 'register', label: 'Outgoing Dispatch', icon: Send },
+      canManageReceipt && { id: 'incoming-dak', label: 'Inward DAK', icon: MailOpen },
+      { id: 'resolutions', label: 'Circulars / ਮਤੇ', icon: Building2 },
+      canManageDispatch && { id: 'editor', label: 'Letter Wizard', icon: FileText },
+      canSyncGmail && { id: 'google-hub', label: 'Google Hub', icon: Cloud },
+    ].filter(Boolean) as { id: string; label: string; icon: any }[];
+  }, [canManageDispatch, canManageReceipt, canSyncGmail]);
+
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab');
-  const [activeTab, setActiveTab] = React.useState(tabParam || 'register');
+  const defaultTab = availableTabs.some(t => t.id === tabParam) ? (tabParam as string) : (availableTabs[0]?.id || 'inbox');
+  const [activeTab, setActiveTab] = React.useState(defaultTab);
 
   React.useEffect(() => {
-    if (tabParam) {
+    if (tabParam && availableTabs.some(t => t.id === tabParam)) {
       setActiveTab(tabParam);
     }
-  }, [tabParam]);
+  }, [tabParam, availableTabs]);
+
+  React.useEffect(() => {
+    if (availableTabs.length > 0 && !availableTabs.some(t => t.id === activeTab)) {
+      setActiveTab(availableTabs[0].id);
+    }
+  }, [availableTabs, activeTab]);
+
   const [selectedLetter, setSelectedLetter] = React.useState<DispatchLetter | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
   const { toast } = useToast();
@@ -540,40 +568,25 @@ export function DispatchClient() {
         <div className="relative">
             <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
             <TabsList className="bg-transparent h-auto w-full flex flex-wrap justify-center gap-6 p-0">
-                <TabsTrigger value="inbox" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
-                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'inbox' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
-                        <div className="relative">
-                            <Inbox className="h-5 w-5" />
-                            {inboxLetters.length > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-destructive rounded-full flex items-center justify-center text-[8px] font-bold text-white">{inboxLetters.length}</span>}
-                        </div>
-                    </div>
-                    <span className="text-[10px] font-black uppercase tracking-widest">Internal Inbox</span>
-                </TabsTrigger>
-                <TabsTrigger value="register" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
-                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'register' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><Send className="h-5 w-5" /></div>
-                    <span className="text-[10px] font-black uppercase tracking-widest">Outgoing Dispatch</span>
-                </TabsTrigger>
-                <TabsTrigger value="incoming-dak" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
-                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'incoming-dak' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
-                        <div className="relative">
-                            <MailOpen className="h-5 w-5" />
-                            {receiptLetters && receiptLetters.length > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-emerald-600 rounded-full flex items-center justify-center text-[8px] font-bold text-white">{receiptLetters.length}</span>}
-                        </div>
-                    </div>
-                    <span className="text-[10px] font-black uppercase tracking-widest">Inward DAK</span>
-                </TabsTrigger>
-                <TabsTrigger value="resolutions" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
-                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'resolutions' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><Building2 className="h-5 w-5" /></div>
-                    <span className="text-[10px] font-black uppercase tracking-widest">Circulars / ਮਤੇ</span>
-                </TabsTrigger>
-                <TabsTrigger value="editor" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
-                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'editor' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><FileText className="h-5 w-5" /></div>
-                    <span className="text-[10px] font-black uppercase tracking-widest">{selectedLetter ? 'Modify Record' : 'Letter Wizard'}</span>
-                </TabsTrigger>
-                <TabsTrigger value="google-hub" className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1">
-                    <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === 'google-hub' ? "bg-primary text-white" : "bg-muted text-muted-foreground")}><Cloud className="h-5 w-5" /></div>
-                    <span className="text-[10px] font-black uppercase tracking-widest">Google Hub</span>
-                </TabsTrigger>
+                {availableTabs.map(tab => {
+                    const TabIcon = tab.icon;
+                    return (
+                        <TabsTrigger 
+                            key={tab.id}
+                            value={tab.id} 
+                            className="flex-1 min-w-[140px] max-w-[200px] flex flex-col items-center gap-2 bg-white dark:bg-slate-900 border-2 p-4 rounded-2xl transition-all duration-300 shadow-sm data-[state=active]:border-primary data-[state=active]:bg-primary/5 data-[state=active]:shadow-md data-[state=active]:-translate-y-1"
+                        >
+                            <div className={cn("h-10 w-10 rounded-xl flex items-center justify-center transition-colors", activeTab === tab.id ? "bg-primary text-white" : "bg-muted text-muted-foreground")}>
+                                <div className="relative">
+                                    <TabIcon className="h-5 w-5" />
+                                    {tab.id === 'inbox' && inboxLetters.length > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-destructive rounded-full flex items-center justify-center text-[8px] font-bold text-white">{inboxLetters.length}</span>}
+                                    {tab.id === 'incoming-dak' && receiptLetters && receiptLetters.length > 0 && <span className="absolute -top-2 -right-2 h-4 w-4 bg-emerald-600 rounded-full flex items-center justify-center text-[8px] font-bold text-white">{receiptLetters.length}</span>}
+                                </div>
+                            </div>
+                            <span className="text-[10px] font-black uppercase tracking-widest">{tab.label}</span>
+                        </TabsTrigger>
+                    );
+                })}
             </TabsList>
         </div>
 

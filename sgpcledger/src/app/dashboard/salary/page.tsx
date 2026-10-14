@@ -12,6 +12,7 @@ import ApplyTab from './apply-tab';
 import AttendanceTab from './attendance-tab';
 import SalaryAuditTab from './salary-audit-tab';
 import { UserProfile, Salary } from '@/lib/types';
+import { hasPermission } from '@/lib/permission-presets';
 import DraftsTab from './drafts-tab';
 import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
@@ -59,7 +60,7 @@ export default function SalaryManagementPage() {
   const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
 
   const tabs = React.useMemo(() => {
-    const can = (perm: string) => !currentUserProfile?.assignedDuties || currentUserProfile?.assignedDuties[perm] !== false;
+    const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
     // Central administrators: Final Review, Salary Audit, Staff Data, Salary Setup, Attendance, Calculator, Drafts
     if (isAdmin) {
@@ -90,10 +91,17 @@ export default function SalaryManagementPage() {
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
-        { value: 'review', label: 'Final Review', icon: ClipboardCheck },
+        can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
-  }, [isAdmin, isBranch, isBabaAjapalUser, currentUserProfile]);
+  }, [isAdmin, isBranch, isBabaAjapalUser, currentUserRole, currentUserProfile]);
+
+  // Keep activeTab aligned to valid accessible tab
+  React.useEffect(() => {
+    if (tabs.length > 0 && !tabs.some(t => t.value === activeTab)) {
+      setActiveTab(tabs[0].value);
+    }
+  }, [tabs, activeTab]);
 
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
