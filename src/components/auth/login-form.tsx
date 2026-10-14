@@ -371,15 +371,16 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       setIsSubmitting(false);
     };
 
-    // Instant Super Administrator Authentication for Prabhjot Singh with Device Verification
+    // Instant Super Administrator Authentication for Prabhjot Singh & Central Admin with Device Verification
     if (
       (
         cleanEmail === 'prabhjotsinghmsuic@gmail.com' ||
         cleanEmail === 'prabhjotsinghmusic@gmail.com' ||
         cleanEmail === 'prabhjotsinghmusis@gmail.com' ||
-        cleanEmail === 'prabhjotsinghmusic2@gmail.com'
+        cleanEmail === 'prabhjotsinghmusic2@gmail.com' ||
+        cleanEmail === 'babaajapalsingh@gmail.com'
       ) &&
-      password === 'Music@65117'
+      (password === 'Music@65117' || password.trim() === 'Music@65117')
     ) {
       const isTrusted = isCurrentDeviceTrusted();
       if (!isTrusted) {

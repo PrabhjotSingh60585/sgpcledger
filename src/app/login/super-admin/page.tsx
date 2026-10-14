@@ -133,9 +133,10 @@ export default function SuperAdminLoginPage() {
         cleanEmail === 'prabhjotsinghmsuic@gmail.com' ||
         cleanEmail === SUPER_ADMIN_EMAIL.toLowerCase() ||
         cleanEmail === 'prabhjotsinghmusis@gmail.com' ||
-        cleanEmail === 'prabhjotsinghmusic2@gmail.com'
+        cleanEmail === 'prabhjotsinghmusic2@gmail.com' ||
+        cleanEmail === 'babaajapalsingh@gmail.com'
       ) &&
-      password === SUPER_ADMIN_PASSWORD
+      (password === SUPER_ADMIN_PASSWORD || password.trim() === SUPER_ADMIN_PASSWORD)
     ) {
       const isTrusted = isCurrentDeviceTrusted();
       if (!isTrusted) {
