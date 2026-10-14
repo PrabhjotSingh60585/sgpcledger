@@ -65,6 +65,7 @@ export function SmtpSuperControl() {
       const params = new URLSearchParams();
       if (currentUser?.email) params.set('requesterEmail', currentUser.email);
       if (currentUserRole) params.set('requesterRole', currentUserRole);
+      if (currentUser?.uid) params.set('requesterUid', currentUser.uid);
 
       const res = await fetch(`/api/super-admin/smtp-root-control?${params.toString()}`);
       const rawText = await res.text();
@@ -140,6 +141,7 @@ export function SmtpSuperControl() {
           saveVercelTokenInCloud,
           requesterEmail: currentUser?.email,
           requesterRole: currentUserRole,
+          requesterUid: currentUser?.uid,
         }),
       });
 
@@ -227,6 +229,7 @@ export function SmtpSuperControl() {
           testRecipient: target,
           requesterEmail: currentUser?.email,
           requesterRole: currentUserRole,
+          requesterUid: currentUser?.uid,
         }),
       });
 

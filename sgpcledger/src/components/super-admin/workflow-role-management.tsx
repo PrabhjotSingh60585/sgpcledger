@@ -402,7 +402,7 @@ export function WorkflowRoleManagement() {
           // Record audit entry
           recordWorkflowAuditEntry({
             userId: currentUserProfile?.uid || 'super-admin',
-            userEmail: currentUserProfile?.email || 'prabhjotsinghmusis@gmail.com',
+            userEmail: currentUserProfile?.email || 'admin@sgpcledger.org',
             userName: currentUserProfile?.displayName || 'Super Administrator',
             userRole: 'super-admin',
             functionId: isAllSelected ? 'all' : selectedFunctionIds.join(','),

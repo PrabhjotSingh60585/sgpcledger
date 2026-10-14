@@ -264,10 +264,11 @@ export function getActiveSmtpCredentials(): {
   if (!fromEmail) fromEmail = envFile.SGPC_NOREPLY_EMAIL || envFile.GMAIL_USER || envFile.SMTP_USER || '';
   if (!fromName) fromName = envFile.SGPC_FROM_NAME || 'SGPC LEDGER';
 
-  // 4. Check permanent smtp-config.json and bundled fallback (host only — that
-  // file intentionally ships with empty user/pass so stale secrets can never
-  // shadow a real credential).
+  // 4. Check permanent smtp-config.json and bundled fallback
+  if (!user && permanentConfig?.user) user = permanentConfig.user;
+  if (!pass && permanentConfig?.pass) pass = permanentConfig.pass;
   if ((!host || host === 'smtp.gmail.com') && permanentConfig?.host) host = permanentConfig.host;
+  if (!port && permanentConfig?.port) port = Number(permanentConfig.port);
   if (!fromEmail && permanentConfig?.fromEmail) fromEmail = permanentConfig.fromEmail;
   if ((!fromName || fromName === 'SGPC LEDGER') && permanentConfig?.fromName) fromName = permanentConfig.fromName;
 

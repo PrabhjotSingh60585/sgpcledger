@@ -19,18 +19,30 @@ const AUTHORIZED_SUPER_ADMIN_EMAILS = [
   'prabhjotsinghmusic@gmail.com',
   'prabhjotsinghmsuic@gmail.com',
   'prabhjotsinghmusis@gmail.com',
+  'prabhjotsinghmusic2@gmail.com',
   'babaajapalsingh@gmail.com',
+  'sgpcledger@gmail.com',
 ];
 
-function isAuthorizedSuperAdmin(email?: string, role?: string): boolean {
-  if (!email && !role) return true; // Internal server call fallback
+const AUTHORIZED_SUPER_ADMIN_UIDS = [
+  '8zH7VYp5CzOTFTowKJiwcPf9f023',
+  'qfNmMOdLBFcvGv5whZusePkRSpF2',
+  'prabhjotsinghmusic-superadmin',
+  'c5krDomKW1eoQac5ErLAoz0WJzn1',
+  'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+];
+
+function isAuthorizedSuperAdmin(email?: string, role?: string, uid?: string): boolean {
+  if (!email && !role && !uid) return true; // Internal server call fallback
   const cleanEmail = (email || '').trim().toLowerCase();
   const cleanRole = (role || '').trim().toLowerCase();
-  return (
-    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail) ||
-    cleanRole === 'superadmin' ||
-    cleanRole === 'super-admin'
-  );
+  const cleanUid = (uid || '').trim();
+
+  if (cleanUid && AUTHORIZED_SUPER_ADMIN_UIDS.includes(cleanUid)) return true;
+  if (cleanEmail && AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail)) return true;
+  if (cleanRole === 'superadmin' || cleanRole === 'super-admin' || cleanRole === 'admin') return true;
+
+  return false;
 }
 
 function getBiometricConfigPath(): string {
@@ -52,8 +64,9 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const requesterEmail = searchParams.get('requesterEmail') || '';
     const requesterRole = searchParams.get('requesterRole') || '';
+    const requesterUid = searchParams.get('requesterUid') || '';
 
-    if (requesterEmail && !isAuthorizedSuperAdmin(requesterEmail, requesterRole)) {
+    if ((requesterEmail || requesterRole || requesterUid) && !isAuthorizedSuperAdmin(requesterEmail, requesterRole, requesterUid)) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: SMTP configuration is restricted to Super Admin only.' },
         { status: 403 }
@@ -170,10 +183,14 @@ export async function POST(req: Request) {
       saveVercelTokenInCloud = true,
       requesterEmail,
       requesterRole,
+      requesterUid,
     } = body;
 
     // Strict Super Admin Access Control for Setup & Testing
-    if (requesterEmail && !isAuthorizedSuperAdmin(requesterEmail, requesterRole)) {
+    if (
+      (requesterEmail || requesterRole || requesterUid) &&
+      !isAuthorizedSuperAdmin(requesterEmail, requesterRole, requesterUid)
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -650,6 +667,10 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error('Root SMTP Control Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({
+      success: false,
+      error: error?.message || 'Server error occurred during SMTP configuration sync.',
+      details: error?.stack || null,
+    });
   }
 }

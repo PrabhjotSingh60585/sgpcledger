@@ -523,6 +523,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       [
         '8zH7VYp5CzOTFTowKJiwcPf9f023',
         'qfNmMOdLBFcvGv5whZusePkRSpF2',
+        'c5krDomKW1eoQac5ErLAoz0WJzn1',
+        'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
       ].includes(cleanUid) ||
       currentUserProfile?.role === 'superadmin' ||
       currentUserProfile?.role === 'super-admin'

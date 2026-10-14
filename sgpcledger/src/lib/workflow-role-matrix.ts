@@ -590,13 +590,58 @@ export function hasWorkflowPermission(
   userRole: AppCanonicalRole | string
 ): boolean {
   // Super Admin always has full bypass authority
-  const cleanRole = userRole === 'superadmin' ? 'super-admin' : userRole === 'user' ? 'staff' : (userRole as AppCanonicalRole);
-  if (cleanRole === 'super-admin') return true;
+  const rawRole = (userRole || '').trim().toLowerCase();
+  if (rawRole === 'superadmin' || rawRole === 'super-admin') return true;
 
-  if (!matrix || !matrix.rules) return !FAIL_CLOSED_ACTIONS.has(action);
-  const rule = matrix.rules[functionId];
+  // Map application roles to matrix canonical roles
+  let cleanRole: AppCanonicalRole = 'staff';
+  if (rawRole === 'admin') cleanRole = 'admin';
+  else if (rawRole === 'branch' || rawRole === 'branch_manager') cleanRole = 'branch';
+  else if (rawRole === 'hr' || rawRole === 'payroll_officer') {
+    // HR & Payroll officers operate as branch/admin depending on module
+    cleanRole = ['salary', 'salary_approval', 'leaves', 'attendance', 'staff_documents'].includes(functionId)
+      ? 'branch'
+      : 'staff';
+  } else if (rawRole === 'staff' || rawRole === 'user') {
+    cleanRole = 'staff';
+  }
+
+  const activeMatrix = matrix || getLocalWorkflowRoleMatrix();
+  if (!activeMatrix || !activeMatrix.rules) return !FAIL_CLOSED_ACTIONS.has(action);
+
+  const rule = activeMatrix.rules[functionId];
   if (!rule || !rule.permissions) return !FAIL_CLOSED_ACTIONS.has(action);
 
   const allowedRoles = rule.permissions[action] || [];
   return allowedRoles.includes(cleanRole);
+}
+
+/**
+ * Checks whether an approval path configured for a function permits a specific role to approve/finalize
+ */
+export function isActionAllowedByApprovalPath(
+  rule: FunctionWorkflowRule | undefined,
+  action: 'approve' | 'finalize',
+  userRole: string
+): boolean {
+  const role = (userRole || '').trim().toLowerCase();
+  if (role === 'superadmin' || role === 'super-admin') return true;
+
+  if (!rule) return true;
+
+  if (action === 'approve') {
+    if (rule.requireAdminApproval && role !== 'admin') {
+      return false;
+    }
+    return true;
+  }
+
+  if (action === 'finalize') {
+    if (rule.requireSuperAdminFinalization) {
+      return role === 'superadmin' || role === 'super-admin';
+    }
+    return role === 'admin' || role === 'superadmin' || role === 'super-admin';
+  }
+
+  return true;
 }
