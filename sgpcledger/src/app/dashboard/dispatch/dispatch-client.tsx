@@ -44,7 +44,7 @@ export function DispatchClient() {
     currentUser,
   } = useData();
 
-  const isAdmin = currentUserRole === 'admin';
+  const isAdmin = currentUserRole === 'admin' || currentUserRole === 'super-admin' || currentUserRole === 'superadmin';
   const isBranch = currentUserRole === 'branch';
   const can = (perm: string) => isAdmin || isBranch || hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
@@ -272,7 +272,6 @@ export function DispatchClient() {
     }
   };
 
-  const isAdmin = currentUserRole === 'admin' || currentUserRole === 'super-admin';
   const myEntityId = isAdmin ? 'HEAD_OFFICE' : currentUserProfile?.branchId;
 
   const inboxLetters = React.useMemo(() => {
