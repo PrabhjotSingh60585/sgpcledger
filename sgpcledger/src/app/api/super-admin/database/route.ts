@@ -50,7 +50,7 @@ export async function GET(req: Request) {
 
     const adminDb = getAdminDb();
     if (!adminDb) {
-      return NextResponse.json({ success: false, error: 'Firebase Admin Database not initialized.' }, { status: 500 });
+      return NextResponse.json({ success: false, error: 'Firebase Admin Database not initialized in current environment.' }, { status: 200 });
     }
 
     const snap = await adminDb.collection(collectionName).limit(limitNum).get();
@@ -66,13 +66,23 @@ export async function GET(req: Request) {
       docs,
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.warn('[Database API GET Warning]:', error?.message || error);
+    return NextResponse.json({ success: false, error: error?.message || 'Failed to query database collection.' }, { status: 200 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const rawText = await req.text().catch(() => '');
+    let body: any = {};
+    try {
+      body = JSON.parse(rawText);
+    } catch (_) {
+      try {
+        body = JSON.parse(decodeURIComponent(rawText));
+      } catch (_) {}
+    }
+
     const { action, collection: collectionName, docId, data, requesterEmail, requesterUid, requesterRole } = body;
 
     if (!isAuthorizedOwner(requesterEmail, requesterUid, requesterRole)) {
@@ -84,7 +94,7 @@ export async function POST(req: Request) {
 
     const adminDb = getAdminDb();
     if (!adminDb) {
-      return NextResponse.json({ success: false, error: 'Firebase Admin Database not initialized.' }, { status: 500 });
+      return NextResponse.json({ success: false, error: 'Firebase Admin Database not initialized in current environment.' }, { status: 200 });
     }
 
     if (action === 'save_doc') {
@@ -105,6 +115,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ success: false, error: 'Unknown action specified.' }, { status: 400 });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    console.warn('[Database API POST Warning]:', error?.message || error);
+    return NextResponse.json({ success: false, error: error?.message || 'Server error processing database operation.' }, { status: 200 });
   }
 }
+
