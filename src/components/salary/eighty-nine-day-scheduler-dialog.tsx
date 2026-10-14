@@ -48,6 +48,7 @@ import {
   format89DayDate,
   format89DayShortDate,
   toDateString,
+  getFinancialYearStartDate,
 } from '@/lib/eighty-nine-days';
 import { Employee, EightyNineDayCycle, HolidayItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -451,17 +452,41 @@ export function EightyNineDaySchedulerDialog({
         <div className="p-6 space-y-6">
           {/* Top Controls Grid */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 shadow-sm">
-            {/* Start Date */}
+            {/* Start Date & Financial Year Presets */}
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-amber-500" /> Contract Start Date
-              </Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-amber-500" /> Contract Start Date
+                </Label>
+              </div>
               <Input
                 type="date"
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="h-10 rounded-xl font-bold bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white shadow-inner"
               />
+              <div className="flex items-center gap-1.5 pt-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setStartDate(getFinancialYearStartDate(new Date(), 'current'))}
+                  className="h-6 text-[10px] font-black px-2 rounded-lg border-amber-300 dark:border-amber-700 bg-amber-50/70 hover:bg-amber-100 text-amber-900 dark:text-amber-200"
+                  title="Start at Beginning of Current Financial Year (1st April)"
+                >
+                  <Sparkles className="w-2.5 h-2.5 mr-1 text-amber-600" /> Start of FY (1 Apr)
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setStartDate(getFinancialYearStartDate(new Date(), 'upcoming'))}
+                  className="h-6 text-[10px] font-bold px-2 rounded-lg text-slate-600 hover:bg-slate-100"
+                  title="Start at Upcoming Financial Year (Next 1st April)"
+                >
+                  Next FY
+                </Button>
+              </div>
             </div>
 
             {/* Number of Cycles */}

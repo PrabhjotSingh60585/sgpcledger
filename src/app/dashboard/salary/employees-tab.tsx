@@ -81,7 +81,7 @@ import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-do
 import { LinkStaffAccountDialog } from '@/components/staff-documents/link-staff-account-dialog';
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { EightyNineDaySchedulerDialog } from '@/components/salary/eighty-nine-day-scheduler-dialog';
-import { calculate89DayEndDate, format89DayShortDate } from '@/lib/eighty-nine-days';
+import { calculate89DayEndDate, format89DayShortDate, getFinancialYearStartDate } from '@/lib/eighty-nine-days';
 import { hasPermission } from '@/lib/permission-presets';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -348,18 +348,33 @@ function EmployeeFormContent({ form, employeeGroups, salaryStructures, shifts, p
                                 <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1 flex items-center justify-between">
                                     <span>Contract Start</span>
                                     {form.watch("contractType") === '89 Days' && (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                if (field.value) {
-                                                    const autoEnd = calculate89DayEndDate(field.value);
+                                        <div className="flex items-center gap-1.5">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    const fyStart = getFinancialYearStartDate(new Date(), 'current');
+                                                    const autoEnd = calculate89DayEndDate(fyStart);
+                                                    form.setValue("contractStartDate", fyStart, { shouldDirty: true });
                                                     form.setValue("contractEndDate", autoEnd, { shouldDirty: true });
-                                                }
-                                            }}
-                                            className="text-[9px] font-bold text-amber-600 hover:text-amber-700 underline"
-                                        >
-                                            Auto-Calc 89d
-                                        </button>
+                                                }}
+                                                className="text-[9px] font-black text-amber-800 bg-amber-100 hover:bg-amber-200 px-1.5 py-0.5 rounded shadow-xs"
+                                                title="Align with 1st April (Beginning of Financial Year)"
+                                            >
+                                                Start of FY (1 Apr)
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    if (field.value) {
+                                                        const autoEnd = calculate89DayEndDate(field.value);
+                                                        form.setValue("contractEndDate", autoEnd, { shouldDirty: true });
+                                                    }
+                                                }}
+                                                className="text-[9px] font-bold text-amber-600 hover:text-amber-700 underline"
+                                            >
+                                                Auto-Calc 89d
+                                            </button>
+                                        </div>
                                     )}
                                 </FormLabel>
                                 <FormControl>

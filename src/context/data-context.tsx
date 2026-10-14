@@ -1423,9 +1423,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         id: b.id || uuidv4()
       }));
       const benefitsTotal = processedBenefits.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+      
+      const isApproved = i.status === 'Approved' || i.isApproved === true;
       const newInc: Increment = {
         ...sanitizeUpdate(i),
         id,
+        status: isApproved ? 'Approved' : (i.status || 'Pending'),
+        isApproved,
         extraBenefits: processedBenefits,
         extraBenefitsTotal: benefitsTotal,
         newGrossAmount: Number(i.newAmount || 0) + benefitsTotal,
@@ -1433,12 +1437,17 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const upInc = [...(emp.increments || []), newInc];
       const updatePayload: any = {
         increments: upInc,
-        amount: i.newAmount
       };
-      if (i.payScaleName) updatePayload.payScaleName = i.payScaleName;
-      if (i.grade) updatePayload.grade = i.grade;
-      if (i.designation) updatePayload.designation = i.designation;
-      if (processedBenefits.length > 0) updatePayload.extraBenefits = processedBenefits;
+
+      // CRITICAL: Without approval, salary base MUST NOT change
+      if (isApproved) {
+        updatePayload.amount = i.newAmount;
+        if (i.payScaleName) updatePayload.payScaleName = i.payScaleName;
+        if (i.grade) updatePayload.grade = i.grade;
+        if (i.designation) updatePayload.designation = i.designation;
+        if (processedBenefits.length > 0) updatePayload.extraBenefits = processedBenefits;
+      }
+
       await updateDoc(doc(db, 'employees', eid), updatePayload);
     }
   }, [db, employees, sanitizeUpdate]);
@@ -1458,9 +1467,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const benefitsTotal = processedBenefits.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
       const newAmount = updates.newAmount !== undefined ? updates.newAmount : emp.increments[existingIndex].newAmount;
 
+      const existingInc = emp.increments[existingIndex];
+      const isApproved = updates.status === 'Approved' || updates.isApproved === true || (updates.status === undefined && (existingInc.status === 'Approved' || existingInc.isApproved === true));
+
       const updatedInc: Increment = {
-        ...emp.increments[existingIndex],
+        ...existingInc,
         ...sanitizeUpdate(updates),
+        status: isApproved ? 'Approved' : (updates.status || existingInc.status || 'Pending'),
+        isApproved,
         extraBenefits: processedBenefits,
         extraBenefitsTotal: benefitsTotal,
         newGrossAmount: Number(newAmount || 0) + benefitsTotal
@@ -1469,16 +1483,20 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const upInc = [...emp.increments];
       upInc[existingIndex] = updatedInc;
 
-      const sorted = [...upInc].sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
-      const latestInc = sorted[0];
+      // Find latest approved increment to ensure salary base reflects only approved increments
+      const approvedIncrements = upInc
+        .filter(inc => inc.status === 'Approved' || inc.isApproved === true)
+        .sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
 
       const updatePayload: any = { increments: upInc };
-      if (latestInc && latestInc.id === incrementId) {
-        updatePayload.amount = updatedInc.newAmount;
-        if (updatedInc.payScaleName) updatePayload.payScaleName = updatedInc.payScaleName;
-        if (updatedInc.grade) updatePayload.grade = updatedInc.grade;
-        if (updatedInc.designation) updatePayload.designation = updatedInc.designation;
-        if (processedBenefits.length > 0) updatePayload.extraBenefits = processedBenefits;
+      
+      if (approvedIncrements.length > 0) {
+        const latestApproved = approvedIncrements[0];
+        updatePayload.amount = latestApproved.newAmount;
+        if (latestApproved.payScaleName) updatePayload.payScaleName = latestApproved.payScaleName;
+        if (latestApproved.grade) updatePayload.grade = latestApproved.grade;
+        if (latestApproved.designation) updatePayload.designation = latestApproved.designation;
+        if (latestApproved.extraBenefits && latestApproved.extraBenefits.length > 0) updatePayload.extraBenefits = latestApproved.extraBenefits;
       }
 
       await updateDoc(doc(db, 'employees', eid), updatePayload);
@@ -1496,14 +1514,19 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       let targetGrade = emp.grade;
       let targetBenefits = emp.extraBenefits;
 
-      if (upInc.length > 0) {
-        const sorted = [...upInc].sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
-        const latest = sorted[0];
-        targetAmount = latest.newAmount;
-        targetPayScale = latest.payScaleName || emp.payScaleName;
-        targetGrade = latest.grade || emp.grade;
-        targetBenefits = latest.extraBenefits;
+      // Filter only APPROVED increments when determining the current active base rate
+      const approvedRemaining = upInc
+        .filter(inc => inc.status === 'Approved' || inc.isApproved === true)
+        .sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
+
+      if (approvedRemaining.length > 0) {
+        const latestApproved = approvedRemaining[0];
+        targetAmount = latestApproved.newAmount;
+        targetPayScale = latestApproved.payScaleName || emp.payScaleName;
+        targetGrade = latestApproved.grade || emp.grade;
+        targetBenefits = latestApproved.extraBenefits;
       } else {
+        // If no approved increments remain, fall back to the earliest previousAmount recorded or initial base
         const deleted = emp.increments.find(inc => inc.id === incrementId);
         if (deleted && deleted.previousAmount !== undefined) {
           targetAmount = deleted.previousAmount;
@@ -1528,9 +1551,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (db && employees) {
       const emp = employees.find(x => x.id === eid);
       if (!emp || !emp.increments) return;
+
+      let approvedIncItem: Increment | null = null;
       const upInc = emp.increments.map(inc => {
         if (inc.id === incrementId) {
-          return {
+          const updated: Increment = {
             ...inc,
             status: 'Approved' as const,
             isApproved: true,
@@ -1538,10 +1563,33 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
             approvedByName: approverName || currentUserProfile?.displayName || user?.email || 'Authorized Administrator',
             approvedAt: new Date().toISOString(),
           };
+          approvedIncItem = updated;
+          return updated;
         }
         return inc;
       });
-      await updateDoc(doc(db, 'employees', eid), { increments: upInc });
+
+      // Check all approved increments sorted by chronological effective date
+      const approvedSorted = upInc
+        .filter(inc => inc.status === 'Approved' || inc.isApproved === true)
+        .sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
+
+      const latestApproved = approvedSorted[0];
+
+      const updatePayload: any = { increments: upInc };
+
+      // When approved, update the employee's base salary to the latest approved increment!
+      if (latestApproved) {
+        updatePayload.amount = latestApproved.newAmount;
+        if (latestApproved.payScaleName) updatePayload.payScaleName = latestApproved.payScaleName;
+        if (latestApproved.grade) updatePayload.grade = latestApproved.grade;
+        if (latestApproved.designation) updatePayload.designation = latestApproved.designation;
+        if (latestApproved.extraBenefits && latestApproved.extraBenefits.length > 0) {
+          updatePayload.extraBenefits = latestApproved.extraBenefits;
+        }
+      }
+
+      await updateDoc(doc(db, 'employees', eid), updatePayload);
     }
   }, [db, employees, user, currentUserProfile]);
 

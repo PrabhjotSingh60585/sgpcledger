@@ -21,6 +21,8 @@ import {
   format89DayDate,
   format89DayShortDate,
   toDateString,
+  getFinancialYearStartDate,
+  calculate89DayEndDate,
 } from '@/lib/eighty-nine-days';
 import { Employee, EightyNineDayCycle, HolidayItem } from '@/lib/types';
 import { EightyNineDaySchedulerDialog } from './eighty-nine-day-scheduler-dialog';
@@ -29,6 +31,7 @@ interface EightyNineDayCardProps {
   employee?: Employee | null;
   startDate?: string;
   endDate?: string;
+  breakWorkingDays?: number;
   customHolidays?: (HolidayItem | string)[];
   onApplyDates?: (startDate: string, endDate: string, cycles?: EightyNineDayCycle[]) => void;
   branchName?: string;
@@ -39,6 +42,7 @@ export function EightyNineDayCard({
   employee,
   startDate,
   endDate,
+  breakWorkingDays = 2,
   customHolidays = [],
   onApplyDates,
   branchName,
@@ -53,10 +57,18 @@ export function EightyNineDayCard({
     return calculate89DayCycle({
       startDate: effectiveStart,
       cycleNumber: 1,
-      breakWorkingDays: 2,
+      breakWorkingDays: breakWorkingDays || 2,
       customHolidays,
     });
-  }, [effectiveStart, customHolidays]);
+  }, [effectiveStart, breakWorkingDays, customHolidays]);
+
+  const handleApplyFY = (mode: 'current' | 'upcoming' = 'current') => {
+    const fyStart = getFinancialYearStartDate(new Date(), mode);
+    const fyEnd = calculate89DayEndDate(fyStart);
+    if (onApplyDates) {
+      onApplyDates(fyStart, fyEnd);
+    }
+  };
 
   if (!currentCycle) return null;
 
@@ -74,22 +86,37 @@ export function EightyNineDayCard({
               {currentCycle.status === 'Active'
                 ? `Active Term (${currentCycle.remainingActiveDays} Days Remaining)`
                 : currentCycle.status === 'In Break'
-                ? 'Mandatory Working Break'
+                ? `Mandatory Break (${currentCycle.breakWorkingDaysCount} Working Days)`
                 : currentCycle.status}
             </span>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setSchedulerOpen(true)}
-            className="h-7 text-xs font-bold rounded-lg border-amber-300 dark:border-amber-700 bg-white/80 dark:bg-slate-900/80 hover:bg-amber-100 dark:hover:bg-amber-950/40 text-amber-900 dark:text-amber-200 flex items-center gap-1 shadow-sm"
-          >
-            <CalendarDays className="w-3.5 h-3.5 text-amber-600" />
-            Full Annual Schedule / Print
-            <ChevronRight className="w-3 h-3" />
-          </Button>
+          <div className="flex items-center gap-1.5">
+            {onApplyDates && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleApplyFY('current')}
+                className="h-7 text-xs font-black rounded-lg border-amber-300 dark:border-amber-700 bg-amber-50/80 hover:bg-amber-100 text-amber-900 dark:text-amber-200 flex items-center gap-1 shadow-xs"
+                title="Align contract with Start of Financial Year (1st April)"
+              >
+                <Calendar className="w-3 h-3 text-amber-600" />
+                Start of FY (1 Apr)
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSchedulerOpen(true)}
+              className="h-7 text-xs font-bold rounded-lg border-amber-300 dark:border-amber-700 bg-white/80 dark:bg-slate-900/80 hover:bg-amber-100 dark:hover:bg-amber-950/40 text-amber-900 dark:text-amber-200 flex items-center gap-1 shadow-sm"
+            >
+              <CalendarDays className="w-3.5 h-3.5 text-amber-600" />
+              Annual Schedule / Print
+              <ChevronRight className="w-3 h-3" />
+            </Button>
+          </div>
         </div>
 
         {/* Tenure Details Grid */}

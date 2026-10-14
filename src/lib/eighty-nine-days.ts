@@ -339,3 +339,24 @@ export function format89DayShortDate(dateStr: string | Date): string {
     return String(dateStr);
   }
 }
+
+/**
+ * Returns the Beginning of Financial Year date (1st April, YYYY-04-01).
+ * In Indian financial accounting (SGPC / Govt norm), FY runs April 1 to March 31.
+ * If mode is 'current', returns the April 1 of the ongoing FY.
+ * If mode is 'upcoming', returns the upcoming April 1.
+ */
+export function getFinancialYearStartDate(referenceDate: Date = new Date(), mode: 'current' | 'upcoming' = 'current'): string {
+  const year = referenceDate.getFullYear();
+  const month = referenceDate.getMonth(); // 0-indexed: 0 = Jan, 3 = April
+  
+  if (mode === 'upcoming') {
+    // If before April, upcoming FY starts this year April 1; else next year April 1
+    const fyYear = month < 3 ? year : year + 1;
+    return `${fyYear}-04-01`;
+  }
+  
+  // Current FY start date: if month >= April (3), current year; else previous year
+  const fyYear = month >= 3 ? year : year - 1;
+  return `${fyYear}-04-01`;
+}

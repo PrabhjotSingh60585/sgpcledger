@@ -705,6 +705,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
 
       if (showAdjustment && isEligibleForIncrements && (data.salaryAdjustment?.percentage || data.salaryAdjustment?.amount)) {
           const incrementId = uuidv4();
+          const isSalaryApproved = status === 'approved';
           const newIncrement: Increment = {
               id: incrementId,
               date: new Date().toISOString(),
@@ -714,7 +715,11 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
               changeType: (data.salaryAdjustment.amount || 0) > 0 ? 'fixed' : 'percentage',
               changeValue: (data.salaryAdjustment.amount || 0) > 0 ? data.salaryAdjustment.amount : data.salaryAdjustment.percentage,
               effectiveDate: new Date(data.year, data.month - 1, 1).toISOString(),
-              remarks: `Automated from Salary Hub (${data.month}/${data.year})`
+              remarks: `Automated from Salary Hub (${data.month}/${data.year})`,
+              status: isSalaryApproved ? 'Approved' : 'Pending',
+              isApproved: isSalaryApproved,
+              approvedAt: isSalaryApproved ? new Date().toISOString() : undefined,
+              approvedByName: isSalaryApproved ? (currentUserProfile?.displayName || 'Authorized Administrator') : undefined,
           };
           
           await addEmployeeIncrement(selectedEmployee.id, newIncrement);
