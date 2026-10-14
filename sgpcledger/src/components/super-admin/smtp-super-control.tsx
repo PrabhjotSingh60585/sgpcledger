@@ -67,7 +67,14 @@ export function SmtpSuperControl() {
       if (currentUserRole) params.set('requesterRole', currentUserRole);
 
       const res = await fetch(`/api/super-admin/smtp-root-control?${params.toString()}`);
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        console.warn(`[SMTP Super Control] Server returned non-JSON response (${res.status}):`, rawText.slice(0, 100));
+        return;
+      }
       if (data.success) {
         setStatusData(data.status);
         if (data.credentials) {
@@ -136,7 +143,18 @@ export function SmtpSuperControl() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          res.status >= 500
+            ? `Server Error (${res.status}): The server returned an HTML error page instead of JSON. Ensure the server is running.`
+            : `Network Error (${res.status}): Server returned unexpected non-JSON response.`
+        );
+      }
+
       if (data.success) {
         setCliCommand(data.cliCommand || '');
         let output = `🟢 [ROOT SYNC SUCCESS]: ${data.message}\n`;
@@ -212,7 +230,18 @@ export function SmtpSuperControl() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          res.status >= 500
+            ? `Server Error (${res.status}): Server returned an error page.`
+            : `Network Error (${res.status}): Unexpected response format.`
+        );
+      }
+
       if (data.success) {
         setDiagnosticOutput(
           `🟢 [TEST DISPATCH DELIVERED]\n` +
@@ -267,7 +296,18 @@ export function SmtpSuperControl() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          res.status >= 500
+            ? `Server Error (${res.status}): Server returned an error page.`
+            : `Network Error (${res.status}): Unexpected response format.`
+        );
+      }
+
       if (data.success) {
         setDiagnosticOutput(
           `🟢 [UNIVERSAL MULTI-WORKFLOW SUITE DELIVERED]\n` +
