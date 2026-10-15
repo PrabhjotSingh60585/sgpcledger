@@ -78,25 +78,34 @@ const ICON_MAP: Record<string, React.ElementType> = {
   GitPullRequest,
 };
 
-function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile; isTeamMemberRecord: boolean }) {
+export function UserPermissionsSheet({
+  user,
+  isTeamMemberRecord,
+  trigger,
+}: {
+  user: UserProfile;
+  isTeamMemberRecord: boolean;
+  trigger?: React.ReactNode;
+}) {
   const {
-    updateUserProfile,
-    updateTeamMember,
+    saveUserDutyPermissions,
     currentUserRole,
     userPermissionOverrides,
-    setUserPermissionOverride,
-    setUserPermissionOverridesBatch,
   } = useData();
   const { toast } = useToast();
   const [localDuties, setLocalDuties] = React.useState<Record<string, boolean>>(user.assignedDuties || {});
   const [localPresetId, setLocalPresetId] = React.useState<string>(user.assignedPresetId || '');
+  const [localSlideOverrides, setLocalSlideOverrides] = React.useState<Record<string, boolean>>({});
   const [isSaving, setIsSaving] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
 
-  // Sync state when user prop changes
+  // Sync state when user prop changes or sheet opens
   React.useEffect(() => {
     setLocalDuties(user.assignedDuties || {});
     setLocalPresetId(user.assignedPresetId || '');
-  }, [user]);
+    const userOverrides = userPermissionOverrides[user.uid] || {};
+    setLocalSlideOverrides(userOverrides);
+  }, [user, userPermissionOverrides, open]);
 
   const summary = React.useMemo(() => getDutySummary(localDuties), [localDuties]);
   const matchedPreset = React.useMemo(() => {
@@ -113,59 +122,94 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
     if (preset) {
       const nextDuties = { ...preset.duties };
       setLocalDuties(nextDuties);
-
-      // Automatically sync slide feature visibility with preset duties in batch
-      const slideBatchUpdates = deriveSlideBatchFromDuties(nextDuties);
-      setUserPermissionOverridesBatch(user.uid, slideBatchUpdates).catch((err) => {
-        console.warn('Batch slide sync error:', err);
-      });
+      const derivedSlides = deriveSlideBatchFromDuties(nextDuties);
+      setLocalSlideOverrides((prev) => ({ ...prev, ...derivedSlides }));
 
       toast({
         title: 'Template Applied',
-        description: `Applied ${preset.name} duty template. Click Save Permissions to persist.`,
+        description: `Applied ${preset.name} template. Click "Save Permissions" to persist changes to the database.`,
       });
     }
   };
 
-  const handleToggle = (dutyId: string, checked: boolean) => {
+  const handleToggleDuty = (dutyId: string, checked: boolean, catFeatureId?: string) => {
     setLocalDuties((prev) => {
       const updated = { ...prev, [dutyId]: checked };
-      // Also update preset selection if it deviates
       return updated;
     });
+
+    const targetFeatureId = catFeatureId || DUTY_TO_FEATURE_MAP[dutyId];
+    if (targetFeatureId) {
+      if (checked) {
+        setLocalSlideOverrides((prev) => ({ ...prev, [targetFeatureId]: true }));
+      }
+    }
+  };
+
+  const handleSelectAllCategory = (category: typeof DUTY_CATEGORIES[number], selectAll: boolean) => {
+    setLocalDuties((prev) => {
+      const next = { ...prev };
+      category.items.forEach((item) => {
+        next[item.id] = selectAll;
+      });
+      return next;
+    });
+
+    if (category.featureId) {
+      setLocalSlideOverrides((prev) => ({
+        ...prev,
+        [category.featureId!]: selectAll,
+      }));
+    }
+  };
+
+  const handleGlobalSelectAll = (enableAll: boolean) => {
+    setLocalDuties((prev) => {
+      const next = { ...prev };
+      DUTY_CATEGORIES.forEach((cat) => {
+        cat.items.forEach((item) => {
+          next[item.id] = enableAll;
+        });
+      });
+      return next;
+    });
+
+    const allSlides: Record<string, boolean> = {};
+    STAFF_SLIDE_FEATURES.forEach(({ id }) => {
+      allSlides[id] = enableAll;
+    });
+    setLocalSlideOverrides(allSlides);
+    if (!enableAll) {
+      setLocalPresetId('');
+    }
   };
 
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      const updates = {
-        assignedDuties: localDuties,
-        assignedPresetId: localPresetId || undefined,
+      // Ensure slide overrides mirror active duties
+      const derivedSlides = deriveSlideBatchFromDuties(localDuties);
+      const combinedSlideUpdates = {
+        ...derivedSlides,
+        ...localSlideOverrides,
       };
 
-      // Ensure slide overrides mirror active duties on final save in one single batch
-      const slideBatchUpdates = deriveSlideBatchFromDuties(localDuties);
-
-      await setUserPermissionOverridesBatch(user.uid, slideBatchUpdates).catch((err) => {
-        console.warn('Batch slide overrides error:', err);
+      await saveUserDutyPermissions({
+        userId: user.uid,
+        assignedDuties: localDuties,
+        assignedPresetId: localPresetId || null,
+        slideUpdates: combinedSlideUpdates,
       });
 
-      // Persist across both profile and teamMember records to guarantee immediate consistency
-      if (isTeamMemberRecord) {
-        await updateTeamMember(user.uid, updates);
-        await updateUserProfile(updates, user.uid).catch(() => {});
-      } else {
-        await updateUserProfile(updates, user.uid);
-        await updateTeamMember(user.uid, updates).catch(() => {});
-      }
       toast({
-        title: 'Permissions Saved',
-        description: `Duties and slide visibility updated for ${user.displayName || user.email}.`,
+        title: 'Permissions Saved Successfully 🟢',
+        description: `Duty assignments and module access updated permanently for ${user.displayName || user.email}.`,
       });
+      setOpen(false);
     } catch (e) {
       toast({
         variant: 'destructive',
-        title: 'Error',
+        title: 'Error Saving Permissions',
         description: e instanceof Error ? e.message : 'Failed to save permissions.',
       });
     } finally {
@@ -174,29 +218,33 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
   };
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" className="w-full justify-between hover:bg-primary/5 group h-16 rounded-2xl px-4">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-black text-sm shadow-inner">
-              {(user.displayName || user.email || '?').charAt(0).toUpperCase()}
-            </div>
-            <div className="text-left">
-              <div className="flex items-center gap-2">
-                <p className="text-sm font-black uppercase tracking-tight text-slate-900">{user.displayName || user.email}</p>
-                {matchedPreset && (
-                  <Badge variant="outline" className="text-[9px] font-bold border-primary/30 text-primary py-0 px-2 h-5">
-                    {matchedPreset.name}
-                  </Badge>
-                )}
+        {trigger ? (
+          trigger
+        ) : (
+          <Button variant="ghost" className="w-full justify-between hover:bg-primary/5 group h-16 rounded-2xl px-4">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-black text-sm shadow-inner">
+                {(user.displayName || user.email || '?').charAt(0).toUpperCase()}
               </div>
-              <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">
-                {user.designation || 'Staff Member'} • {summary.activeCount} / {summary.totalCount} Duties Active
-              </p>
+              <div className="text-left">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-black uppercase tracking-tight text-slate-900">{user.displayName || user.email}</p>
+                  {matchedPreset && (
+                    <Badge variant="outline" className="text-[9px] font-bold border-primary/30 text-primary py-0 px-2 h-5">
+                      {matchedPreset.name}
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">
+                  {user.designation || 'Staff Member'} • {summary.activeCount} / {summary.totalCount} Duties Active
+                </p>
+              </div>
             </div>
-          </div>
-          <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform opacity-30" />
-        </Button>
+            <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform opacity-30" />
+          </Button>
+        )}
       </SheetTrigger>
       <SheetContent className="sm:max-w-xl flex flex-col p-0 text-slate-900 border-none shadow-2xl rounded-l-[3rem]">
         <SheetHeader className="p-8 pb-6 border-b bg-gradient-to-br from-primary/10 via-amber-500/5 to-transparent text-slate-900">
@@ -205,8 +253,8 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
               {(user.displayName || '?').charAt(0).toUpperCase()}
             </div>
             <div className="space-y-1 text-left">
-              <SheetTitle className="text-2xl font-black tracking-tight text-slate-900 uppercase">Manage Permissions</SheetTitle>
-              <SheetDescription className="font-medium text-slate-600">{user.displayName} • {user.email}</SheetDescription>
+              <SheetTitle className="text-2xl font-black tracking-tight text-slate-900 uppercase">Manage Staff Permissions</SheetTitle>
+              <SheetDescription className="font-medium text-slate-600">{user.displayName || user.name} • {user.email}</SheetDescription>
               <div className="flex items-center gap-2 pt-1">
                 <Badge className="text-[10px] font-black uppercase bg-primary/10 text-primary border-none">
                   {summary.activeCount} / {summary.totalCount} Clearances Granted
@@ -215,8 +263,8 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
             </div>
           </div>
 
-          {/* Quick Predefined Preset Selector */}
-          <div className="mt-4 p-4 rounded-2xl bg-background/80 border text-left space-y-2">
+          {/* Quick Predefined Preset Selector & Global Select All / Clear All */}
+          <div className="mt-4 p-4 rounded-2xl bg-background/80 border text-left space-y-3">
             <div className="flex items-center justify-between">
               <Label className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5 text-amber-500" />
@@ -243,6 +291,31 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
                 ))}
               </SelectContent>
             </Select>
+
+            {/* Global Actions */}
+            <div className="flex items-center justify-between pt-1 border-t text-[11px]">
+              <span className="font-bold text-muted-foreground">Global Selection:</span>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleGlobalSelectAll(true)}
+                  className="h-7 text-[10px] font-black rounded-lg px-2.5 bg-primary/5 hover:bg-primary/10 text-primary border-primary/20"
+                >
+                  Select All Duties
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleGlobalSelectAll(false)}
+                  className="h-7 text-[10px] font-bold rounded-lg px-2 text-muted-foreground hover:text-destructive"
+                >
+                  Clear All
+                </Button>
+              </div>
+            </div>
           </div>
         </SheetHeader>
         
@@ -252,8 +325,10 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
             {DUTY_CATEGORIES.map((category) => {
               const IconComp = ICON_MAP[category.iconName] || LayoutGrid;
               const catActiveCount = category.items.filter((item) => localDuties[item.id] === true).length;
+              const catTotalCount = category.items.length;
+              const isAllCatSelected = catActiveCount === catTotalCount;
               const catFeatureId = category.featureId;
-              const isSlideExplicitlyHidden = catFeatureId ? userPermissionOverrides[user.uid]?.[catFeatureId] === false : false;
+              const isSlideExplicitlyHidden = catFeatureId ? localSlideOverrides[catFeatureId] === false : false;
 
               return (
                 <div key={category.id} className="space-y-4 rounded-2xl border p-4 bg-card/40">
@@ -266,8 +341,8 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
                         <h3 className="text-xs font-black uppercase tracking-[0.15em]">{category.label}</h3>
                         {catFeatureId && (
                           <p className="text-[10px] text-muted-foreground">
-                            Sidebar Slide: {catActiveCount > 0 && !isSlideExplicitlyHidden ? (
-                              <span className="text-emerald-600 font-bold">Visible on Desk</span>
+                            Sidebar Module: {catActiveCount > 0 && !isSlideExplicitlyHidden ? (
+                              <span className="text-emerald-600 font-bold">Authorized & Visible</span>
                             ) : (
                               <span className="text-slate-400 font-semibold">Hidden (No duties assigned)</span>
                             )}
@@ -275,24 +350,30 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
                         )}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 self-start sm:self-auto">
+                    <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
+                      {/* Category Select All / Deselect All Toggle */}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleSelectAllCategory(category, !isAllCatSelected)}
+                        className="h-6 text-[9px] font-bold rounded-md px-2 border-dashed border-primary/40 text-primary hover:bg-primary/10"
+                      >
+                        {isAllCatSelected ? 'Deselect Category' : 'Select Category'}
+                      </Button>
+
                       {catFeatureId && ['branch', 'admin', 'superadmin'].includes(currentUserRole) && (user.role === 'user' || user.role === 'staff') && (
                         <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-muted/60 text-[10px] font-bold">
-                          <span>Slide:</span>
+                          <span>Module Tab:</span>
                           <Switch
                             id={`slide-${user.uid}-${catFeatureId}`}
                             checked={!isSlideExplicitlyHidden && catActiveCount > 0}
                             disabled={catActiveCount === 0 || isSaving}
-                            onCheckedChange={async (checked) => {
-                              try {
-                                await setUserPermissionOverride(user.uid, catFeatureId, checked ? true : false);
-                                toast({
-                                  title: `Slide ${checked ? 'Enabled' : 'Hidden'}`,
-                                  description: `Updated slide visibility for ${category.label}.`,
-                                });
-                              } catch (e) {
-                                toast({ variant: 'destructive', title: 'Error', description: 'Failed to update slide.' });
-                              }
+                            onCheckedChange={(checked) => {
+                              setLocalSlideOverrides((prev) => ({
+                                ...prev,
+                                [catFeatureId]: checked,
+                              }));
                             }}
                             className="scale-75"
                           />
@@ -321,28 +402,8 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
                         <Switch
                           id={`duty-${user.uid}-${item.id}`}
                           checked={localDuties[item.id] === true}
-                          onCheckedChange={async (checked) => {
-                            handleToggle(item.id, checked);
-
-                            const targetFeatureId = catFeatureId || DUTY_TO_FEATURE_MAP[item.id];
-                            if (targetFeatureId) {
-                              if (!checked) {
-                                // Check if any other duty mapped to this category / feature remains active
-                                const remainingActive = Object.entries(localDuties).some(
-                                  ([dId, isActive]) => dId !== item.id && isActive === true && (DUTY_TO_FEATURE_MAP[dId] === targetFeatureId || category.items.some(ci => ci.id === dId))
-                                );
-                                if (!remainingActive) {
-                                  try {
-                                    await setUserPermissionOverride(user.uid, targetFeatureId, false);
-                                  } catch (_) {}
-                                }
-                              } else {
-                                // If a duty is enabled, ensure the slide is visible
-                                try {
-                                  await setUserPermissionOverride(user.uid, targetFeatureId, true);
-                                } catch (_) {}
-                              }
-                            }
+                          onCheckedChange={(checked) => {
+                            handleToggleDuty(item.id, checked, catFeatureId);
                           }}
                           disabled={isSaving}
                           className="data-[state=checked]:bg-primary shrink-0"
@@ -359,7 +420,7 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
         <SheetFooter className="p-6 border-t bg-muted/5">
           <Button className="w-full h-13 text-sm font-black uppercase tracking-widest shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleSave} disabled={isSaving}>
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            Save Permissions
+            Save Permissions Permanently
           </Button>
         </SheetFooter>
       </SheetContent>

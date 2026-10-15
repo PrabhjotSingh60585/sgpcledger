@@ -62,6 +62,7 @@ import {
   Contact,
   Ticket,
   ScrollText,
+  Clock,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';

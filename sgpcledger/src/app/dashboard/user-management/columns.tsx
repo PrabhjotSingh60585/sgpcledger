@@ -5,6 +5,7 @@ import type { Branch, Employee, TeamMember } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { EditUserDialog } from '@/components/user-management/edit-user-dialog';
 import { EditUserPasswordDialog } from '@/components/user-management/edit-user-password-dialog';
+import { UserPermissionsSheet } from '@/app/dashboard/user-management/permissions-tab';
 import {
   Dialog,
   DialogContent,
@@ -359,6 +360,33 @@ export const userManagementColumns = (
 
       return (
         <div className="flex items-center gap-2 justify-end">
+          <UserPermissionsSheet
+            user={{
+              uid: member.id,
+              displayName: member.name,
+              name: member.name,
+              email: member.email,
+              role: member.role === 'admin' ? 'admin' : 'user',
+              designation: member.role,
+              branchId: member.branchId,
+              branchCode: member.branchCode,
+              createdBy: member.createdBy,
+              assignedDuties: member.assignedDuties,
+              assignedPresetId: member.assignedPresetId,
+              status: member.status,
+            }}
+            isTeamMemberRecord={true}
+            trigger={
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-xl shadow-sm hover:border-primary hover:text-primary text-primary/80"
+                title="Manage Duties & Permissions"
+              >
+                <ShieldCheck className="h-4 w-4" />
+              </Button>
+            }
+          />
           <EmployeeDocumentsDialog
             employee={pseudoEmployee}
             trigger={

@@ -37,6 +37,12 @@ interface DataContextType {
   userPermissionOverrides: UserPermissionOverrides;
   setUserPermissionOverride: (userId: string, featureId: string, value: boolean | null) => Promise<void>;
   setUserPermissionOverridesBatch: (userId: string, updates: Record<string, boolean>) => Promise<void>;
+  saveUserDutyPermissions: (params: {
+    userId: string;
+    assignedDuties: Record<string, boolean>;
+    assignedPresetId?: string | null;
+    slideUpdates?: Record<string, boolean>;
+  }) => Promise<void>;
   currentBranchId: string | null;
   allUsers: UserProfile[];
   safeUsers: UserProfile[];
@@ -2349,6 +2355,32 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       if (!response.ok || !result?.success) {
         throw new Error(result?.error || 'Could not update slide visibility.');
       }
+    },
+    saveUserDutyPermissions: async ({ userId, assignedDuties, assignedPresetId, slideUpdates }: {
+      userId: string;
+      assignedDuties: Record<string, boolean>;
+      assignedPresetId?: string | null;
+      slideUpdates?: Record<string, boolean>;
+    }) => {
+      if (!user) throw new Error('Sign in again before updating duty permissions.');
+      const token = await user.getIdToken();
+      const response = await fetch('/api/user-permissions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          userId,
+          assignedDuties,
+          assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
+          updates: slideUpdates,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || 'Could not save user duty permissions.');
+      }
     }
   };
 
@@ -2381,6 +2413,7 @@ const defaultFallbackContext: DataContextType = {
   userPermissionOverrides: {},
   setUserPermissionOverride: async () => {},
   setUserPermissionOverridesBatch: async () => {},
+  saveUserDutyPermissions: async () => {},
   currentBranchId: null,
   allUsers: [],
   safeUsers: [],

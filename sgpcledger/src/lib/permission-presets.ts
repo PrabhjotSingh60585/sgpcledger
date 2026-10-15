@@ -662,8 +662,11 @@ export function isFeatureAuthorized(
     }
   }
 
-  // Universal features accessible to all authenticated staff
-  if (['configuration', 'feedback'].includes(featureId)) return true;
+  // Settings and feedback features
+  if (featureId === 'feedback') return true;
+  if (featureId === 'configuration') {
+    return assignedDuties?.canAccessSettings === true;
+  }
 
   return false;
 }
