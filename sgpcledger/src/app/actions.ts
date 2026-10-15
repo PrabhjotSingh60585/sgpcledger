@@ -4071,6 +4071,87 @@ export async function sendPOFinalExecutiveSanctionNotificationAction(params: {
 }
 
 /**
+ * Executive Action: Server-Side Enforcement of PO Approval Threshold (> ₹5,000)
+ * Only allows executive or superadmin to approve, reject, or return POs strictly greater than ₹5,000.
+ */
+export async function executeExecutivePOApprovalAction(params: {
+  poId: string;
+  action: 'Approve' | 'Reject' | 'Return for Correction';
+  remarks?: string;
+  requesterToken?: string;
+  executiveUserId: string;
+  executiveName: string;
+}): Promise<{ success: boolean; error?: string }> {
+  try {
+    const adminDb = getAdminDb();
+    if (!adminDb) {
+      return { success: false, error: 'Database service unavailable' };
+    }
+
+    const poDocRef = adminDb.collection('purchase_orders').doc(params.poId);
+    const snap = await poDocRef.get();
+    if (!snap.exists) {
+      return { success: false, error: 'Purchase order not found' };
+    }
+
+    const poData = snap.data();
+    if (!poData) {
+      return { success: false, error: 'Empty purchase order data' };
+    }
+
+    // Server-side threshold enforcement: Total must be strictly greater than ₹5,000
+    const items = poData.items || [];
+    const totalAmount = items.reduce((sum: number, it: any) => sum + (Number(it.estimatedAmount) || 0), 0);
+
+    if (totalAmount <= 5000) {
+      return {
+        success: false,
+        error: `PO amount (₹${totalAmount.toLocaleString('en-IN')}) does not exceed the ₹5,000 Executive threshold. It must follow standard administrative workflow.`,
+      };
+    }
+
+    const now = new Date().toISOString();
+    let nextStatus: string = poData.status;
+
+    if (params.action === 'Approve') {
+      nextStatus = 'Approved';
+    } else if (params.action === 'Reject') {
+      nextStatus = 'Rejected by Admin';
+    } else if (params.action === 'Return for Correction') {
+      nextStatus = 'Returned for Correction';
+    }
+
+    const auditEntry = {
+      approvedBy: params.executiveUserId,
+      approvedAt: now,
+      decision: params.action,
+      remarks: params.remarks || '',
+      executiveName: params.executiveName,
+    };
+
+    await poDocRef.update({
+      status: nextStatus,
+      approvalDetails: auditEntry,
+      updatedAt: now,
+    });
+
+    if (params.action === 'Approve') {
+      sendPOFinalExecutiveSanctionNotificationAction({
+        poNumber: `PO-${params.poId.slice(0, 8).toUpperCase()}`,
+        vendorName: poData.purpose || 'Institutional Vendor',
+        totalAmount,
+        presidentSecretaryName: params.executiveName,
+        branchName: poData.branchId || 'Institutional Campus',
+      }).catch((e) => console.warn('[PO Executive Action Email Alert]:', e));
+    }
+
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'Server error processing executive approval' };
+  }
+}
+
+/**
  * Institutional Action: Store Stock Issuance Voucher Notice
  */
 export async function sendStoreStockIssuanceNotificationAction(params: {

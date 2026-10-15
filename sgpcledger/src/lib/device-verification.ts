@@ -176,6 +176,163 @@ export function revokeDeviceTrust(deviceId?: string): void {
 }
 
 /**
+ * Allowed Device Record (Managed by Super Admin)
+ */
+export interface AllowedDevice {
+  id: string;
+  deviceId: string;
+  macAddress?: string;
+  terminalName: string;
+  assignedUser?: string;
+  branchName?: string;
+  addedAt: string;
+  status: 'active' | 'blocked';
+  notes?: string;
+}
+
+export const STORAGE_KEY_ALLOWED_DEVICES = 'sgpc_allowed_hardware_terminals';
+export const STORAGE_KEY_DEVICE_POLICY = 'sgpc_device_restriction_policy';
+
+export interface DeviceRestrictionPolicy {
+  enforceDeviceRestriction: boolean;
+  blockUnauthorizedTerminals: boolean;
+  allowSuperAdminBypass: boolean;
+}
+
+/**
+ * Fetch list of allowed hardware devices / MAC addresses
+ */
+export function getAllowedDevices(): AllowedDevice[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_ALLOWED_DEVICES);
+    if (!raw) return [];
+    return JSON.parse(raw);
+  } catch (_) {
+    return [];
+  }
+}
+
+/**
+ * Save / Update allowed hardware device / MAC address
+ */
+export function saveAllowedDevice(device: Omit<AllowedDevice, 'id' | 'addedAt'> & { id?: string }): AllowedDevice[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const list = getAllowedDevices();
+    const existingIndex = list.findIndex(
+      (d) => (device.id && d.id === device.id) || d.deviceId.trim().toUpperCase() === device.deviceId.trim().toUpperCase()
+    );
+
+    const record: AllowedDevice = {
+      id: device.id || `dev_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      deviceId: device.deviceId.trim().toUpperCase(),
+      macAddress: device.macAddress ? device.macAddress.trim().toUpperCase() : undefined,
+      terminalName: device.terminalName.trim(),
+      assignedUser: device.assignedUser?.trim() || undefined,
+      branchName: device.branchName?.trim() || undefined,
+      addedAt: new Date().toISOString(),
+      status: device.status || 'active',
+      notes: device.notes?.trim() || undefined,
+    };
+
+    if (existingIndex >= 0) {
+      list[existingIndex] = { ...list[existingIndex], ...record };
+    } else {
+      list.push(record);
+    }
+
+    localStorage.setItem(STORAGE_KEY_ALLOWED_DEVICES, JSON.stringify(list));
+    return list;
+  } catch (_) {
+    return [];
+  }
+}
+
+/**
+ * Remove allowed device from whitelist
+ */
+export function removeAllowedDevice(idOrDeviceId: string): AllowedDevice[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const list = getAllowedDevices().filter(
+      (d) => d.id !== idOrDeviceId && d.deviceId.toUpperCase() !== idOrDeviceId.toUpperCase()
+    );
+    localStorage.setItem(STORAGE_KEY_ALLOWED_DEVICES, JSON.stringify(list));
+    return list;
+  } catch (_) {
+    return [];
+  }
+}
+
+/**
+ * Get device restriction policy
+ */
+export function getDeviceRestrictionPolicy(): DeviceRestrictionPolicy {
+  if (typeof window === 'undefined') {
+    return { enforceDeviceRestriction: false, blockUnauthorizedTerminals: false, allowSuperAdminBypass: true };
+  }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_DEVICE_POLICY);
+    if (!raw) {
+      return { enforceDeviceRestriction: false, blockUnauthorizedTerminals: false, allowSuperAdminBypass: true };
+    }
+    return JSON.parse(raw);
+  } catch (_) {
+    return { enforceDeviceRestriction: false, blockUnauthorizedTerminals: false, allowSuperAdminBypass: true };
+  }
+}
+
+/**
+ * Save device restriction policy
+ */
+export function saveDeviceRestrictionPolicy(policy: Partial<DeviceRestrictionPolicy>): DeviceRestrictionPolicy {
+  if (typeof window === 'undefined') return { enforceDeviceRestriction: false, blockUnauthorizedTerminals: false, allowSuperAdminBypass: true };
+  try {
+    const current = getDeviceRestrictionPolicy();
+    const updated = { ...current, ...policy };
+    localStorage.setItem(STORAGE_KEY_DEVICE_POLICY, JSON.stringify(updated));
+    return updated;
+  } catch (_) {
+    return { enforceDeviceRestriction: false, blockUnauthorizedTerminals: false, allowSuperAdminBypass: true };
+  }
+}
+
+/**
+ * Validate whether a device ID / MAC address is allowed to log in
+ */
+export function isDeviceAllowedToLogin(deviceId?: string, macAddress?: string): { allowed: boolean; reason?: string } {
+  const policy = getDeviceRestrictionPolicy();
+  if (!policy.enforceDeviceRestriction) {
+    return { allowed: true };
+  }
+
+  const idToCheck = (deviceId || getOrCreateDeviceId()).trim().toUpperCase();
+  const macToCheck = (macAddress || '').trim().toUpperCase();
+
+  const allowedList = getAllowedDevices();
+  if (allowedList.length === 0) {
+    // If enforcement is on but no devices have been registered yet, permit current device to avoid locking out the system
+    return { allowed: true };
+  }
+
+  const matched = allowedList.find(
+    (d) =>
+      d.status === 'active' &&
+      (d.deviceId.toUpperCase() === idToCheck || (macToCheck && d.macAddress && d.macAddress.toUpperCase() === macToCheck))
+  );
+
+  if (!matched) {
+    return {
+      allowed: false,
+      reason: `Unauthorized Hardware Terminal (${idToCheck}). Only devices pre-approved by the Super Administrator are permitted to access this portal.`,
+    };
+  }
+
+  return { allowed: true };
+}
+
+/**
  * List all trusted devices
  */
 export function getTrustedDevicesList(): any[] {

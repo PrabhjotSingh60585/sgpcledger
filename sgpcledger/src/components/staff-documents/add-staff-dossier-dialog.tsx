@@ -282,7 +282,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
       aadhaarNumber: emp.aadhaarNumber || '',
       panNumber: emp.panNumber || '',
 
-      facultyType: (emp.facultyType as any) || (emp.isDriver || emp.designation?.toLowerCase().includes('driver') ? 'Driver' : 'Teaching'),
+      facultyType: (emp.facultyType as any) || (emp.isDriver || emp.designation?.toLowerCase().includes('driver') ? 'Driver' : (emp.subjects && emp.subjects.length > 0 ? 'Teaching' : (emp.facultyType || 'Teaching'))),
       appointmentType: (emp.appointmentType as any) || (emp.contractType as any) || 'Regular',
       contractStartDate: emp.contractStartDate ? emp.contractStartDate.split('T')[0] : '',
       contractEndDate: emp.contractEndDate ? emp.contractEndDate.split('T')[0] : '',
@@ -290,8 +290,8 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
       joiningDate: emp.joiningDate ? emp.joiningDate.split('T')[0] : (emp.appointmentDate ? emp.appointmentDate.split('T')[0] : ''),
       schoolDesignation: emp.designation || '',
       customDesignation: '',
-      subjects: emp.subjects || [],
-      primarySubject: emp.primarySubject || '',
+      subjects: Array.isArray(emp.subjects) ? emp.subjects : [],
+      primarySubject: emp.primarySubject || (Array.isArray(emp.subjects) && emp.subjects.length > 0 ? emp.subjects[0] : ''),
 
       isDriver: !!(emp.isDriver || emp.facultyType === 'Driver' || emp.designation?.toLowerCase().includes('driver')),
       drivingLicenseNumber: emp.drivingLicenseNumber || '',

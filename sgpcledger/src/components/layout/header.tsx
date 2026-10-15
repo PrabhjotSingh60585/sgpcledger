@@ -75,6 +75,8 @@ export function Header() {
     const auth = useAuth();
     const { setTheme } = useTheme();
     const isAdmin = currentUserRole === 'admin';
+    const isExecutive = currentUserRole === 'executive';
+    const canFilterBranches = isAdmin || isExecutive;
     const [isClearCacheOpen, setIsClearCacheOpen] = React.useState(false);
     const [isFullscreen, setIsFullscreen] = React.useState(false);
     const [isRefreshing, setIsRefreshing] = React.useState(false);
@@ -177,8 +179,8 @@ export function Header() {
                 {/* 1. LIVE SYNC / NETWORK STATUS INDICATOR */}
                 <NetworkStatusIndicator />
 
-                {/* 2. ADMIN BRANCH FILTER (Compact & Sleek) */}
-                {isAdmin && (
+                {/* 2. ADMIN / EXECUTIVE BRANCH FILTER (Compact & Sleek) */}
+                {canFilterBranches && (
                     <div className="hidden xl:flex items-center gap-1.5 bg-card px-2 py-1 rounded-2xl border border-primary/20 shadow-inner">
                         <Filter className="h-3.5 w-3.5 text-primary ml-1" />
                         <Select onValueChange={handleUserSelect} value={selectedUserIdForAdmin || 'all-users'}>

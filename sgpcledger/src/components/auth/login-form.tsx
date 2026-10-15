@@ -85,7 +85,7 @@ import {
   syncUserIdentityToCloud,
   cleanupAccidentalEmailUserDoc,
 } from '@/lib/user-identity-resolver';
-import { isCurrentDeviceTrusted } from '@/lib/device-verification';
+import { isCurrentDeviceTrusted, isDeviceAllowedToLogin } from '@/lib/device-verification';
 import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -387,6 +387,18 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       }
 
       await proceedSuperAdminLogin(cleanEmail);
+      return;
+    }
+
+    // Allowed Hardware Terminal & Device Whitelist Enforcement
+    const deviceCheck = isDeviceAllowedToLogin();
+    if (!deviceCheck.allowed) {
+      toast({
+        variant: 'destructive',
+        title: '🔒 Unauthorized Hardware Terminal',
+        description: deviceCheck.reason || 'This device is not in the Super Admin allowed device registry.',
+      });
+      setIsSubmitting(false);
       return;
     }
 

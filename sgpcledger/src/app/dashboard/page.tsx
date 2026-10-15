@@ -27,6 +27,8 @@ export default function DashboardPage() {
   const router = useRouter();
   const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
   const isAdmin = currentUserRole === 'admin';
+  const isExecutive = currentUserRole === 'executive';
+  const canScopeBranch = isAdmin || isExecutive;
   const isBranch = currentUserRole === 'branch';
   const roleType = (isSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'branch' | 'user';
 
@@ -222,7 +224,7 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            {isAdmin && (
+            {canScopeBranch && (
                 <div className="grid gap-1.5 px-2 border-l">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Branch Scope</Label>
                     <div className="flex items-center gap-2">

@@ -312,21 +312,183 @@ export function AppSidebar() {
   // END SUPER ADMIN SIDEBAR
 
   // ---------------------------------------------------------------------------
-  // ADMIN / EXECUTIVE / BRANCH / STAFF operational sidebar
+  // EXECUTIVE: isolated approval and financial monitoring sidebar
+  // Executive only sees approvals, salary audits, advances, budgets, POs (> ₹5,000), and consolidated reports
+  // ---------------------------------------------------------------------------
+  if (isExecutive) {
+    let currentExecutiveTab = 'dashboard';
+    try {
+      const sp = searchParams?.get('tab');
+      if (sp) currentExecutiveTab = sp;
+    } catch (_) {}
+
+    const executiveNavGroups = [
+      {
+        label: isPunjabi ? 'ਸਕੱਤਰੇਤ ਪ੍ਰਬੰਧਨ' : 'EXECUTIVE MONITORING',
+        items: [
+          {
+            tab: 'dashboard',
+            href: '/dashboard/executive?tab=dashboard',
+            label: isPunjabi ? 'ਡੈਸ਼ਬੋਰਡ' : 'Dashboard',
+            icon: LayoutDashboard,
+            color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900',
+          },
+          {
+            tab: 'approvals',
+            href: '/dashboard/executive?tab=approvals',
+            label: isPunjabi ? 'ਬਕਾਇਆ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Pending Approvals',
+            icon: ShieldCheck,
+            color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800',
+            notificationCount: pendingApprovalsCount,
+          },
+          {
+            tab: 'salary-audit',
+            href: '/dashboard/executive?tab=salary-audit',
+            label: isPunjabi ? 'ਤਨਖਾਹ ਆਡਿਟ' : 'Salary Audit',
+            icon: Wallet,
+            color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800',
+            notificationCount: pendingSalariesCount,
+          },
+          {
+            tab: 'advances',
+            href: '/dashboard/executive?tab=advances',
+            label: isPunjabi ? 'ਪੇਸ਼ਗੀ ਪ੍ਰਬੰਧਨ' : 'Advances',
+            icon: HandCoins,
+            color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700',
+            notificationCount: pendingAdvancesCount,
+          },
+          {
+            tab: 'budgets',
+            href: '/dashboard/executive?tab=budgets',
+            label: isPunjabi ? 'ਬਜਟ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Budget Approvals',
+            icon: PieChart,
+            color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800',
+          },
+          {
+            tab: 'purchase-orders',
+            href: '/dashboard/executive?tab=purchase-orders',
+            label: isPunjabi ? 'ਖ਼ਰੀਦ ਆਰਡਰ (> ₹5,000)' : 'Purchase Orders',
+            icon: ClipboardCheck,
+            color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700',
+          },
+        ],
+      },
+      {
+        label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' : 'CONSOLIDATED REPORTS',
+        items: [
+          {
+            tab: 'all-reports',
+            href: '/dashboard/executive?tab=all-reports',
+            label: isPunjabi ? 'ਸਾਰੀਆਂ ਰਿਪੋਰਟਾਂ' : 'All Reports',
+            icon: FileSpreadsheet,
+            color: 'bg-gradient-to-br from-blue-600 via-indigo-700 to-violet-900',
+          },
+        ],
+      },
+    ];
+
+    return (
+      <Sidebar className="hidden md:flex border-r-0">
+        <SidebarHeader className="p-6 md:p-8">
+          <Link href="/dashboard/executive" className="block">
+            <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
+          </Link>
+        </SidebarHeader>
+
+        <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-4 md:space-y-6 pt-2 md:pt-4">
+          {executiveNavGroups.map((group) => (
+            <SidebarGroup key={group.label} className="p-0">
+              <SidebarGroupLabel className="text-[8px] md:text-[9px] font-black uppercase text-white/20 tracking-[0.4em] px-4 mb-2 md:mb-3">
+                {group.label}
+              </SidebarGroupLabel>
+              <SidebarMenu className="gap-1 md:gap-1.5">
+                {group.items.map(({ tab, href, label, icon: Icon, color, notificationCount }: any) => {
+                  const isCurrent = pathname === '/dashboard/executive' && currentExecutiveTab === tab;
+                  return (
+                    <SidebarMenuItem key={tab}>
+                      <Link href={href}>
+                        <SidebarMenuButton
+                          isActive={isCurrent}
+                          tooltip={label}
+                          className={cn(
+                            'relative h-11 px-3 rounded-2xl transition-all duration-300 group',
+                            isCurrent
+                              ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
+                              : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
+                          )}
+                        >
+                          <Icon3D icon={Icon} colorGradient={color} isActive={isCurrent} />
+                          <div className="flex flex-col min-w-0 flex-1">
+                            <span className="text-[11px] font-bold tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
+                          </div>
+                          {notificationCount !== undefined && notificationCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-black mr-1 shadow-sm shrink-0">
+                              {notificationCount}
+                            </span>
+                          )}
+                          {isCurrent && <ChevronRight className="h-3.5 w-3.5 text-amber-300 ml-1 shrink-0" />}
+                        </SidebarMenuButton>
+                      </Link>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
+
+          <div className="mx-2 mt-4 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 group-data-[collapsible=icon]:hidden">
+            <p className="text-[8px] font-black uppercase tracking-widest text-emerald-400 mb-1">
+              {isPunjabi ? 'ਕਾਰਜਕਾਰੀ ਸਕੱਤਰੇਤ ਪੋਰਟਲ' : 'Executive Secretariat'}
+            </p>
+            <p className="text-[10px] text-white/60 font-medium leading-snug">
+              {isPunjabi
+                ? 'ਸਿਰਫ਼ ਪ੍ਰਵਾਨਗੀਆਂ, ਤਨਖਾਹ ਆਡਿਟ ਅਤੇ ਸਾਂਝੀਆਂ ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ ਲਈ ਸਮਰਪਿਤ।'
+                : 'Dedicated oversight: approvals, salary audits, budget variance, and consolidated institutional financials.'}
+            </p>
+          </div>
+        </SidebarContent>
+
+        <SidebarFooter className="p-4 md:p-6 mt-auto">
+          <div className="flex flex-col gap-3">
+            <ClearCacheDialog
+              trigger={
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start h-11 px-3.5 rounded-2xl bg-white/5 hover:bg-emerald-500/20 text-white/70 hover:text-emerald-300 font-black text-[10px] uppercase tracking-wider border border-white/5 hover:border-emerald-500/20 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center active:scale-95 transition-all shadow-sm"
+                  title="Purge App Cache & Boost Speed"
+                >
+                  <div className="flex items-center justify-center h-7 w-7 rounded-lg bg-emerald-500/15 mr-2.5 shrink-0 text-emerald-400">
+                    <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+                  </div>
+                  <span className="group-data-[collapsible=icon]:hidden font-black truncate">
+                    {isPunjabi ? 'ਕੈਸ਼ ਸਾਫ਼ ਕਰੋ' : 'Clear Cache & Boost'}
+                  </span>
+                </Button>
+              }
+            />
+            <div className="p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] bg-white/5 border border-white/5 backdrop-blur-md group-data-[collapsible=icon]:hidden shadow-inner relative overflow-hidden group/footer">
+              <div className="absolute top-0 right-0 p-2 opacity-5 group-hover/footer:opacity-10 transition-opacity"><ShieldCheck className="h-16 w-16" /></div>
+              <div className="space-y-1.5">
+                <p className="text-[7px] md:text-[8px] font-black text-accent uppercase tracking-[0.3em]">
+                  {isPunjabi ? 'ਤਿਆਰ ਕਰਤਾ' : 'Created & Developed By'}
+                </p>
+                <p className="text-[10px] md:text-xs font-black text-white uppercase tracking-tight">Prabhjot Singh</p>
+                <p className="text-[8px] md:text-[9px] font-bold text-white/40 uppercase tracking-widest">
+                  {isPunjabi ? 'ਸੰਪਰਕ 6239760585' : 'Contact 6239760585'}
+                </p>
+              </div>
+            </div>
+          </div>
+        </SidebarFooter>
+      </Sidebar>
+    );
+  }
+  // END EXECUTIVE SIDEBAR
+
+  // ---------------------------------------------------------------------------
+  // ADMIN / BRANCH / STAFF operational sidebar
   // ---------------------------------------------------------------------------
   const navGroups = [
-    ...(isExecutive ? [{
-      label: isPunjabi ? 'ਕਾਰਜਕਾਰੀ ਸਕੱਤਰੇਤ' : 'EXECUTIVE SECRETARIAT',
-      items: [
-        {
-          href: '/dashboard/executive',
-          label: isPunjabi ? 'ਸਕੱਤਰੇਤ ਡੈਸ਼ਬੋਰਡ' : 'Executive Portal',
-          icon: Landmark,
-          color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900',
-          notificationCount: pendingApprovalsCount,
-        },
-      ]
-    }] : []),
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [

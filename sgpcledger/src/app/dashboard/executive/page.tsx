@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import { Suspense } from 'react';
 import { ExecutiveDashboardClient } from './executive-dashboard-client';
 
 export const metadata: Metadata = {
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function ExecutiveDashboardPage() {
-  return <ExecutiveDashboardClient />;
+  return (
+    <Suspense fallback={<div className="p-8 text-center text-sm font-semibold text-muted-foreground">Loading Executive Secretariat Portal...</div>}>
+      <ExecutiveDashboardClient />
+    </Suspense>
+  );
 }

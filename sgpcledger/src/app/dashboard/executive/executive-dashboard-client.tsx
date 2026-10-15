@@ -99,6 +99,7 @@ export function ExecutiveDashboardClient() {
     bankStatementTransactions = [],
     approvalRequests = [],
     processApprovalAction,
+    safeNonAdminUsers = [],
   } = useData();
 
   // Route security check: ensure user has executive credentials or super admin privileges
@@ -152,6 +153,43 @@ export function ExecutiveDashboardClient() {
   const schoolBranches = useMemo(() => {
     return (branches || []).filter(b => b.branchType === 'School/College' || !b.branchType);
   }, [branches]);
+
+  // Combined available institutions including individual branches & Baba Ajapal Singh Khalsa Public School
+  const availableInstitutions = useMemo(() => {
+    const list: Array<{ id: string; name: string; city?: string }> = (branches || []).map(b => ({
+      id: b.id,
+      name: b.name || (b as any).branchName || 'SGPC Institution',
+      city: b.city,
+    }));
+
+    (safeNonAdminUsers || []).forEach(u => {
+      const branchId = u.branchId || u.uid;
+      if (branchId && !list.some(b => b.id === branchId || b.id === u.uid)) {
+        list.push({
+          id: branchId,
+          name: u.displayName || u.name || 'Branch Office',
+          city: (u as any).city || 'Campus',
+        });
+      }
+    });
+
+    const hasBabaAjapal = list.some(b => 
+      b.id === 'baba-ajapal-singh-01' || 
+      b.id === 'babaajapalsingh-branch-uid' ||
+      b.id === 'babaajapalsingh@gmail.com' ||
+      b.name.toLowerCase().includes('ajapal')
+    );
+
+    if (!hasBabaAjapal) {
+      list.unshift({
+        id: 'baba-ajapal-singh-01',
+        name: 'Baba Ajapal Singh Khalsa Public School',
+        city: 'Nabha',
+      });
+    }
+
+    return list;
+  }, [branches, safeNonAdminUsers]);
 
   // 1. Build Integrated Financial Ledger (Reusing core non-duplicate engine)
   const unifiedLedger = useMemo(() => {
@@ -526,7 +564,7 @@ export function ExecutiveDashboardClient() {
                 <SelectItem value="ALL" className="font-black text-emerald-700">
                   🏛 All Schools & Colleges (Consolidated)
                 </SelectItem>
-                {branches.map(b => (
+                {availableInstitutions.map(b => (
                   <SelectItem key={b.id} value={b.id} className="text-xs">
                     {b.name} ({b.city || 'Campus'})
                   </SelectItem>

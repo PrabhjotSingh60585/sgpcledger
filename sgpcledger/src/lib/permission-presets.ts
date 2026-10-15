@@ -175,6 +175,33 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
       { id: 'canVerifyStaffData', label: 'HR Profile Update Verification', description: 'Verify staff-submitted non-salary profile changes and forward them to the branch manager' },
     ],
   },
+  {
+    id: 'fleet',
+    label: 'Fleet & Vehicle Transport',
+    iconName: 'Truck',
+    featureId: 'fleet',
+    items: [
+      { id: 'canManageFleet', label: 'Fleet & Vehicle Registry', description: 'Manage institutional buses, vans, drivers, routes, and vehicle service logs' },
+    ],
+  },
+  {
+    id: 'surveys',
+    label: 'Surveys & Compliance Forms',
+    iconName: 'ClipboardList',
+    featureId: 'surveys',
+    items: [
+      { id: 'canManageSurveys', label: 'Surveys & Feedback Forms', description: 'Create and respond to institutional branch and staff surveys' },
+    ],
+  },
+  {
+    id: 'workflows',
+    label: 'Approval Workflows & Multilevel Rules',
+    iconName: 'GitPullRequest',
+    featureId: 'workflows',
+    items: [
+      { id: 'canAccessWorkflows', label: 'Multilevel Approval Workflows', description: 'Review and approve multi-tier institutional purchase and administrative workflows' },
+    ],
+  },
 ];
 
 export interface PredefinedPreset {
@@ -512,6 +539,11 @@ export const DUTY_TO_FEATURE_MAP: Record<string, string> = {
   // Core & Reports / Settings
   canAccessReports: 'report',
   canAccessSettings: 'configuration',
+
+  // Fleet, Surveys & Workflows
+  canManageFleet: 'fleet',
+  canManageSurveys: 'surveys',
+  canAccessWorkflows: 'workflows',
 };
 
 /**

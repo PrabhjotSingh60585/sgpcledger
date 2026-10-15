@@ -964,11 +964,33 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => {
-    return safeUsers.filter(u => {
+    const list = safeUsers.filter(u => {
       if (u.role !== 'branch') return false;
       const status = String(u.status || 'active').toLowerCase().trim();
       return status !== 'suspended' && status !== 'deleted' && status !== 'inactive' && status !== 'frozen';
     });
+
+    // Ensure Baba Ajapal Singh Branch Desk is always listed for individual branch filtering
+    const hasBabaAjapal = list.some(u => 
+      u.uid === 'babaajapalsingh-branch-uid' || 
+      u.email === 'babaajapalsingh@gmail.com' ||
+      u.email === 'babaajapalsingh@gamil.com' ||
+      u.branchId === 'baba-ajapal-singh-01'
+    );
+    if (!hasBabaAjapal) {
+      list.unshift({
+        uid: 'babaajapalsingh-branch-uid',
+        id: 'babaajapalsingh-branch-uid',
+        email: 'babaajapalsingh@gmail.com',
+        displayName: 'Baba Ajapal Singh Khalsa Public School',
+        name: 'Baba Ajapal Singh Khalsa Public School',
+        role: 'branch',
+        status: 'active',
+        branchId: 'baba-ajapal-singh-01',
+      } as any);
+    }
+
+    return list;
   }, [safeUsers]);
   const sanitizeUpdate = React.useCallback((obj: any): any => {
     if (obj === null || typeof obj !== 'object') return obj;

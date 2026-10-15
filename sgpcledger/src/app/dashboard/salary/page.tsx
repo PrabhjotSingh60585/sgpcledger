@@ -33,17 +33,19 @@ export const dynamic = 'force-dynamic';
 export default function SalaryManagementPage() {
   const { currentUserRole, allUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, currentUserProfile, salaries, getEntityName, getUserName, isLoading, currentUser } = useData();
   const isAdmin = currentUserRole === 'admin';
+  const isExecutive = currentUserRole === 'executive';
+  const canScopeBranch = isAdmin || isExecutive;
   const isBranch = currentUserRole === 'branch';
-  // Admin defaults to Final Review; branch/staff to Staff Data
-  const [activeTab, setActiveTab] = React.useState(isAdmin ? 'review' : 'employees');
+  // Admin & Executive default to Final Review; branch/staff to Staff Data
+  const [activeTab, setActiveTab] = React.useState((isAdmin || isExecutive) ? 'review' : 'employees');
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
 
   // Reactively set default tab once role resolves from context (handles late hydration)
   React.useEffect(() => {
-    if (isAdmin) setActiveTab(prev => prev === 'employees' || prev === 'approvals' ? 'review' : prev);
-  }, [isAdmin]);
+    if (isAdmin || isExecutive) setActiveTab(prev => prev === 'employees' || prev === 'approvals' ? 'review' : prev);
+  }, [isAdmin, isExecutive]);
 
   const handleEditRequest = (id: string) => {
     setSalaryToEditId(id);
@@ -51,11 +53,11 @@ export default function SalaryManagementPage() {
   };
 
   const selectedUser = React.useMemo(() => {
-    if (isAdmin && selectedUserIdForAdmin) {
+    if (canScopeBranch && selectedUserIdForAdmin) {
       return allUsers.find(u => u.uid === selectedUserIdForAdmin) || null;
     }
     return null;
-  }, [isAdmin, selectedUserIdForAdmin, allUsers]);
+  }, [canScopeBranch, selectedUserIdForAdmin, allUsers]);
 
   const isBabaAjapalUser = (currentUser?.email?.toLowerCase() === 'babaajapalsingh@gmail.com') || (currentUserProfile?.email?.toLowerCase() === 'babaajapalsingh@gmail.com');
 
@@ -151,7 +153,7 @@ export default function SalaryManagementPage() {
                 }}
             />
             <ExportStaffExcelDialog />
-            {isAdmin && (
+            {canScopeBranch && (
                 <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1 rounded-xl border shadow-sm group">
                     <div className="flex items-center gap-1 px-1.5">
                         <Filter className="h-3 w-3 text-muted-foreground group-hover:text-primary transition-colors" />

@@ -263,7 +263,10 @@ export type Advance = {
   amount: number;
   approvedAmount?: number;
   adjustedAmount: number;
-  status: 'Draft' | 'IN_SUMMARY' | 'Approved' | 'Rejected' | 'Closed' | 'Pending';
+  status: 'Draft' | 'IN_SUMMARY' | 'Approved' | 'Rejected' | 'Closed' | 'Pending' | 'Returned for Correction';
+  remarks?: string;
+  approvedBy?: string;
+  approvedAt?: string;
   userId: string;
   branchId: string;
   bankAccountId?: string;
@@ -461,7 +464,7 @@ export type Increment = {
   extraBenefits?: ExtraBenefit[];
   extraBenefitsTotal?: number;
   newGrossAmount?: number;
-  status?: 'Pending' | 'Approved' | 'Rejected';
+  status?: 'Pending' | 'Approved' | 'Rejected' | 'Returned for Correction';
   isApproved?: boolean;
   approvedBy?: string;
   approvedByName?: string;
@@ -610,7 +613,8 @@ export type Salary = {
   otherDeductions: number;
   netSalary: number;
   netPayable?: number;
-  status: 'draft' | 'review' | 'submitted' | 'approved' | 'pending';
+  status: 'draft' | 'review' | 'submitted' | 'approved' | 'pending' | 'rejected' | 'returned_for_correction';
+  auditRemarks?: string;
   isLocked?: boolean;
   pendingReason?: string | null;
   createdBy: string;
@@ -931,7 +935,7 @@ export type PurchaseOrder = {
   assignedToUserIds?: string[];
   createdAt: string;
   createdBy: string;
-  status: 'Draft' | 'Submitted' | 'Approved by Branch' | 'With Purchase Committee' | 'With Store' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin';
+  status: 'Draft' | 'Submitted' | 'Approved by Branch' | 'With Purchase Committee' | 'With Store' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin' | 'Returned for Correction';
   items: { id: string; name: string; quantity: number; weight?: string; length?: string; estimatedAmount: number }[];
   purpose: string;
   documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string }[];
@@ -1573,6 +1577,10 @@ export type FiscalBudget = {
   hardStop: boolean;
   quarterlyLimits?: { q1?: number; q2?: number; q3?: number; q4?: number };
   notes?: string;
+  status?: 'Draft' | 'Submitted' | 'Approved' | 'Rejected' | 'Returned for Correction';
+  remarks?: string;
+  approvedBy?: string;
+  approvedAt?: string;
   updatedAt: string;
   updatedBy: string;
 };
@@ -1587,7 +1595,7 @@ export type WorkflowApprovalStep = {
 export type WorkflowDefinition = {
   id: string;
   branchId: string;
-  module: 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure';
+  module: 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Other';
   title: string;
   minAmount: number;
   maxAmount?: number;
@@ -1599,14 +1607,14 @@ export type WorkflowDefinition = {
 export type ApprovalRequest = {
   id: string;
   branchId: string;
-  module: 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure';
+  module: 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Other';
   referenceId: string;
   referenceTitle: string;
   amount: number;
   requestedBy: string;
   requestedByName: string;
   currentStepIndex: number;
-  status: 'Pending' | 'Approved' | 'Rejected';
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Sent Back';
   history: {
     stepIndex: number;
     stepRole: string;
