@@ -697,7 +697,13 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         baseAmount: data.basicSalary, basicSalary: roundValue(totals.proratedBasic), grossSalary: totals.totalEarnings, netSalary: roundValue(totals.netSalary), payableDays: totals.payableDays,
         status, createdBy: existingSalaryInfo ? salaries.find(s => s.id === existingSalaryInfo.id)?.createdBy : user.uid, branchId,
         earnings: totals.calculatedEarnings as any, deductions: totals.calculatedDeductions as any,
-        tdsDeduction: totals.totalDeductions,
+        tdsDeduction: roundValue(
+          totals.calculatedDeductions?.find(d => d.name?.toLowerCase().includes('tds'))?.value ??
+          (totals.fleetBreakdown && totals.fleetBreakdown.length > 0
+            ? totals.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0)
+            : 0)
+        ),
+        totalDeductions: roundValue(totals.totalDeductions),
         salaryAdjustment: (showAdjustment && isEligibleForIncrements) ? data.salaryAdjustment : null, fleetBreakdown: totals.fleetBreakdown,
         description: data.description || '', showDescriptionOnSalaryBill: data.showDescriptionOnSalaryBill || false,
         showDescriptionOnAttendanceSheet: data.showDescriptionOnAttendanceSheet || false,

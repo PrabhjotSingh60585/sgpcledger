@@ -104,7 +104,12 @@ const getActualAmount = (s: Salary | undefined, name: string, isEarning: boolean
             return val(s.esiDeduction || (s as any).esi);
         }
         if (searchName.includes('tds') || searchName.includes('income tax')) {
-            return val(s.tdsDeduction || (s as any).tds);
+            const rawTds = val(s.tdsDeduction || (s as any).tds);
+            const otherDeds = val(s.epfDeduction) + val(s.esiDeduction) + val(s.professionalTax) + val(s.recovery) + val(s.advance);
+            if (rawTds > 0 && s.totalDeductions !== undefined && s.totalDeductions > 0 && rawTds === s.totalDeductions && otherDeds > 0) {
+                return Math.max(0, s.totalDeductions - otherDeds);
+            }
+            return rawTds;
         }
         if (searchName.includes('professional') || searchName.includes('ptax')) {
             return val(s.professionalTax);

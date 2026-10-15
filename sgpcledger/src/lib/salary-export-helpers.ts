@@ -28,6 +28,11 @@ const getActualAmount = (s: Salary, name: string, isEarning: boolean): number =>
   const searchName = name.trim().toLowerCase();
   const val = (v: any) => (typeof v === 'number' ? Math.abs(v) : 0);
 
+  // First look in itemized deductions / earnings arrays for exact match
+  const list = isEarning ? (s.earnings || []) : (s.deductions || []);
+  const comp = list.find(c => c.name.trim().toLowerCase() === searchName || c.name.trim().toLowerCase().includes(searchName));
+  if (comp && typeof comp.value === 'number') return Math.abs(comp.value);
+
   if (isEarning) {
     if (searchName === 'employer epf') return val(s.employerEpf);
     if (searchName === 'employer esi') return val(s.employerEsi);
@@ -37,15 +42,26 @@ const getActualAmount = (s: Salary, name: string, isEarning: boolean): number =>
   } else {
     if (searchName === 'epf') return val(s.epfDeduction);
     if (searchName === 'esi') return val(s.esiDeduction);
-    if (searchName === 'tds') return val(s.tdsDeduction);
+    if (searchName === 'tds') {
+      // Guard against legacy records where tdsDeduction was mistakenly assigned totalDeductions
+      const otherDeds = val(s.epfDeduction) + val(s.esiDeduction) + val(s.professionalTax) + val(s.recovery) + val(s.advance);
+      if (s.tdsDeduction !== undefined && s.tdsDeduction > 0) {
+        if (s.totalDeductions !== undefined && s.totalDeductions > 0 && s.tdsDeduction === s.totalDeductions && otherDeds > 0) {
+          // Legacy corrupted record: tdsDeduction was set to totalDeductions despite having EPF/ESI/etc.
+          return Math.max(0, s.totalDeductions - otherDeds);
+        }
+        return val(s.tdsDeduction);
+      }
+      if (s.fleetBreakdown && s.fleetBreakdown.length > 0) {
+        return s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0);
+      }
+      return 0;
+    }
     if (searchName === 'professional tax') return val(s.professionalTax);
     if (searchName === 'recovery') return val(s.recovery);
     if (searchName === 'advance') return val(s.advance);
   }
 
-  const list = isEarning ? (s.earnings || []) : (s.deductions || []);
-  const comp = list.find(c => c.name.trim().toLowerCase() === searchName);
-  if (comp && typeof comp.value === 'number') return Math.abs(comp.value);
   return 0;
 };
 
@@ -864,7 +880,7 @@ export async function exportSingleSalaryToPdf(
       ['Gross Salary', r.grossSalary.toLocaleString('en-IN')],
       ['EPF Deduction', r.epfDeduction.toLocaleString('en-IN')],
       ['ESI Deduction', r.esiDeduction.toLocaleString('en-IN')],
-      ['TDS Deduction', r.tdsDeduction.toLocaleString('en-IN')],
+      ...(r.tdsDeduction > 0 ? [['TDS Deduction', r.tdsDeduction.toLocaleString('en-IN')]] : []),
       ...(r.profTax > 0 ? [['Professional Tax', r.profTax.toLocaleString('en-IN')]] : []),
       ...(r.recovery > 0 ? [['Recovery', r.recovery.toLocaleString('en-IN')]] : []),
       ...(r.advance > 0 ? [['Advance', r.advance.toLocaleString('en-IN')]] : []),

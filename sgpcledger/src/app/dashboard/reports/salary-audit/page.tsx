@@ -48,6 +48,11 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 const getActualAmount = (s: Salary, name: string, isEarning: boolean) => {
     const val = (v: any) => (typeof v === 'number' ? Math.abs(v) : 0);
     
+    // 1. Look in itemized deductions / earnings first
+    const list = isEarning ? (s.earnings || []) : (s.deductions || []);
+    const comp = list.find(c => c.name.trim().toLowerCase() === name.trim().toLowerCase() || c.name.trim().toLowerCase().includes(name.trim().toLowerCase()));
+    if (comp && typeof comp.value === 'number') return Math.abs(comp.value);
+
     if (isEarning) {
         if (name === 'Employer EPF') return val(s.employerEpf);
         if (name === 'Employer ESI') return val(s.employerEsi);
@@ -57,15 +62,24 @@ const getActualAmount = (s: Salary, name: string, isEarning: boolean) => {
     } else {
         if (name === 'EPF') return val(s.epfDeduction);
         if (name === 'ESI') return val(s.esiDeduction);
-        if (name === 'TDS') return val(s.tdsDeduction);
+        if (name === 'TDS') {
+            const otherDeds = val(s.epfDeduction) + val(s.esiDeduction) + val(s.professionalTax) + val(s.recovery) + val(s.advance);
+            if (s.tdsDeduction !== undefined && s.tdsDeduction > 0) {
+                if (s.totalDeductions !== undefined && s.totalDeductions > 0 && s.tdsDeduction === s.totalDeductions && otherDeds > 0) {
+                    return Math.max(0, s.totalDeductions - otherDeds);
+                }
+                return val(s.tdsDeduction);
+            }
+            if (s.fleetBreakdown && s.fleetBreakdown.length > 0) {
+                return s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0);
+            }
+            return 0;
+        }
         if (name === 'Professional Tax') return val(s.professionalTax);
         if (name === 'Recovery') return val(s.recovery);
         if (name === 'Advance') return val(s.advance);
     }
 
-    const list = isEarning ? (s.earnings || []) : (s.deductions || []);
-    const comp = list.find(c => c.name.trim().toLowerCase() === name.trim().toLowerCase());
-    if (comp && typeof comp.value === 'number') return Math.abs(comp.value);
     return 0;
 };
 
