@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useAuth } from "@/context/auth-context";
+import { useData } from "@/context/data-context";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -51,7 +52,6 @@ import {
   Sparkles,
   CheckCircle,
 } from "lucide-react";
-import { toast } from "sonner";
 import { CertificateTemplate, IssuedCertificate } from "@/lib/types";
 
 const LOCAL_STORAGE_TEMPLATES_KEY = "sgpc_cert_templates";
@@ -152,7 +152,8 @@ interface CertificatesHubProps {
 }
 
 export function CertificatesHub({ initialTab = "manage" }: CertificatesHubProps) {
-  const { user } = useAuth();
+  const { currentUser, currentUserProfile } = useData();
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState(
     initialTab === "template"
       ? "templates"
@@ -231,7 +232,7 @@ export function CertificatesHub({ initialTab = "manage" }: CertificatesHubProps)
 
   const handleIssueCertificate = () => {
     if (!issueData.recipientName || !issueData.recipientId) {
-      toast.error("Please enter recipient name and admission/employee ID");
+      toast({ variant: "destructive", title: "Missing Fields", description: "Please enter recipient name and admission/employee ID" });
       return;
     }
 
@@ -251,8 +252,8 @@ export function CertificatesHub({ initialTab = "manage" }: CertificatesHubProps)
     const newCert: IssuedCertificate = {
       id: `cert-${Date.now()}`,
       certificateNumber: certNum,
-      branchId: user?.branchId || "branch-main",
-      branchName: user?.branchName || "Sri Guru Ram Das Institute",
+      branchId: currentUserProfile?.branchId || "branch-main",
+      branchName: currentUserProfile?.branchName || "Sri Guru Ram Das Institute",
       templateId: tpl.id,
       certificateType: tpl.certificateType,
       recipientType: (issueData.recipientType as any) || "student",
@@ -270,14 +271,14 @@ export function CertificatesHub({ initialTab = "manage" }: CertificatesHubProps)
 
     const updated = [newCert, ...issuedCerts];
     saveIssued(updated);
-    toast.success(`Certificate ${certNum} generated successfully!`);
+    toast({ title: "Certificate Generated", description: `Certificate ${certNum} generated successfully!` });
     setIsIssueOpen(false);
     setSelectedCertForPrint(newCert);
   };
 
   const handleSaveNewTemplate = () => {
     if (!newTemplate.name || !newTemplate.title || !newTemplate.bodyTemplate) {
-      toast.error("Please fill in template name, title, and body template text");
+      toast({ variant: "destructive", title: "Missing Details", description: "Please fill in template name, title, and body template text" });
       return;
     }
 
@@ -294,7 +295,7 @@ export function CertificatesHub({ initialTab = "manage" }: CertificatesHubProps)
 
     const updated = [...templates, tpl];
     saveTemplates(updated);
-    toast.success("New Certificate Template added successfully!");
+    toast({ title: "Template Saved", description: "New Certificate Template added successfully!" });
     setIsCreateTemplateOpen(false);
   };
 
@@ -775,7 +776,7 @@ export function CertificatesHub({ initialTab = "manage" }: CertificatesHubProps)
                 <div className="pt-2">
                   <Button
                     onClick={() => {
-                      toast.success("Batch generation initiated! 48 certificates generated for Class 10th.");
+                      toast({ title: "Batch Generated", description: "Batch generation initiated! 48 certificates generated for Class 10th." });
                     }}
                     className="bg-amber-600 hover:bg-amber-700 text-white font-semibold"
                   >
@@ -800,7 +801,7 @@ export function CertificatesHub({ initialTab = "manage" }: CertificatesHubProps)
                   variant="outline"
                   size="sm"
                   className="gap-2"
-                  onClick={() => toast.success("Certificate audit report exported to CSV!")}
+                  onClick={() => toast({ title: "Report Exported", description: "Certificate audit report exported to CSV!" })}
                 >
                   <Download className="h-4 w-4" />
                   <span>Export Report (CSV)</span>

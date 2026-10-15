@@ -272,6 +272,15 @@ const allReports: Report[] = [
         category: 'Audit & Inventory' 
     },
     { 
+        title: "GST, TDS & Tax Compliance Register", 
+        description: "Statutory purchase register, invoice GST breakdown (CGST/SGST/IGST), vendor TDS deduction register, and reconciliation reports.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/reports/tax-compliance", 
+        icon: Receipt, 
+        category: 'Audit & Inventory',
+        badge: "Tax / TDS"
+    },
+    { 
         title: "AI Variance & Forecast", 
         description: "Visual cost analytics, payroll forecasts, and predictive expenditure variance models.", 
         format: "PDF / LIVE", 

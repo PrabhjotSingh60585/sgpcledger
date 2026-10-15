@@ -939,7 +939,25 @@ export type PurchaseOrder = {
   items: { id: string; name: string; quantity: number; weight?: string; length?: string; estimatedAmount: number }[];
   purpose: string;
   documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string }[];
-  purchaseDetails?: { vendorId: string; billNumber: string; purchaseDate: string; items: { poItemId: string; name: string; quantity: number; rate: number }[] };
+  purchaseDetails?: {
+    vendorId: string;
+    billNumber: string;
+    purchaseDate: string;
+    items: { poItemId: string; name: string; quantity: number; rate: number }[];
+    // GST, TDS & Tax Compliance (Items 6 & 7)
+    gstin?: string;
+    taxableValue?: number;
+    cgst?: number;
+    sgst?: number;
+    igst?: number;
+    cess?: number;
+    tdsApplicable?: boolean;
+    tdsSection?: string;
+    tdsRate?: number;
+    tdsAmount?: number;
+    totalBillAmount?: number;
+    taxExemptionReason?: string;
+  };
   storeDetails?: { receivedAt: string; grnNumber: string; items: { poItemId: string; name: string; receivedQuantity: number; notes: string }[] };
   reviewDetails?: { reviewedBy: string; reviewedAt: string; notes: string };
   approvalDetails?: { approvedBy: string; approvedAt: string; remarks: string };

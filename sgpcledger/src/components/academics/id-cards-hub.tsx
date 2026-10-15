@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { useAuth } from "@/context/auth-context";
+import { useData } from "@/context/data-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +45,7 @@ import {
   ShieldCheck,
   Check,
 } from "lucide-react";
-import { toast } from "sonner";
+import { useToast } from "@/hooks/use-toast";
 import { GeneratedIdCard } from "@/lib/types";
 
 const LOCAL_STORAGE_KEY = "sgpc_generated_id_cards";
@@ -108,7 +108,8 @@ const DEFAULT_CARDS: GeneratedIdCard[] = [
 ];
 
 export function IdCardsHub() {
-  const { user } = useAuth();
+  const { currentUser, currentUserProfile } = useData();
+  const { toast } = useToast();
   const [cards, setCards] = useState<GeneratedIdCard[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [targetFilter, setTargetFilter] = useState("all");
@@ -152,14 +153,14 @@ export function IdCardsHub() {
 
   const handleCreateCard = () => {
     if (!newCard.holderName || !newCard.holderId) {
-      toast.error("Please enter Name and Admission / Staff ID");
+      toast({ variant: "destructive", title: "Missing Fields", description: "Please enter Name and Admission / Staff ID" });
       return;
     }
 
     const card: GeneratedIdCard = {
       id: `idcard-${Date.now()}`,
-      branchId: user?.branchId || "branch-main",
-      branchName: user?.branchName || "Sri Guru Ram Das Institute",
+      branchId: currentUserProfile?.branchId || "branch-main",
+      branchName: currentUserProfile?.branchName || "Sri Guru Ram Das Institute",
       targetType: (newCard.targetType as any) || "student",
       holderId: newCard.holderId,
       holderName: newCard.holderName,
@@ -177,7 +178,7 @@ export function IdCardsHub() {
 
     const updated = [card, ...cards];
     saveCards(updated);
-    toast.success("Identity Card created successfully!");
+    toast({ title: "Card Generated", description: "Identity Card created successfully!" });
     setIsGenerateOpen(false);
     setSelectedForPrint(card);
     setNewCard({

@@ -51,6 +51,19 @@ const purchaseEntryFormSchema = z.object({
     fileName: z.string(),
   }).optional(),
   bypassStore: z.boolean().default(false).optional(),
+  // GST, TDS & Tax Compliance (Section 6)
+  gstin: z.string().optional(),
+  taxableValue: z.coerce.number().min(0).default(0),
+  cgst: z.coerce.number().min(0).default(0),
+  sgst: z.coerce.number().min(0).default(0),
+  igst: z.coerce.number().min(0).default(0),
+  cess: z.coerce.number().min(0).default(0),
+  tdsApplicable: z.boolean().default(false),
+  tdsSection: z.string().optional(),
+  tdsRate: z.coerce.number().min(0).default(0),
+  tdsAmount: z.coerce.number().min(0).default(0),
+  totalBillAmount: z.coerce.number().min(0).default(0),
+  taxExemptionReason: z.string().optional(),
 });
 
 type PurchaseEntryFormValues = z.infer<typeof purchaseEntryFormSchema>;
@@ -130,10 +143,33 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
         rate: 0,
       })),
       bypassStore: false,
+      gstin: '',
+      taxableValue: 0,
+      cgst: 0,
+      sgst: 0,
+      igst: 0,
+      cess: 0,
+      tdsApplicable: false,
+      tdsSection: '194C',
+      tdsRate: 0,
+      tdsAmount: 0,
+      totalBillAmount: 0,
+      taxExemptionReason: '',
     },
   });
 
   const billDocument = form.watch('billDocument');
+
+  // Auto-fill vendor GSTIN when vendor changes
+  const watchedVendorId = form.watch('vendorId');
+  React.useEffect(() => {
+    if (watchedVendorId) {
+      const v = vendors.find(x => x.id === watchedVendorId);
+      if (v?.gstin) {
+        form.setValue('gstin', v.gstin);
+      }
+    }
+  }, [watchedVendorId, vendors, form]);
 
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -206,6 +242,12 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
 
         const newStatus = data.bypassStore ? 'Pending Bill Review' : 'With Store';
 
+        // Auto compute total items base if taxableValue is 0
+        const itemsTotal = (data.items || []).reduce((sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.rate) || 0), 0);
+        const effectiveTaxable = Number(data.taxableValue) > 0 ? Number(data.taxableValue) : itemsTotal;
+        const totalTax = (Number(data.cgst) || 0) + (Number(data.sgst) || 0) + (Number(data.igst) || 0) + (Number(data.cess) || 0);
+        const finalTotal = Number(data.totalBillAmount) > 0 ? Number(data.totalBillAmount) : (effectiveTaxable + totalTax);
+
         await updatePurchaseOrder(po.id, po.branchId, {
             status: newStatus,
             purchaseDetails: {
@@ -213,11 +255,23 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
                 billNumber: data.billNumber,
                 purchaseDate: new Date(data.purchaseDate).toISOString(),
                 items: data.items,
+                gstin: data.gstin?.trim() || undefined,
+                taxableValue: effectiveTaxable,
+                cgst: Number(data.cgst) || 0,
+                sgst: Number(data.sgst) || 0,
+                igst: Number(data.igst) || 0,
+                cess: Number(data.cess) || 0,
+                tdsApplicable: !!data.tdsApplicable,
+                tdsSection: data.tdsSection || undefined,
+                tdsRate: Number(data.tdsRate) || 0,
+                tdsAmount: Number(data.tdsAmount) || 0,
+                totalBillAmount: finalTotal,
+                taxExemptionReason: data.taxExemptionReason?.trim() || undefined,
             },
             documents: [...po.documents, newDocument],
         });
 
-        toast({ title: 'Success', description: `Purchase entry recorded.` });
+        toast({ title: 'Success', description: `Purchase entry with Tax & TDS details recorded.` });
         setOpen(false);
         form.reset();
     } catch (e: any) {
@@ -291,18 +345,151 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
                 <FormField control={form.control} name="purchaseDate" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground">Billing Date</FormLabel><FormControl><Input type="date" {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-bold" /></FormControl><FormMessage /></FormItem>)} />
             </div>
 
-            <div className="space-y-3">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Actual Realized Items</Label>
-                {form.getValues('items').map((item, index) => (
-                    <div key={item.poItemId} className="flex items-end gap-3 p-4 border-2 border-dashed rounded-2xl bg-muted/5 group">
-                        <div className="flex-1 space-y-1">
-                            <p className="text-sm font-black uppercase tracking-tight text-slate-900">{item.name}</p>
-                            <p className="text-[9px] font-black uppercase text-muted-foreground tracking-widest">Linked to PO SKU</p>
-                        </div>
-                        <FormField control={form.control} name={`items.${index}.quantity`} render={({ field }) => (<FormItem className="w-24"><FormLabel className='text-[9px] font-black uppercase opacity-50'>Qty Recd</FormLabel><FormControl><Input type="number" {...field} className="h-9 rounded-xl border-none bg-white font-black text-center" /></FormControl></FormItem>)} />
-                        <FormField control={form.control} name={`items.${index}.rate`} render={({ field }) => (<FormItem className="w-28"><FormLabel className='text-[9px] font-black uppercase opacity-50'>Rate (INR)</FormLabel><FormControl><Input type="number" {...field} className="h-9 rounded-xl border-none bg-primary/5 font-black text-right text-primary" /></FormControl></FormItem>)} />
+            {/* ─── GST, TDS & TAX COMPLIANCE MATRIX (Section 6) ─── */}
+            <div className="space-y-4 p-5 rounded-3xl bg-slate-50 border border-slate-200">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <Label className="text-xs font-black uppercase tracking-wider text-slate-800">GST, TDS & Tax Compliance</Label>
+                        <p className="text-[10px] text-muted-foreground">Invoice breakdown, GST components, and statutory tax deductions</p>
                     </div>
-                ))}
+                    <span className="text-[10px] font-mono font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md">GST / TDS</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="gstin"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">Vendor GSTIN</FormLabel>
+                          <FormControl><Input placeholder="03AAAAA0000A1Z5" {...field} className="h-9 rounded-xl bg-white text-xs font-bold font-mono uppercase" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="taxableValue"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">Taxable Value (₹)</FormLabel>
+                          <FormControl><Input type="number" step="any" placeholder="0" {...field} className="h-9 rounded-xl bg-white text-xs font-bold" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="cgst"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">CGST (₹)</FormLabel>
+                          <FormControl><Input type="number" step="any" placeholder="0" {...field} className="h-9 rounded-xl bg-white text-xs font-bold" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="sgst"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">SGST (₹)</FormLabel>
+                          <FormControl><Input type="number" step="any" placeholder="0" {...field} className="h-9 rounded-xl bg-white text-xs font-bold" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="igst"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">IGST (₹)</FormLabel>
+                          <FormControl><Input type="number" step="any" placeholder="0" {...field} className="h-9 rounded-xl bg-white text-xs font-bold" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="cess"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">Cess (₹)</FormLabel>
+                          <FormControl><Input type="number" step="any" placeholder="0" {...field} className="h-9 rounded-xl bg-white text-xs font-bold" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-200">
+                    <FormField
+                      control={form.control}
+                      name="tdsSection"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">TDS Section</FormLabel>
+                          <Select value={field.value || '194C'} onValueChange={field.onChange}>
+                            <FormControl><SelectTrigger className="h-9 rounded-xl bg-white text-xs font-bold"><SelectValue /></SelectTrigger></FormControl>
+                            <SelectContent className="rounded-xl">
+                              <SelectItem value="none">None / Exempt</SelectItem>
+                              <SelectItem value="194C">194C (Contractor 1%/2%)</SelectItem>
+                              <SelectItem value="194J">194J (Professional 2%/10%)</SelectItem>
+                              <SelectItem value="194I">194I (Rent Land/Building 10%)</SelectItem>
+                              <SelectItem value="194Q">194Q (Purchase of Goods 0.1%)</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="tdsRate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">TDS Rate (%)</FormLabel>
+                          <FormControl><Input type="number" step="any" placeholder="e.g. 2" {...field} className="h-9 rounded-xl bg-white text-xs font-bold" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="tdsAmount"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">TDS Deducted (₹)</FormLabel>
+                          <FormControl><Input type="number" step="any" placeholder="0" {...field} className="h-9 rounded-xl bg-white text-xs font-bold text-rose-600" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+                    <FormField
+                      control={form.control}
+                      name="totalBillAmount"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-700">Gross Invoice Total (₹)</FormLabel>
+                          <FormControl><Input type="number" step="any" placeholder="Final invoice value" {...field} className="h-9 rounded-xl bg-white text-xs font-black text-emerald-700" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+
+                    <FormField
+                      control={form.control}
+                      name="taxExemptionReason"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-[10px] font-black uppercase text-slate-500">Exemption Note / Reason</FormLabel>
+                          <FormControl><Input placeholder="e.g. Registered Under 12AA / Nil GST Goods" {...field} className="h-9 rounded-xl bg-white text-xs" /></FormControl>
+                        </FormItem>
+                      )}
+                    />
+                </div>
             </div>
 
             <FormField

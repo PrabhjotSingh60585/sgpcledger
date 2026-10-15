@@ -50,6 +50,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { PrintReceiptDialog } from '@/components/fees/print-receipt-dialog';
+import { StudentGrievancePortal } from '@/components/student/student-grievance-portal';
 import type { Student, StudentReceipt, ClassFee } from '@/lib/types';
 import { format, parseISO, isValid } from 'date-fns';
 
@@ -806,6 +807,13 @@ export default function StudentParentPortalPage() {
               </Link>
             </div>
           </div>
+
+          {/* Student Feedback & Academic Grievance Portal */}
+          <StudentGrievancePortal
+            currentStudent={currentStudent}
+            userEmail={user?.email || undefined}
+            userUid={user?.uid || undefined}
+          />
 
         </>
       )}

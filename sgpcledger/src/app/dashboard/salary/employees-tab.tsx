@@ -1171,7 +1171,6 @@ Identify any staff members with missing or invalid records and generate a struct
               <div className="flex gap-3">
                 <ImportEmployeesDialog />
                 <AddStaffDossierDialog />
-                <AddEmployeeDialog nextSrNo={nextSrNo} employeeGroups={employeeGroups} salaryStructures={salaryStructures} shifts={shifts} parties={parties} roles={roles} />
               </div>
             )}
         </div>

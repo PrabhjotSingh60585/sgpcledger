@@ -369,3 +369,137 @@ export function verifyDevicePasscode(code: string, dynamicSessionOtp?: string): 
 export function generateDeviceSessionOtp(): string {
   return Math.floor(100000 + Math.random() * 900000).toString();
 }
+
+/**
+ * Device-Specific Revocable Session Interface (Item 2)
+ */
+export interface DeviceSessionRecord {
+  token: string;
+  email: string;
+  deviceId: string;
+  createdAt: number;
+  expiresAt: number;
+  lastActiveAt: number;
+  deviceLabel: string;
+  revoked: boolean;
+  userAgent?: string;
+}
+
+const STORAGE_KEY_DEVICE_SESSIONS = 'sgpc_device_sessions_registry';
+const STORAGE_KEY_ACTIVE_DEVICE_TOKEN = 'sgpc_active_device_token';
+
+/**
+ * Creates a new cryptographically randomized revocable session token for this device
+ */
+export function createTrustedDeviceSession(email: string, daysValid: number = 30): DeviceSessionRecord {
+  const deviceId = getOrCreateDeviceId();
+  const info = getClientDeviceInfo();
+  const randPart = Array.from(crypto.getRandomValues(new Uint8Array(24)))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  const token = `DEV-SES-${Date.now()}-${randPart}`;
+  const now = Date.now();
+  const expiresAt = now + daysValid * 24 * 60 * 60 * 1000;
+
+  const session: DeviceSessionRecord = {
+    token,
+    email: email.trim().toLowerCase(),
+    deviceId,
+    createdAt: now,
+    expiresAt,
+    lastActiveAt: now,
+    deviceLabel: `${info.os} • ${info.browser}`,
+    revoked: false,
+    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+  };
+
+  if (typeof window !== 'undefined') {
+    try {
+      const existing = getAllDeviceSessions();
+      const updated = [session, ...existing.filter((s) => s.deviceId !== deviceId || s.email !== session.email)];
+      localStorage.setItem(STORAGE_KEY_DEVICE_SESSIONS, JSON.stringify(updated));
+      localStorage.setItem(STORAGE_KEY_ACTIVE_DEVICE_TOKEN, token);
+    } catch (_) {}
+  }
+
+  return session;
+}
+
+/**
+ * Get all device sessions stored locally
+ */
+export function getAllDeviceSessions(): DeviceSessionRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_DEVICE_SESSIONS);
+    if (!raw) return [];
+    return JSON.parse(raw);
+  } catch (_) {
+    return [];
+  }
+}
+
+/**
+ * Validates whether the active device session token is valid and unrevoked
+ */
+export function validateCurrentDeviceSession(): { valid: boolean; session?: DeviceSessionRecord; reason?: string } {
+  if (typeof window === 'undefined') return { valid: false, reason: 'SSR' };
+  const token = localStorage.getItem(STORAGE_KEY_ACTIVE_DEVICE_TOKEN);
+  if (!token) return { valid: false, reason: 'No active session token' };
+
+  const currentDeviceId = getOrCreateDeviceId();
+  const sessions = getAllDeviceSessions();
+  const found = sessions.find((s) => s.token === token);
+
+  if (!found) return { valid: false, reason: 'Session token not recognized' };
+  if (found.revoked) return { valid: false, reason: 'Session has been revoked' };
+  if (found.deviceId !== currentDeviceId) return { valid: false, reason: 'Hardware terminal mismatch' };
+  if (Date.now() > found.expiresAt) return { valid: false, reason: 'Session token expired' };
+
+  // Update last active
+  found.lastActiveAt = Date.now();
+  try {
+    localStorage.setItem(STORAGE_KEY_DEVICE_SESSIONS, JSON.stringify(sessions));
+  } catch (_) {}
+
+  return { valid: true, session: found };
+}
+
+/**
+ * Revokes a device session by token or deviceId
+ */
+export function revokeDeviceSession(tokenOrDeviceId: string): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const sessions = getAllDeviceSessions();
+    let changed = false;
+    const updated = sessions.map((s) => {
+      if (s.token === tokenOrDeviceId || s.deviceId === tokenOrDeviceId) {
+        changed = true;
+        return { ...s, revoked: true };
+      }
+      return s;
+    });
+
+    localStorage.setItem(STORAGE_KEY_DEVICE_SESSIONS, JSON.stringify(updated));
+    const activeToken = localStorage.getItem(STORAGE_KEY_ACTIVE_DEVICE_TOKEN);
+    if (activeToken === tokenOrDeviceId || sessions.find((s) => s.deviceId === tokenOrDeviceId && s.token === activeToken)) {
+      localStorage.removeItem(STORAGE_KEY_ACTIVE_DEVICE_TOKEN);
+    }
+    return changed;
+  } catch (_) {
+    return false;
+  }
+}
+
+/**
+ * Revoke all trusted sessions for the current device
+ */
+export function revokeCurrentDevice(): void {
+  if (typeof window === 'undefined') return;
+  const currentDeviceId = getOrCreateDeviceId();
+  revokeDeviceSession(currentDeviceId);
+  localStorage.removeItem(STORAGE_KEY_ACTIVE_DEVICE_TOKEN);
+  localStorage.removeItem(STORAGE_KEY_DEVICE_ID);
+}
+

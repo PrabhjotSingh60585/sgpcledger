@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useAuth } from "@/context/auth-context";
+import { useData } from "@/context/data-context";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,7 +45,6 @@ import {
   Tag,
   Building,
 } from "lucide-react";
-import { toast } from "sonner";
 import { DigitalDiaryEntry } from "@/lib/types";
 
 const LOCAL_STORAGE_KEY = "sgpc_digital_diary_entries";
@@ -104,7 +104,8 @@ const DEFAULT_ENTRIES: DigitalDiaryEntry[] = [
 ];
 
 export function DigitalDiaryHub() {
-  const { user } = useAuth();
+  const { currentUser, currentUserProfile } = useData();
+  const { toast } = useToast();
   const [entries, setEntries] = useState<DigitalDiaryEntry[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedClass, setSelectedClass] = useState("all");
@@ -148,19 +149,19 @@ export function DigitalDiaryHub() {
 
   const handleCreateEntry = () => {
     if (!newEntry.topicCovered || !newEntry.homeworkAssigned) {
-      toast.error("Please enter the topic covered and homework assigned");
+      toast({ variant: "destructive", title: "Missing Information", description: "Please enter the topic covered and homework assigned" });
       return;
     }
 
     const created: DigitalDiaryEntry = {
       id: `diary-${Date.now()}`,
-      branchId: user?.branchId || "branch-main",
-      branchName: user?.branchName || "SGPC Ledger Branch",
+      branchId: currentUserProfile?.branchId || "branch-main",
+      branchName: currentUserProfile?.branchName || "SGPC Ledger Branch",
       class: newEntry.class || "10th",
       section: newEntry.section || "A",
       subject: newEntry.subject || "General",
-      teacherId: user?.id || "staff-curr",
-      teacherName: user?.displayName || user?.name || "Faculty Member",
+      teacherId: currentUser?.uid || "staff-curr",
+      teacherName: currentUserProfile?.displayName || currentUser?.displayName || "Faculty Member",
       date: new Date().toISOString().split("T")[0],
       topicCovered: newEntry.topicCovered || "",
       homeworkAssigned: newEntry.homeworkAssigned || "",
@@ -172,7 +173,7 @@ export function DigitalDiaryHub() {
 
     const updated = [created, ...entries];
     saveEntries(updated);
-    toast.success("Digital Diary entry published to Branch & Staff Portal");
+    toast({ title: "Entry Published", description: "Digital Diary entry published to Branch & Staff Portal" });
     setIsAddOpen(false);
     setNewEntry({
       class: "10th",

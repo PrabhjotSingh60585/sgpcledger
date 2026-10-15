@@ -85,7 +85,7 @@ import {
   syncUserIdentityToCloud,
   cleanupAccidentalEmailUserDoc,
 } from '@/lib/user-identity-resolver';
-import { isCurrentDeviceTrusted, isDeviceAllowedToLogin } from '@/lib/device-verification';
+import { isCurrentDeviceTrusted, isDeviceAllowedToLogin, createTrustedDeviceSession, revokeDeviceSession } from '@/lib/device-verification';
 import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -489,6 +489,9 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       clearLoginLockout(email);
       if (rememberMe) {
         localStorage.setItem('rememberedEmail', email);
+        try {
+          createTrustedDeviceSession(email, 30);
+        } catch (_) {}
       } else {
         localStorage.removeItem('rememberedEmail');
       }
@@ -1501,14 +1504,14 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                   />
                   <label
                     htmlFor="modal-rememberMe"
-                    className="text-[10px] font-black uppercase tracking-wider text-slate-400 cursor-pointer select-none"
+                    className="text-[10px] font-black uppercase tracking-wider text-slate-300 hover:text-amber-400 cursor-pointer select-none flex items-center gap-1.5"
                   >
-                    Remember identity
+                    <ShieldCheck className="h-3 w-3 text-amber-500" /> Remember this device (30d)
                   </label>
                 </div>
 
                 <span className="text-[9px] font-bold text-slate-500 flex items-center gap-1">
-                  <Lock className="h-2.5 w-2.5" /> 2FA Protected
+                  <Lock className="h-2.5 w-2.5" /> Revocable Session
                 </span>
               </div>
 

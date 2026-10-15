@@ -20,7 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { googleAuthConfig } from '@/firebase/config';
 
 export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const { authorizeGmail } = useData();
+  const { authorizeGmail, disconnectGmail, currentUserProfile } = useData();
   const auth = useAuth();
   const { toast } = useToast();
   const [step, setStep] = React.useState<'intro' | 'connecting' | 'success'>('intro');
@@ -176,11 +176,24 @@ export function AuthorizeGmailDialog({ open, onOpenChange }: { open: boolean; on
                     <ExternalLink className="h-4 w-4" />
                     Use Redirect Mode (Popup Fix)
                 </Button>
+                {currentUserProfile?.gmailAuthorized && (
+                  <Button
+                    variant="outline"
+                    onClick={async () => {
+                      await disconnectGmail();
+                      toast({ title: 'Gmail Disconnected', description: 'Google OAuth token revoked and disconnected.' });
+                      onOpenChange(false);
+                    }}
+                    className="w-full h-10 border-red-200 text-red-600 hover:bg-red-50 font-bold text-xs"
+                  >
+                    Disconnect &amp; Revoke Token Access
+                  </Button>
+                )}
               </div>
 
               <div className="flex items-center gap-2 justify-center text-[10px] text-muted-foreground pt-4 border-t">
                 <ShieldCheck className="h-3 w-3" />
-                <span>Secure Google OAuth 2.0 Flow</span>
+                <span>Secure Google OAuth 2.0 Flow • Granular Scope Revocation</span>
               </div>
             </div>
           )}

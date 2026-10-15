@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { useAuth } from "@/context/auth-context";
+import * as React from "react";
+import { useState, useEffect } from "react";
+import { useData } from "@/context/data-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -43,7 +44,7 @@ import {
   DollarSign,
   User,
 } from "lucide-react";
-import { toast } from "sonner";
+import { useToast } from "@/hooks/use-toast";
 import { BusPass } from "@/lib/types";
 
 const LOCAL_STORAGE_KEY = "sgpc_bus_passes_data";
@@ -115,7 +116,8 @@ const DEFAULT_PASSES: BusPass[] = [
 ];
 
 export function BusPassHub() {
-  const { user } = useAuth();
+  const { currentUser, currentUserProfile } = useData();
+  const { toast } = useToast();
   const [passes, setPasses] = useState<BusPass[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [routeFilter, setRouteFilter] = useState("all");
@@ -161,7 +163,7 @@ export function BusPassHub() {
 
   const handleIssuePass = () => {
     if (!newPass.holderName || !newPass.holderId || !newPass.pickupStop) {
-      toast.error("Please fill Name, ID and Pickup Stop");
+      toast({ variant: "destructive", title: "Missing Fields", description: "Please fill Name, ID and Pickup Stop" });
       return;
     }
 
@@ -169,8 +171,8 @@ export function BusPassHub() {
     const pass: BusPass = {
       id: `bp-${Date.now()}`,
       passNumber,
-      branchId: user?.branchId || "branch-main",
-      branchName: user?.branchName || "Sri Guru Ram Das Institute",
+      branchId: currentUserProfile?.branchId || "branch-main",
+      branchName: currentUserProfile?.branchName || "Sri Guru Ram Das Institute",
       targetType: (newPass.targetType as any) || "student",
       holderId: newPass.holderId,
       holderName: newPass.holderName,
@@ -190,7 +192,7 @@ export function BusPassHub() {
 
     const updated = [pass, ...passes];
     savePasses(updated);
-    toast.success(`Bus pass ${passNumber} issued successfully!`);
+    toast({ title: "Pass Issued", description: `Bus pass ${passNumber} issued successfully!` });
     setIsIssueOpen(false);
     setSelectedPassForPrint(pass);
   };

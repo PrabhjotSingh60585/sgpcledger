@@ -126,7 +126,7 @@ interface AddStaffDossierDialogProps {
 }
 
 export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSelfService = false }: AddStaffDossierDialogProps) {
-  const { employees, addEmployeesBatch, updateEmployee, employeeGroups, salaryStructures, shifts, roles, vehicles } = useData();
+  const { employees, addEmployeesBatch, updateEmployee, employeeGroups, salaryStructures, shifts, roles, vehicles, parties } = useData();
   const { toast } = useToast();
 
   const [open, setOpen] = React.useState(false);
@@ -215,6 +215,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
     shiftId: 'none',
     salaryStructureId: 'none',
     calculationSource: 'Basic Salary' as 'Basic Salary' | 'Daily Wage' | 'Monthly Rent' | 'Gross Salary' | 'Part-time',
+    contractorId: 'none',
     amount: 0,
     payScaleName: '',
     grade: '',
@@ -309,6 +310,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
       shiftId: emp.shiftId || 'none',
       salaryStructureId: emp.salaryStructureId || 'none',
       calculationSource: (emp.calculationSource as any) || 'Basic Salary',
+      contractorId: emp.contractorId || 'none',
       amount: emp.amount || 0,
       payScaleName: emp.payScaleName || '',
       grade: emp.grade || '',
@@ -666,6 +668,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         dossierStatus: asReview ? 'Submitted' : (matchedEmp?.dossierStatus || 'Draft'),
         status: 'Active',
         calculationSource: formData.calculationSource || matchedEmp?.calculationSource || 'Basic Salary',
+        contractorId: formData.contractorId !== 'none' ? formData.contractorId : (matchedEmp?.contractorId || undefined),
         amount: Number(formData.amount) > 0 ? Number(formData.amount) : (matchedEmp?.amount || 0),
         payScaleName: formData.payScaleName.trim() || matchedEmp?.payScaleName || undefined,
         grade: formData.grade.trim() || matchedEmp?.grade || undefined,
@@ -1853,8 +1856,30 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                   </div>
 
                   {(formData.calculationSource === 'Monthly Rent' || fleet.length > 0) && (
-                    <div className="col-span-full space-y-3 p-5 rounded-3xl bg-indigo-50/50 dark:bg-indigo-950/20 border-2 border-dashed border-indigo-200 dark:border-indigo-800 animate-in fade-in-50 duration-300">
-                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div className="col-span-full space-y-4 p-5 rounded-3xl bg-indigo-50/50 dark:bg-indigo-950/20 border-2 border-dashed border-indigo-200 dark:border-indigo-800 animate-in fade-in-50 duration-300">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs font-bold text-indigo-950 dark:text-indigo-200">Parent Contractor Entity</Label>
+                          <Select
+                            value={formData.contractorId}
+                            onValueChange={(val) => setFormData(prev => ({ ...prev, contractorId: val }))}
+                            disabled={isSelfService}
+                          >
+                            <SelectTrigger className="h-11 rounded-2xl bg-white dark:bg-slate-900 border-indigo-200 font-bold text-indigo-900 dark:text-indigo-100">
+                              <SelectValue placeholder="Standalone staff / No Contractor" />
+                            </SelectTrigger>
+                            <SelectContent className="rounded-2xl">
+                              <SelectItem value="none" className="font-bold">No Contractor (Direct Pay)</SelectItem>
+                              {(parties || []).filter(p => p.type === 'Vendor' || p.type === 'Both' || p.category?.toLowerCase().includes('contractor') || p.category?.toLowerCase().includes('transport')).map(p => (
+                                <SelectItem key={p.id} value={p.id} className="font-bold">{p.name} {p.gstin ? `(${p.gstin})` : ''}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                          <p className="text-[10px] text-muted-foreground">Attach staff or transport fleet to parent vendor ledger account for commercial disbursements.</p>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pt-2 border-t border-indigo-200/50">
                         <div className="flex items-center gap-2">
                           <div className="h-7 w-7 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
                             <Bus className="h-4 w-4" />
