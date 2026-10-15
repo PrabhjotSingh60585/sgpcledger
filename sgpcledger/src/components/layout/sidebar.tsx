@@ -115,11 +115,12 @@ export function AppSidebar() {
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const isAdmin = effectiveRole === 'admin';
   const isBranch = effectiveRole === 'branch';
-  const roleType = effectiveRole as 'admin' | 'branch' | 'user';
+  const isExecutive = effectiveRole === 'executive';
+  const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 
   // Super Admin is governance-only — they never perform operational actions
   const can = (duty: string) => {
-    if (isAdmin || isBranch) return true;
+    if (isAdmin || isBranch || isExecutive) return true;
     const assignedDuties = currentUserProfile?.assignedDuties;
     if (
       duty === 'canRequestStaffProfileUpdates' &&
@@ -311,9 +312,21 @@ export function AppSidebar() {
   // END SUPER ADMIN SIDEBAR
 
   // ---------------------------------------------------------------------------
-  // ADMIN / BRANCH / STAFF operational sidebar
+  // ADMIN / EXECUTIVE / BRANCH / STAFF operational sidebar
   // ---------------------------------------------------------------------------
   const navGroups = [
+    ...(isExecutive ? [{
+      label: isPunjabi ? 'ਕਾਰਜਕਾਰੀ ਸਕੱਤਰੇਤ' : 'EXECUTIVE SECRETARIAT',
+      items: [
+        {
+          href: '/dashboard/executive',
+          label: isPunjabi ? 'ਸਕੱਤਰੇਤ ਡੈਸ਼ਬੋਰਡ' : 'Executive Portal',
+          icon: Landmark,
+          color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900',
+          notificationCount: pendingApprovalsCount,
+        },
+      ]
+    }] : []),
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [

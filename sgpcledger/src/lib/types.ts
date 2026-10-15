@@ -78,7 +78,9 @@ export type AuditAction =
   | 'ADMIN_DISABLED'
   | 'CONFIG_CHANGED'
   | 'MFA_ENABLED'
-  | 'MFA_DISABLED';
+  | 'MFA_DISABLED'
+  | 'APPROVAL_DECISION'
+  | 'EXECUTIVE_ACCESS';
 
 export type AuditLogEntry = {
   id: string;
@@ -126,8 +128,8 @@ export type UserProfile = {
   photoURL?: string;
   signatureURL?: string;
   subheader?: string;
-  role?: 'superadmin' | 'super-admin' | 'admin' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff';
-  secondaryRole?: 'none' | 'superadmin' | 'admin' | 'branch' | 'user';
+  role?: 'superadmin' | 'super-admin' | 'admin' | 'executive' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff';
+  secondaryRole?: 'none' | 'superadmin' | 'admin' | 'executive' | 'branch' | 'user';
   designation?: string;
   staffCategory?: string;
   employeeId?: string;

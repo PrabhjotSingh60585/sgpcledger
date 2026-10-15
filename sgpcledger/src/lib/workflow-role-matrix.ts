@@ -595,7 +595,7 @@ export function hasWorkflowPermission(
 
   // Map application roles to matrix canonical roles
   let cleanRole: AppCanonicalRole = 'staff';
-  if (rawRole === 'admin') cleanRole = 'admin';
+  if (rawRole === 'admin' || rawRole === 'executive') cleanRole = 'admin';
   else if (rawRole === 'branch' || rawRole === 'branch_manager') cleanRole = 'branch';
   else if (rawRole === 'hr' || rawRole === 'payroll_officer') {
     // HR & Payroll officers operate as branch/admin depending on module
@@ -630,7 +630,7 @@ export function isActionAllowedByApprovalPath(
   if (!rule) return true;
 
   if (action === 'approve') {
-    if (rule.requireAdminApproval && role !== 'admin') {
+    if (rule.requireAdminApproval && role !== 'admin' && role !== 'executive') {
       return false;
     }
     return true;
@@ -640,7 +640,7 @@ export function isActionAllowedByApprovalPath(
     if (rule.requireSuperAdminFinalization) {
       return role === 'superadmin' || role === 'super-admin';
     }
-    return role === 'admin' || role === 'superadmin' || role === 'super-admin';
+    return role === 'admin' || role === 'executive' || role === 'superadmin' || role === 'super-admin';
   }
 
   return true;

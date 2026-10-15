@@ -57,6 +57,7 @@ import { DisasterRecovery } from '@/components/super-admin/disaster-recovery';
 import { SmtpSuperControl } from '@/components/super-admin/smtp-super-control';
 import { WorkflowSmtpControl } from '@/components/super-admin/workflow-smtp-control';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
+import { SeedDemoBranchButton } from '@/components/super-admin/seed-demo-branch-button';
 
 type SuperAdminConfig = {
   smtpHost: string;
@@ -614,6 +615,8 @@ export function SuperAdminPageContent() {
               </SelectContent>
             </Select>
           </div>
+
+          <SeedDemoBranchButton />
 
           <Link href="/dashboard/surveys">
             <Button

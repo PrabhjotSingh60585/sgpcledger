@@ -112,7 +112,26 @@ export async function verifyOfflineCredentials(
       return { success: true, profile: superAdminProfile };
     }
 
-    // Canonical pre-configured offline clearance accounts
+    // Canonical Executive Secretary Account (Education Directorate)
+    if (
+      normalizedEmail === 'secretaryeducationsgpc@gmail.com' &&
+      password === 'Secretary@123'
+    ) {
+      const executiveProfile: UserProfile = {
+        uid: 'sgpc-executive-secretary-uid',
+        email: normalizedEmail,
+        displayName: 'Secretary (Education Directorate)',
+        name: 'Secretary SGPC Education',
+        role: 'executive',
+        secondaryRole: 'executive',
+        designation: 'Secretary, Directorate of Education, SGPC',
+        status: 'active',
+        twoFactorEnabled: false,
+        branchId: undefined, // Cross-institution transcendent scope
+      };
+      setActiveOfflineSession(executiveProfile);
+      return { success: true, profile: executiveProfile };
+    }
     if (
       normalizedEmail === 'iadesgpc@gmail.com' ||
       normalizedEmail === 'admin@sgpcledger.org' ||
@@ -282,6 +301,13 @@ export function getCachedOfflineUsers(): Array<{ email: string; name?: string; r
         email: 'iadesgpc@gmail.com',
         name: 'Central Admin (Internal Auditor)',
         role: 'admin',
+      });
+    }
+    if (!list.some(u => u.email === 'secretaryeducationsgpc@gmail.com')) {
+      list.push({
+        email: 'secretaryeducationsgpc@gmail.com',
+        name: 'Secretary (Education Directorate)',
+        role: 'executive',
       });
     }
     if (!list.some(u => u.email === 'babaajapalsingh@gmail.com')) {

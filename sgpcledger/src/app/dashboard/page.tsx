@@ -118,8 +118,10 @@ export default function DashboardPage() {
   React.useEffect(() => {
     if (isActualSuperAdmin) {
       router.replace('/dashboard/super-admin');
+    } else if (currentUserRole === 'executive') {
+      router.replace('/dashboard/executive');
     }
-  }, [isActualSuperAdmin, router]);
+  }, [isActualSuperAdmin, currentUserRole, router]);
 
   if (isActualSuperAdmin) {
     return (
@@ -128,6 +130,19 @@ export default function DashboardPage() {
           <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
             Routing to Super Admin Control Plane...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (currentUserRole === 'executive') {
+    return (
+      <div className="flex h-[60svh] w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-slate-900 dark:text-slate-100">
+          <Loader2 className="h-10 w-10 animate-spin text-emerald-500 opacity-40" />
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
+            Routing to Executive Secretariat Hub...
           </p>
         </div>
       </div>

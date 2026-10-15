@@ -74,8 +74,17 @@ service cloud.firestore {
         currentProfile().data.get('status', 'active') != 'suspended';
     }
 
+    function isExecutive() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        currentProfile().data.get('role', '') == 'executive' &&
+        currentProfile().data.get('status', 'active') != 'deleted' &&
+        currentProfile().data.get('status', 'active') != 'suspended'
+      );
+    }
+
     function isAdminForBranch(branchId) {
-      return isSuperAdmin() || (
+      return isSuperAdmin() || isExecutive() || (
         isAdmin() &&
         currentProfile().data.get('governedBranchIds', []).hasAny([branchId])
       );
@@ -83,6 +92,7 @@ service cloud.firestore {
 
     function canAccessBranch(branchId) {
       return isActiveUser() && (
+        isExecutive() ||
         isAdminForBranch(branchId) ||
         request.auth.uid == branchId ||
         (
@@ -331,7 +341,7 @@ service cloud.firestore {
         request.resource.data.action is string &&
         request.resource.data.resource is string &&
         request.resource.data.success is bool;
-      allow get, list: if isSuperAdmin() || (
+      allow get, list: if isSuperAdmin() || isExecutive() || (
         isAdmin() && (
           resource.data.adminId == request.auth.uid ||
           (
@@ -356,7 +366,7 @@ service cloud.firestore {
       allow create: if isActiveUser() &&
         request.resource.data.requestedBy == request.auth.uid &&
         canAccessBranch(request.resource.data.branchId);
-      allow update: if isBranchOwnerForBranch(resource.data.branchId) &&
+      allow update: if (isBranchOwnerForBranch(resource.data.branchId) || isExecutive() || isAdminForBranch(resource.data.branchId)) &&
         request.resource.data.branchId == resource.data.branchId;
       allow delete: if isBranchOwnerForBranch(resource.data.branchId);
     }

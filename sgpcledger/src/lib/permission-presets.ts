@@ -401,6 +401,17 @@ export function getDutySummary(duties?: Record<string, boolean>) {
 export function hasPermission(duty: string, role?: string, assignedDuties?: Record<string, boolean>): boolean {
   // Super admins and Central Admins have full access across the system
   if (role === 'admin' || role === 'superadmin' || role === 'super-admin') return true;
+
+  // Executive role (Secretary / Directorate) has oversight permissions and approval duties
+  if (role === 'executive') {
+    const executiveDisallowed = [
+      'canManageSuperAdmin',
+      'canManageSecurityPolicies',
+      'canDeleteDatabase',
+    ];
+    if (executiveDisallowed.includes(duty)) return false;
+    return true;
+  }
   
   // Strict administrative approvals that Branch and standard users NEVER have
   // A Branch prepares and submits data; only Admin approves!
@@ -563,7 +574,7 @@ export function isFeatureAuthorized(
   assignedDuties?: Record<string, boolean>
 ): boolean {
   // Admins and Superadmins have all features
-  if (role === 'admin' || role === 'superadmin' || role === 'super-admin') return true;
+  if (role === 'admin' || role === 'superadmin' || role === 'super-admin' || role === 'executive') return true;
 
   // HR and Payroll Officer roles have HR-specific feature clearance
   if (role === 'hr' || role === 'payroll_officer') {

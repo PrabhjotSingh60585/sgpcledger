@@ -28,8 +28,9 @@ interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
   currentUser: User | null;
   currentUserProfile: UserProfile | null;
-  currentUserRole: 'superadmin' | 'admin' | 'branch' | 'user';
+  currentUserRole: 'superadmin' | 'admin' | 'executive' | 'branch' | 'user';
   isSuperAdmin: boolean;
+  isExecutive: boolean;
   canApproveSalaryAdvances: boolean;
   enabledFeatures: Record<string, boolean>;
   rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
@@ -551,9 +552,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
            displayName.includes('INTERNAL AUDITOR') ||
            designation.includes('INTERNAL AUDITOR');
   }, [currentUserProfile, isSuperAdmin, user]);
+
+  const isExecutive = React.useMemo(() => {
+    if (isSuperAdmin || isAdmin) return false;
+    return currentUserProfile?.role === 'executive';
+  }, [currentUserProfile, isSuperAdmin, isAdmin]);
   
   const isBranch = React.useMemo(() => {
-    if (isSuperAdmin || isAdmin) return false;
+    if (isSuperAdmin || isAdmin || isExecutive) return false;
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
@@ -562,11 +568,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     return currentUserProfile?.role === 'branch' ||
       currentUserProfile?.role === 'branch_manager' ||
       isBabaAjapalUser;
-  }, [currentUserProfile, isSuperAdmin, isAdmin, user]);
+  }, [currentUserProfile, isSuperAdmin, isAdmin, isExecutive, user]);
   
-  const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'branch' | 'user' => 
-    isSuperAdmin ? 'superadmin' : isAdmin ? 'admin' : isBranch ? 'branch' : 'user', 
-    [isSuperAdmin, isAdmin, isBranch]
+  const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'executive' | 'branch' | 'user' => 
+    isSuperAdmin ? 'superadmin' : isAdmin ? 'admin' : isExecutive ? 'executive' : isBranch ? 'branch' : 'user', 
+    [isSuperAdmin, isAdmin, isExecutive, isBranch]
   );
 
   const canApproveSalaryAdvances = React.useMemo(() => {
@@ -580,8 +586,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
-    if (isSuperAdmin) {
-      // Super Admin has transcendent root authority across all branches
+    if (isSuperAdmin || isExecutive) {
+      // Super Admin and Executive have transcendent oversight across all branches
       candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || user.uid;
     } else if (isAdmin) {
       // Admin has institutional oversight; candidate is only set when scoping to a specific branch
@@ -2265,7 +2271,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const isLoading = isProfileLoading && !currentUserProfile;
 
   const contextValue: DataContextType = {
-    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, isExecutive, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     branches: branches || [], activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
     donations: donations || [], golakCounts: golakCounts || [], addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
     rooms: rooms || [], guests: guests || [], bookings: bookings || [], addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
@@ -2346,6 +2352,7 @@ const defaultFallbackContext: DataContextType = {
   currentUserProfile: null,
   currentUserRole: 'user',
   isSuperAdmin: false,
+  isExecutive: false,
   canApproveSalaryAdvances: false,
   enabledFeatures: {},
   rolePermissions: { admin: {}, branch: {} },
