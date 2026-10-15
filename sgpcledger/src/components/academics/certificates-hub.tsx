@@ -308,10 +308,10 @@ export function CertificatesHub({ initialTab = "manage" }: CertificatesHubProps)
 
   const filteredIssued = issuedCerts.filter((c) => {
     const matchesSearch =
-      c.certificateNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.recipientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.recipientId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.title.toLowerCase().includes(searchQuery.toLowerCase());
+      (c.certificateNumber || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.recipientName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.recipientId || c.targetId || c.admissionNoOrStaffId || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.title || c.certificateType || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesType = typeFilter === "all" || c.certificateType === typeFilter;
     return matchesSearch && matchesType;
   });

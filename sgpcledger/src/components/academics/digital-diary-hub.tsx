@@ -198,8 +198,8 @@ export function DigitalDiaryHub() {
     return matchesSearch && matchesClass && matchesSub;
   });
 
-  const uniqueClasses = Array.from(new Set(entries.map((e) => e.class)));
-  const uniqueSubjects = Array.from(new Set(entries.map((e) => e.subject)));
+  const uniqueClasses = Array.from(new Set(entries.map((e) => e.class || e.className || e.classId).filter(Boolean))) as string[];
+  const uniqueSubjects = Array.from(new Set(entries.map((e) => e.subject).filter(Boolean))) as string[];
 
   return (
     <div className="space-y-6">

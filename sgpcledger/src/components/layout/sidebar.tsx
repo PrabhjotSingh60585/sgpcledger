@@ -63,6 +63,7 @@ import {
   Ticket,
   ScrollText,
   Clock,
+  Mail,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';

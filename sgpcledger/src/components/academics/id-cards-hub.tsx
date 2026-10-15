@@ -204,9 +204,9 @@ export function IdCardsHub() {
 
   const filteredCards = cards.filter((c) => {
     const matchesSearch =
-      c.holderName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.holderId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      c.classOrDesignation.toLowerCase().includes(searchQuery.toLowerCase());
+      (c.holderName || c.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.holderId || c.identifier || c.targetId || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (c.classOrDesignation || c.classNameOrDesignation || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesType = targetFilter === "all" || c.targetType === targetFilter;
     return matchesSearch && matchesType;
   });

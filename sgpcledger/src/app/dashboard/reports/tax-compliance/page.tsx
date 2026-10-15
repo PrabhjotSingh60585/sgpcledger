@@ -50,7 +50,7 @@ export default function TaxComplianceReportsPage() {
   }, [purchaseOrders]);
 
   const vendors = React.useMemo(() => {
-    return (parties || []).filter((p) => p.type === 'Vendor' || p.type === 'Both');
+    return (parties || []).filter((p) => p.type === 'Vendor' || (p.type as string) === 'Both');
   }, [parties]);
 
   const filteredPurchases = React.useMemo(() => {

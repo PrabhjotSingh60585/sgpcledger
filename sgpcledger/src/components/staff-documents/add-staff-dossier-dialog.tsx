@@ -354,6 +354,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
           socialCategory: 'General',
           differentlyAbled: 'No',
           amritdhariStatus: 'Non-Amritdhari',
+          contractorId: 'none',
 
           phoneNumber: '',
           alternateMobile: '',
@@ -431,6 +432,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         socialCategory: 'General',
         differentlyAbled: 'No',
         amritdhariStatus: 'Non-Amritdhari',
+        contractorId: 'none',
 
         phoneNumber: '',
         alternateMobile: '',
@@ -846,6 +848,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                               socialCategory: 'General',
                               differentlyAbled: 'No',
                               amritdhariStatus: 'Non-Amritdhari',
+                              contractorId: 'none',
                               phoneNumber: '',
                               alternateMobile: '',
                               personalEmail: '',
@@ -1870,7 +1873,7 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
                             </SelectTrigger>
                             <SelectContent className="rounded-2xl">
                               <SelectItem value="none" className="font-bold">No Contractor (Direct Pay)</SelectItem>
-                              {(parties || []).filter(p => p.type === 'Vendor' || p.type === 'Both' || p.category?.toLowerCase().includes('contractor') || p.category?.toLowerCase().includes('transport')).map(p => (
+                              {(parties || []).filter(p => p.type === 'Vendor' || (p.type as string) === 'Both' || p.category?.toLowerCase().includes('contractor') || p.category?.toLowerCase().includes('transport')).map(p => (
                                 <SelectItem key={p.id} value={p.id} className="font-bold">{p.name} {p.gstin ? `(${p.gstin})` : ''}</SelectItem>
                               ))}
                             </SelectContent>

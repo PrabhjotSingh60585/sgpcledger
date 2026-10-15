@@ -44,7 +44,7 @@ export function DispatchClient() {
     currentUser,
   } = useData();
 
-  const isAdmin = currentUserRole === 'admin' || currentUserRole === 'super-admin' || currentUserRole === 'superadmin';
+  const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'super-admin' || currentUserRole === 'superadmin';
   const isBranch = currentUserRole === 'branch';
   const can = (perm: string) => isAdmin || isBranch || hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
@@ -401,9 +401,10 @@ export function DispatchClient() {
     
     const cleanText = letter.content.replace(/<[^>]*>/g, '\n').replace(/\n\s*\n/g, '\n');
     const bodyLines = doc.splitTextToSize(cleanText, 210 - (2 * sideMargin));
-    doc.text(bodyLines, sideMargin, currentY, { lineHeightFactor: parseFloat(letter.lineHeight || '1.5') || 1.5, align: 'justify' });
-    await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
-        doc.save(`Letter_${letter.dispatchNo.replace(/\//g, '_')}.pdf`);
+    const actorId = currentUser?.uid || 'Unknown';
+    const actorBranchId = currentUserProfile?.branchId || 'Unknown';
+    await generateSecurePdf(firestore, doc, 'Document Export', actorId, actorBranchId, { approvalStatus: 'Draft' });
+    doc.save(`Letter_${letter.dispatchNo.replace(/\//g, '_')}.pdf`);
   };
 
   const generatePdfBase64 = async (letter: DispatchLetter): Promise<string> => {
@@ -438,8 +439,10 @@ export function DispatchClient() {
     const bodyLines = doc.splitTextToSize(cleanText, 210 - (2 * sideMargin));
     doc.text(bodyLines, sideMargin, currentY, { lineHeightFactor: parseFloat(letter.lineHeight || '1.5') || 1.5, align: 'justify' });
 
-    const dataUri = await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
-        doc.output('datauristring');
+    const actorId = currentUser?.uid || 'Unknown';
+    const actorBranchId = currentUserProfile?.branchId || 'Unknown';
+    const dataUri = await generateSecurePdf(firestore, doc, 'Document Export', actorId, actorBranchId, { approvalStatus: 'Draft' });
+    doc.output('datauristring');
     return dataUri.split(',')[1];
   };
 

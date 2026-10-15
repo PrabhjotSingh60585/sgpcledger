@@ -206,15 +206,15 @@ export function BusPassHub() {
 
   const filteredPasses = passes.filter((p) => {
     const matchesSearch =
-      p.holderName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.holderId.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.passNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.pickupStop.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesRoute = routeFilter === "all" || p.routeNumber === routeFilter;
+      (p.holderName || p.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (p.holderId || p.identifier || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (p.passNumber || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (p.pickupStop || p.stopName || '').toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesRoute = routeFilter === "all" || (p.routeNumber || p.routeName) === routeFilter;
     return matchesSearch && matchesRoute;
   });
 
-  const uniqueRoutes = Array.from(new Set(passes.map((p) => p.routeNumber)));
+  const uniqueRoutes = Array.from(new Set(passes.map((p) => p.routeNumber || p.routeName).filter(Boolean))) as string[];
 
   return (
     <div className="space-y-6">

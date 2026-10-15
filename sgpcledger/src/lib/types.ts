@@ -103,6 +103,8 @@ export type Branch = {
   id: string;
   branchId: string;
   branchName: string;
+  name?: string;
+  city?: string;
   branchType: 'Gurdwara' | 'Hospital' | 'School/College' | 'Section Office' | 'Store Depot' | 'Other';
   contactEmail?: string;
   contactPhone?: string;
@@ -229,11 +231,14 @@ export type Party = {
   id: string;
   name: string;
   type: 'Staff' | 'Vendor' | 'Department' | 'School' | 'College' | 'Budget Head' | 'Grant';
+  category?: string;
   userId: string;
   branchId: string;
   email?: string;
   phoneNumber?: string;
   address?: string;
+  gstin?: string;
+  pan?: string;
   srNo?: number;
   parentId?: string | null;
   nature?: 'Income' | 'Expense';
@@ -1012,6 +1017,8 @@ export type DispatchLetter = {
   customLetterheadImage?: string;
   branchLogo?: string;
   useBranchLogo?: boolean;
+  confidential?: boolean;
+  urgent?: boolean;
 };
 
 export type ReceiptLetter = {
@@ -1082,6 +1089,7 @@ export type BankStatementTransaction = {
   amount: number;
   type: 'Deposit' | 'Withdrawal';
   isMatched: boolean;
+  isReconciled?: boolean;
   reconciliationItemIds: string[];
 };
 
@@ -1178,6 +1186,8 @@ export type Student = {
     branchId: string;
     stream?: string;
     rollNo?: string;
+    rollNumber?: string;
+    currentClass?: string;
     fatherPhone?: string;
     fatherEmail?: string;
     motherName?: string;
@@ -1218,6 +1228,9 @@ export type ClassFee = {
     srNo?: number;
     fees: { headId: string; headName: string; amount: number }[];
     collections: { month: string; amount: number }[];
+    tuitionFee?: number;
+    annualCharges?: number;
+    admissionFee?: number;
     inChargeStaffIds?: string[];
     branchId: string;
 };
@@ -1250,7 +1263,10 @@ export type StudentReceipt = {
     studentId: string;
     branchId: string;
     receiptNo: string;
+    receiptNumber?: string;
+    receiptDate?: string;
     amount: number;
+    amountPaid?: number;
     balanceAmount: number;
     mode: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online' | string;
     receivedOn: string;
@@ -1276,6 +1292,7 @@ export type StudentReceipt = {
     admissionNo?: string;
     className?: string;
     section?: string;
+    createdAt?: string;
 };
 
 export type OnlineFeePayment = {
@@ -1936,9 +1953,11 @@ export type TimetableSchedule = {
 export type DigitalDiaryEntry = {
   id: string;
   branchId: string;
+  branchName?: string;
   date: string; // YYYY-MM-DD
-  classId: string;
-  className: string;
+  classId?: string;
+  class?: string;
+  className?: string;
   section?: string;
   subject: string;
   teacherId: string;
@@ -1947,11 +1966,11 @@ export type DigitalDiaryEntry = {
   homeworkAssigned: string;
   submissionDeadline?: string;
   remarks?: string;
-  attachments?: { name: string; url: string; type?: string }[];
+  attachments?: ({ name: string; url: string; type?: string } | string)[];
   lectureCompleted?: boolean;
-  status: 'Published' | 'Draft';
+  status: 'Published' | 'Draft' | 'published' | 'draft';
   createdAt: string;
-  updatedAt: string;
+  updatedAt?: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -1982,20 +2001,29 @@ export type IdCardTemplate = {
 export type GeneratedIdCard = {
   id: string;
   branchId: string;
-  targetType: 'Student' | 'Staff';
-  targetId: string; // studentId or employeeId
-  name: string;
-  identifier: string; // Admission No or Biometric/Staff ID
-  classNameOrDesignation: string;
+  branchName?: string;
+  targetType: 'Student' | 'Staff' | 'student' | 'staff';
+  targetId?: string; // studentId or employeeId
+  holderId?: string;
+  holderName?: string;
+  name?: string;
+  identifier?: string; // Admission No or Biometric/Staff ID
+  classNameOrDesignation?: string;
+  classOrDesignation?: string;
+  rollNoOrEmpCode?: string;
+  fatherOrHusbandName?: string;
   phoneNumber?: string;
   emergencyPhone?: string;
+  emergencyContact?: string;
   bloodGroup?: string;
   address?: string;
   photoUrl?: string;
-  validThrough: string;
+  validThrough?: string;
+  validUpto?: string;
   routeAssigned?: string;
-  issuedAt: string;
-  status: 'Issued' | 'Expired' | 'Revoked';
+  issuedAt?: string;
+  qrCodeData?: string;
+  status: 'Issued' | 'Expired' | 'Revoked' | 'active' | 'expired' | 'revoked';
 };
 
 // ---------------------------------------------------------------------------
@@ -2005,24 +2033,36 @@ export type BusPass = {
   id: string;
   passNumber: string; // e.g. "PASS-2026-0042"
   branchId: string;
-  targetType: 'Student' | 'Staff';
-  targetId: string;
-  name: string;
-  identifier: string; // Admission No or Staff ID
-  classNameOrDesignation: string;
+  branchName?: string;
+  targetType: 'Student' | 'Staff' | 'student' | 'staff';
+  targetId?: string;
+  holderId?: string;
+  holderName?: string;
+  name?: string;
+  identifier?: string; // Admission No or Staff ID
+  classNameOrDesignation?: string;
+  classOrDesignation?: string;
   photoUrl?: string;
   vehicleRegistration?: string;
   vehicleModel?: string;
+  busNumber?: string;
+  seatNumber?: string;
+  pickupStop?: string;
+  dropStop?: string;
   routeId?: string;
-  routeName: string;
-  stopName: string;
-  tripType: 'Both Ways' | 'Morning Only' | 'Afternoon Only';
+  routeName?: string;
+  routeNumber?: string;
+  stopName?: string;
+  tripType?: 'Both Ways' | 'Morning Only' | 'Afternoon Only';
   fareAmount: number;
-  paymentStatus: 'Paid' | 'Pending' | 'Exempt';
+  paymentStatus?: 'Paid' | 'Pending' | 'Exempt';
+  fareStatus?: 'paid' | 'pending' | 'exempt' | 'Paid' | 'Pending' | 'Exempt';
   validFrom: string;
-  validUntil: string;
-  status: 'Active' | 'Expired' | 'Suspended';
-  issuedAt: string;
+  validUntil?: string;
+  validUpto?: string;
+  qrCodeData?: string;
+  status: 'Active' | 'Expired' | 'Suspended' | 'active' | 'expired' | 'suspended';
+  issuedAt?: string;
   issuedBy?: string;
   emergencyPhone?: string;
 };
@@ -2038,45 +2078,64 @@ export type CertificateType =
   | 'Merit & Achievement Certificate' 
   | 'Fee Concession Certificate'
   | 'Experience / Service Certificate'
-  | 'No Objection Certificate (NOC)';
+  | 'No Objection Certificate (NOC)'
+  | 'bonafide'
+  | 'character'
+  | 'transfer'
+  | 'service';
 
 export type CertificateTemplate = {
   id: string;
-  branchId: string;
+  branchId?: string;
+  name?: string;
   title: string;
   certificateType: CertificateType;
-  headerTitle: string;
+  headerTitle?: string;
   headerSubtitle?: string;
   bodyTemplate: string; // supports {{name}}, {{fatherName}}, {{admissionNo}}, {{class}}, {{session}}, {{conduct}}, {{date}}
-  signatory1Title: string;
+  signatory1Title?: string;
   signatory2Title?: string;
   signatory3Title?: string;
-  showSeal: boolean;
-  borderStyle: 'Ornate' | 'Modern' | 'Minimalist' | 'Classic SGPC Gold';
-  createdAt: string;
+  signatoryName?: string;
+  signatoryTitle?: string;
+  hasQrVerification?: boolean;
+  showSeal?: boolean;
+  borderStyle?: 'Ornate' | 'Modern' | 'Minimalist' | 'Classic SGPC Gold';
+  createdAt?: string;
+  status?: 'Draft' | 'Issued' | 'Revoked' | 'approved';
 };
 
 export type IssuedCertificate = {
   id: string;
   certificateNumber: string; // e.g. "SGPC/CERT/2026/014"
   branchId: string;
+  branchName?: string;
+  templateId?: string;
+  title?: string;
   certificateType: CertificateType;
-  targetType: 'Student' | 'Staff';
-  targetId: string;
+  targetType?: 'Student' | 'Staff';
+  recipientType?: 'student' | 'staff' | 'Student' | 'Staff';
+  targetId?: string;
+  recipientId?: string;
   recipientName: string;
-  fatherOrHusbandName: string;
+  fatherOrHusbandName?: string;
   motherName?: string;
-  admissionNoOrStaffId: string;
-  classOrDesignation: string;
-  academicSession: string;
+  admissionNoOrStaffId?: string;
+  classOrDesignation?: string;
+  classOrDepartment?: string;
+  academicSession?: string;
   dateOfBirth?: string;
   conduct?: 'Excellent' | 'Good' | 'Satisfactory';
   leavingReason?: string;
-  purpose: string;
+  purpose?: string;
   issueDate: string;
   validUntil?: string;
-  issuedByName: string;
-  issuedByRole: string;
-  status: 'Issued' | 'Draft' | 'Revoked';
-  qrVerificationCode: string;
+  renderedContent?: string;
+  issuedByName?: string;
+  issuedByRole?: string;
+  signatoryName?: string;
+  signatoryTitle?: string;
+  status: 'Issued' | 'Draft' | 'Revoked' | 'approved';
+  qrVerificationCode?: string;
+  qrCodeData?: string;
 };

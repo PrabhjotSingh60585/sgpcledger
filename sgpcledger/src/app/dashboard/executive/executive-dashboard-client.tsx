@@ -122,7 +122,7 @@ export function ExecutiveDashboardClient() {
         userName: currentUserProfile?.displayName || currentUser.email || 'Executive Officer',
         userRole: currentUserProfile?.role || 'executive',
         action: 'EXECUTIVE_ACCESS',
-        details: 'Accessed Centralized Executive Secretariat Financial & Administrative Portal',
+        details: { description: 'Accessed Centralized Executive Secretariat Financial & Administrative Portal' },
       });
     }
   }, [currentUser, isExecutive, isSuperAdmin, currentUserProfile, db]);
@@ -338,7 +338,7 @@ export function ExecutiveDashboardClient() {
     });
 
     const totalSalaryOutlay = relevantSalaries.reduce((sum, s) => sum + (Number(s.netSalary) || 0), 0);
-    const pendingApprovalSalaries = relevantSalaries.filter(s => s.status === 'Pending').length;
+    const pendingApprovalSalaries = relevantSalaries.filter(s => (s.status as string)?.toLowerCase() === 'pending').length;
 
     return {
       activeEmployeeCount: relevantEmployees.length,
@@ -497,7 +497,7 @@ export function ExecutiveDashboardClient() {
         userName: currentUserProfile?.displayName || currentUser?.email || 'Executive Officer',
         userRole: currentUserProfile?.role || 'executive',
         action: 'APPROVAL_DECISION',
-        details: `Executive decision: ${actionType} on request ${selectedApprovalRequest.referenceTitle || selectedApprovalRequest.id}. Comments: ${actionComment || 'None'}`,
+        details: { message: `Executive decision: ${actionType} on request ${selectedApprovalRequest.referenceTitle || selectedApprovalRequest.id}. Comments: ${actionComment || 'None'}` },
       });
 
       toast({
@@ -1777,7 +1777,7 @@ export function ExecutiveDashboardClient() {
                       <div key={idx} className="relative pb-2">
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-slate-800">{h.action}</span>
-                          <span className="text-muted-foreground">by {h.actorRole} ({h.actorName})</span>
+                          <span className="text-muted-foreground">by {h.stepRole || (h as any).actorRole || 'Officer'} ({h.actionByName || (h as any).actorName || h.actionBy || 'Admin'})</span>
                           <span className="text-[10px] text-muted-foreground">
                             {h.timestamp ? new Date(h.timestamp).toLocaleString() : ''}
                           </span>
