@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
 import {
@@ -27,37 +28,73 @@ import {
   AlertCircle,
   Target,
   Layers,
-  ArrowRight
+  ArrowRight,
+  Download,
+  Upload,
+  BookOpen,
+  FileSpreadsheet,
+  FileText
 } from 'lucide-react';
-import type { TimetablePeriod, DayOfWeek } from '@/lib/types';
+import type { TimetablePeriod, DayOfWeek, SubjectCategory, AcademicSubject } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import * as XLSX from 'xlsx';
+import jsPDF from 'jspdf';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const DEFAULT_PERIODS: Omit<TimetablePeriod, 'id'>[] = [
-  { periodNumber: 1, periodName: 'Period 1', startTime: '08:30', endTime: '09:15', day: 'Monday', classId: 'cls_1', className: '10th-A', subject: 'Mathematics', teacherName: 'Sardar Gurpreet Singh', roomNumber: 'Room 101' },
-  { periodNumber: 2, periodName: 'Period 2', startTime: '09:15', endTime: '10:00', day: 'Monday', classId: 'cls_1', className: '10th-A', subject: 'Punjabi Literature', teacherName: 'Bibi Harjeet Kaur', roomNumber: 'Room 101' },
-  { periodNumber: 3, periodName: 'Period 3', startTime: '10:00', endTime: '10:45', day: 'Monday', classId: 'cls_1', className: '10th-A', subject: 'Science (Physics)', teacherName: 'Dr. Amandeep Singh', roomNumber: 'Physics Lab' },
-  { periodNumber: 4, periodName: 'Period 4', startTime: '10:45', endTime: '11:30', day: 'Monday', classId: 'cls_1', className: '10th-A', subject: 'English', teacherName: 'S. Manmohan Singh', roomNumber: 'Room 101' },
-  { periodNumber: 5, periodName: 'Period 5', startTime: '12:15', endTime: '01:00', day: 'Monday', classId: 'cls_1', className: '10th-A', subject: 'Social Studies', teacherName: 'S. Jagjit Singh', roomNumber: 'Room 101' },
-  { periodNumber: 6, periodName: 'Period 6', startTime: '01:00', endTime: '01:45', day: 'Monday', classId: 'cls_1', className: '10th-A', subject: 'Divinity & Sikh History', teacherName: 'Giani Balwant Singh', roomNumber: 'Gurmat Hall' },
-  // Tuesday
-  { periodNumber: 1, periodName: 'Period 1', startTime: '08:30', endTime: '09:15', day: 'Tuesday', classId: 'cls_1', className: '10th-A', subject: 'Science (Chemistry)', teacherName: 'Dr. Amandeep Singh', roomNumber: 'Chemistry Lab' },
-  { periodNumber: 2, periodName: 'Period 2', startTime: '09:15', endTime: '10:00', day: 'Tuesday', classId: 'cls_1', className: '10th-A', subject: 'Mathematics', teacherName: 'Sardar Gurpreet Singh', roomNumber: 'Room 101' },
-  { periodNumber: 3, periodName: 'Period 3', startTime: '10:00', endTime: '10:45', day: 'Tuesday', classId: 'cls_1', className: '10th-A', subject: 'English', teacherName: 'S. Manmohan Singh', roomNumber: 'Room 101' },
-  // 9th-A
-  { periodNumber: 1, periodName: 'Period 1', startTime: '08:30', endTime: '09:15', day: 'Monday', classId: 'cls_2', className: '9th-A', subject: 'English', teacherName: 'S. Manmohan Singh', roomNumber: 'Room 202' },
-  { periodNumber: 2, periodName: 'Period 2', startTime: '09:15', endTime: '10:00', day: 'Monday', classId: 'cls_2', className: '9th-A', subject: 'Mathematics', teacherName: 'Sardar Gurpreet Singh', roomNumber: 'Room 202' },
+export const SUBJECT_CATEGORIES: SubjectCategory[] = [
+  'Core Academic',
+  'Science & Lab',
+  'Languages',
+  'Divinity & Moral Science',
+  'Vocational & Computer',
+  'Sports & Co-Curricular',
+  'Other'
+];
+
+export const INITIAL_SUBJECTS: AcademicSubject[] = [
+  { id: 'subj-1', name: 'Mathematics', code: 'MATH-101', category: 'Core Academic' },
+  { id: 'subj-2', name: 'Science (Physics)', code: 'SCI-PHY', category: 'Science & Lab' },
+  { id: 'subj-3', name: 'Science (Chemistry)', code: 'SCI-CHEM', category: 'Science & Lab' },
+  { id: 'subj-4', name: 'English Literature', code: 'ENG-LIT', category: 'Languages' },
+  { id: 'subj-5', name: 'Punjabi Literature & Grammer', code: 'PBI-101', category: 'Languages' },
+  { id: 'subj-6', name: 'Divinity & Sikh History (Gurmat)', code: 'DIV-101', category: 'Divinity & Moral Science' },
+  { id: 'subj-7', name: 'Social Studies & Geography', code: 'SST-101', category: 'Core Academic' },
+  { id: 'subj-8', name: 'Computer Applications & Coding', code: 'CS-101', category: 'Vocational & Computer' },
+  { id: 'subj-9', name: 'Physical Education & Gatka', code: 'PED-101', category: 'Sports & Co-Curricular' },
 ];
 
 export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) {
-  const { employees, classFees, currentUserRole, currentUserProfile } = useData();
+  const { employees, classFees, branches, currentUserRole, currentUserProfile } = useData();
   const { toast } = useToast();
+
+  const isExecutiveOrAdmin =
+    currentUserRole === 'executive' ||
+    currentUserRole === 'superadmin' ||
+    (currentUserRole as string) === 'super-admin' ||
+    currentUserRole === 'admin';
+
+  const defaultBranchId = currentUserProfile?.branchId || (branches && branches[0]?.id) || 'main_branch';
+  const [selectedBranchId, setSelectedBranchId] = React.useState<string>(isExecutiveOrAdmin ? 'ALL' : defaultBranchId);
 
   const [activeTab, setActiveTab] = React.useState(initialTab);
   const [selectedDay, setSelectedDay] = React.useState<DayOfWeek>('Monday');
   const [selectedClass, setSelectedClass] = React.useState<string>('all');
   const [selectedTeacher, setSelectedTeacher] = React.useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = React.useState<string>('all');
+
+  // Subjects registry state
+  const [subjects, setSubjects] = React.useState<AcademicSubject[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('sgpc_academic_subjects');
+        if (saved) return JSON.parse(saved);
+      } catch (_) {}
+    }
+    return INITIAL_SUBJECTS;
+  });
+
+  // Master periods state
   const [periods, setPeriods] = React.useState<TimetablePeriod[]>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -65,27 +102,45 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
         if (saved) return JSON.parse(saved);
       } catch (_) {}
     }
-    return DEFAULT_PERIODS.map((p, idx) => ({ ...p, id: `p_${idx + 1}` }));
+    return [];
   });
 
+  // Modal Dialog states
   const [isAddModalOpen, setIsAddModalOpen] = React.useState(false);
+  const [isBulkTimeModalOpen, setIsBulkTimeModalOpen] = React.useState(false);
+  const [isSubjectModalOpen, setIsSubjectModalOpen] = React.useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = React.useState(false);
   const [isSubstitutionModalOpen, setIsSubstitutionModalOpen] = React.useState(false);
   const [substitutePeriod, setSubstitutePeriod] = React.useState<TimetablePeriod | null>(null);
 
-  // Form State
+  // Form State for Individual Period Slot
   const [formDay, setFormDay] = React.useState<DayOfWeek>('Monday');
   const [formPeriodNum, setFormPeriodNum] = React.useState<number>(1);
   const [formStartTime, setFormStartTime] = React.useState('08:30');
   const [formEndTime, setFormEndTime] = React.useState('09:15');
-  const [formClassName, setFormClassName] = React.useState('10th-A');
-  const [formSubject, setFormSubject] = React.useState('Mathematics');
+  const [formClassName, setFormClassName] = React.useState('');
+  const [formSubject, setFormSubject] = React.useState('');
+  const [formSubjectCategory, setFormSubjectCategory] = React.useState<SubjectCategory>('Core Academic');
   const [formTeacher, setFormTeacher] = React.useState('');
   const [formRoom, setFormRoom] = React.useState('Room 101');
+  const [formBranchId, setFormBranchId] = React.useState<string>(defaultBranchId);
+
+  // Form State for Subject Creation
+  const [newSubjName, setNewSubjName] = React.useState('');
+  const [newSubjCode, setNewSubjCode] = React.useState('');
+  const [newSubjCategory, setNewSubjCategory] = React.useState<SubjectCategory>('Core Academic');
+
+  // Bulk Time Update State (update timing across entire school at once)
+  const [bulkPeriodNum, setBulkPeriodNum] = React.useState<number>(1);
+  const [bulkStartTime, setBulkStartTime] = React.useState('08:30');
+  const [bulkEndTime, setBulkEndTime] = React.useState('09:15');
+  const [bulkTargetDay, setBulkTargetDay] = React.useState<string>('all');
 
   // Substitution state
   const [subTeacherName, setSubTeacherName] = React.useState('');
   const [subReason, setSubReason] = React.useState('Teacher on Casual Leave (CL)');
 
+  // Persistence helpers
   const persistPeriods = (newPeriods: TimetablePeriod[]) => {
     setPeriods(newPeriods);
     if (typeof window !== 'undefined') {
@@ -95,10 +150,117 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     }
   };
 
+  const persistSubjects = (newSubjects: AcademicSubject[]) => {
+    setSubjects(newSubjects);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem('sgpc_academic_subjects', JSON.stringify(newSubjects));
+      } catch (_) {}
+    }
+  };
+
+  // Synchronize available classes strictly from the institutional Fee Hub (classFees)
+  const officialClasses = React.useMemo(() => {
+    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
+    const fromPeriods = periods.map(p => p.className).filter(Boolean);
+    return Array.from(new Set([...list, ...fromPeriods])).sort();
+  }, [classFees, periods]);
+
+  // Set initial form class if available
+  React.useEffect(() => {
+    if (!formClassName && officialClasses.length > 0) {
+      setFormClassName(officialClasses[0]);
+    }
+  }, [officialClasses, formClassName]);
+
+  // Unique teachers list from official HR staff registry
+  const uniqueTeachers = React.useMemo(() => {
+    const fromEmployees = (employees || [])
+      .filter(e => e.facultyType === 'Teaching' || !e.facultyType)
+      .map(e => e.name || `${e.firstName || ''} ${e.lastName || ''}`.trim())
+      .filter(Boolean);
+    const fromPeriods = periods.map(p => p.teacherName).filter(Boolean) as string[];
+    return Array.from(new Set([...fromEmployees, ...fromPeriods])).sort();
+  }, [employees, periods]);
+
+  // Branch names mapping helper
+  const getBranchName = React.useCallback((bId?: string) => {
+    if (!bId || bId === 'ALL') return 'All Branches / Central Secretariat';
+    const found = (branches || []).find(b => b.id === bId);
+    return found ? (found.name || (found as any).branchName || bId) : bId;
+  }, [branches]);
+
+  // Filtered Periods by Branch, Day, Class, Category, and Teacher
+  const branchScopedPeriods = React.useMemo(() => {
+    return periods.filter(p => {
+      if (selectedBranchId !== 'ALL' && p.branchId && p.branchId !== selectedBranchId) {
+        return false;
+      }
+      return true;
+    });
+  }, [periods, selectedBranchId]);
+
+  const classFilteredPeriods = React.useMemo(() => {
+    return branchScopedPeriods.filter(p => {
+      if (p.day !== selectedDay) return false;
+      if (selectedClass !== 'all' && p.className !== selectedClass) return false;
+      if (selectedCategory !== 'all' && p.subjectCategory !== selectedCategory) return false;
+      return true;
+    }).sort((a, b) => a.periodNumber - b.periodNumber);
+  }, [branchScopedPeriods, selectedDay, selectedClass, selectedCategory]);
+
+  const teacherFilteredPeriods = React.useMemo(() => {
+    return branchScopedPeriods.filter(p => {
+      if (p.day !== selectedDay) return false;
+      if (selectedTeacher !== 'all' && p.teacherName !== selectedTeacher) return false;
+      if (selectedCategory !== 'all' && p.subjectCategory !== selectedCategory) return false;
+      return true;
+    }).sort((a, b) => a.periodNumber - b.periodNumber);
+  }, [branchScopedPeriods, selectedDay, selectedTeacher, selectedCategory]);
+
+  const substitutionsList = React.useMemo(() => {
+    return branchScopedPeriods.filter(p => p.isSubstitution);
+  }, [branchScopedPeriods]);
+
+  // Teacher Workload computation
+  const teacherWorkloads = React.useMemo(() => {
+    const map = new Map<string, { totalPeriods: number; subjects: Set<string>; classes: Set<string>; branchId?: string }>();
+    branchScopedPeriods.forEach(p => {
+      const t = p.teacherName || 'Unassigned';
+      if (!map.has(t)) {
+        map.set(t, { totalPeriods: 0, subjects: new Set(), classes: new Set(), branchId: p.branchId });
+      }
+      const entry = map.get(t)!;
+      entry.totalPeriods += 1;
+      if (p.subject) entry.subjects.add(p.subject);
+      if (p.className) entry.classes.add(p.className);
+    });
+
+    return Array.from(map.entries()).map(([teacher, data]) => ({
+      teacher,
+      branchName: getBranchName(data.branchId),
+      totalPeriods: data.totalPeriods,
+      subjects: Array.from(data.subjects).join(', '),
+      classes: Array.from(data.classes).join(', '),
+      status: data.totalPeriods > 30 ? 'Overloaded' : data.totalPeriods < 15 ? 'Available' : 'Optimal',
+    })).sort((a, b) => b.totalPeriods - a.totalPeriods);
+  }, [branchScopedPeriods, getBranchName]);
+
+  // Handlers
   const handleAddPeriod = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formClassName) {
+      toast({ title: 'Class Required', description: 'Please choose an official class from the Fee Hub.', variant: 'destructive' });
+      return;
+    }
+    if (!formSubject) {
+      toast({ title: 'Subject Required', description: 'Please specify or select a subject.', variant: 'destructive' });
+      return;
+    }
+
     const newEntry: TimetablePeriod = {
-      id: `p_${Date.now()}`,
+      id: `p_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      branchId: formBranchId || defaultBranchId,
       periodNumber: Number(formPeriodNum) || 1,
       periodName: `Period ${formPeriodNum}`,
       startTime: formStartTime,
@@ -107,6 +269,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
       classId: `cls_${formClassName.toLowerCase().replace(/\s+/g, '_')}`,
       className: formClassName,
       subject: formSubject,
+      subjectCategory: formSubjectCategory,
       teacherName: formTeacher || 'Assigned Faculty',
       roomNumber: formRoom,
     };
@@ -115,8 +278,57 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     persistPeriods(updated);
     setIsAddModalOpen(false);
     toast({
-      title: 'Timetable Slot Added',
-      description: `${formClassName} • ${formSubject} (${formDay}) has been scheduled.`,
+      title: 'Timetable Slot Scheduled',
+      description: `${formClassName} • ${formSubject} (${formDay}, Period ${formPeriodNum}) added successfully.`,
+    });
+  };
+
+  const handleBulkTimeUpdate = (e: React.FormEvent) => {
+    e.preventDefault();
+    let count = 0;
+    const updated = periods.map(p => {
+      const matchPeriod = p.periodNumber === Number(bulkPeriodNum);
+      const matchDay = bulkTargetDay === 'all' || p.day === bulkTargetDay;
+      const matchBranch = selectedBranchId === 'ALL' || !p.branchId || p.branchId === selectedBranchId;
+      if (matchPeriod && matchDay && matchBranch) {
+        count++;
+        return {
+          ...p,
+          startTime: bulkStartTime,
+          endTime: bulkEndTime,
+        };
+      }
+      return p;
+    });
+
+    persistPeriods(updated);
+    setIsBulkTimeModalOpen(false);
+    toast({
+      title: 'Master Period Timings Synchronized ⚡',
+      description: `Updated Period ${bulkPeriodNum} timing (${bulkStartTime} - ${bulkEndTime}) across ${count} scheduled classes.`,
+    });
+  };
+
+  const handleCreateSubject = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSubjName.trim()) return;
+    const item: AcademicSubject = {
+      id: `sub_${Date.now()}`,
+      name: newSubjName.trim(),
+      code: newSubjCode.trim() || undefined,
+      category: newSubjCategory,
+      branchId: selectedBranchId !== 'ALL' ? selectedBranchId : undefined,
+    };
+    const updated = [...subjects, item];
+    persistSubjects(updated);
+    setFormSubject(item.name);
+    setFormSubjectCategory(item.category);
+    setNewSubjName('');
+    setNewSubjCode('');
+    setIsSubjectModalOpen(false);
+    toast({
+      title: 'Curriculum Subject Registered',
+      description: `${item.name} added under ${item.category}.`,
     });
   };
 
@@ -125,7 +337,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     persistPeriods(updated);
     toast({
       title: 'Slot Removed',
-      description: 'Period removed from timetable schedule.',
+      description: 'Period removed from master schedule.',
       variant: 'destructive',
     });
   };
@@ -166,62 +378,175 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
     });
   };
 
-  // Filtered views
-  const classFilteredPeriods = React.useMemo(() => {
-    return periods.filter(p => {
-      if (p.day !== selectedDay) return false;
-      if (selectedClass !== 'all' && p.className !== selectedClass) return false;
-      return true;
-    }).sort((a, b) => a.periodNumber - b.periodNumber);
-  }, [periods, selectedDay, selectedClass]);
+  // EXCEL EXPORT
+  const handleExportExcel = () => {
+    const dataToExport = branchScopedPeriods.map(p => ({
+      'Branch': getBranchName(p.branchId),
+      'Day': p.day,
+      'Period': p.periodNumber,
+      'Period Name': p.periodName || `Period ${p.periodNumber}`,
+      'Start Time': p.startTime,
+      'End Time': p.endTime,
+      'Class': p.className,
+      'Subject': p.subject,
+      'Category': p.subjectCategory || 'Core Academic',
+      'Teacher': p.teacherName || 'Assigned Staff',
+      'Room / Venue': p.roomNumber || '',
+      'Is Proxy / Sub': p.isSubstitution ? 'Yes' : 'No',
+      'Proxy Teacher': p.substitutionTeacherName || '',
+      'Proxy Reason': p.substitutionReason || '',
+    }));
 
-  const teacherFilteredPeriods = React.useMemo(() => {
-    return periods.filter(p => {
-      if (p.day !== selectedDay) return false;
-      if (selectedTeacher !== 'all' && p.teacherName !== selectedTeacher) return false;
-      return true;
-    }).sort((a, b) => a.periodNumber - b.periodNumber);
-  }, [periods, selectedDay, selectedTeacher]);
-
-  const substitutionsList = React.useMemo(() => {
-    return periods.filter(p => p.isSubstitution);
-  }, [periods]);
-
-  // Unique lists for selectors
-  const uniqueClasses = React.useMemo(() => {
-    const fromPeriods = periods.map(p => p.className);
-    const fromFees = (classFees || []).map(c => c.name);
-    return Array.from(new Set([...fromPeriods, ...fromFees].filter(Boolean))).sort();
-  }, [periods, classFees]);
-
-  const uniqueTeachers = React.useMemo(() => {
-    const fromPeriods = periods.map(p => p.teacherName).filter(Boolean) as string[];
-    const fromEmployees = (employees || []).filter(e => e.facultyType === 'Teaching' || !e.facultyType).map(e => e.name);
-    return Array.from(new Set([...fromPeriods, ...fromEmployees].filter(Boolean))).sort();
-  }, [periods, employees]);
-
-  // Workload calculations
-  const teacherWorkloads = React.useMemo(() => {
-    const map = new Map<string, { totalPeriods: number; subjects: Set<string>; classes: Set<string> }>();
-    periods.forEach(p => {
-      const t = p.teacherName || 'Unassigned';
-      if (!map.has(t)) {
-        map.set(t, { totalPeriods: 0, subjects: new Set(), classes: new Set() });
-      }
-      const entry = map.get(t)!;
-      entry.totalPeriods += 1;
-      if (p.subject) entry.subjects.add(p.subject);
-      if (p.className) entry.classes.add(p.className);
+    const ws = XLSX.utils.json_to_sheet(dataToExport);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Academic_Timetable');
+    XLSX.writeFile(wb, `SGPC_Academic_Timetable_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    toast({
+      title: 'Excel Export Complete 📊',
+      description: 'Master academic timetable sheet downloaded successfully.',
     });
+  };
 
-    return Array.from(map.entries()).map(([teacher, data]) => ({
-      teacher,
-      totalPeriods: data.totalPeriods,
-      subjects: Array.from(data.subjects).join(', '),
-      classes: Array.from(data.classes).join(', '),
-      status: data.totalPeriods > 30 ? 'Overloaded' : data.totalPeriods < 15 ? 'Available' : 'Optimal',
-    })).sort((a, b) => b.totalPeriods - a.totalPeriods);
-  }, [periods]);
+  // PDF EXPORT
+  const handleExportPdf = () => {
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+    doc.setFontSize(16);
+    doc.text('SGPC ACADEMIC & INSTITUTIONAL TIMETABLE REPORT', 40, 40);
+    doc.setFontSize(10);
+    doc.text(`Scope: ${selectedBranchId === 'ALL' ? 'Consolidated All Institutions' : getBranchName(selectedBranchId)} | Date: ${new Date().toLocaleDateString()}`, 40, 60);
+
+    const rows = branchScopedPeriods.map(p => [
+      p.day,
+      `P${p.periodNumber}`,
+      `${p.startTime}-${p.endTime}`,
+      p.className,
+      p.subject,
+      p.subjectCategory || 'Core',
+      p.isSubstitution ? `${p.teacherName} (Proxy: ${p.substitutionTeacherName})` : (p.teacherName || 'Staff'),
+      p.roomNumber || 'Room 101'
+    ]);
+
+    if ((doc as any).autoTable) {
+      (doc as any).autoTable({
+        head: [['Day', 'Slot', 'Time', 'Class', 'Subject', 'Category', 'Faculty / Proxy', 'Room']],
+        body: rows,
+        startY: 75,
+        theme: 'grid',
+        styles: { fontSize: 8 },
+        headStyles: { fillColor: [15, 23, 42] }
+      });
+    }
+
+    doc.save(`SGPC_Timetable_${new Date().toISOString().slice(0, 10)}.pdf`);
+    toast({
+      title: 'PDF Timetable Generated 📄',
+      description: 'Print-ready institutional master timetable exported.',
+    });
+  };
+
+  // EXCEL TEMPLATE DOWNLOAD
+  const handleDownloadSampleExcel = () => {
+    const sample = [
+      {
+        'Day*': 'Monday',
+        'PeriodNumber*': 1,
+        'StartTime*': '08:30',
+        'EndTime*': '09:15',
+        'Class*': officialClasses[0] || '10th-A',
+        'Subject*': 'Mathematics',
+        'Category': 'Core Academic',
+        'Teacher': uniqueTeachers[0] || 'Sardar Gurpreet Singh',
+        'Room': 'Room 101'
+      },
+      {
+        'Day*': 'Monday',
+        'PeriodNumber*': 2,
+        'StartTime*': '09:15',
+        'EndTime*': '10:00',
+        'Class*': officialClasses[0] || '10th-A',
+        'Subject*': 'Punjabi Literature',
+        'Category': 'Languages',
+        'Teacher': uniqueTeachers[1] || 'Bibi Harjeet Kaur',
+        'Room': 'Room 101'
+      }
+    ];
+
+    const ws = XLSX.utils.json_to_sheet(sample);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Sample_Timetable');
+    XLSX.writeFile(wb, 'SGPC_Timetable_Import_Template.xlsx');
+  };
+
+  // EXCEL / SPREADSHEET IMPORT
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      try {
+        const data = evt.target?.result;
+        if (!data) throw new Error('File is empty.');
+        const wb = XLSX.read(data, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rawJson: any[] = XLSX.utils.sheet_to_json(ws);
+
+        if (!Array.isArray(rawJson) || rawJson.length === 0) {
+          throw new Error('No valid records found in spreadsheet.');
+        }
+
+        const importedPeriods: TimetablePeriod[] = [];
+        rawJson.forEach((row, idx) => {
+          const mapped: any = {};
+          Object.keys(row).forEach(k => {
+            const clean = k.trim().toLowerCase().replace('*', '').replace(/\s+/g, '');
+            mapped[clean] = row[k];
+          });
+
+          const day = (mapped.day || 'Monday') as DayOfWeek;
+          const periodNumber = Number(mapped.periodnumber || mapped.period || idx + 1);
+          const className = String(mapped.class || mapped.classname || '10th-A').trim();
+          const subject = String(mapped.subject || 'General Studies').trim();
+          const category = (mapped.category || 'Core Academic') as SubjectCategory;
+          const teacher = String(mapped.teacher || mapped.teachername || 'Assigned Faculty').trim();
+          const startTime = String(mapped.starttime || '08:30').trim();
+          const endTime = String(mapped.endtime || '09:15').trim();
+          const roomNumber = String(mapped.room || mapped.roomnumber || 'Room 101').trim();
+
+          importedPeriods.push({
+            id: `p_imp_${Date.now()}_${idx}`,
+            branchId: selectedBranchId !== 'ALL' ? selectedBranchId : defaultBranchId,
+            periodNumber,
+            periodName: `Period ${periodNumber}`,
+            startTime,
+            endTime,
+            day: DAYS.includes(day) ? day : 'Monday',
+            classId: `cls_${className.toLowerCase().replace(/\s+/g, '_')}`,
+            className,
+            subject,
+            subjectCategory: SUBJECT_CATEGORIES.includes(category) ? category : 'Core Academic',
+            teacherName: teacher,
+            roomNumber,
+          });
+        });
+
+        const merged = [...periods, ...importedPeriods];
+        persistPeriods(merged);
+        setIsImportModalOpen(false);
+        toast({
+          title: 'Timetable Spreadsheet Imported 🎉',
+          description: `Successfully loaded ${importedPeriods.length} period slots into the master database.`,
+        });
+      } catch (err: any) {
+        toast({
+          title: 'Import Failed',
+          description: err.message || 'Unable to parse spreadsheet file.',
+          variant: 'destructive',
+        });
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
 
   return (
     <div className="space-y-6">
@@ -231,35 +556,88 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-primary font-black uppercase tracking-widest text-[11px]">
-              <CalendarDays className="h-4 w-4" /> Academic Master Scheduling
+              <CalendarDays className="h-4 w-4" /> Academic Master Scheduling & Multi-Branch Studio
             </div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight">
-              Timetable, Substitution & Workload Hub
+              Institutional Timetable & Curriculum Studio
             </h1>
             <p className="text-slate-300 text-xs md:text-sm max-w-2xl font-medium">
-              Class-wise schedules, teacher workload analytics, AI-assisted substitutions, and lecture tracking across branches.
+              School-wide period breakdowns, subject categorized curriculum, instant timing updates, teacher substitution proxies, and PDF/Excel sync.
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => window.print()}
+              onClick={handleExportExcel}
               className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 shadow-md"
             >
-              <Printer className="h-4 w-4" /> Print Timetable
+              <FileSpreadsheet className="h-4 w-4 text-emerald-400" /> Export Excel
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportPdf}
+              className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 shadow-md"
+            >
+              <FileText className="h-4 w-4 text-rose-400" /> Export PDF
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsImportModalOpen(true)}
+              className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 shadow-md"
+            >
+              <Upload className="h-4 w-4 text-sky-400" /> Import Excel
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsBulkTimeModalOpen(true)}
+              className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-amber-400/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 shadow-md"
+            >
+              <Clock className="h-4 w-4 text-amber-400" /> Bulk Timing Update
             </Button>
             <Button
               size="sm"
               onClick={() => setIsAddModalOpen(true)}
               className="h-10 rounded-2xl font-black text-xs gap-1.5 shadow-lg bg-primary text-white hover:bg-primary/90"
             >
-              <Plus className="h-4 w-4" /> Schedule New Slot
+              <Plus className="h-4 w-4" /> Schedule Slot
             </Button>
           </div>
         </div>
       </div>
+
+      {/* Cross-Institution Filter Bar (For Executive & Central Admins) */}
+      {isExecutiveOrAdmin && (
+        <Card className="rounded-2xl border bg-card p-4 shadow-xs">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Building className="h-4 w-4 text-primary" />
+              <span className="text-xs font-black uppercase text-foreground">Select Institution / Branch:</span>
+            </div>
+            <div className="w-full sm:w-80">
+              <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                  <SelectValue placeholder="All Affiliated Branches" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  <SelectItem value="ALL" className="font-bold text-xs">
+                    Consolidated View (All SGPC Institutions)
+                  </SelectItem>
+                  {(branches || []).map(b => (
+                    <SelectItem key={b.id} value={b.id} className="font-bold text-xs">
+                      {b.name || (b as any).branchName || b.id} {b.city ? `(${b.city})` : ''}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Main Tabs Navigation */}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
@@ -277,6 +655,13 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           >
             <Users className="h-3.5 w-3.5 text-indigo-500" />
             <span>Teacher Time Table</span>
+          </TabsTrigger>
+          <TabsTrigger
+            value="subjects"
+            className="rounded-xl font-bold text-xs py-2 px-3.5 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+          >
+            <BookOpen className="h-3.5 w-3.5 text-emerald-500" />
+            <span>Subjects & Categories</span>
           </TabsTrigger>
           <TabsTrigger
             value="substitution"
@@ -308,9 +693,8 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
 
         {/* 1. CLASS TIME TABLE TAB */}
         <TabsContent value="class" className="space-y-6">
-          {/* Day & Filter bar */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl border bg-card">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 p-4 rounded-2xl border bg-card">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
               {DAYS.map(day => (
                 <Button
                   key={day}
@@ -327,19 +711,36 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
               ))}
             </div>
 
-            <div className="flex items-center gap-3">
-              <Label className="text-xs font-bold text-muted-foreground shrink-0">Filter Class:</Label>
-              <Select value={selectedClass} onValueChange={setSelectedClass}>
-                <SelectTrigger className="w-44 h-9 rounded-xl font-bold text-xs">
-                  <SelectValue placeholder="All Classes" />
-                </SelectTrigger>
-                <SelectContent className="rounded-xl">
-                  <SelectItem value="all" className="font-bold text-xs">All Classes</SelectItem>
-                  {uniqueClasses.map(c => (
-                    <SelectItem key={c} value={c} className="font-bold text-xs">{c}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <Label className="text-xs font-bold text-muted-foreground shrink-0">Class:</Label>
+                <Select value={selectedClass} onValueChange={setSelectedClass}>
+                  <SelectTrigger className="w-40 h-9 rounded-xl font-bold text-xs">
+                    <SelectValue placeholder="All Classes" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="all" className="font-bold text-xs">All Classes</SelectItem>
+                    {officialClasses.map(c => (
+                      <SelectItem key={c} value={c} className="font-bold text-xs">{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Label className="text-xs font-bold text-muted-foreground shrink-0">Category:</Label>
+                <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                  <SelectTrigger className="w-44 h-9 rounded-xl font-bold text-xs">
+                    <SelectValue placeholder="All Categories" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="all" className="font-bold text-xs">All Categories</SelectItem>
+                    {SUBJECT_CATEGORIES.map(cat => (
+                      <SelectItem key={cat} value={cat} className="font-bold text-xs">{cat}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </div>
 
@@ -347,10 +748,17 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           {classFilteredPeriods.length === 0 ? (
             <Card className="rounded-3xl border-2 border-dashed p-12 text-center text-muted-foreground space-y-3">
               <CalendarDays className="h-12 w-12 mx-auto opacity-30 text-primary" />
-              <p className="text-sm font-bold">No periods scheduled for {selectedDay} ({selectedClass === 'all' ? 'All Classes' : selectedClass}).</p>
-              <Button size="sm" onClick={() => setIsAddModalOpen(true)} className="rounded-xl font-bold text-xs">
-                Schedule First Slot
-              </Button>
+              <p className="text-sm font-bold">
+                No periods scheduled for {selectedDay} ({selectedClass === 'all' ? 'All Classes' : selectedClass}).
+              </p>
+              <div className="flex items-center justify-center gap-3 pt-2">
+                <Button size="sm" onClick={() => setIsAddModalOpen(true)} className="rounded-xl font-bold text-xs">
+                  Schedule First Slot
+                </Button>
+                <Button size="sm" variant="outline" onClick={() => setIsImportModalOpen(true)} className="rounded-xl font-bold text-xs">
+                  Upload Excel
+                </Button>
+              </div>
             </Card>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -371,6 +779,11 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
                           </span>
                         </div>
                         <h3 className="text-base font-black text-foreground mt-1">{p.subject}</h3>
+                        {p.subjectCategory && (
+                          <Badge variant="outline" className="text-[9px] font-bold text-muted-foreground border-slate-200">
+                            {p.subjectCategory}
+                          </Badge>
+                        )}
                       </div>
 
                       <div className="flex items-center gap-1">
@@ -415,9 +828,14 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
                           </span>
                         </div>
                       )}
+                      {p.branchId && selectedBranchId === 'ALL' && (
+                        <div className="flex justify-between items-center text-[10px] text-muted-foreground">
+                          <span>Institution:</span>
+                          <span className="font-semibold">{getBranchName(p.branchId)}</span>
+                        </div>
+                      )}
                     </div>
 
-                    {/* Substitution alert banner */}
                     {p.isSubstitution && (
                       <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-[11px] font-bold text-amber-800 dark:text-amber-300 space-y-1">
                         <div className="flex items-center justify-between">
@@ -481,19 +899,24 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {teacherFilteredPeriods.map(p => (
-              <Card key={p.id} className="rounded-3xl border bg-card p-5 space-y-3">
-                <div className="flex items-start justify-between">
+              <Card key={p.id} className="p-5 rounded-3xl border shadow-sm space-y-3 bg-card">
+                <div className="flex justify-between items-start">
                   <div>
-                    <Badge className="bg-indigo-500/10 text-indigo-600 border-none text-[10px] font-black">
-                      {p.periodName || `Period ${p.periodNumber}`}
+                    <Badge variant="outline" className="font-black text-[10px] border-primary/30 text-primary">
+                      {p.day} • {p.periodName || `Period ${p.periodNumber}`}
                     </Badge>
-                    <h3 className="text-base font-black text-foreground mt-1">{p.subject}</h3>
+                    <h4 className="font-black text-base text-foreground mt-1">{p.subject}</h4>
+                    {p.subjectCategory && (
+                      <span className="text-[10px] text-muted-foreground font-semibold">
+                        Category: {p.subjectCategory}
+                      </span>
+                    )}
                   </div>
                   <span className="font-mono text-xs font-semibold text-muted-foreground">
                     {p.startTime} - {p.endTime}
                   </span>
                 </div>
-                <div className="space-y-1 text-xs border-t pt-2 text-muted-foreground">
+                <div className="border-t pt-2.5 text-xs text-muted-foreground space-y-1">
                   <div className="flex justify-between">
                     <span>Teacher:</span>
                     <span className="font-bold text-foreground">{p.teacherName}</span>
@@ -512,20 +935,100 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           </div>
         </TabsContent>
 
-        {/* 3. SUBSTITUTION TAB */}
+        {/* 3. SUBJECTS & CATEGORIES REGISTRY TAB */}
+        <TabsContent value="subjects" className="space-y-6">
+          <Card className="rounded-3xl border shadow-sm">
+            <CardHeader className="p-6 border-b bg-muted/20">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <CardTitle className="text-base font-black flex items-center gap-2">
+                    <BookOpen className="h-5 w-5 text-emerald-600" /> Academic Subjects & Curriculum Category Registry
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Define standardized school subjects with categories (Core, Lab, Languages, Divinity, Sports, Vocational) for timetable allocation.
+                  </CardDescription>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => setIsSubjectModalOpen(true)}
+                  className="rounded-xl font-bold text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                >
+                  <Plus className="h-4 w-4" /> Add New Subject
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6">
+              <div className="rounded-2xl border overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-slate-50">
+                    <TableRow>
+                      <TableHead className="text-xs font-bold">Subject Name</TableHead>
+                      <TableHead className="text-xs font-bold">Code</TableHead>
+                      <TableHead className="text-xs font-bold">Curriculum Category</TableHead>
+                      <TableHead className="text-xs font-bold text-center">Periods In Schedule</TableHead>
+                      <TableHead className="text-xs font-bold text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {subjects.map(s => {
+                      const count = periods.filter(p => p.subject.toLowerCase() === s.name.toLowerCase()).length;
+                      return (
+                        <TableRow key={s.id} className="hover:bg-muted/30">
+                          <TableCell className="font-bold text-xs text-foreground">
+                            {s.name}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs text-muted-foreground">
+                            {s.code || '—'}
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <Badge className={cn(
+                              "text-[10px] font-bold border-none",
+                              s.category === 'Core Academic' ? "bg-blue-100 text-blue-800" :
+                              s.category === 'Science & Lab' ? "bg-emerald-100 text-emerald-800" :
+                              s.category === 'Languages' ? "bg-amber-100 text-amber-800" :
+                              s.category === 'Divinity & Moral Science' ? "bg-purple-100 text-purple-800" :
+                              "bg-slate-100 text-slate-800"
+                            )}>
+                              {s.category}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs font-black text-center text-primary">
+                            {count}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => {
+                                const updated = subjects.filter(sub => sub.id !== s.id);
+                                persistSubjects(updated);
+                                toast({ title: 'Subject Deleted', description: `${s.name} removed.` });
+                              }}
+                              className="h-7 w-7 p-0 text-rose-500 hover:text-rose-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* 4. SUBSTITUTION TAB */}
         <TabsContent value="substitution" className="space-y-6">
           <Card className="rounded-3xl border shadow-sm">
             <CardHeader className="p-6 border-b bg-muted/20">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <CardTitle className="text-base font-black flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-amber-500" /> Active Teacher Substitutions & Proxy Ledger
-                  </CardTitle>
-                  <CardDescription className="text-xs">
-                    Automated proxy tracking for teachers on casual leave, duty leave, or medical leave.
-                  </CardDescription>
-                </div>
-              </div>
+              <CardTitle className="text-base font-black flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-amber-500" /> Active Teacher Substitutions & Proxy Ledger
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Automated proxy tracking for teachers on casual leave, duty leave, or medical leave.
+              </CardDescription>
             </CardHeader>
             <CardContent className="p-6">
               {substitutionsList.length === 0 ? (
@@ -570,7 +1073,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           </Card>
         </TabsContent>
 
-        {/* 4. TEACHER WORKLOAD TAB */}
+        {/* 5. TEACHER WORKLOAD TAB */}
         <TabsContent value="workload" className="space-y-6">
           <Card className="rounded-3xl border shadow-sm">
             <CardHeader className="p-6 border-b bg-muted/20">
@@ -615,7 +1118,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           </Card>
         </TabsContent>
 
-        {/* 5. LECTURE TRACKING TAB */}
+        {/* 6. LECTURE TRACKING TAB */}
         <TabsContent value="lectures" className="space-y-6">
           <Card className="rounded-3xl border shadow-sm">
             <CardHeader className="p-6 border-b bg-muted/20">
@@ -643,8 +1146,8 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
                   <p className="text-2xl font-black text-amber-700 dark:text-amber-400 mt-1">{substitutionsList.length}</p>
                 </div>
                 <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/30">
-                  <p className="text-[10px] font-bold uppercase text-purple-700 dark:text-purple-400">Completion Rate</p>
-                  <p className="text-2xl font-black text-purple-700 dark:text-purple-400 mt-1">98.5%</p>
+                  <p className="text-[10px] font-bold uppercase text-purple-700 dark:text-purple-400">Total Curriculum Slots</p>
+                  <p className="text-2xl font-black text-purple-700 dark:text-purple-400 mt-1">{periods.length}</p>
                 </div>
               </div>
             </CardContent>
@@ -652,15 +1155,15 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
         </TabsContent>
       </Tabs>
 
-      {/* MODAL: ADD TIMETABLE SLOT */}
+      {/* MODAL 1: ADD TIMETABLE SLOT */}
       <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
-        <DialogContent className="sm:max-w-[480px] rounded-3xl p-6 shadow-2xl border bg-white dark:bg-slate-900">
+        <DialogContent className="sm:max-w-[500px] rounded-3xl p-6 shadow-2xl border bg-white dark:bg-slate-900">
           <DialogHeader>
             <DialogTitle className="text-base font-black flex items-center gap-2">
-              <CalendarDays className="h-5 w-5 text-primary" /> Schedule Timetable Period
+              <CalendarDays className="h-5 w-5 text-primary" /> Schedule Timetable Period Slot
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Assign class, subject, faculty member, room and timing slot.
+              Assign class from Fee Hub, select subject with category, timing, faculty, and room.
             </DialogDescription>
           </DialogHeader>
 
@@ -720,26 +1223,64 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground">Class</Label>
-                <Input
-                  placeholder="e.g. 10th-A"
-                  value={formClassName}
-                  onChange={(e) => setFormClassName(e.target.value)}
-                  className="h-10 rounded-xl font-bold text-xs bg-muted/40"
-                  required
-                />
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">Class (From Fee Hub)</Label>
+                <Select value={formClassName} onValueChange={setFormClassName}>
+                  <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-muted/40">
+                    <SelectValue placeholder="Select class" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl max-h-56">
+                    {officialClasses.map(c => (
+                      <SelectItem key={c} value={c} className="font-bold text-xs">{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-[10px] font-black uppercase text-muted-foreground">Subject</Label>
-                <Input
-                  placeholder="e.g. Mathematics"
+                <div className="flex items-center justify-between">
+                  <Label className="text-[10px] font-black uppercase text-muted-foreground">Subject</Label>
+                  <button
+                    type="button"
+                    onClick={() => setIsSubjectModalOpen(true)}
+                    className="text-[10px] font-bold text-primary hover:underline"
+                  >
+                    + New
+                  </button>
+                </div>
+                <Select
                   value={formSubject}
-                  onChange={(e) => setFormSubject(e.target.value)}
-                  className="h-10 rounded-xl font-bold text-xs bg-muted/40"
-                  required
-                />
+                  onValueChange={(val) => {
+                    setFormSubject(val);
+                    const found = subjects.find(s => s.name === val);
+                    if (found) setFormSubjectCategory(found.category);
+                  }}
+                >
+                  <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-muted/40">
+                    <SelectValue placeholder="Select subject" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl max-h-56">
+                    {subjects.map(s => (
+                      <SelectItem key={s.id} value={s.name} className="font-bold text-xs">
+                        {s.name} ({s.category})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">Subject Category</Label>
+              <Select value={formSubjectCategory} onValueChange={(val: any) => setFormSubjectCategory(val)}>
+                <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-muted/40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  {SUBJECT_CATEGORIES.map(cat => (
+                    <SelectItem key={cat} value={cat} className="font-bold text-xs">{cat}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
 
             <div className="space-y-1.5">
@@ -759,7 +1300,7 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
             <div className="space-y-1.5">
               <Label className="text-[10px] font-black uppercase text-muted-foreground">Room / Venue</Label>
               <Input
-                placeholder="e.g. Room 101 / Physics Lab"
+                placeholder="e.g. Room 101 / Physics Lab / Gurmat Hall"
                 value={formRoom}
                 onChange={(e) => setFormRoom(e.target.value)}
                 className="h-10 rounded-xl font-medium text-xs bg-muted/40"
@@ -778,7 +1319,194 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
         </DialogContent>
       </Dialog>
 
-      {/* MODAL: ASSIGN SUBSTITUTION */}
+      {/* MODAL 2: BULK TIMING UPDATE */}
+      <Dialog open={isBulkTimeModalOpen} onOpenChange={setIsBulkTimeModalOpen}>
+        <DialogContent className="sm:max-w-[460px] rounded-3xl p-6 shadow-2xl border bg-white dark:bg-slate-900">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2">
+              <Clock className="h-5 w-5 text-amber-500" /> Bulk School Period Timing Update
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Change start & end times for an entire period across all classes in one action.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleBulkTimeUpdate} className="space-y-4 pt-2">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">Select Period Number</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  max="12"
+                  value={bulkPeriodNum}
+                  onChange={(e) => setBulkPeriodNum(Number(e.target.value))}
+                  className="h-10 rounded-xl font-bold text-xs bg-muted/40"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">Target Day</Label>
+                <Select value={bulkTargetDay} onValueChange={setBulkTargetDay}>
+                  <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-muted/40">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="all" className="font-bold text-xs">All Days (Mon-Sat)</SelectItem>
+                    {DAYS.map(d => (
+                      <SelectItem key={d} value={d} className="font-bold text-xs">{d}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">New Start Time</Label>
+                <Input
+                  type="time"
+                  value={bulkStartTime}
+                  onChange={(e) => setBulkStartTime(e.target.value)}
+                  className="h-10 rounded-xl font-bold text-xs bg-muted/40"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">New End Time</Label>
+                <Input
+                  type="time"
+                  value={bulkEndTime}
+                  onChange={(e) => setBulkEndTime(e.target.value)}
+                  className="h-10 rounded-xl font-bold text-xs bg-muted/40"
+                  required
+                />
+              </div>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsBulkTimeModalOpen(false)} className="rounded-xl font-bold text-xs">
+                Cancel
+              </Button>
+              <Button type="submit" className="rounded-xl font-black text-xs bg-amber-500 hover:bg-amber-600 text-slate-950">
+                Update All Slots
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL 3: ADD NEW SUBJECT WITH CATEGORY */}
+      <Dialog open={isSubjectModalOpen} onOpenChange={setIsSubjectModalOpen}>
+        <DialogContent className="sm:max-w-[420px] rounded-3xl p-6 shadow-2xl border bg-white dark:bg-slate-900">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-emerald-600" /> Register Academic Subject
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Define curriculum subject and map to official category.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleCreateSubject} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">Subject Name</Label>
+              <Input
+                placeholder="e.g. Science (Biology)"
+                value={newSubjName}
+                onChange={(e) => setNewSubjName(e.target.value)}
+                className="h-10 rounded-xl font-bold text-xs bg-muted/40"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">Subject Code (Optional)</Label>
+              <Input
+                placeholder="e.g. BIO-101"
+                value={newSubjCode}
+                onChange={(e) => setNewSubjCode(e.target.value)}
+                className="h-10 rounded-xl font-mono text-xs bg-muted/40"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">Curriculum Category</Label>
+              <Select value={newSubjCategory} onValueChange={(val: any) => setNewSubjCategory(val)}>
+                <SelectTrigger className="h-10 rounded-xl font-bold text-xs bg-muted/40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl">
+                  {SUBJECT_CATEGORIES.map(cat => (
+                    <SelectItem key={cat} value={cat} className="font-bold text-xs">{cat}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsSubjectModalOpen(false)} className="rounded-xl font-bold text-xs">
+                Cancel
+              </Button>
+              <Button type="submit" className="rounded-xl font-black text-xs bg-emerald-600 text-white">
+                Save Subject
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL 4: EXCEL IMPORT */}
+      <Dialog open={isImportModalOpen} onOpenChange={setIsImportModalOpen}>
+        <DialogContent className="sm:max-w-[480px] rounded-3xl p-6 shadow-2xl border bg-white dark:bg-slate-900">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2">
+              <Upload className="h-5 w-5 text-sky-500" /> Upload Timetable Spreadsheet (.xlsx, .xls)
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              Bulk populate complete school timetable from your Excel spreadsheet.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 pt-2">
+            <div className="p-4 rounded-2xl bg-sky-50/50 border border-sky-200 text-xs text-sky-900 space-y-2">
+              <p className="font-bold">Required Columns in Excel:</p>
+              <p className="font-mono text-[11px] text-muted-foreground">
+                Day, PeriodNumber, StartTime, EndTime, Class, Subject, Category, Teacher, Room
+              </p>
+              <Button
+                type="button"
+                variant="link"
+                size="sm"
+                onClick={handleDownloadSampleExcel}
+                className="p-0 h-auto font-bold text-xs text-sky-700 underline flex items-center gap-1"
+              >
+                <Download className="h-3.5 w-3.5" /> Download Sample Excel Template
+              </Button>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">Select Excel File</Label>
+              <Input
+                type="file"
+                accept=".xlsx, .xls, .csv"
+                onChange={handleFileUpload}
+                className="h-12 rounded-2xl bg-muted/40 font-bold pt-3"
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsImportModalOpen(false)} className="rounded-xl font-bold text-xs">
+                Close
+              </Button>
+            </DialogFooter>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* MODAL 5: ASSIGN SUBSTITUTION */}
       <Dialog open={isSubstitutionModalOpen} onOpenChange={setIsSubstitutionModalOpen}>
         <DialogContent className="sm:max-w-[420px] rounded-3xl p-6 shadow-2xl border bg-white dark:bg-slate-900">
           <DialogHeader>

@@ -131,7 +131,7 @@ export function ExecutiveDashboardClient() {
   const [selectedBranchId, setSelectedBranchId] = useState<string>('ALL');
   const [selectedFy, setSelectedFy] = useState<string>(() => getFiscalYear());
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
-  const [activeMainTab, setActiveMainTab] = useState<'financials' | 'approvals'>('financials');
+  const [activeMainTab, setActiveMainTab] = useState<'financials' | 'academics' | 'approvals'>('financials');
   const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'fees' | 'trial-balance' | 'balance-sheet' | 'income-exp' | 'cash-bank' | 'budget' | 'institutions'>('overview');
 
   // Approvals State
@@ -664,9 +664,12 @@ export function ExecutiveDashboardClient() {
 
       {/* PRIMARY EXECUTIVE NAVIGATION TABS */}
       <Tabs value={activeMainTab} onValueChange={(v) => setActiveMainTab(v as any)} className="space-y-6">
-        <TabsList className="bg-slate-100 p-1.5 rounded-2xl h-12 w-full max-w-md grid grid-cols-2">
+        <TabsList className="bg-slate-100 p-1.5 rounded-2xl h-12 w-full max-w-2xl grid grid-cols-3">
           <TabsTrigger value="financials" className="rounded-xl font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
             <Scale className="h-4 w-4 mr-2" /> Consolidated Financials
+          </TabsTrigger>
+          <TabsTrigger value="academics" className="rounded-xl font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
+            <GraduationCap className="h-4 w-4 mr-2" /> Academic & Timetable Oversight
           </TabsTrigger>
           <TabsTrigger value="approvals" className="rounded-xl font-bold text-xs relative data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
             <UserCheck className="h-4 w-4 mr-2" /> Administrative Sanctions
@@ -1487,7 +1490,123 @@ export function ExecutiveDashboardClient() {
         </TabsContent>
 
         {/* ========================================================================= */}
-        {/* TAB B: ADMINISTRATIVE APPROVALS INBOX */}
+        {/* TAB B: ACADEMIC & TIMETABLE OVERSIGHT (ALL BRANCHES) */}
+        {/* ========================================================================= */}
+        <TabsContent value="academics" className="space-y-6">
+          <Card className="border-slate-200 shadow-sm">
+            <CardHeader className="border-b pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <CardTitle className="text-base font-black uppercase tracking-tight flex items-center gap-2">
+                    <GraduationCap className="h-5 w-5 text-emerald-700" />
+                    Consolidated Academic & Timetable Intelligence
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Comprehensive cross-institution academic master scheduling, curriculum workload analytics, active students and faculty allocations across all SGPC schools & colleges.
+                  </CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    onClick={() => router.push('/dashboard/timetable')}
+                    className="h-9 rounded-xl font-bold text-xs bg-emerald-700 text-white hover:bg-emerald-800"
+                  >
+                    Open Master Timetable Studio →
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6 space-y-6">
+              {/* Institution academic cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Card className="border border-slate-200 bg-slate-50/50 rounded-2xl">
+                  <CardContent className="p-4 space-y-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Total Enrolled Students</span>
+                    <p className="text-2xl font-black text-slate-900">{students?.length || 0}</p>
+                    <p className="text-[11px] text-muted-foreground">Across all affiliated institutions</p>
+                  </CardContent>
+                </Card>
+                <Card className="border border-slate-200 bg-slate-50/50 rounded-2xl">
+                  <CardContent className="p-4 space-y-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Configured Academic Classes</span>
+                    <p className="text-2xl font-black text-emerald-700">{classFees?.length || 0}</p>
+                    <p className="text-[11px] text-muted-foreground">Linked to official fee & curriculum structures</p>
+                  </CardContent>
+                </Card>
+                <Card className="border border-slate-200 bg-slate-50/50 rounded-2xl">
+                  <CardContent className="p-4 space-y-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Teaching Faculty</span>
+                    <p className="text-2xl font-black text-blue-700">
+                      {(employees || []).filter(e => e.facultyType === 'Teaching' || !e.facultyType).length}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">Subject teachers & lecture in-charges</p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              {/* Institution Breakdown Table */}
+              <div className="border rounded-2xl overflow-hidden">
+                <Table>
+                  <TableHeader className="bg-slate-50">
+                    <TableRow>
+                      <TableHead className="text-xs font-bold">Institution / Branch</TableHead>
+                      <TableHead className="text-xs font-bold">Branch Code / Type</TableHead>
+                      <TableHead className="text-xs font-bold text-center">Classes Configured</TableHead>
+                      <TableHead className="text-xs font-bold text-center">Enrolled Students</TableHead>
+                      <TableHead className="text-xs font-bold text-center">Teaching Staff</TableHead>
+                      <TableHead className="text-xs font-bold text-right">Academic Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(branches || []).map(b => {
+                      const branchClasses = (classFees || []).filter(c => c.branchId === b.id);
+                      const branchStudents = (students || []).filter(s => s.branchId === b.id);
+                      const branchTeachers = (employees || []).filter(e => e.branchId === b.id && (e.facultyType === 'Teaching' || !e.facultyType));
+                      return (
+                        <TableRow key={b.id} className="hover:bg-slate-50/60">
+                          <TableCell className="font-bold text-xs text-slate-900">
+                            {b.name || (b as any).branchName || 'SGPC Institution'}
+                            <div className="text-[10px] text-muted-foreground font-normal">{b.city || 'Punjab'}</div>
+                          </TableCell>
+                          <TableCell className="text-xs">
+                            <Badge variant="outline" className="text-[10px] font-mono">
+                              {b.branchType || 'School/College'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-xs font-black text-center text-slate-800">
+                            {branchClasses.length}
+                          </TableCell>
+                          <TableCell className="text-xs font-black text-center text-emerald-700">
+                            {branchStudents.length}
+                          </TableCell>
+                          <TableCell className="text-xs font-black text-center text-blue-700">
+                            {branchTeachers.length}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => {
+                                setSelectedBranchId(b.id);
+                                router.push(`/dashboard/timetable?branch=${b.id}`);
+                              }}
+                              className="h-7 px-2.5 text-[11px] font-bold text-emerald-700 border-emerald-200 hover:bg-emerald-50 rounded-lg"
+                            >
+                              Inspect Timetable
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* ========================================================================= */}
+        {/* TAB C: ADMINISTRATIVE APPROVALS INBOX */}
         {/* ========================================================================= */}
         <TabsContent value="approvals" className="space-y-6">
           <Card className="border-slate-200 shadow-sm">

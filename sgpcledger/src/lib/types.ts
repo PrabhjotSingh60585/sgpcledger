@@ -1913,8 +1913,20 @@ export type SurveyResponse = {
 // ---------------------------------------------------------------------------
 export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
 
+export type SubjectCategory = 'Core Academic' | 'Science & Lab' | 'Languages' | 'Divinity & Moral Science' | 'Vocational & Computer' | 'Sports & Co-Curricular' | 'Other';
+
+export type AcademicSubject = {
+  id: string;
+  name: string;
+  code?: string;
+  category: SubjectCategory;
+  branchId?: string;
+  isElective?: boolean;
+};
+
 export type TimetablePeriod = {
   id: string;
+  branchId?: string;
   periodNumber: number;
   periodName?: string; // e.g. "Period 1", "Zero Period", "Recess"
   startTime: string; // "08:30"
@@ -1924,6 +1936,7 @@ export type TimetablePeriod = {
   className: string;
   section?: string;
   subject: string;
+  subjectCategory?: SubjectCategory;
   teacherId?: string; // employeeId or user uid
   teacherName?: string;
   roomNumber?: string;
