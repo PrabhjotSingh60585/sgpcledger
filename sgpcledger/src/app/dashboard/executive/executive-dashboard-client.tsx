@@ -81,23 +81,23 @@ export function ExecutiveDashboardClient() {
     currentUserProfile,
     isSuperAdmin,
     isExecutive,
-    branches,
-    studentReceipts,
-    donations,
-    golakCounts,
-    purchaseOrders,
-    expenses,
-    bills,
-    advances,
-    salaries,
-    employees,
-    fiscalBudgets,
-    parties,
-    students,
-    classFees,
-    bankAccounts,
-    bankStatementTransactions,
-    approvalRequests,
+    branches = [],
+    studentReceipts = [],
+    donations = [],
+    golakCounts = [],
+    purchaseOrders = [],
+    expenses = [],
+    bills = [],
+    advances = [],
+    salaries = [],
+    employees = [],
+    fiscalBudgets = [],
+    parties = [],
+    students = [],
+    classFees = [],
+    bankDetails = [],
+    bankStatementTransactions = [],
+    approvalRequests = [],
     processApprovalAction,
   } = useData();
 
@@ -150,7 +150,7 @@ export function ExecutiveDashboardClient() {
 
   // Filter branches: highlight Schools and Colleges
   const schoolBranches = useMemo(() => {
-    return branches.filter(b => b.branchType === 'School/College' || !b.branchType);
+    return (branches || []).filter(b => b.branchType === 'School/College' || !b.branchType);
   }, [branches]);
 
   // 1. Build Integrated Financial Ledger (Reusing core non-duplicate engine)
@@ -203,9 +203,12 @@ export function ExecutiveDashboardClient() {
   // 2. Fee Collection & Receivables Calculations
   const feeMetrics = useMemo(() => {
     const targetBranchId = selectedBranchId === 'ALL' ? null : selectedBranchId;
+    const safeReceipts = studentReceipts || [];
+    const safeStudents = students || [];
+    const safeFees = classFees || [];
 
     // Filter relevant receipts
-    const validReceipts = studentReceipts.filter(r => {
+    const validReceipts = safeReceipts.filter(r => {
       if (r.status === 'Cancelled') return false;
       if (targetBranchId && r.branchId !== targetBranchId) return false;
       return true;
@@ -214,7 +217,7 @@ export function ExecutiveDashboardClient() {
     const totalCollected = validReceipts.reduce((sum, r) => sum + (Number(r.amountPaid) || 0), 0);
 
     // Calculate total expected fees from enrolled active students
-    const activeStudents = students.filter(s => {
+    const activeStudents = safeStudents.filter(s => {
       if (s.status !== 'Active') return false;
       if (targetBranchId && s.branchId !== targetBranchId) return false;
       return true;
@@ -224,7 +227,7 @@ export function ExecutiveDashboardClient() {
     let totalOtherReceivable = 0;
 
     activeStudents.forEach(st => {
-      const classFee = classFees.find(cf => cf.className === st.currentClass);
+      const classFee = safeFees.find(cf => cf.className === st.currentClass);
       if (classFee) {
         totalTuitionReceivable += Number(classFee.tuitionFee) || 0;
         totalOtherReceivable += (Number(classFee.annualCharges) || 0) + (Number(classFee.admissionFee) || 0);
@@ -246,23 +249,25 @@ export function ExecutiveDashboardClient() {
   // 3. Cash & Bank Balances + BRS Reconciliation Status
   const bankingMetrics = useMemo(() => {
     const targetBranchId = selectedBranchId === 'ALL' ? null : selectedBranchId;
-    const relevantAccounts = bankAccounts.filter(a => !targetBranchId || a.branchId === targetBranchId);
+    const safeBankDetails = bankDetails || [];
+    const relevantAccounts = safeBankDetails.filter(a => !targetBranchId || a.branchId === targetBranchId);
 
-    const totalBankBalance = relevantAccounts.reduce((sum, a) => sum + (Number(a.currentBalance) || Number(a.openingBalance) || 0), 0);
+    const totalBankBalance = relevantAccounts.reduce((sum, a) => sum + (Number((a as any).currentBalance) || Number((a as any).openingBalance) || 0), 0);
 
     // Estimate Cash in hand from cash receipts minus cash expenses
-    const cashReceipts = unifiedLedger.incomeTransactions
+    const cashReceipts = (unifiedLedger?.incomeTransactions || [])
       .filter(t => t.paymentMode?.toLowerCase().includes('cash'))
       .reduce((s, t) => s + t.amount, 0);
 
-    const cashExpenses = unifiedLedger.expenditureTransactions
+    const cashExpenses = (unifiedLedger?.expenditureTransactions || [])
       .filter(t => t.paymentMode?.toLowerCase().includes('cash'))
       .reduce((s, t) => s + t.amount, 0);
 
     const netCashInHand = Math.max(0, cashReceipts - cashExpenses);
 
     // BRS Status: check reconciled vs pending bank transactions
-    const relevantBankTx = bankStatementTransactions.filter(tx => !targetBranchId || tx.branchId === targetBranchId);
+    const safeBankTx = bankStatementTransactions || [];
+    const relevantBankTx = safeBankTx.filter(tx => !targetBranchId || tx.branchId === targetBranchId);
     const reconciledCount = relevantBankTx.filter(tx => tx.isReconciled).length;
     const pendingBrsCount = relevantBankTx.filter(tx => !tx.isReconciled).length;
 
@@ -275,19 +280,21 @@ export function ExecutiveDashboardClient() {
       pendingBrsCount: pendingBrsCount,
       brsStatus: pendingBrsCount === 0 ? 'Fully Reconciled' : `${pendingBrsCount} Unreconciled Items`,
     };
-  }, [bankAccounts, unifiedLedger, bankStatementTransactions, selectedBranchId]);
+  }, [bankDetails, unifiedLedger, bankStatementTransactions, selectedBranchId]);
 
   // 4. Salary and Payroll Summary
   const payrollMetrics = useMemo(() => {
     const targetBranchId = selectedBranchId === 'ALL' ? null : selectedBranchId;
+    const safeEmployees = employees || [];
+    const safeSalaries = salaries || [];
 
-    const relevantEmployees = employees.filter(e => {
+    const relevantEmployees = safeEmployees.filter(e => {
       if (e.status !== 'Active') return false;
       if (targetBranchId && e.branchId !== targetBranchId) return false;
       return true;
     });
 
-    const relevantSalaries = salaries.filter(s => {
+    const relevantSalaries = safeSalaries.filter(s => {
       if (targetBranchId && s.branchId !== targetBranchId) return false;
       return true;
     });
@@ -305,30 +312,30 @@ export function ExecutiveDashboardClient() {
 
   // 5. School-Wise Financial Comparison Table
   const institutionComparison = useMemo(() => {
-    return branches.map(branch => {
-      const branchReceipts = studentReceipts
+    return (branches || []).map(branch => {
+      const branchReceipts = (studentReceipts || [])
         .filter(r => r.branchId === branch.id && r.status !== 'Cancelled')
         .reduce((sum, r) => sum + (Number(r.amountPaid) || 0), 0);
 
-      const branchExpenses = expenses
+      const branchExpenses = (expenses || [])
         .filter(e => e.branchId === branch.id && !['Draft', 'Rejected'].includes(e.status))
         .reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
 
-      const branchSalaries = salaries
+      const branchSalaries = (salaries || [])
         .filter(s => s.branchId === branch.id)
         .reduce((sum, s) => sum + (Number(s.netSalary) || 0), 0);
 
       const branchTotalOutlay = branchExpenses + branchSalaries;
       const netOperatingSurplus = branchReceipts - branchTotalOutlay;
 
-      const studentCount = students.filter(s => s.branchId === branch.id && s.status === 'Active').length;
-      const staffCount = employees.filter(e => e.branchId === branch.id && e.status === 'Active').length;
+      const studentCount = (students || []).filter(s => s.branchId === branch.id && s.status === 'Active').length;
+      const staffCount = (employees || []).filter(e => e.branchId === branch.id && e.status === 'Active').length;
 
       return {
         id: branch.id,
-        name: branch.name,
-        type: branch.branchType || 'Institution',
-        city: branch.city,
+        name: (branch as any).branchName || (branch as any).name || branch.id,
+        type: (branch as any).branchType || 'Institution',
+        city: (branch as any).city || 'Punjab',
         receipts: branchReceipts,
         expenses: branchExpenses,
         salaries: branchSalaries,
@@ -342,7 +349,7 @@ export function ExecutiveDashboardClient() {
 
   // 6. Trial Balance Calculations (Accounts Head Store)
   const trialBalanceRows = useMemo(() => {
-    return accounts.map(acc => {
+    return (accounts || []).map(acc => {
       const isDr = acc.balanceType === 'Dr' || acc.category === 'Asset' || acc.category === 'Expense';
       const balance = acc.currentBalance || acc.openingBalance || 0;
       return {
@@ -359,9 +366,10 @@ export function ExecutiveDashboardClient() {
 
   // 7. Balance Sheet Calculations
   const balanceSheetData = useMemo(() => {
-    const assetHeads = accounts.filter(a => a.category === 'Asset');
-    const liabilityHeads = accounts.filter(a => a.category === 'Liability');
-    const equityHeads = accounts.filter(a => a.category === 'Equity');
+    const safeAccounts = accounts || [];
+    const assetHeads = safeAccounts.filter(a => a.category === 'Asset');
+    const liabilityHeads = safeAccounts.filter(a => a.category === 'Liability');
+    const equityHeads = safeAccounts.filter(a => a.category === 'Equity');
 
     const totalAssets = assetHeads.reduce((s, a) => s + (a.currentBalance || 0), 0);
     const totalLiabilities = liabilityHeads.reduce((s, a) => s + (a.currentBalance || 0), 0);
@@ -380,7 +388,9 @@ export function ExecutiveDashboardClient() {
 
   // 8. Administrative Approvals Filter
   const filteredApprovalRequests = useMemo(() => {
-    return approvalRequests.filter(req => {
+    const safeRequests = approvalRequests || [];
+    const safeBranches = branches || [];
+    return safeRequests.filter(req => {
       // Branch filter
       if (selectedBranchId !== 'ALL' && req.branchId && req.branchId !== selectedBranchId) {
         return false;
@@ -396,7 +406,7 @@ export function ExecutiveDashboardClient() {
         const id = (req.id || '').toLowerCase();
         const by = (req.requestedByName || '').toLowerCase();
         const cat = (req.module || '').toLowerCase();
-        const branchMatch = (branches.find(b => b.id === req.branchId)?.name || '').toLowerCase();
+        const branchMatch = (safeBranches.find(b => b.id === req.branchId)?.name || (safeBranches.find(b => b.id === req.branchId) as any)?.branchName || '').toLowerCase();
         if (!ref.includes(q) && !id.includes(q) && !by.includes(q) && !cat.includes(q) && !branchMatch.includes(q)) {
           return false;
         }
@@ -407,7 +417,7 @@ export function ExecutiveDashboardClient() {
 
   // Pending approval counts
   const pendingApprovalsCount = useMemo(() => {
-    return approvalRequests.filter(r => r.status === 'Pending').length;
+    return (approvalRequests || []).filter(r => r.status === 'Pending').length;
   }, [approvalRequests]);
 
   // Open Action Modal (Approve, Reject, Sent Back)
@@ -1036,7 +1046,7 @@ export function ExecutiveDashboardClient() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {studentReceipts
+                      {(studentReceipts || [])
                         .filter(r => selectedBranchId === 'ALL' || r.branchId === selectedBranchId)
                         .slice(0, 15)
                         .map(receipt => (
@@ -1351,7 +1361,7 @@ export function ExecutiveDashboardClient() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {bankAccounts
+                      {(bankDetails || [])
                         .filter(a => selectedBranchId === 'ALL' || a.branchId === selectedBranchId)
                         .map(acc => (
                           <TableRow key={acc.id}>
@@ -1359,10 +1369,10 @@ export function ExecutiveDashboardClient() {
                             <TableCell className="font-mono text-xs">{acc.accountNumber}</TableCell>
                             <TableCell className="text-xs text-muted-foreground">{getBranchName(acc.branchId)}</TableCell>
                             <TableCell className="text-xs">
-                              <Badge variant="outline" className="text-[10px]">{acc.accountType || 'Savings'}</Badge>
+                              <Badge variant="outline" className="text-[10px]">{(acc as any).accountType || 'Savings'}</Badge>
                             </TableCell>
                             <TableCell className="text-xs text-right font-black text-blue-600">
-                              {currencyFormatter.format(Number(acc.currentBalance) || Number(acc.openingBalance) || 0)}
+                              {currencyFormatter.format(Number((acc as any).currentBalance) || Number((acc as any).openingBalance) || 0)}
                             </TableCell>
                           </TableRow>
                         ))}
