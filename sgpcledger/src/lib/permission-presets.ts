@@ -54,6 +54,11 @@ export const STAFF_SLIDE_FEATURES = [
   { id: 'knowledge_base', label: 'Knowledge Base' },
   { id: 'beneficiaries', label: 'Beneficiaries' },
   { id: 'feedback', label: 'Staff Grievance & Feedback' },
+  { id: 'timetable', label: 'Timetable & Academic Scheduling' },
+  { id: 'digital_diary', label: 'Digital Diary & Homework' },
+  { id: 'id_cards', label: 'ID Cards & Passes' },
+  { id: 'bus_pass', label: 'Bus Pass Generator' },
+  { id: 'certificates', label: 'Institutional Certificates' },
 ] as const;
 
 export const DUTY_CATEGORIES: DutyCategory[] = [
@@ -200,6 +205,19 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
     featureId: 'workflows',
     items: [
       { id: 'canAccessWorkflows', label: 'Multilevel Approval Workflows', description: 'Review and approve multi-tier institutional purchase and administrative workflows' },
+    ],
+  },
+  {
+    id: 'academics',
+    label: 'Timetable, Diary & Academic Services',
+    iconName: 'CalendarDays',
+    featureId: 'timetable',
+    items: [
+      { id: 'canManageTimetable', label: 'Timetable & Class Schedules', description: 'Configure master class schedules, teacher substitution, room allocations and lecture tracking' },
+      { id: 'canManageDigitalDiary', label: 'Digital Diary & Homework', description: 'Record daily classroom homework, syllabus logs and student study tasks' },
+      { id: 'canIssueIdCards', label: 'ID Card Studio & Passes', description: 'Design, generate and print institutional student & staff ID cards' },
+      { id: 'canIssueBusPasses', label: 'Bus Pass Generator', description: 'Issue, renew and print student & faculty transport bus passes' },
+      { id: 'canIssueCertificates', label: 'Institutional Certificates', description: 'Generate official Bonafide, Character, Transfer (TC) and Service certificates' },
     ],
   },
 ];
@@ -544,6 +562,13 @@ export const DUTY_TO_FEATURE_MAP: Record<string, string> = {
   canManageFleet: 'fleet',
   canManageSurveys: 'surveys',
   canAccessWorkflows: 'workflows',
+
+  // Academics & School Services
+  canManageTimetable: 'timetable',
+  canManageDigitalDiary: 'digital_diary',
+  canIssueIdCards: 'id_cards',
+  canIssueBusPasses: 'bus_pass',
+  canIssueCertificates: 'certificates',
 };
 
 /**

@@ -56,9 +56,12 @@ import {
   RefreshCw,
   AlertTriangle,
   Sliders,
-  Mail,
   Fingerprint,
   MessageSquare,
+  BookOpen,
+  Contact,
+  Ticket,
+  ScrollText,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -540,6 +543,64 @@ export function AppSidebar() {
         { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
         { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ' : 'Budgets', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
         { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ' : 'Grants', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
+      ]
+    },
+    {
+      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਵਿਦਿਆਰਥੀ ਸੇਵਾਵਾਂ' : 'ACADEMICS & STUDENT SERVICES',
+      items: [
+        {
+          href: '/dashboard/timetable',
+          label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ' : 'Timetable',
+          icon: CalendarDays,
+          color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-700',
+          duty: 'canManageTimetable',
+          featureId: 'timetable',
+          subItems: [
+            { href: '/dashboard/timetable?tab=substitution', label: isPunjabi ? 'ਅਧਿਆਪਕ ਤਬਦੀਲੀ' : "Teacher's Substitution", icon: Sparkles },
+            { href: '/dashboard/timetable?tab=workload', label: isPunjabi ? 'ਕੰਮ ਦਾ ਬੋਝ' : 'Teacher Workload', icon: Target },
+            { href: '/dashboard/timetable?tab=lectures', label: isPunjabi ? 'ਲੈਕਚਰ ਟ੍ਰੈਕਿੰਗ' : 'Lecture Tracking', icon: Clock },
+            { href: '/dashboard/timetable?tab=class', label: isPunjabi ? 'ਜਮਾਤ ਵਾਰ ਟਾਈਮ ਟੇਬਲ' : 'Class Time Table', icon: CalendarDays },
+            { href: '/dashboard/timetable?tab=teacher', label: isPunjabi ? 'ਅਧਿਆਪਕ ਟਾਈਮ ਟੇਬਲ' : 'Teacher Time Table', icon: Users },
+          ]
+        },
+        {
+          href: '/dashboard/digital-diary',
+          label: isPunjabi ? 'ਡਿਜੀਟਲ ਡਾਇਰੀ' : 'Digital Diary',
+          icon: BookOpen,
+          color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800',
+          duty: 'canManageDigitalDiary',
+          featureId: 'digital_diary',
+        },
+        {
+          href: '/dashboard/id-cards',
+          label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ' : 'ID Cards & Passes',
+          icon: Contact,
+          color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-rose-700',
+          duty: 'canIssueIdCards',
+          featureId: 'id_cards',
+        },
+        {
+          href: '/dashboard/bus-pass',
+          label: isPunjabi ? 'ਬੱਸ ਪਾਸ' : 'Bus Pass',
+          icon: Ticket,
+          color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-blue-700',
+          duty: 'canIssueBusPasses',
+          featureId: 'bus_pass',
+        },
+        {
+          href: '/dashboard/certificates',
+          label: isPunjabi ? 'ਸਰਟੀਫਿਕੇਟ' : 'Certificates',
+          icon: ScrollText,
+          color: 'bg-gradient-to-br from-rose-500 via-pink-600 to-amber-700',
+          duty: 'canIssueCertificates',
+          featureId: 'certificates',
+          subItems: [
+            { href: '/dashboard/certificates?tab=templates', label: isPunjabi ? 'ਟੈਮਪਲੇਟ ਕ੍ਰਿਏਟਰ' : 'Certificate Template Creator', icon: Sparkles },
+            { href: '/dashboard/certificates?tab=manage', label: isPunjabi ? 'ਸਰਟੀਫਿਕੇਟ ਪ੍ਰਬੰਧ' : 'Manage Certificates', icon: ScrollText },
+            { href: '/dashboard/certificates?tab=class-wise', label: isPunjabi ? 'ਜਮਾਤ ਵਾਰ ਸਰਟੀਫਿਕੇਟ' : 'Class-wise Student Certificate', icon: Users },
+            { href: '/dashboard/certificates?tab=reports', label: isPunjabi ? 'ਸਰਟੀਫਿਕੇਟ ਰਿਪੋਰਟਾਂ' : 'Certificates Report', icon: ClipboardList },
+          ]
+        },
       ]
     },
     {

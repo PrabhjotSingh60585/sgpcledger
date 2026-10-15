@@ -32,7 +32,9 @@ import {
   Clock,
   Sparkles,
   Info,
-  Trash2
+  Trash2,
+  BookOpen,
+  Award
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
@@ -679,6 +681,130 @@ export default function StudentParentPortalPage() {
                   )}
                 </CardContent>
               </Card>
+          </div>
+
+          {/* 4. ACADEMICS & STUDENT CREDENTIALS STUDIO */}
+          <div className="space-y-4 pt-2">
+            <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="h-9 w-9 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/30">
+                <Sparkles className="h-4 w-4" />
+              </div>
+              <div>
+                <h2 className="text-base font-black uppercase tracking-tight text-slate-900 dark:text-white">
+                  Academic Services & Credentials
+                </h2>
+                <p className="text-[11px] text-muted-foreground font-medium">
+                  Class schedule, daily homework diary, digital ID badges, bus passes &amp; verified certificates
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+              {/* Timetable card */}
+              <Link href="/dashboard/timetable?tab=class" className="block group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-blue-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <div className="h-10 w-10 rounded-xl bg-blue-500/15 border border-blue-500/25 flex items-center justify-center text-blue-600">
+                      <Calendar className="h-5 w-5" />
+                    </div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-blue-600 transition-colors">
+                      Class Timetable
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Daily lecture periods, timings, and faculty schedules.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-blue-600">
+                    <span>View Schedule</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </div>
+                </Card>
+              </Link>
+
+              {/* Digital Diary */}
+              <Link href="/dashboard/digital-diary" className="block group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <div className="h-10 w-10 rounded-xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center text-emerald-600">
+                      <BookOpen className="h-5 w-5" />
+                    </div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">
+                      Digital Diary
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Daily homework, lectures covered &amp; project deadlines.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-emerald-600">
+                    <span>Check Homework</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </div>
+                </Card>
+              </Link>
+
+              {/* Student ID Card */}
+              <Link href="/dashboard/id-cards" className="block group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <div className="h-10 w-10 rounded-xl bg-indigo-500/15 border border-indigo-500/25 flex items-center justify-center text-indigo-600">
+                      <CreditCard className="h-5 w-5" />
+                    </div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-indigo-600 transition-colors">
+                      Student ID Card
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Digital QR-enabled identity badge &amp; emergency card.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-indigo-600">
+                    <span>Print Card</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </div>
+                </Card>
+              </Link>
+
+              {/* Bus Pass */}
+              <Link href="/dashboard/bus-pass" className="block group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-amber-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-600">
+                      <Bus className="h-5 w-5" />
+                    </div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-amber-600 transition-colors">
+                      Transit Bus Pass
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Route allocation, stop location &amp; conductor transit QR.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-amber-600">
+                    <span>View Bus Pass</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </div>
+                </Card>
+              </Link>
+
+              {/* Certificates */}
+              <Link href="/dashboard/certificates?tab=manage" className="block group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-purple-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2">
+                    <div className="h-10 w-10 rounded-xl bg-purple-500/15 border border-purple-500/25 flex items-center justify-center text-purple-600">
+                      <Award className="h-5 w-5" />
+                    </div>
+                    <h3 className="font-bold text-sm text-slate-900 dark:text-white group-hover:text-purple-600 transition-colors">
+                      Certificates
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Bonafide, Character, and Transfer Certificate records.
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-purple-600">
+                    <span>Download Docs</span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </div>
+                </Card>
+              </Link>
+            </div>
           </div>
 
         </>

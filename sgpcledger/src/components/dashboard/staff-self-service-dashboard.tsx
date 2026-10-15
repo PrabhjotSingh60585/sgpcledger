@@ -38,6 +38,11 @@ import {
   ExternalLink,
   MessageSquare,
   HelpCircle,
+  Calendar,
+  BookOpen,
+  CreditCard,
+  Bus,
+  Award,
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -81,6 +86,11 @@ export function StaffSelfServiceDashboard() {
   const canViewLeaves = isSlideVisible('leave');
   const canViewStaffDossier =
     isSlideVisible('staff_dossiers') && assignedDuties?.canRequestStaffProfileUpdates !== false;
+  const canViewTimetable = isSlideVisible('timetable');
+  const canViewDiary = isSlideVisible('digital_diary');
+  const canViewIdCards = isSlideVisible('id_cards');
+  const canViewBusPass = isSlideVisible('bus_pass');
+  const canViewCertificates = isSlideVisible('certificates');
 
   const firestore = useFirestore();
   const [firestoreFallbackEmployee, setFirestoreFallbackEmployee] = React.useState<Employee | null>(null);
@@ -503,6 +513,24 @@ export function StaffSelfServiceDashboard() {
               >
                 <HandCoins className="h-3.5 w-3.5 text-amber-500" />
                 <span>Vendor Advances & Bills ({myAdvances.length})</span>
+              </TabsTrigger>
+            )}
+            {canViewTimetable && (
+              <TabsTrigger
+                value="timetable"
+                className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+              >
+                <Calendar className="h-3.5 w-3.5 text-blue-500" />
+                <span>My Timetable & Substitution</span>
+              </TabsTrigger>
+            )}
+            {canViewDiary && (
+              <TabsTrigger
+                value="diary"
+                className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-emerald-500" />
+                <span>Digital Diary</span>
               </TabsTrigger>
             )}
           </TabsList>
@@ -1076,6 +1104,100 @@ export function StaffSelfServiceDashboard() {
                     })}
                   </div>
                 )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+
+        {/* TAB 5: MY TIMETABLE & LECTURE TRACKING */}
+        {canViewTimetable && (
+          <TabsContent value="timetable" className="space-y-6 mt-0">
+            <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+              <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                    <Calendar className="h-5 w-5 text-blue-500" />
+                    <span>My Teaching Schedule & Lecture Substitution</span>
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Your assigned class periods, substitute duties, and daily workload allocation.
+                  </CardDescription>
+                </div>
+                <Link href="/dashboard/timetable?tab=teacher">
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs font-bold">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Open Full Timetable Studio</span>
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center bg-slate-50/50 dark:bg-slate-800/30">
+                  <Calendar className="h-10 w-10 text-blue-500 mx-auto mb-2 opacity-80" />
+                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    Assigned Schedule: {matchedEmployee?.name || 'Faculty Member'}
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+                    Manage daily period breakdowns, log substitute classes, and review assigned academic slots directly in the Timetable Studio.
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <Link href="/dashboard/timetable?tab=teacher">
+                      <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1.5">
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>View My Teacher Schedule</span>
+                      </Button>
+                    </Link>
+                    <Link href="/dashboard/timetable?tab=substitution">
+                      <Button size="sm" variant="outline" className="font-bold text-xs gap-1.5">
+                        <UserCheck className="h-3.5 w-3.5 text-amber-500" />
+                        <span>Check Proxy & Substitution</span>
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+
+        {/* TAB 6: DIGITAL DIARY & HOMEWORK */}
+        {canViewDiary && (
+          <TabsContent value="diary" className="space-y-6 mt-0">
+            <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+              <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                    <BookOpen className="h-5 w-5 text-emerald-500" />
+                    <span>My Classroom Digital Diary</span>
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Post daily lecture topics covered, assignments, and homework deadlines to students.
+                  </CardDescription>
+                </div>
+                <Link href="/dashboard/digital-diary">
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs font-bold">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Open Digital Diary Hub</span>
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                <div className="rounded-2xl border border-dashed border-emerald-500/30 p-6 text-center bg-emerald-50/20 dark:bg-emerald-950/10">
+                  <BookOpen className="h-10 w-10 text-emerald-500 mx-auto mb-2 opacity-80" />
+                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    Daily Homework & Lecture Diary
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+                    Keep students and parents aligned on daily classroom lectures, pending homework, and upcoming submission dates.
+                  </p>
+                  <div className="mt-4">
+                    <Link href="/dashboard/digital-diary">
+                      <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5">
+                        <PlusCircle className="h-3.5 w-3.5" />
+                        <span>Post New Diary Entry</span>
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </TabsContent>

@@ -77,9 +77,12 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       '/dashboard/surveys': 'surveys',
       '/dashboard/reports': 'report',
       '/dashboard/user-management': 'user_permissions',
-      '/dashboard/settings': 'configuration',
-      '/dashboard/knowledge-base': 'knowledge_base',
       '/dashboard/feedback': 'feedback',
+      '/dashboard/timetable': 'timetable',
+      '/dashboard/digital-diary': 'digital_diary',
+      '/dashboard/id-cards': 'id_cards',
+      '/dashboard/bus-pass': 'bus_pass',
+      '/dashboard/certificates': 'certificates',
     };
 
     return routeFeatures[pathname] || null;

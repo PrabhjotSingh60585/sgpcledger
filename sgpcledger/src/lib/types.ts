@@ -1872,3 +1872,193 @@ export type SurveyResponse = {
   updatedAt: string;
   submittedAt?: string;
 };
+
+// ---------------------------------------------------------------------------
+// TIMETABLE & ACADEMIC SCHEDULING
+// ---------------------------------------------------------------------------
+export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
+
+export type TimetablePeriod = {
+  id: string;
+  periodNumber: number;
+  periodName?: string; // e.g. "Period 1", "Zero Period", "Recess"
+  startTime: string; // "08:30"
+  endTime: string;   // "09:15"
+  day: DayOfWeek;
+  classId: string;
+  className: string;
+  section?: string;
+  subject: string;
+  teacherId?: string; // employeeId or user uid
+  teacherName?: string;
+  roomNumber?: string;
+  isSubstitution?: boolean;
+  substitutionTeacherId?: string;
+  substitutionTeacherName?: string;
+  substitutionReason?: string;
+  notes?: string;
+};
+
+export type TimetableSchedule = {
+  id: string;
+  branchId: string;
+  title: string; // e.g. "Session 2025-26 Master Schedule"
+  academicYear: string;
+  periods: TimetablePeriod[];
+  effectiveFrom: string;
+  effectiveTo?: string;
+  createdAt: string;
+  updatedAt: string;
+  status: 'Draft' | 'Active' | 'Archived';
+};
+
+// ---------------------------------------------------------------------------
+// DIGITAL DIARY (TEACHER & STUDENT / BRANCH)
+// ---------------------------------------------------------------------------
+export type DigitalDiaryEntry = {
+  id: string;
+  branchId: string;
+  date: string; // YYYY-MM-DD
+  classId: string;
+  className: string;
+  section?: string;
+  subject: string;
+  teacherId: string;
+  teacherName: string;
+  topicCovered: string;
+  homeworkAssigned: string;
+  submissionDeadline?: string;
+  remarks?: string;
+  attachments?: { name: string; url: string; type?: string }[];
+  lectureCompleted?: boolean;
+  status: 'Published' | 'Draft';
+  createdAt: string;
+  updatedAt: string;
+};
+
+// ---------------------------------------------------------------------------
+// STUDENT & STAFF ID CARDS
+// ---------------------------------------------------------------------------
+export type IdCardTemplate = {
+  id: string;
+  branchId: string;
+  targetType: 'Student' | 'Staff';
+  templateName: string;
+  layout: 'Vertical' | 'Horizontal';
+  primaryColor: string;
+  accentColor: string;
+  institutionName: string;
+  institutionSubtitle?: string;
+  showQrCode: boolean;
+  showBarcode: boolean;
+  showBloodGroup: boolean;
+  showEmergencyContact: boolean;
+  showTransportRoute: boolean;
+  signatoryTitle: string;
+  authorizedSignatoryUrl?: string;
+  logoUrl?: string;
+  isDefault?: boolean;
+  createdAt: string;
+};
+
+export type GeneratedIdCard = {
+  id: string;
+  branchId: string;
+  targetType: 'Student' | 'Staff';
+  targetId: string; // studentId or employeeId
+  name: string;
+  identifier: string; // Admission No or Biometric/Staff ID
+  classNameOrDesignation: string;
+  phoneNumber?: string;
+  emergencyPhone?: string;
+  bloodGroup?: string;
+  address?: string;
+  photoUrl?: string;
+  validThrough: string;
+  routeAssigned?: string;
+  issuedAt: string;
+  status: 'Issued' | 'Expired' | 'Revoked';
+};
+
+// ---------------------------------------------------------------------------
+// BUS PASS / TRANSPORT PASS
+// ---------------------------------------------------------------------------
+export type BusPass = {
+  id: string;
+  passNumber: string; // e.g. "PASS-2026-0042"
+  branchId: string;
+  targetType: 'Student' | 'Staff';
+  targetId: string;
+  name: string;
+  identifier: string; // Admission No or Staff ID
+  classNameOrDesignation: string;
+  photoUrl?: string;
+  vehicleRegistration?: string;
+  vehicleModel?: string;
+  routeId?: string;
+  routeName: string;
+  stopName: string;
+  tripType: 'Both Ways' | 'Morning Only' | 'Afternoon Only';
+  fareAmount: number;
+  paymentStatus: 'Paid' | 'Pending' | 'Exempt';
+  validFrom: string;
+  validUntil: string;
+  status: 'Active' | 'Expired' | 'Suspended';
+  issuedAt: string;
+  issuedBy?: string;
+  emergencyPhone?: string;
+};
+
+// ---------------------------------------------------------------------------
+// INSTITUTIONAL CERTIFICATES (BONAFIDE, CHARACTER, TRANSFER, MERIT, SERVICE)
+// ---------------------------------------------------------------------------
+export type CertificateType = 
+  | 'Bonafide Certificate' 
+  | 'Character Certificate' 
+  | 'Transfer Certificate (TC)' 
+  | 'Date of Birth Certificate' 
+  | 'Merit & Achievement Certificate' 
+  | 'Fee Concession Certificate'
+  | 'Experience / Service Certificate'
+  | 'No Objection Certificate (NOC)';
+
+export type CertificateTemplate = {
+  id: string;
+  branchId: string;
+  title: string;
+  certificateType: CertificateType;
+  headerTitle: string;
+  headerSubtitle?: string;
+  bodyTemplate: string; // supports {{name}}, {{fatherName}}, {{admissionNo}}, {{class}}, {{session}}, {{conduct}}, {{date}}
+  signatory1Title: string;
+  signatory2Title?: string;
+  signatory3Title?: string;
+  showSeal: boolean;
+  borderStyle: 'Ornate' | 'Modern' | 'Minimalist' | 'Classic SGPC Gold';
+  createdAt: string;
+};
+
+export type IssuedCertificate = {
+  id: string;
+  certificateNumber: string; // e.g. "SGPC/CERT/2026/014"
+  branchId: string;
+  certificateType: CertificateType;
+  targetType: 'Student' | 'Staff';
+  targetId: string;
+  recipientName: string;
+  fatherOrHusbandName: string;
+  motherName?: string;
+  admissionNoOrStaffId: string;
+  classOrDesignation: string;
+  academicSession: string;
+  dateOfBirth?: string;
+  conduct?: 'Excellent' | 'Good' | 'Satisfactory';
+  leavingReason?: string;
+  purpose: string;
+  issueDate: string;
+  validUntil?: string;
+  issuedByName: string;
+  issuedByRole: string;
+  status: 'Issued' | 'Draft' | 'Revoked';
+  qrVerificationCode: string;
+};
