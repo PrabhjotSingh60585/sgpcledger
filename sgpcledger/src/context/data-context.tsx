@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides } from '@/lib/types';
+import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides, GranularPermissionMap, BranchPermissionBoundaries } from '@/lib/types';
 import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
@@ -35,6 +35,8 @@ interface DataContextType {
   enabledFeatures: Record<string, boolean>;
   rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
   userPermissionOverrides: UserPermissionOverrides;
+  branchPermissionBoundaries: BranchPermissionBoundaries;
+  saveBranchPermissionBoundaries: (branchId: string, boundaries: GranularPermissionMap) => Promise<void>;
   setUserPermissionOverride: (userId: string, featureId: string, value: boolean | null) => Promise<void>;
   setUserPermissionOverridesBatch: (userId: string, updates: Record<string, boolean>) => Promise<void>;
   saveUserDutyPermissions: (params: {
@@ -42,6 +44,7 @@ interface DataContextType {
     assignedDuties: Record<string, boolean>;
     assignedPresetId?: string | null;
     slideUpdates?: Record<string, boolean>;
+    granularPermissions?: GranularPermissionMap;
   }) => Promise<void>;
   currentBranchId: string | null;
   allUsers: UserProfile[];
@@ -351,6 +354,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     admin: {}, branch: {}
   });
   const [userPermissionOverrides, setUserPermissionOverrides] = React.useState<UserPermissionOverrides>({});
+  const [branchPermissionBoundaries, setBranchPermissionBoundaries] = React.useState<BranchPermissionBoundaries>({});
   const [legacyBranchTeamMembers, setLegacyBranchTeamMembers] = React.useState<TeamMember[]>([]);
 
   // Real-time synchronization of Super Admin 2FA Policy Tree
@@ -386,7 +390,16 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       }
     }, (err) => console.warn('Permission overrides subscription notice:', err));
 
-    return () => { unsub(); unsubOverrides(); };
+    // Real-time listener for Admin-defined Branch Permission Boundaries
+    const unsubBoundaries = onSnapshot(doc(db, 'system_settings', 'branch_permission_boundaries'), (snap) => {
+      if (snap.exists()) {
+        setBranchPermissionBoundaries(snap.data() as BranchPermissionBoundaries);
+      } else {
+        setBranchPermissionBoundaries({});
+      }
+    }, (err) => console.warn('Branch boundaries subscription notice:', err));
+
+    return () => { unsub(); unsubOverrides(); unsubBoundaries(); };
   }, [db]);
 
   const [isSyncingCloudData, setIsSyncingCloudData] = React.useState(false);
@@ -2321,6 +2334,26 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA,
     twoFactorPolicies, executeSecureAction,
     userPermissionOverrides,
+    branchPermissionBoundaries,
+    saveBranchPermissionBoundaries: async (branchId: string, boundaries: GranularPermissionMap) => {
+      if (!user) throw new Error('Sign in again before updating branch boundaries.');
+      const token = await user.getIdToken();
+      const response = await fetch('/api/user-permissions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          targetBranchId: branchId,
+          branchBoundaryUpdates: boundaries,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || 'Could not save branch boundaries.');
+      }
+    },
     isSyncingCloudData,
     syncAllCloudDataToOffline,
     lastCloudSyncTime,
@@ -2356,11 +2389,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         throw new Error(result?.error || 'Could not update slide visibility.');
       }
     },
-    saveUserDutyPermissions: async ({ userId, assignedDuties, assignedPresetId, slideUpdates }: {
+    saveUserDutyPermissions: async ({ userId, assignedDuties, assignedPresetId, slideUpdates, granularPermissions }: {
       userId: string;
       assignedDuties: Record<string, boolean>;
       assignedPresetId?: string | null;
       slideUpdates?: Record<string, boolean>;
+      granularPermissions?: GranularPermissionMap;
     }) => {
       if (!user) throw new Error('Sign in again before updating duty permissions.');
       const token = await user.getIdToken();
@@ -2375,6 +2409,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
           assignedDuties,
           assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
           updates: slideUpdates,
+          granularPermissions,
         }),
       });
       const result = await response.json();
@@ -2411,6 +2446,8 @@ const defaultFallbackContext: DataContextType = {
   enabledFeatures: {},
   rolePermissions: { admin: {}, branch: {} },
   userPermissionOverrides: {},
+  branchPermissionBoundaries: {},
+  saveBranchPermissionBoundaries: async () => {},
   setUserPermissionOverride: async () => {},
   setUserPermissionOverridesBatch: async () => {},
   saveUserDutyPermissions: async () => {},

@@ -134,7 +134,7 @@ export function AppSidebar() {
     ) {
       return true;
     }
-    return hasPermission(duty, effectiveRole, assignedDuties);
+    return hasPermission(duty, currentUserProfile?.designation || effectiveRole, assignedDuties);
   };
 
   const pendingSalariesCount = React.useMemo(() => {
@@ -672,7 +672,7 @@ export function AppSidebar() {
     } else {
       // 2. Compute whether the user has duty access or role-level clearance for this feature
       const isFeaturePermitted = featureId
-        ? isFeatureAuthorized(featureId, effectiveRole, currentUserProfile?.assignedDuties)
+        ? isFeatureAuthorized(featureId, currentUserProfile?.designation || effectiveRole, currentUserProfile?.assignedDuties)
         : false;
 
       const hasSpecificDutyAccess = duty ? can(duty) : false;

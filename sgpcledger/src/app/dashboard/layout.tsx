@@ -103,11 +103,11 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     // 2. Operational duty authorization (fail-closed: must be explicitly authorized)
     const isPermitted = isFeatureAuthorized(
       staffSlideForRoute,
-      currentUserRole,
+      currentUserProfile?.designation || currentUserRole,
       currentUserProfile?.assignedDuties
     );
     return !isPermitted;
-  }, [currentUserRole, staffSlideForRoute, currentUser?.uid, userPermissionOverrides, currentUserProfile?.assignedDuties]);
+  }, [currentUserRole, staffSlideForRoute, currentUser?.uid, userPermissionOverrides, currentUserProfile?.assignedDuties, currentUserProfile?.designation]);
 
   useEffect(() => {
     if (!isProfileLoading && isStaffSlideHidden) {

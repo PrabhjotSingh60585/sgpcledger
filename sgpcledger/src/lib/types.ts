@@ -28,6 +28,7 @@ export type TeamMember = {
   createdBy: string;
   branchId: string;
   assignedDuties?: { [key: string]: boolean };
+  granularPermissions?: GranularPermissionMap;
   signatureURL?: string;
   assignedPresetId?: string;
   mustChangePassword?: boolean;
@@ -175,6 +176,7 @@ export type UserProfile = {
   };
   keyboardShortcuts?: ShortcutConfigItem[];
   assignedDuties?: { [key: string]: boolean };
+  granularPermissions?: GranularPermissionMap;
   dutyMatrix?: {
     canApproveSalaries?: boolean;
     canDisbursePayments?: boolean;
@@ -1671,6 +1673,37 @@ export type ApprovalRequest = {
  * Only Super Admin can write to this document.
  */
 export type UserPermissionOverrides = Record<string, Record<string, boolean>>;
+
+/**
+ * Granular Read, Write, Edit permissions for modules and submodules.
+ * - read: View information, tables, and reports only
+ * - write: Create and submit new records
+ * - edit: Update existing records
+ */
+export type ReadWriteEditPermissions = {
+  read: boolean;
+  write: boolean;
+  edit: boolean;
+};
+
+/**
+ * Maps moduleId -> subModuleId -> ReadWriteEditPermissions
+ */
+export type GranularPermissionMap = Record<string, Record<string, ReadWriteEditPermissions>>;
+
+/**
+ * Per-branch module permission boundaries configured by Admin.
+ * Stored in Firestore at system_settings/branch_permission_boundaries.
+ * Structure: { [branchId]: GranularPermissionMap }
+ */
+export type BranchPermissionBoundaries = Record<string, GranularPermissionMap>;
+
+/**
+ * Per-user granular module permissions assigned by Branch within Admin boundaries.
+ * Stored in Firestore at system_settings/user_granular_permissions or on UserProfile.granularPermissions.
+ * Structure: { [userId]: GranularPermissionMap }
+ */
+export type UserGranularPermissions = Record<string, GranularPermissionMap>;
 
 export type ApiKey = {
   id: string;

@@ -46,7 +46,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { hasPermission } from '@/lib/permission-presets';
+import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
 import { VendorAdvanceRequestDialog } from '@/components/advances/vendor-advance-request-dialog';
@@ -80,7 +80,11 @@ export function StaffSelfServiceDashboard() {
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const assignedDuties = currentUserProfile?.assignedDuties;
   const slideOverrides = userPermissionOverrides[userUid || ''] || {};
-  const isSlideVisible = (featureId: string) => slideOverrides[featureId] !== false;
+  const isSlideVisible = (featureId: string) => {
+    if (slideOverrides[featureId] === false) return false;
+    if (slideOverrides[featureId] === true) return true;
+    return isFeatureAuthorized(featureId, currentUserProfile?.designation || effectiveRole, assignedDuties);
+  };
   const canViewSalary = isSlideVisible('salary') && hasPermission('canManageSalary', effectiveRole, assignedDuties);
   const canViewAdvances = isSlideVisible('advance') && (assignedDuties?.canManageAdvances !== false);
   const canViewLeaves = isSlideVisible('leave');

@@ -14,7 +14,39 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const { userId, featureId, visible, updates: batchUpdates, assignedDuties, assignedPresetId } = body;
+    const { userId, featureId, visible, updates: batchUpdates, assignedDuties, assignedPresetId, granularPermissions, branchBoundaryUpdates, targetBranchId } = body;
+
+    // Handle Admin updating Branch Boundaries
+    if (branchBoundaryUpdates && typeof branchBoundaryUpdates === 'object' && targetBranchId) {
+      if (!requester.isAdmin && !requester.isSuperAdmin) {
+        return NextResponse.json({ success: false, error: 'Only Central Admin can configure Branch Permission Boundaries.' }, { status: 403 });
+      }
+
+      const db = getAdminDb();
+      const boundariesDocRef = db.collection('system_settings').doc('branch_permission_boundaries');
+      const snap = await boundariesDocRef.get();
+      const current = snap.exists ? (snap.data() as Record<string, any>) : {};
+
+      current[targetBranchId] = branchBoundaryUpdates;
+      await boundariesDocRef.set(current, { merge: true });
+
+      // Audit Log for Admin -> Branch boundary update
+      const auditLogRef = db.collection('audit_logs').doc();
+      await auditLogRef.set({
+        id: auditLogRef.id,
+        timestamp: new Date().toISOString(),
+        action: 'BRANCH_PERMISSION_CHANGED',
+        performedBy: requester.uid,
+        performerEmail: requester.authEmail || requester.profile.email,
+        performerRole: requester.profile.role,
+        targetBranchId,
+        details: {
+          boundaryCount: Object.keys(branchBoundaryUpdates).length,
+        },
+      });
+
+      return NextResponse.json({ success: true, message: 'Branch permission boundaries saved successfully.' });
+    }
 
     if (typeof userId !== 'string' || !userId) {
       return NextResponse.json({ success: false, error: 'Invalid user ID.' }, { status: 400 });
@@ -36,10 +68,11 @@ export async function POST(req: Request) {
 
     const hasDutyUpdates = assignedDuties && typeof assignedDuties === 'object';
     const hasPresetUpdate = typeof assignedPresetId === 'string' || assignedPresetId === null;
+    const hasGranularUpdates = granularPermissions && typeof granularPermissions === 'object';
     const hasSlideUpdates = Object.keys(normalizedUpdates).length > 0;
 
-    if (!hasSlideUpdates && !hasDutyUpdates && !hasPresetUpdate) {
-      return NextResponse.json({ success: false, error: 'No valid permission or duty updates provided.' }, { status: 400 });
+    if (!hasSlideUpdates && !hasDutyUpdates && !hasPresetUpdate && !hasGranularUpdates) {
+      return NextResponse.json({ success: false, error: 'No valid permission, duty, or granular updates provided.' }, { status: 400 });
     }
 
     const db = getAdminDb();
@@ -137,6 +170,34 @@ export async function POST(req: Request) {
     if (hasPresetUpdate) {
       recordUpdates.assignedPresetId = assignedPresetId || null;
     }
+    if (hasGranularUpdates) {
+      // 1. Fetch Admin Branch Boundary if requester is Branch
+      let effectiveBoundary: any = null;
+      if (requester.isBranch) {
+        const branchRoot = requester.profile.branchId || requester.uid;
+        const boundariesDoc = await db.collection('system_settings').doc('branch_permission_boundaries').get();
+        if (boundariesDoc.exists) {
+          effectiveBoundary = (boundariesDoc.data() as Record<string, any>)?.[branchRoot];
+        }
+      }
+
+      // 2. Import enforcement helpers
+      const { enforceBoundaryConstraints, checkGranularPermission } = await import('@/lib/granular-permissions');
+      let sanitizedGranular = enforceBoundaryConstraints(granularPermissions, effectiveBoundary);
+
+      // 3. Remove Academic permissions if target user is non-teaching staff
+      const targetDesig = target?.designation || (target as any)?.role || '';
+      const { isTeachingStaff } = await import('@/lib/permission-presets');
+      if (!isTeachingStaff(targetDesig)) {
+        if (sanitizedGranular.academics) {
+          Object.keys(sanitizedGranular.academics).forEach((subKey) => {
+            sanitizedGranular.academics[subKey] = { read: false, write: false, edit: false };
+          });
+        }
+      }
+
+      recordUpdates.granularPermissions = sanitizedGranular;
+    }
 
     // Perform updates in Firestore batch
     const batch = db.batch();
@@ -188,6 +249,8 @@ export async function POST(req: Request) {
         updatedSlideOverrides: normalizedUpdates,
         assignedPresetId: assignedPresetId || null,
         dutiesCount: hasDutyUpdates ? Object.keys(assignedDuties).filter(k => assignedDuties[k] === true).length : undefined,
+        hasGranularUpdates: Boolean(hasGranularUpdates),
+        granularModulesUpdated: hasGranularUpdates ? Object.keys(granularPermissions) : undefined,
       },
     });
 
@@ -198,6 +261,7 @@ export async function POST(req: Request) {
       assignedDuties: hasDutyUpdates ? assignedDuties : target?.assignedDuties,
       assignedPresetId: hasPresetUpdate ? (assignedPresetId || undefined) : target?.assignedPresetId,
       slideOverrides: normalizedUpdates,
+      granularPermissions: hasGranularUpdates ? recordUpdates.granularPermissions : target?.granularPermissions,
     });
   } catch (error) {
     console.error('[user-permissions] Permission update failed:', error);

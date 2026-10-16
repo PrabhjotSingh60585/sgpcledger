@@ -29,6 +29,40 @@ export interface DutyCategory {
   items: DutyItem[];
 }
 
+/**
+ * Teaching keywords to distinguish academic/teaching staff from non-teaching staff.
+ */
+export const TEACHING_ROLE_KEYWORDS = [
+  'teacher',
+  'teaching',
+  'faculty',
+  'lecturer',
+  'professor',
+  'instructor',
+  'educator',
+  'academic',
+  'pgt',
+  'tgt',
+  'prt',
+  'ntt',
+  'headmaster',
+  'headmistress',
+  'principal',
+  'vice principal',
+  'incharge',
+  'dpe',
+  'tabla',
+  'music',
+  'vocalist',
+  'art & craft',
+];
+
+export function isTeachingStaff(designationOrRole?: string | null): boolean {
+  if (!designationOrRole) return false;
+  const normalized = designationOrRole.toLowerCase();
+  return TEACHING_ROLE_KEYWORDS.some((kw) => normalized.includes(kw));
+}
+
 export const STAFF_SLIDE_FEATURES = [
   { id: 'salary', label: 'Salary Desk & Audit' },
   { id: 'advance', label: 'Advance Hub & Audit' },
@@ -397,6 +431,30 @@ export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
       canAccessSalaryReports: true,
     },
   },
+  {
+    id: 'teaching_faculty',
+    name: 'Teaching Faculty & Academic Staff',
+    tagline: 'Class Timetable, Diary & Academic Services',
+    description: 'Assigned to teaching personnel for timetable viewing, lecture substitution, daily digital diary homework logging, and student academic services.',
+    badgeColor: 'bg-sky-600 text-white border-sky-600',
+    iconName: 'GraduationCap',
+    duties: {
+      canAccessDashboard: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canViewLeaveHistory: true,
+      canManageTimetable: true,
+      canManageDigitalDiary: true,
+      canIssueIdCards: false,
+      canIssueBusPasses: false,
+      canIssueCertificates: false,
+      canManageSalary: false,
+      canManageAdvances: false,
+      canManageBills: false,
+      canManageStock: false,
+    },
+  },
 ];
 
 export function getPresetById(id: string): PredefinedPreset | undefined {
@@ -494,7 +552,8 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
   if (selfServiceDuties.includes(duty)) return true;
 
   // Academic services (Timetable, Digital Diary, ID Cards, Bus Passes, Certificates)
-  // Available by default across institutional branches unless explicitly turned off
+  // Strict Security Rule: Available ONLY to staff members whose assigned role, designation,
+  // or explicitly granted duties require it. Never granted by default to non-teaching staff.
   const academicDuties = [
     'canManageTimetable',
     'canManageDigitalDiary',
@@ -502,7 +561,11 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     'canIssueBusPasses',
     'canIssueCertificates',
   ];
-  if (academicDuties.includes(duty)) return true;
+  if (academicDuties.includes(duty)) {
+    // If role is a recognized teaching or academic designation
+    if (isTeachingStaff(role)) return true;
+    return false;
+  }
   
   return false;
 }
@@ -684,8 +747,12 @@ export function isFeatureAuthorized(
         return true;
       }
     }
-    // Default to true for branch and standard institutional users so teachers/staff can access academic tools
-    return true;
+    // Only permit if role/designation is a teaching/academic position
+    if (isTeachingStaff(role)) {
+      return true;
+    }
+    // Non-teaching staff must NOT have access to academic modules
+    return false;
   }
 
   // Check if any duty in DUTY_CATEGORIES mapped to this featureId is active
