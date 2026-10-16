@@ -588,8 +588,43 @@ export type Employee = {
   previousExperience?: string;
   remarks?: string;
   dossierStatus?: 'Draft' | 'Submitted' | 'Approved' | 'Review';
-  verificationStatus?: 'verified' | 'pending_verification' | 'unlinked';
+  verificationStatus?:
+    | 'Unverified'
+    | 'Staff ID Required'
+    | 'Invitation Sent'
+    | 'Awaiting Staff Submission'
+    | 'Pending HR Verification'
+    | 'Returned by HR'
+    | 'Pending Branch Verification'
+    | 'Returned by Branch'
+    | 'Fully Verified'
+    | 'Rejected'
+    | 'verified' // legacy
+    | 'pending_verification' // legacy
+    | 'unlinked'; // legacy
+  verificationStage?: 'Roster' | 'Staff_ID' | 'HR_Verification' | 'Branch_Verification' | 'Fully_Verified' | 'Rejected';
   verificationRemarks?: string;
+  staffId?: string; // Canonical Staff ID code (e.g. SGPC-EMP-1001)
+  invitationStatus?: 'Not Sent' | 'Invitation Sent' | 'Accepted' | 'Expired';
+  invitationSentAt?: string;
+  staffSubmittedAt?: string;
+  hrVerifiedBy?: string;
+  hrVerifiedByName?: string;
+  hrVerifiedAt?: string;
+  hrRemarks?: string;
+  branchVerifiedBy?: string;
+  branchVerifiedByName?: string;
+  branchVerifiedAt?: string;
+  branchRemarks?: string;
+  verificationAuditTrail?: {
+    action: string;
+    performedBy: string;
+    performedByName?: string;
+    timestamp: string;
+    fromStatus?: string;
+    toStatus: string;
+    remarks?: string;
+  }[];
   eightyNineDayCycles?: EightyNineDayCycle[];
 };
 

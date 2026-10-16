@@ -18,6 +18,7 @@ import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
+import { StaffVerificationDashboard } from '@/components/verification/staff-verification-dashboard';
 import Link from 'next/link';
 import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet, Fingerprint } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -65,11 +66,12 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
-    // Central administrators: Final Review, Salary Audit, Staff Data, Salary Setup, Attendance, Calculator, Drafts
+    // Central administrators: Final Review, Salary Audit, Staff Verification, Staff Data, Salary Setup, Attendance, Calculator, Drafts
     if (isAdmin) {
       return [
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
+        { value: 'verification', label: 'Verification Desk', icon: ShieldCheck },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'attendance', label: 'Attendance', icon: Clock },
@@ -78,6 +80,7 @@ export default function SalaryManagementPage() {
       ];
     } else if (isBranch || isBabaAjapalUser) {
       return [
+        { value: 'verification', label: 'Verification Desk', icon: ShieldCheck },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'attendance', label: 'Attendance', icon: Clock },
@@ -88,6 +91,7 @@ export default function SalaryManagementPage() {
       ];
     } else {
       return [
+        can('canVerifyStaffData') && { value: 'verification', label: 'Verification Desk', icon: ShieldCheck },
         (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
         (can('canManageSalaryConfig') || can('canApplyBulkSettings')) && { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
@@ -260,6 +264,9 @@ export default function SalaryManagementPage() {
             </TabsContent>
             <TabsContent value="audit" className="m-0 focus-visible:ring-0">
                 <SalaryAuditTab />
+            </TabsContent>
+            <TabsContent value="verification" className="m-0 focus-visible:ring-0">
+                <StaffVerificationDashboard />
             </TabsContent>
         </div>
       </Tabs>

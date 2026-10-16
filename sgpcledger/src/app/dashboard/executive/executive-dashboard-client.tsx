@@ -137,6 +137,10 @@ export function ExecutiveDashboardClient() {
   // Approvals State
   const [approvalStatusFilter, setApprovalStatusFilter] = useState<'all' | 'Pending' | 'Approved' | 'Rejected' | 'Sent Back'>('Pending');
   const [approvalSearchQuery, setApprovalSearchQuery] = useState<string>('');
+  const [approvalModuleGroup, setApprovalModuleGroup] = useState<string>('all');
+  const [approvalStaffId, setApprovalStaffId] = useState<string>('all');
+  const [approvalDateFrom, setApprovalDateFrom] = useState<string>('');
+  const [approvalDateTo, setApprovalDateTo] = useState<string>('');
   const [selectedApprovalRequest, setSelectedApprovalRequest] = useState<ApprovalRequest | null>(null);
   const [actionType, setActionType] = useState<'Approved' | 'Rejected' | 'Sent Back' | null>(null);
   const [actionComment, setActionComment] = useState<string>('');
@@ -437,6 +441,25 @@ export function ExecutiveDashboardClient() {
       if (approvalStatusFilter !== 'all' && req.status !== approvalStatusFilter) {
         return false;
       }
+      // Module / Group filter
+      if (approvalModuleGroup !== 'all' && req.module !== approvalModuleGroup) {
+        return false;
+      }
+      // Staff / Requester filter
+      if (approvalStaffId !== 'all') {
+        if (req.requestedBy !== approvalStaffId && req.requestedByName !== approvalStaffId) {
+          return false;
+        }
+      }
+      // Date Range filter
+      if (approvalDateFrom) {
+        const reqDateStr = (req.createdAt || '').slice(0, 10);
+        if (reqDateStr && reqDateStr < approvalDateFrom) return false;
+      }
+      if (approvalDateTo) {
+        const reqDateStr = (req.createdAt || '').slice(0, 10);
+        if (reqDateStr && reqDateStr > approvalDateTo) return false;
+      }
       // Search query
       if (approvalSearchQuery.trim()) {
         const q = approvalSearchQuery.toLowerCase();
@@ -451,7 +474,17 @@ export function ExecutiveDashboardClient() {
       }
       return true;
     });
-  }, [approvalRequests, selectedBranchId, approvalStatusFilter, approvalSearchQuery, branches]);
+  }, [
+    approvalRequests,
+    selectedBranchId,
+    approvalStatusFilter,
+    approvalModuleGroup,
+    approvalStaffId,
+    approvalDateFrom,
+    approvalDateTo,
+    approvalSearchQuery,
+    branches,
+  ]);
 
   // Pending approval counts
   const pendingApprovalsCount = useMemo(() => {
@@ -1623,19 +1656,82 @@ export function ExecutiveDashboardClient() {
                 </div>
 
                 {/* Approvals Filters */}
-                <div className="flex flex-wrap items-center gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
                   <div className="relative">
                     <Search className="h-3.5 w-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
                     <Input
-                      placeholder="Search reference, officer..."
+                      placeholder="Search ref, officer..."
                       value={approvalSearchQuery}
                       onChange={(e) => setApprovalSearchQuery(e.target.value)}
-                      className="h-8 pl-8 text-xs w-[180px] rounded-xl"
+                      className="h-8 pl-8 text-xs w-[140px] rounded-xl"
                     />
                   </div>
 
+                  {/* Group / Module Filter */}
+                  <Select value={approvalModuleGroup} onValueChange={setApprovalModuleGroup}>
+                    <SelectTrigger className="w-[125px] h-8 text-xs font-bold rounded-xl">
+                      <SelectValue placeholder="All Groups" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Groups</SelectItem>
+                      <SelectItem value="Advance">Advances</SelectItem>
+                      <SelectItem value="Procurement">Procurement</SelectItem>
+                      <SelectItem value="Salary">Salaries</SelectItem>
+                      <SelectItem value="Leave">Leaves</SelectItem>
+                      <SelectItem value="Expenditure">Expenditures</SelectItem>
+                      <SelectItem value="Budget">Budgets</SelectItem>
+                      <SelectItem value="Other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+
+                  {/* Staff Selection Filter */}
+                  <Select value={approvalStaffId} onValueChange={setApprovalStaffId}>
+                    <SelectTrigger className="w-[135px] h-8 text-xs font-bold rounded-xl">
+                      <SelectValue placeholder="All Staff" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Staff Members</SelectItem>
+                      {(employees || []).slice(0, 50).map((emp) => (
+                        <SelectItem key={emp.id} value={emp.name || emp.id}>
+                          {emp.name || emp.designation}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {/* Date Range: From & To */}
+                  <div className="flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-xl px-2 py-0.5">
+                    <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                    <Input
+                      type="date"
+                      value={approvalDateFrom}
+                      onChange={(e) => setApprovalDateFrom(e.target.value)}
+                      title="From Date"
+                      className="h-7 w-[110px] text-[11px] p-1 border-none shadow-none bg-transparent"
+                    />
+                    <span className="text-[10px] text-slate-400 font-bold">to</span>
+                    <Input
+                      type="date"
+                      value={approvalDateTo}
+                      onChange={(e) => setApprovalDateTo(e.target.value)}
+                      title="To Date"
+                      className="h-7 w-[110px] text-[11px] p-1 border-none shadow-none bg-transparent"
+                    />
+                    {(approvalDateFrom || approvalDateTo) && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => { setApprovalDateFrom(''); setApprovalDateTo(''); }}
+                        className="h-5 w-5 text-slate-400 hover:text-slate-600"
+                        title="Clear Dates"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                      </Button>
+                    )}
+                  </div>
+
                   <Select value={approvalStatusFilter} onValueChange={(v) => setApprovalStatusFilter(v as any)}>
-                    <SelectTrigger className="w-[130px] h-8 text-xs font-bold rounded-xl">
+                    <SelectTrigger className="w-[115px] h-8 text-xs font-bold rounded-xl">
                       <SelectValue placeholder="Status" />
                     </SelectTrigger>
                     <SelectContent>

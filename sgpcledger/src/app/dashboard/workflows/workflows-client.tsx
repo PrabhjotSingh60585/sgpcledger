@@ -60,6 +60,7 @@ export function WorkflowsClient() {
     safeNonAdminUsers,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
+    employees,
   } = useData();
 
   const db = useFirestore();
@@ -67,6 +68,10 @@ export function WorkflowsClient() {
 
   const [activeTab, setActiveTab] = React.useState('inbox');
   const [searchQuery, setSearchQuery] = React.useState('');
+  const [workflowGroupFilter, setWorkflowGroupFilter] = React.useState<string>('all');
+  const [workflowStaffFilter, setWorkflowStaffFilter] = React.useState<string>('all');
+  const [workflowDateFrom, setWorkflowDateFrom] = React.useState<string>('');
+  const [workflowDateTo, setWorkflowDateTo] = React.useState<string>('');
 
   // Dialog States
   const [isNewPolicyOpen, setIsNewPolicyOpen] = React.useState(false);
@@ -103,10 +108,47 @@ export function WorkflowsClient() {
   const [reqRefId, setReqRefId] = React.useState('');
 
   // Metrics
-  const pendingRequests = approvalRequests?.filter(r => r.status === 'Pending') || [];
+  const rawPendingRequests = approvalRequests?.filter(r => r.status === 'Pending') || [];
   const approvedRequests = approvalRequests?.filter(r => r.status === 'Approved') || [];
   const rejectedRequests = approvalRequests?.filter(r => r.status === 'Rejected') || [];
   const activePoliciesCount = workflowDefinitions?.filter(w => w.isActive).length || 0;
+
+  // Filtered Pending Requests based on date range, group/module, staff, and search query
+  const pendingRequests = React.useMemo(() => {
+    return rawPendingRequests.filter(req => {
+      // Group / Module Filter
+      if (workflowGroupFilter !== 'all' && req.module !== workflowGroupFilter) {
+        return false;
+      }
+      // Staff Filter
+      if (workflowStaffFilter !== 'all') {
+        if (req.requestedBy !== workflowStaffFilter && req.requestedByName !== workflowStaffFilter) {
+          return false;
+        }
+      }
+      // Date Range Filter
+      if (workflowDateFrom) {
+        const d = (req.createdAt || '').slice(0, 10);
+        if (d && d < workflowDateFrom) return false;
+      }
+      if (workflowDateTo) {
+        const d = (req.createdAt || '').slice(0, 10);
+        if (d && d > workflowDateTo) return false;
+      }
+      // Search Query
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const title = (req.referenceTitle || '').toLowerCase();
+        const ref = (req.referenceId || '').toLowerCase();
+        const by = (req.requestedByName || '').toLowerCase();
+        const mod = (req.module || '').toLowerCase();
+        if (!title.includes(q) && !ref.includes(q) && !by.includes(q) && !mod.includes(q)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [rawPendingRequests, workflowGroupFilter, workflowStaffFilter, workflowDateFrom, workflowDateTo, searchQuery]);
 
   // Handle Add Policy
   const handleAddPolicy = async (e: React.FormEvent) => {
@@ -720,11 +762,91 @@ export function WorkflowsClient() {
 
         {/* Tab 1: Pending Sanctions Inbox */}
         <TabsContent value="inbox" className="space-y-4">
+          {/* Filter Bar: Group, Staff, Date Range, Search */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 p-3 rounded-2xl border shadow-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
+                <Input
+                  placeholder="Search reference, officer..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-8 pl-8 text-xs w-[170px] rounded-xl"
+                />
+              </div>
+
+              {/* Group / Module Filter */}
+              <Select value={workflowGroupFilter} onValueChange={setWorkflowGroupFilter}>
+                <SelectTrigger className="w-[130px] h-8 text-xs font-bold rounded-xl">
+                  <SelectValue placeholder="All Groups" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Groups</SelectItem>
+                  <SelectItem value="Advance">Advances</SelectItem>
+                  <SelectItem value="Procurement">Procurement</SelectItem>
+                  <SelectItem value="Salary">Salaries</SelectItem>
+                  <SelectItem value="Leave">Leaves</SelectItem>
+                  <SelectItem value="Expenditure">Expenditures</SelectItem>
+                  <SelectItem value="Budget">Budgets</SelectItem>
+                  <SelectItem value="Other">Other</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {/* Staff Selection Filter */}
+              <Select value={workflowStaffFilter} onValueChange={setWorkflowStaffFilter}>
+                <SelectTrigger className="w-[140px] h-8 text-xs font-bold rounded-xl">
+                  <SelectValue placeholder="All Staff" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Staff Members</SelectItem>
+                  {(employees || []).slice(0, 50).map((emp) => (
+                    <SelectItem key={emp.id} value={emp.name || emp.id}>
+                      {emp.name || emp.designation}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              {/* Date Range: From & To */}
+              <div className="flex items-center gap-1 bg-slate-50 dark:bg-slate-800 border rounded-xl px-2 py-0.5">
+                <span className="text-[10px] text-muted-foreground font-bold">From:</span>
+                <Input
+                  type="date"
+                  value={workflowDateFrom}
+                  onChange={(e) => setWorkflowDateFrom(e.target.value)}
+                  className="h-7 w-[110px] text-[11px] p-1 border-none shadow-none bg-transparent"
+                />
+                <span className="text-[10px] text-muted-foreground font-bold">To:</span>
+                <Input
+                  type="date"
+                  value={workflowDateTo}
+                  onChange={(e) => setWorkflowDateTo(e.target.value)}
+                  className="h-7 w-[110px] text-[11px] p-1 border-none shadow-none bg-transparent"
+                />
+                {(workflowDateFrom || workflowDateTo) && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => { setWorkflowDateFrom(''); setWorkflowDateTo(''); }}
+                    className="h-5 w-5 text-muted-foreground hover:text-foreground"
+                    title="Clear Dates"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            <div className="text-xs text-muted-foreground font-semibold">
+              Showing <strong>{pendingRequests.length}</strong> of <strong>{rawPendingRequests.length}</strong> pending requests
+            </div>
+          </div>
+
           {pendingRequests.length === 0 ? (
             <Card className="border-dashed">
               <CardContent className="py-12 text-center text-muted-foreground">
                 <CheckCircle2 className="w-12 h-12 mx-auto mb-3 opacity-20 text-emerald-600" />
-                <p>Inbox is clear! No requests awaiting sanction.</p>
+                <p>No matching requests found for the selected filters.</p>
               </CardContent>
             </Card>
           ) : (

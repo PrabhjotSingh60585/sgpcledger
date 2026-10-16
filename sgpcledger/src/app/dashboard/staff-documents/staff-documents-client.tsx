@@ -40,6 +40,7 @@ import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-do
 import { BulkUpdateStaffDossierDialog } from '@/components/staff-documents/bulk-update-staff-dossier-dialog';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 import { ProfileUpdatesApprovalTab } from '@/components/staff-documents/profile-updates-approval-tab';
+import { StaffVerificationDashboard } from '@/components/verification/staff-verification-dashboard';
 import type { StaffDocument, StaffDocumentType } from '@/lib/types';
 import { format, parseISO, isValid } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -288,6 +289,16 @@ export function StaffDocumentsClient() {
           <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
             {canVerify && (
               <TabsTrigger
+                value="staff-verification"
+                className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Verification Workflow</span>
+              </TabsTrigger>
+            )}
+
+            {canVerify && (
+              <TabsTrigger
                 value="verification-desk"
                 className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
               >
@@ -343,6 +354,13 @@ export function StaffDocumentsClient() {
             </TabsTrigger>
           </TabsList>
         </div>
+
+        {/* Tab 0: Staff Verification Workflow (Staff ID -> HR -> Branch Desk) */}
+        {canVerify && (
+          <TabsContent value="staff-verification" className="space-y-6 m-0">
+            <StaffVerificationDashboard />
+          </TabsContent>
+        )}
 
         {/* Tab 1: Verification Desk (Action Queue for Verifiers) */}
         {canVerify && (
