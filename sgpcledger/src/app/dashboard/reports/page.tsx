@@ -82,13 +82,22 @@ const allReports: Report[] = [
         badge: "Hardware Sync"
     },
     { 
-        title: "Internal Audit & Pending Salary Maker", 
-        description: "Upload & synthesize Internal Audit Report and Pending Salary spreadsheets into official SGPC PDF & Excel audit registers.", 
+        title: "Internal Audit Hub", 
+        description: "Upload & synthesize 13 Annexure Internal Audit Report spreadsheets into official SGPC PDF & Excel audit registers.", 
         format: "PDF / EXCEL", 
         href: "/dashboard/reports/internal-audit-hub", 
+        icon: ShieldCheck, 
+        category: 'Salary & Staff',
+        badge: "Internal Audit"
+    },
+    { 
+        title: "Pending Salaries & Arrears Schedule", 
+        description: "Official SGPC Pending Salary Proforma with direct branch data fetch, arrear multipliers, Excel/PDF exports, and auto-settlement.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/reports/pending-salaries", 
         icon: FileSpreadsheet, 
         category: 'Salary & Staff',
-        badge: "Audit Sync"
+        badge: "Pending Proforma"
     },
     { 
         title: "Salary Audit & Matching", 

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import {
   Upload,
@@ -48,8 +49,24 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
 });
 
 export default function InternalAuditMakerPage() {
-  const { currentUserProfile, currentUserRole, salaries, currentBranchId } = useData();
+  const {
+    currentUserProfile,
+    currentUserRole,
+    salaries,
+    employees,
+    advances: erpAdvances,
+    allUsers,
+    safeNonAdminUsers,
+    currentBranchId
+  } = useData();
   const { toast } = useToast();
+
+  const isAdmin = currentUserRole === 'admin';
+  const isExecutive = currentUserRole === 'executive';
+
+  const [selectedBranchId, setSelectedBranchId] = React.useState<string>(
+    isAdmin ? 'all' : currentUserProfile?.branchId || 'current'
+  );
 
   const [activeTab, setActiveTab] = React.useState('overview');
   const [auditFileName, setAuditFileName] = React.useState<string | null>(null);
@@ -124,6 +141,52 @@ export default function InternalAuditMakerPage() {
       'Statutory liabilities for EPF and ESI cleared on schedule with minimal reconciliation float.',
     ],
   });
+
+  // Action: Populate report directly by fetching data from branch
+  const handleFetchFromBranch = () => {
+    let targetBranch = (allUsers || []).find((u) => u.uid === selectedBranchId || u.branchId === selectedBranchId);
+    const branchTitle = targetBranch?.branchName || targetBranch?.displayName || (selectedBranchId === 'all' ? 'All Branches Combined' : auditData.institutionName);
+
+    // Pull staff advances
+    let branchAdvances = (erpAdvances || []).filter(a => a.status === 'Approved' || a.status === 'IN_SUMMARY');
+    if (selectedBranchId !== 'all') {
+      branchAdvances = branchAdvances.filter(a => a.branchId === selectedBranchId || a.userId === selectedBranchId);
+    }
+    const mappedAdvances = branchAdvances.map(a => ({
+      employeeName: a.partyId || a.description || 'Staff Member',
+      designation: a.purpose || 'Institutional Staff',
+      amount: a.amount || 0,
+      isOlderThan3Months: false,
+    }));
+
+    // Pull salaries
+    let branchSalaries = (salaries || []).filter(s => s.status === 'submitted' || s.status === 'draft' || s.status === 'approved');
+    if (selectedBranchId !== 'all') {
+      branchSalaries = branchSalaries.filter(s => s.branchId === selectedBranchId);
+    }
+    const submittedOrDraft = branchSalaries.filter(s => s.status === 'submitted' || s.status === 'draft');
+    const totalPending = submittedOrDraft.reduce((sum, s) => sum + (s.netSalary || 0), 0);
+
+    setAuditData(prev => ({
+      ...prev,
+      institutionName: branchTitle,
+      advances: mappedAdvances.length > 0 ? mappedAdvances : prev.advances,
+      totalAdvance: mappedAdvances.length > 0 ? mappedAdvances.reduce((s, a) => s + a.amount, 0) : prev.totalAdvance,
+      pendingSalaries: submittedOrDraft.length > 0 ? [
+        {
+          year: '2026-27 (Live ERP)',
+          months: `Current Cycle (${submittedOrDraft.length} Staff Dues)`,
+          amount: totalPending,
+        }
+      ] : prev.pendingSalaries,
+      totalPendingSalary: submittedOrDraft.length > 0 ? totalPending : prev.totalPendingSalary,
+    }));
+
+    toast({
+      title: 'Branch Data Fetched',
+      description: `Loaded live ERP ledger for ${branchTitle}: ${mappedAdvances.length} advances, ${submittedOrDraft.length} salary records.`,
+    });
+  };
 
   // Pull live submitted salaries if present in context
   React.useEffect(() => {
@@ -266,6 +329,37 @@ export default function InternalAuditMakerPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {(isAdmin || isExecutive) && (
+            <div className="flex items-center gap-1.5 bg-white border border-slate-200 rounded-xl px-2.5 py-1 shadow-xs">
+              <Building2 className="h-4 w-4 text-slate-500" />
+              <span className="text-[10px] font-black uppercase text-slate-500">Branch:</span>
+              <Select value={selectedBranchId} onValueChange={setSelectedBranchId}>
+                <SelectTrigger className="h-8 border-none font-bold text-xs shadow-none w-[150px] bg-transparent">
+                  <SelectValue placeholder="All Branches" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  <SelectItem value="all" className="font-bold">
+                    All Branches
+                  </SelectItem>
+                  {safeNonAdminUsers.map((u) => (
+                    <SelectItem key={u.uid} value={u.uid}>
+                      {u.displayName || u.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+
+          <Button
+            variant="outline"
+            className="rounded-xl font-bold h-10 px-4 border-emerald-600/30 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 shadow-sm"
+            onClick={handleFetchFromBranch}
+          >
+            <RefreshCw className="mr-2 h-4 w-4 text-emerald-600" />
+            Fetch Data from Branch
+          </Button>
+
           <Button
             variant="outline"
             className="rounded-xl font-bold h-10 px-4 border-slate-300 text-slate-800 hover:bg-slate-50 shadow-sm"

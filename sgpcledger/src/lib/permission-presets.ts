@@ -54,6 +54,8 @@ export const STAFF_SLIDE_FEATURES = [
   { id: 'knowledge_base', label: 'Knowledge Base' },
   { id: 'beneficiaries', label: 'Beneficiaries' },
   { id: 'feedback', label: 'Staff Grievance & Feedback' },
+  { id: 'internal_audit', label: 'Internal Audit Hub' },
+  { id: 'pending_salary', label: 'Pending Salaries Slide' },
   { id: 'timetable', label: 'Timetable & Academic Scheduling' },
   { id: 'digital_diary', label: 'Digital Diary & Homework' },
   { id: 'id_cards', label: 'ID Cards & Passes' },
@@ -486,6 +488,8 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     'canAccessDashboard',
     'canManageNotifications',
     'canViewLeaveHistory',
+    'canAccessInternalAudit',
+    'canManagePendingSalaries',
   ];
   if (selfServiceDuties.includes(duty)) return true;
 
@@ -574,6 +578,10 @@ export const DUTY_TO_FEATURE_MAP: Record<string, string> = {
   canManageSurveys: 'surveys',
   canAccessWorkflows: 'workflows',
 
+  // Internal Audit & Pending Salaries Slides
+  canAccessInternalAudit: 'internal_audit',
+  canManagePendingSalaries: 'pending_salary',
+
   // Academics & School Services
   canManageTimetable: 'timetable',
   canManageDigitalDiary: 'digital_diary',
@@ -653,6 +661,11 @@ export function isFeatureAuthorized(
   if (role === 'branch') {
     // Workflows approval is admin-only unless specifically overridden
     if (featureId === 'workflows') return false;
+    return true;
+  }
+
+  // Audit Hub and Pending Salaries slides
+  if (featureId === 'internal_audit' || featureId === 'pending_salary') {
     return true;
   }
 

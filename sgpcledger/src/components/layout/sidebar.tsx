@@ -64,6 +64,7 @@ import {
   ScrollText,
   Clock,
   Mail,
+  ShieldAlert,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -631,6 +632,20 @@ export function AppSidebar() {
           color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-700',
           roles: ['admin', 'branch'],
           featureId: 'surveys',
+        },
+        { 
+          href: '/dashboard/reports/internal-audit-hub', 
+          label: isPunjabi ? 'ਅੰਦਰੂਨੀ ਆਡਿਟ ਹੱਬ' : 'Internal Audit', 
+          icon: ShieldAlert, 
+          color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900', 
+          featureId: 'internal_audit' 
+        },
+        { 
+          href: '/dashboard/reports/pending-salaries', 
+          label: isPunjabi ? 'ਬਕਾਇਆ ਤਨਖਾਹਾਂ' : 'Pending Salaries', 
+          icon: FileSpreadsheet, 
+          color: 'bg-gradient-to-br from-amber-500 via-rose-600 to-orange-800', 
+          featureId: 'pending_salary' 
         },
         { href: '/dashboard/reports', label: isPunjabi ? 'ਆਡਿਟ ਰਿਪੋਰਟਾਂ' : 'Reports', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' },
       ]
