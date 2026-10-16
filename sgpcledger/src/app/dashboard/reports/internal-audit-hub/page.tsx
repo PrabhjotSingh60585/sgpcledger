@@ -1,0 +1,703 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useToast } from '@/hooks/use-toast';
+import {
+  Upload,
+  FileSpreadsheet,
+  FileText,
+  Download,
+  ShieldCheck,
+  Building2,
+  Calendar,
+  CheckCircle2,
+  AlertCircle,
+  HelpCircle,
+  Layers,
+  ArrowRight,
+  TrendingDown,
+  Sparkles,
+  RotateCcw,
+  RefreshCw,
+  Wallet,
+  Receipt,
+  Truck,
+  GraduationCap,
+} from 'lucide-react';
+import * as XLSX from 'xlsx';
+import {
+  AuditReportData,
+  parseInternalAuditExcel,
+  parsePendingSalaryExcel,
+  exportComprehensiveAuditExcel,
+  exportComprehensiveAuditPdf,
+} from '@/lib/internal-audit-parser';
+
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+});
+
+export default function InternalAuditMakerPage() {
+  const { currentUserProfile, currentUserRole, salaries, currentBranchId } = useData();
+  const { toast } = useToast();
+
+  const [activeTab, setActiveTab] = React.useState('overview');
+  const [auditFileName, setAuditFileName] = React.useState<string | null>(null);
+  const [salaryFileName, setSalaryFileName] = React.useState<string | null>(null);
+
+  const [auditData, setAuditData] = React.useState<AuditReportData>({
+    institutionName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+    reportPeriod: 'July to September 2025 / Pending as of 30-09-2026',
+    auditDate: '02-10-2026',
+    auditorName: 'Shreyance Jain',
+    cashierName: 'Arpan Singh',
+    bankBalance: 5624195.19,
+    bankAccountNo: '922010023499724',
+    fees: [
+      { className: 'Playway', students: 9, oldDue: 88755, receivable: 31390, concession: 860, received: 56264, balance: 63021 },
+      { className: 'Nursery', students: 69, oldDue: 324239, receivable: 320027, concession: 9923, received: 429949, balance: 204394 },
+      { className: 'LKG', students: 70, oldDue: 322012, receivable: 358397, concession: 5340, received: 458525, balance: 216544 },
+      { className: 'UKG', students: 93, oldDue: 304775, receivable: 419296, concession: 105306, received: 580817, balance: 37948 },
+      { className: 'Class 1', students: 51, oldDue: 193321, receivable: 249716, concession: 9681, received: 373681, balance: 59675 },
+      { className: 'Class 2', students: 25, oldDue: 110412, receivable: 135211, concession: 885, received: 194221, balance: 50517 },
+      { className: 'Class 3', students: 38, oldDue: 235934, receivable: 226582, concession: 4154, received: 324761, balance: 133601 },
+      { className: 'Class 4', students: 31, oldDue: 73658, receivable: 192834, concession: 6872, received: 204221, balance: 55399 },
+      { className: 'Class 5', students: 27, oldDue: 133743, receivable: 190411, concession: 7787, received: 244938, balance: 71429 },
+      { className: 'Class 6', students: 17, oldDue: 83616, receivable: 127700, concession: 3300, received: 179600, balance: 28416 },
+    ],
+    totalFeeReceivable: 2251564,
+    totalFeeReceived: 3046977,
+    totalFeeBalance: 920944,
+    advances: [
+      { employeeName: 'Tejinder Kaur', designation: 'Principal', amount: 757196.12, isOlderThan3Months: false },
+      { employeeName: 'Ruksana', designation: 'Teacher', amount: 3481, isOlderThan3Months: false },
+      { employeeName: 'Saranjit Kaur', designation: 'Teacher', amount: 1000, isOlderThan3Months: false },
+      { employeeName: 'Arpan Singh', designation: 'Accountant', amount: 6954, isOlderThan3Months: false },
+      { employeeName: 'Leher Electricals', designation: 'Vendor', amount: 425.90, isOlderThan3Months: false },
+      { employeeName: 'New Zimidara Cement Store', designation: 'Vendor', amount: 2932, isOlderThan3Months: false },
+    ],
+    totalAdvance: 771989.02,
+    statutory: [
+      { head: 'EPF (EPF Act)', payable: 167967, paid: 268418, balance: 200 },
+      { head: 'ESI (ESI Act)', payable: 25780, paid: 40902, balance: 32 },
+      { head: 'TDS (Income Tax)', payable: 0, paid: 0, balance: 0 },
+    ],
+    fleet: [
+      { vehicleNo: 'PB11BK8914', vehicleName: 'Force Tempo Traveller', kilometers: 78, dieselLiters: 8, mileage: 9.75 },
+      { vehicleNo: 'PB 11 FB 2603', vehicleName: 'Tata Magic', kilometers: 3184, dieselLiters: 237.53, mileage: 13.40 },
+    ],
+    expenses: [
+      { name: 'Electricity Bill', managerAmount: 71740 },
+      { name: 'Honorarium', managerAmount: 2000 },
+      { name: 'Internet Expenses', managerAmount: 5317 },
+      { name: 'General Expenses', managerAmount: 2343.98 },
+      { name: 'Repair and Maintenance', managerAmount: 3100 },
+      { name: 'Van Diesel (Including settlements)', managerAmount: 52349 },
+      { name: 'Printing & Stationery', managerAmount: 133260 },
+    ],
+    totalExpenses: 270110,
+    grants: [
+      { purpose: 'Washroom Construction', sanctioned: 1441500, utilized: 738894, balance: 702606 },
+      { purpose: 'Purchase of Generator (Fixed Asset)', sanctioned: 1168500, utilized: 865279, balance: 303221 },
+      { purpose: 'Purchase of Computers (Fixed Asset)', sanctioned: 500000, utilized: 463500, balance: 36500 },
+    ],
+    pendingSalaries: [
+      { year: '2024-25', months: 'None (Paid / Settled)', amount: 0 },
+      { year: '2025-26', months: 'None (Paid / Settled)', amount: 0 },
+      { year: '2026-27 (October 2026)', months: 'October 2026 (10 Staff)', amount: 184121 },
+    ],
+    totalPendingSalary: 184121,
+    auditorObservations: [
+      'Cash and bank records verified against physical verification and Tally balances.',
+      'Staff advances (Peshgi) are within the prescribed 3-month cycle.',
+      'Vehicle logbooks certified with satisfactory average mileage of 13.4 km/l on Tata Magic.',
+      'Statutory liabilities for EPF and ESI cleared on schedule with minimal reconciliation float.',
+    ],
+  });
+
+  // Pull live submitted salaries if present in context
+  React.useEffect(() => {
+    if (salaries && salaries.length > 0) {
+      const submitted = salaries.filter(s => s.status === 'submitted');
+      if (submitted.length > 0) {
+        const totalNet = submitted.reduce((sum, s) => sum + (s.netSalary || 0), 0);
+        setAuditData(prev => ({
+          ...prev,
+          pendingSalaries: [
+            ...prev.pendingSalaries.filter(p => !p.year.includes('October 2026')),
+            {
+              year: '2026-27 (Live ERP)',
+              months: `October 2026 (${submitted.length} Staff Drafts)`,
+              amount: totalNet,
+            }
+          ],
+          totalPendingSalary: totalNet,
+        }));
+      }
+    }
+  }, [salaries]);
+
+  const handleAuditFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setAuditFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const data = new Uint8Array(event.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const parsed = parseInternalAuditExcel(workbook);
+
+        setAuditData((prev) => ({
+          ...prev,
+          ...parsed,
+          fees: parsed.fees && parsed.fees.length > 0 ? parsed.fees : prev.fees,
+          advances: parsed.advances && parsed.advances.length > 0 ? parsed.advances : prev.advances,
+          statutory: parsed.statutory && parsed.statutory.length > 0 ? parsed.statutory : prev.statutory,
+          fleet: parsed.fleet && parsed.fleet.length > 0 ? parsed.fleet : prev.fleet,
+          expenses: parsed.expenses && parsed.expenses.length > 0 ? parsed.expenses : prev.expenses,
+          grants: parsed.grants && parsed.grants.length > 0 ? parsed.grants : prev.grants,
+          auditorObservations:
+            parsed.auditorObservations && parsed.auditorObservations.length > 0
+              ? parsed.auditorObservations
+              : prev.auditorObservations,
+        }));
+
+        toast({
+          title: 'Internal Audit File Loaded',
+          description: `Extracted ${parsed.fees?.length || 0} classes, ${parsed.advances?.length || 0} advance records, and statutory liabilities.`,
+        });
+      } catch (err: any) {
+        toast({
+          variant: 'destructive',
+          title: 'Upload Error',
+          description: err.message || 'Could not parse internal audit spreadsheet.',
+        });
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  const handleSalaryFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setSalaryFileName(file.name);
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const data = new Uint8Array(event.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const parsed = parsePendingSalaryExcel(workbook);
+
+        setAuditData((prev) => ({
+          ...prev,
+          pendingSalaries:
+            parsed.pendingSalaries && parsed.pendingSalaries.length > 0
+              ? parsed.pendingSalaries
+              : prev.pendingSalaries,
+          totalPendingSalary: parsed.totalPendingSalary ?? prev.totalPendingSalary,
+          bankBalance: parsed.bankBalance ?? prev.bankBalance,
+        }));
+
+        toast({
+          title: 'Pending Salary File Loaded',
+          description: `Extracted pending salary schedule and bank proforma records.`,
+        });
+      } catch (err: any) {
+        toast({
+          variant: 'destructive',
+          title: 'Upload Error',
+          description: err.message || 'Could not parse pending salary spreadsheet.',
+        });
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  };
+
+  const handleExportExcel = () => {
+    exportComprehensiveAuditExcel(
+      auditData,
+      `SGPC_Internal_Audit_and_Pending_Salary_${auditData.auditDate || 'Report'}.xlsx`
+    );
+    toast({
+      title: 'Excel Workbook Exported',
+      description: 'Comprehensive audit report and pending salary workbook downloaded.',
+    });
+  };
+
+  const handleExportPdf = () => {
+    exportComprehensiveAuditPdf(
+      auditData,
+      `SGPC_Internal_Audit_and_Pending_Salary_${auditData.auditDate || 'Report'}.pdf`
+    );
+    toast({
+      title: 'PDF Audit Report Exported',
+      description: 'Official SGPC format Internal Audit and Pending Salary PDF downloaded.',
+    });
+  };
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-500 text-slate-900 pb-12">
+      {/* Top Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b pb-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
+            <ShieldCheck className="h-3.5 w-3.5 text-primary" />
+            Internal Audit & Compliance Engine
+          </div>
+          <h1 className="text-2xl md:text-3xl font-black tracking-tight text-slate-900">
+            Audit Report Maker & Pending Salary Sync
+          </h1>
+          <p className="text-muted-foreground font-medium text-xs md:text-sm">
+            Automated cross-document synthesis for internal audit reports, fee collection, staff advances, and pending salary proformas.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Button
+            variant="outline"
+            className="rounded-xl font-bold h-10 px-4 border-slate-300 text-slate-800 hover:bg-slate-50 shadow-sm"
+            onClick={handleExportExcel}
+          >
+            <FileSpreadsheet className="mr-2 h-4 w-4 text-emerald-600" />
+            Export Excel
+          </Button>
+          <Button
+            className="rounded-xl font-bold h-10 px-4 bg-primary text-white hover:bg-primary/90 shadow-md"
+            onClick={handleExportPdf}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            Export PDF Report
+          </Button>
+        </div>
+      </div>
+
+      {/* Upload & Ingestion Center */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Upload Internal Audit Excel */}
+        <Card className="rounded-2xl border-slate-200 shadow-sm bg-white overflow-hidden group hover:border-primary/40 transition-all">
+          <CardHeader className="p-5 pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-emerald-500/10 flex items-center justify-center text-emerald-600">
+                  <FileSpreadsheet className="h-5 w-5" />
+                </div>
+                <div>
+                  <CardTitle className="text-sm font-black">1. Internal Audit File</CardTitle>
+                  <CardDescription className="text-xs">Upload Internal Audit Report- July to sep 25.xlsx</CardDescription>
+                </div>
+              </div>
+              {auditFileName && (
+                <Badge variant="outline" className="text-[10px] font-bold border-emerald-300 text-emerald-700 bg-emerald-50">
+                  Loaded
+                </Badge>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 hover:border-emerald-400 rounded-xl p-4 cursor-pointer bg-slate-50/50 hover:bg-emerald-50/30 transition-all">
+              <Upload className="h-6 w-6 text-slate-400 group-hover:text-emerald-500 mb-1.5 transition-colors" />
+              <span className="text-xs font-bold text-slate-700">
+                {auditFileName || 'Click to select Internal Audit Workbook (.xlsx)'}
+              </span>
+              <span className="text-[10px] text-muted-foreground mt-0.5">
+                Auto-reads Annexure 1 (Bank), 6 (Fleet), 9 (Peshgi), Fees, Statutory & Grants
+              </span>
+              <input type="file" accept=".xlsx,.xls" className="hidden" onChange={handleAuditFileUpload} />
+            </label>
+          </CardContent>
+        </Card>
+
+        {/* Upload Pending Salary Proforma */}
+        <Card className="rounded-2xl border-slate-200 shadow-sm bg-white overflow-hidden group hover:border-primary/40 transition-all">
+          <CardHeader className="p-5 pb-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <div>
+                  <CardTitle className="text-sm font-black">2. Pending Salary Proforma</CardTitle>
+                  <CardDescription className="text-xs">Upload Pending Salary 30092026.xlsx</CardDescription>
+                </div>
+              </div>
+              {salaryFileName && (
+                <Badge variant="outline" className="text-[10px] font-bold border-primary/30 text-primary bg-primary/5">
+                  Loaded
+                </Badge>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="p-5 pt-0">
+            <label className="flex flex-col items-center justify-center border-2 border-dashed border-slate-200 hover:border-primary/40 rounded-xl p-4 cursor-pointer bg-slate-50/50 hover:bg-primary/5 transition-all">
+              <Upload className="h-6 w-6 text-slate-400 group-hover:text-primary mb-1.5 transition-colors" />
+              <span className="text-xs font-bold text-slate-700">
+                {salaryFileName || 'Click to select Pending Salary Sheet (.xlsx)'}
+              </span>
+              <span className="text-[10px] text-muted-foreground mt-0.5">
+                Extracts financial year liabilities (2024-25, 2025-26, 2026-27) & board dues
+              </span>
+              <input type="file" accept=".xlsx,.xls" className="hidden" onChange={handleSalaryFileUpload} />
+            </label>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Metrics Banner */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+        <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-xs">
+          <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Bank Balance</div>
+          <div className="text-xl font-black text-slate-900 mt-1">{currencyFormatter.format(auditData.bankBalance)}</div>
+          <div className="text-[10px] text-muted-foreground font-medium mt-0.5">A/C: {auditData.bankAccountNo}</div>
+        </Card>
+
+        <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-xs">
+          <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Pending Salary Dues</div>
+          <div className="text-xl font-black text-amber-600 mt-1">{currencyFormatter.format(auditData.totalPendingSalary)}</div>
+          <div className="text-[10px] text-muted-foreground font-medium mt-0.5">Audited for October 2026</div>
+        </Card>
+
+        <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-xs">
+          <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Staff Advances (Peshgi)</div>
+          <div className="text-xl font-black text-slate-900 mt-1">{currencyFormatter.format(auditData.totalAdvance)}</div>
+          <div className="text-[10px] text-muted-foreground font-medium mt-0.5">{auditData.advances.length} Active Staff Items</div>
+        </Card>
+
+        <Card className="rounded-2xl border-slate-200 bg-white p-4 shadow-xs">
+          <div className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Outstanding Student Fees</div>
+          <div className="text-xl font-black text-rose-600 mt-1">{currencyFormatter.format(auditData.totalFeeBalance)}</div>
+          <div className="text-[10px] text-muted-foreground font-medium mt-0.5">Across {auditData.fees.length} Classes</div>
+        </Card>
+      </div>
+
+      {/* Detailed Content Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
+        <TabsList className="bg-slate-100 p-1 rounded-xl h-11 border border-slate-200 flex flex-wrap gap-1">
+          <TabsTrigger value="overview" className="rounded-lg font-bold text-xs data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <Layers className="mr-1.5 h-3.5 w-3.5 text-primary" />
+            Executive Snapshot
+          </TabsTrigger>
+          <TabsTrigger value="salary" className="rounded-lg font-bold text-xs data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <Wallet className="mr-1.5 h-3.5 w-3.5 text-amber-600" />
+            Pending Salaries & Advances
+          </TabsTrigger>
+          <TabsTrigger value="fees" className="rounded-lg font-bold text-xs data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <Receipt className="mr-1.5 h-3.5 w-3.5 text-rose-600" />
+            Fee Register & Concessions
+          </TabsTrigger>
+          <TabsTrigger value="statutory" className="rounded-lg font-bold text-xs data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <ShieldCheck className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+            Statutory (EPF / ESI / TDS)
+          </TabsTrigger>
+          <TabsTrigger value="fleet" className="rounded-lg font-bold text-xs data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <Truck className="mr-1.5 h-3.5 w-3.5 text-indigo-600" />
+            Buses & Fleet Logbook
+          </TabsTrigger>
+          <TabsTrigger value="observations" className="rounded-lg font-bold text-xs data-[state=active]:bg-white data-[state=active]:shadow-sm">
+            <CheckCircle2 className="mr-1.5 h-3.5 w-3.5 text-primary" />
+            Auditor Findings (Bhag 2)
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Tab 1: Executive Snapshot */}
+        <TabsContent value="overview" className="space-y-4 m-0 focus-visible:ring-0">
+          <Card className="rounded-2xl border-slate-200 bg-white">
+            <CardHeader className="p-5 pb-3 border-b">
+              <CardTitle className="text-base font-black">Institutional Financial Position</CardTitle>
+              <CardDescription className="text-xs">Summary audit sheet matching SGPC standard review proforma</CardDescription>
+            </CardHeader>
+            <CardContent className="p-5 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="p-4 rounded-xl bg-slate-50 border space-y-2">
+                  <div className="font-bold text-slate-800 text-sm">General Information</div>
+                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Institution:</span><span className="font-bold">{auditData.institutionName}</span></div>
+                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Audit Cycle:</span><span className="font-bold">{auditData.reportPeriod}</span></div>
+                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Auditor:</span><span className="font-bold">{auditData.auditorName}</span></div>
+                  <div className="flex justify-between py-1"><span className="text-muted-foreground">Cashier:</span><span className="font-bold">{auditData.cashierName}</span></div>
+                </div>
+
+                <div className="p-4 rounded-xl bg-slate-50 border space-y-2">
+                  <div className="font-bold text-slate-800 text-sm">Bank & Liquidity Position</div>
+                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Bank A/C Number:</span><span className="font-bold font-mono">{auditData.bankAccountNo}</span></div>
+                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Current Bank Balance:</span><span className="font-bold text-emerald-700">{currencyFormatter.format(auditData.bankBalance)}</span></div>
+                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Total Fee Collections:</span><span className="font-bold">{currencyFormatter.format(auditData.totalFeeReceived)}</span></div>
+                  <div className="flex justify-between py-1"><span className="text-muted-foreground">Total Operating Expenses:</span><span className="font-bold">{currencyFormatter.format(auditData.totalExpenses)}</span></div>
+                </div>
+              </div>
+
+              {/* Major Grants */}
+              <div className="space-y-2 pt-2">
+                <h4 className="font-bold text-sm text-slate-800">Approved SGPC Grants Status</h4>
+                <div className="border rounded-xl overflow-hidden">
+                  <Table className="text-xs">
+                    <TableHeader className="bg-slate-50">
+                      <TableRow>
+                        <TableHead className="font-black">Sanction Purpose</TableHead>
+                        <TableHead className="text-right font-black">Sanctioned (₹)</TableHead>
+                        <TableHead className="text-right font-black">Utilized (₹)</TableHead>
+                        <TableHead className="text-right font-black">Unspent Balance (₹)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {auditData.grants.map((g, i) => (
+                        <TableRow key={i}>
+                          <TableCell className="font-bold">{g.purpose}</TableCell>
+                          <TableCell className="text-right">{currencyFormatter.format(g.sanctioned)}</TableCell>
+                          <TableCell className="text-right">{currencyFormatter.format(g.utilized)}</TableCell>
+                          <TableCell className="text-right font-bold text-emerald-700">{currencyFormatter.format(g.balance)}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 2: Salary & Advances */}
+        <TabsContent value="salary" className="space-y-4 m-0 focus-visible:ring-0">
+          {/* Pending Salaries Table */}
+          <Card className="rounded-2xl border-slate-200 bg-white">
+            <CardHeader className="p-5 pb-3 border-b flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-black">Pending Salary Schedule</CardTitle>
+                <CardDescription className="text-xs">Liabilities by financial cycle awaiting SGPC authorization</CardDescription>
+              </div>
+              <Badge className="font-bold bg-amber-500/10 text-amber-700 border-amber-300">
+                Total: {currencyFormatter.format(auditData.totalPendingSalary)}
+              </Badge>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table className="text-xs">
+                <TableHeader className="bg-slate-50">
+                  <TableRow>
+                    <TableHead className="font-black">Financial Year</TableHead>
+                    <TableHead className="font-black">Pending Period / Staff Detail</TableHead>
+                    <TableHead className="text-right font-black">Pending Amount (₹)</TableHead>
+                    <TableHead className="text-center font-black">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {auditData.pendingSalaries.map((s, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell className="font-bold">{s.year}</TableCell>
+                      <TableCell>{s.months}</TableCell>
+                      <TableCell className="text-right font-black text-slate-900">{currencyFormatter.format(s.amount)}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="outline" className={s.amount > 0 ? 'border-amber-300 text-amber-700 bg-amber-50' : 'border-emerald-300 text-emerald-700 bg-emerald-50'}>
+                          {s.amount > 0 ? 'Pending Audit Clearance' : 'Nil / Cleared'}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Advances (Peshgi) Table */}
+          <Card className="rounded-2xl border-slate-200 bg-white">
+            <CardHeader className="p-5 pb-3 border-b flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-black">Staff Peshgi (General & Salary Advances)</CardTitle>
+                <CardDescription className="text-xs">Annexure 9: Outstanding staff and vendor advance balances</CardDescription>
+              </div>
+              <Badge className="font-bold bg-primary/10 text-primary border-primary/20">
+                Total: {currencyFormatter.format(auditData.totalAdvance)}
+              </Badge>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table className="text-xs">
+                <TableHeader className="bg-slate-50">
+                  <TableRow>
+                    <TableHead className="font-black">Sr.</TableHead>
+                    <TableHead className="font-black">Employee / Beneficiary</TableHead>
+                    <TableHead className="font-black">Designation</TableHead>
+                    <TableHead className="text-right font-black">Balance (₹)</TableHead>
+                    <TableHead className="text-center font-black">Overdue (&gt; 3 Mo)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {auditData.advances.map((a, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell className="font-bold text-muted-foreground">{idx + 1}</TableCell>
+                      <TableCell className="font-black uppercase">{a.employeeName}</TableCell>
+                      <TableCell className="capitalize text-muted-foreground">{a.designation}</TableCell>
+                      <TableCell className="text-right font-bold">{currencyFormatter.format(a.amount)}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="outline" className={a.isOlderThan3Months ? 'border-rose-300 text-rose-700 bg-rose-50' : 'border-slate-200 text-slate-700'}>
+                          {a.isOlderThan3Months ? 'Yes (Overdue)' : 'No (In Cycle)'}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 3: Fees */}
+        <TabsContent value="fees" className="space-y-4 m-0 focus-visible:ring-0">
+          <Card className="rounded-2xl border-slate-200 bg-white">
+            <CardHeader className="p-5 pb-3 border-b flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-black">Class-Wise Fee Collection & Recovery</CardTitle>
+                <CardDescription className="text-xs">Annexure Fees: Admission, tuition fees, concessions, and outstanding balance</CardDescription>
+              </div>
+              <div className="flex gap-2">
+                <Badge className="font-bold bg-emerald-50 text-emerald-700 border-emerald-300">
+                  Collected: {currencyFormatter.format(auditData.totalFeeReceived)}
+                </Badge>
+                <Badge className="font-bold bg-rose-50 text-rose-700 border-rose-300">
+                  Due: {currencyFormatter.format(auditData.totalFeeBalance)}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table className="text-xs">
+                <TableHeader className="bg-slate-50">
+                  <TableRow>
+                    <TableHead className="font-black">Class</TableHead>
+                    <TableHead className="text-center font-black">Students</TableHead>
+                    <TableHead className="text-right font-black">Old Due (₹)</TableHead>
+                    <TableHead className="text-right font-black">Receivable (₹)</TableHead>
+                    <TableHead className="text-right font-black">Concession (₹)</TableHead>
+                    <TableHead className="text-right font-black">Received (₹)</TableHead>
+                    <TableHead className="text-right font-black">Balance Due (₹)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {auditData.fees.map((f, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell className="font-black">{f.className}</TableCell>
+                      <TableCell className="text-center font-bold">{f.students}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{currencyFormatter.format(f.oldDue)}</TableCell>
+                      <TableCell className="text-right">{currencyFormatter.format(f.receivable)}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{currencyFormatter.format(f.concession)}</TableCell>
+                      <TableCell className="text-right font-bold text-emerald-700">{currencyFormatter.format(f.received)}</TableCell>
+                      <TableCell className="text-right font-black text-rose-700">{currencyFormatter.format(f.balance)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 4: Statutory */}
+        <TabsContent value="statutory" className="space-y-4 m-0 focus-visible:ring-0">
+          <Card className="rounded-2xl border-slate-200 bg-white">
+            <CardHeader className="p-5 pb-3 border-b">
+              <CardTitle className="text-base font-black">Statutory Liabilities Compliance Register</CardTitle>
+              <CardDescription className="text-xs">Annexure Statutory Liability: Status of EPF, ESI, and TDS payments</CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table className="text-xs">
+                <TableHeader className="bg-slate-50">
+                  <TableRow>
+                    <TableHead className="font-black">Act / Statutory Head</TableHead>
+                    <TableHead className="text-right font-black">Payable Amount (₹)</TableHead>
+                    <TableHead className="text-right font-black">Amount Deposited (₹)</TableHead>
+                    <TableHead className="text-right font-black">Balance Due (₹)</TableHead>
+                    <TableHead className="text-center font-black">Compliance</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {auditData.statutory.map((s, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell className="font-bold">{s.head}</TableCell>
+                      <TableCell className="text-right">{currencyFormatter.format(s.payable)}</TableCell>
+                      <TableCell className="text-right text-emerald-700 font-bold">{currencyFormatter.format(s.paid)}</TableCell>
+                      <TableCell className="text-right font-bold text-rose-600">{currencyFormatter.format(s.balance)}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="outline" className={s.balance === 0 ? 'border-emerald-300 text-emerald-700 bg-emerald-50' : 'border-amber-300 text-amber-700 bg-amber-50'}>
+                          {s.balance === 0 ? 'Cleared' : 'Minor Float'}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 5: Fleet */}
+        <TabsContent value="fleet" className="space-y-4 m-0 focus-visible:ring-0">
+          <Card className="rounded-2xl border-slate-200 bg-white">
+            <CardHeader className="p-5 pb-3 border-b">
+              <CardTitle className="text-base font-black">School Buses & Fleet Mileage Log</CardTitle>
+              <CardDescription className="text-xs">Annexure 6: Verified fuel logbook, distance covered, and fuel efficiency</CardDescription>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table className="text-xs">
+                <TableHeader className="bg-slate-50">
+                  <TableRow>
+                    <TableHead className="font-black">Vehicle Registration</TableHead>
+                    <TableHead className="font-black">Vehicle Type</TableHead>
+                    <TableHead className="text-right font-black">Kilometers Run</TableHead>
+                    <TableHead className="text-right font-black">Diesel (Liters)</TableHead>
+                    <TableHead className="text-right font-black">Mileage (KM / L)</TableHead>
+                    <TableHead className="text-center font-black">Log Book Verified</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {auditData.fleet.map((v, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell className="font-black">{v.vehicleNo}</TableCell>
+                      <TableCell className="text-muted-foreground">{v.vehicleName}</TableCell>
+                      <TableCell className="text-right font-bold">{v.kilometers} km</TableCell>
+                      <TableCell className="text-right">{v.dieselLiters} L</TableCell>
+                      <TableCell className="text-right font-black text-primary">{v.mileage.toFixed(2)} km/L</TableCell>
+                      <TableCell className="text-center">
+                        <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50">
+                          Certified
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 6: Observations */}
+        <TabsContent value="observations" className="space-y-4 m-0 focus-visible:ring-0">
+          <Card className="rounded-2xl border-slate-200 bg-white">
+            <CardHeader className="p-5 pb-3 border-b">
+              <CardTitle className="text-base font-black">Internal Auditor Findings & Directives</CardTitle>
+              <CardDescription className="text-xs">Bhag 2: Statutory audit observations, appointment compliance, and administrative suggestions</CardDescription>
+            </CardHeader>
+            <CardContent className="p-5 space-y-3">
+              {auditData.auditorObservations.map((obs, idx) => (
+                <div key={idx} className="p-3.5 rounded-xl border border-slate-200 bg-slate-50 flex items-start gap-3">
+                  <div className="h-6 w-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0 text-primary font-bold text-xs mt-0.5">
+                    {idx + 1}
+                  </div>
+                  <div className="text-xs text-slate-800 leading-relaxed font-medium">
+                    {obs}
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

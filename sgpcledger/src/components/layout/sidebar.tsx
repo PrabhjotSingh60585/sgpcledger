@@ -382,6 +382,13 @@ export function AppSidebar() {
         label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' : 'CONSOLIDATED REPORTS',
         items: [
           {
+            tab: 'internal-audit',
+            href: '/dashboard/reports/internal-audit-hub',
+            label: isPunjabi ? 'ਇੰਟਰਨਲ ਆਡਿਟ ਅਤੇ ਤਨਖਾਹ' : 'Internal Audit & Salary Hub',
+            icon: FileSpreadsheet,
+            color: 'bg-gradient-to-br from-teal-500 via-emerald-600 to-green-800',
+          },
+          {
             tab: 'all-reports',
             href: '/dashboard/executive?tab=all-reports',
             label: isPunjabi ? 'ਸਾਰੀਆਂ ਰਿਪੋਰਟਾਂ' : 'All Reports',

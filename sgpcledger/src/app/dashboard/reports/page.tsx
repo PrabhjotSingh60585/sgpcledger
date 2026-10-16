@@ -34,7 +34,8 @@ import {
     Receipt,
     Warehouse,
     Building2,
-    Sparkles
+    Sparkles,
+    FileSpreadsheet
 } from "lucide-react";
 import Link from 'next/link';
 import { useData } from '@/context/data-context';
@@ -79,6 +80,15 @@ const allReports: Report[] = [
         icon: Fingerprint, 
         category: 'Salary & Staff',
         badge: "Hardware Sync"
+    },
+    { 
+        title: "Internal Audit & Pending Salary Maker", 
+        description: "Upload & synthesize Internal Audit Report and Pending Salary spreadsheets into official SGPC PDF & Excel audit registers.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/reports/internal-audit-hub", 
+        icon: FileSpreadsheet, 
+        category: 'Salary & Staff',
+        badge: "Audit Sync"
     },
     { 
         title: "Salary Audit & Matching", 
