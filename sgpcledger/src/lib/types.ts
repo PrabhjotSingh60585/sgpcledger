@@ -43,6 +43,8 @@ export type TeamMember = {
   linkedEmployeeDocId?: string;
   twoFactorEnabled?: boolean;
   branchCode?: string;
+  verificationStatus?: 'verified' | 'pending_verification' | 'unlinked';
+  verificationRemarks?: string;
 };
 
 export type NotificationType = 'info' | 'success' | 'warning' | 'error';
@@ -188,6 +190,8 @@ export type UserProfile = {
   };
   subAdminScope?: 'Finance Admin' | 'HR & Payroll Admin' | 'Store & Inventory Admin' | 'None';
   linkedEmployeeDocId?: string;
+  verificationStatus?: 'verified' | 'pending_verification' | 'unlinked';
+  verificationRemarks?: string;
   gmailAuthorized?: boolean;
   gmailEmail?: string;
   gmailAccessToken?: string;
@@ -584,6 +588,8 @@ export type Employee = {
   previousExperience?: string;
   remarks?: string;
   dossierStatus?: 'Draft' | 'Submitted' | 'Approved' | 'Review';
+  verificationStatus?: 'verified' | 'pending_verification' | 'unlinked';
+  verificationRemarks?: string;
   eightyNineDayCycles?: EightyNineDayCycle[];
 };
 

@@ -395,9 +395,11 @@ export function UserManagementClient() {
         (isAdmin || isBranch) ? handleToggleSingle2FA : undefined,
         employees || [],
         branches || [],
-        linkEmployeeToUser
+        linkEmployeeToUser,
+        currentUserRole || undefined,
+        currentUserProfile?.branchId || undefined
       ),
-    [handleDelete, handleToggleSingle2FA, isAdmin, isBranch, employees, branches, linkEmployeeToUser]
+    [handleDelete, handleToggleSingle2FA, isAdmin, isBranch, employees, branches, linkEmployeeToUser, currentUserRole, currentUserProfile?.branchId]
   );
 
   const usersToDisplay = React.useMemo(() => {
@@ -482,6 +484,8 @@ export function UserManagementClient() {
         employeeId: u.employeeId,
         linkedEmployeeDocId: u.linkedEmployeeDocId,
         branchCode: u.branchCode,
+        verificationStatus: u.verificationStatus || (u.linkedEmployeeDocId || u.employeeId ? 'verified' : (u.role === 'user' ? 'pending_verification' : undefined)),
+        verificationRemarks: u.verificationRemarks,
       };
     });
 

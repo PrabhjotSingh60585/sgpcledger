@@ -353,7 +353,7 @@ export function StaffSelfServiceDashboard() {
               {matchedEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee'} •{' '}
               {currentUserProfile?.branchName || 'SGPC Regional Unit'} • Staff ID:{' '}
               <span className="font-mono font-bold text-amber-400">
-                {matchedEmployee?.id || currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || '—'}
+                {matchedEmployee?.employeeId || (matchedEmployee?.srNo ? `#${matchedEmployee.srNo}` : matchedEmployee?.biometricId) || currentUserProfile?.employeeId || matchedEmployee?.id || '—'}
               </span>
             </p>
           </div>
@@ -397,6 +397,22 @@ export function StaffSelfServiceDashboard() {
             </Link>
           </div>
         </div>
+
+        {/* Verification Alert Banner if staff record is not linked or pending verification */}
+        {(!currentUserProfile?.linkedEmployeeDocId && !matchedEmployeeInList) && (
+          <div className="relative z-10 mt-5 p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-200 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <AlertCircle className="h-5 w-5 text-amber-400 shrink-0" />
+              <div className="text-xs">
+                <span className="font-bold uppercase tracking-wider">Account Pending Staff Dossier Verification:</span>{' '}
+                Your user login has not been linked to a verified Branch Staff Dossier record yet. Please contact your Branch Manager or Institutional Administrator to link your Staff ID.
+              </div>
+            </div>
+            <Badge className="bg-amber-500 text-slate-950 font-black text-[9px] uppercase px-2 py-0.5 shrink-0">
+              Needs Verification
+            </Badge>
+          </div>
+        )}
       </div>
 
       {/* 2. STATS AT A GLANCE */}

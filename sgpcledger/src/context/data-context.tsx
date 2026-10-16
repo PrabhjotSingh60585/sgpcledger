@@ -1347,30 +1347,62 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (!db) return;
     await runTransaction(db, async (transaction) => {
       const userRef = doc(db, 'users', userId);
+      const teamMemberRef = doc(db, 'teamMembers', userId);
       const employeeRef = doc(db, 'employees', employeeId);
       const userSnapshot = await transaction.get(userRef);
+      const teamMemberSnapshot = await transaction.get(teamMemberRef);
       const employeeSnapshot = await transaction.get(employeeRef);
 
-      if (!userSnapshot.exists()) {
-        // Team-member-only logins (users/<branch>/team_members or legacy
-        // teamMembers) have no top-level users doc. Create the link doc via
-        // merge-set instead of failing the whole Branch mapping.
-        transaction.set(userRef, {
-          linkedEmployeeDocId: employeeId,
-          employeeId,
-        }, { merge: true });
-      } else {
-        transaction.update(userRef, {
-          linkedEmployeeDocId: employeeId,
-          employeeId,
-        });
-      }
       if (!employeeSnapshot.exists()) {
         throw new Error('The staff dossier no longer exists.');
       }
 
-      const employeeData = employeeSnapshot.data();
-      const prevLink = userSnapshot.exists() ? (userSnapshot.data() as any) : null;
+      const employeeData = employeeSnapshot.data() as any;
+      const userData = userSnapshot.exists() ? (userSnapshot.data() as any) : (teamMemberSnapshot.exists() ? teamMemberSnapshot.data() as any : null);
+
+      // Validate Branch Consistency: Cannot link staff records across branches unless admin
+      if (currentUserRole === 'branch' && userData) {
+        const userBranch = userData.branchId || currentUserProfile?.branchId;
+        const employeeBranch = employeeData.branchId;
+        if (userBranch && employeeBranch && userBranch !== employeeBranch) {
+          throw new Error(`Branch Security Violation: Staff member belongs to branch ${employeeBranch}, but user account belongs to branch ${userBranch}.`);
+        }
+      }
+
+      const institutionalStaffId = employeeData.employeeId || (employeeData.srNo ? `#${employeeData.srNo}` : employeeData.biometricId || employeeId);
+
+      const userUpdatePayload: Record<string, any> = {
+        linkedEmployeeDocId: employeeId,
+        employeeId: institutionalStaffId,
+        verificationStatus: 'verified',
+        verificationRemarks: `Matched directly with Staff Dossier (${employeeData.name || 'Staff'}) on ${new Date().toISOString()}`,
+      };
+      if (employeeData.branchId) {
+        userUpdatePayload.branchId = employeeData.branchId;
+      }
+      if (employeeData.branchCode) {
+        userUpdatePayload.branchCode = employeeData.branchCode;
+      }
+
+      if (!userSnapshot.exists()) {
+        transaction.set(userRef, userUpdatePayload, { merge: true });
+      } else {
+        transaction.update(userRef, userUpdatePayload);
+      }
+
+      if (teamMemberSnapshot.exists()) {
+        transaction.update(teamMemberRef, userUpdatePayload);
+      } else {
+        transaction.set(teamMemberRef, {
+          id: userId,
+          name: userData?.displayName || userData?.name || employeeData.name || 'Staff User',
+          email: userData?.email || employeeData.email || '',
+          role: userData?.designation || employeeData.designation || 'Staff',
+          ...userUpdatePayload,
+        }, { merge: true });
+      }
+
+      const prevLink = userData;
       const previousEmployeeId = prevLink?.linkedEmployeeDocId || prevLink?.employeeId;
       const previousEmployeeRef = previousEmployeeId && previousEmployeeId !== employeeId
         ? doc(db, 'employees', previousEmployeeId)
@@ -1399,23 +1431,26 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         const previousUserData = previousUserSnapshot.data();
         if (
           previousUserData.linkedEmployeeDocId === employeeId ||
-          previousUserData.employeeId === employeeId
+          previousUserData.employeeId === employeeId ||
+          previousUserData.employeeId === institutionalStaffId
         ) {
           transaction.update(previousUserRef, {
             linkedEmployeeDocId: null,
             employeeId: null,
+            verificationStatus: 'unlinked',
           });
         }
       }
 
       transaction.update(employeeRef, {
         userId,
-        userEmail: (userSnapshot.exists() ? (userSnapshot.data() as any)?.email : null) || null,
+        userEmail: (userData?.email) || null,
         hasUserAccount: true,
+        verificationStatus: 'verified',
         onboardedAt: new Date().toISOString(),
       });
     });
-  }, [db]);
+  }, [db, currentUserRole, currentUserProfile?.branchId]);
 
   const updateBranchPolicy = React.useCallback(async (branchId: string, updates: Partial<Branch>) => {
     if (!db) return;
