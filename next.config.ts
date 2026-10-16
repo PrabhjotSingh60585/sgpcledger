@@ -1,0 +1,108 @@
+import type {NextConfig} from 'next';
+import path from 'path';
+
+const nextConfig: NextConfig = {
+  ...(process.env.VERCEL ? {} : { outputFileTracingRoot: path.join(__dirname) }),
+  reactStrictMode: false, // CRITICAL: Disables double-rendering in dev mode to prevent Firebase Firestore ID:ca9 HMR crashes
+  output: process.env.VERCEL
+    ? undefined
+    : (process.env.CAPACITOR_STATIC_EXPORT ? 'export' : 'standalone'),
+  compress: true,
+  poweredByHeader: false,
+  serverExternalPackages: ['nodemailer', 'firebase-admin', 'firebase-admin/app', 'firebase-admin/auth', 'firebase-admin/firestore', 'mysql2', 'node-zklib'],
+  experimental: {
+    serverActions: {
+      allowedOrigins: [
+        'localhost:34567',
+        '127.0.0.1:34567',
+        'localhost:3000',
+        '127.0.0.1:3000',
+        'localhost:3001',
+        '127.0.0.1:3001',
+        'localhost:3002',
+        '127.0.0.1:3002',
+        'localhost:8080',
+        '127.0.0.1:8080',
+        'localhost',
+        '127.0.0.1',
+        '*.firebaseapp.com',
+        '*.web.app',
+        '*.vercel.app',
+        '*.apphosting.dev',
+        'sgpcledger.org',
+        '*.sgpcledger.org',
+        'www.sgpcledger.org',
+      ],
+    },
+    optimizePackageImports: [
+      'date-fns',
+      'recharts',
+      'cmdk',
+      '@tanstack/react-table',
+      '@radix-ui/react-dialog',
+      '@radix-ui/react-select',
+      '@radix-ui/react-popover',
+      '@radix-ui/react-tabs',
+      '@radix-ui/react-dropdown-menu',
+    ],
+  },
+  /* config options here */
+  typescript: {
+    ignoreBuildErrors: true,
+  },
+  eslint: {
+    ignoreDuringBuilds: true,
+  },
+  images: {
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'placehold.co',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'picsum.photos',
+        port: '',
+        pathname: '/**',
+      },
+    ],
+  },
+  webpack: (config, { isServer }) => {
+    if (!isServer) {
+      config.resolve.fallback = {
+        ...config.resolve.fallback,
+        fs: false,
+        path: false,
+        os: false,
+        child_process: false,
+        net: false,
+        tls: false,
+        dns: false,
+        async_hooks: false,
+        stream: false,
+        crypto: false,
+        process: false,
+        util: false,
+        buffer: false,
+        'node:fs': false,
+        'node:path': false,
+        'node:tls': false,
+        'node:net': false,
+        'node:stream': false,
+        'node:crypto': false,
+        'node:os': false,
+      };
+    }
+    return config;
+  },
+};
+
+export default nextConfig;

@@ -1,0 +1,9 @@
+{
+  "_comment": "NON-SECRET SMTP settings only. user/pass are intentionally empty - provision the app password at runtime via GMAIL_APP_PASSWORD in .env.local or the system_settings/email_gateway document in Firestore. Never commit credentials here.",
+  "user": "",
+  "pass": "",
+  "host": "smtp.gmail.com",
+  "port": 587,
+  "fromEmail": "",
+  "fromName": "SGPC LEDGER"
+}

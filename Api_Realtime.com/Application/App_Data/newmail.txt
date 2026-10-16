@@ -1,0 +1,85 @@
+   <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%">
+    <tr>
+      <td style="padding: 20px 0 30px 0;">
+<table align="center" border="0" cellpadding="0" cellspacing="0" width="500" style="border-collapse: collapse; border: 1px solid #cccccc;">
+  <tr>
+    <td bgcolor="#ffffff" style="padding: 20px 30px 10px 30px;">
+      <table border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
+        <tr>
+          <td colspan="2" style="color: #153643; font-family: Arial, sans-serif;">
+            <h1 style="font-size: 24px; margin: 0;">Welcome <span>#name1,</span></h1>
+          </td>
+        </tr>
+        <tr>
+          <td width="20%" valign="top" style="color: #153643; font-family: Arial, sans-serif;text-align: left; font-size: 16px; line-height: 24px; padding: 15px 0 0 0;">
+            <p style="margin: 0;font-weight: 700;">Partner ID:</p>
+          </td>
+          <td style="color: #153643; font-family: Arial, sans-serif;text-align: left; font-size: 15px; line-height: 24px; padding: 15px 0 0 0;">
+            <p style="margin: 0;font-weight: 500;">#name2</p>
+          </td>
+        </tr>
+        <tr>
+          <td width="20%" valign="top" style="color: #153643; font-family: Arial, sans-serif;text-align: left; font-size: 16px; line-height: 24px; padding: 15px 0 0 0;">
+            <p style="margin: 0;font-weight: 700;">Email ID:</p>
+          </td>
+          <td style="color: #153643; font-family: Arial, sans-serif;text-align: left; font-size: 15px; line-height: 24px; padding: 15px 0 0 0;">
+            <p style="margin: 0;font-weight: 500;">#name3</p>
+          </td>
+        </tr>
+        <tr>
+          <td width="20%" valign="top" style="color: #153643; font-family: Arial, sans-serif;text-align: left; font-size: 16px; line-height: 24px; padding: 15px 0 0 0;">
+            <p style="margin: 0;font-weight: 700;">Password:</p>
+          </td>
+          <td style="color: #153643; font-family: Arial, sans-serif;text-align: left; font-size: 15px; line-height: 24px; padding: 15px 0 0 0;">
+            <p style="margin: 0;font-weight: 500;">#name4</p>
+          </td>
+        </tr>
+
+          <tr>
+            <td colspan="2" style="color: #153643; font-family: Arial, sans-serif; font-size: 16px; line-height: 24px; padding: 0px;">
+              <p style="margin: 10px;font-size: 16px;font-weight: 700;margin-left: 0px;">For more info,<a href="https://preview.mailerlite.com/i2z0w2"> click here</a>.</p>
+            </td>
+          </tr>
+      </table>
+    </td>
+  </tr>
+  <tr>
+    <td align="left" style="padding: 0px 30px 20px 30px;">
+      <img src="http://onlinerealsoft.com/images/logo.png" alt="Realtime Biometrics logo" width="130" height="60" style="display: block;" />
+      <p style="font-family: Arial, Helvetica, sans-serif;margin-bottom: 0px;margin-top: 5px;font-size: 15px;font-weight: 600;"> Enquiry Number: +91-8860 8860 86</p>
+      <p style="font-family: Arial, Helvetica, sans-serif;margin-bottom: 0px;margin-top: 5px;font-size: 15px;font-weight: 600;"> Support Number: +91-8743 8743 34<small> (toll-free)</small></p>
+    </td>
+  </tr>
+  <tr>
+    <td bgcolor="coral" style="padding: 10px 30px;">
+        <table border="0" cellpadding="0" cellspacing="0" width="100%" style="border-collapse: collapse;">
+        <tr>
+          <td style="color: #ffffff; font-family: Arial, sans-serif; font-size: 14px;">
+            <p style="margin: 0;">© 2021 &reg; Realtime Biometrics</p>
+          </td>
+          <td align="right">
+            <table border="0" cellpadding="0" cellspacing="0" style="border-collapse: collapse;">
+              <tr>
+                <td>
+                  <a href="https://www.facebook.com/RealtimeBiometrics/">
+                    <img src="http://realtimebiometrics.hk/img/icon/facebook.png" alt="Twitter." width="25" height="25" style="display: block;" border="0" />
+                  </a>
+                </td>
+                <td style="font-size: 0; line-height: 0;" width="20">&nbsp;</td>
+                <td>
+                  <a href="https://twitter.com/realtimebiomet1">
+                    <img src="http://realtimebiometrics.hk/img/icon/twitter.png" alt="Facebook." width="25" height="25" style="display: block;" border="0" />
+                  </a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+      </td>
+    </tr>
+  </table>

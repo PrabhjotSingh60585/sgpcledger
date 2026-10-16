@@ -1,0 +1,500 @@
+import {
+  Wallet,
+  Receipt,
+  ShieldCheck,
+  Package,
+  Mail,
+  Users,
+  LayoutGrid,
+  FileCheck2,
+  Lock,
+  Scale,
+  Sparkles,
+  CalendarDays,
+  GraduationCap,
+  Truck,
+  LucideIcon
+} from 'lucide-react';
+
+export interface DutyItem {
+  id: string;
+  label: string;
+  description?: string;
+}
+
+export interface DutyCategory {
+  id: string;
+  label: string;
+  iconName: string;
+  featureId?: string; // Linked sidebar slide feature
+  items: DutyItem[];
+}
+
+export const STAFF_SLIDE_FEATURES = [
+  { id: 'salary', label: 'Salary Desk & Audit' },
+  { id: 'advance', label: 'Advance Hub & Audit' },
+  { id: 'leave', label: 'Leave Hub' },
+  { id: 'procurement', label: 'Procurement Hub' },
+  { id: 'inventory', label: 'Inventory Management' },
+  { id: 'accounts', label: 'Accounts' },
+  { id: 'bank', label: 'Bank Registry' },
+  { id: 'brs', label: 'BRS Reconciliation' },
+  { id: 'cheque', label: 'Cheque Register' },
+  { id: 'bank_accounts', label: 'Bank Accounts' },
+  { id: 'fleet', label: 'Fleet & Transport' },
+  { id: 'fee', label: 'Fee Management' },
+  { id: 'budgets', label: 'Budget Builder' },
+  { id: 'grant', label: 'Grant Portfolio' },
+  { id: 'communication', label: 'Communication Hub' },
+  { id: 'surveys', label: 'Surveys & Forms' },
+  { id: 'workflows', label: 'Approval Workflows' },
+  { id: 'report', label: 'Audit Reports' },
+  { id: 'staff_dossiers', label: 'Staff Data' },
+  { id: 'user_permissions', label: 'User Permissions' },
+  { id: 'configuration', label: 'Settings' },
+  { id: 'knowledge_base', label: 'Knowledge Base' },
+  { id: 'beneficiaries', label: 'Beneficiaries' },
+] as const;
+
+export const DUTY_CATEGORIES: DutyCategory[] = [
+  {
+    id: 'core',
+    label: 'Core & Dashboard',
+    iconName: 'LayoutGrid',
+    items: [
+      { id: 'canAccessDashboard', label: 'Dashboard Overview', description: 'Access main KPIs and analytics' },
+      { id: 'canAccessReports', label: 'Consolidated Reports', description: 'Access audit reports and balance statements' },
+      { id: 'canAccessHelp', label: 'Help & Knowledge Base', description: 'Access user manuals and documentation' },
+      { id: 'canAccessSettings', label: 'Account Settings', description: 'Modify display, theme, and profile settings' },
+      { id: 'canManageNotifications', label: 'Notification Hub', description: 'Receive system alerts and updates' },
+    ],
+  },
+  {
+    id: 'salary',
+    label: 'Salary & Payroll Desk',
+    iconName: 'Wallet',
+    featureId: 'salary',
+    items: [
+      { id: 'canManageSalary', label: 'Salary Desk Access', description: 'Full access to salary calculation and ledger' },
+      { id: 'canManageSalaryConfig', label: 'Salary Configuration', description: 'Configure pay scales, allowances and formulas' },
+      { id: 'canManageShifts', label: 'Shift & Timing Mgmt', description: 'Configure shift schedules and timings' },
+      { id: 'canManageEmployeeGroups', label: 'Employee Groups', description: 'Manage employee categories and pay bands' },
+      { id: 'canManageEmployees', label: 'Employee Database', description: 'Add and edit staff records' },
+      { id: 'canApplyBulkSettings', label: 'Bulk Salary Application', description: 'Apply salary rules across departments' },
+      { id: 'canManageAttendance', label: 'Biometric Attendance', description: 'Process daily biometric logs and leaves' },
+      { id: 'canProcessSalary', label: 'Process Monthly Salary', description: 'Execute payroll computation routines' },
+      { id: 'canCalculateArrears', label: 'Arrears Calculation', description: 'Compute retrospective pay adjustments' },
+      { id: 'canManageSalaryDrafts', label: 'Salary Drafts', description: 'Save and edit provisional payroll drafts' },
+      { id: 'canManageSalaryApprovals', label: 'Salary Status Review', description: 'Authorize or reject submitted payroll' },
+      { id: 'canAccessSalaryReports', label: 'Payroll Reports', description: 'Generate monthly pay slips and salary sheets' },
+    ],
+  },
+  {
+    id: 'leaves',
+    label: 'Leave Management & Sanctions',
+    iconName: 'CalendarDays',
+    featureId: 'leave',
+    items: [
+      { id: 'canApproveLeaves', label: 'Leave Sanction Clearance', description: 'Sanction, verify, or decline employee leave applications' },
+      { id: 'canViewLeaveHistory', label: 'Audit Leave Register', description: 'Access institutional leave cards and annual leave logs' },
+    ],
+  },
+  {
+    id: 'finance',
+    label: 'Finance & Treasury',
+    iconName: 'Receipt',
+    featureId: 'advance',
+    items: [
+      { id: 'canManageAdvances', label: 'Advance Management', description: 'Request, disburse and settle staff advances from purchase or payroll' },
+      { id: 'canManageCheques', label: 'Cheque Registry', description: 'Issue and track bank cheque instruments' },
+      { id: 'canManageBudgets', label: 'Budget Allocations', description: 'Monitor fiscal heads and spend caps' },
+      { id: 'canManageGrants', label: 'Grant Portfolio', description: 'Manage institutional grants and endowments' },
+      { id: 'canManageBankDetails', label: 'Bank Account Registry', description: 'Maintain institutional bank records' },
+      { id: 'canManageBRS', label: 'BRS & Bank Reconciliation', description: 'Reconcile passbooks with cash books' },
+      { id: 'canManageParties', label: 'Beneficiary & Parties', description: 'Manage vendor and beneficiary master records' },
+    ],
+  },
+  {
+    id: 'fees',
+    label: 'Student Fee Bureau & Recovery',
+    iconName: 'Receipt',
+    featureId: 'fee',
+    items: [
+      { id: 'canManageFees', label: 'Fee Collection & Counter Desk', description: 'Access student fee ledgers, collect payments, and generate digital receipts' },
+      { id: 'canConfigureFeeStructures', label: 'Fee Structures & Waivers', description: 'Define class fee slabs, student category concessions, and discount policies' },
+    ],
+  },
+  {
+    id: 'bills',
+    label: 'Procurement (PO) & Bills',
+    iconName: 'ShieldCheck',
+    featureId: 'procurement',
+    items: [
+      { id: 'canManageBills', label: 'Direct Expense Booking', description: 'Post daily branch operational expenses' },
+      { id: 'canAccessPurchaseWorkflow', label: 'Full Purchase Workflow', description: 'Access end-to-end procurement hub' },
+      { id: 'canCreatePurchaseOrders', label: 'Requisition (PO) Creation', description: 'Raise formal purchase orders' },
+      { id: 'canApprovePurchaseOrders', label: 'Order Authorization', description: 'Approve vendor quotes and POs' },
+      { id: 'canAccessPurchaseCommittee', label: 'Purchase Committee Duty', description: 'Participate in procurement quorum' },
+      { id: 'canAccessStoreReceipt', label: 'Storekeeper Receipt', description: 'Acknowledge physical goods arrival' },
+      { id: 'canAccessBillReview', label: 'Accountant Bill Review', description: 'Verify vendor tax invoices against PO' },
+      { id: 'canRecordPayments', label: 'Payment Disbursement', description: 'Mark procurement bills as disbursed' },
+    ],
+  },
+  {
+    id: 'inventory',
+    label: 'Inventory & Store Ledger',
+    iconName: 'Package',
+    featureId: 'inventory',
+    items: [
+      { id: 'canManageStock', label: 'Central Stock Mgmt', description: 'Maintain stock balances and thresholds' },
+      { id: 'canManageStore', label: 'Local Warehouse Mgmt', description: 'Manage branch store and stationery items' },
+      { id: 'canUpdateStockLevels', label: 'Stock Level Updates', description: 'Adjust physical quantity counts' },
+      { id: 'canViewStockLedger', label: 'Ledger Audit Access', description: 'Inspect stock movement histories' },
+    ],
+  },
+  {
+    id: 'communications',
+    label: 'Dispatch & Receipt Matrix',
+    iconName: 'Mail',
+    featureId: 'communication',
+    items: [
+      { id: 'canManageDispatch', label: 'Dispatch Register', description: 'Log outbound letters and parcels' },
+      { id: 'canManageReceipt', label: 'Receipt Matrix', description: 'Log inbound dak and official correspondence' },
+      { id: 'canSyncGmail', label: 'Gmail Sync Control', description: 'Ingest correspondence from institutional mailbox' },
+    ],
+  },
+  {
+    id: 'hr',
+    label: 'Human Resources & Staff Data',
+    iconName: 'Users',
+    featureId: 'staff_dossiers',
+    items: [
+      { id: 'canManageStaffProfiles', label: 'Staff Profile Mgmt', description: 'Manage staff credentials and records' },
+      { id: 'canRequestStaffProfileUpdates', label: 'Staff Dossier Self-Service', description: 'Allow the linked staff account to view and submit non-salary dossier updates for HR and branch approval' },
+      { id: 'canVerifyStaffDocuments', label: 'Staff Document Verification', description: 'Audit, verify, approve, and reject staff academic DMCs, joining reports, and credential dossiers' },
+      { id: 'canVerifyStaffData', label: 'HR Profile Update Verification', description: 'Verify staff-submitted non-salary profile changes and forward them to the branch manager' },
+    ],
+  },
+  {
+    id: 'fleet',
+    label: 'Fleet & Vehicle Logistics',
+    iconName: 'Truck',
+    featureId: 'fleet',
+    items: [
+      { id: 'canManageFleet', label: 'Fleet & Vehicle Operations', description: 'Full access to institutional vehicle records, routes, and fleet maintenance' },
+      { id: 'canManageFuelLogs', label: 'Fuel Logs & Consumption', description: 'Log fuel receipts, meter entries, and mileage audits' },
+      { id: 'canManageVehicleMaintenance', label: 'Vehicle Service & Fitness', description: 'Record repairs, maintenance schedules, pollution and fitness expiries' },
+      { id: 'canManageTransportRoutes', label: 'Student Route Allocation', description: 'Create and assign bus routes and student passenger allocations' },
+    ],
+  },
+  {
+    id: 'surveys',
+    label: 'Surveys & Forms Desk',
+    iconName: 'Scale',
+    featureId: 'surveys',
+    items: [
+      { id: 'canManageSurveys', label: 'Survey Authoring & Analysis', description: 'Create and broadcast institutional survey questionnaires and inspect branch replies' },
+    ],
+  },
+];
+
+export interface PredefinedPreset {
+  id: string;
+  name: string;
+  tagline: string;
+  description: string;
+  badgeColor: string;
+  iconName: string;
+  duties: Record<string, boolean>;
+}
+
+export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
+  {
+    id: 'payroll_hr',
+    name: 'Payroll, HR & Treasury Officer',
+    tagline: 'Salary, HR & Financial Treasury Specialist',
+    description: 'Unified operational clearance for employee payroll, biometric logs, leave workflows, staff document audits, advances, cheques, budgets, grants, and treasury registries.',
+    badgeColor: 'bg-emerald-600 text-white border-emerald-600',
+    iconName: 'Wallet',
+    duties: {
+      canAccessDashboard: true,
+      canAccessReports: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canManageSalary: true,
+      canManageSalaryConfig: true,
+      canManageShifts: true,
+      canManageEmployeeGroups: true,
+      canManageEmployees: true,
+      canApplyBulkSettings: true,
+      canManageAttendance: true,
+      canProcessSalary: true,
+      canCalculateArrears: true,
+      canManageSalaryDrafts: true,
+      canManageSalaryApprovals: true,
+      canAccessSalaryReports: true,
+      canManageStaffProfiles: true,
+      canVerifyStaffDocuments: true,
+      canApproveLeaves: true,
+      canViewLeaveHistory: true,
+      // Financial Treasury Clearance
+      canManageAdvances: true,
+      canManageCheques: true,
+      canManageBudgets: true,
+      canManageGrants: true,
+      canManageBankDetails: true,
+      canManageBRS: true,
+      canManageParties: true,
+      canManageBills: true,
+      canRecordPayments: true,
+      canAccessBillReview: true,
+      canAccessPurchaseWorkflow: false,
+      canManageFees: true,
+      canConfigureFeeStructures: true,
+    },
+  },
+  {
+    id: 'fee_cashier',
+    name: 'Fee Collection & Accounts Cashier',
+    tagline: 'Student Fee Terminal & Concessions Specialist',
+    description: 'Handles student fee collection desk, online payment reconciliation, concession rules, waiver applications, and student ledger verification.',
+    badgeColor: 'bg-orange-600 text-white border-orange-600',
+    iconName: 'Receipt',
+    duties: {
+      canAccessDashboard: true,
+      canAccessReports: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canManageFees: true,
+      canConfigureFeeStructures: true,
+      canManageSalary: false,
+      canManageAdvances: false,
+    },
+  },
+  {
+    id: 'procurement_store',
+    name: 'Procurement & Storekeeper',
+    tagline: 'Purchase Orders & Inventory Control',
+    description: 'Manages physical warehouse stock, stationery, store ledgers, requisition POs, and goods delivery receipts.',
+    badgeColor: 'bg-amber-600 text-white border-amber-600',
+    iconName: 'Package',
+    duties: {
+      canAccessDashboard: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canAccessPurchaseWorkflow: true,
+      canCreatePurchaseOrders: true,
+      canAccessPurchaseCommittee: true,
+      canAccessStoreReceipt: true,
+      canManageStock: true,
+      canManageStore: true,
+      canUpdateStockLevels: true,
+      canViewStockLedger: true,
+      canManageReceipt: true,
+      canManageDispatch: false,
+      canManageSalary: false,
+      canManageAdvances: false,
+    },
+  },
+  {
+    id: 'auditor_compliance',
+    name: 'Auditor & Compliance Inspector',
+    tagline: 'Read-only Oversight & Report Verification',
+    description: 'Full visibility into financial journals, salary archives, stock ledgers, BRS, and comprehensive audit reports without write privileges.',
+    badgeColor: 'bg-purple-600 text-white border-purple-600',
+    iconName: 'Scale',
+    duties: {
+      canAccessDashboard: true,
+      canAccessReports: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canAccessSalaryReports: true,
+      canViewStockLedger: true,
+      canManageBRS: true,
+      canManageCheques: true,
+      canAccessBillReview: true,
+      canViewLeaveHistory: true,
+      canManageSalary: false,
+      canManageSalaryConfig: false,
+      canProcessSalary: false,
+      canManageAdvances: false,
+      canCreatePurchaseOrders: false,
+    },
+  },
+  {
+    id: 'general_staff',
+    name: 'General Staff Member',
+    tagline: 'Basic Operations & Personal Desk',
+    description: 'Standard access for personal leave applications, viewing profile notices, and submitting basic operational expense memos.',
+    badgeColor: 'bg-slate-600 text-white border-slate-600',
+    iconName: 'Users',
+    duties: {
+      canAccessDashboard: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canViewLeaveHistory: true,
+      canManageBills: false,
+      canManageSalary: false,
+      canManageAdvances: false,
+      canManageStock: false,
+    },
+  },
+  {
+    id: 'payroll_manager',
+    name: 'Payroll Manager',
+    tagline: 'Branch Salary & Payroll Operations',
+    description: 'Custom preset for managing branch-level salary computing, arrears, and employee group configurations.',
+    badgeColor: 'bg-indigo-600 text-white border-indigo-600',
+    iconName: 'Wallet',
+    duties: {
+      canAccessDashboard: true,
+      canAccessReports: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canManageSalary: true,
+      canManageSalaryConfig: true,
+      canManageShifts: true,
+      canManageEmployeeGroups: true,
+      canManageEmployees: true,
+      canApplyBulkSettings: true,
+      canManageAttendance: true,
+      canProcessSalary: true,
+      canCalculateArrears: true,
+      canManageSalaryDrafts: true,
+      canManageSalaryApprovals: true,
+      canAccessSalaryReports: true,
+    },
+  },
+  {
+    id: 'transport_fleet',
+    name: 'Transport & Fleet Incharge',
+    tagline: 'Vehicles, Fuel Registers & Route Coordination',
+    description: 'Manages institutional buses, private van contracts, driver allocations, fuel log verification, pollution & fitness renewals, and student bus passenger rosters.',
+    badgeColor: 'bg-rose-600 text-white border-rose-600',
+    iconName: 'Truck',
+    duties: {
+      canAccessDashboard: true,
+      canAccessHelp: true,
+      canAccessSettings: true,
+      canManageNotifications: true,
+      canManageFleet: true,
+      canManageFuelLogs: true,
+      canManageVehicleMaintenance: true,
+      canManageTransportRoutes: true,
+      canAccessReports: true,
+      canManageSalary: false,
+      canManageAdvances: false,
+    },
+  },
+];
+
+export function getPresetById(id: string): PredefinedPreset | undefined {
+  return PREDEFINED_PERMISSION_PRESETS.find((p) => p.id === id);
+}
+
+export function detectMatchingPreset(duties?: Record<string, boolean>): PredefinedPreset | null {
+  if (!duties) return null;
+  
+  for (const preset of PREDEFINED_PERMISSION_PRESETS) {
+    let match = true;
+    for (const [key, value] of Object.entries(preset.duties)) {
+      if (value && duties[key] !== true) {
+        match = false;
+        break;
+      }
+    }
+    if (match) return preset;
+  }
+  return null;
+}
+
+export function getDutySummary(duties?: Record<string, boolean>) {
+  if (!duties) {
+    return { activeCount: 0, totalCount: 0, categories: [] };
+  }
+
+  let activeCount = 0;
+  let totalCount = 0;
+
+  const categories = DUTY_CATEGORIES.map((cat) => {
+    const catTotal = cat.items.length;
+    const catActive = cat.items.filter((item) => duties[item.id] === true).length;
+    activeCount += catActive;
+    totalCount += catTotal;
+    return {
+      id: cat.id,
+      label: cat.label,
+      active: catActive,
+      total: catTotal,
+      isFullyAuthorized: catActive === catTotal && catTotal > 0,
+      isPartiallyAuthorized: catActive > 0 && catActive < catTotal,
+    };
+  });
+
+  return { activeCount, totalCount, categories };
+}
+
+export function hasPermission(duty: string, role?: string, assignedDuties?: Record<string, boolean>): boolean {
+  // Super admins and Central Admins have full access across the system
+  if (role === 'admin' || role === 'superadmin' || role === 'super-admin') return true;
+  
+  // Strict administrative approvals that Branch and standard users NEVER have
+  // A Branch prepares and submits data; only Admin approves!
+  const adminOnlyApprovalDuties = [
+    'canManageSalaryApprovals',
+    'canApprovePurchaseOrders',
+  ];
+  if (role === 'branch' && adminOnlyApprovalDuties.includes(duty)) {
+    return false;
+  }
+
+  // An explicit assignment always takes precedence over role defaults, including
+  // the standard self-service permissions below.
+  if (assignedDuties && Object.prototype.hasOwnProperty.call(assignedDuties, duty)) {
+    return assignedDuties[duty] === true;
+  }
+
+  // Branch managers have operational access to local branch desks
+  if (role === 'branch') {
+    return true;
+  }
+  
+  // Core self-service duties available to all authenticated employees
+  const selfServiceDuties = [
+    'canManageSalary',
+    'canApproveLeaves',
+    'canAccessSettings',
+    'canAccessHelp',
+    'canAccessDashboard',
+    'canManageNotifications',
+    'canViewLeaveHistory',
+  ];
+  if (selfServiceDuties.includes(duty)) return true;
+  
+  return false;
+}
+
+/**
+ * Returns the corresponding slide featureId for a given duty category, if one is mapped.
+ */
+export function getCategoryFeatureId(categoryId: string): string | undefined {
+  const cat = DUTY_CATEGORIES.find((c) => c.id === categoryId);
+  return cat?.featureId;
+}
+
+/**
+ * Determines whether any duty under a category is authorized for the given assigned duties.
+ */
+export function isCategoryAuthorized(categoryId: string, assignedDuties?: Record<string, boolean>): boolean {
+  if (!assignedDuties) return false;
+  const cat = DUTY_CATEGORIES.find((c) => c.id === categoryId);
+  if (!cat) return false;
+  return cat.items.some((item) => assignedDuties[item.id] === true);
+}
+

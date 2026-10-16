@@ -1,0 +1,680 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * S.G.P.C. LEDGER Security Rules
+     */
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == '8zH7VYp5CzOTFTowKJiwcPf9f023' ||
+        request.auth.uid == 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
+        request.auth.uid == 'prabhjotsinghmusic-superadmin' ||
+        (request.auth.token.email != null && (
+          request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
+          request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
+        )) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          (
+            currentProfile().data.get('role', '') == 'superadmin' ||
+            currentProfile().data.get('role', '') == 'super-admin'
+          )
+        )
+      ) && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) || (
+          currentProfile().data.get('status', 'active') != 'deleted' &&
+          currentProfile().data.get('status', 'active') != 'suspended'
+        )
+      );
+    }
+
+    function currentProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (isSuperAdmin() || (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        (
+          currentProfile().data.get('role', '') == 'admin' ||
+          (request.auth.token.email != null && (
+            request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
+            request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
+          ))
+        ) &&
+        currentProfile().data.get('status', 'active') != 'deleted' &&
+        currentProfile().data.get('status', 'active') != 'suspended'
+      ));
+    }
+
+    function isBranch() {
+      return isSignedIn() && (isSuperAdmin() || (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        (
+          currentProfile().data.get('role', '') == 'branch' ||
+          currentProfile().data.get('role', '') == 'branch_manager'
+        ) &&
+        currentProfile().data.get('status', 'active') != 'deleted' &&
+        currentProfile().data.get('status', 'active') != 'suspended'
+      ));
+    }
+
+    function isActiveUser() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        currentProfile().data.get('status', 'active') != 'deleted' &&
+        currentProfile().data.get('status', 'active') != 'suspended';
+    }
+
+    function isAdminForBranch(branchId) {
+      return isSuperAdmin() || (
+        isAdmin() &&
+        currentProfile().data.get('governedBranchIds', []).hasAny([branchId])
+      );
+    }
+
+    function canAccessBranch(branchId) {
+      return isActiveUser() && (
+        isAdminForBranch(branchId) ||
+        request.auth.uid == branchId ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          (
+            currentProfile().data.branchId == branchId ||
+            currentProfile().data.get('branchCode', '') == branchId
+          )
+        )
+      );
+    }
+
+    function sameBranchIdentifier(left, right) {
+      return left is string && right is string && left.lower() == right.lower();
+    }
+
+    function matchesCurrentBranch(value) {
+      return sameBranchIdentifier(value, request.auth.uid) ||
+        sameBranchIdentifier(value, currentProfile().data.get('branchId', '')) ||
+        sameBranchIdentifier(value, currentProfile().data.get('branchCode', '')) ||
+        sameBranchIdentifier(value, currentProfile().data.get('email', ''));
+    }
+
+    function isBranchOwnerForBranch(branchId) {
+      return isBranch() && matchesCurrentBranch(branchId);
+    }
+
+    function isBranchOwnerOfUser(target) {
+      return isBranch() &&
+        target.get('role', '') in ['user', 'staff'] &&
+        (
+          matchesCurrentBranch(target.get('branchId', '')) ||
+          matchesCurrentBranch(target.get('branchCode', '')) ||
+          target.get('createdBy', '') == request.auth.uid
+        );
+    }
+
+    // Branch membership check for multi-tenant isolation.
+    function belongsToBranch(branchId) {
+      return canAccessBranch(branchId);
+    }
+
+    // --- Broad Access ---
+    match /{document=**} {
+      allow read, write: if isSuperAdmin() && document != 'system_settings/user_permission_overrides';
+    }
+
+    // --- System Settings, SMTP Email Gateway & Institutional Config ---
+    // All Admin, SuperAdmin, and Branch roles are authorized to read and write SMTP and system configuration
+    match /system_settings/{settingId} {
+      allow read: if true;
+      allow write: if isSignedIn() && settingId != 'user_permission_overrides';
+
+      match /{allSubcollections=**} {
+        allow read: if true;
+        allow write: if isSignedIn();
+      }
+    }
+
+    // Staff slide visibility is written only by the role-checked server endpoint.
+    // Admin SDK writes bypass client rules; client writes must not bypass branch scope.
+    match /system_settings/user_permission_overrides {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // --- OTPs and Multi-PC Email Gateway Fallback ---
+    match /otps/{otpId} {
+      allow read, write: if true;
+
+      match /{allSubcollections=**} {
+        allow read, write: if true;
+      }
+    }
+
+    // --- Biometric API Keys ---
+    match /api_keys/{keyId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn();
+
+      match /{allSubcollections=**} {
+        allow read, write: if isSignedIn();
+      }
+    }
+
+    // --- User Profiles & Personal Data ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && (
+        request.auth.uid == userId ||
+        isSuperAdmin() ||
+        (
+          isAdmin() &&
+          (
+            resource.data.adminId == request.auth.uid ||
+            resource.data.get('createdBy', '') == request.auth.uid
+          )
+        ) ||
+        (
+          isBranchOwnerForBranch(userId) ||
+          isBranchOwnerOfUser(resource.data)
+        )
+      );
+      allow list: if isSuperAdmin() || (
+        isAdmin() && (
+          resource.data.adminId == request.auth.uid ||
+          resource.data.get('createdBy', '') == request.auth.uid
+        )
+      ) || (
+        isBranch() &&
+        isBranchOwnerOfUser(resource.data)
+      );
+      allow create: if isSuperAdmin() || (
+        isSignedIn() &&
+        request.auth.uid == userId &&
+        request.resource.data.keys().hasOnly([
+          'uid',
+          'name',
+          'displayName',
+          'branchCode',
+          'staffCategory',
+          'role',
+          'email',
+          'status',
+          'createdAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'uid',
+          'name',
+          'displayName',
+          'branchCode',
+          'staffCategory',
+          'role',
+          'email',
+          'status',
+          'createdAt'
+        ]) &&
+        request.resource.data.uid == userId &&
+        request.resource.data.role == 'user' &&
+        request.resource.data.status == 'active' &&
+        request.resource.data.email == request.auth.token.email.lower() &&
+        request.resource.data.branchCode is string &&
+        request.resource.data.branchCode.size() > 0 &&
+        request.resource.data.branchCode.size() <= 32
+      );
+      allow update: if isSuperAdmin() || (
+        isActiveUser() && request.auth.uid == userId &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.adminId == resource.data.adminId &&
+        request.resource.data.status == resource.data.status &&
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.governedBranchIds == resource.data.governedBranchIds
+      ) || (
+        isAdmin() &&
+        resource.data.adminId == request.auth.uid &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.role == resource.data.role &&
+        request.resource.data.adminId == resource.data.adminId &&
+        request.resource.data.status == resource.data.status &&
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.governedBranchIds == resource.data.governedBranchIds
+      ) || (
+        isActiveUser() &&
+        isBranchOwnerOfUser(resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name',
+          'displayName',
+          'designation',
+          'employeeId',
+          'linkedEmployeeDocId',
+          'assignedDuties',
+          'assignedPresetId',
+          'mustChangePassword',
+          'isTemporaryPassword',
+          'temporaryPassword',
+          'inviteStatus',
+          'twoFactorEnabled',
+          'twoFactorMethod',
+          'twoFactorUpdatedAt'
+        ]) &&
+        request.resource.data.get('uid', '') == resource.data.get('uid', '') &&
+        request.resource.data.get('role', '') == resource.data.get('role', '') &&
+        request.resource.data.get('status', '') == resource.data.get('status', '') &&
+        request.resource.data.get('adminId', '') == resource.data.get('adminId', '') &&
+        request.resource.data.get('branchId', '') == resource.data.get('branchId', '') &&
+        request.resource.data.get('branchCode', '') == resource.data.get('branchCode', '') &&
+        request.resource.data.get('createdBy', '') == resource.data.get('createdBy', '') &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'employeeId',
+            'linkedEmployeeDocId'
+          ]) ||
+          (
+            (
+              request.resource.data.get('employeeId', null) == null &&
+              request.resource.data.get('linkedEmployeeDocId', null) == null
+            ) ||
+            (
+              request.resource.data.get('employeeId', '') ==
+                request.resource.data.get('linkedEmployeeDocId', '') &&
+              exists(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)) &&
+              get(/databases/$(database)/documents/employees/$(request.resource.data.linkedEmployeeDocId)).data.branchId in [
+                resource.data.branchId,
+                currentProfile().data.branchId,
+                currentProfile().data.get('branchCode', ''),
+                currentProfile().data.get('email', '')
+              ]
+            )
+          )
+        ) &&
+        (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+            'assignedDuties',
+            'assignedPresetId'
+          ]) ||
+          (
+            request.resource.data.assignedDuties is map &&
+            (!('assignedPresetId' in request.resource.data) ||
+              request.resource.data.assignedPresetId is string)
+          )
+        )
+      );
+      allow delete: if isSuperAdmin();
+      
+      match /{allSubcollections=**} {
+        allow read, write: if isSignedIn() && (
+          request.auth.uid == userId || 
+          isSuperAdmin() ||
+          (
+            isAdmin() &&
+            get(/databases/$(database)/documents/users/$(userId)).data.adminId == request.auth.uid
+          ) ||
+          (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            isBranchOwnerForBranch(userId)
+          )
+        );
+      }
+    }
+
+    // Audit events are append-only. Client events must identify the authenticated actor;
+    // server-side Admin SDK writes remain available for administrative actions.
+    match /audit_logs/{logId} {
+      allow create: if isActiveUser() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.action is string &&
+        request.resource.data.resource is string &&
+        request.resource.data.success is bool;
+      allow get, list: if isSuperAdmin() || (
+        isAdmin() && (
+          resource.data.adminId == request.auth.uid ||
+          (
+            resource.data.branchId is string &&
+            isAdminForBranch(resource.data.branchId)
+          )
+        )
+      );
+      allow update, delete: if false;
+    }
+
+    match /workflow_definitions/{workflowId} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow create: if isBranchOwnerForBranch(request.resource.data.branchId);
+      allow update: if isBranchOwnerForBranch(resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId;
+      allow delete: if isBranchOwnerForBranch(resource.data.branchId);
+    }
+
+    match /approval_requests/{requestId} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow create: if isActiveUser() &&
+        request.resource.data.requestedBy == request.auth.uid &&
+        canAccessBranch(request.resource.data.branchId);
+      allow update: if isBranchOwnerForBranch(resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId;
+      allow delete: if isBranchOwnerForBranch(resource.data.branchId);
+    }
+
+    // --- Institutional Registries (Read-Optimized for Stability) ---
+    
+    match /secure_documents/{id} {
+      // Allow public read for external QR code verification. Log does not contain sensitive payload data.
+      allow read, list: if true;
+      allow create, update: if belongsToBranch(request.resource.data.branchId) || isSuperAdmin();
+      allow delete: if false; // Cryptographic logs are immutable
+    }
+
+    match /leave_requests/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /staff_documents/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /purchase_orders/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /employees/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /staff_profile_update_requests/{id} {
+      allow read: if isActiveUser() && (
+        resource.data.requestedBy == request.auth.uid ||
+        canAccessBranch(resource.data.branchId)
+      );
+      allow create: if isActiveUser() &&
+        currentProfile().data.get('assignedDuties', {}).get('canRequestStaffProfileUpdates', false) == true &&
+        request.resource.data.requestedBy == request.auth.uid &&
+        request.resource.data.status == 'Pending' &&
+        request.resource.data.stage == 'HR_Review' &&
+        request.resource.data.employeeId is string &&
+        request.resource.data.branchId is string &&
+        exists(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)) &&
+        get(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)).data.branchId ==
+          request.resource.data.branchId &&
+        (
+          get(/databases/$(database)/documents/employees/$(request.resource.data.employeeId)).data.get('userId', '') ==
+            request.auth.uid ||
+          currentProfile().data.get('linkedEmployeeDocId', '') ==
+            request.resource.data.employeeId ||
+          currentProfile().data.get('employeeId', '') ==
+            request.resource.data.employeeId
+        ) &&
+        request.resource.data.proposedChanges is map &&
+        request.resource.data.proposedChanges.keys().hasOnly([
+          'title',
+          'name',
+          'fatherOrHusbandName',
+          'motherName',
+          'spouseName',
+          'gender',
+          'dateOfBirth',
+          'maritalStatus',
+          'nationality',
+          'socialCategory',
+          'differentlyAbled',
+          'bloodGroup',
+          'amritdhariStatus',
+          'phoneNumber',
+          'phone',
+          'mobileNumber',
+          'alternateMobile',
+          'personalEmail',
+          'currentAddress',
+          'permanentAddress',
+          'emergencyContact',
+          'emergencyPhone',
+          'aadhaarNumber',
+          'panNumber',
+          'highestQualification',
+          'qualificationDetails',
+          'bankName',
+          'bankBranch',
+          'accountNumber',
+          'ifscCode'
+        ]) &&
+        request.resource.data.proposedChanges.keys().hasAny([
+          'title',
+          'name',
+          'fatherOrHusbandName',
+          'motherName',
+          'spouseName',
+          'gender',
+          'dateOfBirth',
+          'maritalStatus',
+          'nationality',
+          'socialCategory',
+          'differentlyAbled',
+          'bloodGroup',
+          'amritdhariStatus',
+          'phoneNumber',
+          'phone',
+          'mobileNumber',
+          'alternateMobile',
+          'personalEmail',
+          'currentAddress',
+          'permanentAddress',
+          'emergencyContact',
+          'emergencyPhone',
+          'aadhaarNumber',
+          'panNumber',
+          'highestQualification',
+          'qualificationDetails',
+          'bankName',
+          'bankBranch',
+          'accountNumber',
+          'ifscCode'
+        ]);
+      allow update: if canAccessBranch(resource.data.branchId) &&
+        request.resource.data.employeeId == resource.data.employeeId &&
+        request.resource.data.requestedBy == resource.data.requestedBy &&
+        request.resource.data.branchId == resource.data.branchId &&
+        request.resource.data.proposedChanges == resource.data.proposedChanges &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'stage',
+          'hrVerifiedBy',
+          'hrVerifiedAt',
+          'hrRemarks',
+          'branchApprovedBy',
+          'approvedBy',
+          'approvedAt',
+          'branchRemarks',
+          'rejectionReason',
+          'rejectedBy',
+          'rejectedAt'
+        ]);
+      allow delete: if canAccessBranch(resource.data.branchId);
+    }
+
+    match /attendance_logs/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if false;
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /api_keys/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if false;
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /salaries/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create: if belongsToBranch(request.resource.data.branchId) && 
+        request.resource.data.status != 'approved';
+      allow update: if belongsToBranch(request.resource.data.branchId) && (
+        request.resource.data.status != 'approved' ||
+        isSuperAdmin() || 
+        isAdmin()
+      );
+    }
+
+    match /dispatch_letters/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+      allow delete: if belongsToBranch(resource.data.branchId);
+    }
+
+    match /receipt_letters/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+      allow delete: if belongsToBranch(resource.data.branchId);
+    }
+
+    match /students/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+      allow delete: if belongsToBranch(resource.data.branchId);
+    }
+
+    match /student_receipts/{id} {
+      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+      allow delete: if belongsToBranch(resource.data.branchId);
+    }
+
+    // --- Institutional Configuration (Global Read, Admin Write) ---
+
+    match /salary_structures/{id} {
+      allow read: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /employee_groups/{id} {
+      allow read: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /shifts/{id} {
+      allow read: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /roles/{id} {
+      allow read: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /class_fees/{id} {
+      allow read: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /fee_structures/{id} {
+      allow read: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    match /fee_discounts/{id} {
+      allow read: if canAccessBranch(resource.data.branchId);
+      allow write: if belongsToBranch(request.resource.data.branchId);
+    }
+
+    // --- Hardware & Utility Hubs ---
+
+    match /biometricData/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    match /holidays/{docId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // --- Biometric Attendance Logs (Hardware & Cloud Webhook) ---
+    match /attendance_logs/{logId} {
+      allow read, write: if isSignedIn();
+    }
+
+    // --- Subcollection Visibility (Collection Groups) ---
+    match /{path=**}/advances/{id} { 
+      allow get: if belongsToBranch(resource.data.branchId);
+      allow list: if belongsToBranch(request.query.filters.branchId[0]);
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+    match /{path=**}/expenses/{id} { 
+      allow get: if belongsToBranch(resource.data.branchId);
+      allow list: if belongsToBranch(request.query.filters.branchId[0]);
+      allow delete: if belongsToBranch(resource.data.branchId);
+      allow create, update: if belongsToBranch(request.resource.data.branchId);
+    }
+    match /{path=**}/bills/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/parties/{id} { 
+      allow get: if belongsToBranch(resource.data.branchId);
+      allow list: if belongsToBranch(request.query.filters.branchId[0]);
+    }
+    match /{path=**}/bank_details/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/bankStatementUploads/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/bankStatementTransactions/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/cashBookEntries/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/reconciliationEntries/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/reconciliationItems/{id} { 
+      allow read: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/cheques/{id} { 
+      allow read, write: if belongsToBranch(resource.data.branchId);
+    }
+    match /{path=**}/stationery_sets/{id} { 
+      allow read, write: if belongsToBranch(resource.data.branchId);
+    }
+
+    // --- Cryptographic Secure Document Verification ---
+    match /secure_documents/{docId} {
+      // Anyone can verify authentic documents by ID (QR code scanning, public audit verification)
+      allow get: if true;
+      allow list: if isSuperAdmin() || isAdmin();
+      // Authenticated institutional users can register generated documents
+      allow create: if isSignedIn();
+      allow update: if isSignedIn() && (isSuperAdmin() || isAdmin() || belongsToBranch(resource.data.branchId));
+      allow delete: if isSuperAdmin();
+    }
+
+    // --- Staff Feedback & Grievance Registry ---
+    match /staff_grievances/{ticketId} {
+      // Any signed-in user can submit feedback or grievances
+      allow create: if isSignedIn();
+      // Staff can read their own tickets; Admins, SuperAdmins, and Branch managers can read tickets in their branch
+      allow read, list: if isSignedIn() && (
+        isSuperAdmin() ||
+        isAdmin() ||
+        (resource.data.staffUid is string && resource.data.staffUid == request.auth.uid) ||
+        (resource.data.branchId is string && canAccessBranch(resource.data.branchId))
+      );
+      // Status resolutions can be updated by SuperAdmin, Admin, or the Branch manager for that branch
+      allow update: if isSignedIn() && (
+        isSuperAdmin() ||
+        isAdmin() ||
+        (resource.data.branchId is string && canAccessBranch(resource.data.branchId))
+      );
+      allow delete: if isSuperAdmin();
+    }
+  }
+}
