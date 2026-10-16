@@ -1091,35 +1091,98 @@ export function StaffSelfServiceDashboard() {
         </TabsContent>
       </Tabs>
 
-      {/* 4. OPERATIONAL CLEARANCE & DUTIES */}
+      {/* 4. OPERATIONAL CLEARANCE & SLIDE PERMISSIONS */}
       <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
         <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800">
-          <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-            <ShieldCheck className="h-5 w-5 text-indigo-500" />
-            <span>Assigned Operational Duties & Permissions Clearance</span>
-          </CardTitle>
-          <CardDescription className="text-xs">
-            Institutional functions authorized by the Head Office Administrator for your account.
-          </CardDescription>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                <ShieldCheck className="h-5 w-5 text-indigo-500" />
+                <span>Assigned Operational Duties &amp; Slide Clearances</span>
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Authorized slides, modules, and operational duties active on your Staff ID.
+              </CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              <Badge className="text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 px-2.5 py-1">
+                {assignedDutiesList.length} Active Duties
+              </Badge>
+            </div>
+          </div>
         </CardHeader>
-        <CardContent className="p-6 md:p-8">
-          {assignedDutiesList.length === 0 ? (
-            <p className="text-xs text-muted-foreground font-medium">
-              Standard Self-Service Clearance. Contact your Branch Manager or Administrator for extended duty delegations.
+        <CardContent className="p-6 md:p-8 space-y-6">
+          {/* Slide Visibility Matrix */}
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-3">
+              Module &amp; Slide Access on Desk
             </p>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-              {assignedDutiesList.map(([dutyKey], idx) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {[
+                { id: 'salary', label: 'Salary Desk', href: '/dashboard/salary', visible: canViewSalary },
+                { id: 'leave', label: 'Leaves Hub', href: '/dashboard/leaves', visible: canViewLeaves },
+                { id: 'advance', label: 'Advances Hub', href: '/dashboard/advances', visible: canViewAdvances },
+                { id: 'staff_dossiers', label: 'Staff Data', href: '/dashboard/staff-documents', visible: canViewStaffDossier },
+                { id: 'inventory', label: 'Inventory', href: '/dashboard/inventory', visible: isSlideVisible('inventory') && hasPermission('canManageStock', effectiveRole, assignedDuties) },
+                { id: 'procurement', label: 'Procurement', href: '/dashboard/bill-management', visible: isSlideVisible('procurement') && hasPermission('canAccessPurchaseWorkflow', effectiveRole, assignedDuties) },
+              ].map((slide) => (
                 <div
-                  key={idx}
-                  className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300"
+                  key={slide.id}
+                  className={`p-3 rounded-2xl border transition-all flex flex-col justify-between ${
+                    slide.visible
+                      ? 'bg-emerald-500/5 border-emerald-500/20 text-slate-900 dark:text-slate-100'
+                      : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 opacity-60'
+                  }`}
                 >
-                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                  <span className="truncate">{dutyKey.replace(/^can/, '')}</span>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-black truncate">{slide.label}</span>
+                    {slide.visible ? (
+                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    ) : (
+                      <span className="text-[9px] font-bold text-muted-foreground">Off</span>
+                    )}
+                  </div>
+                  {slide.visible ? (
+                    <Link href={slide.href} className="mt-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="w-full h-7 text-[9px] font-black uppercase tracking-wider p-0 rounded-lg text-primary hover:bg-primary/10 flex items-center justify-center gap-1"
+                      >
+                        Open Desk <ExternalLink className="h-3 w-3" />
+                      </Button>
+                    </Link>
+                  ) : (
+                    <span className="text-[9px] text-muted-foreground">Slide Hidden</span>
+                  )}
                 </div>
               ))}
             </div>
-          )}
+          </div>
+
+          {/* Granular Assigned Operational Duties */}
+          <div>
+            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-3">
+              Detailed Duty Clearance Flags
+            </p>
+            {assignedDutiesList.length === 0 ? (
+              <p className="text-xs text-muted-foreground font-medium p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed">
+                Standard Self-Service Clearance. Contact your Branch Manager or Administrator to assign extended permissions.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {assignedDutiesList.map(([dutyKey], idx) => (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300"
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                    <span className="truncate">{dutyKey.replace(/^can/, '')}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </CardContent>
       </Card>
 
