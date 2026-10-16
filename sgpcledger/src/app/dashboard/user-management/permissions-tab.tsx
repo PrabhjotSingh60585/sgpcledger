@@ -619,7 +619,7 @@ export function UserPermissionsSheet({
           </Button>
         )}
       </SheetTrigger>
-      <SheetContent className="sm:max-w-2xl flex flex-col p-0 text-slate-900 border-none shadow-2xl rounded-l-[3rem]">
+      <SheetContent className="w-full sm:max-w-4xl lg:max-w-5xl flex flex-col p-0 text-slate-900 border-none shadow-2xl rounded-l-[3rem]">
         <SheetHeader className="p-8 pb-4 border-b bg-gradient-to-br from-primary/10 via-amber-500/5 to-transparent text-slate-900">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">

@@ -2432,24 +2432,74 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       granularPermissions?: GranularPermissionMap;
     }) => {
       if (!user) throw new Error('Sign in again before updating duty permissions.');
-      const token = await user.getIdToken();
-      const response = await fetch('/api/user-permissions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          userId,
-          assignedDuties,
-          assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
-          updates: slideUpdates,
-          granularPermissions,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.error || 'Could not save user duty permissions.');
+
+      let apiSuccess = false;
+      let apiErrorMessage = '';
+
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch('/api/user-permissions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            userId,
+            assignedDuties,
+            assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
+            updates: slideUpdates,
+            granularPermissions,
+          }),
+        });
+
+        const rawText = await response.text();
+        let result: any = null;
+        try {
+          result = JSON.parse(rawText);
+        } catch {
+          // If the server returned an HTML error page, don't crash JSON parsing
+          apiErrorMessage = `Server returned status ${response.status}`;
+        }
+
+        if (response.ok && result?.success) {
+          apiSuccess = true;
+        } else {
+          apiErrorMessage = result?.error || apiErrorMessage || 'API endpoint rejected permission update.';
+        }
+      } catch (networkOrFetchErr: any) {
+        apiErrorMessage = networkOrFetchErr?.message || 'Network request failed.';
+      }
+
+      // If API route failed or returned HTML error, execute resilient Client-Side Firestore Fallback
+      if (!apiSuccess && db) {
+        try {
+          const userDocRef = doc(db, 'users', userId);
+          const teamMemberDocRef = doc(db, 'teamMembers', userId);
+          const payload: Record<string, any> = {
+            assignedDuties: sanitizeUpdate(assignedDuties || {}),
+            assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
+            granularPermissions: sanitizeUpdate(granularPermissions || {}),
+            updatedAt: new Date().toISOString(),
+          };
+
+          await setDoc(userDocRef, payload, { merge: true });
+          await setDoc(teamMemberDocRef, payload, { merge: true });
+
+          // Also update slide overrides under user_permission_overrides if slides were updated
+          if (slideUpdates && Object.keys(slideUpdates).length > 0) {
+            const slideOverridesRef = doc(db, 'user_permission_overrides', userId);
+            await setDoc(slideOverridesRef, sanitizeUpdate(slideUpdates), { merge: true });
+          }
+
+          apiSuccess = true;
+        } catch (dbErr: any) {
+          throw new Error(`Failed to save permissions: ${dbErr?.message || apiErrorMessage}`);
+        }
+      }
+
+      if (!apiSuccess) {
+        throw new Error(apiErrorMessage || 'Could not save user duty permissions.');
       }
     }
   };

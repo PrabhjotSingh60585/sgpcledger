@@ -48,6 +48,10 @@ export default function PendingSalariesPage() {
     currentUserRole,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
+    bankDetails,
+    expenses: erpExpenses,
+    students,
+    classFees,
   } = useData();
   const { toast } = useToast();
 
@@ -88,7 +92,46 @@ export default function PendingSalariesPage() {
   const [searchQuery, setSearchQuery] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState<'all' | 'submitted' | 'active'>('all');
 
-  // Reactively update institution name when branch is changed
+  // Auto-fetch data from Branch if data is zero or when requested
+  const handleAutoFetchFromBranch = React.useCallback(() => {
+    // 1. Bank balance
+    let totalBank = 0;
+    const branchBanks = (bankDetails || []).filter(b => selectedBranchId === 'all' || b.branchId === selectedBranchId);
+    if (branchBanks.length > 0) {
+      totalBank = branchBanks.reduce((sum, b) => sum + (Number((b as any).openingBalance) || 0), 0);
+      if (totalBank > 0) setBankBalance(totalBank);
+    }
+
+    // 2. Student fee collection
+    let branchStudents = students || [];
+    if (selectedBranchId !== 'all') {
+      branchStudents = branchStudents.filter(s => s.branchId === selectedBranchId);
+    }
+    const totalFeesReceived = branchStudents.reduce((sum, s) => {
+      const receipts = (s as any).receipts || [];
+      return sum + receipts.reduce((rSum: number, r: any) => rSum + (Number(r.amount) || 0), 0);
+    }, 0);
+    if (totalFeesReceived > 0) {
+      setFeeCollected(totalFeesReceived);
+    }
+
+    // 3. Urgent / operating dues
+    let branchExp = erpExpenses || [];
+    if (selectedBranchId !== 'all') {
+      branchExp = branchExp.filter(e => e.branchId === selectedBranchId);
+    }
+    const totalExpAmount = branchExp.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
+    if (totalExpAmount > 0) {
+      setUrgentExpenses(totalExpAmount);
+    }
+
+    toast({
+      title: 'Branch Data Synced 🟢',
+      description: `Auto-populated treasury balances and fee revenues directly from live branch records.`,
+    });
+  }, [bankDetails, students, erpExpenses, selectedBranchId, toast]);
+
+  // Reactively update institution name when branch is changed & auto-sync if zero
   React.useEffect(() => {
     if (selectedBranchId !== 'all') {
       const b = (allUsers || []).find((u) => u.uid === selectedBranchId || u.branchId === selectedBranchId);
@@ -260,6 +303,15 @@ export default function PendingSalariesPage() {
               </Select>
             </div>
           )}
+
+          <Button
+            variant="outline"
+            onClick={handleAutoFetchFromBranch}
+            className="rounded-xl font-bold h-10 px-3.5 border-primary/30 text-primary bg-primary/5 hover:bg-primary/10 shadow-xs"
+          >
+            <RefreshCw className="mr-2 h-4 w-4 text-primary" />
+            Auto-Fetch from Branch
+          </Button>
 
           <Button
             variant="outline"
