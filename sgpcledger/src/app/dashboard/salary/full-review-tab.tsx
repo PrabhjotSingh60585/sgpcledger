@@ -39,6 +39,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { SalaryPreviewDialog } from '@/components/salary/salary-preview-dialog';
+import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
@@ -935,6 +936,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                         {isAdmin && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-primary text-white" onClick={handleApproveAll}><ShieldCheck className="h-4 w-4 text-amber-400" /> Batch Approve All</Button>}
                         {isBranch && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-blue-600 text-white" onClick={handleNotifyAdmin}><ShieldCheck className="h-4 w-4 text-amber-400" /> Forward to Admin</Button>}
                         {selectedGroup && <GroupEvidenceHub group={selectedGroup} />}
+                        <PendingSalaryDialog />
                     </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-4 text-slate-900">

@@ -488,6 +488,17 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     'canViewLeaveHistory',
   ];
   if (selfServiceDuties.includes(duty)) return true;
+
+  // Academic services (Timetable, Digital Diary, ID Cards, Bus Passes, Certificates)
+  // Available by default across institutional branches unless explicitly turned off
+  const academicDuties = [
+    'canManageTimetable',
+    'canManageDigitalDiary',
+    'canIssueIdCards',
+    'canIssueBusPasses',
+    'canIssueCertificates',
+  ];
+  if (academicDuties.includes(duty)) return true;
   
   return false;
 }
@@ -642,6 +653,25 @@ export function isFeatureAuthorized(
   if (role === 'branch') {
     // Workflows approval is admin-only unless specifically overridden
     if (featureId === 'workflows') return false;
+    return true;
+  }
+
+  // Academic modules (timetable, digital diary, id cards, bus pass, certificates)
+  const ACADEMIC_FEATURE_IDS = ['timetable', 'digital_diary', 'id_cards', 'bus_pass', 'certificates'];
+  if (ACADEMIC_FEATURE_IDS.includes(featureId)) {
+    // If user has any academic duty assigned, authorize the academic feature
+    if (assignedDuties) {
+      if (
+        assignedDuties.canManageTimetable ||
+        assignedDuties.canManageDigitalDiary ||
+        assignedDuties.canIssueIdCards ||
+        assignedDuties.canIssueBusPasses ||
+        assignedDuties.canIssueCertificates
+      ) {
+        return true;
+      }
+    }
+    // Default to true for branch and standard institutional users so teachers/staff can access academic tools
     return true;
   }
 

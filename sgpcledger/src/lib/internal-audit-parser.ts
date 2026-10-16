@@ -605,3 +605,243 @@ export function exportComprehensiveAuditPdf(data: AuditReportData, filename = 'S
 
   doc.save(filename);
 }
+
+export interface PendingSalaryEntry {
+  srNo: number;
+  name: string;
+  designation: string;
+  bankAccount?: string;
+  pendingMonths: string;
+  financialYear: string;
+  monthlyNetSalary: number;
+  monthsCount: number;
+  totalPendingAmount: number;
+  remarks?: string;
+}
+
+export interface PendingSalaryProformaConfig {
+  institutionName: string;
+  branchCode?: string;
+  asOfDate?: string;
+  bankAccountNo?: string;
+  totalBankBalance?: number;
+  governmentFundBalance?: number;
+  urgentCollegeExpenses?: number;
+  netAvailableBankBalance?: number;
+  feeReceivedAprToOct?: number;
+  feeUsedMonths?: string;
+  helpReceivedFromSgpc?: number;
+  helpUsedMonths?: string;
+  budgetDeficit2026_27?: number;
+  entries: PendingSalaryEntry[];
+}
+
+/**
+ * Generates an official SGPC Pending Salary Proforma in Excel (.xlsx) matching the standard format.
+ */
+export function generatePendingSalaryProformaExcel(
+  config: PendingSalaryProformaConfig,
+  filename = 'SGPC_Pending_Salary_Proforma.xlsx'
+) {
+  const wb = XLSX.utils.book_new();
+
+  const asOf = config.asOfDate || format(new Date(), 'dd-MM-yyyy');
+  const inst = config.institutionName || 'Khalsa Public School, Nabha';
+  const totalPending = config.entries.reduce((sum, e) => sum + (e.totalPendingAmount || 0), 0);
+
+  // 1. Executive Proforma Statement Sheet
+  const statementRows: any[][] = [
+    ['SHROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR'],
+    ['INTERNAL AUDIT DEPARTMENT - PENDING SALARY & LIABILITIES PROFORMA'],
+    [],
+    ['Name of Institution:', inst],
+    ['Branch Code / ID:', config.branchCode || 'KPS-NABHA'],
+    ['Proforma / Audit Cut-off Date:', asOf],
+    [],
+    ['PART 1: BANK BALANCES & GENERAL LIABILITIES DETAILS'],
+    ['Description', 'Details / Account No.', 'Amount (Rs.)'],
+    ['Total Bank Balance (All Accounts Combined)', config.bankAccountNo || 'Axis Bank / SBI', config.totalBankBalance || 0],
+    ['Less: Government Fund (Restricted)', '', config.governmentFundBalance || 0],
+    ['Less: Urgent Committed Payments (University / Board Fees)', '', config.urgentCollegeExpenses || 0],
+    ['Net Available Surplus / Balance', '', config.netAvailableBankBalance || 0],
+    [],
+    ['PART 2: STUDENT FEE COLLECTION (APRIL TO PRESENT)'],
+    ['Total Fee Collected from Students (April to Present):', '', config.feeReceivedAprToOct || 0],
+    ['Months for which salary was disbursed from internal fees:', config.feeUsedMonths || 'April, May, June 2026', ''],
+    [],
+    ['PART 3: SGPC HEAD OFFICE GRANT / FINANCIAL AID'],
+    ['Total Financial Aid Received from SGPC:', '', config.helpReceivedFromSgpc || 0],
+    ['Months for which salary was disbursed from SGPC Aid:', config.helpUsedMonths || 'July, August 2026', ''],
+    ['Approved Budget Deficit for 2026-27 (Deficit Grant):', '', config.budgetDeficit2026_27 || 0],
+    [],
+    ['PART 4: SUMMARY OF PENDING SALARY DUES'],
+    ['Total Number of Staff with Pending Salary:', config.entries.length, ''],
+    ['GRAND TOTAL OF PENDING SALARY DUES (Rs.):', '', totalPending],
+    [],
+    ['DECLARATION & CERTIFICATE'],
+    ['Certified that the above salary arrears and bank balances have been compiled from authentic attendance rolls, bank passbooks, and approved salary registers.'],
+    [],
+    ['Prepared by: Cashier / Accountant', 'Checked by: Senior Incharge', 'Countersigned: Principal / Head']
+  ];
+
+  const wsStatement = XLSX.utils.aoa_to_sheet(statementRows);
+  XLSX.utils.book_append_sheet(wb, wsStatement, 'Proforma Statement');
+
+  // 2. Staff-wise Pending Salary Ledger Sheet
+  const staffRows: any[][] = [
+    ['STAFF-WISE PENDING SALARY ARREARS REGISTER'],
+    ['Institution:', inst, 'Cut-off Date:', asOf],
+    [],
+    [
+      'Sr. No.',
+      'Staff Name',
+      'Designation / Post',
+      'Bank Account No.',
+      'Financial Year',
+      'Pending Months',
+      'Months Count',
+      'Monthly Net Pay (Rs.)',
+      'Total Pending Due (Rs.)',
+      'Remarks / Status'
+    ],
+    ...config.entries.map((e, idx) => [
+      e.srNo || idx + 1,
+      e.name,
+      e.designation,
+      e.bankAccount || 'N/A',
+      e.financialYear || '2025-26',
+      e.pendingMonths,
+      e.monthsCount || 1,
+      e.monthlyNetSalary || 0,
+      e.totalPendingAmount || 0,
+      e.remarks || 'Pending Clearance'
+    ]),
+    [],
+    ['TOTAL PENDING DUES', '', '', '', '', '', '', '', totalPending, '']
+  ];
+
+  const wsStaff = XLSX.utils.aoa_to_sheet(staffRows);
+  XLSX.utils.book_append_sheet(wb, wsStaff, 'Staff Pending Dues');
+
+  XLSX.writeFile(wb, filename);
+}
+
+/**
+ * Generates an official PDF report for Pending Salaries.
+ */
+export function generatePendingSalaryProformaPdf(
+  config: PendingSalaryProformaConfig,
+  filename = 'SGPC_Pending_Salary_Proforma.pdf'
+) {
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a4',
+  });
+
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const asOf = config.asOfDate || format(new Date(), 'dd-MM-yyyy');
+  const inst = config.institutionName || 'Khalsa Public School, Nabha';
+  const totalPending = config.entries.reduce((sum, e) => sum + (e.totalPendingAmount || 0), 0);
+
+  // Header Banner
+  doc.setFillColor(15, 23, 42); // slate-900
+  doc.rect(0, 0, pageWidth, 28, 'F');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('SHROMANI GURDWARA PARBANDHAK COMMITTEE, SRI AMRITSAR', pageWidth / 2, 9, { align: 'center' });
+
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(245, 158, 11);
+  doc.text('DIRECTORATE OF EDUCATION - PENDING SALARY & ARREARS PROFORMA', pageWidth / 2, 16, { align: 'center' });
+
+  doc.setFontSize(8);
+  doc.setTextColor(203, 213, 225);
+  doc.text(`Institution: ${inst} | Cut-off Date: ${asOf}`, pageWidth / 2, 23, { align: 'center' });
+
+  let curY = 36;
+
+  // Financial Highlights Box
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.roundedRect(14, curY, pageWidth - 28, 26, 3, 3, 'FD');
+
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.text('KEY FINANCIAL DISBURSEMENT POSITION', 18, curY + 6);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.text(`Bank Balance: Rs. ${(config.totalBankBalance || 0).toLocaleString('en-IN')}`, 18, curY + 13);
+  doc.text(`Student Fees Received: Rs. ${(config.feeReceivedAprToOct || 0).toLocaleString('en-IN')}`, 18, curY + 19);
+
+  doc.text(`Government Fund (Restricted): Rs. ${(config.governmentFundBalance || 0).toLocaleString('en-IN')}`, 95, curY + 13);
+  doc.text(`SGPC Financial Aid Received: Rs. ${(config.helpReceivedFromSgpc || 0).toLocaleString('en-IN')}`, 95, curY + 19);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(185, 28, 28);
+  doc.text(`TOTAL PENDING SALARIES: Rs. ${totalPending.toLocaleString('en-IN')}`, 18, curY + 24);
+
+  curY += 34;
+
+  // Staff Table
+  doc.setTextColor(15, 23, 42);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.text('STAFF-WISE PENDING SALARY ARREARS SCHEDULE', 14, curY);
+  curY += 3;
+
+  const tableRows = config.entries.map((e, idx) => [
+    e.srNo || idx + 1,
+    e.name,
+    e.designation,
+    e.pendingMonths,
+    e.financialYear || '2025-26',
+    `Rs. ${Math.round(e.monthlyNetSalary || 0).toLocaleString('en-IN')}`,
+    `Rs. ${Math.round(e.totalPendingAmount || 0).toLocaleString('en-IN')}`,
+  ]);
+
+  (doc as any).autoTable({
+    startY: curY,
+    head: [['Sr.', 'Staff Name', 'Designation', 'Pending Months', 'F.Y.', 'Monthly Net', 'Total Due']],
+    body: tableRows,
+    foot: [['', 'TOTAL PENDING DUES', '', '', '', '', `Rs. ${Math.round(totalPending).toLocaleString('en-IN')}`]],
+    theme: 'grid',
+    headStyles: { fillColor: [15, 23, 42], textColor: [255, 255, 255], fontStyle: 'bold', fontSize: 8 },
+    footStyles: { fillColor: [241, 245, 249], textColor: [185, 28, 28], fontStyle: 'bold', fontSize: 8.5 },
+    bodyStyles: { fontSize: 8, textColor: [30, 41, 59] },
+    columnStyles: {
+      0: { cellWidth: 10, halign: 'center' },
+      1: { cellWidth: 42 },
+      2: { cellWidth: 35 },
+      3: { cellWidth: 35 },
+      4: { cellWidth: 20 },
+      5: { halign: 'right' },
+      6: { halign: 'right', fontStyle: 'bold' },
+    },
+    margin: { left: 14, right: 14 },
+  });
+
+  const finalY = (doc as any).lastAutoTable.finalY + 15;
+  const signY = finalY > 250 ? (doc.addPage(), 40) : Math.max(finalY, 260);
+
+  doc.setDrawColor(203, 213, 225);
+  doc.line(14, signY, 55, signY);
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(71, 85, 105);
+  doc.text('Accountant / Cashier', 14, signY + 4);
+
+  doc.line(pageWidth / 2 - 25, signY, pageWidth / 2 + 25, signY);
+  doc.text('Checking Incharge', pageWidth / 2, signY + 4, { align: 'center' });
+
+  doc.line(pageWidth - 55, signY, pageWidth - 14, signY);
+  doc.text('Principal / Head', pageWidth - 14, signY + 4, { align: 'right' });
+
+  doc.save(filename);
+}
+
