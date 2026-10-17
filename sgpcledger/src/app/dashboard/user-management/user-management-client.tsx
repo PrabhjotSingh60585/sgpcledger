@@ -13,6 +13,7 @@ import { Users, ShieldCheck, ShieldAlert, Briefcase, Filter, X, Search, Mail, Ke
 import { SmtpQuickConfigDialog } from '@/components/system/smtp-quick-config-dialog';
 import { BackendAccountManagerDialog } from '@/components/system/backend-account-manager-dialog';
 import { BulkUploadUsersDialog } from './bulk-upload-users-dialog';
+import { MapExistingStaffAccountsDialog } from '@/components/staff-documents/map-existing-staff-accounts-dialog';
 import { useSearchParams } from 'next/navigation';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
@@ -831,6 +832,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
           {(currentUserRole === 'admin' || isSuperAdmin) && (
             <BackendAccountManagerDialog />
           )}
+          <MapExistingStaffAccountsDialog />
           <BulkUploadUsersDialog />
           <Button
             onClick={() => setActiveTab('onboard')}

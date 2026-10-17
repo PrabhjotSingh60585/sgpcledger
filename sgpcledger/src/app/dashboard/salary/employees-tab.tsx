@@ -88,6 +88,7 @@ import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-d
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
 import { LinkStaffAccountDialog } from '@/components/staff-documents/link-staff-account-dialog';
 import { DownloadSignupCodesDialog } from '@/components/staff-documents/download-signup-codes-dialog';
+import { MapExistingStaffAccountsDialog } from '@/components/staff-documents/map-existing-staff-accounts-dialog';
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { EightyNineDaySchedulerDialog } from '@/components/salary/eighty-nine-day-scheduler-dialog';
 import { calculate89DayEndDate, format89DayShortDate } from '@/lib/eighty-nine-days';
@@ -1357,6 +1358,7 @@ Identify any staff members with missing or invalid records and generate a struct
 
           {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
             <div className="flex gap-2">
+              <MapExistingStaffAccountsDialog />
               <DownloadSignupCodesDialog />
               <ImportEmployeesDialog />
               <AddStaffDossierDialog />

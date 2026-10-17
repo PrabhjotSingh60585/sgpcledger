@@ -149,6 +149,8 @@ export type UserProfile = {
   governedBranchIds?: string[];
   createdBy?: string;
   assignedPresetId?: string;
+  signupCode?: string;
+  signupRedeemedAt?: string;
   mustChangePassword?: boolean;
   isTemporaryPassword?: boolean;
   temporaryPassword?: string;
@@ -514,6 +516,7 @@ export type Employee = {
   status: 'Active' | 'Inactive';
   createdBy: string;
   branchId: string;
+  branchCode?: string;
   userId?: string;
   accountNumber?: string;
   ifscCode?: string;
