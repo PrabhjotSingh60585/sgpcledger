@@ -16,6 +16,8 @@ import { OtpPasswordResetDialog } from '@/components/auth/otp-password-reset-dia
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
 import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/offline-auth';
+import { Checkbox } from '@/components/ui/checkbox';
+import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import Link from 'next/link';
 
 export default function StaffLoginPage() {
@@ -23,6 +25,8 @@ export default function StaffLoginPage() {
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [trustDevice, setTrustDevice] = useState(true);
   const [name, setName] = useState('');
   const [signupCode, setSignupCode] = useState('');
   const [isValidatingCode, setIsValidatingCode] = useState(false);
@@ -46,6 +50,17 @@ export default function StaffLoginPage() {
   const { user, loading } = useUser();
   const { toast } = useToast();
   const auth = useAuth();
+
+  useEffect(() => {
+    const remembered = loadRememberedCredentials('staff');
+    if (remembered.email) {
+      setEmail(remembered.email);
+      if (remembered.password) {
+        setPassword(remembered.password);
+      }
+      setTrustDevice(remembered.trustDevice);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -177,6 +192,14 @@ export default function StaffLoginPage() {
             // Sign in with the created credentials to establish client session
             await signInWithEmailAndPassword(auth, cleanEmail, password);
 
+            handleRememberMeAndDeviceTrust({
+              portalKey: 'staff',
+              email: cleanEmail,
+              password,
+              rememberMe,
+              trustDevice,
+            });
+
             toast({ title: 'Staff Registration Successful ✅', description: data.message || `Welcome to SGPC LedgerLink.` });
             router.push('/dashboard');
         } catch (err: any) {
@@ -238,6 +261,13 @@ export default function StaffLoginPage() {
         return;
       }
       clearLoginLockout(cleanEmail);
+      handleRememberMeAndDeviceTrust({
+        portalKey: 'staff',
+        email: cleanEmail,
+        password,
+        rememberMe,
+        trustDevice,
+      });
       toast({ title: 'Staff Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}.` });
       router.push('/dashboard');
     } catch (err: any) {
@@ -450,6 +480,38 @@ export default function StaffLoginPage() {
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-emerald-400 transition-colors">
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 pt-1">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="staff-remember-me"
+                    checked={rememberMe}
+                    onCheckedChange={(checked) => setRememberMe(!!checked)}
+                    className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-white"
+                  />
+                  <label
+                    htmlFor="staff-remember-me"
+                    className="text-xs font-semibold text-white/80 cursor-pointer select-none"
+                  >
+                    Remember Email & Password on this device
+                  </label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="staff-trust-device"
+                    checked={trustDevice}
+                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
+                    className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-white"
+                  />
+                  <label
+                    htmlFor="staff-trust-device"
+                    className="text-xs font-semibold text-emerald-300/90 cursor-pointer select-none flex items-center gap-1.5"
+                  >
+                    <span>🛡️ Trust this device</span>
+                    <span className="text-[10px] text-white/40 font-normal">(90-day fast access)</span>
+                  </label>
                 </div>
               </div>
 

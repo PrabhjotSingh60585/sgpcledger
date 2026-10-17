@@ -15,11 +15,15 @@ import { OtpPasswordResetDialog } from '@/components/auth/otp-password-reset-dia
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
 import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/offline-auth';
+import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
+import { Checkbox } from '@/components/ui/checkbox';
 import Link from 'next/link';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [trustDevice, setTrustDevice] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -55,6 +59,17 @@ export default function AdminLoginPage() {
     check();
     return () => { active = false; };
   }, [user, loading, isTwoFactorPending, router, auth, toast]);
+
+  // Load saved credentials & trust on device
+  useEffect(() => {
+    const creds = loadRememberedCredentials('admin');
+    if (creds.email) {
+      setEmail(creds.email);
+      if (creds.password) setPassword(creds.password);
+      setRememberMe(creds.rememberMe);
+      setTrustDevice(creds.trustDevice);
+    }
+  }, []);
 
   useEffect(() => {
     if (email) setLockoutStatus(getLoginLockoutStatus(email));
@@ -122,6 +137,13 @@ export default function AdminLoginPage() {
         return;
       }
       clearLoginLockout(cleanEmail);
+      handleRememberMeAndDeviceTrust({
+        portalKey: 'admin',
+        email: cleanEmail,
+        password,
+        rememberMe,
+        trustDevice,
+      });
       toast({ title: 'Admin Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Admin clearance granted.` });
       router.push('/dashboard');
     } catch (err: any) {
@@ -262,6 +284,33 @@ export default function AdminLoginPage() {
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+              </div>
+
+              {/* Remember ID & Trust Device Options */}
+              <div className="flex flex-col gap-2 pt-1 pb-1">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <Checkbox
+                    id="admin-remember-me"
+                    checked={rememberMe}
+                    onCheckedChange={(c) => setRememberMe(Boolean(c))}
+                    className="border-indigo-400/40 data-[state=checked]:bg-indigo-600 data-[state=checked]:border-indigo-600 rounded-md"
+                  />
+                  <span className="text-[11px] font-bold text-white/70 hover:text-white transition-colors">
+                    Remember Admin ID & Credentials
+                  </span>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <Checkbox
+                    id="admin-trust-device"
+                    checked={trustDevice}
+                    onCheckedChange={(c) => setTrustDevice(Boolean(c))}
+                    className="border-indigo-400/40 data-[state=checked]:bg-indigo-600 data-[state=checked]:border-indigo-600 rounded-md"
+                  />
+                  <span className="text-[11px] font-bold text-indigo-300/80 hover:text-indigo-200 transition-colors">
+                    Trust this device for secure clearance (Fast Access)
+                  </span>
+                </label>
               </div>
 
               <div className="pt-2">

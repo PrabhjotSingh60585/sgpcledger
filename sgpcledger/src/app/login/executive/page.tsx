@@ -14,12 +14,15 @@ import { useToast } from '@/hooks/use-toast';
 import { OtpPasswordResetDialog } from '@/components/auth/otp-password-reset-dialog';
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
-import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/offline-auth';
+import { Checkbox } from '@/components/ui/checkbox';
+import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import Link from 'next/link';
 
 export default function ExecutiveLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [trustDevice, setTrustDevice] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -32,6 +35,17 @@ export default function ExecutiveLoginPage() {
   const { user, loading } = useUser();
   const { toast } = useToast();
   const auth = useAuth();
+
+  useEffect(() => {
+    const remembered = loadRememberedCredentials('executive');
+    if (remembered.email) {
+      setEmail(remembered.email);
+      if (remembered.password) {
+        setPassword(remembered.password);
+      }
+      setTrustDevice(remembered.trustDevice);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -152,6 +166,13 @@ export default function ExecutiveLoginPage() {
       }
 
       clearLoginLockout(cleanEmail);
+      handleRememberMeAndDeviceTrust({
+        portalKey: 'executive',
+        email: cleanEmail,
+        password,
+        rememberMe,
+        trustDevice,
+      });
       toast({
         title: 'Executive Login Authorized 🏛️',
         description: `Welcome, ${profile.displayName || cleanEmail}. Consolidated Secretariat clearance active.`
@@ -344,6 +365,38 @@ export default function ExecutiveLoginPage() {
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 pt-1">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="executive-remember-me"
+                    checked={rememberMe}
+                    onCheckedChange={(checked) => setRememberMe(!!checked)}
+                    className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-slate-950"
+                  />
+                  <label
+                    htmlFor="executive-remember-me"
+                    className="text-xs font-semibold text-white/80 cursor-pointer select-none"
+                  >
+                    Remember Email & Password on this device
+                  </label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="executive-trust-device"
+                    checked={trustDevice}
+                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
+                    className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-slate-950"
+                  />
+                  <label
+                    htmlFor="executive-trust-device"
+                    className="text-xs font-semibold text-emerald-300/90 cursor-pointer select-none flex items-center gap-1.5"
+                  >
+                    <span>🛡️ Trust this device</span>
+                    <span className="text-[10px] text-white/40 font-normal">(90-day trusted hardware authorization)</span>
+                  </label>
                 </div>
               </div>
 

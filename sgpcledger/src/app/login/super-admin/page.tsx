@@ -15,6 +15,8 @@ import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } fr
 import { cacheOfflineUserCredentials, setActiveOfflineSession } from '@/lib/offline-auth';
 import { isCurrentDeviceTrusted } from '@/lib/device-verification';
 import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import type { UserProfile } from '@/lib/types';
 
 // Super Admin credentials — hardcoded for root-level access
@@ -24,6 +26,8 @@ const SUPER_ADMIN_PASSWORD = 'Music@65117';
 export default function SuperAdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [trustDevice, setTrustDevice] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeviceChallenge, setShowDeviceChallenge] = useState(false);
@@ -34,6 +38,17 @@ export default function SuperAdminLoginPage() {
   const { user, loading } = useUser();
   const { toast } = useToast();
   const auth = useAuth();
+
+  useEffect(() => {
+    const remembered = loadRememberedCredentials('super-admin');
+    if (remembered.email) {
+      setEmail(remembered.email);
+      if (remembered.password) {
+        setPassword(remembered.password);
+      }
+      setTrustDevice(remembered.trustDevice);
+    }
+  }, []);
 
   // Animate keystroke counter
   useEffect(() => {
@@ -108,6 +123,13 @@ export default function SuperAdminLoginPage() {
     }
 
     clearLoginLockout(cleanEmail);
+    handleRememberMeAndDeviceTrust({
+      portalKey: 'super-admin',
+      email: cleanEmail,
+      password: password || SUPER_ADMIN_PASSWORD,
+      rememberMe,
+      trustDevice,
+    });
     toast({ title: '🟢 Root Access & Trusted Terminal Verified', description: 'Welcome, Prabhjot Singh. Supreme institutional governance clearance activated.' });
     router.push('/dashboard/super-admin');
     setIsSubmitting(false);
@@ -282,6 +304,38 @@ export default function SuperAdminLoginPage() {
                 <button type="button" onClick={() => setShowPassword(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-white/20 hover:text-red-400 transition-colors">
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2.5 pt-1">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="superadmin-remember-me"
+                  checked={rememberMe}
+                  onCheckedChange={(checked) => setRememberMe(!!checked)}
+                  className="border-red-500/50 data-[state=checked]:bg-red-600 data-[state=checked]:text-white"
+                />
+                <label
+                  htmlFor="superadmin-remember-me"
+                  className="text-xs font-semibold text-white/80 cursor-pointer select-none"
+                >
+                  Remember Root Identity & Passphrase
+                </label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="superadmin-trust-device"
+                  checked={trustDevice}
+                  onCheckedChange={(checked) => setTrustDevice(!!checked)}
+                  className="border-red-500/50 data-[state=checked]:bg-red-600 data-[state=checked]:text-white"
+                />
+                <label
+                  htmlFor="superadmin-trust-device"
+                  className="text-xs font-semibold text-red-300/90 cursor-pointer select-none flex items-center gap-1.5"
+                >
+                  <span>🛡️ Trust this device</span>
+                  <span className="text-[10px] text-white/40 font-normal">(90-day root hardware bypass)</span>
+                </label>
               </div>
             </div>
 
