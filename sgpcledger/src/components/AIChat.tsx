@@ -56,7 +56,7 @@ export default function AIChat() {
       <CardHeader className="bg-primary/5 border-b py-6">
         <CardTitle className="text-xl font-black flex items-center gap-2 text-slate-900">
           <Sparkles className="h-5 w-5 text-primary" />
-          Latest Finance Assistant (Google Gemini AI)
+          Latest Finance Assistant (OpenAI)
         </CardTitle>
       </CardHeader>
       <CardContent className="p-8 space-y-6">

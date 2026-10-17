@@ -62,28 +62,11 @@ export default function StaffLoginPage() {
     }
   }, []);
 
+  // Only prefill credentials from remembered storage; DO NOT auto-redirect into dashboard without user clicking Sign In
   useEffect(() => {
-    let active = true;
-    const check = async () => {
-      if (!loading && user && !isTwoFactorPending) {
-        try {
-          const snap = await getDoc(doc(firestore, 'users', user.uid));
-          if (!active) return;
-          if (snap.exists()) {
-            const role = snap.data()?.role;
-            if (role === 'user' || role === 'hr' || role === 'payroll_officer') {
-              router.push('/dashboard');
-            } else {
-              await import('firebase/auth').then(({ signOut }) => signOut(auth!));
-              toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This account is not a Staff account. Please use the correct login portal.' });
-            }
-          }
-        } catch (_) {}
-      }
-    };
-    check();
-    return () => { active = false; };
-  }, [user, loading, isTwoFactorPending, router, auth, toast]);
+    // If the user is already authenticated and actively navigates back, do not auto-force push
+    // We let them view the portal or explicitly click sign in
+  }, []);
 
   useEffect(() => {
     if (email) setLockoutStatus(getLoginLockoutStatus(email));
@@ -153,38 +136,46 @@ export default function StaffLoginPage() {
 
         // Resilient Client-Side Firestore Fallback if API returned non-JSON / 500 error
         if (firestore) {
-          const { collection, query, where, getDocs } = await import('firebase/firestore');
-          const empQuery = query(collection(firestore, 'employees'), where('signupCode', '==', clean));
-          const empSnap = await getDocs(empQuery);
+          try {
+            const { collection, query, where, getDocs } = await import('firebase/firestore');
+            const empQuery = query(collection(firestore, 'employees'), where('signupCode', '==', clean));
+            const empSnap = await getDocs(empQuery);
 
-          if (!empSnap.empty) {
-            const empData = empSnap.docs[0].data();
-            if (empData.signupStatus === 'Registered' || empData.userId) {
+            if (!empSnap.empty) {
+              const empData = empSnap.docs[0].data();
+              if (empData.signupStatus === 'Registered' || empData.userId) {
+                setVerifiedStaffInfo(null);
+                setCodeLookupError(`Signup code "${clean}" has already been redeemed. Please sign in instead.`);
+                return;
+              }
+              if (empData.status && String(empData.status).toLowerCase() === 'inactive') {
+                setVerifiedStaffInfo(null);
+                setCodeLookupError('This staff record is currently inactive.');
+                return;
+              }
+              const offName = empData.name || '';
+              setVerifiedStaffInfo({
+                officialName: offName,
+                designation: empData.designation || 'Staff',
+                branchName: empData.branchName || '',
+                email: empData.userEmail || empData.personalEmail || empData.officialEmail || '',
+              });
+              if (offName) setName(offName);
+              if ((empData.userEmail || empData.personalEmail) && !email) {
+                setEmail(empData.userEmail || empData.personalEmail);
+              }
+              setCodeLookupError(null);
+              return;
+            } else {
               setVerifiedStaffInfo(null);
-              setCodeLookupError(`Signup code "${clean}" has already been redeemed. Please sign in instead.`);
+              setCodeLookupError(`Signup code "${clean}" not found in staff registry.`);
               return;
             }
-            if (empData.status && String(empData.status).toLowerCase() === 'inactive') {
-              setVerifiedStaffInfo(null);
-              setCodeLookupError('This staff record is currently inactive.');
-              return;
-            }
-            const offName = empData.name || '';
-            setVerifiedStaffInfo({
-              officialName: offName,
-              designation: empData.designation || 'Staff',
-              branchName: empData.branchName || '',
-              email: empData.userEmail || empData.personalEmail || empData.officialEmail || '',
-            });
-            if (offName) setName(offName);
-            if ((empData.userEmail || empData.personalEmail) && !email) {
-              setEmail(empData.userEmail || empData.personalEmail);
-            }
-            setCodeLookupError(null);
-            return;
-          } else {
+          } catch (clientFsErr: any) {
+            // Unauthenticated users cannot query employees collection directly by design (restricted in firestore.rules)
+            // If the server API returned an error, display that instead of raw 'Missing or insufficient permissions'
             setVerifiedStaffInfo(null);
-            setCodeLookupError(`Signup code "${clean}" not found in staff registry.`);
+            setCodeLookupError(data?.error || `Signup code "${clean}" could not be verified. Please check with your branch administrator.`);
             return;
           }
         }
@@ -193,7 +184,8 @@ export default function StaffLoginPage() {
         setCodeLookupError(data?.error || `Signup code "${clean}" could not be verified.`);
       } catch (err: any) {
         setVerifiedStaffInfo(null);
-        setCodeLookupError(err.message || 'Error validating signup code.');
+        const msg = err?.message || 'Error validating signup code.';
+        setCodeLookupError(msg.includes('insufficient permissions') ? `Signup code "${clean}" could not be verified.` : msg);
       } finally {
         setIsValidatingCode(false);
       }
