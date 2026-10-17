@@ -303,8 +303,8 @@ export function checkGranularPermission(params: {
 
   // 5. Staff User Granular Assignment (Configured by Branch within Admin boundaries)
   if (!userGranularPermissions) {
-    // Fallback: If not explicitly configured yet, allow read by default
-    return action === 'read';
+    // If not configured, staff member has no permissions by default (must be granted by Branch ID)
+    return false;
   }
 
   const userMod = userGranularPermissions[moduleId];

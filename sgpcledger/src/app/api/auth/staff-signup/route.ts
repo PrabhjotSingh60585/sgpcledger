@@ -291,6 +291,11 @@ export async function POST(req: Request) {
         onboardedAt: nowIso,
       });
 
+      // Inherit branch-assigned permissions configured on the Staff Dossier / Roster record
+      const inheritedAssignedDuties = latestEmp.assignedDuties || employeeData.assignedDuties || {};
+      const inheritedPresetId = latestEmp.assignedPresetId || employeeData.assignedPresetId || null;
+      const inheritedGranular = latestEmp.granularPermissions || employeeData.granularPermissions || null;
+
       // Create / update user document
       transaction.set(userRef, {
         uid: finalUid,
@@ -309,6 +314,9 @@ export async function POST(req: Request) {
         phoneNumber: cleanPhone || undefined,
         verificationStatus: 'verified',
         verificationRemarks: `Registered via Staff Signup Code (${cleanCode}) linked to ${employeeData.name || 'Dossier'}`,
+        assignedDuties: inheritedAssignedDuties,
+        assignedPresetId: inheritedPresetId,
+        ...(inheritedGranular ? { granularPermissions: inheritedGranular } : {}),
         createdAt: nowIso,
         updatedAt: nowIso,
       }, { merge: true });
@@ -325,6 +333,9 @@ export async function POST(req: Request) {
         linkedEmployeeDocId: employeeId,
         signupCode: cleanCode,
         status: 'active',
+        assignedDuties: inheritedAssignedDuties,
+        assignedPresetId: inheritedPresetId,
+        ...(inheritedGranular ? { granularPermissions: inheritedGranular } : {}),
         createdAt: nowIso,
       }, { merge: true });
     });

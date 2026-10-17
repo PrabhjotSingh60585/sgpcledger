@@ -548,8 +548,6 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     'canAccessDashboard',
     'canManageNotifications',
     'canViewLeaveHistory',
-    'canAccessInternalAudit',
-    'canManagePendingSalaries',
   ];
   if (selfServiceDuties.includes(duty)) return true;
 
@@ -729,9 +727,12 @@ export function isFeatureAuthorized(
     return true;
   }
 
-  // Audit Hub and Pending Salaries slides
-  if (featureId === 'internal_audit' || featureId === 'pending_salary') {
-    return true;
+  // Audit Hub and Pending Salaries slides: require explicit duty if standard user
+  if (featureId === 'internal_audit') {
+    return assignedDuties?.canAccessInternalAudit === true;
+  }
+  if (featureId === 'pending_salary') {
+    return assignedDuties?.canManagePendingSalaries === true;
   }
 
   // Academic modules (timetable, digital diary, id cards, bus pass, certificates)

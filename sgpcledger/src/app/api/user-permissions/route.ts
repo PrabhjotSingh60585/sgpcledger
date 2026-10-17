@@ -83,7 +83,74 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Database connection unavailable.' }, { status: 500 });
     }
     const targetSnapshot = await db.collection('users').doc(userId).get();
-    const target = targetSnapshot.exists ? targetSnapshot.data() as UserProfile : null;
+    let target = targetSnapshot.exists ? targetSnapshot.data() as UserProfile : null;
+    let matchingEmpDoc: FirebaseFirestore.DocumentSnapshot | null = null;
+
+    // If target user profile wasn't found directly by userId, check employees collection
+    // (e.g. if Branch is configuring permissions for a Staff Dossier record before or by employeeId)
+    if (!target) {
+      const empDirectDoc = await db.collection('employees').doc(userId).get();
+      if (empDirectDoc.exists) {
+        matchingEmpDoc = empDirectDoc;
+      } else {
+        const empQuery = await db.collection('employees').where('employeeId', '==', userId).limit(1).get();
+        if (!empQuery.empty) {
+          matchingEmpDoc = empQuery.docs[0];
+        } else {
+          const empUserIdQuery = await db.collection('employees').where('userId', '==', userId).limit(1).get();
+          if (!empUserIdQuery.empty) {
+            matchingEmpDoc = empUserIdQuery.docs[0];
+          }
+        }
+      }
+
+      if (matchingEmpDoc && matchingEmpDoc.exists) {
+        const empData = matchingEmpDoc.data()!;
+        if (empData.userId) {
+          const linkedUserDoc = await db.collection('users').doc(empData.userId).get();
+          if (linkedUserDoc.exists) {
+            target = linkedUserDoc.data() as UserProfile;
+          }
+        }
+        if (!target) {
+          // Construct synthetic target from employee record
+          target = {
+            uid: empData.userId || matchingEmpDoc.id,
+            id: matchingEmpDoc.id,
+            displayName: empData.name,
+            name: empData.name,
+            email: empData.email || empData.officialEmail,
+            role: 'user',
+            designation: empData.designation,
+            branchId: empData.branchId,
+            branchCode: empData.branchCode,
+            employeeId: empData.employeeId,
+            status: empData.status === 'Inactive' ? 'suspended' : 'active',
+          } as UserProfile;
+        }
+      }
+    } else {
+      // Find linked employee document if any
+      const empDocId = (target as any).linkedEmployeeDocId || target.employeeId;
+      if (empDocId) {
+        const directEmp = await db.collection('employees').doc(empDocId).get();
+        if (directEmp.exists) {
+          matchingEmpDoc = directEmp;
+        }
+      }
+      if (!matchingEmpDoc) {
+        const byUid = await db.collection('employees').where('userId', '==', userId).limit(1).get();
+        if (!byUid.empty) {
+          matchingEmpDoc = byUid.docs[0];
+        } else if (target.employeeId) {
+          const byEmpId = await db.collection('employees').where('employeeId', '==', target.employeeId).limit(1).get();
+          if (!byEmpId.empty) {
+            matchingEmpDoc = byEmpId.docs[0];
+          }
+        }
+      }
+    }
+
     let allowed = false;
 
     const requestedTargetRole = String(target?.role || '').toLowerCase();
@@ -156,7 +223,12 @@ export async function POST(req: Request) {
           target.role === 'staff' ||
           isTeamMember
         ) {
-          allowed = isBranchOwnerOfUser(requester, target) || isTeamMember;
+          const empBelongsToBranch = matchingEmpDoc?.exists &&
+            [matchingEmpDoc.data()?.branchId, matchingEmpDoc.data()?.branchCode]
+              .filter(Boolean)
+              .some((b) => normalizedRoots.has(String(b).toLowerCase()));
+
+          allowed = isBranchOwnerOfUser(requester, target) || isTeamMember || Boolean(empBelongsToBranch);
         }
       }
     }
@@ -211,16 +283,22 @@ export async function POST(req: Request) {
     const batch = db.batch();
 
     // 1. Update users/{userId} doc
-    const userDocRef = db.collection('users').doc(userId);
+    const effectiveUserUid = target?.uid || userId;
+    const userDocRef = db.collection('users').doc(effectiveUserUid);
     batch.set(userDocRef, recordUpdates, { merge: true });
 
-    // 2. Update legacy teamMembers/{userId} doc if exists
-    const teamMemberDocRef = db.collection('teamMembers').doc(userId);
+    // 2. Update legacy teamMembers doc
+    const teamMemberDocRef = db.collection('teamMembers').doc(effectiveUserUid);
     batch.set(teamMemberDocRef, recordUpdates, { merge: true });
 
-    // 3. Update branch subcollections if applicable
+    // 3. Update linked employee doc (Staff Dossier / Roster authoritative record)
+    if (matchingEmpDoc && matchingEmpDoc.exists) {
+      batch.set(matchingEmpDoc.ref, recordUpdates, { merge: true });
+    }
+
+    // 4. Update branch subcollections if applicable
     for (const bRoot of branchRoots) {
-      const subMemberRef = db.collection('users').doc(bRoot).collection('team_members').doc(userId);
+      const subMemberRef = db.collection('users').doc(bRoot).collection('team_members').doc(effectiveUserUid);
       batch.set(subMemberRef, recordUpdates, { merge: true });
     }
 

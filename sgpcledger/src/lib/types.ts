@@ -635,6 +635,10 @@ export type Employee = {
   signupStatus?: 'Not Registered' | 'Registered' | 'Inactive';
   signupRedeemedAt?: string;
   signupRedeemedBy?: string;
+  // Branch-Configured Permission Matrix
+  assignedDuties?: { [key: string]: boolean };
+  assignedPresetId?: string;
+  granularPermissions?: GranularPermissionMap;
 };
 
 export type Salary = {

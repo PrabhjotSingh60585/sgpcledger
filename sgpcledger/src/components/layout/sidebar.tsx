@@ -704,7 +704,8 @@ export function AppSidebar() {
         if (!hasAnyDutyAccess) {
           if (roleType === 'admin' && !checkRolePerm(rolePermissions?.admin)) return null;
           if (roleType === 'branch' && !checkRolePerm(rolePermissions?.branch)) return null;
-          if (roleType === 'user' && !checkRolePerm((rolePermissions as any)?.user)) return null;
+          // Staff IDs must only receive permissions saved against their record
+          if (roleType === 'user') return null;
         }
       }
     }

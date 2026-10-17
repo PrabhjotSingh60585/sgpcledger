@@ -2513,6 +2513,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
           await setDoc(userDocRef, payload, { merge: true });
           await setDoc(teamMemberDocRef, payload, { merge: true });
 
+          // Also update linked employee record if available
+          const matchingEmployee = (employees || []).find(
+            (e) => e.userId === userId || e.id === userId || e.employeeId === userId
+          );
+          if (matchingEmployee) {
+            const empDocRef = doc(db, 'employees', matchingEmployee.id);
+            await setDoc(empDocRef, payload, { merge: true });
+          }
+
           // Also update slide overrides under user_permission_overrides if slides were updated
           if (slideUpdates && Object.keys(slideUpdates).length > 0) {
             const slideOverridesRef = doc(db, 'user_permission_overrides', userId);

@@ -270,6 +270,7 @@ service cloud.firestore {
           'linkedEmployeeDocId',
           'assignedDuties',
           'assignedPresetId',
+          'granularPermissions',
           'mustChangePassword',
           'isTemporaryPassword',
           'temporaryPassword',
