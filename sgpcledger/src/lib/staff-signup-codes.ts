@@ -163,6 +163,7 @@ export function ensureEmployeeSignupCodes(
 
     return {
       ...emp,
+      employeeId: emp.employeeId && !emp.employeeId.includes('-') ? emp.employeeId : newCode,
       signupCode: newCode,
       signupStatus: emp.userId ? ('Registered' as const) : ('Not Registered' as const),
     };

@@ -1653,11 +1653,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
           signupCode = getNextSignupCodeForBranch(branchPrefix, employees || [], usedCodes);
         }
         usedCodes.add(signupCode.toUpperCase());
+        const canonicalCode = signupCode.toUpperCase();
         batch.set(doc(db, 'employees', id), {
           ...sanitizeUpdate(e),
           id,
           branchId: branchRootId,
-          signupCode: signupCode.toUpperCase(),
+          employeeId: e.employeeId || canonicalCode,
+          signupCode: canonicalCode,
           signupStatus: e.userId ? 'Registered' : 'Not Registered',
         });
       });

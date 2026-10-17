@@ -20,6 +20,74 @@ function checkRateLimit(key: string, limit = 10, windowMs = 60000): boolean {
 }
 
 /**
+ * GET /api/auth/staff-signup?code=BAS01
+ * Verifies code existence and returns the official staff member's name and details for instant auto-fill.
+ */
+export async function GET(req: Request) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const rawCode = searchParams.get('code');
+    if (!rawCode || !rawCode.trim()) {
+      return NextResponse.json({ success: false, error: 'Signup code is required.' }, { status: 400 });
+    }
+
+    const cleanCode = rawCode.trim().toUpperCase();
+    const adminDb = getAdminDb();
+    if (!adminDb) {
+      return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
+    }
+
+    const employeeQuery = await adminDb
+      .collection('employees')
+      .where('signupCode', '==', cleanCode)
+      .limit(1)
+      .get();
+
+    if (employeeQuery.empty) {
+      return NextResponse.json(
+        { success: false, error: `Signup code "${cleanCode}" not found in staff registry.` },
+        { status: 404 }
+      );
+    }
+
+    const employeeDoc = employeeQuery.docs[0];
+    const data = employeeDoc.data();
+
+    if (data.status && data.status.toLowerCase() === 'inactive') {
+      return NextResponse.json(
+        { success: false, error: 'This staff record is currently inactive.' },
+        { status: 403 }
+      );
+    }
+
+    if (data.signupStatus === 'Registered' || data.signupRedeemedAt || data.userId) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Signup code "${cleanCode}" has already been redeemed. Please sign in instead.`,
+          isRedeemed: true,
+        },
+        { status: 409 }
+      );
+    }
+
+    return NextResponse.json({
+      success: true,
+      code: cleanCode,
+      name: data.name || '',
+      officialName: data.name || '',
+      designation: data.designation || 'Staff',
+      branchId: data.branchId || '',
+      branchName: data.branchName || '',
+      email: data.userEmail || data.personalEmail || data.officialEmail || '',
+      phone: data.phoneNumber || data.phone || data.mobileNumber || '',
+    });
+  } catch (err: any) {
+    return NextResponse.json({ success: false, error: err.message || 'Verification failed.' }, { status: 500 });
+  }
+}
+
+/**
  * POST /api/auth/staff-signup
  * Body: { signupCode: string, email: string, password: string, name?: string, phone?: string }
  *

@@ -5,7 +5,7 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'fire
 import { useUser, useAuth, firestore } from '@/firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Users, Eye, EyeOff, Lock, ArrowLeft, UserPlus } from 'lucide-react';
+import { Users, Eye, EyeOff, Lock, ArrowLeft, UserPlus, CheckCircle2, AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -25,6 +25,14 @@ export default function StaffLoginPage() {
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [signupCode, setSignupCode] = useState('');
+  const [isValidatingCode, setIsValidatingCode] = useState(false);
+  const [verifiedStaffInfo, setVerifiedStaffInfo] = useState<{
+    officialName: string;
+    designation: string;
+    branchName?: string;
+    email?: string;
+  } | null>(null);
+  const [codeLookupError, setCodeLookupError] = useState<string | null>(null);
 
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -71,6 +79,58 @@ export default function StaffLoginPage() {
     const iv = setInterval(() => { if (email) setLockoutStatus(getLoginLockoutStatus(email)); }, 1000);
     return () => clearInterval(iv);
   }, [lockoutStatus.isLocked, lockoutStatus.remainingSeconds, email]);
+
+  useEffect(() => {
+    if (!isSignUp) {
+      setVerifiedStaffInfo(null);
+      setCodeLookupError(null);
+      return;
+    }
+
+    const clean = signupCode.trim().toUpperCase();
+    if (!clean || clean.length < 3) {
+      setVerifiedStaffInfo(null);
+      setCodeLookupError(null);
+      setIsValidatingCode(false);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setIsValidatingCode(true);
+      setCodeLookupError(null);
+      try {
+        const res = await fetch(`/api/auth/staff-signup?code=${encodeURIComponent(clean)}`);
+        const data = await res.json();
+        if (res.ok && data.success) {
+          setVerifiedStaffInfo({
+            officialName: data.officialName || data.name,
+            designation: data.designation,
+            branchName: data.branchName,
+            email: data.email,
+          });
+          // Auto-fill official name
+          if (data.officialName || data.name) {
+            setName(data.officialName || data.name);
+          }
+          // Optionally populate email if returned and user hasn't typed one
+          if (data.email && !email) {
+            setEmail(data.email);
+          }
+          setCodeLookupError(null);
+        } else {
+          setVerifiedStaffInfo(null);
+          setCodeLookupError(data.error || 'Invalid signup code.');
+        }
+      } catch (err: any) {
+        setVerifiedStaffInfo(null);
+        setCodeLookupError(err.message || 'Error validating signup code.');
+      } finally {
+        setIsValidatingCode(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(timer);
+  }, [signupCode, isSignUp, email]);
 
   const formatTimer = (s: number) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
@@ -289,23 +349,62 @@ export default function StaffLoginPage() {
               {isSignUp && (
                   <>
                       <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Signup Code *</Label>
-                        <Input
-                          type="text"
-                          placeholder="e.g. BAS01, NAB02"
-                          value={signupCode}
-                          onChange={e => setSignupCode(e.target.value.toUpperCase())}
-                          required
-                          disabled={isSubmitting}
-                          className="h-12 rounded-xl text-white placeholder:text-white/20 font-mono font-bold tracking-wider"
-                          style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
-                        />
-                        <p className="text-[10px] text-emerald-400/80 font-medium">
-                          Enter your unique branch-prefixed signup code provided by your Branch Manager / HR Desk.
-                        </p>
+                        <div className="flex items-center justify-between">
+                          <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Signup Code *</Label>
+                          {isValidatingCode && (
+                            <span className="flex items-center gap-1 text-[10px] text-emerald-400 animate-pulse font-bold">
+                              <Loader2 className="h-3 w-3 animate-spin" /> Verifying...
+                            </span>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <Input
+                            type="text"
+                            placeholder="e.g. BAS01, NAB02"
+                            value={signupCode}
+                            onChange={e => setSignupCode(e.target.value.toUpperCase())}
+                            required
+                            disabled={isSubmitting}
+                            className="h-12 rounded-xl text-white placeholder:text-white/20 font-mono font-bold tracking-wider pr-10"
+                            style={{ background: 'rgba(16,185,129,0.07)', border: verifiedStaffInfo ? '1px solid rgba(16,185,129,0.6)' : codeLookupError ? '1px solid rgba(239,68,68,0.5)' : '1px solid rgba(16,185,129,0.22)' }}
+                          />
+                          {verifiedStaffInfo && (
+                            <CheckCircle2 className="h-4 w-4 text-emerald-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+                          )}
+                          {codeLookupError && (
+                            <AlertCircle className="h-4 w-4 text-red-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+                          )}
+                        </div>
+                        
+                        {verifiedStaffInfo ? (
+                          <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] flex items-center justify-between">
+                            <span className="font-semibold">
+                              Verified: <b className="text-white uppercase">{verifiedStaffInfo.officialName}</b> ({verifiedStaffInfo.designation})
+                            </span>
+                            <span className="text-[10px] bg-emerald-500/20 px-2 py-0.5 rounded text-emerald-200 font-mono font-bold">
+                              {verifiedStaffInfo.branchName || 'Authorized'}
+                            </span>
+                          </div>
+                        ) : codeLookupError ? (
+                          <p className="text-[10px] text-red-400 font-semibold flex items-center gap-1">
+                            <AlertCircle className="h-3 w-3 shrink-0" /> {codeLookupError}
+                          </p>
+                        ) : (
+                          <p className="text-[10px] text-emerald-400/80 font-medium">
+                            Enter your unique branch-prefixed signup code (e.g. BAS01). Your official name will auto-fill automatically.
+                          </p>
+                        )}
                       </div>
+
                       <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Full Name (Optional)</Label>
+                        <div className="flex items-center justify-between">
+                          <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Official Full Name</Label>
+                          {verifiedStaffInfo && (
+                            <span className="text-[9px] text-emerald-400/80 uppercase font-black tracking-wider flex items-center gap-1">
+                              <Sparkles className="h-2.5 w-2.5" /> Auto-filled from Dossier
+                            </span>
+                          )}
+                        </div>
                         <Input
                           type="text"
                           placeholder="Your official name"
@@ -313,7 +412,7 @@ export default function StaffLoginPage() {
                           onChange={e => setName(e.target.value)}
                           disabled={isSubmitting}
                           className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
-                          style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
+                          style={{ background: 'rgba(16,185,129,0.07)', border: verifiedStaffInfo ? '1px solid rgba(16,185,129,0.4)' : '1px solid rgba(16,185,129,0.22)' }}
                         />
                       </div>
                   </>

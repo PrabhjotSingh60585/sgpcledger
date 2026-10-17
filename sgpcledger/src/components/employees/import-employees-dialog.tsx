@@ -176,6 +176,7 @@ export function ImportEmployeesDialog() {
               biometricId: mappedRow.biometricid ? String(mappedRow.biometricid) : undefined,
               timing: mappedRow.shifttiming || mappedRow.timing || undefined,
               vanNumbers: mappedRow.vanfleetcommaseparated || mappedRow.vannumbers || undefined,
+              employeeId: mappedRow.employeeid || finalSignupCode,
               signupCode: finalSignupCode,
               signupStatus: 'Not Registered',
             });
