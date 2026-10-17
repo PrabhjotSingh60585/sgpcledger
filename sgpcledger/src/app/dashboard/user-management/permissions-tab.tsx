@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -1105,11 +1106,39 @@ export default function PermissionsTab() {
               </div>
             ) : (
               filteredUsers.map((user) => (
-                <div key={user.uid} className="border-b last:border-0">
-                  <UserPermissionsSheet
-                    user={user}
-                    isTeamMemberRecord={!allUsers?.some((profile) => profile.uid === user.uid)}
-                  />
+                <div key={user.uid} className="border-b last:border-0 p-3 hover:bg-muted/30 rounded-2xl transition-colors flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-black text-sm shadow-inner shrink-0">
+                      {(user.displayName || user.email || '?').charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-black uppercase tracking-tight text-slate-900 dark:text-slate-100">
+                          {user.displayName || user.email}
+                        </span>
+                        {user.designation && (
+                          <Badge variant="outline" className="text-[9px] font-bold border-primary/30 text-primary py-0 px-2 h-5">
+                            {user.designation}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground font-mono truncate">
+                        {user.email} • ID: {user.employeeId || user.uid}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Link href={`/dashboard/user-management/permissions/${user.uid}`}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-primary/40 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>Manage Permissions</span>
+                      <ChevronRight className="h-3.5 w-3.5 ml-1 opacity-70" />
+                    </Button>
+                  </Link>
                 </div>
               ))
             )}

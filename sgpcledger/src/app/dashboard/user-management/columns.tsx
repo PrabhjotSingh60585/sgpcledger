@@ -1,11 +1,11 @@
 'use client';
 
 import type { ColumnDef } from '@tanstack/react-table';
+import Link from 'next/link';
 import type { Branch, Employee, TeamMember } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { EditUserDialog } from '@/components/user-management/edit-user-dialog';
 import { EditUserPasswordDialog } from '@/components/user-management/edit-user-password-dialog';
-import { UserPermissionsSheet } from '@/app/dashboard/user-management/permissions-tab';
 import {
   Dialog,
   DialogContent,
@@ -273,14 +273,25 @@ export const userManagementColumns = (
       const member = row.original;
       const isTemp = member.mustChangePassword || member.isTemporaryPassword;
       return (
-        <div className="flex flex-col">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="font-black text-xs uppercase tracking-tight text-foreground">{member.name}</span>
             {isTemp && (
               <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 text-[8px] uppercase font-black px-1.5 py-0">
                 <KeyRound className="h-2.5 w-2.5 mr-0.5" /> Temp Key
               </Badge>
             )}
+            <Link href={`/dashboard/user-management/permissions/${member.id}`}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 px-2 rounded-lg text-[10px] font-black tracking-wider uppercase border-primary/30 text-primary hover:bg-primary/10 gap-1 shadow-xs"
+                title={`Manage full-screen permissions for ${member.name}`}
+              >
+                <ShieldCheck className="h-3 w-3 text-primary" />
+                <span>Manage Permissions</span>
+              </Button>
+            </Link>
           </div>
           <span className="text-[10px] text-muted-foreground font-mono truncate">{member.email}</span>
         </div>
@@ -415,33 +426,16 @@ export const userManagementColumns = (
 
       return (
         <div className="flex items-center gap-2 justify-end">
-          <UserPermissionsSheet
-            user={{
-              uid: member.id,
-              displayName: member.name,
-              name: member.name,
-              email: member.email,
-              role: member.role === 'admin' ? 'admin' : 'user',
-              designation: member.role,
-              branchId: member.branchId,
-              branchCode: member.branchCode,
-              createdBy: member.createdBy,
-              assignedDuties: member.assignedDuties,
-              assignedPresetId: member.assignedPresetId,
-              status: member.status,
-            }}
-            isTeamMemberRecord={true}
-            trigger={
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8 rounded-xl shadow-sm hover:border-primary hover:text-primary text-primary/80"
-                title="Manage Duties & Permissions"
-              >
-                <ShieldCheck className="h-4 w-4" />
-              </Button>
-            }
-          />
+          <Link href={`/dashboard/user-management/permissions/${member.id}`}>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 rounded-xl shadow-sm hover:border-primary hover:text-primary text-primary/80"
+              title="Open Full-Screen Permission Management"
+            >
+              <ShieldCheck className="h-4 w-4" />
+            </Button>
+          </Link>
           <EmployeeDocumentsDialog
             employee={pseudoEmployee}
             trigger={

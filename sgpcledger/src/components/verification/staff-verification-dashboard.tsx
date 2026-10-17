@@ -1,6 +1,7 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -479,6 +480,7 @@ export function StaffVerificationDashboard() {
               <TableRow>
                 <TableHead className="w-12 text-center font-bold text-xs">Sr.</TableHead>
                 <TableHead className="font-bold text-xs">Staff Name</TableHead>
+                <TableHead className="font-bold text-xs">Signup Code</TableHead>
                 <TableHead className="font-bold text-xs">Staff ID</TableHead>
                 <TableHead className="font-bold text-xs">Branch / Institution</TableHead>
                 <TableHead className="font-bold text-xs">Designation</TableHead>
@@ -502,6 +504,15 @@ export function StaffVerificationDashboard() {
                     </TableCell>
                     <TableCell className="font-black text-slate-900 text-xs">
                       {emp.name}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs">
+                      {emp.signupCode ? (
+                        <Badge variant="outline" className="font-mono font-black text-indigo-700 bg-indigo-50 border-indigo-200">
+                          {emp.signupCode}
+                        </Badge>
+                      ) : (
+                        <span className="text-slate-400 font-bold italic text-[11px]">Auto</span>
+                      )}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {emp.canonicalStaffId ? (
@@ -603,7 +614,19 @@ export function StaffVerificationDashboard() {
                           }
                         />
 
-                        {/* 6. View Verification Audit Trail */}
+                        {/* 6. Dedicated Full-Screen Permissions */}
+                        <Link href={`/dashboard/user-management/permissions/${emp.userId || emp.id}`}>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-[11px] font-bold text-primary border-primary/30 hover:bg-primary/10 rounded-lg"
+                            title={`Configure full-screen permissions for ${emp.name}`}
+                          >
+                            <ShieldCheck className="h-3 w-3 mr-1 text-primary" /> Permissions
+                          </Button>
+                        </Link>
+
+                        {/* 7. View Verification Audit Trail */}
                         <Button
                           variant="ghost"
                           size="sm"

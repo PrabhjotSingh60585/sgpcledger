@@ -1,4 +1,5 @@
 import type { ReadWriteEditPermissions, GranularPermissionMap, BranchPermissionBoundaries } from '@/lib/types';
+import { isTeachingStaff } from '@/lib/permission-presets';
 
 export interface SubModuleDefinition {
   id: string;
@@ -307,14 +308,74 @@ export function checkGranularPermission(params: {
   return Object.values(userMod).some((sub) => sub[action] === true);
 }
 
-function isTeachingStaff(roleOrDesig?: string): boolean {
-  if (!roleOrDesig) return false;
-  const normalized = roleOrDesig.toLowerCase();
-  const TEACHING_KEYWORDS = [
-    'teacher', 'teaching', 'faculty', 'lecturer', 'professor', 'instructor',
-    'educator', 'academic', 'pgt', 'tgt', 'prt', 'ntt', 'headmaster',
-    'headmistress', 'principal', 'vice principal', 'incharge', 'dpe',
-    'tabla', 'music', 'vocalist', 'art & craft'
-  ];
-  return TEACHING_KEYWORDS.some((kw) => normalized.includes(kw));
-}
+/**
+ * Clear Definition of Institutional Permission Inheritance:
+ * 1. Super Admin / Executive: Top of hierarchy. Unrestricted global access across all branches, modules, and audits.
+ * 2. Admin Branch Ceiling (Boundaries): Configured by Admin for each Branch. Defines the maximum permissible ceiling (R/W/E) for each module and submodule.
+ * 3. Branch Administration: Can manage staff records and permissions strictly within their authorized branch. Cannot allocate any permission that exceeds the Admin Branch Ceiling.
+ * 4. Staff Member: Inherits permissions explicitly assigned by their Branch within the Admin Ceiling. Non-teaching staff are blocked from academic modules.
+ */
+export const PERMISSION_INHERITANCE_RULES = [
+  {
+    level: 1,
+    title: 'Super Admin / Executive Global Authority',
+    description: 'Root system authority. Global Read, Write, and Edit access across all branches, audits, and configuration matrices.',
+  },
+  {
+    level: 2,
+    title: 'Admin Branch Permission Boundary (Ceiling)',
+    description: 'Central Admin sets the ceiling for each branch. A branch can NEVER assign Write or Edit permissions if the Admin ceiling has disabled them.',
+  },
+  {
+    level: 3,
+    title: 'Branch Management Scope',
+    description: 'Branch administrators may assign permissions only for staff within their authorized branch. Cross-branch permission modification is strictly prohibited.',
+  },
+  {
+    level: 4,
+    title: 'Staff Member Assigned Rights',
+    description: 'Individual staff members receive explicit Slide Access, Read, Write, and Edit permissions strictly scoped to their assigned branch data.',
+  },
+];
+
+/**
+ * Clear Definition of Permission Conflict Resolution Rules:
+ * 1. Slide / Module Access Disabled: Disabling Slide / Module Access immediately revokes all Read, Write, and Edit permissions for that module.
+ * 2. Module Access Enabled: Automatically enables Read Access scoped to the staff member\'s assigned branch.
+ * 3. Read Access Pre-requisite: Write and Edit permissions require Read Access. If Read Access is disabled, Write and Edit are automatically disabled.
+ * 4. Write & Edit Independence: Write (create records) and Edit (modify records) are independently configurable and NEVER automatically granted when Read is enabled.
+ * 5. Ceiling Conflict (Clamping): If a staff member is assigned Write or Edit, but the Admin Branch Boundary disables it, the Admin Boundary strictly overrides and disables it.
+ * 6. Academic Role Barrier: Non-teaching staff cannot access academic modules (timetables, homework diaries, student certificates), even if accidentally toggled.
+ * 7. Self-Modification Prevention: Staff members can never modify or elevate their own permissions or roles.
+ */
+export const PERMISSION_CONFLICT_RULES = [
+  {
+    rule: 'Module Access Revocation',
+    summary: 'Disabling Slide/Module Access immediately disables and revokes Read, Write, and Edit access for all submodules in that module.',
+  },
+  {
+    rule: 'Automatic Read Access',
+    summary: 'Enabling Slide/Module Access automatically enables Read Access for that module, scoped to the user\'s assigned branch.',
+  },
+  {
+    rule: 'Independent Write & Edit',
+    summary: 'Write (create) and Edit (update) are strictly independent controls. Enabling Read Access NEVER enables Write or Edit automatically.',
+  },
+  {
+    rule: 'Read Dependency',
+    summary: 'Write and Edit require active Read Access. Disabling Read Access instantly turns off both Write and Edit.',
+  },
+  {
+    rule: 'Admin Ceiling Precedence',
+    summary: 'Admin Branch Boundary strictly caps permissions. If Admin revokes Write or Edit for a branch, no staff member in that branch can be granted it.',
+  },
+  {
+    rule: 'Academic Role Barrier',
+    summary: 'Non-teaching designations cannot access academic diary, timetable, and student certificates.',
+  },
+  {
+    rule: 'Zero Self-Elevation',
+    summary: 'Users can never edit or elevate their own permissions or security clearance.',
+  },
+];
+

@@ -626,6 +626,11 @@ export type Employee = {
     remarks?: string;
   }[];
   eightyNineDayCycles?: EightyNineDayCycle[];
+  // Branch-Prefixed Staff Signup Code
+  signupCode?: string;
+  signupStatus?: 'Not Registered' | 'Registered' | 'Inactive';
+  signupRedeemedAt?: string;
+  signupRedeemedBy?: string;
 };
 
 export type Salary = {

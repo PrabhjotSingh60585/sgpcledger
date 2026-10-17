@@ -212,18 +212,26 @@ service cloud.firestore {
           'name',
           'displayName',
           'branchCode',
+          'branchId',
           'staffCategory',
           'role',
           'email',
           'status',
-          'createdAt'
+          'createdAt',
+          'updatedAt',
+          'signupCode',
+          'employeeId',
+          'linkedEmployeeDocId',
+          'designation',
+          'phone',
+          'phoneNumber',
+          'verificationStatus',
+          'verificationRemarks'
         ]) &&
         request.resource.data.keys().hasAll([
           'uid',
           'name',
           'displayName',
-          'branchCode',
-          'staffCategory',
           'role',
           'email',
           'status',
@@ -232,10 +240,7 @@ service cloud.firestore {
         request.resource.data.uid == userId &&
         request.resource.data.role == 'user' &&
         request.resource.data.status == 'active' &&
-        request.resource.data.email == request.auth.token.email.lower() &&
-        request.resource.data.branchCode is string &&
-        request.resource.data.branchCode.size() > 0 &&
-        request.resource.data.branchCode.size() <= 32
+        request.resource.data.email == request.auth.token.email.lower()
       );
       allow update: if isSuperAdmin() || (
         isActiveUser() && request.auth.uid == userId &&

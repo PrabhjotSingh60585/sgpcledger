@@ -41,6 +41,7 @@ import { BulkUpdateStaffDossierDialog } from '@/components/staff-documents/bulk-
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 import { ProfileUpdatesApprovalTab } from '@/components/staff-documents/profile-updates-approval-tab';
 import { StaffVerificationDashboard } from '@/components/verification/staff-verification-dashboard';
+import { DownloadSignupCodesDialog } from '@/components/staff-documents/download-signup-codes-dialog';
 import type { StaffDocument, StaffDocumentType } from '@/lib/types';
 import { format, parseISO, isValid } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -194,6 +195,7 @@ export function StaffDocumentsClient() {
               <span>Onboard Staff User</span>
             </Button>
           </Link>
+          <DownloadSignupCodesDialog />
           <BulkUpdateStaffDossierDialog />
           <AddStaffDossierDialog />
           <UploadStaffDocumentDialog />
@@ -761,6 +763,7 @@ export function StaffDocumentsClient() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <DownloadSignupCodesDialog />
               <AddStaffDossierDialog />
             </div>
           </div>
@@ -798,7 +801,14 @@ export function StaffDocumentsClient() {
                       </Badge>
                     </div>
                     <CardTitle className="text-base font-black text-foreground flex items-center justify-between">
-                      <span>{emp.name}</span>
+                      <div className="flex items-center gap-2">
+                        <span>{emp.name}</span>
+                        {emp.signupCode && (
+                          <Badge variant="outline" className="font-mono text-[9px] font-black uppercase text-indigo-700 bg-indigo-50 border-indigo-200">
+                            {emp.signupCode}
+                          </Badge>
+                        )}
+                      </div>
                       {emp.amritdhariStatus === 'Amritdhari' && (
                         <Badge className="bg-indigo-500/15 text-indigo-700 text-[8px] font-black uppercase py-0">
                           Amritdhari

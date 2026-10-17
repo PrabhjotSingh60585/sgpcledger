@@ -24,8 +24,7 @@ export default function StaffLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
-  const [branchCode, setBranchCode] = useState('');
-  const [staffCategory, setStaffCategory] = useState('Teaching');
+  const [signupCode, setSignupCode] = useState('');
 
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -91,34 +90,39 @@ export default function StaffLoginPage() {
     const cleanEmail = email.trim().toLowerCase();
 
     if (isSignUp) {
-        const normalizedBranchCode = branchCode.trim().toUpperCase();
-        // Validation for signup
-        if (!normalizedBranchCode) {
-            toast({ variant: 'destructive', title: 'Invalid Branch Code', description: 'Please enter a valid branch code for signup security.' });
+        const normalizedSignupCode = signupCode.trim().toUpperCase();
+        if (!normalizedSignupCode) {
+            toast({ variant: 'destructive', title: 'Staff Signup Code Required', description: 'Please enter your unique Staff Signup Code (e.g. BAS01, NAB02).' });
             setIsSubmitting(false);
             return;
         }
 
         try {
-            const cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-            await setDoc(doc(firestore, 'users', cred.user.uid), {
-                uid: cred.user.uid,
-                name,
-                displayName: name,
-                branchCode: normalizedBranchCode,
-                staffCategory,
-                role: 'user', // default staff role
+            const res = await fetch('/api/auth/staff-signup', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                signupCode: normalizedSignupCode,
                 email: cleanEmail,
-                status: 'active',
-                createdAt: new Date().toISOString()
+                password,
+                name: name.trim() || undefined,
+              }),
             });
 
-            toast({ title: 'Staff Signup Successful ✅', description: `Welcome, ${name}.` });
+            const data = await res.json();
+            if (!res.ok || !data.success) {
+              throw new Error(data.error || 'Staff registration could not be completed.');
+            }
+
+            // Sign in with the created credentials to establish client session
+            await signInWithEmailAndPassword(auth, cleanEmail, password);
+
+            toast({ title: 'Staff Registration Successful ✅', description: data.message || `Welcome to SGPC LedgerLink.` });
             router.push('/dashboard');
         } catch (err: any) {
             let friendlyError = err.message || 'Could not create account.';
             if (friendlyError.includes('email-already-in-use') || friendlyError.includes('email already exists') || err?.code === 'auth/email-already-in-use') {
-              friendlyError = 'User already exists with this email address. Please sign in instead.';
+              friendlyError = 'An account with this email address already exists. Please sign in instead.';
             } else {
               friendlyError = friendlyError.replace(/Firebase.*?: /ig, '');
             }
@@ -285,39 +289,28 @@ export default function StaffLoginPage() {
               {isSignUp && (
                   <>
                       <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Full Name</Label>
+                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Signup Code *</Label>
                         <Input
                           type="text"
-                          placeholder="Staff Name"
-                          value={name}
-                          onChange={e => setName(e.target.value)}
+                          placeholder="e.g. BAS01, NAB02"
+                          value={signupCode}
+                          onChange={e => setSignupCode(e.target.value.toUpperCase())}
                           required
                           disabled={isSubmitting}
-                          className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
+                          className="h-12 rounded-xl text-white placeholder:text-white/20 font-mono font-bold tracking-wider"
                           style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
                         />
+                        <p className="text-[10px] text-emerald-400/80 font-medium">
+                          Enter your unique branch-prefixed signup code provided by your Branch Manager / HR Desk.
+                        </p>
                       </div>
                       <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Category</Label>
-                        <Select value={staffCategory} onValueChange={setStaffCategory} disabled={isSubmitting}>
-                          <SelectTrigger className="h-12 rounded-xl text-white font-medium bg-[#10b9890a] border border-[#10b98938]">
-                            <SelectValue placeholder="Select Category" />
-                          </SelectTrigger>
-                          <SelectContent className="bg-[#030a05] text-white border-[#10b98938]">
-                            <SelectItem value="Teaching">Teaching</SelectItem>
-                            <SelectItem value="Non-Teaching">Non-Teaching</SelectItem>
-                            <SelectItem value="Other Facility">Other Facility</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Branch Code (Security)</Label>
+                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Full Name (Optional)</Label>
                         <Input
                           type="text"
-                          placeholder="e.g. BAS"
-                          value={branchCode}
-                          onChange={e => setBranchCode(e.target.value)}
-                          required
+                          placeholder="Your official name"
+                          value={name}
+                          onChange={e => setName(e.target.value)}
                           disabled={isSubmitting}
                           className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
                           style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
@@ -365,7 +358,7 @@ export default function StaffLoginPage() {
                 <Button
                   id="staff-auth-btn"
                   type="submit"
-                  disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked) || !email || !password || (isSignUp && (!name || !branchCode))}
+                  disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked) || !email || !password || (isSignUp && !signupCode.trim())}
                   className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
                   style={{ background: 'linear-gradient(135deg, #059669 0%, #10b981 50%, #0d9488 100%)', boxShadow: '0 8px 32px rgba(16,185,129,0.35)' }}
                 >

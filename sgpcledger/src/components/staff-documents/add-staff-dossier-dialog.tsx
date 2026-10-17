@@ -693,6 +693,8 @@ export function AddStaffDossierDialog({ employeeToEdit, trigger, onSuccess, isSe
         carriedForwardLeaves: matchedEmp?.carriedForwardLeaves ?? 0,
         leaveBalanceYear: matchedEmp?.leaveBalanceYear ?? new Date().getFullYear(),
         leaveNotes: matchedEmp?.leaveNotes || undefined,
+        signupCode: matchedEmp?.signupCode || undefined,
+        signupStatus: matchedEmp?.signupStatus || (matchedEmp?.userId ? 'Registered' : 'Not Registered'),
       };
 
       if (matchedEmp) {

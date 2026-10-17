@@ -1,0 +1,302 @@
+import { NextResponse } from 'next/server';
+import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
+import { firebaseConfig } from '@/firebase/config';
+
+// Simple in-memory rate limiting map for signup attempts: IP or signup code
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(key: string, limit = 10, windowMs = 60000): boolean {
+  const now = Date.now();
+  const record = rateLimitMap.get(key);
+  if (!record || record.resetAt < now) {
+    rateLimitMap.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (record.count >= limit) {
+    return false;
+  }
+  record.count++;
+  return true;
+}
+
+/**
+ * POST /api/auth/staff-signup
+ * Body: { signupCode: string, email: string, password: string, name?: string, phone?: string }
+ *
+ * Atomically validates and redeems a branch-prefix signup code (e.g., BAS01),
+ * links the created user directly with the existing Employee Dossier record,
+ * assigns correct branch and permissions, marks the code redeemed, and returns user info.
+ */
+export async function POST(req: Request) {
+  try {
+    const ip = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'unknown-ip';
+    if (!checkRateLimit(`signup-ip:${ip}`, 15, 60000)) {
+      return NextResponse.json(
+        { success: false, error: 'Too many signup attempts. Please wait a minute and try again.' },
+        { status: 429 }
+      );
+    }
+
+    let body: any = {};
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ success: false, error: 'Invalid JSON request payload.' }, { status: 400 });
+    }
+
+    const { signupCode, email, password, name, phone } = body;
+
+    if (!signupCode || typeof signupCode !== 'string' || !signupCode.trim()) {
+      return NextResponse.json(
+        { success: false, error: 'Staff Signup Code is required (e.g. BAS01).' },
+        { status: 400 }
+      );
+    }
+
+    if (!email || !email.includes('@')) {
+      return NextResponse.json(
+        { success: false, error: 'A valid email address is required.' },
+        { status: 400 }
+      );
+    }
+
+    if (!password || password.length < 6) {
+      return NextResponse.json(
+        { success: false, error: 'Password must be at least 6 characters long.' },
+        { status: 400 }
+      );
+    }
+
+    const cleanCode = signupCode.trim().toUpperCase();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!checkRateLimit(`signup-code:${cleanCode}`, 5, 60000)) {
+      return NextResponse.json(
+        { success: false, error: 'Too many attempts with this signup code. Please try again later.' },
+        { status: 429 }
+      );
+    }
+
+    const adminDb = getAdminDb();
+    if (!adminDb) {
+      return NextResponse.json(
+        { success: false, error: 'Database service is currently initializing. Please try again.' },
+        { status: 503 }
+      );
+    }
+
+    // 1. Find employee by signupCode
+    const employeeQuery = await adminDb
+      .collection('employees')
+      .where('signupCode', '==', cleanCode)
+      .limit(1)
+      .get();
+
+    if (employeeQuery.empty) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Invalid signup code "${cleanCode}". Please verify your code with your Branch Manager or HR Desk.`,
+        },
+        { status: 404 }
+      );
+    }
+
+    const employeeDoc = employeeQuery.docs[0];
+    const employeeData = employeeDoc.data();
+    const employeeId = employeeDoc.id;
+
+    // Check status
+    if (employeeData.status && employeeData.status.toLowerCase() === 'inactive') {
+      return NextResponse.json(
+        { success: false, error: 'This staff record is currently inactive. Contact your Branch Administrator.' },
+        { status: 403 }
+      );
+    }
+
+    // Check if already redeemed
+    if (employeeData.signupStatus === 'Registered' || employeeData.signupRedeemedAt || employeeData.userId) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Signup code "${cleanCode}" has already been redeemed and linked to an account. Please sign in instead.`,
+        },
+        { status: 409 }
+      );
+    }
+
+    // 2. Create the Firebase Auth account
+    let finalUid = '';
+    const cleanName = (name || employeeData.name || cleanEmail.split('@')[0]).trim();
+    const cleanPhone = (phone || employeeData.phoneNumber || employeeData.phone || '').trim();
+
+    try {
+      const adminAuth = getAdminAuth();
+      if (adminAuth) {
+        const userRecord = await adminAuth.createUser({
+          email: cleanEmail,
+          password: password,
+          displayName: cleanName,
+          phoneNumber: cleanPhone ? (cleanPhone.startsWith('+') ? cleanPhone : `+91${cleanPhone.replace(/^0+/, '')}`) : undefined,
+        });
+        finalUid = userRecord.uid;
+      }
+    } catch (authErr: any) {
+      if (authErr?.code === 'auth/email-already-exists' || authErr?.message?.includes('email-already-in-use')) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'An account with this email address already exists. Please sign in instead.',
+          },
+          { status: 409 }
+        );
+      }
+      console.warn('[Staff Signup Admin Auth Notice, trying REST API]:', authErr?.message);
+    }
+
+    // REST API fallback
+    if (!finalUid) {
+      const apiKey = firebaseConfig.apiKey;
+      const signUpUrl = `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${apiKey}`;
+      const signUpRes = await fetch(signUpUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: cleanEmail,
+          password: password,
+          displayName: cleanName,
+          returnSecureToken: true,
+        }),
+      });
+
+      const signUpData = await signUpRes.json();
+      if (signUpRes.ok && signUpData.localId) {
+        finalUid = signUpData.localId;
+      } else if (signUpData?.error?.message === 'EMAIL_EXISTS') {
+        return NextResponse.json(
+          {
+            success: false,
+            error: 'An account with this email address already exists. Please sign in instead.',
+          },
+          { status: 409 }
+        );
+      } else {
+        return NextResponse.json(
+          {
+            success: false,
+            error: signUpData?.error?.message || 'Could not create authentication credentials.',
+          },
+          { status: 500 }
+        );
+      }
+    }
+
+    // 3. Perform atomic transaction to redeem code and link accounts
+    const nowIso = new Date().toISOString();
+    const branchId = employeeData.branchId || '';
+    const branchCode = employeeData.branchCode || cleanCode.replace(/\d+$/, '');
+    const canonicalStaffId = employeeData.employeeId || employeeData.staffId || cleanCode;
+
+    await adminDb.runTransaction(async (transaction) => {
+      const empRef = adminDb.collection('employees').doc(employeeId);
+      const userRef = adminDb.collection('users').doc(finalUid);
+      const teamRef = adminDb.collection('teamMembers').doc(finalUid);
+
+      const latestEmpSnap = await transaction.get(empRef);
+      if (!latestEmpSnap.exists) {
+        throw new Error('Staff record no longer exists.');
+      }
+      const latestEmp = latestEmpSnap.data()!;
+      if (latestEmp.signupStatus === 'Registered' || latestEmp.signupRedeemedAt || latestEmp.userId) {
+        throw new Error('Signup code was just redeemed by another session.');
+      }
+
+      // Mark employee redeemed
+      transaction.update(empRef, {
+        userId: finalUid,
+        userEmail: cleanEmail,
+        hasUserAccount: true,
+        signupStatus: 'Registered',
+        signupRedeemedAt: nowIso,
+        signupRedeemedBy: finalUid,
+        verificationStatus: 'verified',
+        onboardedAt: nowIso,
+      });
+
+      // Create / update user document
+      transaction.set(userRef, {
+        uid: finalUid,
+        email: cleanEmail,
+        name: cleanName,
+        displayName: cleanName,
+        role: 'user',
+        status: 'active',
+        branchId,
+        branchCode,
+        employeeId: canonicalStaffId,
+        linkedEmployeeDocId: employeeId,
+        signupCode: cleanCode,
+        designation: employeeData.designation || 'Staff Member',
+        phone: cleanPhone || undefined,
+        phoneNumber: cleanPhone || undefined,
+        verificationStatus: 'verified',
+        verificationRemarks: `Registered via Staff Signup Code (${cleanCode}) linked to ${employeeData.name || 'Dossier'}`,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      }, { merge: true });
+
+      // Create / update teamMembers document
+      transaction.set(teamRef, {
+        id: finalUid,
+        name: cleanName,
+        email: cleanEmail,
+        role: employeeData.designation || 'Staff',
+        branchId,
+        branchCode,
+        employeeId: canonicalStaffId,
+        linkedEmployeeDocId: employeeId,
+        signupCode: cleanCode,
+        status: 'active',
+        createdAt: nowIso,
+      }, { merge: true });
+    });
+
+    // 4. Record Audit Log
+    void adminDb.collection('audit_logs').add({
+      userId: finalUid,
+      userEmail: cleanEmail,
+      role: 'user',
+      branchId: branchId || null,
+      action: 'USER_CREATED',
+      resource: 'staff_signup_code',
+      resourceId: cleanCode,
+      success: true,
+      details: {
+        staffName: employeeData.name,
+        employeeId,
+        signupCode: cleanCode,
+        method: 'branch_prefix_signup_code',
+      },
+      timestamp: new Date(),
+    }).catch(() => {});
+
+    return NextResponse.json({
+      success: true,
+      message: `Welcome, ${cleanName}! Your staff account has been registered and linked to your staff dossier.`,
+      staff: {
+        name: employeeData.name,
+        designation: employeeData.designation,
+        branchId,
+        branchCode,
+        signupCode: cleanCode,
+        employeeId,
+      },
+    });
+  } catch (error: any) {
+    console.error('[Staff Signup Code API Error]:', error);
+    return NextResponse.json(
+      { success: false, error: error.message || 'An error occurred during staff signup.' },
+      { status: 500 }
+    );
+  }
+}

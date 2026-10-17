@@ -79,6 +79,7 @@ import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-d
 import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
 import { LinkStaffAccountDialog } from '@/components/staff-documents/link-staff-account-dialog';
+import { DownloadSignupCodesDialog } from '@/components/staff-documents/download-signup-codes-dialog';
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { EightyNineDaySchedulerDialog } from '@/components/salary/eighty-nine-day-scheduler-dialog';
 import { calculate89DayEndDate, format89DayShortDate } from '@/lib/eighty-nine-days';
@@ -1169,6 +1170,7 @@ Identify any staff members with missing or invalid records and generate a struct
             <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Identity, scale, grade..." value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} className="pl-10 h-11 w-52 rounded-2xl bg-white border-none shadow-inner font-bold text-slate-900" /></div>
             {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
               <div className="flex gap-3">
+                <DownloadSignupCodesDialog />
                 <ImportEmployeesDialog />
                 <AddStaffDossierDialog />
               </div>
@@ -1203,8 +1205,38 @@ Identify any staff members with missing or invalid records and generate a struct
                         {(employee.name || "?").charAt(0)}
                       </div>
                       <div className="flex flex-col">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-black text-sm uppercase text-slate-800">{employee.name}</span>
+                          {employee.userId ? (
+                            <Link href={`/dashboard/user-management/permissions/${employee.userId}`}>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-6 px-2 rounded-lg text-[9px] font-black uppercase tracking-wider border-primary/30 text-primary hover:bg-primary/10 gap-1 shadow-2xs"
+                                title={`Open dedicated full-screen permissions for ${employee.name}`}
+                              >
+                                <ShieldCheck className="h-3 w-3 text-primary" />
+                                <span>Manage Permissions</span>
+                              </Button>
+                            </Link>
+                          ) : (
+                            <Link href={`/dashboard/user-management/permissions/${employee.id}`}>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                className="h-6 px-2 rounded-lg text-[9px] font-black uppercase tracking-wider border-slate-300 text-slate-600 hover:bg-slate-100 gap-1 shadow-2xs"
+                                title={`Configure full-screen permissions for ${employee.name} (Staff ID: ${employee.employeeId || employee.id})`}
+                              >
+                                <ShieldCheck className="h-3 w-3 text-slate-600" />
+                                <span>Manage Permissions</span>
+                              </Button>
+                            </Link>
+                          )}
+                          {employee.signupCode && (
+                            <Badge variant="outline" className="text-[9px] font-mono font-black uppercase bg-indigo-50/80 text-indigo-700 border-indigo-300 h-4 px-1.5" title={`Staff Signup Code: ${employee.signupCode} (${employee.signupStatus || (employee.userId ? 'Registered' : 'Not Registered')})`}>
+                              {employee.signupCode}
+                            </Badge>
+                          )}
                           {/* Verification Workflow Status Badge */}
                           {employee.verificationStatus === 'Fully Verified' ? (
                             <Badge className="text-[8px] font-black uppercase bg-emerald-600 text-white h-4 px-1.5 shadow-sm">

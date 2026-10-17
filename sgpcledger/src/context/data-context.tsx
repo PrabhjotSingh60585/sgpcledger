@@ -23,6 +23,7 @@ import {
 } from '@/lib/user-identity-resolver';
 import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
 import { saveBiometricDataAction, clearBiometricDataAction } from '@/app/actions';
+import { extractBranchPrefix, getNextSignupCodeForBranch } from '@/lib/staff-signup-codes';
 
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
@@ -1638,7 +1639,31 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const updateBankDetail = React.useCallback(async (id: string, d: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'bank_details', id), d); }, [db, branchRootId]);
   const deleteBankDetail = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'bank_details', id)); }, [db, branchRootId]);
 
-  const addEmployeesBatch = React.useCallback(async (es: any[]) => { if (db && branchRootId) { const batch = writeBatch(db); es.forEach(e => { const id = uuidv4(); batch.set(doc(db, 'employees', id), { ...sanitizeUpdate(e), id, branchId: branchRootId }); }); await batch.commit(); } }, [db, branchRootId, sanitizeUpdate]);
+  const addEmployeesBatch = React.useCallback(async (es: any[]) => {
+    if (db && branchRootId) {
+      const batch = writeBatch(db);
+      const branchObj = branches?.find(b => b.id === branchRootId || b.branchId === branchRootId);
+      const branchPrefix = extractBranchPrefix(branchRootId, branchObj);
+      const usedCodes = new Set<string>();
+
+      es.forEach(e => {
+        const id = uuidv4();
+        let signupCode = e.signupCode;
+        if (!signupCode || typeof signupCode !== 'string' || !signupCode.trim()) {
+          signupCode = getNextSignupCodeForBranch(branchPrefix, employees || [], usedCodes);
+        }
+        usedCodes.add(signupCode.toUpperCase());
+        batch.set(doc(db, 'employees', id), {
+          ...sanitizeUpdate(e),
+          id,
+          branchId: branchRootId,
+          signupCode: signupCode.toUpperCase(),
+          signupStatus: e.userId ? 'Registered' : 'Not Registered',
+        });
+      });
+      await batch.commit();
+    }
+  }, [db, branchRootId, branches, employees, sanitizeUpdate]);
   const lockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: true })); await batch.commit(); } }, [db, employees]);
   const unlockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: false })); await batch.commit(); } }, [db, employees]);
   const deleteSalary = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salaries', id)); }, [db]);
