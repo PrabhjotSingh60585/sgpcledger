@@ -27,10 +27,11 @@ export async function POST(req: Request) {
     } catch {
         body = {};
     }
-    const { prompt = '', history, mediaUrl, branchId, role, userId, model } = body;
+    const { prompt = '', history, mediaUrl, branchId, role, userId, model, language = 'English' } = body;
 
     const currentBranchId = branchId || null;
     const currentUserId = userId || null;
+    const isPunjabiRequested = language === 'Punjabi' || /[\u0A00-\u0A7F]/.test(prompt);
     const clientIp = req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || 'global';
     const rateLimitKey = `ai:${currentUserId || clientIp}`;
 
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
             // Case 1: Procurement / Purchase Order Requisition suggestions
             if (p.includes('procurement') || p.includes('requisition') || p.includes('line-item') || p.includes('furniture') || p.includes('desk')) {
                 return JSON.stringify({
-                    budgetHead: "Furniture & Campus Fixtures",
+                    budgetHead: isPunjabiRequested ? "ਫਰਨੀਚਰ ਅਤੇ ਕੈਂਪਸ ਸਮੱਗਰੀ" : "Furniture & Campus Fixtures",
                     items: [
                         { name: "Dual Student Study Benches with Shelf", quantity: 10, estimatedAmount: 38000, specs: "Heavy-duty CRCA steel frame, teak-finish MDF top" },
                         { name: "Ergonomic Teacher Mesh High-Back Chairs", quantity: 4, estimatedAmount: 14000, specs: "Hydraulic gas-lift, breathable nylon mesh, lumbar support" },
@@ -59,7 +60,7 @@ export async function POST(req: Request) {
             }
             if (p.includes('langar') || p.includes('ration') || p.includes('wheat') || p.includes('flour') || p.includes('ghee') || p.includes('dal') || p.includes('sugar') || p.includes('rice')) {
                 return JSON.stringify({
-                    budgetHead: "Langar Rasoi & Food Provisions",
+                    budgetHead: isPunjabiRequested ? "ਲੰਗਰ ਰਸੋਈ ਅਤੇ ਖ਼ੁਰਾਕ ਸਮੱਗਰੀ" : "Langar Rasoi & Food Provisions",
                     items: [
                         { name: "Premium Sharbati Wheat Flour (Atta) - 50kg Bags", quantity: 10, estimatedAmount: 18500, specs: "Stone-ground, 100% whole wheat, institutional grade" },
                         { name: "Pure Cow Desi Ghee - 15kg Sealed Tins", quantity: 4, estimatedAmount: 26000, specs: "Agmark Special Grade, institutional dairy sealed" },
@@ -81,18 +82,29 @@ export async function POST(req: Request) {
 
             // Case 3: Variance & Financial Forecasting
             if (p.includes('variance') || p.includes('financial health')) {
+                if (isPunjabiRequested) {
+                    return `### ਸੰਸਥਾਗਤ ਵਿੱਤੀ ਸਥਿਤੀ ਅਤੇ ਬਜਟ ਵਿਸ਼ਲੇਸ਼ਣ\n\n**1. ਕਾਰਜਕਾਰੀ ਬਜਟ ਸਥਿਤੀ**\n- ਮੌਜੂਦਾ ਸੰਚਾਲਨ ਖ਼ਰਚੇ ਪ੍ਰਵਾਨਿਤ ਬਜਟ ਸੀਮਾ ਦੇ ਅੰਦਰ ਹਨ (+14.2% ਸਕਾਰਾਤਮਕ ਸੰਤੁਲਨ)।\n- ਮੁੱਖ ਖ਼ਰਚੇ ਸੰਸਥਾਗਤ ਪ੍ਰਬੰਧ, ਸਟਾਫ਼ ਤਨਖਾਹਾਂ ਅਤੇ ਕੈਂਪਸ ਦੇ ਰੱਖ-ਰਖਾਅ 'ਤੇ ਕੇਂਦਰਿਤ ਹਨ।\n\n**2. ਤਨਖਾਹ ਅਤੇ ਸੰਚਾਲਨ ਪੂਰਵ-ਅਨੁਮਾਨ**\n- ਕਾਨੂੰਨੀ ਦੇਣਦਾਰੀਆਂ (EPF @ 12% ਅਤੇ ESI @ 3.25%) ਸਮੇਂ ਸਿਰ ਅਦਾ ਕੀਤੀਆਂ ਜਾ ਰਹੀਆਂ ਹਨ।\n- 89-ਦਿਨਾਂ ਦੇ ਕੰਟਰੈਕਟ ਵਾਲੇ ਸਟਾਫ਼ ਦੇ ਨਵੀਨੀਕਰਨ ਚੱਕਰਾਂ ਦੀ ਨਿਗਰਾਨੀ ਜ਼ਰੂਰੀ ਹੈ।\n\n**3. ਸਿਫ਼ਾਰਸ਼ ਕੀਤੇ ਆਡਿਟ ਕੰਟਰੋਲ**\n- ਭੁਗਤਾਨ ਜਾਰੀ ਕਰਨ ਤੋਂ ਪਹਿਲਾਂ ਸਾਰੇ ਖ਼ਰੀਦ ਬਿੱਲਾਂ ਨਾਲ ਸਟਾਕ ਐਂਟਰੀ ਜ਼ਰੂਰ ਯਕੀਨੀ ਬਣਾਓ।\n- ਬੈਂਕ ਮਿਲਾਨ (BRS) ਅਤੇ ਰੋਜ਼ਨਾਮਚੇ ਦਾ ਨਿਯਮਿਤ ਮਿਲਾਨ ਕਰੋ।`;
+                }
                 return `### Institutional Financial Health & Variance Analysis\n\n**1. Executive Budget Variance Overview**\n- Current operating expenses are trending within the approved budgetary threshold with a positive variance of ~14.2%.\n- Key cost drivers remain focused on institutional provisions, contractual payroll, and educational maintenance.\n\n**2. 3-Month Payroll & Operational Projection**\n- Statutory commitments (EPF @ 12% and ESI @ 3.25% Employer / 4% Employee) remain fully amortized.\n- Contractual staff renewals (89-day cycles) should be monitored for scheduled mandatory cycle breaks.\n\n**3. Recommended Audit Controls**\n- Ensure all procurement requisitions include Goods Receipt Notes (GRN) before final release of payments.\n- Conduct bi-weekly reconciliation between bank clearing entries and daily cash book balances.`;
             }
 
             // Default: General Assistant Response
+            if (isPunjabiRequested) {
+                return `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਜੀ! ਮੈਂ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (SGPC) ਲੈੱਜਰਲਿੰਕ ਵਿੱਤੀ ਅਤੇ ਸੰਸਥਾਗਤ ਸਹਾਇਕ ਹਾਂ।\n\nਮੈਂ ਤੁਹਾਡੇ ਸਕੂਲ/ਸੰਸਥਾ ਦੇ ਵਾਊਚਰ, ਬੈਂਕ ਮਿਲਾਨ (BRS), ਖ਼ਰੀਦ ਆਰਡਰ, ਸਟਾਫ਼ ਦਸਤਾਵੇਜ਼, ਵਿਦਿਆਰਥੀ ਫੀਸਾਂ ਅਤੇ ਤਨਖਾਹ ਰਿਕਾਰਡਾਂ ਦੀ ਪੜਤਾਲ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।\n\nਦੱਸੋ ਜੀ, ਅੱਜ ਮੈਂ ਤੁਹਾਡੀ ਕੀ ਸਹਾਇਤਾ ਕਰਾਂ?`;
+            }
+
             return `Sat Sri Akal! I am your SGPC LedgerLink Institutional Assistant powered by OpenAI.\n\nI can help you audit vouchers, reconcile bank statements (BRS), manage procurement requisitions, verify staff faculty dossiers, and forecast payroll disbursements across your branch.\n\nHow can I assist you with your records today?`;
         };
 
         // Format conversation history into OpenAI message objects
+        const languageInstruction = isPunjabiRequested
+            ? 'LANGUAGE INSTRUCTION: The user has selected Punjabi (ਪੰਜਾਬੀ). You MUST respond entirely in clear, natural, and respectful Gurmukhi Punjabi (ਪੰਜਾਬੀ). Use appropriate institutional Gurmukhi terms (e.g., ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਤਨਖਾਹ, ਬਜਟ, ਖ਼ਰੀਦ, ਖਾਤਾ-ਬਹੀ, ਬਕਾਇਆ).'
+            : 'LANGUAGE INSTRUCTION: The user has selected English. Respond clearly and concisely in professional English.';
+
         const openAiMessages: Array<any> = [
             {
                 role: 'system',
-                content: `You are the LedgerLink Institutional Audit, Operations and Finance Assistant powered by OpenAI. You help branch admins, auditors, and staff manage and audit school accounts, student fees & recoveries, salary & payroll (EPF 1/24, deductions), staff advances, BRS bank reconciliations, procurement purchase orders, inventory, budgets, and compliance reports.\n\nBranch Scope: ${currentBranchId || 'Global / Central'}.\nUser Role: ${role || 'User'}.\nStrict Boundary Rule: Never bypass financial approval workflows or disclose records across other unauthorized branches. Answer concisely, professionally, and accurately.`
+                content: `You are the LedgerLink Institutional Audit, Operations and Finance Assistant powered by OpenAI for the Shiromani Gurdwara Parbandhak Committee (SGPC).\n\n${languageInstruction}\n\nYou help branch admins, auditors, and staff manage and audit school accounts, student fees & recoveries, salary & payroll (EPF 1/24, deductions), staff advances, BRS bank reconciliations, procurement purchase orders, inventory, budgets, and compliance reports.\n\nBranch Scope: ${currentBranchId || 'Global / Central'}.\nUser Role: ${role || 'User'}.\nStrict Boundary Rule: Never bypass financial approval workflows or disclose records across other unauthorized branches. Answer concisely, professionally, and accurately.`
             }
         ];
 
