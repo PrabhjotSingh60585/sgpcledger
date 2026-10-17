@@ -1,8 +1,8 @@
 'use client';
 
 import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
+import { jsPDF } from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import { format } from 'date-fns';
 
 export interface AuditReportData {
@@ -471,7 +471,15 @@ export function exportComprehensiveAuditPdf(data: AuditReportData, filename = 'S
     ['Audited Manager Expenses', `Rs. ${(data.totalExpenses || 0).toLocaleString('en-IN')}`, 'Operating Vouchers Checked'],
   ];
 
-  (doc as any).autoTable({
+  const renderTable = (options: any) => {
+    if (typeof (doc as any).autoTable === 'function') {
+      (doc as any).autoTable(options);
+    } else if (typeof autoTable === 'function') {
+      autoTable(doc, options);
+    }
+  };
+
+  renderTable({
     startY: curY,
     head: [['Financial Category', 'Audited Amount (Rs.)', 'Audit Trace Status']],
     body: summaryData,
@@ -482,7 +490,7 @@ export function exportComprehensiveAuditPdf(data: AuditReportData, filename = 'S
     margin: { left: 14, right: 14 },
   });
 
-  curY = (doc as any).lastAutoTable.finalY + 8;
+  curY = ((doc as any).lastAutoTable?.finalY || curY + 25) + 8;
 
   // 2. Staff Advances (Peshgi) Table
   if (data.advances && data.advances.length > 0) {
@@ -499,7 +507,7 @@ export function exportComprehensiveAuditPdf(data: AuditReportData, filename = 'S
       a.isOlderThan3Months ? 'OVERDUE' : 'REGULAR'
     ]);
 
-    (doc as any).autoTable({
+    renderTable({
       startY: curY,
       head: [['Sr.', 'Staff Name', 'Designation', 'Outstanding Advance', 'Overdue (>3 Mo)']],
       body: advRows,
@@ -510,7 +518,7 @@ export function exportComprehensiveAuditPdf(data: AuditReportData, filename = 'S
       margin: { left: 14, right: 14 },
     });
 
-    curY = (doc as any).lastAutoTable.finalY + 8;
+    curY = ((doc as any).lastAutoTable?.finalY || curY + 25) + 8;
   }
 
   // Check if we need new page for Fee / Statutory
@@ -534,7 +542,7 @@ export function exportComprehensiveAuditPdf(data: AuditReportData, filename = 'S
       s.balance === 0 ? 'Compliant' : 'Unpaid Balance'
     ]);
 
-    (doc as any).autoTable({
+    renderTable({
       startY: curY,
       head: [['Head / Act', 'Payable Amount', 'Amount Deposited', 'Balance Due', 'Status']],
       body: statRows,
@@ -545,7 +553,7 @@ export function exportComprehensiveAuditPdf(data: AuditReportData, filename = 'S
       margin: { left: 14, right: 14 },
     });
 
-    curY = (doc as any).lastAutoTable.finalY + 8;
+    curY = ((doc as any).lastAutoTable?.finalY || curY + 20) + 8;
   }
 
   // 4. Class-wise Student Fee Summary
@@ -569,7 +577,7 @@ export function exportComprehensiveAuditPdf(data: AuditReportData, filename = 'S
       `Rs. ${f.balance.toLocaleString('en-IN')}`
     ]);
 
-    (doc as any).autoTable({
+    renderTable({
       startY: curY,
       head: [['Class', 'Students', 'Total Due', 'Concession', 'Realized', 'Outstanding']],
       body: feeRows,
@@ -580,7 +588,7 @@ export function exportComprehensiveAuditPdf(data: AuditReportData, filename = 'S
       margin: { left: 14, right: 14 },
     });
 
-    curY = (doc as any).lastAutoTable.finalY + 12;
+    curY = ((doc as any).lastAutoTable?.finalY || curY + 30) + 12;
   }
 
   // Sign-off Block
@@ -805,7 +813,15 @@ export function generatePendingSalaryProformaPdf(
     `Rs. ${Math.round(e.totalPendingAmount || 0).toLocaleString('en-IN')}`,
   ]);
 
-  (doc as any).autoTable({
+  const renderTable = (options: any) => {
+    if (typeof (doc as any).autoTable === 'function') {
+      (doc as any).autoTable(options);
+    } else if (typeof autoTable === 'function') {
+      autoTable(doc, options);
+    }
+  };
+
+  renderTable({
     startY: curY,
     head: [['Sr.', 'Staff Name', 'Designation', 'Pending Months', 'F.Y.', 'Monthly Net', 'Total Due']],
     body: tableRows,
@@ -826,7 +842,7 @@ export function generatePendingSalaryProformaPdf(
     margin: { left: 14, right: 14 },
   });
 
-  const finalY = (doc as any).lastAutoTable.finalY + 15;
+  const finalY = ((doc as any).lastAutoTable?.finalY || curY + 40) + 15;
   const signY = finalY > 250 ? (doc.addPage(), 40) : Math.max(finalY, 260);
 
   doc.setDrawColor(203, 213, 225);

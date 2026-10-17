@@ -70,22 +70,22 @@ export default function PendingSalariesPage() {
     activeBranch?.branchName ||
     activeBranch?.displayName ||
     currentUserProfile?.branchName ||
-    'Baba Ajapal Singh Khalsa Public School, Nabha';
+    '';
 
   const [institutionName, setInstitutionName] = React.useState(defaultInstName);
   const [asOfDate, setAsOfDate] = React.useState(format(new Date(), 'dd-MM-yyyy'));
-  const [pendingMonthsStr, setPendingMonthsStr] = React.useState('August, September 2026');
+  const [pendingMonthsStr, setPendingMonthsStr] = React.useState('');
   const [financialYear, setFinancialYear] = React.useState('2025-26');
-  const [monthsCount, setMonthsCount] = React.useState(2);
+  const [monthsCount, setMonthsCount] = React.useState(1);
 
-  // Bank & Treasury Inputs
-  const [bankBalance, setBankBalance] = React.useState(5624195);
+  // Bank & Treasury Inputs (Blank / 0 initial state; populated from live branch records)
+  const [bankBalance, setBankBalance] = React.useState(0);
   const [govFunds, setGovFunds] = React.useState(0);
   const [urgentExpenses, setUrgentExpenses] = React.useState(0);
-  const [feeCollected, setFeeCollected] = React.useState(2723000);
-  const [feeUsedMonths, setFeeUsedMonths] = React.useState('April, May, June 2026');
+  const [feeCollected, setFeeCollected] = React.useState(0);
+  const [feeUsedMonths, setFeeUsedMonths] = React.useState('');
   const [sgpcGrant, setSgpcGrant] = React.useState(0);
-  const [sgpcUsedMonths, setSgpcUsedMonths] = React.useState('July 2026');
+  const [sgpcUsedMonths, setSgpcUsedMonths] = React.useState('');
   const [budgetDeficit, setBudgetDeficit] = React.useState(0);
 
   // Search & Status filters for Staff Roster

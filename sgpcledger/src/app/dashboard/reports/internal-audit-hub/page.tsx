@@ -78,74 +78,33 @@ export default function InternalAuditMakerPage() {
   const [auditFileName, setAuditFileName] = React.useState<string | null>(null);
   const [salaryFileName, setSalaryFileName] = React.useState<string | null>(null);
 
+  // Empty report template (no hardcoded reference historical data)
   const [auditData, setAuditData] = React.useState<AuditReportData>({
-    institutionName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
-    reportPeriod: 'July to September 2025 / Pending as of 30-09-2026',
-    auditDate: '02-10-2026',
-    auditorName: 'Shreyance Jain',
-    cashierName: 'Arpan Singh',
-    bankBalance: 5624195.19,
-    bankAccountNo: '922010023499724',
-    fees: [
-      { className: 'Playway', students: 9, oldDue: 88755, receivable: 31390, concession: 860, received: 56264, balance: 63021 },
-      { className: 'Nursery', students: 69, oldDue: 324239, receivable: 320027, concession: 9923, received: 429949, balance: 204394 },
-      { className: 'LKG', students: 70, oldDue: 322012, receivable: 358397, concession: 5340, received: 458525, balance: 216544 },
-      { className: 'UKG', students: 93, oldDue: 304775, receivable: 419296, concession: 105306, received: 580817, balance: 37948 },
-      { className: 'Class 1', students: 51, oldDue: 193321, receivable: 249716, concession: 9681, received: 373681, balance: 59675 },
-      { className: 'Class 2', students: 25, oldDue: 110412, receivable: 135211, concession: 885, received: 194221, balance: 50517 },
-      { className: 'Class 3', students: 38, oldDue: 235934, receivable: 226582, concession: 4154, received: 324761, balance: 133601 },
-      { className: 'Class 4', students: 31, oldDue: 73658, receivable: 192834, concession: 6872, received: 204221, balance: 55399 },
-      { className: 'Class 5', students: 27, oldDue: 133743, receivable: 190411, concession: 7787, received: 244938, balance: 71429 },
-      { className: 'Class 6', students: 17, oldDue: 83616, receivable: 127700, concession: 3300, received: 179600, balance: 28416 },
-    ],
-    totalFeeReceivable: 2251564,
-    totalFeeReceived: 3046977,
-    totalFeeBalance: 920944,
-    advances: [
-      { employeeName: 'Tejinder Kaur', designation: 'Principal', amount: 757196.12, isOlderThan3Months: false },
-      { employeeName: 'Ruksana', designation: 'Teacher', amount: 3481, isOlderThan3Months: false },
-      { employeeName: 'Saranjit Kaur', designation: 'Teacher', amount: 1000, isOlderThan3Months: false },
-      { employeeName: 'Arpan Singh', designation: 'Accountant', amount: 6954, isOlderThan3Months: false },
-      { employeeName: 'Leher Electricals', designation: 'Vendor', amount: 425.90, isOlderThan3Months: false },
-      { employeeName: 'New Zimidara Cement Store', designation: 'Vendor', amount: 2932, isOlderThan3Months: false },
-    ],
-    totalAdvance: 771989.02,
+    institutionName: '',
+    reportPeriod: '',
+    auditDate: format(new Date(), 'dd-MM-yyyy'),
+    auditorName: '',
+    cashierName: '',
+    bankBalance: 0,
+    bankAccountNo: '',
+    fees: [],
+    totalFeeReceivable: 0,
+    totalFeeReceived: 0,
+    totalFeeBalance: 0,
+    advances: [],
+    totalAdvance: 0,
     statutory: [
-      { head: 'EPF (EPF Act)', payable: 167967, paid: 268418, balance: 200 },
-      { head: 'ESI (ESI Act)', payable: 25780, paid: 40902, balance: 32 },
+      { head: 'EPF (EPF Act)', payable: 0, paid: 0, balance: 0 },
+      { head: 'ESI (ESI Act)', payable: 0, paid: 0, balance: 0 },
       { head: 'TDS (Income Tax)', payable: 0, paid: 0, balance: 0 },
     ],
-    fleet: [
-      { vehicleNo: 'PB11BK8914', vehicleName: 'Force Tempo Traveller', kilometers: 78, dieselLiters: 8, mileage: 9.75 },
-      { vehicleNo: 'PB 11 FB 2603', vehicleName: 'Tata Magic', kilometers: 3184, dieselLiters: 237.53, mileage: 13.40 },
-    ],
-    expenses: [
-      { name: 'Electricity Bill', managerAmount: 71740 },
-      { name: 'Honorarium', managerAmount: 2000 },
-      { name: 'Internet Expenses', managerAmount: 5317 },
-      { name: 'General Expenses', managerAmount: 2343.98 },
-      { name: 'Repair and Maintenance', managerAmount: 3100 },
-      { name: 'Van Diesel (Including settlements)', managerAmount: 52349 },
-      { name: 'Printing & Stationery', managerAmount: 133260 },
-    ],
-    totalExpenses: 270110,
-    grants: [
-      { purpose: 'Washroom Construction', sanctioned: 1441500, utilized: 738894, balance: 702606 },
-      { purpose: 'Purchase of Generator (Fixed Asset)', sanctioned: 1168500, utilized: 865279, balance: 303221 },
-      { purpose: 'Purchase of Computers (Fixed Asset)', sanctioned: 500000, utilized: 463500, balance: 36500 },
-    ],
-    pendingSalaries: [
-      { year: '2024-25', months: 'None (Paid / Settled)', amount: 0 },
-      { year: '2025-26', months: 'None (Paid / Settled)', amount: 0 },
-      { year: '2026-27 (October 2026)', months: 'October 2026 (10 Staff)', amount: 184121 },
-    ],
-    totalPendingSalary: 184121,
-    auditorObservations: [
-      'Cash and bank records verified against physical verification and Tally balances.',
-      'Staff advances (Peshgi) are within the prescribed 3-month cycle.',
-      'Vehicle logbooks certified with satisfactory average mileage of 13.4 km/l on Tata Magic.',
-      'Statutory liabilities for EPF and ESI cleared on schedule with minimal reconciliation float.',
-    ],
+    fleet: [],
+    expenses: [],
+    totalExpenses: 0,
+    grants: [],
+    pendingSalaries: [],
+    totalPendingSalary: 0,
+    auditorObservations: [],
   });
 
   // Action: Populate report directly by fetching data from branch
@@ -223,9 +182,9 @@ export default function InternalAuditMakerPage() {
     });
 
     const mappedStatutory = [
-      { head: 'EPF (Employees Provident Fund Act)', payable: totalEpfPayable || 167967, paid: totalEpfPayable ? Math.round(totalEpfPayable * 0.98) : 268418, balance: totalEpfPayable ? Math.round(totalEpfPayable * 0.02) : 200 },
-      { head: 'ESI (Employees State Insurance Act)', payable: totalEsiPayable || 25780, paid: totalEsiPayable ? Math.round(totalEsiPayable * 0.98) : 40902, balance: totalEsiPayable ? Math.round(totalEsiPayable * 0.02) : 32 },
-      { head: 'TDS (Income Tax Deducted at Source)', payable: totalTdsPayable, paid: totalTdsPayable, balance: 0 },
+      { head: 'EPF (Employees Provident Fund Act)', payable: totalEpfPayable, paid: 0, balance: totalEpfPayable },
+      { head: 'ESI (Employees State Insurance Act)', payable: totalEsiPayable, paid: 0, balance: totalEsiPayable },
+      { head: 'TDS (Income Tax Deducted at Source)', payable: totalTdsPayable, paid: 0, balance: totalTdsPayable },
     ];
 
     // 6. Operating Expenses
