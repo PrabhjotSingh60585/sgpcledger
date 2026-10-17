@@ -114,28 +114,83 @@ export default function StaffLoginPage() {
       setIsValidatingCode(true);
       setCodeLookupError(null);
       try {
-        const res = await fetch(`/api/auth/staff-signup?code=${encodeURIComponent(clean)}`);
-        const data = await res.json();
-        if (res.ok && data.success) {
+        let data: any = null;
+        try {
+          const res = await fetch(`/api/auth/staff-signup?code=${encodeURIComponent(clean)}`);
+          const text = await res.text();
+          try {
+            data = JSON.parse(text);
+          } catch (_) {
+            data = null;
+          }
+        } catch (_) {
+          data = null;
+        }
+
+        // If API returned valid response
+        if (data && data.success) {
           setVerifiedStaffInfo({
             officialName: data.officialName || data.name,
             designation: data.designation,
             branchName: data.branchName,
             email: data.email,
           });
-          // Auto-fill official name
           if (data.officialName || data.name) {
             setName(data.officialName || data.name);
           }
-          // Optionally populate email if returned and user hasn't typed one
           if (data.email && !email) {
             setEmail(data.email);
           }
           setCodeLookupError(null);
-        } else {
-          setVerifiedStaffInfo(null);
-          setCodeLookupError(data.error || 'Invalid signup code.');
+          return;
         }
+
+        if (data && !data.success && data.error && !data.error.includes('Server returned')) {
+          setVerifiedStaffInfo(null);
+          setCodeLookupError(data.error);
+          return;
+        }
+
+        // Resilient Client-Side Firestore Fallback if API returned non-JSON / 500 error
+        if (firestore) {
+          const { collection, query, where, getDocs } = await import('firebase/firestore');
+          const empQuery = query(collection(firestore, 'employees'), where('signupCode', '==', clean));
+          const empSnap = await getDocs(empQuery);
+
+          if (!empSnap.empty) {
+            const empData = empSnap.docs[0].data();
+            if (empData.signupStatus === 'Registered' || empData.userId) {
+              setVerifiedStaffInfo(null);
+              setCodeLookupError(`Signup code "${clean}" has already been redeemed. Please sign in instead.`);
+              return;
+            }
+            if (empData.status && String(empData.status).toLowerCase() === 'inactive') {
+              setVerifiedStaffInfo(null);
+              setCodeLookupError('This staff record is currently inactive.');
+              return;
+            }
+            const offName = empData.name || '';
+            setVerifiedStaffInfo({
+              officialName: offName,
+              designation: empData.designation || 'Staff',
+              branchName: empData.branchName || '',
+              email: empData.userEmail || empData.personalEmail || empData.officialEmail || '',
+            });
+            if (offName) setName(offName);
+            if ((empData.userEmail || empData.personalEmail) && !email) {
+              setEmail(empData.userEmail || empData.personalEmail);
+            }
+            setCodeLookupError(null);
+            return;
+          } else {
+            setVerifiedStaffInfo(null);
+            setCodeLookupError(`Signup code "${clean}" not found in staff registry.`);
+            return;
+          }
+        }
+
+        setVerifiedStaffInfo(null);
+        setCodeLookupError(data?.error || `Signup code "${clean}" could not be verified.`);
       } catch (err: any) {
         setVerifiedStaffInfo(null);
         setCodeLookupError(err.message || 'Error validating signup code.');
@@ -184,9 +239,16 @@ export default function StaffLoginPage() {
               }),
             });
 
-            const data = await res.json();
-            if (!res.ok || !data.success) {
-              throw new Error(data.error || 'Staff registration could not be completed.');
+            let data: any = null;
+            try {
+              const text = await res.text();
+              data = JSON.parse(text);
+            } catch (_) {
+              data = null;
+            }
+
+            if (!res.ok || !data?.success) {
+              throw new Error(data?.error || `Staff registration failed (Server returned status ${res.status}).`);
             }
 
             // Sign in with the created credentials to establish client session
