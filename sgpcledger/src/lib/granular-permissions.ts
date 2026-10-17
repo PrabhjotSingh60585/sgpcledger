@@ -248,14 +248,24 @@ export function checkGranularPermission(params: {
     branchBoundaries,
   } = params;
 
-  // 1. Super Admin, Executive, and Central Admin have full system access
+  // 1. Super Admin and Central Admin have root system access
   if (
     userRole === 'superadmin' ||
     userRole === 'super-admin' ||
-    userRole === 'admin' ||
-    userRole === 'executive'
+    userRole === 'admin'
   ) {
     return true;
+  }
+
+  // 2. Executive Role Cross-Branch Access (Governed by EXACT_EXECUTIVE_MODULE_ACCESS)
+  if (userRole === 'executive') {
+    const execModule = EXACT_EXECUTIVE_MODULE_ACCESS[moduleId];
+    if (!execModule) return action === 'read'; // Safe default read
+
+    if (action === 'read') return execModule.canRead;
+    if (action === 'write') return execModule.canWrite;
+    if (action === 'edit') return execModule.canEdit;
+    return false;
   }
 
   // 2. Academic Module Protection: Non-teaching staff NEVER receive academic access
@@ -378,4 +388,175 @@ export const PERMISSION_CONFLICT_RULES = [
     summary: 'Users can never edit or elevate their own permissions or security clearance.',
   },
 ];
+
+/**
+ * Exact Executive Role Module Access Configuration:
+ * Defines Cross-Branch Read, Write, and Edit permissions while strictly separating
+ * Data Editing from Workflow Approvals and Super Admin finalizations.
+ */
+export const EXACT_EXECUTIVE_MODULE_ACCESS: Record<string, {
+  label: string;
+  canRead: boolean;
+  canWrite: boolean;
+  canEdit: boolean;
+  canApprove: boolean;
+  canReject: boolean;
+  canReturnForCorrection: boolean;
+  canFinalize: boolean;
+  sensitivePayrollAllowed: boolean;
+  description: string;
+}> = {
+  finance: {
+    label: 'Finance, Advances & Treasury',
+    canRead: true,
+    canWrite: true,
+    canEdit: true,
+    canApprove: true,
+    canReject: true,
+    canReturnForCorrection: true,
+    canFinalize: false, // Final disbursement reserved for Admin/SuperAdmin
+    sensitivePayrollAllowed: true,
+    description: 'Full cross-branch fiscal oversight, advance sanctions, and budget allocation review.',
+  },
+  procurement: {
+    label: 'Procurement (PO) & Bills',
+    canRead: true,
+    canWrite: true,
+    canEdit: true,
+    canApprove: true, // Executive PO clearance above threshold
+    canReject: true,
+    canReturnForCorrection: true,
+    canFinalize: false,
+    sensitivePayrollAllowed: false,
+    description: 'Review purchase requisitions across all branches, add review remarks, and issue sanctions.',
+  },
+  salary: {
+    label: 'Salary & Payroll Desk',
+    canRead: true, // Cross-branch view of payroll sheets and attendance summaries
+    canWrite: false, // Executive does not compute branch monthly payroll drafts
+    canEdit: false, // Executive cannot directly alter staff base compensation without Admin signoff
+    canApprove: true, // Can approve salary drafts for bank transfer
+    canReject: true,
+    canReturnForCorrection: true,
+    canFinalize: false, // Super Admin retains protected final payroll lock
+    sensitivePayrollAllowed: false, // Raw bank passwords/PII protected
+    description: 'Cross-branch payroll review, salary draft approval, and payslip audit.',
+  },
+  leaves: {
+    label: 'Leave Management & Sanctions',
+    canRead: true,
+    canWrite: true, // Can submit institutional executive leave memos
+    canEdit: true,
+    canApprove: true, // Executive leave sanctions & overrides
+    canReject: true,
+    canReturnForCorrection: true,
+    canFinalize: true,
+    sensitivePayrollAllowed: false,
+    description: 'Sanction, return, or reject faculty and staff leave requests across branches.',
+  },
+  inventory: {
+    label: 'Inventory & Store Ledger',
+    canRead: true,
+    canWrite: true,
+    canEdit: true,
+    canApprove: true,
+    canReject: true,
+    canReturnForCorrection: true,
+    canFinalize: false,
+    sensitivePayrollAllowed: false,
+    description: 'Cross-branch stock audit, central asset transfers, and requisition approval.',
+  },
+  communications: {
+    label: 'Dispatch & Receipt Dak Matrix',
+    canRead: true,
+    canWrite: true,
+    canEdit: true,
+    canApprove: true,
+    canReject: false,
+    canReturnForCorrection: true,
+    canFinalize: true,
+    sensitivePayrollAllowed: false,
+    description: 'Central dak issuance, high-level correspondence, and dispatch logging.',
+  },
+  hr: {
+    label: 'HR, Staff Dossiers & Documents',
+    canRead: true,
+    canWrite: true, // Can add administrative review notes to staff profiles
+    canEdit: true, // Can update verification remarks and credential flags
+    canApprove: true, // HR credential verification stage
+    canReject: true,
+    canReturnForCorrection: true,
+    canFinalize: false,
+    sensitivePayrollAllowed: false,
+    description: 'Audit credential dossiers across all branches and approve verification stages.',
+  },
+  fleet: {
+    label: 'Fleet & Transport Registry',
+    canRead: true,
+    canWrite: true,
+    canEdit: true,
+    canApprove: true,
+    canReject: true,
+    canReturnForCorrection: true,
+    canFinalize: false,
+    sensitivePayrollAllowed: false,
+    description: 'Vehicle fitness oversight, route approvals, and fuel expenditure audits.',
+  },
+  fees: {
+    label: 'Student Fee Bureau & Counter',
+    canRead: true,
+    canWrite: false, // Counter desk operations performed by local fee clerk
+    canEdit: false,
+    canApprove: true, // Concession waivers and fee exemption approvals
+    canReject: true,
+    canReturnForCorrection: true,
+    canFinalize: false,
+    sensitivePayrollAllowed: false,
+    description: 'Cross-branch fee collection audit, waiver sanctions, and fine reviews.',
+  },
+  academics: {
+    label: 'Academic Services & Certificates',
+    canRead: true,
+    canWrite: false, // Classroom diaries authored by teachers
+    canEdit: false,
+    canApprove: true, // Institutional certificate counter-signatures
+    canReject: true,
+    canReturnForCorrection: true,
+    canFinalize: true,
+    sensitivePayrollAllowed: false,
+    description: 'Academic syllabus audit and institutional transfer certificate approvals.',
+  },
+};
+
+/**
+ * Checks whether an Executive user is authorized to perform a specific action on a module.
+ * Explicitly separates general data Editing from Workflow Approvals.
+ */
+export function checkExecutiveModulePermission(params: {
+  moduleId: string;
+  action: 'read' | 'write' | 'edit' | 'approve' | 'reject' | 'return_for_correction' | 'finalize';
+}): boolean {
+  const { moduleId, action } = params;
+  const config = EXACT_EXECUTIVE_MODULE_ACCESS[moduleId];
+  if (!config) return action === 'read';
+
+  switch (action) {
+    case 'read':
+      return config.canRead;
+    case 'write':
+      return config.canWrite;
+    case 'edit':
+      return config.canEdit;
+    case 'approve':
+      return config.canApprove;
+    case 'reject':
+      return config.canReject;
+    case 'return_for_correction':
+      return config.canReturnForCorrection;
+    case 'finalize':
+      return config.canFinalize;
+    default:
+      return false;
+  }
+}
 

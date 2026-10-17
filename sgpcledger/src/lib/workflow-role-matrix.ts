@@ -618,10 +618,15 @@ export function hasWorkflowPermission(
 
 /**
  * Checks whether an approval path configured for a function permits a specific role to approve/finalize
+ * Rule:
+ * - Super Admin has unrestricted finalization signoff.
+ * - Executive can perform review, approval, rejection, and return-for-correction on assigned requests.
+ * - Executive CANNOT bypass mandatory Super Admin finalization when `requireSuperAdminFinalization` is true.
+ * - Executive CANNOT bypass mandatory Admin audit stage when `requireAdminApproval` is enabled and explicitly assigned to admin.
  */
 export function isActionAllowedByApprovalPath(
   rule: FunctionWorkflowRule | undefined,
-  action: 'approve' | 'finalize',
+  action: 'approve' | 'finalize' | 'reject' | 'return_for_correction',
   userRole: string
 ): boolean {
   const role = (userRole || '').trim().toLowerCase();
@@ -629,7 +634,7 @@ export function isActionAllowedByApprovalPath(
 
   if (!rule) return true;
 
-  if (action === 'approve') {
+  if (action === 'approve' || action === 'reject' || action === 'return_for_correction') {
     if (rule.requireAdminApproval && role !== 'admin' && role !== 'executive') {
       return false;
     }
@@ -637,6 +642,7 @@ export function isActionAllowedByApprovalPath(
   }
 
   if (action === 'finalize') {
+    // Super Admin finalization cannot be bypassed by Executive
     if (rule.requireSuperAdminFinalization) {
       return role === 'superadmin' || role === 'super-admin';
     }

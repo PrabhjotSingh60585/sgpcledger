@@ -507,12 +507,14 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
   // Super admins and Central Admins have full access across the system
   if (role === 'admin' || role === 'superadmin' || role === 'super-admin') return true;
 
-  // Executive role (Secretary / Directorate) has oversight permissions and approval duties
+  // Executive role (Secretary / Directorate) has cross-branch oversight, Read, Write, and Edit permissions, and designated approval duties
   if (role === 'executive') {
     const executiveDisallowed = [
       'canManageSuperAdmin',
       'canManageSecurityPolicies',
       'canDeleteDatabase',
+      'canConfigureRootSecurity',
+      'canRevokeSuperAdminKeys',
     ];
     if (executiveDisallowed.includes(duty)) return false;
     return true;

@@ -23,6 +23,9 @@ export async function POST(req: Request) {
       }
 
       const db = getAdminDb();
+      if (!db) {
+        return NextResponse.json({ success: false, error: 'Database connection unavailable.' }, { status: 500 });
+      }
       const boundariesDocRef = db.collection('system_settings').doc('branch_permission_boundaries');
       const snap = await boundariesDocRef.get();
       const current = snap.exists ? (snap.data() as Record<string, any>) : {};
@@ -76,15 +79,20 @@ export async function POST(req: Request) {
     }
 
     const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json({ success: false, error: 'Database connection unavailable.' }, { status: 500 });
+    }
     const targetSnapshot = await db.collection('users').doc(userId).get();
     const target = targetSnapshot.exists ? targetSnapshot.data() as UserProfile : null;
     let allowed = false;
 
     const requestedTargetRole = String(target?.role || '').toLowerCase();
 
-    // Prevent any modification of Super Admin accounts or self-grants by non-superadmins
-    if (requestedTargetRole === 'superadmin' || requestedTargetRole === 'super-admin') {
-      return NextResponse.json({ success: false, error: 'Protected super-admin accounts cannot be modified.' }, { status: 403 });
+    // Prevent any modification of Super Admin or Executive accounts by non-superadmins
+    if (requestedTargetRole === 'superadmin' || requestedTargetRole === 'super-admin' || requestedTargetRole === 'executive') {
+      if (!requester.isSuperAdmin) {
+        return NextResponse.json({ success: false, error: 'Protected Executive and Super-Admin accounts cannot be modified.' }, { status: 403 });
+      }
     }
 
     // Staff cannot modify their own permissions or duties

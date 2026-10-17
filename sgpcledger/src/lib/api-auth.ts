@@ -52,7 +52,7 @@ export function canManageUserProfile(requester: AdminRequestContext, target: Use
   if (requester.isSuperAdmin) return true;
   if (requester.isAdmin) {
     if (target.adminId === requester.uid || target.createdBy === requester.uid) return true;
-    // Admins can also manage non-superadmin accounts within their managed branch hierarchy
+    // Admins can manage non-superadmin and non-executive accounts within their managed branch hierarchy
     if (target.role !== 'superadmin' && target.role !== 'executive' && (target.role === 'branch' || target.role === 'branch_manager' || target.role === 'user' || target.role === 'staff')) {
       const requesterBranch = normalizeBranchIdentifier(requester.profile.branchId || requester.profile.branchCode);
       const targetBranch = normalizeBranchIdentifier(target.branchId || target.branchCode);

@@ -539,7 +539,8 @@ service cloud.firestore {
       allow update: if belongsToBranch(request.resource.data.branchId) && (
         request.resource.data.status != 'approved' ||
         isSuperAdmin() || 
-        isAdmin()
+        isAdmin() ||
+        isExecutive()
       );
     }
 

@@ -81,9 +81,13 @@ export type AuditAction =
   | 'ADMIN_DISABLED'
   | 'CONFIG_CHANGED'
   | 'MFA_ENABLED'
-  | 'MFA_DISABLED'
   | 'APPROVAL_DECISION'
-  | 'EXECUTIVE_ACCESS';
+  | 'EXECUTIVE_ACCESS'
+  | 'EXECUTIVE_RECORD_CREATED'
+  | 'EXECUTIVE_RECORD_EDITED'
+  | 'EXECUTIVE_APPROVAL_GRANTED'
+  | 'EXECUTIVE_APPROVAL_REJECTED'
+  | 'EXECUTIVE_APPROVAL_RETURNED';
 
 export type AuditLogEntry = {
   id: string;
@@ -1750,6 +1754,44 @@ export type BranchPermissionBoundaries = Record<string, GranularPermissionMap>;
  * Structure: { [userId]: GranularPermissionMap }
  */
 export type UserGranularPermissions = Record<string, GranularPermissionMap>;
+
+/**
+ * Executive Role Module Access Configuration:
+ * Explicitly separates general record Read, Write, and Edit access from Approval & Finalization actions.
+ */
+export type ExecutiveModuleAccess = {
+  moduleId: string;
+  canRead: boolean;
+  canWrite: boolean;
+  canEdit: boolean;
+  canApprove: boolean;
+  canReject: boolean;
+  canReturnForCorrection: boolean;
+  canFinalize: boolean; // Reserved for Super Admin signoff unless explicitly delegated
+  sensitivePayrollAllowed: boolean;
+};
+
+/**
+ * Detailed audit payload for Executive data edits and workflow decisions.
+ * Logs user ID, timestamp, previous value, updated value, and authorization notes.
+ */
+export type ExecutiveAuditRecord = {
+  id: string;
+  timestamp: string;
+  executiveUserId: string;
+  executiveEmail: string;
+  executiveName: string;
+  branchId: string;
+  branchName?: string;
+  actionType: 'READ' | 'CREATE' | 'EDIT' | 'APPROVE' | 'REJECT' | 'RETURN_FOR_CORRECTION';
+  module: string;
+  resourceId: string;
+  resourceType: string;
+  previousValue?: Record<string, any> | null;
+  updatedValue?: Record<string, any> | null;
+  remarks?: string;
+  ipAddress?: string;
+};
 
 export type ApiKey = {
   id: string;

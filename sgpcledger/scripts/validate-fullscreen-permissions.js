@@ -2,7 +2,12 @@ const ts = require('typescript');
 const path = require('path');
 
 const targetFiles = [
+  'src/lib/types.ts',
   'src/lib/granular-permissions.ts',
+  'src/lib/executive-audit.ts',
+  'src/lib/workflow-role-matrix.ts',
+  'src/lib/api-auth.ts',
+  'src/app/api/user-permissions/route.ts',
   'src/app/dashboard/user-management/permissions/[userId]/page.tsx',
   'src/app/dashboard/user-management/permissions/[userId]/permission-editor-client.tsx',
   'src/app/dashboard/user-management/columns.tsx',
