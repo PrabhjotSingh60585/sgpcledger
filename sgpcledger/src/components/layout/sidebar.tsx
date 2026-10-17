@@ -661,9 +661,19 @@ export function AppSidebar() {
 
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
     const uid = currentUser?.uid || currentUserProfile?.uid;
-    const override = (uid && featureId && userPermissionOverrides[uid] !== undefined)
-      ? userPermissionOverrides[uid][featureId]
-      : undefined;
+    const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
+    const empId = currentUserProfile?.employeeId;
+    const candidateIds = [uid, linkedEmpId, empId].filter(Boolean) as string[];
+
+    let override: boolean | undefined = undefined;
+    if (featureId) {
+      for (const id of candidateIds) {
+        if (userPermissionOverrides[id]?.[featureId] !== undefined) {
+          override = userPermissionOverrides[id][featureId];
+          break;
+        }
+      }
+    }
 
     // 1. Explicit per-user override always takes precedence if configured
     if (override === false) return null;

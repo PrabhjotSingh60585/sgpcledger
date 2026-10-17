@@ -92,11 +92,22 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const isStaffSlideHidden = React.useMemo(() => {
     if (currentUserRole !== 'user') return false;
     if (!staffSlideForRoute) return false;
-    const uid = currentUser?.uid;
-    if (!uid) return true;
+    const uid = currentUser?.uid || currentUserProfile?.uid;
+    const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
+    const empId = currentUserProfile?.employeeId;
 
-    // 1. Explicit override takes precedence
-    const override = userPermissionOverrides[uid]?.[staffSlideForRoute];
+    const candidateIds = [uid, linkedEmpId, empId].filter(Boolean) as string[];
+    if (candidateIds.length === 0) return true;
+
+    // 1. Explicit override takes precedence across any associated user/employee ID
+    let override: boolean | undefined = undefined;
+    for (const id of candidateIds) {
+      if (userPermissionOverrides[id]?.[staffSlideForRoute] !== undefined) {
+        override = userPermissionOverrides[id][staffSlideForRoute];
+        break;
+      }
+    }
+
     if (override === false) return true;
     if (override === true) return false;
 
@@ -107,7 +118,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       currentUserProfile?.assignedDuties
     );
     return !isPermitted;
-  }, [currentUserRole, staffSlideForRoute, currentUser?.uid, userPermissionOverrides, currentUserProfile?.assignedDuties, currentUserProfile?.designation]);
+  }, [currentUserRole, staffSlideForRoute, currentUser?.uid, currentUserProfile, userPermissionOverrides]);
 
   useEffect(() => {
     if (!isProfileLoading && isStaffSlideHidden) {

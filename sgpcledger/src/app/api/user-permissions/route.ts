@@ -315,6 +315,12 @@ export async function POST(req: Request) {
 
       const next = { ...current };
       next[userId] = targetOverrides;
+      if (effectiveUserUid && effectiveUserUid !== userId) {
+        next[effectiveUserUid] = { ...(next[effectiveUserUid] || {}), ...targetOverrides };
+      }
+      if (matchingEmpDoc && matchingEmpDoc.exists && matchingEmpDoc.id !== userId && matchingEmpDoc.id !== effectiveUserUid) {
+        next[matchingEmpDoc.id] = { ...(next[matchingEmpDoc.id] || {}), ...targetOverrides };
+      }
       batch.set(overridesRef, next);
     }
 

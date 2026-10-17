@@ -2524,8 +2524,21 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
           // Also update slide overrides under user_permission_overrides if slides were updated
           if (slideUpdates && Object.keys(slideUpdates).length > 0) {
-            const slideOverridesRef = doc(db, 'user_permission_overrides', userId);
-            await setDoc(slideOverridesRef, sanitizeUpdate(slideUpdates), { merge: true });
+            const slideOverridesRef = doc(db, 'system_settings', 'user_permission_overrides');
+            const sanitizedOverrides = sanitizeUpdate(slideUpdates);
+            const overrideBatch: Record<string, any> = {
+              [userId]: sanitizedOverrides,
+            };
+            if (matchingEmployee?.id && matchingEmployee.id !== userId) {
+              overrideBatch[matchingEmployee.id] = sanitizedOverrides;
+            }
+            if (matchingEmployee?.userId && matchingEmployee.userId !== userId) {
+              overrideBatch[matchingEmployee.userId] = sanitizedOverrides;
+            }
+            if (matchingEmployee?.employeeId && matchingEmployee.employeeId !== userId) {
+              overrideBatch[matchingEmployee.employeeId] = sanitizedOverrides;
+            }
+            await setDoc(slideOverridesRef, overrideBatch, { merge: true });
           }
 
           apiSuccess = true;

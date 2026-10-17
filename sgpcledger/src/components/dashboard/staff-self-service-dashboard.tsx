@@ -78,12 +78,29 @@ export function StaffSelfServiceDashboard() {
   const userUid = currentUser?.uid || currentUserProfile?.uid;
   const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
-  const assignedDuties = currentUserProfile?.assignedDuties;
-  const slideOverrides = userPermissionOverrides[userUid || ''] || {};
+
+  // Inherit permissions and duties from either userProfile or the linked Staff Dossier record
+  const assignedDuties = React.useMemo(() => {
+    return (
+      currentUserProfile?.assignedDuties ||
+      matchedEmployeeInList?.assignedDuties ||
+      firestoreFallbackEmployee?.assignedDuties ||
+      {}
+    );
+  }, [currentUserProfile?.assignedDuties, matchedEmployeeInList?.assignedDuties, firestoreFallbackEmployee?.assignedDuties]);
+
+  const slideOverrides = React.useMemo(() => {
+    const directUidOverrides = userUid ? userPermissionOverrides[userUid] : undefined;
+    const linkedDocOverrides = currentUserProfile?.linkedEmployeeDocId ? userPermissionOverrides[currentUserProfile.linkedEmployeeDocId] : undefined;
+    const empIdOverrides = currentUserProfile?.employeeId ? userPermissionOverrides[currentUserProfile.employeeId] : undefined;
+    const matchedIdOverrides = matchedEmployeeInList?.id ? userPermissionOverrides[matchedEmployeeInList.id] : undefined;
+    return directUidOverrides || linkedDocOverrides || empIdOverrides || matchedIdOverrides || {};
+  }, [userPermissionOverrides, userUid, currentUserProfile?.linkedEmployeeDocId, currentUserProfile?.employeeId, matchedEmployeeInList?.id]);
+
   const isSlideVisible = (featureId: string) => {
     if (slideOverrides[featureId] === false) return false;
     if (slideOverrides[featureId] === true) return true;
-    return isFeatureAuthorized(featureId, currentUserProfile?.designation || effectiveRole, assignedDuties);
+    return isFeatureAuthorized(featureId, currentUserProfile?.designation || matchedEmployeeInList?.designation || effectiveRole, assignedDuties);
   };
   const canViewSalary = isSlideVisible('salary') && hasPermission('canManageSalary', effectiveRole, assignedDuties);
   const canViewAdvances = isSlideVisible('advance') && (assignedDuties?.canManageAdvances !== false);
@@ -104,19 +121,21 @@ export function StaffSelfServiceDashboard() {
     if (!employees || employees.length === 0) return null;
     const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     const nameMatch = (currentUserProfile?.displayName || currentUserProfile?.name || currentUser?.displayName || '').toLowerCase().trim();
+    const signupCodeMatch = (currentUserProfile?.signupCode || '').trim().toUpperCase();
 
     return (
       employees.find((employee) => {
         const rec = employee as any;
         if (linkedEmployeeId && employee.id === linkedEmployeeId) return true;
         if (userUid && String(rec.userId || '').trim() === userUid) return true;
+        if (signupCodeMatch && String(rec.signupCode || '').trim().toUpperCase() === signupCodeMatch) return true;
         if (
           currentUserProfile?.employeeId &&
           (employee.id === currentUserProfile.employeeId ||
             String(rec.employeeId || '').trim() === String(currentUserProfile.employeeId).trim())
         )
           return true;
-        const emails = [employee.email, employee.officialEmail, employee.personalEmail]
+        const emails = [employee.email, employee.officialEmail, employee.personalEmail, rec.userEmail]
           .filter(Boolean)
           .map((value) => String(value).toLowerCase().trim());
         if (userEmail && emails.includes(userEmail)) return true;
@@ -133,14 +152,52 @@ export function StaffSelfServiceDashboard() {
       return;
     }
     const fallbackId = (currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || '').trim();
-    if (!fallbackId || !firestore) return;
+    const signupCode = (currentUserProfile?.signupCode || '').trim().toUpperCase();
+    if (!firestore) return;
 
     let cancelled = false;
     void (async () => {
       try {
-        const snap = await getDoc(doc(firestore, 'employees', fallbackId));
-        if (!cancelled && snap.exists()) {
-          setFirestoreFallbackEmployee({ ...(snap.data() as Employee), id: snap.id });
+        // 1. Try by doc ID
+        if (fallbackId) {
+          const snap = await getDoc(doc(firestore, 'employees', fallbackId));
+          if (!cancelled && snap.exists()) {
+            setFirestoreFallbackEmployee({ ...(snap.data() as Employee), id: snap.id });
+            return;
+          }
+        }
+        // 2. Try querying employees where userId == userUid
+        if (userUid) {
+          const { query, collection, where, getDocs } = await import('firebase/firestore');
+          const uidQuery = query(collection(firestore, 'employees'), where('userId', '==', userUid));
+          const uidSnap = await getDocs(uidQuery);
+          if (!cancelled && !uidSnap.empty) {
+            const firstDoc = uidSnap.docs[0];
+            setFirestoreFallbackEmployee({ ...(firstDoc.data() as Employee), id: firstDoc.id });
+            return;
+          }
+        }
+        // 3. Try querying employees by signupCode
+        if (signupCode) {
+          const { query, collection, where, getDocs } = await import('firebase/firestore');
+          const codeQuery = query(collection(firestore, 'employees'), where('signupCode', '==', signupCode));
+          const codeSnap = await getDocs(codeQuery);
+          if (!cancelled && !codeSnap.empty) {
+            const firstDoc = codeSnap.docs[0];
+            setFirestoreFallbackEmployee({ ...(firstDoc.data() as Employee), id: firstDoc.id });
+            return;
+          }
+        }
+        // 4. Try querying employees by userEmail / personalEmail
+        if (userEmail) {
+          const { query, collection, where, getDocs } = await import('firebase/firestore');
+          const emailQuery = query(collection(firestore, 'employees'), where('userEmail', '==', userEmail));
+          const emailSnap = await getDocs(emailQuery);
+          if (!cancelled && !emailSnap.empty) {
+            const firstDoc = emailSnap.docs[0];
+            setFirestoreFallbackEmployee({ ...(firstDoc.data() as Employee), id: firstDoc.id });
+            return;
+          }
         }
       } catch (err) {
         console.error('Error loading fallback employee:', err);
@@ -149,7 +206,7 @@ export function StaffSelfServiceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [matchedEmployeeInList, currentUserProfile?.linkedEmployeeDocId, currentUserProfile?.employeeId, firestore]);
+  }, [matchedEmployeeInList, currentUserProfile?.linkedEmployeeDocId, currentUserProfile?.employeeId, currentUserProfile?.signupCode, userUid, userEmail, firestore]);
 
   // If still not matched, synthesize a fallback employee object from currentUserProfile so form fields are pre-filled!
   const matchedEmployee = React.useMemo<Employee | null>(() => {
@@ -399,7 +456,7 @@ export function StaffSelfServiceDashboard() {
         </div>
 
         {/* Verification Alert Banner if staff record is not linked or pending verification */}
-        {(!currentUserProfile?.linkedEmployeeDocId && !matchedEmployeeInList) && (
+        {(!currentUserProfile?.linkedEmployeeDocId && !matchedEmployee && currentUserProfile?.verificationStatus !== 'verified') && (
           <div className="relative z-10 mt-5 p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-200 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <AlertCircle className="h-5 w-5 text-amber-400 shrink-0" />
