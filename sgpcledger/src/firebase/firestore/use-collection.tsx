@@ -166,14 +166,22 @@ export function useCollection<T = any>(
           results.push({ ...(doc.data() as T), id: doc.id });
         }
 
-        // Store into global ultra-fast memory cache + persistent disk L2
+        // Store into global ultra-fast memory cache
         if (key) {
           globalQueryMemoryCache.set(key, results);
           globalQueryTimestampCache.set(key, Date.now());
+          // Offload synchronous disk serialization off the critical render frame
           if (typeof window !== 'undefined') {
-            try {
-              localStorage.setItem(`sgpc_l2_q_${key}`, JSON.stringify(results));
-            } catch (_) {}
+            const saveToDisk = () => {
+              try {
+                localStorage.setItem(`sgpc_l2_q_${key}`, JSON.stringify(results));
+              } catch (_) {}
+            };
+            if ('requestIdleCallback' in window) {
+              (window as any).requestIdleCallback(saveToDisk, { timeout: 1000 });
+            } else {
+              setTimeout(saveToDisk, 50);
+            }
           }
         }
 

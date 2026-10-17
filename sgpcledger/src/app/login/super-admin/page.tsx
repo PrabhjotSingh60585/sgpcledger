@@ -32,7 +32,6 @@ export default function SuperAdminLoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeviceChallenge, setShowDeviceChallenge] = useState(false);
   const [lockoutStatus, setLockoutStatus] = useState({ isLocked: false, attempts: 0, remainingAttempts: 10, remainingSeconds: 0, lockedUntil: null as null | number });
-  const [keystroke, setKeystroke] = useState(0);
 
   const router = useRouter();
   const { user, loading } = useUser();
@@ -48,12 +47,6 @@ export default function SuperAdminLoginPage() {
       }
       setTrustDevice(remembered.trustDevice);
     }
-  }, []);
-
-  // Animate keystroke counter
-  useEffect(() => {
-    const iv = setInterval(() => setKeystroke(k => (k + 1) % 100), 80);
-    return () => clearInterval(iv);
   }, []);
 
   // If super admin already logged in, redirect directly to super admin dashboard
