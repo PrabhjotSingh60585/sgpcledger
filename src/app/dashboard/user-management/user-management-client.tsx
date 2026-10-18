@@ -827,25 +827,25 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
 
         <div className="flex flex-wrap items-center gap-2">
           {isAdmin && (
-            <>
-              <Bulk2FADialog
-                activeCount={active2FACount}
-                totalCount={totalUsersCount}
-                onBulkUpdate={handleBulk2FA}
-                isUpdating={isBulkUpdating2FA}
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleCleanupOrphans}
-                disabled={isCleaningOrphans}
-                className="h-9 rounded-xl font-bold text-xs border border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 gap-1.5 shadow-sm"
-                title="Delete users from Firebase Auth backend who were already removed from the app"
-              >
-                <RefreshCw className={cn("h-3.5 w-3.5", isCleaningOrphans && "animate-spin")} />
-                <span>Purge Orphans</span>
-              </Button>
-            </>
+            <Bulk2FADialog
+              activeCount={active2FACount}
+              totalCount={totalUsersCount}
+              onBulkUpdate={handleBulk2FA}
+              isUpdating={isBulkUpdating2FA}
+            />
+          )}
+          {(isAdmin || isSuperAdmin || isBranch) && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleCleanupOrphans}
+              disabled={isCleaningOrphans}
+              className="h-9 rounded-xl font-bold text-xs border border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 gap-1.5 shadow-sm"
+              title="Delete users from Firebase Auth backend who were already removed from the app"
+            >
+              <RefreshCw className={cn("h-3.5 w-3.5", isCleaningOrphans && "animate-spin")} />
+              <span>Purge Backend Orphans</span>
+            </Button>
           )}
           <Button
             variant="outline"

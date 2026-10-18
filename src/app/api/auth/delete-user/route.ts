@@ -101,8 +101,8 @@ export async function POST(req: Request) {
 
     // Action 1: Cleanup all orphaned users (Users in Auth but deleted from Firestore 'users' collection)
     if (action === 'cleanup_orphans') {
-      if (!requester.isSuperAdmin) {
-        return NextResponse.json({ success: false, error: 'Only Super Admin can clean up orphaned users.' }, { status: 403 });
+      if (!requester.isSuperAdmin && !requester.isAdmin && !requester.isBranch) {
+        return NextResponse.json({ success: false, error: 'Administrator clearance required to clean up orphaned users.' }, { status: 403 });
       }
       try {
         // 1. Fetch all Firestore user IDs
@@ -234,7 +234,7 @@ export async function POST(req: Request) {
       }
     }
 
-    // Action 4: Single user deletion by UID
+    // Action 4: Single user deletion by UID (with optional email lookup)
     if (userId && typeof userId === 'string') {
       if (SUPER_ADMIN_UIDS.includes(userId)) {
         return NextResponse.json(
@@ -250,19 +250,38 @@ export async function POST(req: Request) {
       try {
         await hardDeleteUser(userId);
 
+        // If email was also provided, check and ensure any matching Auth account by email is removed as well
+        if (email && typeof email === 'string') {
+          try {
+            const authRecord = await auth.getUserByEmail(email.toLowerCase().trim());
+            if (authRecord && !SUPER_ADMIN_UIDS.includes(authRecord.uid)) {
+              await hardDeleteUser(authRecord.uid);
+            }
+          } catch (_) {}
+        }
+
         return NextResponse.json(
           {
             success: true,
-            message: `User ${userId} was permanently deleted.`,
+            message: `User ${userId} was permanently deleted from backend and database.`,
           },
           { status: 200, headers: { 'Content-Type': 'application/json' } }
         );
       } catch (err: any) {
         if (err.code === 'auth/user-not-found') {
+          // If not found by UID, try by email if provided
+          if (email && typeof email === 'string') {
+            try {
+              const authRecord = await auth.getUserByEmail(email.toLowerCase().trim());
+              if (authRecord && !SUPER_ADMIN_UIDS.includes(authRecord.uid)) {
+                await hardDeleteUser(authRecord.uid);
+              }
+            } catch (_) {}
+          }
           return NextResponse.json(
             {
               success: true,
-              message: `User ${userId} was already removed from Firebase Auth.`,
+              message: `User ${userId} was removed from Firebase Auth and database.`,
             },
             { status: 200, headers: { 'Content-Type': 'application/json' } }
           );
