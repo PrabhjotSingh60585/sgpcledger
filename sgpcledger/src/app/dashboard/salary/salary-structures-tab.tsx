@@ -59,8 +59,8 @@ const earningComponentSchema = z.object({
     calculationType: z.enum(['Fixed', 'Percentage']),
     value: z.coerce.number().min(0, 'Value must be non-negative.'),
     isAttendanceBased: z.boolean(),
-    hasCeiling: z.boolean().optional(),
-    ceilingCap: z.coerce.number().min(0).optional(),
+    hasCeiling: z.boolean().optional().default(false),
+    ceilingCap: z.coerce.number().min(0).default(0),
 });
 
 const deductionComponentSchema = z.object({
@@ -70,8 +70,8 @@ const deductionComponentSchema = z.object({
     calculationType: z.enum(['Fixed', 'Percentage']),
     value: z.coerce.number().min(0, 'Value must be non-negative.'),
     isAttendanceBased: z.boolean(),
-    hasCeiling: z.boolean().optional(),
-    ceilingCap: z.coerce.number().min(0).optional(),
+    hasCeiling: z.boolean().optional().default(false),
+    ceilingCap: z.coerce.number().min(0).default(0),
 });
 
 const contractIncrementRuleSchema = z.object({
@@ -329,15 +329,15 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                                         <FormItem>
                                             <div className="flex items-center justify-between">
                                                 <FormLabel className="text-xs">Ceiling Cap (₹)</FormLabel>
-                                                <span className="text-[9px] text-muted-foreground font-semibold">Optional</span>
+                                                <span className="text-[9px] text-muted-foreground font-semibold">0 = No Cap</span>
                                             </div>
                                             <FormControl>
                                                 <Input
                                                     type="number"
-                                                    placeholder="e.g. 15000"
+                                                    placeholder="0 (No Cap) or e.g. 15000"
                                                     className="h-9"
-                                                    value={field.value ?? ''}
-                                                    onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+                                                    value={field.value !== undefined ? field.value : 0}
+                                                    onChange={(e) => field.onChange(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
                                                 />
                                             </FormControl>
                                             <FormMessage />
@@ -386,15 +386,15 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                                         <FormItem>
                                             <div className="flex items-center justify-between">
                                                 <FormLabel className="text-xs">Ceiling Cap (₹)</FormLabel>
-                                                <span className="text-[9px] text-muted-foreground font-semibold">Optional</span>
+                                                <span className="text-[9px] text-muted-foreground font-semibold">0 = No Cap</span>
                                             </div>
                                             <FormControl>
                                                 <Input
                                                     type="number"
-                                                    placeholder="e.g. 15000"
+                                                    placeholder="0 (No Cap) or e.g. 15000"
                                                     className="h-9"
-                                                    value={field.value ?? ''}
-                                                    onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+                                                    value={field.value !== undefined ? field.value : 0}
+                                                    onChange={(e) => field.onChange(e.target.value === '' ? 0 : Math.max(0, Number(e.target.value)))}
                                                 />
                                             </FormControl>
                                             <FormMessage />

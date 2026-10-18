@@ -628,22 +628,38 @@ export function AttendanceSpreadsheetDialog({
             amount = 0;
             formula = hasStructure ? '=0 (EPF Not in Structure)' : '=0 (No Structure Applied)';
           } else {
-            // Employer EPF calculation: 12% on min(ProratedBasic, 15000)
-            const cap = formulaSettings.epfCeilingCap || 15000;
-            const rate = (formulaSettings.employerEpfRate || 12) / 100;
-            const maxAmt = Math.round(cap * rate);
-            amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxAmt : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
-            formula = `=IF(Basic>=${cap}, ${maxAmt}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
+            // Employer EPF calculation: Use structure rate and ceiling if defined
+            const structEpfEarn = (empStructure?.earnings || []).find(se => se.name.toLowerCase().includes('employer epf') || se.name.toLowerCase().includes('epf'));
+            const rate = structEpfEarn ? (Number(structEpfEarn.value) || 12) / 100 : (formulaSettings.employerEpfRate || 12) / 100;
+            const structCap = structEpfEarn?.ceilingCap !== undefined ? Number(structEpfEarn.ceilingCap) : formulaSettings.epfCeilingCap;
+            const cap = !isNaN(structCap) ? structCap : 15000;
+            if (cap > 0) {
+              const maxAmt = Math.round(cap * rate);
+              amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxAmt : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
+              formula = `=IF(Basic>=${cap}, ${maxAmt}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
+            } else {
+              // 0 = No Cap (Uncapped)
+              amount = proratedBasic > 0 ? Math.round(proratedBasic * rate) : 0;
+              formula = `=ROUND(Basic*${rate}, 0)`;
+            }
           }
         } else if (e.code === 'EMPLOYER_ESI') {
           if (!hasEsiInStructure && row.overrides?.earnings?.[e.code] === undefined) {
             amount = 0;
             formula = hasStructure ? '=0 (ESI Not in Structure)' : '=0 (No Structure Applied)';
           } else {
-            const cap = formulaSettings.esiCeilingCap || 21000;
-            const rate = (formulaSettings.employerEsiRate || 3.25) / 100;
-            amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
-            formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
+            const structEsiEarn = (empStructure?.earnings || []).find(se => se.name.toLowerCase().includes('employer esi') || se.name.toLowerCase().includes('esi'));
+            const rate = structEsiEarn ? (Number(structEsiEarn.value) || 4) / 100 : (formulaSettings.employerEsiRate || 3.25) / 100;
+            const structCap = structEsiEarn?.ceilingCap !== undefined ? Number(structEsiEarn.ceilingCap) : formulaSettings.esiCeilingCap;
+            const cap = !isNaN(structCap) ? structCap : 21000;
+            if (cap > 0) {
+              amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
+              formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
+            } else {
+              // 0 = No Cap (Uncapped)
+              amount = Math.round(proratedBasic * rate);
+              formula = `=ROUND(Basic*${rate}, 0)`;
+            }
           }
         } else if (!isEarningInStructure && row.overrides?.earnings?.[e.code] === undefined) {
           amount = 0;
@@ -698,29 +714,50 @@ export function AttendanceSpreadsheetDialog({
             amount = 0;
             formula = hasStructure ? '=0 (EPF Not in Structure)' : '=0 (No Structure Applied - Exempt)';
           } else {
-            // Statutory Employee EPF Deduction: 12% on min(Basic, 15000) => Max ₹1,800
-            const rate = (formulaSettings.epfDeductionRate || 12) / 100; // 0.12
-            const cap = formulaSettings.epfCeilingCap || 15000;
-            const maxDed = Math.round(cap * rate); // 1800
-            amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxDed : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
-            formula = `=IF(Basic>=${cap}, ${maxDed}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
+            // Employee EPF Deduction: Use structure deduction value if present, fallback to settings
+            const structEpfDed = (empStructure?.deductions || []).find(sd => sd.name.toLowerCase().includes('epf'));
+            const rate = structEpfDed ? (Number(structEpfDed.value) || 24) / 100 : (formulaSettings.epfDeductionRate || 12) / 100;
+            const structCap = structEpfDed?.ceilingCap !== undefined ? Number(structEpfDed.ceilingCap) : formulaSettings.epfCeilingCap;
+            const cap = !isNaN(structCap) ? structCap : 15000;
+            if (cap > 0) {
+              const maxDed = Math.round(cap * rate);
+              amount = proratedBasic > 0 ? (proratedBasic >= cap ? maxDed : Math.round(Math.min(proratedBasic, cap) * rate)) : 0;
+              formula = `=IF(Basic>=${cap}, ${maxDed}, ROUND(MIN(Basic, ${cap})*${rate}, 0))`;
+            } else {
+              // 0 = No Cap (Uncapped)
+              amount = proratedBasic > 0 ? Math.round(proratedBasic * rate) : 0;
+              formula = `=ROUND(Basic*${rate}, 0)`;
+            }
           }
         } else if (d.code === 'ESI') {
           if ((!hasStructure || !hasEsiInStructure) && row.overrides?.deductions?.[d.code] === undefined) {
             amount = 0;
             formula = hasStructure ? '=0 (ESI Not in Structure)' : '=0 (No Structure Applied - Exempt)';
           } else {
-            const cap = formulaSettings.esiCeilingCap || 21000;
-            const rate = (formulaSettings.esiDeductionRate || 0.75) / 100;
-            amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
-            formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
+            // Employee ESI Deduction: Use structure deduction value if present
+            const structEsiDed = (empStructure?.deductions || []).find(sd => sd.name.toLowerCase().includes('esi'));
+            const rate = structEsiDed ? (Number(structEsiDed.value) || 0.75) / 100 : (formulaSettings.esiDeductionRate || 0.75) / 100;
+            const structCap = structEsiDed?.ceilingCap !== undefined ? Number(structEsiDed.ceilingCap) : formulaSettings.esiCeilingCap;
+            const cap = !isNaN(structCap) ? structCap : 21000;
+            if (cap > 0) {
+              amount = proratedBasic <= cap ? Math.round(proratedBasic * rate) : 0;
+              formula = `=IF(Basic<=${cap}, ROUND(Basic*${rate}, 0), 0)`;
+            } else {
+              // 0 = No Cap (Uncapped)
+              amount = Math.round(proratedBasic * rate);
+              formula = `=ROUND(Basic*${rate}, 0)`;
+            }
           }
         } else if (!hasStructure && d.code !== 'TDS' && d.code !== 'PT' && d.code !== 'ADVANCE' && row.overrides?.deductions?.[d.code] === undefined) {
           amount = 0;
           formula = '=0 (No Structure Applied)';
         } else if (d.calculationType === 'Percentage') {
-          amount = Math.round((proratedBasic * compVal) / 100);
-          formula = `=ROUND(Basic * ${compVal}%, 0)`;
+          const structDed = (empStructure?.deductions || []).find(sd => sd.name.toLowerCase() === d.name.toLowerCase());
+          const rawCap = structDed?.ceilingCap !== undefined ? Number(structDed.ceilingCap) : 0;
+          const cap = !isNaN(rawCap) && rawCap > 0 ? rawCap : 0;
+          const baseForCalc = cap > 0 ? Math.min(proratedBasic, cap) : proratedBasic;
+          amount = Math.round((baseForCalc * compVal) / 100);
+          formula = cap > 0 ? `=ROUND(MIN(Basic, ${cap}) * ${compVal}%, 0)` : `=ROUND(Basic * ${compVal}%, 0)`;
         } else {
           amount = compVal;
           formula = `=${compVal}`;

@@ -1014,9 +1014,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [safeUsers]);
   const sanitizeUpdate = React.useCallback((obj: any): any => {
     if (obj === null || typeof obj !== 'object') return obj;
+    if (Array.isArray(obj)) {
+      return obj.map(item => sanitizeUpdate(item));
+    }
     return Object.keys(obj).reduce((acc: any, key) => {
-      if (obj[key] !== undefined) {
-        acc[key] = obj[key];
+      const val = obj[key];
+      if (val !== undefined) {
+        acc[key] = (val !== null && typeof val === 'object') ? sanitizeUpdate(val) : val;
       }
       return acc;
     }, {});
@@ -1844,8 +1848,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     });
   }, [db, branchRootId, user, holidays]);
 
-  const addSalaryStructure = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'salary_structures', id), { ...d, id, branchId: branchRootId, userId: user.uid }); } }, [user, db, branchRootId]);
-  const updateSalaryStructure = React.useCallback(async (id: string, d: any) => { if (db) await updateDoc(doc(db, 'salary_structures', id), d); }, [db]);
+  const addSalaryStructure = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'salary_structures', id), { ...sanitizeUpdate(d), id, branchId: branchRootId, userId: user.uid }); } }, [user, db, branchRootId, sanitizeUpdate]);
+  const updateSalaryStructure = React.useCallback(async (id: string, d: any) => { if (db) await updateDoc(doc(db, 'salary_structures', id), sanitizeUpdate(d)); }, [db, sanitizeUpdate]);
   const deleteSalaryStructure = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salary_structures', id)); }, [db]);
   const lockAllSalaryStructures = React.useCallback(async () => { if (db && salaryStructures) { const batch = writeBatch(db); salaryStructures.forEach(s => batch.update(doc(db, 'salary_structures', s.id), { isLocked: true })); await batch.commit(); } }, [db, salaryStructures]);
   const unlockAllSalaryStructures = React.useCallback(async () => { if (db && salaryStructures) { const batch = writeBatch(db); salaryStructures.forEach(s => batch.update(doc(db, 'salary_structures', s.id), { isLocked: false })); await batch.commit(); } }, [db, salaryStructures]);

@@ -324,20 +324,34 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     let employerEpf = 0;
     const employerEpfEarning = (watchedValues.earnings || []).find(e => e.name?.toLowerCase() === 'employer epf');
     if (employerEpfEarning?.isApplicable) {
-        const epfCeiling = (employerEpfEarning as any)?.ceilingCap ?? 15000;
-        const epfBase = Math.min(proratedBasic, epfCeiling);
-        const epfVal = Number(employerEpfEarning.value) || 12;
-        employerEpf = proratedBasic > 0 ? (proratedBasic >= epfCeiling ? roundValue(epfCeiling * (epfVal / 100)) : roundValue(epfBase * (epfVal / 100))) : 0;
+        const rawCap = Number((employerEpfEarning as any)?.ceilingCap);
+        const epfCeiling = !isNaN(rawCap) && rawCap > 0 ? rawCap : 0; // 0 = no cap
+        const epfRate = Number(employerEpfEarning.value) || 12;
+        if (epfCeiling > 0) {
+            const epfBase = Math.min(proratedBasic, epfCeiling);
+            employerEpf = proratedBasic > 0 ? roundValue(epfBase * (epfRate / 100)) : 0;
+        } else {
+            // Uncapped: calculate full percentage
+            employerEpf = proratedBasic > 0 ? roundValue(proratedBasic * (epfRate / 100)) : 0;
+        }
         calculatedEarnings.push({ name: 'Employer EPF', value: employerEpf });
     }
     
     let employerEsi = 0;
     const employerEsiEarning = (watchedValues.earnings || []).find(e => e.name?.toLowerCase() === 'employer esi');
     if (employerEsiEarning?.isApplicable) {
-        const esiCeiling = (employerEsiEarning as any)?.ceilingCap ?? 21000;
-        if (proratedBasic <= esiCeiling) {
-            const esiVal = Number(employerEsiEarning.value) || 4;
-            employerEsi = roundValue(employerEsiEarning.calculationType === 'Percentage' ? (proratedBasic * (esiVal / 100)) : esiVal);
+        const rawCap = Number((employerEsiEarning as any)?.ceilingCap);
+        const esiCeiling = !isNaN(rawCap) && rawCap > 0 ? rawCap : 0; // 0 = no cap
+        const esiRate = Number(employerEsiEarning.value) || 4;
+        if (esiCeiling > 0) {
+            // If ceiling is configured, wages above ceiling are exempt from ESI
+            if (proratedBasic <= esiCeiling) {
+                employerEsi = roundValue(employerEsiEarning.calculationType === 'Percentage' ? (proratedBasic * (esiRate / 100)) : esiRate);
+                calculatedEarnings.push({ name: 'Employer ESI', value: employerEsi });
+            }
+        } else {
+            // Uncapped: calculate on full basic
+            employerEsi = roundValue(employerEsiEarning.calculationType === 'Percentage' ? (proratedBasic * (esiRate / 100)) : esiRate);
             calculatedEarnings.push({ name: 'Employer ESI', value: employerEsi });
         }
     }
@@ -352,19 +366,29 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         let amount = 0;
         const nameLower = d.name?.toLowerCase() || '';
         const dVal = Number(d.value) || 0;
+        const rawCap = Number((d as any)?.ceilingCap);
+        const cap = !isNaN(rawCap) && rawCap > 0 ? rawCap : 0; // 0 = no cap
 
         if (nameLower === 'epf') {
-            const epfCeiling = (d as any)?.ceilingCap ?? 15000;
-            const epfMax = roundValue(epfCeiling * 0.24);
-            amount = employerEpf > 0 ? roundValue(employerEpf * 2) : (proratedBasic > 0 ? (proratedBasic >= epfCeiling ? epfMax : roundValue(Math.min(proratedBasic, epfCeiling) * 0.24)) : 0);
+            const epfRate = dVal || 24;
+            if (cap > 0) {
+                const epfBase = Math.min(proratedBasic, cap);
+                amount = proratedBasic > 0 ? roundValue(epfBase * (epfRate / 100)) : 0;
+            } else {
+                // Uncapped
+                amount = proratedBasic > 0 ? roundValue(proratedBasic * (epfRate / 100)) : 0;
+            }
         } else if (nameLower === 'esi') {
-            const esiCeiling = (d as any)?.ceilingCap ?? 21000;
-            if (proratedBasic <= esiCeiling) {
-                amount = roundValue(proratedBasic * 0.04);
+            const esiRate = dVal || 0.75;
+            if (cap > 0) {
+                if (proratedBasic <= cap) {
+                    amount = roundValue(d.calculationType === 'Percentage' ? (proratedBasic * (esiRate / 100)) : esiRate);
+                }
+            } else {
+                amount = roundValue(d.calculationType === 'Percentage' ? (proratedBasic * (esiRate / 100)) : esiRate);
             }
         } else {
-            const cap = (d as any)?.ceilingCap;
-            const baseForCalc = cap && cap > 0 ? Math.min(proratedBasic, cap) : proratedBasic;
+            const baseForCalc = cap > 0 ? Math.min(proratedBasic, cap) : proratedBasic;
             amount = d.calculationType === 'Percentage' ? (baseForCalc * dVal / 100) : dVal;
         }
         
