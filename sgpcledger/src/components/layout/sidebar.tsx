@@ -65,12 +65,15 @@ import {
   Clock,
   Mail,
   ShieldAlert,
+  HelpCircle,
+  FileDown,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
 import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
+import { checkGranularPermission, getDefaultBranchBoundary } from '@/lib/granular-permissions';
 import { Button } from '@/components/ui/button';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 function Icon3D({
@@ -115,7 +118,7 @@ export function AppSidebar() {
   const searchParams = useSearchParams();
   const {
     currentUserRole, currentUserProfile, currentUser, salaries, advances, leaveRequests, staffDocuments,
-    approvalRequests, isSuperAdmin, rolePermissions, userPermissionOverrides, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers
+    approvalRequests, isSuperAdmin, rolePermissions, userPermissionOverrides, branchPermissionBoundaries, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers
   } = useData();
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
@@ -220,6 +223,7 @@ export function AppSidebar() {
           { tab: 'fye_rollover', href: '/dashboard/super-admin?tab=fye_rollover', label: isPunjabi ? 'ਵਿੱਤੀ ਕਲੋਜ਼ਿੰਗ' : 'FYE Closing', icon: RefreshCw, color: 'bg-gradient-to-br from-yellow-400 via-amber-600 to-orange-800' },
           { tab: 'disaster_recovery', href: '/dashboard/super-admin?tab=disaster_recovery', label: isPunjabi ? 'ਡਾਟਾ ਬੈਕਅੱਪ' : 'Recovery', icon: AlertTriangle, color: 'bg-gradient-to-br from-orange-500 via-red-600 to-rose-800' },
           { tab: 'features', href: '/dashboard/super-admin?tab=features', label: isPunjabi ? 'ਮੌਡਿਊਲ' : 'Modules', icon: Sparkles, color: 'bg-gradient-to-br from-purple-400 via-violet-600 to-indigo-800' },
+          { tab: 'help', href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & Manual', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
         ],
       },
     ];
@@ -390,11 +394,11 @@ export function AppSidebar() {
             color: 'bg-gradient-to-br from-teal-500 via-emerald-600 to-green-800',
           },
           {
-            tab: 'all-reports',
-            href: '/dashboard/executive?tab=all-reports',
-            label: isPunjabi ? 'ਸਾਰੀਆਂ ਰਿਪੋਰਟਾਂ' : 'All Reports',
-            icon: FileSpreadsheet,
-            color: 'bg-gradient-to-br from-blue-600 via-indigo-700 to-violet-900',
+            tab: 'help',
+            href: '/dashboard/help',
+            label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & Manual',
+            icon: HelpCircle,
+            color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800',
           },
         ],
       },
@@ -506,6 +510,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/salary?tab=pending-salary', label: isPunjabi ? 'ਬਕਾਇਆ ਤਨਖਾਹਾਂ' : 'Pending Salaries', icon: FileSpreadsheet, color: 'bg-gradient-to-br from-amber-500 via-rose-600 to-orange-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Leave Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਟਾ' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
@@ -652,9 +657,10 @@ export function AppSidebar() {
       ]
     },
     {
-      label: isPunjabi ? 'ਸੁਰੱਖਿਆ' : 'SECURITY & SETTINGS',
+      label: isPunjabi ? 'ਸੁਰੱਖਿਆ ਅਤੇ ਸਹਾਇਤਾ ਡੈਸਕ' : 'SECURITY & HELP DESK',
       items: [
         { href: '/dashboard/settings', label: isPunjabi ? 'ਸੈਟਿੰਗਾਂ' : 'Settings', icon: Settings2, color: 'bg-gradient-to-br from-slate-400 via-zinc-600 to-stone-800', duty: 'canAccessSettings', featureId: 'configuration' },
+        { href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & Manual', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
       ]
     }
   ];
@@ -675,8 +681,35 @@ export function AppSidebar() {
       }
     }
 
-    // 1. Explicit per-user override always takes precedence if configured
+    // 1. Explicit per-user override takes precedence if configured, but cannot breach Admin branch boundary
     if (override === false) return null;
+
+    // Check Admin Branch Boundary Ceiling: If Admin revoked read access on the branch ceiling, hide module immediately
+    if (featureId && !isAdmin && !isSuperAdmin) {
+      const branchCand = [
+        currentUserProfile?.branchId,
+        currentUserProfile?.branchCode,
+        currentUserProfile?.email,
+        currentUser?.email,
+      ].filter(Boolean) as string[];
+
+      let effectiveBoundary = getDefaultBranchBoundary();
+      for (const bCand of branchCand) {
+        if (branchPermissionBoundaries[bCand]) {
+          effectiveBoundary = branchPermissionBoundaries[bCand];
+          break;
+        }
+      }
+
+      // If branch ceiling explicitly revoked read for this module, hide it
+      if (effectiveBoundary[featureId]) {
+        const anyReadAllowed = Object.values(effectiveBoundary[featureId]).some((sub) => sub.read === true);
+        if (!anyReadAllowed) {
+          return null;
+        }
+      }
+    }
+
     if (override === true) {
       // Explicitly enabled by branch manager or admin for this user
     } else {
@@ -720,7 +753,10 @@ export function AppSidebar() {
       }
     }
 
-    const isActive = (pathname.startsWith(href) && href !== '/dashboard') || pathname === href;
+    const currentFullUrl = searchParams?.toString() ? `${pathname}?${searchParams.toString()}` : pathname;
+    const isActive = href.includes('?')
+      ? (currentFullUrl === href || currentFullUrl.startsWith(href + '&'))
+      : ((pathname.startsWith(href) && href !== '/dashboard' && !pathname.includes('?')) || pathname === href) && !(href === '/dashboard/salary' && searchParams?.get('tab') === 'pending-salary');
 
     if (subItems) {
       const isAnyChildActive = subItems.some((sub: any) => pathname === sub.href);

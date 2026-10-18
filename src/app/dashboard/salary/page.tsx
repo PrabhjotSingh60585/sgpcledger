@@ -38,25 +38,47 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
+import { useSearchParams, useRouter } from 'next/navigation';
+
 export const dynamic = 'force-dynamic';
 
 export default function SalaryManagementPage() {
   const { currentUserRole, allUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, currentUserProfile, salaries, getEntityName, getUserName, isLoading, currentUser } = useData();
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const isAdmin = currentUserRole === 'admin';
   const isExecutive = currentUserRole === 'executive';
   const canScopeBranch = isAdmin || isExecutive;
   const isBranch = currentUserRole === 'branch';
+
+  const initialTabFromUrl = searchParams?.get('tab');
   // Admin & Executive default to Final Review; branch/staff to Staff Data
-  const [activeTab, setActiveTab] = React.useState((isAdmin || isExecutive) ? 'review' : 'employees');
+  const [activeTab, setActiveTab] = React.useState(
+    initialTabFromUrl || ((isAdmin || isExecutive) ? 'review' : 'employees')
+  );
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
   const [isPendingSalarySlideOpen, setIsPendingSalarySlideOpen] = React.useState(false);
 
+  // Sync active tab if URL query changes
+  React.useEffect(() => {
+    const tabParam = searchParams?.get('tab');
+    if (tabParam) {
+      if (tabParam === 'pending-salary' || tabParam === 'pending_salary' || tabParam === 'pending') {
+        setActiveTab('pending-salary');
+      } else {
+        setActiveTab(tabParam);
+      }
+    }
+  }, [searchParams]);
+
   // Reactively set default tab once role resolves from context (handles late hydration)
   React.useEffect(() => {
-    if (isAdmin || isExecutive) setActiveTab(prev => prev === 'employees' || prev === 'approvals' ? 'review' : prev);
-  }, [isAdmin, isExecutive]);
+    if (!searchParams?.get('tab')) {
+      if (isAdmin || isExecutive) setActiveTab((prev: string) => prev === 'employees' || prev === 'approvals' ? 'review' : prev);
+    }
+  }, [isAdmin, isExecutive, searchParams]);
 
   const handleEditRequest = (id: string) => {
     setSalaryToEditId(id);
@@ -65,7 +87,7 @@ export default function SalaryManagementPage() {
 
   const selectedUser = React.useMemo(() => {
     if (canScopeBranch && selectedUserIdForAdmin) {
-      return allUsers.find(u => u.uid === selectedUserIdForAdmin) || null;
+      return allUsers.find((u: any) => u.uid === selectedUserIdForAdmin) || null;
     }
     return null;
   }, [canScopeBranch, selectedUserIdForAdmin, allUsers]);
@@ -75,11 +97,12 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
-    // Central administrators: Final Review, Salary Audit, Staff Data, Salary Setup, Attendance, Calculator, Drafts
+    // Central administrators: Final Review, Salary Audit, Staff Data, Salary Setup, Attendance, Calculator, Drafts, Pending Salary
     if (isAdmin) {
       return [
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
+        { value: 'pending-salary', label: 'Pending Salary', icon: FileSpreadsheet },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'attendance', label: 'Attendance', icon: Clock },
@@ -89,6 +112,7 @@ export default function SalaryManagementPage() {
     } else if (isBranch || isBabaAjapalUser) {
       return [
         { value: 'employees', label: 'Staff Data', icon: Users },
+        { value: 'pending-salary', label: 'Pending Salary', icon: FileSpreadsheet },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'attendance', label: 'Attendance', icon: Clock },
         { value: 'process', label: 'Calculator', icon: Calculator },
@@ -99,6 +123,7 @@ export default function SalaryManagementPage() {
     } else {
       return [
         (can('canManageEmployees') || can('canManageSalary') || can('canManageAttendance')) && { value: 'employees', label: 'Staff Data', icon: Users },
+        (can('canManageSalary') || can('canAccessSalaryReports')) && { value: 'pending-salary', label: 'Pending Salary', icon: FileSpreadsheet },
         (can('canManageSalaryConfig') || can('canApplyBulkSettings')) && { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         can('canManageAttendance') && { value: 'attendance', label: 'Attendance', icon: Clock },
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
@@ -111,7 +136,7 @@ export default function SalaryManagementPage() {
 
   // Keep activeTab aligned to valid accessible tab
   React.useEffect(() => {
-    if (tabs.length > 0 && !tabs.some(t => t.value === activeTab)) {
+    if (tabs.length > 0 && !tabs.some((t: any) => t.value === activeTab)) {
       setActiveTab(tabs[0].value);
     }
   }, [tabs, activeTab]);
@@ -199,14 +224,14 @@ export default function SalaryManagementPage() {
                     </div>
                     <Select
                         value={selectedUserIdForAdmin || 'all-users'}
-                        onValueChange={(val) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}
+                        onValueChange={(val: string) => setSelectedUserIdForAdmin(val === 'all-users' ? null : val)}
                     >
                         <SelectTrigger id="user-filter" className="w-[140px] border-none shadow-none h-7 bg-transparent font-bold text-xs text-slate-900">
                             <SelectValue placeholder="All Branches" />
                         </SelectTrigger>
                         <SelectContent className="rounded-xl shadow-2xl border-primary/10">
                             <SelectItem value="all-users" className="font-bold">Global View</SelectItem>
-                            {safeNonAdminUsers.map(user => (
+                            {safeNonAdminUsers.map((user: any) => (
                                 <SelectItem key={user.uid} value={user.uid}>
                                     {user.displayName || user.email}
                                 </SelectItem>
@@ -231,10 +256,10 @@ export default function SalaryManagementPage() {
           </AlertDescription>
       </Alert>
 
-      <Tabs value={activeTab} onValueChange={(val) => { setActiveTab(val); setSelectedSalaryId(null); }} className="w-full space-y-4">
+      <Tabs value={activeTab} onValueChange={(val: string) => { setActiveTab(val); setSelectedSalaryId(null); }} className="w-full space-y-4">
         <div className="w-full overflow-x-auto no-scrollbar py-1">
           <TabsList className="h-13 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
-            {tabs.map((tab) => {
+            {tabs.map((tab: any) => {
               const TabIcon = tab.icon;
               return (
                 <TabsTrigger

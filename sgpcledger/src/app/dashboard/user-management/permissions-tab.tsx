@@ -396,10 +396,22 @@ export function UserPermissionsSheet({
   const [confirmResetOpen, setConfirmResetOpen] = React.useState(false);
 
   // Determine branch boundary ceiling for this user's branch
-  const branchRoot = user.branchId || currentUserProfile?.branchId || '';
   const branchBoundary = React.useMemo(() => {
-    return branchPermissionBoundaries[branchRoot] || getDefaultBranchBoundary();
-  }, [branchPermissionBoundaries, branchRoot]);
+    const candidates = [
+      user.branchId,
+      user.branchCode,
+      currentUserProfile?.branchId,
+      currentUserProfile?.branchCode,
+      currentUserProfile?.email,
+    ].filter(Boolean) as string[];
+
+    for (const cand of candidates) {
+      if (branchPermissionBoundaries[cand]) {
+        return branchPermissionBoundaries[cand];
+      }
+    }
+    return getDefaultBranchBoundary();
+  }, [branchPermissionBoundaries, user.branchId, user.branchCode, currentUserProfile]);
 
   // Is target user a teaching staff member?
   const isTeacher = React.useMemo(() => {
@@ -1057,12 +1069,12 @@ export default function PermissionsTab() {
               </div>
             </div>
 
-            {/* If Admin, show Branch Boundary manager dropdown */}
+            {/* Dedicated Branch Boundary Manager Header Action */}
             {isAdminOrSuper && (
               <div className="flex items-center gap-2">
                 <Select value={selectedBranchFilter} onValueChange={setSelectedBranchFilter}>
-                  <SelectTrigger className="h-10 w-48 rounded-xl font-bold text-xs bg-white shadow-sm">
-                    <SelectValue placeholder="Filter Branch..." />
+                  <SelectTrigger className="h-10 w-48 rounded-xl font-bold text-xs bg-white shadow-sm border-primary/20">
+                    <SelectValue placeholder="Select Branch Hub..." />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl shadow-xl">
                     <SelectItem value="all">All Branches</SelectItem>
@@ -1086,6 +1098,81 @@ export default function PermissionsTab() {
               </div>
             )}
           </div>
+
+          {/* Admin Branch Governance Management Panel */}
+          {isAdminOrSuper && (
+            <div className="mt-6 p-6 rounded-3xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/60 shadow-sm">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-amber-200/60 dark:border-amber-800/40">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-amber-500 rounded-xl text-white shadow-md">
+                    <Building className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-black tracking-tight text-amber-950 dark:text-amber-100 uppercase">
+                      Admin Branch Permission Governance & Boundaries
+                    </h3>
+                    <p className="text-xs text-amber-800/80 dark:text-amber-300 font-medium">
+                      Select any Branch to define the maximum authorized permission boundary. Branches cannot delegate rights beyond this ceiling.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Badge className="bg-amber-500 text-slate-950 font-black text-[10px] uppercase px-2.5 py-1">
+                    Strict Admin Boundary Control
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-4">
+                {branches.map((b) => {
+                  const bId = b.id || b.branchId;
+                  const bName = b.branchName || b.name || b.branchId;
+                  const bound = branchPermissionBoundaries[bId];
+                  const isConfigured = Boolean(bound && Object.keys(bound).length > 0);
+
+                  return (
+                    <div
+                      key={bId}
+                      className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3 hover:border-amber-500/40 transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-xs font-black truncate text-slate-900 dark:text-slate-100">{bName}</span>
+                          {isConfigured ? (
+                            <Badge variant="outline" className="text-[9px] font-bold border-emerald-500 text-emerald-600 dark:text-emerald-400 py-0 px-1.5 h-4 shrink-0">
+                              Ceiling Set
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[9px] font-bold border-amber-500 text-amber-600 dark:text-amber-400 py-0 px-1.5 h-4 shrink-0">
+                              Default (Full)
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-[10px] text-muted-foreground font-mono truncate mt-0.5">
+                          Code: {b.branchCode || bId}
+                        </p>
+                      </div>
+
+                      <BranchBoundariesDialog
+                        branchId={bId}
+                        branchName={bName}
+                        trigger={
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 rounded-xl font-black text-[11px] gap-1.5 border-amber-500/40 text-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 shrink-0"
+                          >
+                            <Lock className="h-3.5 w-3.5 text-amber-600" />
+                            <span>Edit Ceiling</span>
+                          </Button>
+                        }
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </CardHeader>
 
         <CardContent className="p-10 text-slate-900">

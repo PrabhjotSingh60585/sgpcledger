@@ -79,6 +79,38 @@ export function StaffSelfServiceDashboard() {
   const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
 
+  const firestore = useFirestore();
+  const [firestoreFallbackEmployee, setFirestoreFallbackEmployee] = React.useState<Employee | null>(null);
+
+  // The resolved employee doc (for display and the edit dialog)
+  const matchedEmployeeInList = React.useMemo(() => {
+    if (!employees || employees.length === 0) return null;
+    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
+    const nameMatch = (currentUserProfile?.displayName || currentUserProfile?.name || currentUser?.displayName || '').toLowerCase().trim();
+    const signupCodeMatch = (currentUserProfile?.signupCode || '').trim().toUpperCase();
+
+    return (
+      employees.find((employee: any) => {
+        const rec = employee as any;
+        if (linkedEmployeeId && employee.id === linkedEmployeeId) return true;
+        if (userUid && String(rec.userId || '').trim() === userUid) return true;
+        if (signupCodeMatch && String(rec.signupCode || '').trim().toUpperCase() === signupCodeMatch) return true;
+        if (
+          currentUserProfile?.employeeId &&
+          (employee.id === currentUserProfile.employeeId ||
+            String(rec.employeeId || '').trim() === String(currentUserProfile.employeeId).trim())
+        )
+          return true;
+        const emails = [employee.email, employee.officialEmail, employee.personalEmail, rec.userEmail]
+          .filter(Boolean)
+          .map((value: any) => String(value).toLowerCase().trim());
+        if (userEmail && emails.includes(userEmail)) return true;
+        if (nameMatch && employee.name && employee.name.toLowerCase().trim() === nameMatch) return true;
+        return false;
+      }) || null
+    );
+  }, [employees, currentUserProfile, currentUser, userUid, userEmail]);
+
   // Inherit permissions and duties from either userProfile or the linked Staff Dossier record
   const assignedDuties = React.useMemo(() => {
     return (
@@ -112,38 +144,6 @@ export function StaffSelfServiceDashboard() {
   const canViewIdCards = isSlideVisible('id_cards');
   const canViewBusPass = isSlideVisible('bus_pass');
   const canViewCertificates = isSlideVisible('certificates');
-
-  const firestore = useFirestore();
-  const [firestoreFallbackEmployee, setFirestoreFallbackEmployee] = React.useState<Employee | null>(null);
-
-  // The resolved employee doc (for display and the edit dialog)
-  const matchedEmployeeInList = React.useMemo(() => {
-    if (!employees || employees.length === 0) return null;
-    const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
-    const nameMatch = (currentUserProfile?.displayName || currentUserProfile?.name || currentUser?.displayName || '').toLowerCase().trim();
-    const signupCodeMatch = (currentUserProfile?.signupCode || '').trim().toUpperCase();
-
-    return (
-      employees.find((employee) => {
-        const rec = employee as any;
-        if (linkedEmployeeId && employee.id === linkedEmployeeId) return true;
-        if (userUid && String(rec.userId || '').trim() === userUid) return true;
-        if (signupCodeMatch && String(rec.signupCode || '').trim().toUpperCase() === signupCodeMatch) return true;
-        if (
-          currentUserProfile?.employeeId &&
-          (employee.id === currentUserProfile.employeeId ||
-            String(rec.employeeId || '').trim() === String(currentUserProfile.employeeId).trim())
-        )
-          return true;
-        const emails = [employee.email, employee.officialEmail, employee.personalEmail, rec.userEmail]
-          .filter(Boolean)
-          .map((value) => String(value).toLowerCase().trim());
-        if (userEmail && emails.includes(userEmail)) return true;
-        if (nameMatch && employee.name && employee.name.toLowerCase().trim() === nameMatch) return true;
-        return false;
-      }) || null
-    );
-  }, [employees, currentUser, currentUserProfile, userEmail, userUid]);
 
   // Fallback direct doc read if branch filter or cold cache prevents finding employee in the list
   React.useEffect(() => {
@@ -450,6 +450,12 @@ export function StaffSelfServiceDashboard() {
               <Button variant="outline" className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-rose-400/30 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 shadow-lg active:scale-95 transition-all">
                 <MessageSquare className="h-4 w-4 mr-2 text-rose-300" />
                 Feedback & Grievance
+              </Button>
+            </Link>
+            <Link href="/dashboard/help">
+              <Button variant="outline" className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-sky-400/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-200 shadow-lg active:scale-95 transition-all">
+                <HelpCircle className="h-4 w-4 mr-2 text-sky-300" />
+                Help Desk & Manual
               </Button>
             </Link>
           </div>

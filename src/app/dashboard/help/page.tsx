@@ -18,6 +18,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 
 interface GuideSection {
+  key?: string;
   title: string;
   icon: React.ElementType;
   content: { heading: string; steps: string[] }[];
@@ -97,7 +98,7 @@ const GuideSectionComponent = ({ title, icon: Icon, content }: GuideSection) => 
       });
       yPos += 5;
     });
-    await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+    await generateSecurePdf(firestore, doc, 'Document Export', currentUser?.uid || 'Unknown', currentUserProfile?.branchId || 'Unknown', { approvalStatus: 'Draft' });
         doc.save(`${title.toLowerCase().replace(/ /g, '_')}_guide.pdf`);
   };
 
@@ -175,12 +176,12 @@ export default function HelpPage() {
                 <div className="space-y-1">
                     <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                         <HelpCircle className="h-3 w-3" />
-                        Institutional Knowledge
+                        Enterprise Help Desk & Knowledge Base
                     </div>
                     <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl text-slate-900 dark:text-slate-50">
-                        Knowledge Base
+                        Help Desk & Manual
                     </h1>
-                    <p className="text-muted-foreground font-medium text-lg max-w-2xl">Verified technical protocols and audit workflows maintained by Prabhjot Singh.</p>
+                    <p className="text-muted-foreground font-medium text-lg max-w-2xl">Verified technical protocols, audit workflows, and direct developer assistance maintained by Prabhjot Singh.</p>
                 </div>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                     <Button asChild size="lg" className="rounded-2xl h-14 px-6 bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:from-amber-600 hover:to-amber-800 text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-amber-500/20 active:scale-95 transition-all">

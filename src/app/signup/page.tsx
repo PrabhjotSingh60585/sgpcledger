@@ -59,8 +59,15 @@ export default function SignupPage() {
           </div>
 
           <div className="space-y-3">
+            <Link href="/login/staff?signup=true" className="w-full block">
+              <Button className="w-full h-12 rounded-2xl font-black text-xs uppercase tracking-wider shadow-lg gap-2 bg-emerald-600 hover:bg-emerald-700 text-white">
+                <KeyRound className="h-4 w-4" />
+                Have a Staff Signup Code? Verify & Register
+              </Button>
+            </Link>
+
             <Link href="/login" className="w-full block">
-              <Button className="w-full h-12 rounded-2xl font-black text-xs uppercase tracking-wider shadow-lg gap-2">
+              <Button variant="outline" className="w-full h-12 rounded-2xl font-black text-xs uppercase tracking-wider shadow-sm gap-2">
                 <ArrowLeft className="h-4 w-4" />
                 Return to Login Portal
               </Button>

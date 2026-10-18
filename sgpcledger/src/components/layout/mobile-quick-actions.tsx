@@ -15,7 +15,8 @@ import {
   Scale,
   Receipt,
   Wallet,
-  Building2
+  Building2,
+  HelpCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -36,6 +37,7 @@ export function MobileQuickActionBar() {
     { label: 'Dispatch DAK Letter', href: '/dashboard/dispatch', icon: Send, color: 'text-orange-400 bg-orange-500/20' },
     { label: 'Biometric Attendance', href: '/dashboard/salary', icon: Fingerprint, color: 'text-emerald-400 bg-emerald-500/20' },
     { label: 'Student Fee Terminal', href: '/dashboard/fee-management', icon: Receipt, color: 'text-sky-400 bg-sky-500/20' },
+    { label: 'Help Desk & User Manual', href: '/dashboard/help', icon: HelpCircle, color: 'text-cyan-400 bg-cyan-500/20' },
     { label: 'Verify QR Document', href: '/verify', icon: QrCode, color: 'text-rose-400 bg-rose-500/20' },
   ];
 

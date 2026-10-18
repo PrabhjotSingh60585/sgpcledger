@@ -165,17 +165,19 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }, [db]);
 
   useEffect(() => {
-    // If the user's Firestore profile is deleted (e.g. by an Admin), forcefully log them out
-    if (!isProfileLoading && !currentUserProfile) {
+    // If the user's Firestore profile is missing or deleted, allow a grace period for hydration
+    if (isProfileLoading || currentUserProfile) return;
+    const timer = setTimeout(() => {
       import('firebase/auth').then(({ getAuth, signOut }) => {
         const auth = getAuth();
-        if (auth.currentUser) {
-          console.warn('[Security]: User profile deleted from backend. Logging out.');
+        if (auth.currentUser && !currentUserProfile) {
+          console.warn('[Security]: User profile unavailable after grace period. Logging out.');
           signOut(auth);
           router.push('/login');
         }
       });
-    }
+    }, 4500);
+    return () => clearTimeout(timer);
   }, [currentUserProfile, isProfileLoading, router]);
 
   useEffect(() => {
@@ -398,11 +400,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setMounted(true);
   }, []);
 
+  const activeUser = React.useMemo(() => {
+    if (user) return user;
+    if (typeof window !== 'undefined') {
+      try {
+        const offline = require('@/lib/offline-auth').getActiveOfflineSession();
+        if (offline) {
+          return require('@/lib/offline-auth').createSyntheticOfflineFirebaseUser(offline);
+        }
+      } catch (_) {}
+    }
+    return null;
+  }, [user]);
+
   useEffect(() => {
-    if (mounted && !loading && !user) router.push('/login');
-  }, [user, loading, router, mounted]);
+    if (mounted && !loading && !activeUser) router.push('/login');
+  }, [activeUser, loading, router, mounted]);
   
-  if (!mounted || loading || !user) {
+  if (!mounted || (loading && !activeUser) || !activeUser) {
     return (
         <div className="flex h-svh w-full items-center justify-center bg-background">
             <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
@@ -418,7 +433,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="h-svh w-full bg-background">
-        <DataProvider user={user}>
+        <DataProvider user={activeUser}>
             <LanguageProvider>
                 <ImmersiveModeProvider>
                     <DashboardContent>{children}</DashboardContent>

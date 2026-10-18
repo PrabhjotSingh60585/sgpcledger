@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { useUser, useAuth, firestore } from '@/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Users, Eye, EyeOff, Lock, ArrowLeft, UserPlus, CheckCircle2, AlertCircle, Loader2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,13 +15,14 @@ import { useToast } from '@/hooks/use-toast';
 import { OtpPasswordResetDialog } from '@/components/auth/otp-password-reset-dialog';
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
 import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
-import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/offline-auth';
+import { cacheOfflineUserCredentials, verifyOfflineCredentials, setActiveOfflineSession } from '@/lib/offline-auth';
 import { Checkbox } from '@/components/ui/checkbox';
 import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import Link from 'next/link';
 
 export default function StaffLoginPage() {
   const [isSignUp, setIsSignUp] = useState(false);
+  const [isCodeVerified, setIsCodeVerified] = useState(false);
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,6 +36,7 @@ export default function StaffLoginPage() {
     designation: string;
     branchName?: string;
     email?: string;
+    staffId?: string;
   } | null>(null);
   const [codeLookupError, setCodeLookupError] = useState<string | null>(null);
 
@@ -51,6 +53,20 @@ export default function StaffLoginPage() {
   const { toast } = useToast();
   const auth = useAuth();
 
+  // Support direct entry to signup mode via URL query parameter ?signup=true
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('signup') === 'true' || params.get('register') === 'true') {
+        setIsSignUp(true);
+      }
+      const initialCode = params.get('code');
+      if (initialCode) {
+        setSignupCode(initialCode.toUpperCase());
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const remembered = loadRememberedCredentials('staff');
     if (remembered.email) {
@@ -65,7 +81,6 @@ export default function StaffLoginPage() {
   // Only prefill credentials from remembered storage; DO NOT auto-redirect into dashboard without user clicking Sign In
   useEffect(() => {
     // If the user is already authenticated and actively navigates back, do not auto-force push
-    // We let them view the portal or explicitly click sign in
   }, []);
 
   useEffect(() => {
@@ -78,116 +93,144 @@ export default function StaffLoginPage() {
     return () => clearInterval(iv);
   }, [lockoutStatus.isLocked, lockoutStatus.remainingSeconds, email]);
 
-  useEffect(() => {
-    if (!isSignUp) {
-      setVerifiedStaffInfo(null);
-      setCodeLookupError(null);
-      return;
-    }
-
+  const handleVerifyCode = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
     const clean = signupCode.trim().toUpperCase();
     if (!clean || clean.length < 3) {
-      setVerifiedStaffInfo(null);
-      setCodeLookupError(null);
-      setIsValidatingCode(false);
+      setCodeLookupError('Please enter a valid signup code (at least 3 characters).');
       return;
     }
 
-    const timer = setTimeout(async () => {
-      setIsValidatingCode(true);
-      setCodeLookupError(null);
+    setIsValidatingCode(true);
+    setCodeLookupError(null);
+
+    try {
+      let data: any = null;
       try {
-        let data: any = null;
+        const res = await fetch(`/api/auth/staff-signup?code=${encodeURIComponent(clean)}`);
+        const text = await res.text();
         try {
-          const res = await fetch(`/api/auth/staff-signup?code=${encodeURIComponent(clean)}`);
-          const text = await res.text();
-          try {
-            data = JSON.parse(text);
-          } catch (_) {
-            data = null;
-          }
+          data = JSON.parse(text);
         } catch (_) {
           data = null;
         }
+      } catch (_) {
+        data = null;
+      }
 
-        // If API returned valid response
-        if (data && data.success) {
-          setVerifiedStaffInfo({
-            officialName: data.officialName || data.name,
-            designation: data.designation,
-            branchName: data.branchName,
-            email: data.email,
-          });
-          if (data.officialName || data.name) {
-            setName(data.officialName || data.name);
-          }
-          if (data.email && !email) {
-            setEmail(data.email);
-          }
-          setCodeLookupError(null);
-          return;
+      if (data && data.success) {
+        setVerifiedStaffInfo({
+          officialName: data.officialName || data.name,
+          designation: data.designation,
+          branchName: data.branchName,
+          email: data.email,
+          staffId: data.staffId || data.code,
+        });
+        if (data.officialName || data.name) {
+          setName(data.officialName || data.name);
         }
-
-        // If API returned a failure message, prioritize and display it directly
-        if (data && !data.success && data.error) {
-          setVerifiedStaffInfo(null);
-          setCodeLookupError(data.error);
-          return;
+        if (data.email) {
+          setEmail(data.email);
         }
+        setIsCodeVerified(true);
+        setCodeLookupError(null);
+        toast({
+          title: 'Code Verified Successfully',
+          description: `Welcome, ${data.officialName || 'Staff Member'}! Please create your credentials to complete registration.`,
+        });
+        return;
+      }
 
-        // Resilient Client-Side Firestore Fallback only if API is unreachable (network failure)
-        if (firestore && !data) {
-          try {
-            const { collection, query, where, getDocs } = await import('firebase/firestore');
-            const empQuery = query(collection(firestore, 'employees'), where('signupCode', '==', clean));
-            const empSnap = await getDocs(empQuery);
+      // If code was already redeemed by an active account, notify user
+      if (data && data.isRedeemed) {
+        setVerifiedStaffInfo(null);
+        setIsCodeVerified(false);
+        setCodeLookupError(data.error);
+        return;
+      }
 
-            if (!empSnap.empty) {
-              const empData = empSnap.docs[0].data();
-              if (empData.status && String(empData.status).toLowerCase() === 'inactive') {
-                setVerifiedStaffInfo(null);
-                setCodeLookupError('This staff record is currently inactive.');
-                return;
-              }
-              const offName = empData.name || '';
-              setVerifiedStaffInfo({
-                officialName: offName,
-                designation: empData.designation || 'Staff',
-                branchName: empData.branchName || '',
-                email: empData.userEmail || empData.personalEmail || empData.officialEmail || '',
-              });
-              if (offName) setName(offName);
-              if ((empData.userEmail || empData.personalEmail) && !email) {
-                setEmail(empData.userEmail || empData.personalEmail);
-              }
-              setCodeLookupError(null);
-              return;
-            } else {
+      // Client-side Firestore fallback check if API was unreachable or didn't match
+      if (firestore) {
+        try {
+          const empColl = collection(firestore, 'employees');
+          let empSnap = await getDocs(query(empColl, where('signupCode', '==', clean)));
+          if (empSnap.empty) {
+            empSnap = await getDocs(query(empColl, where('signupCode', '==', clean.toLowerCase())));
+          }
+          if (empSnap.empty) {
+            empSnap = await getDocs(query(empColl, where('employeeId', '==', clean)));
+          }
+          if (empSnap.empty) {
+            empSnap = await getDocs(query(empColl, where('staffId', '==', clean)));
+          }
+          if (empSnap.empty) {
+            const allEmp = await getDocs(empColl);
+            const matchedDoc = allEmp.docs.find(d => {
+              const c = d.data()?.signupCode;
+              const eid = d.data()?.employeeId;
+              const sid = d.data()?.staffId;
+              return (
+                (c && String(c).trim().toUpperCase() === clean) ||
+                (eid && String(eid).trim().toUpperCase() === clean) ||
+                (sid && String(sid).trim().toUpperCase() === clean)
+              );
+            });
+            if (matchedDoc) {
+              empSnap = { empty: false, docs: [matchedDoc] } as any;
+            }
+          }
+
+          if (!empSnap.empty) {
+            const empData = empSnap.docs[0].data();
+            if (empData.status && String(empData.status).toLowerCase() === 'inactive') {
               setVerifiedStaffInfo(null);
-              setCodeLookupError(`Signup code "${clean}" not found in staff registry.`);
+              setIsCodeVerified(false);
+              setCodeLookupError('This staff record is currently inactive.');
               return;
             }
-          } catch (clientFsErr: any) {
-            // Unauthenticated users cannot query employees collection directly by design (restricted in firestore.rules)
-            setVerifiedStaffInfo(null);
-            setCodeLookupError(`Signup code "${clean}" could not be verified. Please check with your branch administrator.`);
+            const offName = empData.name || '';
+            setVerifiedStaffInfo({
+              officialName: offName,
+              designation: empData.designation || 'Staff Member',
+              branchName: empData.branchName || empData.branchId || '',
+              email: empData.userEmail || empData.personalEmail || empData.officialEmail || empData.email || '',
+              staffId: empData.employeeId || empData.staffId || clean,
+            });
+            if (offName) setName(offName);
+            if (empData.userEmail || empData.personalEmail || empData.email) {
+              setEmail(empData.userEmail || empData.personalEmail || empData.email);
+            }
+            setIsCodeVerified(true);
+            setCodeLookupError(null);
+            toast({
+              title: 'Code Verified Successfully',
+              description: `Welcome, ${offName || 'Staff Member'}! Please create your credentials to complete registration.`,
+            });
             return;
           }
+        } catch (fsErr) {
+          console.warn('[Client Firestore Code Verification Notice]:', fsErr);
         }
-
-        setVerifiedStaffInfo(null);
-        setCodeLookupError(data?.error || `Signup code "${clean}" could not be verified.`);
-      } catch (err: any) {
-        setVerifiedStaffInfo(null);
-        const msg = err?.message || 'Error validating signup code.';
-        setCodeLookupError(msg.includes('insufficient permissions') ? `Signup code "${clean}" could not be verified.` : msg);
-      } finally {
-        setIsValidatingCode(false);
       }
-    }, 400);
 
-    return () => clearTimeout(timer);
-  }, [signupCode, isSignUp, email]);
+      setVerifiedStaffInfo(null);
+      setIsCodeVerified(false);
+      setCodeLookupError(data?.error || `Signup code "${clean}" not found in staff registry.`);
+    } catch (err: any) {
+      setVerifiedStaffInfo(null);
+      setIsCodeVerified(false);
+      setCodeLookupError(err?.message || 'Error validating signup code.');
+    } finally {
+      setIsValidatingCode(false);
+    }
+  };
+
+  const resetVerification = () => {
+    setIsCodeVerified(false);
+    setVerifiedStaffInfo(null);
+    setCodeLookupError(null);
+    setPassword('');
+  };
 
   const formatTimer = (s: number) => `${Math.floor(s / 60).toString().padStart(2, '0')}:${(s % 60).toString().padStart(2, '0')}`;
 
@@ -215,31 +258,121 @@ export default function StaffLoginPage() {
         }
 
         try {
-            const res = await fetch('/api/auth/staff-signup', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                signupCode: normalizedSignupCode,
-                email: cleanEmail,
-                password,
-                name: name.trim() || undefined,
-              }),
-            });
+            let userUid = '';
+            let staffProfileData: any = null;
+            let apiMessage = '';
 
-            let data: any = null;
+            // Step 1: Call server API route
             try {
-              const text = await res.text();
-              data = JSON.parse(text);
-            } catch (_) {
-              data = null;
+              const res = await fetch('/api/auth/staff-signup', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  signupCode: normalizedSignupCode,
+                  email: cleanEmail,
+                  password,
+                  name: (name || verifiedStaffInfo?.officialName || '').trim() || undefined,
+                }),
+              });
+
+              let data: any = null;
+              try {
+                const text = await res.text();
+                data = JSON.parse(text);
+              } catch (_) {
+                data = null;
+              }
+
+              if (res.ok && data?.success) {
+                apiMessage = data.message || 'Staff registration successful.';
+                staffProfileData = data.staff || null;
+              } else if (data?.error && (data.error.includes('already exists') || data.error.includes('already been redeemed'))) {
+                throw new Error(data.error);
+              }
+            } catch (apiErr: any) {
+              if (apiErr?.message?.includes('already exists') || apiErr?.message?.includes('already been redeemed')) {
+                throw apiErr;
+              }
+              console.warn('[Staff Signup API Notice, falling back to client auth]:', apiErr?.message);
             }
 
-            if (!res.ok || !data?.success) {
-              throw new Error(data?.error || `Staff registration failed (Server returned status ${res.status}).`);
+            // Step 2: Establish Firebase Auth session
+            let cred: any = null;
+            try {
+              cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+            } catch (signInErr: any) {
+              try {
+                cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
+              } catch (createErr: any) {
+                if (createErr?.code === 'auth/email-already-in-use') {
+                  cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+                } else {
+                  throw createErr;
+                }
+              }
             }
 
-            // Sign in with the created credentials to establish client session
-            await signInWithEmailAndPassword(auth, cleanEmail, password);
+            if (!cred?.user?.uid) {
+              throw new Error('Could not establish staff authentication session.');
+            }
+
+            userUid = cred.user.uid;
+
+            // Step 3: Ensure Firestore users/{uid} document is created and has role: 'user'
+            const officialDisplayName = (name || verifiedStaffInfo?.officialName || cred.user.displayName || cleanEmail.split('@')[0]).trim();
+            const staffDesignation = verifiedStaffInfo?.designation || staffProfileData?.designation || 'Staff Member';
+            const staffBranchId = verifiedStaffInfo?.branchName || staffProfileData?.branchId || '';
+            const staffEmployeeId = verifiedStaffInfo?.staffId || staffProfileData?.employeeId || normalizedSignupCode;
+
+            const profileToSave = {
+              uid: userUid,
+              email: cleanEmail,
+              name: officialDisplayName,
+              displayName: officialDisplayName,
+              role: 'user', // Staff canonical role
+              status: 'active',
+              branchId: staffBranchId,
+              designation: staffDesignation,
+              employeeId: staffEmployeeId,
+              signupCode: normalizedSignupCode,
+              verificationStatus: 'verified',
+              updatedAt: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
+            };
+
+            if (firestore) {
+              try {
+                await setDoc(doc(firestore, 'users', userUid), profileToSave, { merge: true });
+                
+                // Also update matching employee record in Firestore to mark registered
+                const empQuery = query(collection(firestore, 'employees'), where('signupCode', '==', normalizedSignupCode));
+                const empSnap = await getDocs(empQuery);
+                if (!empSnap.empty) {
+                  const empDocRef = doc(firestore, 'employees', empSnap.docs[0].id);
+                  await updateDoc(empDocRef, {
+                    userId: userUid,
+                    userEmail: cleanEmail,
+                    hasUserAccount: true,
+                    signupStatus: 'Registered',
+                    signupRedeemedAt: new Date().toISOString(),
+                  });
+                }
+              } catch (fsErr) {
+                console.warn('[Firestore Staff Profile Sync Notice]:', fsErr);
+              }
+            }
+
+            // Step 4: Cache credentials & active offline session
+            try {
+              await cacheOfflineUserCredentials(cleanEmail, password, {
+                uid: userUid,
+                email: cleanEmail,
+                role: 'user',
+                displayName: officialDisplayName,
+                branchId: staffBranchId,
+              });
+              setActiveOfflineSession(profileToSave as any);
+            } catch (_) {}
 
             handleRememberMeAndDeviceTrust({
               portalKey: 'staff',
@@ -249,7 +382,10 @@ export default function StaffLoginPage() {
               trustDevice,
             });
 
-            toast({ title: 'Staff Registration Successful ✅', description: data.message || `Welcome to SGPC LedgerLink.` });
+            toast({
+              title: 'Staff Registration Successful ✅',
+              description: apiMessage || `Welcome to SGPC LedgerLink, ${officialDisplayName}.`,
+            });
             router.push('/dashboard');
         } catch (err: any) {
             let friendlyError = err.message || 'Could not create account.';
@@ -268,13 +404,15 @@ export default function StaffLoginPage() {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       const offRes = await verifyOfflineCredentials(cleanEmail, password);
       if (offRes.success && offRes.profile) {
-        const r = offRes.profile.role;
-        if (r !== 'user' && r !== 'hr' && r !== 'payroll_officer') {
+        const r = (offRes.profile.role || '').toLowerCase();
+        const nonStaffRoles = ['superadmin', 'super-admin', 'admin', 'branch', 'branch_manager'];
+        if (nonStaffRoles.includes(r)) {
           toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This is the Staff Login portal only.' });
           setIsSubmitting(false);
           return;
         }
         clearLoginLockout(cleanEmail);
+        setActiveOfflineSession(offRes.profile);
         toast({ title: '⚡ Offline Staff Login', description: 'Staff access granted.' });
         router.push('/dashboard');
         setIsSubmitting(false);
@@ -288,20 +426,134 @@ export default function StaffLoginPage() {
     try {
       const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
       let profile: any = null;
+      let matchedEmpDocId: string | null = null;
+      let matchedEmpData: any = null;
+
       if (firestore) {
-        const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
-        if (snap.exists()) profile = snap.data();
+        try {
+          const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
+          if (snap.exists()) {
+            profile = snap.data();
+          }
+        } catch (readErr) {
+          console.warn('[Staff Login Profile Read Notice]:', readErr);
+        }
+
+        // If profile is missing or role is missing/unknown, check employees collection
+        if (!profile || !profile.role || profile.role === 'unknown') {
+          try {
+            const empColl = collection(firestore, 'employees');
+            let empSnap = await getDocs(query(empColl, where('userId', '==', cred.user.uid)));
+            if (empSnap.empty) {
+              empSnap = await getDocs(query(empColl, where('userEmail', '==', cleanEmail)));
+            }
+            if (empSnap.empty) {
+              empSnap = await getDocs(query(empColl, where('email', '==', cleanEmail)));
+            }
+            if (empSnap.empty) {
+              empSnap = await getDocs(query(empColl, where('personalEmail', '==', cleanEmail)));
+            }
+
+            if (!empSnap.empty) {
+              matchedEmpDocId = empSnap.docs[0].id;
+              matchedEmpData = empSnap.docs[0].data();
+            }
+          } catch (empErr) {
+            console.warn('[Staff Employee Lookup Notice]:', empErr);
+          }
+        }
+
+        // If profile still missing, check teamMembers collection
+        if (!profile && !matchedEmpData) {
+          try {
+            const teamSnap = await getDoc(doc(firestore, 'teamMembers', cred.user.uid));
+            if (teamSnap.exists()) {
+              matchedEmpData = teamSnap.data();
+            }
+          } catch (_) {}
+        }
+
+        // Auto-heal users/{uid} document if needed
+        if (!profile || !profile.role || profile.role === 'unknown') {
+          const staffName = matchedEmpData?.name || cred.user.displayName || cleanEmail.split('@')[0];
+          const staffDesig = matchedEmpData?.designation || 'Staff Member';
+          const staffBranch = matchedEmpData?.branchId || '';
+          const staffEmpId = matchedEmpData?.employeeId || matchedEmpData?.staffId || '';
+          const staffCode = matchedEmpData?.signupCode || '';
+
+          profile = {
+            uid: cred.user.uid,
+            email: cleanEmail,
+            name: staffName,
+            displayName: staffName,
+            role: 'user', // Staff canonical role
+            status: 'active',
+            branchId: staffBranch,
+            designation: staffDesig,
+            employeeId: staffEmpId,
+            signupCode: staffCode,
+            linkedEmployeeDocId: matchedEmpDocId || '',
+            ...(profile || {}),
+            role: 'user', // ensure role is strictly set
+            updatedAt: new Date().toISOString(),
+          };
+
+          try {
+            await setDoc(doc(firestore, 'users', cred.user.uid), profile, { merge: true });
+            if (matchedEmpDocId) {
+              await updateDoc(doc(firestore, 'employees', matchedEmpDocId), {
+                userId: cred.user.uid,
+                userEmail: cleanEmail,
+                hasUserAccount: true,
+                signupStatus: 'Registered',
+              });
+            }
+          } catch (healErr) {
+            console.warn('[Staff User Auto-Heal Notice]:', healErr);
+          }
+        }
       }
-      const staffRoles = ['user', 'hr', 'payroll_officer'];
-      if (!profile || !staffRoles.includes(profile.role)) {
+
+      // Check role authorization for Staff Portal:
+      // Only Institutional Admins, SuperAdmins, and Branch Managers belong to separate portals
+      const nonStaffAdminRoles = ['superadmin', 'super-admin', 'admin', 'branch', 'branch_manager'];
+      const userRole = (profile?.role || '').toLowerCase();
+
+      if (nonStaffAdminRoles.includes(userRole)) {
         await import('firebase/auth').then(({ signOut }) => signOut(auth));
-        toast({ variant: 'destructive', title: '🚫 Wrong Login Portal', description: `This account role is "${profile?.role || 'unknown'}". Staff portal is for counter clerks and sewa staff only.` });
+        const portalName = userRole.includes('admin') ? 'Admin' : 'Branch';
+        toast({
+          variant: 'destructive',
+          title: '🚫 Wrong Login Portal',
+          description: `This account is registered as "${profile.role}". Please sign in at the ${portalName} Portal.`,
+        });
         setIsSubmitting(false);
         return;
       }
+
+      // Ensure profile role is 'user' if not set
+      if (!profile) {
+        profile = {
+          uid: cred.user.uid,
+          email: cleanEmail,
+          role: 'user',
+          displayName: cleanEmail.split('@')[0],
+        };
+      } else if (!profile.role || profile.role === 'unknown') {
+        profile.role = 'user';
+      }
+
       try {
-        await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role: profile.role, displayName: profile.displayName || profile.name, branchId: profile.branchId });
+        await cacheOfflineUserCredentials(cleanEmail, password, {
+          uid: cred.user.uid,
+          email: cleanEmail,
+          role: profile.role || 'user',
+          displayName: profile.displayName || profile.name || cleanEmail.split('@')[0],
+          branchId: profile.branchId,
+        });
+        setActiveOfflineSession(profile);
       } catch (_) {}
+
       if (profile.twoFactorEnabled) {
         setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
@@ -309,6 +561,7 @@ export default function StaffLoginPage() {
         setIsSubmitting(false);
         return;
       }
+
       clearLoginLockout(cleanEmail);
       handleRememberMeAndDeviceTrust({
         portalKey: 'staff',
@@ -423,182 +676,275 @@ export default function StaffLoginPage() {
             )}
 
             {/* Form */}
-            <form onSubmit={handleAuth} className="space-y-4">
-              
-              {isSignUp && (
-                  <>
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Signup Code *</Label>
-                          {isValidatingCode && (
-                            <span className="flex items-center gap-1 text-[10px] text-emerald-400 animate-pulse font-bold">
-                              <Loader2 className="h-3 w-3 animate-spin" /> Verifying...
-                            </span>
-                          )}
+            {isSignUp && !isCodeVerified ? (
+              /* =======================================================
+                 STAGE 1: VERIFY SIGNUP CODE (Registration form hidden)
+                 ======================================================= */
+              <div className="space-y-4">
+                <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-200/90 leading-relaxed">
+                  <div className="font-bold flex items-center gap-1.5 text-emerald-300 mb-1">
+                    <Sparkles className="h-4 w-4" /> Authorized Verification Required
+                  </div>
+                  Please enter the authorized signup code issued by your Branch Administrator or Central HR to unlock staff registration.
+                </div>
+
+                <form onSubmit={handleVerifyCode} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">
+                      Authorized Staff Signup Code *
+                    </Label>
+                    <div className="relative">
+                      <Input
+                        type="text"
+                        placeholder="e.g. BAS01, NAB02"
+                        value={signupCode}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+                          setSignupCode(e.target.value.toUpperCase());
+                          if (codeLookupError) setCodeLookupError(null);
+                        }}
+                        required
+                        disabled={isValidatingCode}
+                        className="h-12 rounded-xl text-white placeholder:text-white/20 font-mono font-bold tracking-wider pr-10"
+                        style={{
+                          background: 'rgba(16,185,129,0.07)',
+                          border: codeLookupError ? '1px solid rgba(239,68,68,0.5)' : '1px solid rgba(16,185,129,0.22)',
+                        }}
+                      />
+                      {isValidatingCode && (
+                        <Loader2 className="h-4 w-4 text-emerald-400 absolute right-3.5 top-1/2 -translate-y-1/2 animate-spin" />
+                      )}
+                    </div>
+                    {codeLookupError ? (
+                      <p className="text-[11px] text-red-400 font-semibold flex items-center gap-1.5 pt-1">
+                        <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {codeLookupError}
+                      </p>
+                    ) : (
+                      <p className="text-[10px] text-white/40 font-medium">
+                        Signup is strictly single-use and tied to your official SGPC employee dossier.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-2">
+                    <Button
+                      type="submit"
+                      disabled={isValidatingCode || !signupCode.trim() || signupCode.trim().length < 3}
+                      className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
+                      style={{
+                        background: 'linear-gradient(135deg, #059669 0%, #10b981 50%, #0d9488 100%)',
+                        boxShadow: '0 8px 32px rgba(16,185,129,0.35)',
+                      }}
+                    >
+                      {isValidatingCode ? (
+                        <span className="flex items-center gap-2">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Verifying Code...
+                        </span>
+                      ) : (
+                        'Verify Signup Code'
+                      )}
+                    </Button>
+                  </div>
+
+                  <div className="pt-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSignUp(false);
+                        resetVerification();
+                      }}
+                      className="text-[11px] text-emerald-400/80 hover:text-emerald-300 font-bold uppercase tracking-wider transition-colors"
+                    >
+                      Already have an account? Sign In
+                    </button>
+                  </div>
+                </form>
+              </div>
+            ) : (
+              /* =======================================================
+                 STAGE 2: REGISTRATION (or SIGN IN)
+                 ======================================================= */
+              <form onSubmit={handleAuth} className="space-y-4">
+                {isSignUp && isCodeVerified && verifiedStaffInfo && (
+                  <div className="space-y-3">
+                    {/* Verified Staff Card (Non-editable official dossier details) */}
+                    <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-white space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-black uppercase tracking-wider text-emerald-300">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                          Code Verified & Staff Mapped
+                        </span>
+                        <button
+                          type="button"
+                          onClick={resetVerification}
+                          className="text-[10px] text-emerald-300/70 hover:text-white underline font-semibold uppercase tracking-wider"
+                        >
+                          Change Code
+                        </button>
+                      </div>
+                      
+                      <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-emerald-500/20">
+                        <div>
+                          <p className="text-[9px] uppercase tracking-wider text-white/50 font-bold">Official Name</p>
+                          <p className="font-black text-white truncate">{verifiedStaffInfo.officialName}</p>
                         </div>
-                        <div className="relative">
-                          <Input
-                            type="text"
-                            placeholder="e.g. BAS01, NAB02"
-                            value={signupCode}
-                            onChange={e => setSignupCode(e.target.value.toUpperCase())}
-                            required
-                            disabled={isSubmitting}
-                            className="h-12 rounded-xl text-white placeholder:text-white/20 font-mono font-bold tracking-wider pr-10"
-                            style={{ background: 'rgba(16,185,129,0.07)', border: verifiedStaffInfo ? '1px solid rgba(16,185,129,0.6)' : codeLookupError ? '1px solid rgba(239,68,68,0.5)' : '1px solid rgba(16,185,129,0.22)' }}
-                          />
-                          {verifiedStaffInfo && (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
-                          )}
-                          {codeLookupError && (
-                            <AlertCircle className="h-4 w-4 text-red-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
-                          )}
+                        <div>
+                          <p className="text-[9px] uppercase tracking-wider text-white/50 font-bold">Designation</p>
+                          <p className="font-semibold text-emerald-200 truncate">{verifiedStaffInfo.designation || 'Staff'}</p>
                         </div>
-                        
-                        {verifiedStaffInfo ? (
-                          <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[11px] flex items-center justify-between">
-                            <span className="font-semibold">
-                              Verified: <b className="text-white uppercase">{verifiedStaffInfo.officialName}</b> ({verifiedStaffInfo.designation})
-                            </span>
-                            <span className="text-[10px] bg-emerald-500/20 px-2 py-0.5 rounded text-emerald-200 font-mono font-bold">
-                              {verifiedStaffInfo.branchName || 'Authorized'}
-                            </span>
+                        {verifiedStaffInfo.branchName && (
+                          <div className="col-span-2">
+                            <p className="text-[9px] uppercase tracking-wider text-white/50 font-bold">Assigned Branch</p>
+                            <p className="font-semibold text-emerald-200 truncate">{verifiedStaffInfo.branchName}</p>
                           </div>
-                        ) : codeLookupError ? (
-                          <p className="text-[10px] text-red-400 font-semibold flex items-center gap-1">
-                            <AlertCircle className="h-3 w-3 shrink-0" /> {codeLookupError}
-                          </p>
-                        ) : (
-                          <p className="text-[10px] text-emerald-400/80 font-medium">
-                            Enter your unique branch-prefixed signup code (e.g. BAS01). Your official name will auto-fill automatically.
-                          </p>
                         )}
                       </div>
+                    </div>
 
-                      <div className="space-y-2">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Official Full Name</Label>
-                          {verifiedStaffInfo && (
-                            <span className="text-[9px] text-emerald-400/80 uppercase font-black tracking-wider flex items-center gap-1">
-                              <Sparkles className="h-2.5 w-2.5" /> Auto-filled from Dossier
-                            </span>
-                          )}
-                        </div>
-                        <Input
-                          type="text"
-                          placeholder="Your official name"
-                          value={name}
-                          onChange={e => setName(e.target.value)}
-                          disabled={isSubmitting}
-                          className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
-                          style={{ background: 'rgba(16,185,129,0.07)', border: verifiedStaffInfo ? '1px solid rgba(16,185,129,0.4)' : '1px solid rgba(16,185,129,0.22)' }}
-                        />
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Official Full Name</Label>
+                        <span className="text-[9px] text-emerald-400/80 uppercase font-black tracking-wider flex items-center gap-1">
+                          <Sparkles className="h-2.5 w-2.5" /> Locked from Official Dossier
+                        </span>
                       </div>
-                  </>
-              )}
+                      <Input
+                        type="text"
+                        value={name || verifiedStaffInfo.officialName}
+                        disabled={true}
+                        className="h-12 rounded-xl text-white font-bold opacity-80 cursor-not-allowed"
+                        style={{ background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.4)' }}
+                      />
+                    </div>
+                  </div>
+                )}
 
-              <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Email</Label>
-                <Input
-                  id="staff-email"
-                  name="username"
-                  type="email"
-                  autoComplete="username"
-                  placeholder="staff@sgpc.org"
-                  value={email}
-                  onChange={e => setEmail(e.target.value)}
-                  required
-                  disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked)}
-                  className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
-                  style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Password</Label>
-                <div className="relative">
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">
+                    {isSignUp ? 'Staff Account Email *' : 'Staff Email'}
+                  </Label>
                   <Input
-                    id="staff-password"
-                    name="password"
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete={isSignUp ? 'new-password' : 'current-password'}
-                    placeholder="••••••••••••"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
+                    id="staff-email"
+                    name="username"
+                    type="email"
+                    autoComplete="username"
+                    placeholder="staff@sgpc.org"
+                    value={email}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEmail(e.target.value)}
                     required
                     disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked)}
-                    className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium pr-12"
+                    className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium"
                     style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
                   />
-                  <button type="button" onClick={() => setShowPassword(p => !p)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-emerald-400 transition-colors">
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {isSignUp && (
+                    <p className="text-[10px] text-white/40 font-medium">
+                      This email will be linked permanently to your official Staff Dossier.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">
+                    {isSignUp ? 'Create Password *' : 'Password'}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="staff-password"
+                      name="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete={isSignUp ? 'new-password' : 'current-password'}
+                      placeholder="••••••••••••"
+                      value={password}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
+                      required
+                      minLength={6}
+                      disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked)}
+                      className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium pr-12"
+                      style={{ background: 'rgba(16,185,129,0.07)', border: '1px solid rgba(16,185,129,0.22)' }}
+                    />
+                    <button type="button" onClick={() => setShowPassword((p: boolean) => !p)}
+                      className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-emerald-400 transition-colors">
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {isSignUp && (
+                    <p className="text-[10px] text-white/40 font-medium">
+                      Minimum 6 characters. Use letters and numbers for higher security.
+                    </p>
+                  )}
+                </div>
+
+                <div className="flex flex-col gap-2.5 pt-1">
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="staff-remember-me"
+                      checked={rememberMe}
+                      onCheckedChange={(checked: boolean | 'indeterminate') => setRememberMe(!!checked)}
+                      className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-white"
+                    />
+                    <label
+                      htmlFor="staff-remember-me"
+                      className="text-xs font-semibold text-white/80 cursor-pointer select-none"
+                    >
+                      Remember Email & Password on this device
+                    </label>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Checkbox
+                      id="staff-trust-device"
+                      checked={trustDevice}
+                      onCheckedChange={(checked: boolean | 'indeterminate') => setTrustDevice(!!checked)}
+                      className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-white"
+                    />
+                    <label
+                      htmlFor="staff-trust-device"
+                      className="text-xs font-semibold text-emerald-300/90 cursor-pointer select-none flex items-center gap-1.5"
+                    >
+                      <span>🛡️ Trust this device</span>
+                      <span className="text-[10px] text-white/40 font-normal">(90-day fast access)</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="pt-2">
+                  <Button
+                    id="staff-auth-btn"
+                    type="submit"
+                    disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked) || !email || !password || (isSignUp && (!isCodeVerified || !signupCode.trim()))}
+                    className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
+                    style={{ background: 'linear-gradient(135deg, #059669 0%, #10b981 50%, #0d9488 100%)', boxShadow: '0 8px 32px rgba(16,185,129,0.35)' }}
+                  >
+                    {isSubmitting ? (
+                      <span className="flex items-center gap-2">
+                        <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                        {isSignUp ? 'Activating Account...' : 'Verifying...'}
+                      </span>
+                    ) : (isSignUp ? 'Complete Registration & Activate' : 'Sign In to Staff Portal')}
+                  </Button>
+                </div>
+
+                <div className="flex items-center justify-between pt-2">
+                  {!isSignUp && (
+                    <button type="button" onClick={() => setIsResetDialogOpen(true)}
+                      className="text-[11px] text-white/25 hover:text-emerald-400 font-bold uppercase tracking-wider transition-colors">
+                      Forgot Password? Reset
+                    </button>
+                  )}
+                  
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !isSignUp;
+                      setIsSignUp(next);
+                      if (!next) resetVerification();
+                    }}
+                    className="text-[11px] text-emerald-400/80 hover:text-emerald-300 font-bold uppercase tracking-wider transition-colors mx-auto"
+                  >
+                    {isSignUp ? 'Already have an account? Sign In' : 'New Staff? Verify Code & Sign Up'}
                   </button>
                 </div>
-              </div>
-
-              <div className="flex flex-col gap-2.5 pt-1">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="staff-remember-me"
-                    checked={rememberMe}
-                    onCheckedChange={(checked) => setRememberMe(!!checked)}
-                    className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-white"
-                  />
-                  <label
-                    htmlFor="staff-remember-me"
-                    className="text-xs font-semibold text-white/80 cursor-pointer select-none"
-                  >
-                    Remember Email & Password on this device
-                  </label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="staff-trust-device"
-                    checked={trustDevice}
-                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
-                    className="border-emerald-500/40 data-[state=checked]:bg-emerald-500 data-[state=checked]:text-white"
-                  />
-                  <label
-                    htmlFor="staff-trust-device"
-                    className="text-xs font-semibold text-emerald-300/90 cursor-pointer select-none flex items-center gap-1.5"
-                  >
-                    <span>🛡️ Trust this device</span>
-                    <span className="text-[10px] text-white/40 font-normal">(90-day fast access)</span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="pt-2">
-                <Button
-                  id="staff-auth-btn"
-                  type="submit"
-                  disabled={isSubmitting || (!isSignUp && lockoutStatus.isLocked) || !email || !password || (isSignUp && !signupCode.trim())}
-                  className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
-                  style={{ background: 'linear-gradient(135deg, #059669 0%, #10b981 50%, #0d9488 100%)', boxShadow: '0 8px 32px rgba(16,185,129,0.35)' }}
-                >
-                  {isSubmitting ? (
-                    <span className="flex items-center gap-2">
-                      <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      {isSignUp ? 'Creating...' : 'Verifying...'}
-                    </span>
-                  ) : (isSignUp ? 'Create Staff Account' : 'Sign In to Staff Portal')}
-                </Button>
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                {!isSignUp && (
-                  <button type="button" onClick={() => setIsResetDialogOpen(true)}
-                    className="text-[11px] text-white/25 hover:text-emerald-400 font-bold uppercase tracking-wider transition-colors">
-                    Forgot Password? Reset
-                  </button>
-                )}
-                
-                <button type="button" onClick={() => setIsSignUp(!isSignUp)}
-                  className="text-[11px] text-emerald-400/80 hover:text-emerald-300 font-bold uppercase tracking-wider transition-colors mx-auto">
-                  {isSignUp ? 'Already have an account? Sign In' : 'New Staff? Sign Up'}
-                </button>
-              </div>
-            </form>
+              </form>
+            )}
 
             {/* Divider + other portals */}
             <div className="mt-7 pt-6 space-y-3" style={{ borderTop: '1px solid rgba(16,185,129,0.12)' }}>

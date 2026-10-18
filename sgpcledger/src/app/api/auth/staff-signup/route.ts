@@ -20,21 +20,48 @@ function checkRateLimit(key: string, limit = 10, windowMs = 60000): boolean {
 }
 
 async function findEmployeeByCodeOrId(adminDb: any, cleanCode: string) {
-  // 1. Try direct signupCode match
-  let snap = await adminDb.collection('employees').where('signupCode', '==', cleanCode).limit(1).get();
+  const normUpper = cleanCode.trim().toUpperCase();
+  const normLower = cleanCode.trim().toLowerCase();
+
+  // 1. Try direct uppercase signupCode match
+  let snap = await adminDb.collection('employees').where('signupCode', '==', normUpper).limit(1).get();
   if (!snap.empty) return snap.docs[0];
 
-  // 2. Try employeeId match (e.g. if code matches canonical staff id or employeeId)
-  snap = await adminDb.collection('employees').where('employeeId', '==', cleanCode).limit(1).get();
+  // 2. Try lowercase signupCode match
+  snap = await adminDb.collection('employees').where('signupCode', '==', normLower).limit(1).get();
   if (!snap.empty) return snap.docs[0];
 
-  // 3. Try staffId match
-  snap = await adminDb.collection('employees').where('staffId', '==', cleanCode).limit(1).get();
+  // 3. Try employeeId match
+  snap = await adminDb.collection('employees').where('employeeId', '==', normUpper).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+  snap = await adminDb.collection('employees').where('employeeId', '==', normLower).limit(1).get();
   if (!snap.empty) return snap.docs[0];
 
-  // 4. Try biometricId match
-  snap = await adminDb.collection('employees').where('biometricId', '==', cleanCode).limit(1).get();
+  // 4. Try staffId match
+  snap = await adminDb.collection('employees').where('staffId', '==', normUpper).limit(1).get();
   if (!snap.empty) return snap.docs[0];
+  snap = await adminDb.collection('employees').where('staffId', '==', normLower).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 5. Try biometricId match
+  snap = await adminDb.collection('employees').where('biometricId', '==', normUpper).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+  snap = await adminDb.collection('employees').where('biometricId', '==', normLower).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 6. Fallback: Scan employees collection in batches to find matching code
+  try {
+    const allSnap = await adminDb.collection('employees').limit(500).get();
+    const matched = allSnap.docs.find((d: any) => {
+      const data = d.data();
+      const sc = String(data?.signupCode || '').trim().toUpperCase();
+      const eid = String(data?.employeeId || '').trim().toUpperCase();
+      const sid = String(data?.staffId || '').trim().toUpperCase();
+      const bid = String(data?.biometricId || '').trim().toUpperCase();
+      return sc === normUpper || eid === normUpper || sid === normUpper || bid === normUpper;
+    });
+    if (matched) return matched;
+  } catch (_) {}
 
   return null;
 }

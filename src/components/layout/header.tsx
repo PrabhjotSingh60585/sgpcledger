@@ -267,6 +267,19 @@ export function Header() {
                     {isImmersive ? <Shrink className="h-4 w-4" /> : <Expand className="h-4 w-4" />}
                 </Button>
 
+                {/* 6c. HELP DESK & USER MANUAL QUICK LAUNCH */}
+                <Button
+                    variant="outline"
+                    size="icon"
+                    asChild
+                    className="h-10 w-10 rounded-2xl border border-sky-500/20 bg-card hover:bg-sky-500/10 hover:border-sky-500/40 transition-all text-slate-700 dark:text-slate-200"
+                    title={isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਯੂਜ਼ਰ ਮੈਨੂਅਲ (Help Desk & User Manual)' : 'Help Desk & User Manual'}
+                >
+                    <Link href="/dashboard/help" aria-label="Help Desk">
+                        <HelpCircle className="h-4 w-4 text-sky-500" />
+                    </Link>
+                </Button>
+
                 {/* 7. NOTIFICATION CENTER */}
                 <NotificationCenter />
 
@@ -415,7 +428,7 @@ export function Header() {
                                       <Link href="/dashboard/help" className="flex items-center w-full">
                                           <HelpCircle className="mr-3 h-4 w-4 text-sky-500" />
                                           <span className="font-black uppercase text-[10px] tracking-wider">
-                                            {isPunjabi ? 'ਨਿਯਮਾਵਲੀ ਅਤੇ ਸਹਾਇਤਾ' : 'User Manual & Guides'}
+                                            {isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & User Manual'}
                                           </span>
                                       </Link>
                                   </DropdownMenuItem>

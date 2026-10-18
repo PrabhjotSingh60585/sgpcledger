@@ -7,3 +7,21 @@ sgpcledger_flutter/android/.gradle/
 *.xlsx
 .firebase/logs/
 coupi-pg-main.zip
+
+# Dependencies & Build artifacts
+node_modules/
+.next/
+out/
+build/
+dist/
+*.pyc
+__pycache__/
+
+# Environment & Sensitive Credentials
+.env
+.env.local
+.env.*.local
+*.pem
+serviceAccountKey*.json
+*service_account*.json
+

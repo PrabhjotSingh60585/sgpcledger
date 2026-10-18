@@ -852,9 +852,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   const sortedGroups = React.useMemo(() => [...(employeeGroups || [])].sort((a,b) => (Number(a.srNo) || 999) - (Number(b.srNo) || 999)), [employeeGroups]);
   const selectedGroup = React.useMemo(() => (employeeGroups || []).find(g => g.id === groupFilter), [employeeGroups, groupFilter]);
 
-  const draftActions = isAdmin 
-    ? ['preview', 'approve', 'submit', 'edit', 'delete']
-    : ['preview', 'submit', 'edit', 'delete'];
+  const draftActions = ['preview', 'submit', 'edit', 'delete'];
 
   const approvalActions = isAdmin 
     ? ['preview', 'approve', 'reject', 'edit', 'hold'] 

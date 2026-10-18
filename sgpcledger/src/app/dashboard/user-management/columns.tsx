@@ -26,10 +26,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Trash2, KeyRound, CheckCircle2, FileText, ShieldCheck, ShieldAlert, Link2, Search, UserX, UserCheck } from 'lucide-react';
+import { Trash2, KeyRound, CheckCircle2, FileText, ShieldCheck, ShieldAlert, Link2, Search, UserX, UserCheck, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-documents-dialog';
+import { BranchBoundariesDialog } from '@/app/dashboard/user-management/permissions-tab';
 import { useToast } from '@/hooks/use-toast';
 import * as React from 'react';
 
@@ -425,18 +426,37 @@ export const userManagementColumns = (
         );
       }
 
+      const isBranchRow = (member as any).systemRole === 'branch' || member.role === 'branch';
+
       return (
         <div className="flex items-center gap-2 justify-end">
-          <Link href={`/dashboard/user-management/permissions/${member.id}`}>
-            <Button
-              variant="outline"
-              size="icon"
-              className="h-8 w-8 rounded-xl shadow-sm hover:border-primary hover:text-primary text-primary/80"
-              title="Open Full-Screen Permission Management"
-            >
-              <ShieldCheck className="h-4 w-4" />
-            </Button>
-          </Link>
+          {isBranchRow ? (
+            <BranchBoundariesDialog
+              branchId={member.branchId || member.id}
+              branchName={member.name || member.email}
+              trigger={
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8 rounded-xl shadow-sm border-amber-500/40 text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40"
+                  title="Configure Admin Permission Boundaries (Ceiling)"
+                >
+                  <Lock className="h-4 w-4 text-amber-600" />
+                </Button>
+              }
+            />
+          ) : (
+            <Link href={`/dashboard/user-management/permissions/${member.id}`}>
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-8 w-8 rounded-xl shadow-sm hover:border-primary hover:text-primary text-primary/80"
+                title="Open Full-Screen Permission Management"
+              >
+                <ShieldCheck className="h-4 w-4" />
+              </Button>
+            </Link>
+          )}
           <EmployeeDocumentsDialog
             employee={pseudoEmployee}
             trigger={

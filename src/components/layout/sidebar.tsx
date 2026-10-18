@@ -223,7 +223,7 @@ export function AppSidebar() {
           { tab: 'fye_rollover', href: '/dashboard/super-admin?tab=fye_rollover', label: isPunjabi ? 'ਵਿੱਤੀ ਕਲੋਜ਼ਿੰਗ' : 'FYE Closing', icon: RefreshCw, color: 'bg-gradient-to-br from-yellow-400 via-amber-600 to-orange-800' },
           { tab: 'disaster_recovery', href: '/dashboard/super-admin?tab=disaster_recovery', label: isPunjabi ? 'ਡਾਟਾ ਬੈਕਅੱਪ' : 'Recovery', icon: AlertTriangle, color: 'bg-gradient-to-br from-orange-500 via-red-600 to-rose-800' },
           { tab: 'features', href: '/dashboard/super-admin?tab=features', label: isPunjabi ? 'ਮੌਡਿਊਲ' : 'Modules', icon: Sparkles, color: 'bg-gradient-to-br from-purple-400 via-violet-600 to-indigo-800' },
-          { tab: 'help', href: '/dashboard/help', label: isPunjabi ? 'ਨਿਯਮਾਵਲੀ ਅਤੇ ਸਹਾਇਤਾ' : 'Manual & Help', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
+          { tab: 'help', href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & Manual', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
         ],
       },
     ];
@@ -396,7 +396,7 @@ export function AppSidebar() {
           {
             tab: 'help',
             href: '/dashboard/help',
-            label: isPunjabi ? 'ਨਿਯਮਾਵਲੀ ਅਤੇ ਸਹਾਇਤਾ' : 'Manual & Help',
+            label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & Manual',
             icon: HelpCircle,
             color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800',
           },
@@ -510,6 +510,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/salary?tab=pending-salary', label: isPunjabi ? 'ਬਕਾਇਆ ਤਨਖਾਹਾਂ' : 'Pending Salaries', icon: FileSpreadsheet, color: 'bg-gradient-to-br from-amber-500 via-rose-600 to-orange-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Leave Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਟਾ' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
@@ -656,10 +657,10 @@ export function AppSidebar() {
       ]
     },
     {
-      label: isPunjabi ? 'ਸੁਰੱਖਿਆ ਅਤੇ ਸਹਾਇਤਾ' : 'SECURITY & HELP',
+      label: isPunjabi ? 'ਸੁਰੱਖਿਆ ਅਤੇ ਸਹਾਇਤਾ ਡੈਸਕ' : 'SECURITY & HELP DESK',
       items: [
         { href: '/dashboard/settings', label: isPunjabi ? 'ਸੈਟਿੰਗਾਂ' : 'Settings', icon: Settings2, color: 'bg-gradient-to-br from-slate-400 via-zinc-600 to-stone-800', duty: 'canAccessSettings', featureId: 'configuration' },
-        { href: '/dashboard/help', label: isPunjabi ? 'ਨਿਯਮਾਵਲੀ ਅਤੇ ਸਹਾਇਤਾ' : 'Help & User Manual', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
+        { href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & Manual', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
       ]
     }
   ];
@@ -684,7 +685,7 @@ export function AppSidebar() {
     if (override === false) return null;
 
     // Check Admin Branch Boundary Ceiling: If Admin revoked read access on the branch ceiling, hide module immediately
-    if (featureId && effectiveRole !== 'admin' && effectiveRole !== 'superadmin' && effectiveRole !== 'super-admin') {
+    if (featureId && !isAdmin && !isSuperAdmin) {
       const branchCand = [
         currentUserProfile?.branchId,
         currentUserProfile?.branchCode,
@@ -752,7 +753,10 @@ export function AppSidebar() {
       }
     }
 
-    const isActive = (pathname.startsWith(href) && href !== '/dashboard') || pathname === href;
+    const currentFullUrl = searchParams?.toString() ? `${pathname}?${searchParams.toString()}` : pathname;
+    const isActive = href.includes('?')
+      ? (currentFullUrl === href || currentFullUrl.startsWith(href + '&'))
+      : ((pathname.startsWith(href) && href !== '/dashboard' && !pathname.includes('?')) || pathname === href) && !(href === '/dashboard/salary' && searchParams?.get('tab') === 'pending-salary');
 
     if (subItems) {
       const isAnyChildActive = subItems.some((sub: any) => pathname === sub.href);

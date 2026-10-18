@@ -83,7 +83,7 @@ const DICTIONARY: Record<string, { en: string; pa: string }> = {
   'slide.reports': { en: 'Reports', pa: 'ਆਡਿਟ ਰਿਪੋਰਟਾਂ' },
   'slide.user_management': { en: 'Users & Access', pa: 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' },
   'slide.settings': { en: 'Settings', pa: 'ਸੈਟਿੰਗਾਂ' },
-  'slide.help': { en: 'SGPC Service Manual & Help', pa: 'ਨਿਯਮਾਵਲੀ ਅਤੇ ਸਹਾਇਤਾ' },
+  'slide.help': { en: 'Help Desk & User Manual', pa: 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' },
   'slide.feedback': { en: 'Feedback & Grievance', pa: 'ਫੀਡਬੈਕ ਅਤੇ ਸ਼ਿਕਾਇਤ' },
 
   // Institutional Roles
