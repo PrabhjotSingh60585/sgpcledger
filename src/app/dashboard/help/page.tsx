@@ -4,7 +4,7 @@ import * as React from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from '@/components/ui/accordion';
 import { Button } from '@/components/ui/button';
-import { Download, HelpCircle, CheckCircle2, ChevronRight, Search, User, MessageSquare, Phone, ShieldCheck, Mail, Zap, FileSearch, Scale, Loader2, Send } from 'lucide-react';
+import { Download, FileDown, BookOpen, HelpCircle, CheckCircle2, ChevronRight, Search, User, MessageSquare, Phone, ShieldCheck, Mail, Zap, FileSearch, Scale, Loader2, Send } from 'lucide-react';
 import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { firestore } from '@/firebase/firebase';
@@ -182,6 +182,20 @@ export default function HelpPage() {
                     </h1>
                     <p className="text-muted-foreground font-medium text-lg max-w-2xl">Verified technical protocols and audit workflows maintained by Prabhjot Singh.</p>
                 </div>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+                    <Button asChild size="lg" className="rounded-2xl h-14 px-6 bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:from-amber-600 hover:to-amber-800 text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-amber-500/20 active:scale-95 transition-all">
+                        <a href="/api/user-manual" download="SGPC_Ledger_Enterprise_User_Manual.pdf">
+                            <FileDown className="mr-2.5 h-5 w-5 animate-bounce" />
+                            Download Official User Manual (PDF)
+                        </a>
+                    </Button>
+                    <Button asChild variant="outline" size="lg" className="rounded-2xl h-14 px-6 border-primary/20 hover:bg-primary/5 text-primary font-black text-xs uppercase tracking-wider shadow-sm">
+                        <a href="/SGPC_Ledger_Enterprise_User_Manual.pdf" target="_blank" rel="noopener noreferrer">
+                            <BookOpen className="mr-2 h-4 w-4" />
+                            Open In Browser
+                        </a>
+                    </Button>
+                </div>
                 <div className="relative w-full lg:w-96">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
                     <Input placeholder="Search technical topics..." className="pl-12 h-14 rounded-3xl bg-white border-none shadow-xl font-black text-slate-900 focus-visible:ring-primary/20" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -262,7 +276,27 @@ export default function HelpPage() {
                                 </div>
                             </div>
                             
-                            <div className="pt-4">
+                            <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border-2 border-dashed border-amber-500/30 space-y-3">
+                                    <div className="flex items-center gap-3">
+                                        <div className="h-10 w-10 rounded-xl bg-amber-500/20 text-amber-600 flex items-center justify-center font-black shrink-0">
+                                            <BookOpen className="h-5 w-5" />
+                                        </div>
+                                        <div>
+                                            <p className="text-xs font-black uppercase tracking-tight text-slate-900">SGPC User Manual</p>
+                                            <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Enterprise Edition (PDF)</p>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-slate-600 leading-relaxed font-medium">
+                                        Complete standard operating procedures, role permissions, BRS reconciliation, salary calculation formulas, and audit protocols.
+                                    </p>
+                                    <Button asChild className="w-full h-12 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-black uppercase text-[10px] tracking-widest shadow-md">
+                                        <a href="/api/user-manual" download="SGPC_Ledger_Enterprise_User_Manual.pdf">
+                                            <FileDown className="mr-2 h-4 w-4" /> Download Manual (2.3 MB)
+                                        </a>
+                                    </Button>
+                                </div>
+                                
+                                <div className="pt-4">
                                 <Button variant="outline" className="w-full h-14 rounded-2xl font-black uppercase text-[11px] tracking-[0.2em] gap-3 border-primary/20 text-primary hover:bg-primary hover:text-white transition-all shadow-md group" asChild>
                                     <a href="tel:6339760585">
                                         <Phone className="h-4 w-4 group-hover:animate-bounce" />

@@ -31,6 +31,8 @@ import {
   RefreshCw,
   CalendarDays,
   MessageSquare,
+  HelpCircle,
+  FileDown,
 } from 'lucide-react';
 import { hasPermission } from '@/lib/permission-presets';
 import { Button } from '../ui/button';
@@ -408,6 +410,24 @@ export function Header() {
                                         </Link>
                                     </DropdownMenuItem>
                                   )}
+
+                                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                      <Link href="/dashboard/help" className="flex items-center w-full">
+                                          <HelpCircle className="mr-3 h-4 w-4 text-sky-500" />
+                                          <span className="font-black uppercase text-[10px] tracking-wider">
+                                            {isPunjabi ? 'ਨਿਯਮਾਵਲੀ ਅਤੇ ਸਹਾਇਤਾ' : 'User Manual & Guides'}
+                                          </span>
+                                      </Link>
+                                  </DropdownMenuItem>
+
+                                  <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
+                                      <a href="/api/user-manual" download="SGPC_Ledger_Enterprise_User_Manual.pdf" className="flex items-center w-full text-primary font-black">
+                                          <FileDown className="mr-3 h-4 w-4 text-amber-500" />
+                                          <span className="font-black uppercase text-[10px] tracking-wider">
+                                            {isPunjabi ? 'ਯੂਜ਼ਰ ਮੈਨੂਅਲ ਡਾਊਨਲੋਡ ਕਰੋ' : 'Download User Manual (PDF)'}
+                                          </span>
+                                      </a>
+                                  </DropdownMenuItem>
                                 </>
                             )}
                         </div>
