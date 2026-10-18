@@ -372,7 +372,7 @@ export function Header() {
                                       <Link href="/dashboard/leaves" className="flex items-center w-full">
                                           <CalendarDays className="mr-3 h-4 w-4 text-sky-500" />
                                           <span className="font-black uppercase text-[10px] tracking-wider">
-                                            {currentUserRole === 'admin' ? 'Leave Sanctions' : currentUserRole === 'branch' ? 'Branch Leaves Desk' : 'Leaves & Balance'}
+                                            {currentUserRole === 'admin' ? 'Leave Sanctions' : currentUserRole === 'branch' ? 'Leave Desk' : 'Leaves & Balance'}
                                           </span>
                                       </Link>
                                   </DropdownMenuItem>

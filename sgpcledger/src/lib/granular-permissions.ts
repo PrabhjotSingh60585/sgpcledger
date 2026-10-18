@@ -222,12 +222,58 @@ export function enforceBoundaryConstraints(
 }
 
 /**
+ * PERMISSION PRECEDENCE MATRIX
+ * Tier 1 (Rank 100): Super Admin (Unrestricted global system access)
+ * Tier 2 (Rank 90): Central Admin (Institutional audit & branch configuration)
+ * Tier 3 (Rank 85): Executive Role (Cross-branch oversight governed by EXACT_EXECUTIVE_MODULE_ACCESS)
+ * Tier 4 (Rank 80): Branch Boundary Clamping (Admin ceiling strictly caps all permissions for branch users)
+ * Tier 5 (Rank 70): Academic Role Barrier (Non-teaching staff strictly blocked from academic modules)
+ * Tier 6 (Rank 60): Direct User Granular Permissions (Explicit branch-granted Read/Write/Edit overrides)
+ * Tier 7 (Rank 50): Linked Staff Dossier Permissions (Dossier employee permissions inherited by Staff ID)
+ * Tier 8 (Rank 40): Assigned Duties / Role Preset Mapping (Operational duties mapped to module RWE)
+ * Tier 9 (Rank 0):  Fail-Closed Default (No access unless explicitly granted)
+ */
+export const PERMISSION_PRECEDENCE_MATRIX = [
+  { tier: 1, rank: 100, role: 'Super Admin', description: 'Unrestricted global system access across all branches and modules.' },
+  { tier: 2, rank: 90, role: 'Central Admin', description: 'Institutional oversight, salary auditing, and branch permission ceiling configuration.' },
+  { tier: 3, rank: 85, role: 'Executive', description: 'Cross-branch executive review governed by EXACT_EXECUTIVE_MODULE_ACCESS.' },
+  { tier: 4, rank: 80, role: 'Admin Branch Boundary', description: 'Strict ceiling set by Central Admin. Branches cannot grant what Admin has revoked.' },
+  { tier: 5, rank: 70, role: 'Academic Role Barrier', description: 'Non-teaching staff designations are prevented from accessing academic modules.' },
+  { tier: 6, rank: 60, role: 'User Granular Overrides', description: 'Explicit Read, Write, and Edit permissions granted to the user record.' },
+  { tier: 7, rank: 50, role: 'Linked Staff Dossier', description: 'Fallback to permissions saved on the linked employee dossier/roster record.' },
+  { tier: 8, rank: 40, role: 'Assigned Duties / Presets', description: 'Fallback to operational duty flags (e.g. canManageSalary) and role templates.' },
+  { tier: 9, rank: 0, role: 'Fail-Closed Default', description: 'Safe zero-trust default: all unauthorized access is denied.' },
+];
+
+/**
+ * Definition of Permission Data Fallback Behavior:
+ * 1. Primary Source: users/{uid}.granularPermissions
+ * 2. Secondary Fallback: employees/{empDocId}.granularPermissions (if user record is missing granular grants)
+ * 3. Tertiary Fallback: teamMembers/{uid}.granularPermissions
+ * 4. Quaternary Fallback: assignedDuties operational mapping (e.g. canManageSalary => salary module write/edit)
+ * 5. Ultimate Fallback: Default to false (deny)
+ */
+export const PERMISSION_FALLBACK_BEHAVIOR = {
+  order: [
+    'users/{uid}.granularPermissions',
+    'employees/{linkedEmployeeId}.granularPermissions',
+    'teamMembers/{uid}.granularPermissions',
+    'assignedDuties operational mapping',
+    'fail-closed denial',
+  ],
+  description: 'Ensures Staff ID logins automatically inherit permissions saved by the Branch across any user, team member, or employee dossier record without duplication.',
+};
+
+/**
  * Resolves whether a user has Read, Write, or Edit access for a given module and submodule.
  * Takes into account:
  * 1. Super Admin / Admin role (Full access)
- * 2. Academic module restriction (Non-teaching staff NEVER receive academic access)
- * 3. Branch boundary (Admin -> Branch)
- * 4. User assigned granular permissions (Branch -> User)
+ * 2. Executive Role Cross-Branch Access
+ * 3. Academic module restriction (Non-teaching staff NEVER receive academic access)
+ * 4. Branch boundary (Admin -> Branch ceiling)
+ * 5. Branch Role Check (Branch managers get full permissions within Admin boundaries)
+ * 6. User assigned granular permissions (with fallback to linked employee / team member granular permissions)
+ * 7. Assigned Duties / Presets fallback
  */
 export function checkGranularPermission(params: {
   moduleId: string;
@@ -236,6 +282,8 @@ export function checkGranularPermission(params: {
   userRole?: string;
   userDesignation?: string;
   userGranularPermissions?: GranularPermissionMap | null;
+  fallbackGranularPermissions?: GranularPermissionMap | null;
+  assignedDuties?: Record<string, boolean> | null;
   branchBoundaries?: GranularPermissionMap | null;
 }): boolean {
   const {
@@ -245,6 +293,8 @@ export function checkGranularPermission(params: {
     userRole,
     userDesignation,
     userGranularPermissions,
+    fallbackGranularPermissions,
+    assignedDuties,
     branchBoundaries,
   } = params;
 
@@ -268,7 +318,7 @@ export function checkGranularPermission(params: {
     return false;
   }
 
-  // 2. Academic Module Protection: Non-teaching staff NEVER receive academic access
+  // 3. Academic Module Protection: Non-teaching staff NEVER receive academic access
   const modDef = GRANULAR_SYSTEM_MODULES.find((m) => m.id === moduleId);
   if (modDef?.isAcademic) {
     const isTeacher = isTeachingStaff(userDesignation || userRole);
@@ -277,7 +327,7 @@ export function checkGranularPermission(params: {
     }
   }
 
-  // 3. Admin Branch Boundary Enforcement
+  // 4. Admin Branch Boundary Enforcement (Strict Ceiling)
   const effectiveBoundary = branchBoundaries || getDefaultBranchBoundary();
   const branchMod = effectiveBoundary[moduleId];
   if (branchMod) {
@@ -292,7 +342,7 @@ export function checkGranularPermission(params: {
     }
   }
 
-  // 4. Branch Role Check: If user is Branch manager, they get the full permissions granted by Admin
+  // 5. Branch Role Check: If user is Branch manager, they get the full permissions granted by Admin
   if (userRole === 'branch' || userRole === 'branch_manager') {
     if (!branchMod) return true;
     if (subModuleId && branchMod[subModuleId]) {
@@ -301,21 +351,64 @@ export function checkGranularPermission(params: {
     return true;
   }
 
-  // 5. Staff User Granular Assignment (Configured by Branch within Admin boundaries)
-  if (!userGranularPermissions) {
-    // If not configured, staff member has no permissions by default (must be granted by Branch ID)
-    return false;
+  // 6. User Granular Assignment with Fallback to Linked Employee Dossier / Team Member
+  const effectiveGranular = userGranularPermissions && Object.keys(userGranularPermissions).length > 0
+    ? userGranularPermissions
+    : fallbackGranularPermissions;
+
+  if (effectiveGranular && effectiveGranular[moduleId]) {
+    const userMod = effectiveGranular[moduleId];
+    if (subModuleId && userMod[subModuleId]) {
+      return Boolean(userMod[subModuleId][action]);
+    }
+    // If no submodule specified, return true if user has this action on any submodule
+    return Object.values(userMod).some((sub) => sub[action] === true);
   }
 
-  const userMod = userGranularPermissions[moduleId];
-  if (!userMod) return false;
+  // 7. Fallback to Assigned Duties (Operational duty flags)
+  if (assignedDuties && Object.keys(assignedDuties).length > 0) {
+    const moduleDutyMap: Record<string, string[]> = {
+      salary: ['canManageSalary', 'canManageEmployees', 'canManageAttendance', 'canProcessSalary', 'canCalculateArrears', 'canManageSalaryDrafts'],
+      leaves: ['canApproveLeaves', 'canViewLeaveHistory', 'canManageLeaves'],
+      finance: ['canManageAdvances', 'canManageCheques', 'canManageBudgets', 'canManageGrants', 'canManageBankDetails', 'canManageBRS', 'canManageParties'],
+      fees: ['canManageFees', 'canConfigureFeeStructures'],
+      procurement: ['canManageBills', 'canAccessPurchaseWorkflow', 'canCreatePurchaseOrders', 'canAccessStoreReceipt', 'canAccessBillReview', 'canRecordPayments'],
+      inventory: ['canManageStock', 'canManageStore', 'canUpdateStockLevels', 'canViewStockLedger'],
+      communications: ['canManageDispatch', 'canManageReceipt', 'canSyncGmail'],
+      hr: ['canManageStaffProfiles', 'canRequestStaffProfileUpdates', 'canVerifyStaffDocuments', 'canVerifyStaffData'],
+      fleet: ['canManageFleet'],
+      academics: ['canManageTimetable', 'canManageDigitalDiary', 'canIssueIdCards', 'canIssueBusPasses', 'canIssueCertificates'],
+    };
 
-  if (subModuleId && userMod[subModuleId]) {
-    return Boolean(userMod[subModuleId][action]);
+    const relevantDuties = moduleDutyMap[moduleId] || [];
+    const hasAnyDuty = relevantDuties.some((duty) => assignedDuties[duty] === true);
+
+    if (hasAnyDuty) {
+      if (action === 'read') return true;
+      if (action === 'write' || action === 'edit') {
+        // High-level manage duties grant write and edit within Admin ceiling
+        const writeDuties = [
+          'canManageSalary',
+          'canManageEmployees',
+          'canManageAdvances',
+          'canManageStock',
+          'canManageStore',
+          'canManageBills',
+          'canCreatePurchaseOrders',
+          'canManageDispatch',
+          'canManageReceipt',
+          'canManageStaffProfiles',
+          'canManageFleet',
+          'canManageTimetable',
+          'canManageDigitalDiary',
+        ];
+        return relevantDuties.some((duty) => writeDuties.includes(duty) && assignedDuties[duty] === true);
+      }
+    }
   }
 
-  // If no submodule specified, return true if user has this action on any submodule
-  return Object.values(userMod).some((sub) => sub[action] === true);
+  // 8. Fail-closed default
+  return false;
 }
 
 /**

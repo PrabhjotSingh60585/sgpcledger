@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import type { Student, OnlineFeePayment } from '@/lib/types';
 import { firestore as db } from '@/firebase';
 import { openRazorpayCheckout } from '@/lib/razorpay';
+import { openCoupiCheckout } from '@/lib/coupi';
 
 const UPI_VPA_COLLECTION = 'system_settings';
 const UPI_VPA_DOC = 'upi_config';
@@ -52,6 +53,13 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
   const [razorpayKeyId, setRazorpayKeyId] = useState<string>('');
   const [razorpayEnabled, setRazorpayEnabled] = useState<boolean>(true);
   const [isRazorpayProcessing, setIsRazorpayProcessing] = useState(false);
+
+  // COUPI PG Gateway state
+  const [coupiEnabled, setCoupiEnabled] = useState<boolean>(false);
+  const [coupiTestMode, setCoupiTestMode] = useState<boolean>(true);
+  const [coupiLabel, setCoupiLabel] = useState<string>('Zero-Fee Sovereign UPI (COUPI)');
+  const [coupiCheckoutUrl, setCoupiCheckoutUrl] = useState<string>('');
+  const [isCoupiProcessing, setIsCoupiProcessing] = useState(false);
 
   // Form input state
   const [amount, setAmount] = useState('');
@@ -123,6 +131,20 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
             if (rzpData.success && rzpData.keyId) {
               setRazorpayKeyId(rzpData.keyId);
               setRazorpayEnabled(rzpData.enabled !== false);
+            }
+          }
+        } catch (_) {}
+
+        // 4. Load COUPI PG gateway status from API
+        try {
+          const coupiRes = await fetch(`/api/coupi/config?branchId=${st.branchId}`);
+          if (coupiRes.ok) {
+            const coupiData = await coupiRes.json();
+            if (coupiData.success && coupiData.enabled) {
+              setCoupiEnabled(true);
+              setCoupiTestMode(coupiData.testMode ?? true);
+              setCoupiLabel(coupiData.paymentMethodLabel || 'Zero-Fee Sovereign UPI (COUPI)');
+              setCoupiCheckoutUrl(coupiData.checkoutUrl || '');
             }
           }
         } catch (_) {}
@@ -250,6 +272,74 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
       alert(err?.message || 'Could not launch Razorpay. Please try UPI scan instead.');
     } finally {
       setIsRazorpayProcessing(false);
+    }
+  };
+
+  // Launch COUPI PG V2 Checkout Flow
+  const handleCoupiPayment = async () => {
+    const numAmount = parseFloat(amount);
+    if (!numAmount || isNaN(numAmount) || numAmount <= 0) {
+      alert('Please enter a valid fee amount.');
+      return;
+    }
+    if (!payerName.trim()) {
+      alert('Please enter your name as payer.');
+      return;
+    }
+    if (!student) return;
+
+    setIsCoupiProcessing(true);
+    try {
+      // 1. Create COUPI order session on backend
+      const res = await fetch('/api/coupi/order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentId: student.id,
+          studentName: student.name,
+          admissionNo: student.admissionNo,
+          branchId: student.branchId,
+          amount: numAmount,
+          period,
+          payerName,
+          payerPhone,
+        }),
+      });
+
+      const orderData = await res.json();
+      if (!orderData.success) {
+        throw new Error(orderData.error || 'Failed to initiate COUPI payment session.');
+      }
+
+      // 2. Open COUPI Checkout modal or redirect
+      await openCoupiCheckout({
+        paymentId: orderData.paymentId,
+        checkoutUrl: orderData.checkoutUrl,
+        onSuccess: (result: { status?: string; utr?: string; order_id?: string }) => {
+          // Note: UI display only updates upon authoritative verified status
+          setReceiptInfo({
+            receiptNo: result?.utr ? `UPI-${result.utr.slice(-6)}` : `COUPI-${orderData.paymentId.slice(-6)}`,
+            amount: numAmount,
+            method: 'COUPI Sovereign UPI (0% Fee)',
+            transactionId: result?.utr || orderData.paymentId,
+            date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+            isInstantVerified: true,
+          });
+          setSubmitted(true);
+          setIsCoupiProcessing(false);
+        },
+        onDismiss: () => {
+          setIsCoupiProcessing(false);
+        },
+        onError: (err: any) => {
+          setIsCoupiProcessing(false);
+          alert(err?.message || 'Payment window was closed or encountered an error.');
+        },
+      });
+    } catch (err: any) {
+      console.error('COUPI Checkout error:', err);
+      alert(err?.message || 'Could not start COUPI payment session. Please try Razorpay or Direct UPI.');
+      setIsCoupiProcessing(false);
     }
   };
 
@@ -532,8 +622,17 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
         <div className="space-y-3">
           <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Step 2: Choose Payment Method</Label>
           
-          <Tabs defaultValue="razorpay" className="w-full">
-            <TabsList className="grid grid-cols-2 h-14 bg-slate-900 border border-slate-800/80 p-1.5 rounded-2xl">
+          <Tabs defaultValue={coupiEnabled ? "coupi" : "razorpay"} className="w-full">
+            <TabsList className={`grid ${coupiEnabled ? 'grid-cols-3' : 'grid-cols-2'} h-14 bg-slate-900 border border-slate-800/80 p-1.5 rounded-2xl`}>
+              {coupiEnabled && (
+                <TabsTrigger 
+                  value="coupi" 
+                  className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-emerald-600 data-[state=active]:text-white text-slate-400 transition-all"
+                >
+                  <Sparkles className="h-4 w-4 text-emerald-400" />
+                  <span>COUPI UPI (0% Fee)</span>
+                </TabsTrigger>
+              )}
               <TabsTrigger 
                 value="razorpay" 
                 className="rounded-xl font-black text-xs uppercase tracking-wider gap-2 data-[state=active]:bg-orange-500 data-[state=active]:text-white text-slate-400 transition-all"
@@ -549,6 +648,64 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
                 <span>Direct UPI Scan</span>
               </TabsTrigger>
             </TabsList>
+
+            {/* TAB 0: COUPI PG V2 GATEWAY */}
+            {coupiEnabled && (
+              <TabsContent value="coupi" className="pt-2 focus-visible:ring-0">
+                <div className="bg-slate-900 border border-emerald-500/30 rounded-3xl p-6 space-y-6 shadow-xl relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-base font-black text-white">{coupiLabel}</h3>
+                        <Badge className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-black uppercase">
+                          ⚡ Zero Platform Fee
+                        </Badge>
+                        {coupiTestMode && (
+                          <Badge className="bg-amber-500/20 text-amber-400 border border-amber-500/30 text-[9px] font-black uppercase">
+                            Sandbox Mode
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-slate-400 text-xs mt-1">
+                        Sovereign Indian UPI payment channel with direct instant confirmation. Supports Google Pay, PhonePe, Paytm, BHIM, and all UPI apps.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    {[
+                      { title: 'Google Pay', desc: 'Direct UPI Intent' },
+                      { title: 'PhonePe', desc: 'Zero Transaction Fee' },
+                      { title: 'Paytm UPI', desc: 'Instant Verification' },
+                      { title: 'Any Bank UPI', desc: 'SBI, HDFC, ICICI' },
+                    ].map(m => (
+                      <div key={m.title} className="bg-slate-950/60 border border-slate-800 rounded-2xl p-3 text-center">
+                        <p className="text-xs font-black text-emerald-400">{m.title}</p>
+                        <p className="text-[10px] text-slate-400 mt-0.5">{m.desc}</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  <Button
+                    onClick={handleCoupiPayment}
+                    disabled={isCoupiProcessing || !amount || parseFloat(amount) <= 0}
+                    className="w-full h-14 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm uppercase tracking-wider shadow-xl shadow-emerald-600/20 active:scale-[0.98] transition-all gap-2"
+                  >
+                    {isCoupiProcessing ? (
+                      <><Loader2 className="h-5 w-5 animate-spin" /> Preparing Sovereign UPI Checkout...</>
+                    ) : (
+                      <><Sparkles className="h-5 w-5" /> Pay {amount && !isNaN(parseFloat(amount)) ? INR(parseFloat(amount)) : 'Now'} via COUPI UPI</>
+                    )}
+                  </Button>
+
+                  <p className="text-[11px] text-slate-500 text-center flex items-center justify-center gap-2">
+                    <Shield className="h-3.5 w-3.5 text-emerald-400" />
+                    Encrypted institutional peer-to-peer UPI bridge. 0% intermediary surcharge.
+                  </p>
+                </div>
+              </TabsContent>
+            )}
 
             {/* TAB 1: RAZORPAY GATEWAY */}
             <TabsContent value="razorpay" className="pt-2 focus-visible:ring-0">
