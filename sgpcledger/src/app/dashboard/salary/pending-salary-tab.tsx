@@ -468,7 +468,7 @@ export default function PendingSalaryTab() {
         monthlyNetSalary: r.netPayable,
         monthsCount: 1,
         totalPendingAmount: r.remainingUnpaid,
-        remarks: r.paymentStatus.replace('_', ' ').toUpperCase(),
+        remarks: (r.paymentStatus || '').replace('_', ' ').toUpperCase(),
       }));
 
       generatePendingSalaryProformaExcel(
@@ -516,7 +516,7 @@ export default function PendingSalaryTab() {
         monthlyNetSalary: r.netPayable,
         monthsCount: 1,
         totalPendingAmount: r.remainingUnpaid,
-        remarks: r.paymentStatus.replace('_', ' ').toUpperCase(),
+        remarks: (r.paymentStatus || '').replace('_', ' ').toUpperCase(),
       }));
 
       generatePendingSalaryProformaPdf(
@@ -1165,7 +1165,7 @@ export default function PendingSalaryTab() {
                                   row.paymentStatus === 'calculation_pending' && 'text-slate-600 border-slate-300 bg-slate-100'
                                 )}
                               >
-                                {row.paymentStatus.replace('_', ' ')}
+                                {(row.paymentStatus || 'unpaid').replace('_', ' ')}
                               </Badge>
                             </TableCell>
                             <TableCell className="font-mono text-[10px] text-muted-foreground">{row.bankAccount}</TableCell>
