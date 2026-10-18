@@ -82,6 +82,26 @@ export async function GET(req: Request) {
     }
   }
 
+async function findEmployeeInRegistry(db: any, cleanCode: string) {
+  // 1. Direct signupCode
+  let snap = await db.collection('employees').where('signupCode', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 2. employeeId
+  snap = await db.collection('employees').where('employeeId', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 3. staffId
+  snap = await db.collection('employees').where('staffId', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 4. biometricId
+  snap = await db.collection('employees').where('biometricId', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  return null;
+}
+
   if (action === 'verify-code') {
     const rawCode = searchParams.get('code');
     const targetUserId = searchParams.get('userId');
@@ -93,20 +113,16 @@ export async function GET(req: Request) {
     const cleanCode = rawCode.trim().toUpperCase();
 
     try {
-      // Find employee by signupCode
-      const empQuery = await db.collection('employees')
-        .where('signupCode', '==', cleanCode)
-        .limit(1)
-        .get();
+      // Find employee by signupCode or staffId
+      const empDoc = await findEmployeeInRegistry(db, cleanCode);
 
-      if (empQuery.empty) {
+      if (!empDoc) {
         return NextResponse.json(
           { success: false, error: `Signup code "${cleanCode}" was not found in the Staff Dossier registry.` },
           { status: 404 }
         );
       }
 
-      const empDoc = empQuery.docs[0];
       const empData = empDoc.data() as Employee;
       const empBranch = (empData.branchId || empData.branchCode || '').toLowerCase();
 
@@ -123,7 +139,7 @@ export async function GET(req: Request) {
       // Check if employee already linked to another active account
       if (empData.userId && empData.userId !== targetUserId) {
         const existingLinkedUser = await db.collection('users').doc(empData.userId).get();
-        if (existingLinkedUser.exists) {
+        if (existingLinkedUser.exists && existingLinkedUser.data()?.status !== 'deleted') {
           const linkedUserData = existingLinkedUser.data() as UserProfile;
           return NextResponse.json(
             {
@@ -229,17 +245,13 @@ export async function POST(req: Request) {
         }
       }
 
-      // 2. Fetch Employee by signupCode
-      const empQuery = await db.collection('employees')
-        .where('signupCode', '==', cleanCode)
-        .limit(1)
-        .get();
+      // 2. Fetch Employee by signupCode or Staff ID
+      const empDoc = await findEmployeeInRegistry(db, cleanCode);
 
-      if (empQuery.empty) {
+      if (!empDoc) {
         throw new Error(`Staff signup code "${cleanCode}" was not found in Staff Dossier records.`);
       }
 
-      const empDoc = empQuery.docs[0];
       const empRef = empDoc.ref;
       const latestEmp = empDoc.data() as Employee;
       const empBranch = (latestEmp.branchId || latestEmp.branchCode || '').toLowerCase();
@@ -251,9 +263,12 @@ export async function POST(req: Request) {
         }
       }
 
-      // Check if employee is already linked to another account
+      // Check if employee is already linked to another active account
       if (latestEmp.userId && latestEmp.userId !== cleanUserId) {
-        throw new Error(`Staff code "${cleanCode}" is already linked to another active account.`);
+        const priorUser = await db.collection('users').doc(latestEmp.userId).get();
+        if (priorUser.exists && priorUser.data()?.status !== 'deleted') {
+          throw new Error(`Staff code "${cleanCode}" is already linked to another active account (${priorUser.data()?.email || latestEmp.userId}).`);
+        }
       }
 
       const canonicalStaffId = latestEmp.employeeId || latestEmp.staffId || cleanCode;

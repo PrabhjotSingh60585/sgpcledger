@@ -19,6 +19,56 @@ function checkRateLimit(key: string, limit = 10, windowMs = 60000): boolean {
   return true;
 }
 
+async function findEmployeeByCodeOrId(adminDb: any, cleanCode: string) {
+  // 1. Try direct signupCode match
+  let snap = await adminDb.collection('employees').where('signupCode', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 2. Try employeeId match (e.g. if code matches canonical staff id or employeeId)
+  snap = await adminDb.collection('employees').where('employeeId', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 3. Try staffId match
+  snap = await adminDb.collection('employees').where('staffId', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 4. Try biometricId match
+  snap = await adminDb.collection('employees').where('biometricId', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  return null;
+}
+
+/**
+ * Checks whether an employee's recorded userId actually points to a live user account.
+ * If the user was deleted or never finished auth creation, this returns null so the
+ * code can be redeemed or registered properly instead of permanently locking the staff member.
+ */
+async function checkActiveLinkedUser(adminDb: any, userId?: string | null): Promise<any | null> {
+  if (!userId || !userId.trim()) return null;
+  try {
+    const userDoc = await adminDb.collection('users').doc(userId.trim()).get();
+    if (userDoc.exists) {
+      const uData = userDoc.data();
+      if (uData && uData.status !== 'deleted') {
+        return uData;
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const adminAuth = getAdminAuth();
+    if (adminAuth) {
+      const authUser = await adminAuth.getUser(userId.trim());
+      if (authUser && !authUser.disabled) {
+        return authUser;
+      }
+    }
+  } catch (_) {}
+
+  return null;
+}
+
 /**
  * GET /api/auth/staff-signup?code=BAS01
  * Verifies code existence and returns the official staff member's name and details for instant auto-fill.
@@ -37,20 +87,14 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
     }
 
-    const employeeQuery = await adminDb
-      .collection('employees')
-      .where('signupCode', '==', cleanCode)
-      .limit(1)
-      .get();
-
-    if (employeeQuery.empty) {
+    const employeeDoc = await findEmployeeByCodeOrId(adminDb, cleanCode);
+    if (!employeeDoc) {
       return NextResponse.json(
         { success: false, error: `Signup code "${cleanCode}" not found in staff registry.` },
         { status: 404 }
       );
     }
 
-    const employeeDoc = employeeQuery.docs[0];
     const data = employeeDoc.data();
 
     if (data.status && data.status.toLowerCase() === 'inactive') {
@@ -60,11 +104,13 @@ export async function GET(req: Request) {
       );
     }
 
-    if (data.signupStatus === 'Registered' || data.signupRedeemedAt || data.userId) {
+    // Verify if actually linked to an active user account
+    const activeLinkedUser = await checkActiveLinkedUser(adminDb, data.userId);
+    if (activeLinkedUser) {
       return NextResponse.json(
         {
           success: false,
-          error: `Signup code "${cleanCode}" has already been redeemed. Please sign in instead.`,
+          error: `Signup code "${cleanCode}" has already been redeemed by ${activeLinkedUser.email || 'another active account'}. Please sign in instead.`,
           isRedeemed: true,
         },
         { status: 409 }
@@ -73,7 +119,7 @@ export async function GET(req: Request) {
 
     return NextResponse.json({
       success: true,
-      code: cleanCode,
+      code: data.signupCode || cleanCode,
       name: data.name || '',
       officialName: data.name || '',
       designation: data.designation || 'Staff',
@@ -153,14 +199,9 @@ export async function POST(req: Request) {
       );
     }
 
-    // 1. Find employee by signupCode
-    const employeeQuery = await adminDb
-      .collection('employees')
-      .where('signupCode', '==', cleanCode)
-      .limit(1)
-      .get();
-
-    if (employeeQuery.empty) {
+    // 1. Find employee by signupCode or Staff ID
+    const employeeDoc = await findEmployeeByCodeOrId(adminDb, cleanCode);
+    if (!employeeDoc) {
       return NextResponse.json(
         {
           success: false,
@@ -170,7 +211,6 @@ export async function POST(req: Request) {
       );
     }
 
-    const employeeDoc = employeeQuery.docs[0];
     const employeeData = employeeDoc.data();
     const employeeId = employeeDoc.id;
 
@@ -182,12 +222,13 @@ export async function POST(req: Request) {
       );
     }
 
-    // Check if already redeemed
-    if (employeeData.signupStatus === 'Registered' || employeeData.signupRedeemedAt || employeeData.userId) {
+    // Check if already redeemed by an ACTIVE user account
+    const activeLinkedUser = await checkActiveLinkedUser(adminDb, employeeData.userId);
+    if (activeLinkedUser) {
       return NextResponse.json(
         {
           success: false,
-          error: `Signup code "${cleanCode}" has already been redeemed and linked to an account. Please sign in instead.`,
+          error: `Signup code "${cleanCode}" has already been redeemed and linked to account ${activeLinkedUser.email || employeeData.userId}. Please sign in instead.`,
         },
         { status: 409 }
       );
@@ -275,8 +316,11 @@ export async function POST(req: Request) {
         throw new Error('Staff record no longer exists.');
       }
       const latestEmp = latestEmpSnap.data()!;
-      if (latestEmp.signupStatus === 'Registered' || latestEmp.signupRedeemedAt || latestEmp.userId) {
-        throw new Error('Signup code was just redeemed by another session.');
+      if (latestEmp.userId && latestEmp.userId !== finalUid) {
+        const activeOwner = await checkActiveLinkedUser(adminDb, latestEmp.userId);
+        if (activeOwner) {
+          throw new Error('Signup code was just redeemed by another active user session.');
+        }
       }
 
       // Mark employee redeemed

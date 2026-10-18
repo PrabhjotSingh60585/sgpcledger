@@ -71,6 +71,7 @@ import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
 import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
+import { checkGranularPermission, getDefaultBranchBoundary } from '@/lib/granular-permissions';
 import { Button } from '@/components/ui/button';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 function Icon3D({
@@ -115,7 +116,7 @@ export function AppSidebar() {
   const searchParams = useSearchParams();
   const {
     currentUserRole, currentUserProfile, currentUser, salaries, advances, leaveRequests, staffDocuments,
-    approvalRequests, isSuperAdmin, rolePermissions, userPermissionOverrides, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers
+    approvalRequests, isSuperAdmin, rolePermissions, userPermissionOverrides, branchPermissionBoundaries, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers
   } = useData();
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
@@ -675,8 +676,35 @@ export function AppSidebar() {
       }
     }
 
-    // 1. Explicit per-user override always takes precedence if configured
+    // 1. Explicit per-user override takes precedence if configured, but cannot breach Admin branch boundary
     if (override === false) return null;
+
+    // Check Admin Branch Boundary Ceiling: If Admin revoked read access on the branch ceiling, hide module immediately
+    if (featureId && effectiveRole !== 'admin' && effectiveRole !== 'superadmin' && effectiveRole !== 'super-admin') {
+      const branchCand = [
+        currentUserProfile?.branchId,
+        currentUserProfile?.branchCode,
+        currentUserProfile?.email,
+        currentUser?.email,
+      ].filter(Boolean) as string[];
+
+      let effectiveBoundary = getDefaultBranchBoundary();
+      for (const bCand of branchCand) {
+        if (branchPermissionBoundaries[bCand]) {
+          effectiveBoundary = branchPermissionBoundaries[bCand];
+          break;
+        }
+      }
+
+      // If branch ceiling explicitly revoked read for this module, hide it
+      if (effectiveBoundary[featureId]) {
+        const anyReadAllowed = Object.values(effectiveBoundary[featureId]).some((sub) => sub.read === true);
+        if (!anyReadAllowed) {
+          return null;
+        }
+      }
+    }
+
     if (override === true) {
       // Explicitly enabled by branch manager or admin for this user
     } else {

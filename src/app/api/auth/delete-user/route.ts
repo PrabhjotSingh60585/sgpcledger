@@ -84,6 +84,22 @@ export async function POST(req: Request) {
           batch.delete(db.collection('users').doc(branchRoot).collection('team_members').doc(targetUid));
         });
       }
+
+      // Automatically unbind and release any linked employee record so the signup code becomes valid for re-registration
+      try {
+        const empSnap = await db.collection('employees').where('userId', '==', targetUid).get();
+        empSnap.forEach((empDoc: any) => {
+          batch.update(empDoc.ref, {
+            userId: null,
+            userEmail: null,
+            hasUserAccount: false,
+            signupStatus: 'Not Registered',
+            signupRedeemedAt: null,
+            signupRedeemedBy: null,
+          });
+        });
+      } catch (_) {}
+
       await batch.commit();
       void db.collection('audit_logs').add({
         userId: requester.uid,

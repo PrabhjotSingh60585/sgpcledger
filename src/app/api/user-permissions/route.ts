@@ -254,10 +254,26 @@ export async function POST(req: Request) {
       // 1. Fetch Admin Branch Boundary if requester is Branch
       let effectiveBoundary: any = null;
       if (requester.isBranch) {
-        const branchRoot = requester.profile.branchId || requester.uid;
+        const candidateBranchRoots = Array.from(new Set([
+          requester.uid,
+          requester.profile.uid,
+          requester.profile.branchId,
+          requester.profile.branchCode,
+          requester.profile.email,
+          requester.authEmail,
+          target?.branchId,
+          target?.branchCode,
+        ].filter(Boolean) as string[]));
+
         const boundariesDoc = await db.collection('system_settings').doc('branch_permission_boundaries').get();
         if (boundariesDoc.exists) {
-          effectiveBoundary = (boundariesDoc.data() as Record<string, any>)?.[branchRoot];
+          const boundariesData = (boundariesDoc.data() as Record<string, any>) || {};
+          for (const bRoot of candidateBranchRoots) {
+            if (boundariesData[bRoot]) {
+              effectiveBoundary = boundariesData[bRoot];
+              break;
+            }
+          }
         }
       }
 

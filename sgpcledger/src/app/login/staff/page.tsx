@@ -128,14 +128,15 @@ export default function StaffLoginPage() {
           return;
         }
 
-        if (data && !data.success && data.error && !data.error.includes('Server returned')) {
+        // If API returned a failure message, prioritize and display it directly
+        if (data && !data.success && data.error) {
           setVerifiedStaffInfo(null);
           setCodeLookupError(data.error);
           return;
         }
 
-        // Resilient Client-Side Firestore Fallback if API returned non-JSON / 500 error
-        if (firestore) {
+        // Resilient Client-Side Firestore Fallback only if API is unreachable (network failure)
+        if (firestore && !data) {
           try {
             const { collection, query, where, getDocs } = await import('firebase/firestore');
             const empQuery = query(collection(firestore, 'employees'), where('signupCode', '==', clean));
@@ -143,11 +144,6 @@ export default function StaffLoginPage() {
 
             if (!empSnap.empty) {
               const empData = empSnap.docs[0].data();
-              if (empData.signupStatus === 'Registered' || empData.userId) {
-                setVerifiedStaffInfo(null);
-                setCodeLookupError(`Signup code "${clean}" has already been redeemed. Please sign in instead.`);
-                return;
-              }
               if (empData.status && String(empData.status).toLowerCase() === 'inactive') {
                 setVerifiedStaffInfo(null);
                 setCodeLookupError('This staff record is currently inactive.');
@@ -173,9 +169,8 @@ export default function StaffLoginPage() {
             }
           } catch (clientFsErr: any) {
             // Unauthenticated users cannot query employees collection directly by design (restricted in firestore.rules)
-            // If the server API returned an error, display that instead of raw 'Missing or insufficient permissions'
             setVerifiedStaffInfo(null);
-            setCodeLookupError(data?.error || `Signup code "${clean}" could not be verified. Please check with your branch administrator.`);
+            setCodeLookupError(`Signup code "${clean}" could not be verified. Please check with your branch administrator.`);
             return;
           }
         }

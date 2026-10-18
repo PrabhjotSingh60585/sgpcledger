@@ -167,8 +167,25 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
 
   // Role check & boundaries
   const branchBoundary = React.useMemo(() => {
-    return branchPermissionBoundaries[userBranchId] || getDefaultBranchBoundary();
-  }, [branchPermissionBoundaries, userBranchId]);
+    const candidates = [
+      userBranchId,
+      branchRecord?.id,
+      branchRecord?.branchId,
+      branchRecord?.branchCode,
+      targetUser?.branchCode,
+      linkedEmployee?.branchCode,
+      currentUserProfile?.branchId,
+      currentUserProfile?.branchCode,
+      currentUserProfile?.email,
+    ].filter(Boolean) as string[];
+
+    for (const cand of candidates) {
+      if (branchPermissionBoundaries[cand]) {
+        return branchPermissionBoundaries[cand];
+      }
+    }
+    return getDefaultBranchBoundary();
+  }, [branchPermissionBoundaries, userBranchId, branchRecord, targetUser, linkedEmployee, currentUserProfile]);
 
   const isTeacher = React.useMemo(() => {
     return isTeachingStaff(targetUser?.designation || linkedEmployee?.designation || targetUser?.role);
