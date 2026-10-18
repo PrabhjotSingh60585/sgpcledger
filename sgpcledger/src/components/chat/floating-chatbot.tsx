@@ -69,6 +69,7 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
     ]);
     const [language, setLanguage] = React.useState<'English' | 'Punjabi'>('English');
     const [isProcessing, setIsProcessing] = React.useState(false);
+    const [isPlayingId, setIsPlayingId] = React.useState<string | null>(null);
     const [isPaused, setIsPaused] = React.useState(false);
     const [volume, setVolume] = React.useState(1.0);
     const audioRef = React.useRef<HTMLAudioElement | null>(null);
