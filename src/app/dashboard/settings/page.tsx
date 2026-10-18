@@ -70,7 +70,7 @@ const profileFormSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters.'),
   subheader: z.string().optional(),
   email: z.string().email('Please enter a valid email address.'),
-  currentPassword: z.string().min(1, 'Please enter your current password to save changes.'),
+  currentPassword: z.string().optional(),
   photo: z.any().optional(),
   reportLanguage: z.enum(['English', 'Punjabi']),
   autoApplySignatures: z.boolean(),
@@ -850,7 +850,7 @@ export default function SettingsPage() {
                             <FormField control={profileForm.control} name="name" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Display Name*</FormLabel><FormControl><Input {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-bold text-slate-900" /></FormControl><FormMessage /></FormItem>)} />
                             <FormField control={profileForm.control} name="subheader" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Header Line</FormLabel><FormControl><Input {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-medium text-slate-900" /></FormControl><FormMessage /></FormItem>)} />
                             <FormField control={profileForm.control} name="email" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Email Address*</FormLabel><FormControl><Input type="email" {...field} className="h-11 rounded-2xl bg-muted/50 border-none font-mono" /></FormControl><FormMessage /></FormItem>)} />
-                            <FormField control={profileForm.control} name="currentPassword" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-primary ml-1">Confirm with Password</FormLabel><FormControl><Input type="password" {...field} className="h-11 rounded-2xl bg-primary/5 border-none shadow-inner" /></FormControl><FormMessage /></FormItem>)} />
+                            <FormField control={profileForm.control} name="currentPassword" render={({ field }) => (<FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">Current Password (Required only if changing email)</FormLabel><FormControl><Input type="password" placeholder="Leave blank if not changing email" {...field} className="h-11 rounded-2xl bg-muted/50 border-none shadow-inner" /></FormControl><FormMessage /></FormItem>)} />
                             <Button type="submit" size="lg" className="w-full h-14 rounded-2xl font-black shadow-xl bg-primary text-white active:scale-95" disabled={isProfileLoading}>{isProfileLoading ? <Loader2 className="animate-spin h-5 w-5" /> : 'Commit Profile Updates'}</Button>
                         </form>
                     </Form>
