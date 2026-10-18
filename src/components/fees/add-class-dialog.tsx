@@ -40,10 +40,45 @@ const classFormSchema = z.object({
 type FormValues = z.infer<typeof classFormSchema>;
 
 export function AddClassDialog() {
-  const { addClassFee, safeNonAdminUsers } = useData();
+  const { addClassFee, safeNonAdminUsers, allUsers, employees } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
+
+  const staffList = React.useMemo(() => {
+    const listMap = new Map<string, { id: string; name: string; designation?: string }>();
+
+    (safeNonAdminUsers || []).forEach(u => {
+      listMap.set(u.uid, {
+        id: u.uid,
+        name: u.displayName || u.email || 'Staff Member',
+        designation: (u as any).designation || 'Staff',
+      });
+    });
+
+    (allUsers || []).forEach(u => {
+      if (!listMap.has(u.uid)) {
+        listMap.set(u.uid, {
+          id: u.uid,
+          name: u.displayName || u.email || 'Staff Member',
+          designation: u.designation || 'Staff',
+        });
+      }
+    });
+
+    (employees || []).forEach(emp => {
+      const matchId = emp.userId || emp.id;
+      if (!listMap.has(matchId)) {
+        listMap.set(matchId, {
+          id: matchId,
+          name: emp.name,
+          designation: emp.designation,
+        });
+      }
+    });
+
+    return Array.from(listMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [safeNonAdminUsers, allUsers, employees]);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(classFormSchema),
@@ -131,10 +166,12 @@ export function AddClassDialog() {
                                 <SelectValue placeholder="Select Staff Member" />
                             </SelectTrigger>
                         </FormControl>
-                        <SelectContent className="rounded-xl border-none shadow-2xl">
-                            <SelectItem value="none">No In-Charge Assigned</SelectItem>
-                            {safeNonAdminUsers.map(user => (
-                                <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                        <SelectContent className="rounded-xl border-none shadow-2xl max-h-72">
+                            <SelectItem value="none" className="font-semibold text-muted-foreground">No In-Charge Assigned</SelectItem>
+                            {staffList.map(staff => (
+                                <SelectItem key={staff.id} value={staff.id} className="font-bold">
+                                  {staff.name} {staff.designation ? `(${staff.designation})` : ''}
+                                </SelectItem>
                             ))}
                         </SelectContent>
                     </Select>

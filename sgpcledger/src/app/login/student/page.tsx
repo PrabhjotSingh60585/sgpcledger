@@ -290,7 +290,9 @@ export default function StudentLoginPage() {
                     <Mail className="h-4 w-4 text-white/30" />
                   </div>
                   <Input
+                    name="username"
                     type="email"
+                    autoComplete="username"
                     placeholder="student@example.com"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
@@ -309,7 +311,9 @@ export default function StudentLoginPage() {
                     <Lock className="h-4 w-4 text-white/30" />
                   </div>
                   <Input
+                    name="password"
                     type="password"
+                    autoComplete={isLogin ? 'current-password' : 'new-password'}
                     placeholder="••••••••"
                     value={password}
                     onChange={e => setPassword(e.target.value)}

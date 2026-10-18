@@ -110,9 +110,16 @@ export function useDoc<T = any>(
           const docData = { ...(snapshot.data() as T), id: snapshot.id };
           globalDocMemoryCache.set(path, docData);
           if (typeof window !== 'undefined') {
-            try {
-              localStorage.setItem(`sgpc_l2_d_${path}`, JSON.stringify(docData));
-            } catch (_) {}
+            const saveDocToDisk = () => {
+              try {
+                localStorage.setItem(`sgpc_l2_d_${path}`, JSON.stringify(docData));
+              } catch (_) {}
+            };
+            if ('requestIdleCallback' in window) {
+              (window as any).requestIdleCallback(saveDocToDisk, { timeout: 1000 });
+            } else {
+              setTimeout(saveDocToDisk, 50);
+            }
           }
           if (isMountedRef.current) {
             setData(docData);

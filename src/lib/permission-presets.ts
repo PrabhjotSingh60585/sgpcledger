@@ -12,7 +12,6 @@ import {
   Sparkles,
   CalendarDays,
   GraduationCap,
-  Truck,
   LucideIcon
 } from 'lucide-react';
 
@@ -28,6 +27,40 @@ export interface DutyCategory {
   iconName: string;
   featureId?: string; // Linked sidebar slide feature
   items: DutyItem[];
+}
+
+/**
+ * Teaching keywords to distinguish academic/teaching staff from non-teaching staff.
+ */
+export const TEACHING_ROLE_KEYWORDS = [
+  'teacher',
+  'teaching',
+  'faculty',
+  'lecturer',
+  'professor',
+  'instructor',
+  'educator',
+  'academic',
+  'pgt',
+  'tgt',
+  'prt',
+  'ntt',
+  'headmaster',
+  'headmistress',
+  'principal',
+  'vice principal',
+  'incharge',
+  'dpe',
+  'tabla',
+  'music',
+  'vocalist',
+  'art & craft',
+];
+
+export function isTeachingStaff(designationOrRole?: string | null): boolean {
+  if (!designationOrRole) return false;
+  const normalized = designationOrRole.toLowerCase();
+  return TEACHING_ROLE_KEYWORDS.some((kw) => normalized.includes(kw));
 }
 
 export const STAFF_SLIDE_FEATURES = [
@@ -54,6 +87,14 @@ export const STAFF_SLIDE_FEATURES = [
   { id: 'configuration', label: 'Settings' },
   { id: 'knowledge_base', label: 'Knowledge Base' },
   { id: 'beneficiaries', label: 'Beneficiaries' },
+  { id: 'feedback', label: 'Staff Grievance & Feedback' },
+  { id: 'internal_audit', label: 'Internal Audit Hub' },
+  { id: 'pending_salary', label: 'Pending Salaries Slide' },
+  { id: 'timetable', label: 'Timetable & Academic Scheduling' },
+  { id: 'digital_diary', label: 'Digital Diary & Homework' },
+  { id: 'id_cards', label: 'ID Cards & Passes' },
+  { id: 'bus_pass', label: 'Bus Pass Generator' },
+  { id: 'certificates', label: 'Institutional Certificates' },
 ] as const;
 
 export const DUTY_CATEGORIES: DutyCategory[] = [
@@ -177,23 +218,42 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
   },
   {
     id: 'fleet',
-    label: 'Fleet & Vehicle Logistics',
+    label: 'Fleet & Vehicle Transport',
     iconName: 'Truck',
     featureId: 'fleet',
     items: [
-      { id: 'canManageFleet', label: 'Fleet & Vehicle Operations', description: 'Full access to institutional vehicle records, routes, and fleet maintenance' },
-      { id: 'canManageFuelLogs', label: 'Fuel Logs & Consumption', description: 'Log fuel receipts, meter entries, and mileage audits' },
-      { id: 'canManageVehicleMaintenance', label: 'Vehicle Service & Fitness', description: 'Record repairs, maintenance schedules, pollution and fitness expiries' },
-      { id: 'canManageTransportRoutes', label: 'Student Route Allocation', description: 'Create and assign bus routes and student passenger allocations' },
+      { id: 'canManageFleet', label: 'Fleet & Vehicle Registry', description: 'Manage institutional buses, vans, drivers, routes, and vehicle service logs' },
     ],
   },
   {
     id: 'surveys',
-    label: 'Surveys & Forms Desk',
-    iconName: 'Scale',
+    label: 'Surveys & Compliance Forms',
+    iconName: 'ClipboardList',
     featureId: 'surveys',
     items: [
-      { id: 'canManageSurveys', label: 'Survey Authoring & Analysis', description: 'Create and broadcast institutional survey questionnaires and inspect branch replies' },
+      { id: 'canManageSurveys', label: 'Surveys & Feedback Forms', description: 'Create and respond to institutional branch and staff surveys' },
+    ],
+  },
+  {
+    id: 'workflows',
+    label: 'Approval Workflows & Multilevel Rules',
+    iconName: 'GitPullRequest',
+    featureId: 'workflows',
+    items: [
+      { id: 'canAccessWorkflows', label: 'Multilevel Approval Workflows', description: 'Review and approve multi-tier institutional purchase and administrative workflows' },
+    ],
+  },
+  {
+    id: 'academics',
+    label: 'Timetable, Diary & Academic Services',
+    iconName: 'CalendarDays',
+    featureId: 'timetable',
+    items: [
+      { id: 'canManageTimetable', label: 'Timetable & Class Schedules', description: 'Configure master class schedules, teacher substitution, room allocations and lecture tracking' },
+      { id: 'canManageDigitalDiary', label: 'Digital Diary & Homework', description: 'Record daily classroom homework, syllabus logs and student study tasks' },
+      { id: 'canIssueIdCards', label: 'ID Card Studio & Passes', description: 'Design, generate and print institutional student & staff ID cards' },
+      { id: 'canIssueBusPasses', label: 'Bus Pass Generator', description: 'Issue, renew and print student & faculty transport bus passes' },
+      { id: 'canIssueCertificates', label: 'Institutional Certificates', description: 'Generate official Bonafide, Character, Transfer (TC) and Service certificates' },
     ],
   },
 ];
@@ -372,24 +432,27 @@ export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
     },
   },
   {
-    id: 'transport_fleet',
-    name: 'Transport & Fleet Incharge',
-    tagline: 'Vehicles, Fuel Registers & Route Coordination',
-    description: 'Manages institutional buses, private van contracts, driver allocations, fuel log verification, pollution & fitness renewals, and student bus passenger rosters.',
-    badgeColor: 'bg-rose-600 text-white border-rose-600',
-    iconName: 'Truck',
+    id: 'teaching_faculty',
+    name: 'Teaching Faculty & Academic Staff',
+    tagline: 'Class Timetable, Diary & Academic Services',
+    description: 'Assigned to teaching personnel for timetable viewing, lecture substitution, daily digital diary homework logging, and student academic services.',
+    badgeColor: 'bg-sky-600 text-white border-sky-600',
+    iconName: 'GraduationCap',
     duties: {
       canAccessDashboard: true,
       canAccessHelp: true,
       canAccessSettings: true,
       canManageNotifications: true,
-      canManageFleet: true,
-      canManageFuelLogs: true,
-      canManageVehicleMaintenance: true,
-      canManageTransportRoutes: true,
-      canAccessReports: true,
+      canViewLeaveHistory: true,
+      canManageTimetable: true,
+      canManageDigitalDiary: true,
+      canIssueIdCards: false,
+      canIssueBusPasses: false,
+      canIssueCertificates: false,
       canManageSalary: false,
       canManageAdvances: false,
+      canManageBills: false,
+      canManageStock: false,
     },
   },
 ];
@@ -443,6 +506,19 @@ export function getDutySummary(duties?: Record<string, boolean>) {
 export function hasPermission(duty: string, role?: string, assignedDuties?: Record<string, boolean>): boolean {
   // Super admins and Central Admins have full access across the system
   if (role === 'admin' || role === 'superadmin' || role === 'super-admin') return true;
+
+  // Executive role (Secretary / Directorate) has cross-branch oversight, Read, Write, and Edit permissions, and designated approval duties
+  if (role === 'executive') {
+    const executiveDisallowed = [
+      'canManageSuperAdmin',
+      'canManageSecurityPolicies',
+      'canDeleteDatabase',
+      'canConfigureRootSecurity',
+      'canRevokeSuperAdminKeys',
+    ];
+    if (executiveDisallowed.includes(duty)) return false;
+    return true;
+  }
   
   // Strict administrative approvals that Branch and standard users NEVER have
   // A Branch prepares and submits data; only Admin approves!
@@ -467,8 +543,6 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
   
   // Core self-service duties available to all authenticated employees
   const selfServiceDuties = [
-    'canManageSalary',
-    'canApproveLeaves',
     'canAccessSettings',
     'canAccessHelp',
     'canAccessDashboard',
@@ -476,8 +550,140 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     'canViewLeaveHistory',
   ];
   if (selfServiceDuties.includes(duty)) return true;
+
+  // Academic services (Timetable, Digital Diary, ID Cards, Bus Passes, Certificates)
+  // Strict Security Rule: Available ONLY to staff members whose assigned role, designation,
+  // or explicitly granted duties require it. Never granted by default to non-teaching staff.
+  const academicDuties = [
+    'canManageTimetable',
+    'canManageDigitalDiary',
+    'canIssueIdCards',
+    'canIssueBusPasses',
+    'canIssueCertificates',
+  ];
+  if (academicDuties.includes(duty)) {
+    // If role is a recognized teaching or academic designation
+    if (isTeachingStaff(role)) return true;
+    return false;
+  }
   
   return false;
+}
+
+/**
+ * Maps each individual operational duty to its corresponding sidebar slide featureId.
+ */
+export const DUTY_TO_FEATURE_MAP: Record<string, string> = {
+  // Salary
+  canManageSalary: 'salary',
+  canManageSalaryConfig: 'salary',
+  canManageShifts: 'salary',
+  canManageEmployeeGroups: 'salary',
+  canManageEmployees: 'salary',
+  canApplyBulkSettings: 'salary',
+  canManageAttendance: 'salary',
+  canProcessSalary: 'salary',
+  canCalculateArrears: 'salary',
+  canManageSalaryDrafts: 'salary',
+  canManageSalaryApprovals: 'salary',
+  canAccessSalaryReports: 'salary',
+
+  // Leaves
+  canApproveLeaves: 'leave',
+  canViewLeaveHistory: 'leave',
+
+  // Advances & Finance
+  canManageAdvances: 'advance',
+  canManageCheques: 'advance',
+  canManageBudgets: 'budgets',
+  canManageGrants: 'grant',
+  canManageBankDetails: 'accounts',
+  canManageBRS: 'advance',
+  canManageParties: 'advance',
+
+  // Fees
+  canManageFees: 'fee',
+  canConfigureFeeStructures: 'fee',
+
+  // Procurement & Bills
+  canManageBills: 'procurement',
+  canAccessPurchaseWorkflow: 'procurement',
+  canCreatePurchaseOrders: 'procurement',
+  canApprovePurchaseOrders: 'procurement',
+  canAccessPurchaseCommittee: 'procurement',
+  canAccessStoreReceipt: 'procurement',
+  canAccessBillReview: 'procurement',
+  canRecordPayments: 'procurement',
+
+  // Inventory
+  canManageStock: 'inventory',
+  canManageStore: 'inventory',
+  canUpdateStockLevels: 'inventory',
+  canViewStockLedger: 'inventory',
+
+  // Communications / Dak
+  canManageDispatch: 'communication',
+  canManageReceipt: 'communication',
+  canSyncGmail: 'communication',
+
+  // HR & Staff Dossiers
+  canManageStaffProfiles: 'staff_dossiers',
+  canRequestStaffProfileUpdates: 'staff_dossiers',
+  canVerifyStaffDocuments: 'staff_dossiers',
+  canVerifyStaffData: 'staff_dossiers',
+
+  // Core & Reports / Settings
+  canAccessReports: 'report',
+  canAccessSettings: 'configuration',
+
+  // Fleet, Surveys & Workflows
+  canManageFleet: 'fleet',
+  canManageSurveys: 'surveys',
+  canAccessWorkflows: 'workflows',
+
+  // Internal Audit & Pending Salaries Slides
+  canAccessInternalAudit: 'internal_audit',
+  canManagePendingSalaries: 'pending_salary',
+
+  // Academics & School Services
+  canManageTimetable: 'timetable',
+  canManageDigitalDiary: 'digital_diary',
+  canIssueIdCards: 'id_cards',
+  canIssueBusPasses: 'bus_pass',
+  canIssueCertificates: 'certificates',
+};
+
+/**
+ * Returns the slide featureId associated with a specific operational duty.
+ */
+export function getFeatureIdForDuty(duty: string): string | undefined {
+  return DUTY_TO_FEATURE_MAP[duty];
+}
+
+/**
+ * Derives the active slide feature map from a set of duties.
+ * For every featureId, returns true if at least one duty mapped to it is enabled.
+ */
+export function deriveSlideBatchFromDuties(duties: Record<string, boolean>): Record<string, boolean> {
+  const result: Record<string, boolean> = {};
+
+  // Check DUTY_CATEGORIES
+  DUTY_CATEGORIES.forEach((cat) => {
+    if (cat.featureId) {
+      result[cat.featureId] = cat.items.some((it) => duties[it.id] === true);
+    }
+  });
+
+  // Check individual duties in DUTY_TO_FEATURE_MAP
+  Object.entries(DUTY_TO_FEATURE_MAP).forEach(([dutyId, featureId]) => {
+    if (duties[dutyId] === true) {
+      result[featureId] = true;
+    } else if (result[featureId] === undefined) {
+      result[featureId] = false;
+    }
+  });
+
+  return result;
 }
 
 /**
@@ -497,4 +703,85 @@ export function isCategoryAuthorized(categoryId: string, assignedDuties?: Record
   if (!cat) return false;
   return cat.items.some((item) => assignedDuties[item.id] === true);
 }
+
+/**
+ * Checks whether a feature/slide is authorized based on role or any assigned duty mapped to it.
+ */
+export function isFeatureAuthorized(
+  featureId: string,
+  role?: string,
+  assignedDuties?: Record<string, boolean>
+): boolean {
+  // Admins and Superadmins have all features
+  if (role === 'admin' || role === 'superadmin' || role === 'super-admin' || role === 'executive') return true;
+
+  // HR and Payroll Officer roles have HR-specific feature clearance
+  if (role === 'hr' || role === 'payroll_officer') {
+    if (['salary', 'leave', 'staff_dossiers', 'report'].includes(featureId)) return true;
+  }
+
+  // Branch managers have access to standard branch features
+  if (role === 'branch') {
+    // Workflows approval is admin-only unless specifically overridden
+    if (featureId === 'workflows') return false;
+    return true;
+  }
+
+  // Audit Hub and Pending Salaries slides: require explicit duty if standard user
+  if (featureId === 'internal_audit') {
+    return assignedDuties?.canAccessInternalAudit === true;
+  }
+  if (featureId === 'pending_salary') {
+    return assignedDuties?.canManagePendingSalaries === true;
+  }
+
+  // Academic modules (timetable, digital diary, id cards, bus pass, certificates)
+  const ACADEMIC_FEATURE_IDS = ['timetable', 'digital_diary', 'id_cards', 'bus_pass', 'certificates'];
+  if (ACADEMIC_FEATURE_IDS.includes(featureId)) {
+    // If user has any academic duty assigned, authorize the academic feature
+    if (assignedDuties) {
+      if (
+        assignedDuties.canManageTimetable ||
+        assignedDuties.canManageDigitalDiary ||
+        assignedDuties.canIssueIdCards ||
+        assignedDuties.canIssueBusPasses ||
+        assignedDuties.canIssueCertificates
+      ) {
+        return true;
+      }
+    }
+    // Only permit if role/designation is a teaching/academic position
+    if (isTeachingStaff(role)) {
+      return true;
+    }
+    // Non-teaching staff must NOT have access to academic modules
+    return false;
+  }
+
+  // Check if any duty in DUTY_CATEGORIES mapped to this featureId is active
+  const matchingCategory = DUTY_CATEGORIES.find((c) => c.featureId === featureId);
+  if (matchingCategory && assignedDuties) {
+    if (matchingCategory.items.some((it) => assignedDuties[it.id] === true)) {
+      return true;
+    }
+  }
+
+  // Check individual duties in DUTY_TO_FEATURE_MAP
+  if (assignedDuties) {
+    for (const [dutyId, mappedFeature] of Object.entries(DUTY_TO_FEATURE_MAP)) {
+      if (mappedFeature === featureId && assignedDuties[dutyId] === true) {
+        return true;
+      }
+    }
+  }
+
+  // Settings and feedback features
+  if (featureId === 'feedback') return true;
+  if (featureId === 'configuration') {
+    return assignedDuties?.canAccessSettings === true;
+  }
+
+  return false;
+}
+
 

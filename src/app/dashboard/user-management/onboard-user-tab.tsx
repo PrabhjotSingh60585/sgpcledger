@@ -112,6 +112,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
     roles = [],
     safeNonAdminUsers = [],
     addTeamMember,
+    linkEmployeeToUser,
   } = useData();
   const { toast } = useToast();
 
@@ -382,9 +383,29 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
           ? `${window.location.origin}/login`
           : 'https://sgpcledger.org/login';
 
+      // Auto-match existing staff dossier if none was explicitly selected
+      let effectiveEmployeeId = selectedEmployeeId || undefined;
+      const cleanEmail = email.toLowerCase().trim();
+      const cleanName = name.trim().toLowerCase();
+
+      if (!effectiveEmployeeId && targetRole === 'user') {
+        const candidateMatch = (employees || []).find((emp) => {
+          if (emp.branchId && effectiveBranchId && emp.branchId !== effectiveBranchId) return false;
+          const empEmails = [emp.email, emp.officialEmail, emp.personalEmail]
+            .filter(Boolean)
+            .map((e) => String(e).toLowerCase().trim());
+          if (empEmails.includes(cleanEmail)) return true;
+          if (emp.name && emp.name.toLowerCase().trim() === cleanName) return true;
+          return false;
+        });
+        if (candidateMatch) {
+          effectiveEmployeeId = candidateMatch.id;
+        }
+      }
+
       const result = await provisionUserAccount({
         name: name.trim(),
-        email: email.toLowerCase().trim(),
+        email: cleanEmail,
         phone: phone.trim() || undefined,
         temporaryPassword: temporaryPassword,
         role: targetRole,
@@ -400,7 +421,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
         inviterName: currentUserProfile?.displayName || 'Institutional Administration',
         portalUrl: portalUrl,
         autoDispatchGmail: autoDispatchGmail,
-        employeeId: selectedEmployeeId || undefined,
+        employeeId: effectiveEmployeeId,
         allUsers: allUsers,
       });
 
@@ -414,12 +435,17 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
           ? createdUid
           : (result.user?.branchId || effectiveBranchId || 'main_branch');
 
+        const verificationStatus = effectiveEmployeeId ? 'verified' : (targetRole === 'user' ? 'pending_verification' : undefined);
+        const verificationRemarks = effectiveEmployeeId
+          ? 'Linked directly with Staff Dossier record.'
+          : (targetRole === 'user' ? 'No matching Staff Dossier record found during onboarding. Flagged for verification.' : undefined);
+
         // Also register in local team members context
         try {
           await addTeamMember({
             id: createdUid,
             name: name.trim(),
-            email: email.toLowerCase().trim(),
+            email: cleanEmail,
             role: effectiveDesignation,
             branchId: finalBranch,
             branchCode: isBranch ? currentUserProfile?.branchCode : undefined,
@@ -432,14 +458,25 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
             invitedAt: new Date().toISOString(),
             inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
             status: 'active' as const,
-            employeeId: selectedEmployeeId || undefined,
-            linkedEmployeeDocId: selectedEmployeeId || undefined,
+            employeeId: effectiveEmployeeId,
+            linkedEmployeeDocId: effectiveEmployeeId,
+            verificationStatus,
+            verificationRemarks,
           });
         } catch (_) {}
+
+        // If employee was matched, ensure full bidirectional link is executed
+        if (effectiveEmployeeId && linkEmployeeToUser) {
+          try {
+            await linkEmployeeToUser(effectiveEmployeeId, createdUid);
+          } catch (syncErr) {
+            console.warn('[Staff Mapping Synchronization Warning]:', syncErr);
+          }
+        }
       }
 
       const presetObj = getPresetById(selectedPresetId);
-      const matchedEmployee = (employees || []).find((e) => e.id === selectedEmployeeId);
+      const matchedEmployee = (employees || []).find((e) => e.id === (effectiveEmployeeId || selectedEmployeeId));
 
       setCreatedResult({
         uid: createdUid || '',

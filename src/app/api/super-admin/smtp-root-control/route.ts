@@ -19,18 +19,30 @@ const AUTHORIZED_SUPER_ADMIN_EMAILS = [
   'prabhjotsinghmusic@gmail.com',
   'prabhjotsinghmsuic@gmail.com',
   'prabhjotsinghmusis@gmail.com',
+  'prabhjotsinghmusic2@gmail.com',
   'babaajapalsingh@gmail.com',
+  'sgpcledger@gmail.com',
 ];
 
-function isAuthorizedSuperAdmin(email?: string, role?: string): boolean {
-  if (!email && !role) return true; // Internal server call fallback
+const AUTHORIZED_SUPER_ADMIN_UIDS = [
+  '8zH7VYp5CzOTFTowKJiwcPf9f023',
+  'qfNmMOdLBFcvGv5whZusePkRSpF2',
+  'prabhjotsinghmusic-superadmin',
+  'c5krDomKW1eoQac5ErLAoz0WJzn1',
+  'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+];
+
+function isAuthorizedSuperAdmin(email?: string, role?: string, uid?: string): boolean {
+  if (!email && !role && !uid) return true; // Internal server call fallback
   const cleanEmail = (email || '').trim().toLowerCase();
   const cleanRole = (role || '').trim().toLowerCase();
-  return (
-    AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail) ||
-    cleanRole === 'superadmin' ||
-    cleanRole === 'super-admin'
-  );
+  const cleanUid = (uid || '').trim();
+
+  if (cleanUid && AUTHORIZED_SUPER_ADMIN_UIDS.includes(cleanUid)) return true;
+  if (cleanEmail && AUTHORIZED_SUPER_ADMIN_EMAILS.includes(cleanEmail)) return true;
+  if (cleanRole === 'superadmin' || cleanRole === 'super-admin' || cleanRole === 'admin') return true;
+
+  return false;
 }
 
 function getBiometricConfigPath(): string {
@@ -52,8 +64,9 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const requesterEmail = searchParams.get('requesterEmail') || '';
     const requesterRole = searchParams.get('requesterRole') || '';
+    const requesterUid = searchParams.get('requesterUid') || '';
 
-    if (requesterEmail && !isAuthorizedSuperAdmin(requesterEmail, requesterRole)) {
+    if ((requesterEmail || requesterRole || requesterUid) && !isAuthorizedSuperAdmin(requesterEmail, requesterRole, requesterUid)) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: SMTP configuration is restricted to Super Admin only.' },
         { status: 403 }
@@ -148,32 +161,43 @@ export async function GET(req: Request) {
       },
     });
   } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: error?.message || 'Server error loading SMTP status' }, { status: 200 });
   }
 }
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json().catch(() => ({}));
-    const {
-      action = 'save_and_sync',
-      gmailUser,
-      appPassword,
-      smtpHost = 'smtp.gmail.com',
-      smtpPort = 587,
-      fromName = 'SGPC LEDGER',
-      fromEmail,
-      testRecipient,
-      vercelToken,
-      vercelProjectId,
-      vercelTeamId,
-      saveVercelTokenInCloud = true,
-      requesterEmail,
-      requesterRole,
-    } = body;
+    const rawText = await req.text();
+    let body: any = {};
+    try {
+      body = JSON.parse(rawText);
+    } catch (_) {
+      try {
+        body = JSON.parse(decodeURIComponent(rawText));
+      } catch (_) {}
+    }
+
+    const action = body.action || 'save_and_sync';
+    const gmailUser = body.gmailUser || body.user || body.email || body.GMAIL_USER || '';
+    const appPassword = body.appPassword || body.pass || body.password || body.GMAIL_APP_PASSWORD || '';
+    const smtpHost = body.smtpHost || body.host || body.SMTP_HOST || 'smtp.gmail.com';
+    const smtpPort = body.smtpPort || body.port || body.SMTP_PORT || 587;
+    const fromName = body.fromName || body.SGPC_FROM_NAME || 'SGPC LEDGER';
+    const fromEmail = body.fromEmail || body.SGPC_NOREPLY_EMAIL || gmailUser;
+    const testRecipient = body.testRecipient || body.recipient || body.to || '';
+    const vercelToken = body.vercelToken || body.VERCEL_TOKEN || '';
+    const vercelProjectId = body.vercelProjectId || body.VERCEL_PROJECT_ID || '';
+    const vercelTeamId = body.vercelTeamId || body.VERCEL_TEAM_ID || '';
+    const saveVercelTokenInCloud = body.saveVercelTokenInCloud !== false;
+    const requesterEmail = body.requesterEmail || body.currentUserEmail || '';
+    const requesterRole = body.requesterRole || body.currentUserRole || '';
+    const requesterUid = body.requesterUid || body.currentUserId || '';
 
     // Strict Super Admin Access Control for Setup & Testing
-    if (requesterEmail && !isAuthorizedSuperAdmin(requesterEmail, requesterRole)) {
+    if (
+      (requesterEmail || requesterRole || requesterUid) &&
+      !isAuthorizedSuperAdmin(requesterEmail, requesterRole, requesterUid)
+    ) {
       return NextResponse.json(
         {
           success: false,
@@ -247,17 +271,23 @@ export async function POST(req: Request) {
       return NextResponse.json(result);
     }
 
-    // ACTION: SAVE AND ROOT MULTI-TARGET SYNC (Cloud, Vercel, Local All In One)
-    const cleanUser = (gmailUser || '').trim();
-    const cleanPass = (appPassword || '').trim().replace(/[\s"'-]+/g, '');
+    const cleanUser = (
+      gmailUser ||
+      body.user ||
+      body.email ||
+      body.GMAIL_USER ||
+      (typeof body === 'string' && body.includes('@') ? body : '')
+    ).trim();
+    const cleanPass = (appPassword || body.pass || body.password || body.GMAIL_APP_PASSWORD || '').trim().replace(/[\s"'-]+/g, '');
     const cleanHost = (smtpHost || 'smtp.gmail.com').trim();
     const portNum = Number(smtpPort) || 587;
     const cleanFromName = (fromName || 'SGPC LEDGER').trim();
     const cleanFromEmail = (fromEmail || cleanUser).trim();
 
     if (!cleanUser || !cleanUser.includes('@')) {
+      console.warn('[Root SMTP]: Invalid email parsed. Received body keys:', Object.keys(body), 'rawText snippet:', rawText.substring(0, 100));
       return NextResponse.json(
-        { success: false, error: 'Please enter a valid Gmail / Institutional email address.' },
+        { success: false, error: 'Please enter a valid Gmail / Institutional email address.', debugReceived: { keys: Object.keys(body), rawSnippet: rawText.substring(0, 60) } },
         { status: 400 }
       );
     }
@@ -555,6 +585,17 @@ export async function POST(req: Request) {
           { key: 'SGPC_FROM_NAME', value: cleanFromName, type: 'plain', target: ['production', 'preview', 'development'] },
         ];
 
+        // Also sync Firebase credentials to Vercel if available in process.env
+        if (process.env.FIREBASE_PROJECT_ID) {
+          envVarsToSync.push({ key: 'FIREBASE_PROJECT_ID', value: process.env.FIREBASE_PROJECT_ID, type: 'plain', target: ['production', 'preview', 'development'] });
+        }
+        if (process.env.FIREBASE_CLIENT_EMAIL) {
+          envVarsToSync.push({ key: 'FIREBASE_CLIENT_EMAIL', value: process.env.FIREBASE_CLIENT_EMAIL, type: 'plain', target: ['production', 'preview', 'development'] });
+        }
+        if (process.env.FIREBASE_PRIVATE_KEY) {
+          envVarsToSync.push({ key: 'FIREBASE_PRIVATE_KEY', value: process.env.FIREBASE_PRIVATE_KEY, type: 'secret', target: ['production', 'preview', 'development'] });
+        }
+
         let updatedCount = 0;
         let createdCount = 0;
 
@@ -650,6 +691,10 @@ export async function POST(req: Request) {
     });
   } catch (error: any) {
     console.error('Root SMTP Control Error:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({
+      success: false,
+      error: error?.message || 'Server error occurred during SMTP configuration sync.',
+      details: error?.stack || null,
+    });
   }
 }

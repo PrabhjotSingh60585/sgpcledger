@@ -34,7 +34,8 @@ import {
     Receipt,
     Warehouse,
     Building2,
-    Sparkles
+    Sparkles,
+    FileSpreadsheet
 } from "lucide-react";
 import Link from 'next/link';
 import { useData } from '@/context/data-context';
@@ -79,6 +80,24 @@ const allReports: Report[] = [
         icon: Fingerprint, 
         category: 'Salary & Staff',
         badge: "Hardware Sync"
+    },
+    { 
+        title: "Internal Audit Hub", 
+        description: "Upload & synthesize 13 Annexure Internal Audit Report spreadsheets into official SGPC PDF & Excel audit registers.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/reports/internal-audit-hub", 
+        icon: ShieldCheck, 
+        category: 'Salary & Staff',
+        badge: "Internal Audit"
+    },
+    { 
+        title: "Pending Salaries & Arrears Schedule", 
+        description: "Official SGPC Pending Salary Proforma with direct branch data fetch, arrear multipliers, Excel/PDF exports, and auto-settlement.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/reports/pending-salaries", 
+        icon: FileSpreadsheet, 
+        category: 'Salary & Staff',
+        badge: "Pending Proforma"
     },
     { 
         title: "Salary Audit & Matching", 
@@ -270,6 +289,15 @@ const allReports: Report[] = [
         href: "/dashboard/reports/bills", 
         icon: FileImage, 
         category: 'Audit & Inventory' 
+    },
+    { 
+        title: "GST, TDS & Tax Compliance Register", 
+        description: "Statutory purchase register, invoice GST breakdown (CGST/SGST/IGST), vendor TDS deduction register, and reconciliation reports.", 
+        format: "PDF / EXCEL", 
+        href: "/dashboard/reports/tax-compliance", 
+        icon: Receipt, 
+        category: 'Audit & Inventory',
+        badge: "Tax / TDS"
     },
     { 
         title: "AI Variance & Forecast", 

@@ -40,6 +40,8 @@ import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-do
 import { BulkUpdateStaffDossierDialog } from '@/components/staff-documents/bulk-update-staff-dossier-dialog';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 import { ProfileUpdatesApprovalTab } from '@/components/staff-documents/profile-updates-approval-tab';
+import { StaffVerificationDashboard } from '@/components/verification/staff-verification-dashboard';
+import { DownloadSignupCodesDialog } from '@/components/staff-documents/download-signup-codes-dialog';
 import type { StaffDocument, StaffDocumentType } from '@/lib/types';
 import { format, parseISO, isValid } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -75,16 +77,11 @@ export function StaffDocumentsClient() {
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
-  const canManageStaff =
+  const canVerify =
     isAdmin ||
     isBranch ||
-    currentUserProfile?.assignedDuties?.['canManageStaffProfiles'] === true ||
-    currentUserProfile?.assignedDuties?.['canManageEmployees'] === true;
-  const canVerify =
-    canManageStaff ||
     currentUserProfile?.assignedDuties?.['canVerifyStaffDocuments'] === true ||
     currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
-  const canAccessAllRecords = canVerify || canManageStaff;
   const canRequestDossierUpdates =
     currentUserRole === 'user' &&
     hasPermission(
@@ -93,12 +90,12 @@ export function StaffDocumentsClient() {
       currentUserProfile?.assignedDuties
     );
 
-  // If regular user with no verifier/manager permission, default to personal dossier tab
+  // If regular user with no verifier permission, default to personal dossier tab
   React.useEffect(() => {
-    if (!canAccessAllRecords && activeTab === 'verification-desk') {
+    if (!canVerify && activeTab === 'verification-desk') {
       setActiveTab('my-dossier');
     }
-  }, [canAccessAllRecords, activeTab]);
+  }, [canVerify, activeTab]);
 
   const allDocs = staffDocuments || [];
 
@@ -188,22 +185,19 @@ export function StaffDocumentsClient() {
 
         <div className="flex flex-wrap items-center gap-2.5">
           {canRequestDossierUpdates && <RequestProfileUpdateDialog />}
-          {canManageStaff && (
-            <>
-              <Link href="/dashboard/user-management?tab=onboard">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-1.5"
-                >
-                  <UserCheck className="h-3.5 w-3.5" />
-                  <span>Onboard Staff User</span>
-                </Button>
-              </Link>
-              <BulkUpdateStaffDossierDialog />
-              <AddStaffDossierDialog />
-            </>
-          )}
+          <Link href="/dashboard/user-management?tab=onboard">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 rounded-xl font-bold text-xs border-primary/30 text-primary hover:bg-primary/10 shadow-sm gap-1.5"
+            >
+              <UserCheck className="h-3.5 w-3.5" />
+              <span>Onboard Staff User</span>
+            </Button>
+          </Link>
+          <DownloadSignupCodesDialog />
+          <BulkUpdateStaffDossierDialog />
+          <AddStaffDossierDialog />
           <UploadStaffDocumentDialog />
         </div>
       </div>
@@ -297,6 +291,16 @@ export function StaffDocumentsClient() {
           <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
             {canVerify && (
               <TabsTrigger
+                value="staff-verification"
+                className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm"
+              >
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                <span>Verification Workflow</span>
+              </TabsTrigger>
+            )}
+
+            {canVerify && (
+              <TabsTrigger
                 value="verification-desk"
                 className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
               >
@@ -310,7 +314,7 @@ export function StaffDocumentsClient() {
               </TabsTrigger>
             )}
 
-            {canAccessAllRecords && (
+            {canVerify && (
               <TabsTrigger
                 value="all-documents"
                 className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
@@ -328,7 +332,7 @@ export function StaffDocumentsClient() {
               <span>My Submissions ({myDocs.length})</span>
             </TabsTrigger>
 
-            {canAccessAllRecords && (
+            {canVerify && (
               <TabsTrigger
                 value="roster-dossier"
                 className="flex-1 min-w-[140px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-indigo-600 data-[state=active]:shadow-sm"
@@ -352,6 +356,13 @@ export function StaffDocumentsClient() {
             </TabsTrigger>
           </TabsList>
         </div>
+
+        {/* Tab 0: Staff Verification Workflow (Staff ID -> HR -> Branch Desk) */}
+        {canVerify && (
+          <TabsContent value="staff-verification" className="space-y-6 m-0">
+            <StaffVerificationDashboard />
+          </TabsContent>
+        )}
 
         {/* Tab 1: Verification Desk (Action Queue for Verifiers) */}
         {canVerify && (
@@ -752,6 +763,7 @@ export function StaffDocumentsClient() {
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <DownloadSignupCodesDialog />
               <AddStaffDossierDialog />
             </div>
           </div>
@@ -789,7 +801,14 @@ export function StaffDocumentsClient() {
                       </Badge>
                     </div>
                     <CardTitle className="text-base font-black text-foreground flex items-center justify-between">
-                      <span>{emp.name}</span>
+                      <div className="flex items-center gap-2">
+                        <span>{emp.name}</span>
+                        {emp.signupCode && (
+                          <Badge variant="outline" className="font-mono text-[9px] font-black uppercase text-indigo-700 bg-indigo-50 border-indigo-200">
+                            {emp.signupCode}
+                          </Badge>
+                        )}
+                      </div>
                       {emp.amritdhariStatus === 'Amritdhari' && (
                         <Badge className="bg-indigo-500/15 text-indigo-700 text-[8px] font-black uppercase py-0">
                           Amritdhari

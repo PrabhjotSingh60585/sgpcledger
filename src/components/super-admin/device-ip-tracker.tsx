@@ -8,7 +8,8 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import {
-  Search, ShieldAlert, Monitor, Smartphone, Globe, Clock, PowerOff, Filter, Laptop, ShieldCheck, Cpu, KeyRound, CheckCircle2
+  Search, ShieldAlert, Monitor, Smartphone, Globe, Clock, PowerOff, Filter, Laptop, ShieldCheck, Cpu, KeyRound, CheckCircle2,
+  Plus, Trash2, Lock, Unlock, Server, Shield
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useData } from '@/context/data-context';
@@ -17,19 +18,118 @@ import {
   isCurrentDeviceTrusted,
   revokeDeviceTrust,
   getTrustedDevicesList,
+  getAllowedDevices,
+  saveAllowedDevice,
+  removeAllowedDevice,
+  getDeviceRestrictionPolicy,
+  saveDeviceRestrictionPolicy,
   type DeviceInfo,
+  type AllowedDevice,
+  type DeviceRestrictionPolicy,
 } from '@/lib/device-verification';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export function DeviceIpTracker() {
-  const { allUsers } = useData();
+  const { allUsers, branches } = useData();
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('all');
   const [currentDevice, setCurrentDevice] = React.useState<DeviceInfo | null>(null);
 
+  // Allowed devices & MAC whitelist state
+  const [allowedDevicesList, setAllowedDevicesList] = React.useState<AllowedDevice[]>([]);
+  const [policy, setPolicy] = React.useState<DeviceRestrictionPolicy>({
+    enforceDeviceRestriction: false,
+    blockUnauthorizedTerminals: false,
+    allowSuperAdminBypass: true,
+  });
+
+  const [isAddModalOpen, setIsAddModalOpen] = React.useState(false);
+  const [newDeviceId, setNewDeviceId] = React.useState('');
+  const [newMacAddress, setNewMacAddress] = React.useState('');
+  const [newTerminalName, setNewTerminalName] = React.useState('');
+  const [newAssignedUser, setNewAssignedUser] = React.useState('');
+  const [newBranchName, setNewBranchName] = React.useState('');
+  const [newNotes, setNewNotes] = React.useState('');
+
+  const refreshAllowedDevices = React.useCallback(() => {
+    setAllowedDevicesList(getAllowedDevices());
+    setPolicy(getDeviceRestrictionPolicy());
+  }, []);
+
   React.useEffect(() => {
     setCurrentDevice(getClientDeviceInfo());
-  }, []);
+    refreshAllowedDevices();
+  }, [refreshAllowedDevices]);
+
+  const handleTogglePolicy = (enforce: boolean) => {
+    const updated = saveDeviceRestrictionPolicy({ enforceDeviceRestriction: enforce });
+    setPolicy(updated);
+    toast({
+      title: enforce ? 'Hardware Device Restriction ENFORCED 🔒' : 'Device Restriction Relaxed 🔓',
+      description: enforce
+        ? 'Only authorized Device IDs & MAC addresses in this registry will be allowed to log into SGPC LedgerLink.'
+        : 'All devices can log into the platform with valid credentials.',
+    });
+  };
+
+  const handleAddCurrentDevice = () => {
+    if (!currentDevice?.deviceId) return;
+    saveAllowedDevice({
+      deviceId: currentDevice.deviceId,
+      terminalName: `Super Admin Console (${currentDevice.os})`,
+      assignedUser: 'Prabhjot Singh (Super Admin)',
+      branchName: 'Headquarters / All Branches',
+      status: 'active',
+      notes: `Hardware Fingerprint: ${currentDevice.fingerprint}`,
+    });
+    refreshAllowedDevices();
+    toast({
+      title: 'Device Whitelisted ✅',
+      description: `Current device ID (${currentDevice.deviceId}) added to allowed terminals.`,
+    });
+  };
+
+  const handleSaveNewDevice = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDeviceId.trim()) {
+      toast({ variant: 'destructive', title: 'Missing Device ID', description: 'Hardware Device ID is required.' });
+      return;
+    }
+    saveAllowedDevice({
+      deviceId: newDeviceId,
+      macAddress: newMacAddress,
+      terminalName: newTerminalName || 'Institutional Workstation',
+      assignedUser: newAssignedUser,
+      branchName: newBranchName,
+      status: 'active',
+      notes: newNotes,
+    });
+    refreshAllowedDevices();
+    setIsAddModalOpen(false);
+    setNewDeviceId('');
+    setNewMacAddress('');
+    setNewTerminalName('');
+    setNewAssignedUser('');
+    setNewBranchName('');
+    setNewNotes('');
+    toast({
+      title: 'Allowed Terminal Saved 💻',
+      description: `Device ID ${newDeviceId.toUpperCase()} is authorized for secure login.`,
+    });
+  };
+
+  const handleRemoveDevice = (id: string, name: string) => {
+    removeAllowedDevice(id);
+    refreshAllowedDevices();
+    toast({
+      title: 'Terminal Removed',
+      description: `${name} has been removed from allowed hardware terminals.`,
+      variant: 'destructive',
+    });
+  };
 
   // Simulated live sessions based on users for demo purposes, 
   // in production this would pull from a real 'user_sessions' collection
@@ -153,6 +253,249 @@ export function DeviceIpTracker() {
           </div>
         </div>
       </div>
+
+      {/* Allowed Devices & MAC Address Policy Manager */}
+      <Card className="rounded-3xl border-2 border-primary/20 shadow-md bg-card overflow-hidden">
+        <CardHeader className="p-6 pb-4 border-b bg-muted/20">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Shield className="h-5 w-5 text-primary" />
+                <CardTitle className="text-base font-black uppercase tracking-wider">
+                  Hardware Device & MAC Address Whitelist
+                </CardTitle>
+                <Badge className={cn("text-[10px] font-black", policy.enforceDeviceRestriction ? "bg-rose-500/15 text-rose-600 border-rose-500/30" : "bg-muted text-muted-foreground")}>
+                  {policy.enforceDeviceRestriction ? "STRICT LOCKDOWN ACTIVE" : "OPEN / ADVISORY"}
+                </Badge>
+              </div>
+              <CardDescription className="text-xs font-semibold text-muted-foreground">
+                Enforce login access strictly to authorized Device IDs and physical MAC addresses. Unauthorized terminals are blocked at login.
+              </CardDescription>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-background border shadow-inner">
+                <Label htmlFor="enforce-policy-toggle" className="text-xs font-bold cursor-pointer">
+                  {policy.enforceDeviceRestriction ? 'Enforce Device Lock' : 'Enforce Device Lock'}
+                </Label>
+                <Switch
+                  id="enforce-policy-toggle"
+                  checked={policy.enforceDeviceRestriction}
+                  onCheckedChange={handleTogglePolicy}
+                />
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleAddCurrentDevice}
+                className="h-9 rounded-xl font-bold text-xs gap-1.5 border-primary/30 text-primary hover:bg-primary/10"
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" /> Whitelist This Device
+              </Button>
+
+              <Button
+                size="sm"
+                onClick={() => setIsAddModalOpen(true)}
+                className="h-9 rounded-xl font-bold text-xs gap-1.5 shadow-md bg-primary text-white"
+              >
+                <Plus className="h-3.5 w-3.5" /> Add Allowed Device / MAC
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-6">
+          {allowedDevicesList.length === 0 ? (
+            <div className="p-8 text-center border-2 border-dashed rounded-2xl space-y-3">
+              <Server className="h-10 w-10 mx-auto text-muted-foreground/40" />
+              <div>
+                <p className="text-sm font-black text-foreground">No Hardware Devices or MAC Addresses Whitelisted</p>
+                <p className="text-xs text-muted-foreground font-medium mt-1">
+                  Click "Whitelist This Device" to authorize your current terminal, or "Add Allowed Device / MAC" to register institutional branch terminals.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {allowedDevicesList.map((dev) => (
+                <div key={dev.id} className="p-4 rounded-2xl border bg-background/60 shadow-sm space-y-3 hover:border-primary/40 transition-all">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-xs text-foreground">{dev.terminalName}</span>
+                        <Badge className="bg-emerald-500/15 text-emerald-600 border-none text-[9px] font-black uppercase">
+                          {dev.status}
+                        </Badge>
+                      </div>
+                      <p className="font-mono text-xs font-bold text-primary">{dev.deviceId}</p>
+                    </div>
+
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleRemoveDevice(dev.id, dev.terminalName)}
+                      className="h-7 w-7 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-lg shrink-0"
+                      title="Remove from Allowed Terminals"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+
+                  <div className="space-y-1 text-[11px] text-muted-foreground font-medium border-t pt-2">
+                    {dev.macAddress && (
+                      <div className="flex justify-between">
+                        <span>MAC Address:</span>
+                        <span className="font-mono font-bold text-foreground">{dev.macAddress}</span>
+                      </div>
+                    )}
+                    {dev.assignedUser && (
+                      <div className="flex justify-between">
+                        <span>Assigned Operator:</span>
+                        <span className="font-bold text-foreground">{dev.assignedUser}</span>
+                      </div>
+                    )}
+                    {dev.branchName && (
+                      <div className="flex justify-between">
+                        <span>Branch / Gurdwara:</span>
+                        <span className="font-semibold text-foreground">{dev.branchName}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-[10px]">
+                      <span>Authorized On:</span>
+                      <span>{new Date(dev.addedAt).toLocaleDateString()}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Modal: Add New Allowed Hardware Device / MAC Address */}
+      <Dialog open={isAddModalOpen} onOpenChange={setIsAddModalOpen}>
+        <DialogContent className="sm:max-w-[480px] rounded-3xl p-6 shadow-2xl border bg-white dark:bg-slate-900">
+          <DialogHeader>
+            <DialogTitle className="text-base font-black flex items-center gap-2">
+              <Shield className="h-5 w-5 text-primary" /> Register Allowed Device & MAC Address
+            </DialogTitle>
+            <DialogDescription className="text-xs font-medium text-muted-foreground">
+              Authorize a branch workstation or manager laptop. Only devices saved here will be permitted to authenticate.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveNewDevice} className="space-y-4 pt-2">
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">
+                Hardware Device ID <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                placeholder="e.g. TERM-A1B2-C3D4 or generate"
+                value={newDeviceId}
+                onChange={(e) => setNewDeviceId(e.target.value.toUpperCase())}
+                className="h-11 rounded-2xl bg-muted/40 font-mono font-bold text-xs"
+                required
+              />
+              <p className="text-[10px] text-muted-foreground">
+                Found in bottom-right hardware badge or provided to branch operator.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">
+                Physical MAC Address (Optional)
+              </Label>
+              <Input
+                placeholder="e.g. 00:1A:2B:3C:4D:5E"
+                value={newMacAddress}
+                onChange={(e) => setNewMacAddress(e.target.value.toUpperCase())}
+                className="h-11 rounded-2xl bg-muted/40 font-mono font-bold text-xs"
+              />
+              <p className="text-[10px] text-muted-foreground">
+                Network adapter MAC address (applicable for desktop client & network router logs).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">
+                  Terminal Name <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  placeholder="e.g. Principal Office PC"
+                  value={newTerminalName}
+                  onChange={(e) => setNewTerminalName(e.target.value)}
+                  className="h-11 rounded-2xl bg-muted/40 font-bold text-xs"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-[10px] font-black uppercase text-muted-foreground">
+                  Assigned Staff / Operator
+                </Label>
+                <Input
+                  placeholder="e.g. Head Accountant"
+                  value={newAssignedUser}
+                  onChange={(e) => setNewAssignedUser(e.target.value)}
+                  className="h-11 rounded-2xl bg-muted/40 font-medium text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">
+                Branch / Institution
+              </Label>
+              <Select value={newBranchName} onValueChange={setNewBranchName}>
+                <SelectTrigger className="h-11 rounded-2xl bg-muted/40 font-bold text-xs">
+                  <SelectValue placeholder="Select branch (Optional)" />
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl max-h-60">
+                  <SelectItem value="All Branches / Central HQ" className="font-bold">
+                    All Branches / Central HQ
+                  </SelectItem>
+                  {(branches || []).map((b) => (
+                    <SelectItem key={b.id} value={b.branchName || b.id} className="font-bold">
+                      {b.branchName || b.id}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-[10px] font-black uppercase text-muted-foreground">
+                Administrative Notes
+              </Label>
+              <Input
+                placeholder="e.g. Dell OptiPlex 7090 at Main Accounts Gate"
+                value={newNotes}
+                onChange={(e) => setNewNotes(e.target.value)}
+                className="h-11 rounded-2xl bg-muted/40 font-medium text-xs"
+              />
+            </div>
+
+            <DialogFooter className="pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsAddModalOpen(false)}
+                className="h-11 rounded-2xl font-bold"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                className="h-11 rounded-2xl font-black shadow-lg bg-primary text-white"
+              >
+                Save & Whitelist Device
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <div className="flex flex-col sm:flex-row items-center gap-3 bg-muted/30 p-3 rounded-2xl border">
         <div className="relative w-full sm:w-72">

@@ -41,6 +41,8 @@ const permissionItemSchema = z.object({
 
 const permissionFormSchema = z.object({
   grantId: z.string().min(1, "Please select a grant."),
+  purpose: z.string().min(3, "Please describe the purpose and justification."),
+  department: z.string().optional(),
   permissionDate: z.string().min(1, "Date is required."),
   items: z.array(permissionItemSchema).min(1, "At least one item is required."),
   totalAmount: z.coerce.number(),
@@ -54,13 +56,15 @@ export function AddPurchasePermissionDialog() {
   const [open, setOpen] = React.useState(false);
 
   const grants = React.useMemo(() => {
-    return (parties || []).filter(p => p.type === 'Grant' && p.userId === currentUser?.uid);
-  }, [parties, currentUser]);
+    return (parties || []).filter(p => p.type === 'Grant');
+  }, [parties]);
 
   const form = useForm<PermissionFormValues>({
     resolver: zodResolver(permissionFormSchema),
     defaultValues: {
       grantId: '',
+      purpose: '',
+      department: 'General Administration',
       permissionDate: new Date().toISOString().split('T')[0],
       items: [{ id: uuidv4(), name: '', quantity: 1, rate: 0, amount: 0 }],
       totalAmount: 0,
@@ -137,6 +141,23 @@ export function AddPurchasePermissionDialog() {
                 <FormItem>
                   <FormLabel>Permission Date</FormLabel>
                   <FormControl><Input type="date" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <FormField control={form.control} name="purpose" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Requisition Purpose & Justification *</FormLabel>
+                  <FormControl><Input placeholder="e.g. Science lab equipment & glassware" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="department" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Department / School Wing</FormLabel>
+                  <FormControl><Input placeholder="e.g. Senior Secondary Science Wing" {...field} /></FormControl>
                   <FormMessage />
                 </FormItem>
               )} />

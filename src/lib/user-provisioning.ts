@@ -27,6 +27,7 @@ export interface ProvisionUserParams {
   phone?: string;
   db?: any;
   allUsers?: any[];
+  productionId?: string;
 }
 
 export interface ProvisionUserResult {
@@ -34,9 +35,10 @@ export interface ProvisionUserResult {
   message?: string;
   user?: {
     uid: string;
-    displayName: string;
+    displayName?: string;
     email: string;
     role: string;
+    secondaryRole?: string;
     designation: string;
     branchId: string;
     temporaryPassword?: string;
@@ -246,9 +248,14 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
       status: 'active',
       twoFactorEnabled: false,
       updatedAt: new Date().toISOString(),
+      verificationStatus: employeeId ? 'verified' : (targetRole === 'user' ? 'pending_verification' : undefined),
+      verificationRemarks: employeeId ? 'Matched directly with Staff Dossier' : (targetRole === 'user' ? 'Pending staff dossier verification' : undefined),
     };
 
-    if (employeeId) userProfileData.employeeId = employeeId;
+    if (employeeId) {
+      userProfileData.employeeId = employeeId;
+      userProfileData.linkedEmployeeDocId = employeeId;
+    }
     if (phone) {
       userProfileData.phone = phone;
       userProfileData.phoneNumber = phone;
@@ -282,6 +289,9 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
             inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
             status: 'active',
             employeeId: employeeId || undefined,
+            linkedEmployeeDocId: employeeId || undefined,
+            verificationStatus: employeeId ? 'verified' : (targetRole === 'user' ? 'pending_verification' : undefined),
+            verificationRemarks: employeeId ? 'Matched directly with Staff Dossier' : (targetRole === 'user' ? 'Pending staff dossier verification' : undefined),
           },
           { merge: true }
         );
@@ -294,6 +304,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
                 userId: finalUid,
                 userEmail: cleanEmail,
                 hasUserAccount: true,
+                verificationStatus: 'verified',
                 onboardedAt: new Date().toISOString(),
               },
               { merge: true }

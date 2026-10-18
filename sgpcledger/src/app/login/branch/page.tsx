@@ -285,7 +285,9 @@ export default function BranchLoginPage() {
                 <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Branch Email</Label>
                 <Input
                   id="branch-email"
+                  name="username"
                   type="email"
+                  autoComplete="username"
                   placeholder="branch@sgpc.org"
                   value={email}
                   onChange={e => { setEmail(e.target.value); refreshLockout(e.target.value); }}
@@ -300,7 +302,9 @@ export default function BranchLoginPage() {
                 <div className="relative">
                   <Input
                     id="branch-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     placeholder="••••••••••••"
                     value={password}
                     onChange={e => setPassword(e.target.value)}

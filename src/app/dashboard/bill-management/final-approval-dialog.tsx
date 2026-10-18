@@ -7,6 +7,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Textarea } from '@/components/ui/textarea';
@@ -21,7 +22,7 @@ const approvalFormSchema = z.object({
 type FormValues = z.infer<typeof approvalFormSchema>;
 
 export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
-  const { updatePurchaseOrder, currentUser, executeSecureAction } = useData();
+  const { updatePurchaseOrder, currentUser, currentUserProfile, currentUserRole, isSuperAdmin, executeSecureAction } = useData();
   const { toast } = useToast();
   const [open, setOpen] = React.useState(false);
 
@@ -30,10 +31,22 @@ export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
     defaultValues: { remarks: '' },
   });
 
+  const total = po.items?.reduce((sum, item) => sum + (item.estimatedAmount || 0), 0) || 0;
+  const isExecutiveUser = currentUserRole === 'executive' || currentUserProfile?.role === 'executive' || isSuperAdmin;
+  const exceedsExecutiveThreshold = total > 5000;
+
   const handleAction = async (status: 'Approved' | 'Rejected by Branch') => {
     try {
       if (status === 'Approved') {
-        const total = po.items?.reduce((sum, item) => sum + (item.estimatedAmount || 0), 0) || 0;
+        if (exceedsExecutiveThreshold && !isExecutiveUser) {
+          toast({
+            variant: 'destructive',
+            title: 'Executive Approval Mandatory',
+            description: `Purchase Orders exceeding ₹5,000 (Total: ₹${total.toLocaleString('en-IN')}) strictly require authorization by the Executive Secretariat.`,
+          });
+          return;
+        }
+
         await executeSecureAction(
           'procurementPOApproval',
           {
@@ -85,8 +98,19 @@ export function FinalApprovalDialog({ po }: { po: PurchaseOrder }) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Authorize Purchase Order</DialogTitle>
-          <DialogDescription>Provide final approval for the procurement of items listed in this PO.</DialogDescription>
+          <div className="flex items-center gap-2">
+            <DialogTitle>Authorize Purchase Order</DialogTitle>
+            {exceedsExecutiveThreshold && (
+              <Badge className="bg-amber-600 text-white text-[10px] font-black uppercase">
+                &gt; ₹5,000 Executive Approval Required
+              </Badge>
+            )}
+          </div>
+          <DialogDescription>
+            {exceedsExecutiveThreshold
+              ? `Total PO value is ₹${total.toLocaleString('en-IN')}, which exceeds ₹5,000 and requires Executive Secretariat authorization.`
+              : `Total PO value is ₹${total.toLocaleString('en-IN')}. Follows standard branch/administrative workflow.`}
+          </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form className="space-y-4">

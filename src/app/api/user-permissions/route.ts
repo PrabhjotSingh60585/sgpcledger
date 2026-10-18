@@ -14,7 +14,42 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json();
-    const { userId, featureId, visible, updates: batchUpdates } = body;
+    const { userId, featureId, visible, updates: batchUpdates, assignedDuties, assignedPresetId, granularPermissions, branchBoundaryUpdates, targetBranchId } = body;
+
+    // Handle Admin updating Branch Boundaries
+    if (branchBoundaryUpdates && typeof branchBoundaryUpdates === 'object' && targetBranchId) {
+      if (!requester.isAdmin && !requester.isSuperAdmin) {
+        return NextResponse.json({ success: false, error: 'Only Central Admin can configure Branch Permission Boundaries.' }, { status: 403 });
+      }
+
+      const db = getAdminDb();
+      if (!db) {
+        return NextResponse.json({ success: false, error: 'Database connection unavailable.' }, { status: 500 });
+      }
+      const boundariesDocRef = db.collection('system_settings').doc('branch_permission_boundaries');
+      const snap = await boundariesDocRef.get();
+      const current = snap.exists ? (snap.data() as Record<string, any>) : {};
+
+      current[targetBranchId] = branchBoundaryUpdates;
+      await boundariesDocRef.set(current, { merge: true });
+
+      // Audit Log for Admin -> Branch boundary update
+      const auditLogRef = db.collection('audit_logs').doc();
+      await auditLogRef.set({
+        id: auditLogRef.id,
+        timestamp: new Date().toISOString(),
+        action: 'BRANCH_PERMISSION_CHANGED',
+        performedBy: requester.uid,
+        performerEmail: requester.authEmail || requester.profile.email,
+        performerRole: requester.profile.role,
+        targetBranchId,
+        details: {
+          boundaryCount: Object.keys(branchBoundaryUpdates).length,
+        },
+      });
+
+      return NextResponse.json({ success: true, message: 'Branch permission boundaries saved successfully.' });
+    }
 
     if (typeof userId !== 'string' || !userId) {
       return NextResponse.json({ success: false, error: 'Invalid user ID.' }, { status: 400 });
@@ -34,38 +69,123 @@ export async function POST(req: Request) {
       }
     }
 
-    if (Object.keys(normalizedUpdates).length === 0) {
-      return NextResponse.json({ success: false, error: 'Invalid staff visibility update.' }, { status: 400 });
+    const hasDutyUpdates = assignedDuties && typeof assignedDuties === 'object';
+    const hasPresetUpdate = typeof assignedPresetId === 'string' || assignedPresetId === null;
+    const hasGranularUpdates = granularPermissions && typeof granularPermissions === 'object';
+    const hasSlideUpdates = Object.keys(normalizedUpdates).length > 0;
+
+    if (!hasSlideUpdates && !hasDutyUpdates && !hasPresetUpdate && !hasGranularUpdates) {
+      return NextResponse.json({ success: false, error: 'No valid permission, duty, or granular updates provided.' }, { status: 400 });
     }
 
     const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json({ success: false, error: 'Database connection unavailable.' }, { status: 500 });
+    }
     const targetSnapshot = await db.collection('users').doc(userId).get();
-    const target = targetSnapshot.exists ? targetSnapshot.data() as UserProfile : null;
+    let target = targetSnapshot.exists ? targetSnapshot.data() as UserProfile : null;
+    let matchingEmpDoc: FirebaseFirestore.DocumentSnapshot | null = null;
+
+    // If target user profile wasn't found directly by userId, check employees collection
+    // (e.g. if Branch is configuring permissions for a Staff Dossier record before or by employeeId)
+    if (!target) {
+      const empDirectDoc = await db.collection('employees').doc(userId).get();
+      if (empDirectDoc.exists) {
+        matchingEmpDoc = empDirectDoc;
+      } else {
+        const empQuery = await db.collection('employees').where('employeeId', '==', userId).limit(1).get();
+        if (!empQuery.empty) {
+          matchingEmpDoc = empQuery.docs[0];
+        } else {
+          const empUserIdQuery = await db.collection('employees').where('userId', '==', userId).limit(1).get();
+          if (!empUserIdQuery.empty) {
+            matchingEmpDoc = empUserIdQuery.docs[0];
+          }
+        }
+      }
+
+      if (matchingEmpDoc && matchingEmpDoc.exists) {
+        const empData = matchingEmpDoc.data()!;
+        if (empData.userId) {
+          const linkedUserDoc = await db.collection('users').doc(empData.userId).get();
+          if (linkedUserDoc.exists) {
+            target = linkedUserDoc.data() as UserProfile;
+          }
+        }
+        if (!target) {
+          // Construct synthetic target from employee record
+          target = {
+            uid: empData.userId || matchingEmpDoc.id,
+            id: matchingEmpDoc.id,
+            displayName: empData.name,
+            name: empData.name,
+            email: empData.email || empData.officialEmail,
+            role: 'user',
+            designation: empData.designation,
+            branchId: empData.branchId,
+            branchCode: empData.branchCode,
+            employeeId: empData.employeeId,
+            status: empData.status === 'Inactive' ? 'suspended' : 'active',
+          } as UserProfile;
+        }
+      }
+    } else {
+      // Find linked employee document if any
+      const empDocId = (target as any).linkedEmployeeDocId || target.employeeId;
+      if (empDocId) {
+        const directEmp = await db.collection('employees').doc(empDocId).get();
+        if (directEmp.exists) {
+          matchingEmpDoc = directEmp;
+        }
+      }
+      if (!matchingEmpDoc) {
+        const byUid = await db.collection('employees').where('userId', '==', userId).limit(1).get();
+        if (!byUid.empty) {
+          matchingEmpDoc = byUid.docs[0];
+        } else if (target.employeeId) {
+          const byEmpId = await db.collection('employees').where('employeeId', '==', target.employeeId).limit(1).get();
+          if (!byEmpId.empty) {
+            matchingEmpDoc = byEmpId.docs[0];
+          }
+        }
+      }
+    }
+
     let allowed = false;
 
     const requestedTargetRole = String(target?.role || '').toLowerCase();
 
-    if (requester.isSuperAdmin) {
-      // Super Admin retains higher-level authority over Branch Manager accounts and may
-      // also configure visibility for branch staff. Only fellow superadmins are off limits.
-      allowed = Boolean(target) && !['superadmin', 'super-admin'].includes(requestedTargetRole);
-    } else if (requester.isAdmin) {
-      // Central admins administer branch staff and branch managers, but never peer admins.
-      allowed = Boolean(target) && !['admin', 'superadmin', 'super-admin'].includes(requestedTargetRole);
-    } else if (requester.isBranch) {
-      const branchRoots = Array.from(new Set([
-        requester.uid,
-        requester.profile.uid,
-        requester.profile.branchId,
-        requester.profile.branchCode,
-        requester.profile.email,
-        requester.authEmail,
-      ].filter((value): value is string => Boolean(value))));
+    // Prevent any modification of Super Admin or Executive accounts by non-superadmins
+    if (requestedTargetRole === 'superadmin' || requestedTargetRole === 'super-admin' || requestedTargetRole === 'executive') {
+      if (!requester.isSuperAdmin) {
+        return NextResponse.json({ success: false, error: 'Protected Executive and Super-Admin accounts cannot be modified.' }, { status: 403 });
+      }
+    }
 
+    // Staff cannot modify their own permissions or duties
+    if (requester.uid === userId && !requester.isSuperAdmin) {
+      return NextResponse.json({ success: false, error: 'Staff members cannot grant or modify their own permissions.' }, { status: 403 });
+    }
+
+    const branchRoots = Array.from(new Set([
+      requester.uid,
+      requester.profile.uid,
+      requester.profile.branchId,
+      requester.profile.branchCode,
+      requester.profile.email,
+      requester.authEmail,
+    ].filter((value): value is string => Boolean(value))));
+
+    if (requester.isSuperAdmin) {
+      // Super Admin retains higher-level authority over all accounts except fellow superadmins
+      allowed = true;
+    } else if (requester.isAdmin) {
+      // Central admins administer branch staff and branch managers, but never peer admins
+      allowed = !['admin', 'superadmin', 'super-admin'].includes(requestedTargetRole);
+    } else if (requester.isBranch) {
       // Branch team records live in two places: the per-branch subcollection and
       // the legacy top-level teamMembers collection (written by create-user and
-      // the provisioning fallback). Both must be checked or toggles403 for staff
-      // registered through either path.
+      // the provisioning fallback). Both must be checked for branch scope.
       const normalizedRoots = new Set(branchRoots.map((value) => value.toLowerCase()));
       const legacyMemberSnapshot = await db.collection('teamMembers').doc(userId).get();
       const legacyMember = legacyMemberSnapshot.exists
@@ -91,8 +211,8 @@ export async function POST(req: Request) {
       );
 
       const isTeamMember = Boolean(memberSnapshot) || isLegacyBranchMember;
-      const isPrivilegedTarget = ['admin', 'branch', 'superadmin', 'super-admin']
-        .includes(String(target?.role || '').toLowerCase());
+      const isPrivilegedTarget = ['admin', 'branch', 'branch_manager', 'superadmin', 'super-admin']
+        .includes(requestedTargetRole);
 
       if (!isPrivilegedTarget) {
         if (!target) {
@@ -101,11 +221,14 @@ export async function POST(req: Request) {
         } else if (
           target.role === 'user' ||
           target.role === 'staff' ||
-          // Legacy profiles may carry a designation string in `role`; membership
-          // in the branch's team records is the source of truth for staff.
           isTeamMember
         ) {
-          allowed = isBranchOwnerOfUser(requester, target) || isTeamMember;
+          const empBelongsToBranch = matchingEmpDoc?.exists &&
+            [matchingEmpDoc.data()?.branchId, matchingEmpDoc.data()?.branchCode]
+              .filter(Boolean)
+              .some((b) => normalizedRoots.has(String(b).toLowerCase()));
+
+          allowed = isBranchOwnerOfUser(requester, target) || isTeamMember || Boolean(empBelongsToBranch);
         }
       }
     }
@@ -114,28 +237,126 @@ export async function POST(req: Request) {
       if (!target) {
         return NextResponse.json({ success: false, error: 'Staff account was not found in your branch.' }, { status: 404 });
       }
-      return NextResponse.json({ success: false, error: 'You cannot configure visibility for this account.' }, { status: 403 });
+      return NextResponse.json({ success: false, error: 'You are not authorized to configure permissions for this account.' }, { status: 403 });
     }
 
-    const overridesRef = db.collection('system_settings').doc('user_permission_overrides');
-    await db.runTransaction(async (transaction) => {
-      const overridesSnapshot = await transaction.get(overridesRef);
+    // Prepare profile & team member updates
+    const recordUpdates: Record<string, any> = {
+      updatedAt: new Date().toISOString(),
+    };
+    if (hasDutyUpdates) {
+      recordUpdates.assignedDuties = assignedDuties;
+    }
+    if (hasPresetUpdate) {
+      recordUpdates.assignedPresetId = assignedPresetId || null;
+    }
+    if (hasGranularUpdates) {
+      // 1. Fetch Admin Branch Boundary if requester is Branch
+      let effectiveBoundary: any = null;
+      if (requester.isBranch) {
+        const branchRoot = requester.profile.branchId || requester.uid;
+        const boundariesDoc = await db.collection('system_settings').doc('branch_permission_boundaries').get();
+        if (boundariesDoc.exists) {
+          effectiveBoundary = (boundariesDoc.data() as Record<string, any>)?.[branchRoot];
+        }
+      }
+
+      // 2. Import enforcement helpers
+      const { enforceBoundaryConstraints, checkGranularPermission } = await import('@/lib/granular-permissions');
+      let sanitizedGranular = enforceBoundaryConstraints(granularPermissions, effectiveBoundary);
+
+      // 3. Remove Academic permissions if target user is non-teaching staff
+      const targetDesig = target?.designation || (target as any)?.role || '';
+      const { isTeachingStaff } = await import('@/lib/permission-presets');
+      if (!isTeachingStaff(targetDesig)) {
+        if (sanitizedGranular.academics) {
+          Object.keys(sanitizedGranular.academics).forEach((subKey) => {
+            sanitizedGranular.academics[subKey] = { read: false, write: false, edit: false };
+          });
+        }
+      }
+
+      recordUpdates.granularPermissions = sanitizedGranular;
+    }
+
+    // Perform updates in Firestore batch
+    const batch = db.batch();
+
+    // 1. Update users/{userId} doc
+    const effectiveUserUid = target?.uid || userId;
+    const userDocRef = db.collection('users').doc(effectiveUserUid);
+    batch.set(userDocRef, recordUpdates, { merge: true });
+
+    // 2. Update legacy teamMembers doc
+    const teamMemberDocRef = db.collection('teamMembers').doc(effectiveUserUid);
+    batch.set(teamMemberDocRef, recordUpdates, { merge: true });
+
+    // 3. Update linked employee doc (Staff Dossier / Roster authoritative record)
+    if (matchingEmpDoc && matchingEmpDoc.exists) {
+      batch.set(matchingEmpDoc.ref, recordUpdates, { merge: true });
+    }
+
+    // 4. Update branch subcollections if applicable
+    for (const bRoot of branchRoots) {
+      const subMemberRef = db.collection('users').doc(bRoot).collection('team_members').doc(effectiveUserUid);
+      batch.set(subMemberRef, recordUpdates, { merge: true });
+    }
+
+    // 4. Update system_settings/user_permission_overrides if slide updates are provided
+    if (hasSlideUpdates) {
+      const overridesRef = db.collection('system_settings').doc('user_permission_overrides');
+      const overridesSnapshot = await overridesRef.get();
       const current = (overridesSnapshot.exists ? overridesSnapshot.data() : {}) as UserPermissionOverrides;
       const targetOverrides = { ...(current[userId] || {}) };
       
       for (const [fId, vis] of Object.entries(normalizedUpdates)) {
-        if (vis) delete targetOverrides[fId];
-        else targetOverrides[fId] = false;
+        targetOverrides[fId] = vis;
       }
 
       const next = { ...current };
-      if (Object.keys(targetOverrides).length > 0) next[userId] = targetOverrides;
-      else delete next[userId];
-      transaction.set(overridesRef, next);
+      next[userId] = targetOverrides;
+      if (effectiveUserUid && effectiveUserUid !== userId) {
+        next[effectiveUserUid] = { ...(next[effectiveUserUid] || {}), ...targetOverrides };
+      }
+      if (matchingEmpDoc && matchingEmpDoc.exists && matchingEmpDoc.id !== userId && matchingEmpDoc.id !== effectiveUserUid) {
+        next[matchingEmpDoc.id] = { ...(next[matchingEmpDoc.id] || {}), ...targetOverrides };
+      }
+      batch.set(overridesRef, next);
+    }
+
+    // 5. Append immutable audit log entry
+    const auditLogRef = db.collection('audit_logs').doc();
+    batch.set(auditLogRef, {
+      id: auditLogRef.id,
+      timestamp: new Date().toISOString(),
+      action: 'UPDATE_USER_PERMISSIONS',
+      performedBy: requester.uid,
+      performerEmail: requester.authEmail || requester.profile.email,
+      performerRole: requester.profile.role,
+      targetUserId: userId,
+      targetUserEmail: target?.email || null,
+      targetUserName: target?.displayName || target?.name || null,
+      branchId: requester.profile.branchId || requester.uid,
+      details: {
+        updatedSlideOverrides: normalizedUpdates,
+        assignedPresetId: assignedPresetId || null,
+        dutiesCount: hasDutyUpdates ? Object.keys(assignedDuties).filter(k => assignedDuties[k] === true).length : undefined,
+        hasGranularUpdates: Boolean(hasGranularUpdates),
+        granularModulesUpdated: hasGranularUpdates ? Object.keys(granularPermissions) : undefined,
+      },
     });
-    return NextResponse.json({ success: true });
+
+    await batch.commit();
+
+    return NextResponse.json({
+      success: true,
+      assignedDuties: hasDutyUpdates ? assignedDuties : target?.assignedDuties,
+      assignedPresetId: hasPresetUpdate ? (assignedPresetId || undefined) : target?.assignedPresetId,
+      slideOverrides: normalizedUpdates,
+      granularPermissions: hasGranularUpdates ? recordUpdates.granularPermissions : target?.granularPermissions,
+    });
   } catch (error) {
-    console.error('[user-permissions] Visibility update failed:', error);
-    return NextResponse.json({ success: false, error: 'Could not update staff slide visibility.' }, { status: 500 });
+    console.error('[user-permissions] Permission update failed:', error);
+    return NextResponse.json({ success: false, error: 'Could not update user permissions and duties.' }, { status: 500 });
   }
 }

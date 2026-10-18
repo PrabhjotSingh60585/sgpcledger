@@ -26,7 +26,15 @@ import { firestore } from '@/firebase/firebase';
 import { cn } from '@/lib/utils';
 import { hasPermission } from '@/lib/permission-presets';
 
-export function DispatchClient() {
+import { LetterheadManager } from './letterhead-manager';
+import { WorkflowQueue } from './workflow-queue';
+import { SurveysClient } from '../surveys/surveys-client';
+
+interface DispatchClientProps {
+  defaultInitialTab?: string;
+}
+
+export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) {
   const { 
     currentUserProfile, 
     dispatchLetters, 
@@ -57,14 +65,18 @@ export function DispatchClient() {
       { id: 'inbox', label: 'Internal Inbox', icon: Inbox },
       canManageDispatch && { id: 'register', label: 'Outgoing Dispatch', icon: Send },
       canManageReceipt && { id: 'incoming-dak', label: 'Inward DAK', icon: MailOpen },
-      { id: 'resolutions', label: 'Circulars / ਮਤੇ', icon: Building2 },
-      canManageDispatch && { id: 'editor', label: 'Letter Wizard', icon: FileText },
+      isAdmin && { id: 'approvals', label: 'Executive Approvals', icon: CheckCircle2 },
+      { id: 'my-requests', label: 'Permissions & Duties', icon: ClipboardCheck },
+      { id: 'surveys', label: 'Surveys & Forms', icon: ClipboardList },
+      { id: 'letterheads', label: 'Branch Letterhead', icon: Building2 },
+      { id: 'resolutions', label: 'Circulars / ਮਤੇ', icon: FileText },
+      canManageDispatch && { id: 'editor', label: 'Letter Wizard', icon: PlusCircle },
       canSyncGmail && { id: 'google-hub', label: 'Google Hub', icon: Cloud },
     ].filter(Boolean) as { id: string; label: string; icon: any }[];
-  }, [canManageDispatch, canManageReceipt, canSyncGmail]);
+  }, [canManageDispatch, canManageReceipt, canSyncGmail, isAdmin]);
 
   const searchParams = useSearchParams();
-  const tabParam = searchParams?.get('tab');
+  const tabParam = searchParams?.get('tab') || defaultInitialTab;
   const defaultTab = availableTabs.some(t => t.id === tabParam) ? (tabParam as string) : (availableTabs[0]?.id || 'inbox');
   const [activeTab, setActiveTab] = React.useState(defaultTab);
 
@@ -79,6 +91,29 @@ export function DispatchClient() {
       setActiveTab(availableTabs[0].id);
     }
   }, [availableTabs, activeTab]);
+
+  // Live Workflow Requests State for Institutional Approval Matrix
+  const [workflowRequests, setWorkflowRequests] = React.useState<any[]>([]);
+  const [isFetchingWorkflow, setIsFetchingWorkflow] = React.useState(false);
+
+  const fetchWorkflowSummary = React.useCallback(async () => {
+    setIsFetchingWorkflow(true);
+    try {
+      const res = await fetch('/api/communication/workflow?mode=executive_approvals');
+      const json = await res.json();
+      if (json.success && Array.isArray(json.requests)) {
+        setWorkflowRequests(json.requests);
+      }
+    } catch {
+      // ignore
+    } finally {
+      setIsFetchingWorkflow(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchWorkflowSummary();
+  }, [fetchWorkflowSummary]);
 
   const [selectedLetter, setSelectedLetter] = React.useState<DispatchLetter | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -314,10 +349,65 @@ export function DispatchClient() {
     setActiveTab('editor');
   };
 
-  const handleSaveLetter = (data: any) => {
+  const handleSaveLetter = async (data: any) => {
     try {
       addDispatchLetter(data);
-      toast({ title: 'Success', description: 'Letter record has been processed.' });
+
+      // Check if this letter represents a formal institutional request requiring approval
+      const purpose = data.communicationPurpose;
+      if (purpose && [
+        'Permission Request',
+        'Purchase Approval',
+        'Duty Assignment / Duty Permission',
+        'Action Required',
+        'Survey / Form Assignment',
+        'Official Reply / Compliance Report'
+      ].includes(purpose)) {
+        try {
+          const purposeKeyMap: Record<string, string> = {
+            'Permission Request': 'permission_request',
+            'Purchase Approval': 'purchase_approval',
+            'Duty Assignment / Duty Permission': 'duty_assignment',
+            'Action Required': 'action_required',
+            'Survey / Form Assignment': 'survey_assignment',
+            'Official Reply / Compliance Report': 'official_reply',
+          };
+
+          await fetch('/api/communication/workflow', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'submit_request',
+              referenceNumber: data.dispatchNo,
+              dispatchLetterId: data.id,
+              branchId: currentUserProfile?.branchId || currentUser?.uid || 'main-branch',
+              branchName: currentUserProfile?.branchName || 'SGPC Institutional Branch',
+              requesterId: currentUser?.uid || 'user',
+              requesterName: currentUserProfile?.name || currentUser?.displayName || 'Branch Officer',
+              department: currentUserProfile?.department || 'Administration',
+              purpose: purposeKeyMap[purpose] || 'general_correspondence',
+              subcategory: data.requestSubcategory,
+              subject: data.subject,
+              description: data.content?.replace(/<[^>]*>/g, ' ').slice(0, 300) || data.subject,
+              priority: data.priority || 'Normal',
+              requiredAction: data.requiredAction,
+              dueDate: data.dueDate,
+              purchaseDetails: data.purchaseDetails,
+              dutyDetails: data.dutyDetails,
+            }),
+          });
+          fetchWorkflowSummary();
+          toast({
+            title: 'Submitted to Approval Queue',
+            description: `Official request logged: "${purpose}". Status is Pending Approval — Official Response Awaited.`,
+          });
+        } catch (we: any) {
+          console.warn('Failed to register workflow record:', we);
+        }
+      } else {
+        toast({ title: 'Success', description: 'Letter record has been processed.' });
+      }
+
       setActiveTab('register');
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
@@ -546,23 +636,57 @@ export function DispatchClient() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-primary text-white overflow-hidden relative group">
-            <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform"><Send className="h-12 w-12" /></div>
-            <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/60">Dispatched Today</CardTitle></CardHeader>
-            <CardContent><div className="text-3xl font-black tracking-tighter">{filteredLetters.filter(l => format(new Date(l.date), 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd')).length} Records</div><p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Instant daily log</p></CardContent>
+      {/* Real-time Institutional Indicators */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <Card className="rounded-3xl border-none shadow-lg bg-primary text-white overflow-hidden relative">
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/70">Dispatched</CardTitle></CardHeader>
+            <CardContent className="px-4 pb-4">
+              <div className="text-2xl font-black">{filteredLetters.length}</div>
+              <p className="text-[9px] font-bold text-white/50 uppercase">DAK Out Registry</p>
+            </CardContent>
         </Card>
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group">
-            <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2"><MailOpen className="h-3 w-3 text-emerald-600" /> Inward DAK Log</CardTitle></CardHeader>
-            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900 dark:text-slate-100">{receiptLetters?.length || 0} Registered</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Incoming DAK Registry</p></CardContent>
+        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1"><MailOpen className="h-3 w-3 text-emerald-600" /> Inward DAK</CardTitle></CardHeader>
+            <CardContent className="px-4 pb-4">
+              <div className="text-2xl font-black text-slate-900 dark:text-slate-100">{receiptLetters?.length || 0}</div>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase">Incoming Registered</p>
+            </CardContent>
         </Card>
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group">
-            <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2"><Building2 className="h-3 w-3 text-amber-600" /> Circulars & Orders</CardTitle></CardHeader>
-            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900 dark:text-slate-100">4 Active</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Executive Resolutions</p></CardContent>
+        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-600 flex items-center gap-1"><ShieldCheck className="h-3 w-3 text-amber-600" /> Approvals</CardTitle></CardHeader>
+            <CardContent className="px-4 pb-4">
+              <div className="text-2xl font-black text-amber-600">
+                {workflowRequests.filter(r => r.status === 'Pending Approval').length}
+              </div>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase">Official Response Awaited</p>
+            </CardContent>
         </Card>
-        <Card className="rounded-[2.5rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden group">
-            <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2"><ClipboardCheck className="h-3 w-3 text-primary" /> Format Standard</CardTitle></CardHeader>
-            <CardContent><div className="text-2xl font-black tracking-tighter text-slate-900 dark:text-slate-100">A4 ISO 216</div><p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Raavi & Helvetia Typography</p></CardContent>
+        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600 flex items-center gap-1"><Building2 className="h-3 w-3 text-blue-600" /> Purchases</CardTitle></CardHeader>
+            <CardContent className="px-4 pb-4">
+              <div className="text-2xl font-black text-blue-600">
+                {workflowRequests.filter(r => r.purpose === 'purchase_approval' && r.status === 'Pending Approval').length}
+              </div>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase">Purchase Pending</p>
+            </CardContent>
+        </Card>
+        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-indigo-600 flex items-center gap-1"><ClipboardCheck className="h-3 w-3 text-indigo-600" /> Duties</CardTitle></CardHeader>
+            <CardContent className="px-4 pb-4">
+              <div className="text-2xl font-black text-indigo-600">
+                {workflowRequests.filter(r => r.purpose === 'duty_assignment' && r.status === 'Pending Approval').length}
+              </div>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase">Duty Pending</p>
+            </CardContent>
+        </Card>
+        <Card className="rounded-3xl border shadow-md bg-white dark:bg-slate-900 overflow-hidden">
+            <CardHeader className="pb-1 pt-4 px-4"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-emerald-600 flex items-center gap-1"><CheckCircle2 className="h-3 w-3 text-emerald-600" /> Execution</CardTitle></CardHeader>
+            <CardContent className="px-4 pb-4">
+              <div className="text-2xl font-black text-emerald-600">
+                {workflowRequests.filter(r => ['Execution Pending', 'Work in Progress', 'Completion Submitted'].includes(r.status)).length}
+              </div>
+              <p className="text-[9px] font-bold text-muted-foreground uppercase">Work in Progress</p>
+            </CardContent>
         </Card>
       </div>
 
@@ -1106,6 +1230,26 @@ export function DispatchClient() {
                     </Card>
                 </div>
             </div>
+        </TabsContent>
+
+        {/* Executive Approvals Queue */}
+        <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
+          <WorkflowQueue mode="executive_approvals" onRefreshKpis={fetchWorkflowSummary} />
+        </TabsContent>
+
+        {/* My Requests & Tracking */}
+        <TabsContent value="my-requests" className="m-0 focus-visible:ring-0">
+          <WorkflowQueue mode="my_requests" onRefreshKpis={fetchWorkflowSummary} />
+        </TabsContent>
+
+        {/* Surveys & Forms System Unified Embedded */}
+        <TabsContent value="surveys" className="m-0 focus-visible:ring-0">
+          <SurveysClient />
+        </TabsContent>
+
+        {/* Branch Letterhead Management */}
+        <TabsContent value="letterheads" className="m-0 focus-visible:ring-0">
+          <LetterheadManager />
         </TabsContent>
         </Tabs>
 

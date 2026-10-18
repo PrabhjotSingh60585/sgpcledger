@@ -63,6 +63,7 @@ import {
   getSurveyResponses,
   saveSurveyResponse,
   exportSurveyResponsesCSV,
+  clearAllSurveyData,
   PREBUILT_SURVEY_TEMPLATES,
 } from '@/lib/surveys-store';
 
@@ -177,7 +178,7 @@ export function SurveysClient() {
   const effectiveRole = currentUserRole || currentUserProfile?.role || (isCentralAdmin ? 'admin' : 'user');
   const isSuper = isSuperAdmin || (effectiveRole as string) === 'superadmin' || (effectiveRole as string) === 'super-admin';
   const isAdmin = isSuper || effectiveRole === 'admin' || isCentralAdmin;
-  const isBranchUser = !isAdmin && effectiveRole === 'branch';
+  const isBranchUser = !isAdmin && (effectiveRole === 'branch' || effectiveRole === 'user');
 
   // Resolved branch ID for current user
   const currentBranchId =
@@ -730,6 +731,27 @@ export function SurveysClient() {
 
             <Button
               variant="outline"
+              onClick={async () => {
+                if (window.confirm('Clear all demo survey and response data? This will reset surveys to an empty state.')) {
+                  await clearAllSurveyData();
+                  setSurveys([]);
+                  setResponses([]);
+                  setSelectedSurveyId('');
+                  toast({
+                    title: 'Demo Data Cleared',
+                    description: 'All demo surveys and responses have been cleared.',
+                  });
+                }
+              }}
+              className="border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-200 font-semibold rounded-2xl h-11 gap-2 text-xs"
+              title="Clear Demo Data"
+            >
+              <Trash2 className="h-4 w-4 text-red-400" />
+              <span>Clear Demo Data</span>
+            </Button>
+
+            <Button
+              variant="outline"
               onClick={refreshData}
               className="border-white/20 bg-white/5 hover:bg-white/10 text-white font-semibold rounded-2xl h-11 gap-2"
               title="Refresh"
@@ -791,23 +813,23 @@ export function SurveysClient() {
             </TabsTrigger>
 
             {(isAdmin || isBranchUser) && (
-              <>
-                <TabsTrigger
-                  value="builder"
-                  className="rounded-xl px-4 py-2 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md"
-                >
-                  <Plus className="h-4 w-4 text-amber-500" />
-                  {isPunjabi ? 'ਫਾਰਮ ਬਣਾਓ' : isAdmin ? 'Create Form' : 'Staff Form Builder'}
-                </TabsTrigger>
+              <TabsTrigger
+                value="builder"
+                className="rounded-xl px-4 py-2 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md"
+              >
+                <Plus className="h-4 w-4 text-amber-500" />
+                {isPunjabi ? 'ਫਾਰਮ ਬਣਾਓ' : isAdmin ? 'Create Form' : 'Staff Form Builder'}
+              </TabsTrigger>
+            )}
 
-                <TabsTrigger
-                  value="templates"
-                  className="rounded-xl px-4 py-2 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md"
-                >
-                  <Sparkles className="h-4 w-4 text-purple-500" />
-                  {isPunjabi ? 'ਟੈਂਪਲੇਟਸ' : 'Templates'}
-                </TabsTrigger>
-              </>
+            {isAdmin && (
+              <TabsTrigger
+                value="templates"
+                className="rounded-xl px-4 py-2 font-bold text-xs gap-2 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-800 data-[state=active]:shadow-md"
+              >
+                <Sparkles className="h-4 w-4 text-purple-500" />
+                {isPunjabi ? 'ਟੈਂਪਲੇਟਸ' : 'Templates'}
+              </TabsTrigger>
             )}
           </TabsList>
         </div>

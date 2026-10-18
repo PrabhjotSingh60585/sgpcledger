@@ -20,9 +20,10 @@ import { Upload, FileDown, Loader2 } from 'lucide-react';
 import { writeBatch, doc, collection } from 'firebase/firestore';
 import { firestore } from '@/firebase/firebase';
 import { isValid, parseISO, format } from 'date-fns';
+import { extractBranchPrefix, getNextSignupCodeForBranch } from '@/lib/staff-signup-codes';
 
 export function ImportEmployeesDialog() {
-  const { currentUser, currentBranchId: branchRootId } = useData();
+  const { currentUser, currentBranchId: branchRootId, branches, employees } = useData();
   const [open, setOpen] = React.useState(false);
   const { toast } = useToast();
   const [file, setFile] = React.useState<File | null>(null);
@@ -117,6 +118,9 @@ export function ImportEmployeesDialog() {
         
         const batch = writeBatch(firestore);
         let importedCount = 0;
+        const branchObj = branches?.find(b => b.id === branchRootId || b.branchId === branchRootId);
+        const branchPrefix = extractBranchPrefix(branchRootId, branchObj);
+        const usedCodes = new Set<string>();
 
         jsonData.forEach(row => {
           const mappedRow: any = {};
@@ -141,6 +145,10 @@ export function ImportEmployeesDialog() {
                 if (typeof val === 'string' && val.trim() !== '') return new Date(val).toISOString();
                 return null;
             };
+
+            const rowSignupCode = mappedRow.signupcode ? String(mappedRow.signupcode).trim().toUpperCase() : '';
+            const finalSignupCode = rowSignupCode || getNextSignupCodeForBranch(branchPrefix, employees || [], usedCodes);
+            usedCodes.add(finalSignupCode.toUpperCase());
 
             batch.set(docRef, {
               id: docRef.id,
@@ -168,6 +176,9 @@ export function ImportEmployeesDialog() {
               biometricId: mappedRow.biometricid ? String(mappedRow.biometricid) : undefined,
               timing: mappedRow.shifttiming || mappedRow.timing || undefined,
               vanNumbers: mappedRow.vanfleetcommaseparated || mappedRow.vannumbers || undefined,
+              employeeId: mappedRow.employeeid || finalSignupCode,
+              signupCode: finalSignupCode,
+              signupStatus: 'Not Registered',
             });
             importedCount++;
           }

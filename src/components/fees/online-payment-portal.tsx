@@ -17,9 +17,10 @@ import {
   QrCode, Copy, CheckCircle2, XCircle, Clock, IndianRupee, 
   Settings2, ExternalLink, RefreshCw, Smartphone, Share2,
   AlertTriangle, User, Calendar, Hash, CreditCard, Sparkles,
-  ShieldCheck, Check, KeyRound, Eye, EyeOff
+  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark
 } from 'lucide-react';
 import type { OnlineFeePayment, Student } from '@/lib/types';
+import { CoupiBankAccountsManager } from './coupi-bank-accounts-manager';
 
 const INR = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(n);
 
@@ -53,6 +54,20 @@ export function OnlinePaymentPortal() {
   const [instituteName, setInstituteName] = useState('');
   const [isSavingUpi, setIsSavingUpi] = useState(false);
 
+  // COUPI PG config state
+  const [coupiApiUrl, setCoupiApiUrl] = useState('');
+  const [coupiCheckoutUrl, setCoupiCheckoutUrl] = useState('');
+  const [coupiMerchantId, setCoupiMerchantId] = useState('');
+  const [coupiWebhookSecret, setCoupiWebhookSecret] = useState('');
+  const [coupiEnabled, setCoupiEnabled] = useState(false);
+  const [coupiTestMode, setCoupiTestMode] = useState(true);
+  const [coupiLabel, setCoupiLabel] = useState('Zero-Fee Sovereign UPI (COUPI)');
+  const [hasCoupiSecret, setHasCoupiSecret] = useState(false);
+  const [isSavingCoupi, setIsSavingCoupi] = useState(false);
+  const [isTestingCoupi, setIsTestingCoupi] = useState(false);
+  const [coupiHealthStatus, setCoupiHealthStatus] = useState<string | null>(null);
+  const [showCoupiSecret, setShowCoupiSecret] = useState(false);
+
   // Payments state
   const [payments, setPayments] = useState<OnlineFeePayment[]>([]);
   const [isLoadingPayments, setIsLoadingPayments] = useState(true);
@@ -60,7 +75,7 @@ export function OnlinePaymentPortal() {
   const [copied, setCopied] = useState<string | null>(null);
 
   // Filter states
-  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'upi'>('all');
+  const [selectedGateway, setSelectedGateway] = useState<'all' | 'razorpay' | 'upi' | 'coupi'>('all');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'pending' | 'verified' | 'rejected'>('all');
 
   // Selected student for payment link
@@ -84,6 +99,27 @@ export function OnlinePaymentPortal() {
     }
   }, [branchId]);
 
+  // Load COUPI PG config
+  const loadCoupiConfig = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/coupi/config?branchId=${branchId || ''}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          setCoupiApiUrl(data.apiUrl || '');
+          setCoupiCheckoutUrl(data.checkoutUrl || '');
+          setCoupiMerchantId(data.merchantId || '');
+          setCoupiEnabled(data.enabled === true);
+          setCoupiTestMode(data.testMode ?? true);
+          setCoupiLabel(data.paymentMethodLabel || 'Zero-Fee Sovereign UPI (COUPI)');
+          setHasCoupiSecret(data.hasWebhookSecret === true);
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load COUPI config:', e);
+    }
+  }, [branchId]);
+
   // Load UPI config
   const loadUpiConfig = useCallback(async () => {
     if (!db || !branchId) return;
@@ -101,8 +137,9 @@ export function OnlinePaymentPortal() {
 
   useEffect(() => {
     loadRazorpayConfig();
+    loadCoupiConfig();
     loadUpiConfig();
-  }, [loadRazorpayConfig, loadUpiConfig]);
+  }, [loadRazorpayConfig, loadCoupiConfig, loadUpiConfig]);
 
   const loadPayments = useCallback(async () => {
     if (!db || !branchId) return;
@@ -181,6 +218,73 @@ export function OnlinePaymentPortal() {
       toast({ variant: 'destructive', title: 'Save Failed', description: 'Could not save UPI configuration.' });
     } finally {
       setIsSavingUpi(false);
+    }
+  };
+
+  // Save COUPI config
+  const saveCoupiConfig = async () => {
+    if (!coupiApiUrl.trim()) {
+      toast({ variant: 'destructive', title: 'API URL Required', description: 'Please enter the COUPI Gateway API URL (e.g. https://pg.yourdomain.com).' });
+      return;
+    }
+    setIsSavingCoupi(true);
+    try {
+      const res = await fetch('/api/coupi/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          branchId,
+          apiUrl: coupiApiUrl.trim(),
+          checkoutUrl: coupiCheckoutUrl.trim() || undefined,
+          merchantId: coupiMerchantId.trim() || undefined,
+          webhookSecret: coupiWebhookSecret.trim() || undefined,
+          enabled: coupiEnabled,
+          testMode: coupiTestMode,
+          paymentMethodLabel: coupiLabel.trim() || 'Zero-Fee Sovereign UPI (COUPI)',
+        }),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        toast({ title: '✅ COUPI Gateway Config Saved', description: 'Institutional sovereign UPI provider settings updated.' });
+        setCoupiWebhookSecret('');
+        loadCoupiConfig();
+      } else {
+        throw new Error(data.error || 'Failed to save COUPI settings');
+      }
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Save Failed', description: err?.message || 'Could not save COUPI settings.' });
+    } finally {
+      setIsSavingCoupi(false);
+    }
+  };
+
+  // Test COUPI Connection
+  const testCoupiConnection = async () => {
+    setIsTestingCoupi(true);
+    setCoupiHealthStatus(null);
+    try {
+      const res = await fetch('/api/coupi/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'test_connection',
+          apiUrl: coupiApiUrl.trim(),
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.healthy) {
+        setCoupiHealthStatus('online');
+        toast({ title: '🟢 COUPI PG Online', description: `Gateway responded in ${data.latencyMs}ms. Ready for UPI collections.` });
+      } else {
+        setCoupiHealthStatus('offline');
+        toast({ variant: 'destructive', title: '🔴 Gateway Offline or Unreachable', description: data.error || 'Could not connect to COUPI API.' });
+      }
+    } catch (err: any) {
+      setCoupiHealthStatus('offline');
+      toast({ variant: 'destructive', title: 'Connection Failed', description: err?.message || 'Network error connecting to COUPI PG.' });
+    } finally {
+      setIsTestingCoupi(false);
     }
   };
 
@@ -274,7 +378,8 @@ export function OnlinePaymentPortal() {
   const filteredPayments = useMemo(() => {
     return payments.filter(p => {
       if (selectedGateway === 'razorpay' && p.gateway !== 'razorpay') return false;
-      if (selectedGateway === 'upi' && p.gateway === 'razorpay') return false;
+      if (selectedGateway === 'coupi' && p.gateway !== 'coupi') return false;
+      if (selectedGateway === 'upi' && (p.gateway === 'razorpay' || p.gateway === 'coupi')) return false;
       if (selectedStatus !== 'all' && p.status !== selectedStatus) return false;
       return true;
     });
@@ -283,9 +388,10 @@ export function OnlinePaymentPortal() {
   const stats = useMemo(() => {
     const totalCollected = payments.filter(p => p.status === 'verified').reduce((sum, p) => sum + p.amount, 0);
     const razorpayTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'razorpay').reduce((sum, p) => sum + p.amount, 0);
-    const upiTotal = payments.filter(p => p.status === 'verified' && p.gateway !== 'razorpay').reduce((sum, p) => sum + p.amount, 0);
+    const coupiTotal = payments.filter(p => p.status === 'verified' && p.gateway === 'coupi').reduce((sum, p) => sum + p.amount, 0);
+    const upiTotal = payments.filter(p => p.status === 'verified' && p.gateway !== 'razorpay' && p.gateway !== 'coupi').reduce((sum, p) => sum + p.amount, 0);
     const pendingCount = payments.filter(p => p.status === 'pending').length;
-    return { totalCollected, razorpayTotal, upiTotal, pendingCount };
+    return { totalCollected, razorpayTotal, coupiTotal, upiTotal, pendingCount };
   }, [payments]);
 
   return (
@@ -354,11 +460,14 @@ export function OnlinePaymentPortal() {
         <Card className="rounded-2xl border-slate-200 bg-white shadow-sm">
           <CardContent className="p-5">
             <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Active Gateways</p>
-            <div className="flex items-center gap-2 mt-2">
-              <Badge className={razorpayKeyId ? "bg-emerald-100 text-emerald-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-600 font-black text-[9px] uppercase border-none"}>
-                Razorpay {razorpayKeyId ? (isTestMode ? '(Test)' : '(Live)') : '(Not Set)'}
+            <div className="flex flex-wrap items-center gap-1.5 mt-2">
+              <Badge className={coupiEnabled ? "bg-emerald-100 text-emerald-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
+                COUPI {coupiEnabled ? (coupiTestMode ? '(Test)' : '(Live)') : '(Off)'}
               </Badge>
-              <Badge className={upiVpa ? "bg-blue-100 text-blue-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-600 font-black text-[9px] uppercase border-none"}>
+              <Badge className={razorpayKeyId ? "bg-orange-100 text-orange-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
+                Razorpay {razorpayKeyId ? (isTestMode ? '(Test)' : '(Live)') : '(Off)'}
+              </Badge>
+              <Badge className={upiVpa ? "bg-blue-100 text-blue-800 font-black text-[9px] uppercase border-none" : "bg-slate-100 text-slate-500 font-black text-[9px] uppercase border-none"}>
                 UPI QR {upiVpa ? 'Active' : 'Off'}
               </Badge>
             </div>
@@ -383,15 +492,183 @@ export function OnlinePaymentPortal() {
               </div>
             </CardHeader>
             <CardContent className="p-5">
-              <Tabs defaultValue="razorpay" className="w-full">
-                <TabsList className="grid grid-cols-2 bg-slate-100 p-1 rounded-xl mb-4">
+              <Tabs defaultValue="coupi" className="w-full">
+                <TabsList className="grid grid-cols-3 bg-slate-100 p-1 rounded-xl mb-4">
+                  <TabsTrigger value="coupi" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-emerald-600">
+                    COUPI (0%)
+                  </TabsTrigger>
                   <TabsTrigger value="razorpay" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">
                     Razorpay
                   </TabsTrigger>
-                  <TabsTrigger value="upi" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-orange-600">
+                  <TabsTrigger value="upi" className="rounded-lg text-xs font-black uppercase tracking-wider data-[state=active]:bg-white data-[state=active]:text-blue-600">
                     Direct UPI
                   </TabsTrigger>
                 </TabsList>
+
+                {/* COUPI PG V2 CONFIG */}
+                <TabsContent value="coupi" className="space-y-4 m-0 focus-visible:ring-0">
+                  <div className="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100 text-xs">
+                    <span className="font-bold text-slate-700">Provider Status:</span>
+                    <Badge variant="outline" className={coupiEnabled ? "border-emerald-500 text-emerald-700 bg-emerald-50 font-black text-[9px]" : "border-slate-300 text-slate-500 font-bold text-[9px]"}>
+                      {coupiEnabled ? (coupiTestMode ? '🟢 Enabled (Sandbox)' : '🟢 Active (Live 0% UPI)') : '⚪ Disabled'}
+                    </Badge>
+                  </div>
+
+                  {/* Enable Switch */}
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div>
+                      <p className="text-xs font-black text-slate-900">Enable COUPI Gateway</p>
+                      <p className="text-[10px] text-slate-500">Allow students & parents to pay via COUPI 0% fee UPI</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={coupiEnabled}
+                      onChange={e => setCoupiEnabled(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                    />
+                  </div>
+
+                  {/* Safe Sandbox Mode */}
+                  <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+                    <div>
+                      <p className="text-xs font-black text-slate-900">Safe Sandbox / Test Mode</p>
+                      <p className="text-[10px] text-slate-500">Simulate payments safely without live bank debit</p>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={coupiTestMode}
+                      onChange={e => setCoupiTestMode(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Gateway API Base URL *</Label>
+                    <Input
+                      value={coupiApiUrl}
+                      onChange={e => setCoupiApiUrl(e.target.value)}
+                      placeholder="https://pg.yourdomain.com or http://localhost:6100"
+                      className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
+                    />
+                    <p className="text-[10px] text-slate-400">Default Payment Core API endpoint (port 6100 in local dev)</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Hosted Checkout URL (Optional)</Label>
+                    <Input
+                      value={coupiCheckoutUrl}
+                      onChange={e => setCoupiCheckoutUrl(e.target.value)}
+                      placeholder="https://pay.yourdomain.com or http://localhost:7000"
+                      className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
+                    />
+                    <p className="text-[10px] text-slate-400">Checkout portal portal URL (defaults to port 7000)</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Merchant Identifier / ID</Label>
+                    <Input
+                      value={coupiMerchantId}
+                      onChange={e => setCoupiMerchantId(e.target.value)}
+                      placeholder="e.g. m_sgpc_central or default"
+                      className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200"
+                    />
+                    <p className="text-[10px] text-slate-400">Public merchant ID configured in COUPI Merchant Admin</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Webhook HMAC Secret</Label>
+                      {hasCoupiSecret && (
+                        <span className="text-[10px] font-bold text-emerald-600">✓ Secret Saved on Server</span>
+                      )}
+                    </div>
+                    <div className="relative">
+                      <Input
+                        type={showCoupiSecret ? 'text' : 'password'}
+                        value={coupiWebhookSecret}
+                        onChange={e => setCoupiWebhookSecret(e.target.value)}
+                        placeholder={hasCoupiSecret ? "•••••••••••••••••••• (Leave blank to keep existing)" : "whsec_..."}
+                        className="h-10 rounded-xl font-mono text-xs bg-slate-50 border-slate-200 pr-10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCoupiSecret(!showCoupiSecret)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showCoupiSecret ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-slate-400">Used for authoritative HMAC-SHA256 signature verification</p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label className="text-[10px] font-black uppercase tracking-wider text-slate-500">Payment Option Display Label</Label>
+                    <Input
+                      value={coupiLabel}
+                      onChange={e => setCoupiLabel(e.target.value)}
+                      placeholder="Zero-Fee Sovereign UPI (COUPI)"
+                      className="h-10 rounded-xl text-xs bg-slate-50 border-slate-200"
+                    />
+                  </div>
+
+                  {/* Webhook Endpoint Info Box */}
+                  <div className="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
+                    <div className="font-bold text-slate-700 text-[11px] flex items-center justify-between">
+                      <span>Server Webhook Destination:</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = `${typeof window !== 'undefined' ? window.location.origin : ''}/api/coupi/webhook`;
+                          navigator.clipboard.writeText(url);
+                          toast({ title: 'Webhook URL Copied' });
+                        }}
+                        className="text-emerald-600 hover:underline text-[10px] font-mono"
+                      >
+                        Copy
+                      </button>
+                    </div>
+                    <code className="block bg-white p-1.5 rounded border border-slate-200 font-mono text-[10px] text-slate-600 break-all select-all">
+                      {typeof window !== 'undefined' ? `${window.location.origin}/api/coupi/webhook` : '/api/coupi/webhook'}
+                    </code>
+                    <p className="text-[10px] text-slate-400 leading-tight">
+                      Paste this URL in your COUPI Merchant Admin Webhooks settings.
+                    </p>
+                  </div>
+
+                    {/* Actions */}
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={testCoupiConnection}
+                        disabled={isTestingCoupi || !coupiApiUrl.trim()}
+                        className="flex-1 h-10 rounded-xl border-slate-200 text-xs font-black uppercase tracking-wider"
+                      >
+                        {isTestingCoupi ? <RefreshCw className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                        Test Ping
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={saveCoupiConfig}
+                        disabled={isSavingCoupi}
+                        className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider"
+                      >
+                        {isSavingCoupi ? 'Saving...' : '💾 Save COUPI'}
+                      </Button>
+                    </div>
+
+                    {/* Integrated Receiving Bank & UPI Accounts Module */}
+                    <div className="pt-3 border-t border-slate-200 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <Landmark className="h-4 w-4 text-emerald-600" />
+                        <div>
+                          <p className="text-xs font-black text-slate-900">Receiving Bank Accounts</p>
+                          <p className="text-[10px] text-muted-foreground">Manage accounts that receive online fee credits</p>
+                        </div>
+                      </div>
+                      <CoupiBankAccountsManager branchId={branchId} />
+                    </div>
+                  </TabsContent>
 
                 {/* RAZORPAY CONFIG */}
                 <TabsContent value="razorpay" className="space-y-4 m-0 focus-visible:ring-0">
@@ -570,7 +847,7 @@ export function OnlinePaymentPortal() {
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-2">
                 <div className="flex rounded-xl bg-slate-200/70 p-0.5 text-xs font-bold">
-                  {(['all', 'razorpay', 'upi'] as const).map(gw => (
+                  {(['all', 'coupi', 'razorpay', 'upi'] as const).map(gw => (
                     <button
                       key={gw}
                       onClick={() => setSelectedGateway(gw)}
@@ -578,7 +855,7 @@ export function OnlinePaymentPortal() {
                         selectedGateway === gw ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {gw === 'all' ? 'All' : gw === 'razorpay' ? 'Razorpay' : 'UPI QR'}
+                      {gw === 'all' ? 'All' : gw === 'coupi' ? 'COUPI (0%)' : gw === 'razorpay' ? 'Razorpay' : 'UPI QR'}
                     </button>
                   ))}
                 </div>
@@ -609,7 +886,7 @@ export function OnlinePaymentPortal() {
                 <div className="flex flex-col items-center justify-center h-64 text-center text-slate-400 p-6">
                   <CreditCard className="h-12 w-12 opacity-20 mb-3" />
                   <p className="font-black text-sm uppercase text-slate-600">No Transactions Found</p>
-                  <p className="text-xs mt-1">Payments received via Razorpay or UPI will automatically appear here.</p>
+                  <p className="text-xs mt-1">Payments received via COUPI, Razorpay, or UPI will automatically appear here.</p>
                 </div>
               ) : (
                 <Table>
@@ -632,7 +909,11 @@ export function OnlinePaymentPortal() {
                           <div className="text-[10px] text-slate-500">{payment.payerName} {payment.payerPhone ? `· ${payment.payerPhone}` : ''}</div>
                         </TableCell>
                         <TableCell>
-                          {payment.gateway === 'razorpay' ? (
+                          {payment.gateway === 'coupi' ? (
+                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
+                              <CheckCircle2 className="h-2.5 w-2.5 text-emerald-600" /> COUPI 0%
+                            </Badge>
+                          ) : payment.gateway === 'razorpay' ? (
                             <Badge className="bg-orange-100 text-orange-800 border-orange-200 font-black text-[9px] uppercase px-2 py-0.5 gap-1">
                               <Sparkles className="h-2.5 w-2.5" /> Razorpay
                             </Badge>

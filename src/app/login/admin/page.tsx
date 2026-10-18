@@ -13,13 +13,17 @@ import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
 import { OtpPasswordResetDialog } from '@/components/auth/otp-password-reset-dialog';
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
-import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout, clearAllLockouts } from '@/lib/login-lockout';
+import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
 import { cacheOfflineUserCredentials, verifyOfflineCredentials } from '@/lib/offline-auth';
+import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
+import { Checkbox } from '@/components/ui/checkbox';
 import Link from 'next/link';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [trustDevice, setTrustDevice] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -32,10 +36,6 @@ export default function AdminLoginPage() {
   const { user, loading } = useUser();
   const { toast } = useToast();
   const auth = useAuth();
-
-  useEffect(() => {
-    clearAllLockouts();
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -59,6 +59,17 @@ export default function AdminLoginPage() {
     check();
     return () => { active = false; };
   }, [user, loading, isTwoFactorPending, router, auth, toast]);
+
+  // Load saved credentials & trust on device
+  useEffect(() => {
+    const creds = loadRememberedCredentials('admin');
+    if (creds.email) {
+      setEmail(creds.email);
+      if (creds.password) setPassword(creds.password);
+      setRememberMe(creds.rememberMe);
+      setTrustDevice(creds.trustDevice);
+    }
+  }, []);
 
   useEffect(() => {
     if (email) setLockoutStatus(getLoginLockoutStatus(email));
@@ -109,16 +120,16 @@ export default function AdminLoginPage() {
         const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
         if (snap.exists()) profile = snap.data();
       }
-      if (!profile) {
-        // Try fallback lookup
-        const { resolveRealUserProfile } = await import('@/lib/user-identity-resolver');
-        profile = await resolveRealUserProfile(firestore, cleanEmail);
+      if (!profile || profile.role !== 'admin') {
+        await import('firebase/auth').then(({ signOut }) => signOut(auth));
+        toast({ variant: 'destructive', title: '🚫 Wrong Login Portal', description: `This account role is "${profile?.role || 'unknown'}". Please use the correct portal.` });
+        setIsSubmitting(false);
+        return;
       }
-      const role = profile?.role || 'branch';
       try {
-        await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role, displayName: profile?.displayName || profile?.name || cleanEmail, branchId: profile?.branchId });
+        await cacheOfflineUserCredentials(cleanEmail, password, { uid: cred.user.uid, email: cleanEmail, role: 'admin', displayName: profile.displayName || profile.name, branchId: profile.branchId });
       } catch (_) {}
-      if (profile?.twoFactorEnabled) {
+      if (profile.twoFactorEnabled) {
         setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
         setIsTwoFactorOpen(true);
@@ -126,14 +137,19 @@ export default function AdminLoginPage() {
         return;
       }
       clearLoginLockout(cleanEmail);
-      toast({ title: 'Login Successful ✅', description: `Welcome, ${profile?.displayName || cleanEmail}. Access granted.` });
-      router.push(role === 'student' ? '/dashboard/student' : role === 'superadmin' ? '/dashboard/super-admin' : '/dashboard');
+      handleRememberMeAndDeviceTrust({
+        portalKey: 'admin',
+        email: cleanEmail,
+        password,
+        rememberMe,
+        trustDevice,
+      });
+      toast({ title: 'Admin Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Admin clearance granted.` });
+      router.push('/dashboard');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
       setLockoutStatus(updated);
-      const { getAuthErrorMessage } = await import('@/lib/auth-error');
-      const errInfo = getAuthErrorMessage(err, updated.remainingAttempts, updated.isLocked);
-      toast({ variant: 'destructive', title: errInfo.title, description: errInfo.message });
+      toast({ variant: 'destructive', title: 'Login Failed', description: updated.isLocked ? 'Account locked for 15 minutes.' : `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
     } finally {
       setIsSubmitting(false);
     }
@@ -239,7 +255,9 @@ export default function AdminLoginPage() {
                 <Label className="text-[10px] font-black uppercase tracking-[2px] text-indigo-400/70">Admin Email</Label>
                 <Input
                   id="admin-email"
+                  name="username"
                   type="email"
+                  autoComplete="username"
                   placeholder="admin@sgpcledger.org"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
@@ -254,7 +272,9 @@ export default function AdminLoginPage() {
                 <div className="relative">
                   <Input
                     id="admin-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     placeholder="••••••••••••"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
@@ -268,6 +288,33 @@ export default function AdminLoginPage() {
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
+              </div>
+
+              {/* Remember ID & Trust Device Options */}
+              <div className="flex flex-col gap-2 pt-1 pb-1">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <Checkbox
+                    id="admin-remember-me"
+                    checked={rememberMe}
+                    onCheckedChange={(c) => setRememberMe(Boolean(c))}
+                    className="border-indigo-400/40 data-[state=checked]:bg-indigo-600 data-[state=checked]:border-indigo-600 rounded-md"
+                  />
+                  <span className="text-[11px] font-bold text-white/70 hover:text-white transition-colors">
+                    Remember Admin ID & Credentials
+                  </span>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <Checkbox
+                    id="admin-trust-device"
+                    checked={trustDevice}
+                    onCheckedChange={(c) => setTrustDevice(Boolean(c))}
+                    className="border-indigo-400/40 data-[state=checked]:bg-indigo-600 data-[state=checked]:border-indigo-600 rounded-md"
+                  />
+                  <span className="text-[11px] font-bold text-indigo-300/80 hover:text-indigo-200 transition-colors">
+                    Trust this device for secure clearance (Fast Access)
+                  </span>
+                </label>
               </div>
 
               <div className="pt-2">

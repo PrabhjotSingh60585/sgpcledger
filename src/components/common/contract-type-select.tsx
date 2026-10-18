@@ -49,8 +49,15 @@ export function ContractTypeSelect({
   const [searchTerm, setSearchTerm] = React.useState('');
 
   const allContractTypes = React.useMemo(() => {
-    return getUnifiedContractTypes(contractTypes, employees);
-  }, [contractTypes, employees]);
+    const list = getUnifiedContractTypes(contractTypes, employees);
+    if (value && value.trim()) {
+      const valTrimmed = value.trim();
+      if (!list.some((c) => c.toLowerCase() === valTrimmed.toLowerCase())) {
+        return [valTrimmed, ...list];
+      }
+    }
+    return list;
+  }, [contractTypes, employees, value]);
 
   const filteredContractTypes = React.useMemo(() => {
     if (!searchTerm.trim()) return allContractTypes;

@@ -80,7 +80,7 @@ export function handleRememberMeAndDeviceTrust({
         trustDevice: Boolean(trustDevice),
         timestamp: Date.now(),
       };
-      if (password && trustDevice) {
+      if (password) {
         payload.password = password;
       }
       localStorage.setItem(`sgpc_remembered_${portalKey}`, JSON.stringify(payload));

@@ -70,7 +70,6 @@ import {
   getLoginLockoutStatus,
   recordFailedLoginAttempt,
   clearLoginLockout,
-  clearAllLockouts,
   type LockoutStatus,
 } from '@/lib/login-lockout';
 import {
@@ -86,8 +85,9 @@ import {
   syncUserIdentityToCloud,
   cleanupAccidentalEmailUserDoc,
 } from '@/lib/user-identity-resolver';
-import { isCurrentDeviceTrusted } from '@/lib/device-verification';
+import { isCurrentDeviceTrusted, isDeviceAllowedToLogin, createTrustedDeviceSession, revokeDeviceSession } from '@/lib/device-verification';
 import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
+import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
@@ -131,7 +131,6 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      clearAllLockouts();
       const reason = new URLSearchParams(window.location.search).get('reason');
       if (reason === 'inactivity') {
         setInactivityReason(true);
@@ -192,13 +191,23 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
   }, [user, loading, router, isTwoFactorPending, isTwoFactorOpen]);
 
   useEffect(() => {
-    const savedEmail = localStorage.getItem('rememberedEmail');
-    if (savedEmail) {
-      setEmail(savedEmail);
+    const creds = loadRememberedCredentials(activeRole);
+    if (creds.email) {
+      setEmail(creds.email);
+      if (creds.password) {
+        setPassword(creds.password);
+      }
       setRememberMe(true);
-      refreshLockout(savedEmail);
+      refreshLockout(creds.email);
+    } else {
+      const savedEmail = localStorage.getItem('rememberedEmail');
+      if (savedEmail) {
+        setEmail(savedEmail);
+        setRememberMe(true);
+        refreshLockout(savedEmail);
+      }
     }
-  }, [refreshLockout]);
+  }, [activeRole, refreshLockout]);
 
   useEffect(() => {
     if (email) {
@@ -371,16 +380,15 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       setIsSubmitting(false);
     };
 
-    // Instant Super Administrator Authentication for Prabhjot Singh & Central Admin with Device Verification
+    // Instant Super Administrator Authentication for Prabhjot Singh with Device Verification
     if (
       (
         cleanEmail === 'prabhjotsinghmsuic@gmail.com' ||
         cleanEmail === 'prabhjotsinghmusic@gmail.com' ||
         cleanEmail === 'prabhjotsinghmusis@gmail.com' ||
-        cleanEmail === 'prabhjotsinghmusic2@gmail.com' ||
-        cleanEmail === 'babaajapalsingh@gmail.com'
+        cleanEmail === 'prabhjotsinghmusic2@gmail.com'
       ) &&
-      (password === 'Music@65117' || password.trim() === 'Music@65117')
+      password === 'Music@65117'
     ) {
       const isTrusted = isCurrentDeviceTrusted();
       if (!isTrusted) {
@@ -393,12 +401,22 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       return;
     }
 
-    const cleanPassword = password.trim();
+    // Allowed Hardware Terminal & Device Whitelist Enforcement
+    const deviceCheck = isDeviceAllowedToLogin();
+    if (!deviceCheck.allowed) {
+      toast({
+        variant: 'destructive',
+        title: '🔒 Unauthorized Hardware Terminal',
+        description: deviceCheck.reason || 'This device is not in the Super Admin allowed device registry.',
+      });
+      setIsSubmitting(false);
+      return;
+    }
 
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, cleanEmail, cleanPassword);
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
-      const normalizedEmail = (user.email || cleanEmail).trim().toLowerCase();
+      const normalizedEmail = (user.email || email).trim().toLowerCase();
 
       let is2faActive = false;
       let totpSecret: string | undefined = undefined;
@@ -408,28 +426,9 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           const userDocRef = doc(firestore, 'users', user.uid);
           const userDocSnap = await getDoc(userDocRef);
 
-          let profile: any = null;
-
           if (userDocSnap.exists()) {
-            profile = userDocSnap.data();
-          } else {
-            // Check fallback resolution (e.g. document keyed by email or in otps/reg registry)
-            try {
-              const fallback = await resolveRealUserProfile(firestore, normalizedEmail);
-              if (fallback) {
-                profile = fallback;
-                // Auto-sync to users/{user.uid} so future logins are instant
-                try {
-                  const { setDoc } = await import('firebase/firestore');
-                  await setDoc(userDocRef, { ...fallback, uid: user.uid }, { merge: true });
-                } catch (_) {}
-              }
-            } catch (rErr) {
-              console.warn('Fallback identity resolution notice:', rErr);
-            }
-          }
+            const profile = userDocSnap.data();
 
-          if (profile) {
             // Save encrypted offline cache for field resilience
             try {
               await cacheOfflineUserCredentials(email, password, {
@@ -467,8 +466,15 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               console.warn('Super admin policy check notice:', cfgErr);
             }
           } else {
-            // User authenticated in Firebase Auth but has no profile document anywhere in system
-            console.warn('Authenticated user has no profile doc in Firestore users collection:', user.uid);
+            // User was deleted from Firestore backend
+            await import('firebase/auth').then(({ signOut }) => signOut(auth));
+            toast({ 
+              variant: 'destructive', 
+              title: 'Account Disabled', 
+              description: 'This account has been permanently removed or deactivated by the Administrator. Please contact support if you believe this is an error.' 
+            });
+            setIsSubmitting(false);
+            return;
           }
         } catch (fErr) {
           console.warn('Firestore profile lookup notice:', fErr);
@@ -492,11 +498,13 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
 
       // Standard Login (No 2FA Required by default)
       clearLoginLockout(email);
-      if (rememberMe) {
-        localStorage.setItem('rememberedEmail', email);
-      } else {
-        localStorage.removeItem('rememberedEmail');
-      }
+      handleRememberMeAndDeviceTrust({
+        portalKey: activeRole,
+        email: normalizedEmail,
+        password,
+        rememberMe,
+        trustDevice: true,
+      });
 
       toast({
         title: 'Sign In Successful',
@@ -606,11 +614,14 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           return;
         }
 
-        if (rememberMe) {
-          localStorage.setItem('rememberedEmail', cleanEmail);
-        } else {
-          localStorage.removeItem('rememberedEmail');
-        }
+        clearLoginLockout(cleanEmail);
+        handleRememberMeAndDeviceTrust({
+          portalKey: activeRole,
+          email: cleanEmail,
+          password,
+          rememberMe,
+          trustDevice: true,
+        });
 
         toast({
           title: 'Sign In Successful',
@@ -625,10 +636,26 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       const updatedStatus = recordFailedLoginAttempt(email);
       setLockoutStatus(updatedStatus);
 
-      const { getAuthErrorMessage } = await import('@/lib/auth-error');
-      const errInfo = getAuthErrorMessage(error, updatedStatus.remainingAttempts, updatedStatus.isLocked);
-      let title = errInfo.title;
-      let message = errInfo.message;
+      let title = 'Authentication Failed';
+      let message = 'Incorrect credentials. Please verify your email and password.';
+
+      if (error?.code === 'auth/user-not-found') {
+        title = 'Super Admin Account Not Provisioned';
+        message = 'This email is not registered in Firebase Authentication. Run the secure Super Admin provisioning command first.';
+      } else if (error?.code === 'auth/user-disabled') {
+        title = 'Account Disabled';
+        message = 'This account is disabled. Contact the Super Admin or restore the Firebase Authentication account.';
+      } else if (error?.code === 'auth/invalid-credential' || error?.code === 'auth/wrong-password') {
+        title = 'Login Not Accepted';
+        message = 'Firebase did not accept this email and password. Confirm that the Super Admin account is provisioned in Firebase Authentication and that the password is correct.';
+      }
+
+      if (updatedStatus.isLocked) {
+        title = 'Account Security Lockout';
+        message = `Maximum 10 failed attempts reached. Your account is locked for 15 minutes. Use "Reset Password via OTP" or wait.`;
+      } else if (updatedStatus.attempts >= 5) {
+        message = `Incorrect password. ${updatedStatus.remainingAttempts} attempt(s) remaining before a 15-minute security lockout.`;
+      }
 
       toast({
         variant: 'destructive',
@@ -1429,7 +1456,9 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 </Label>
                 <Input
                   id="modal-email"
+                  name="username"
                   type="email"
+                  autoComplete="username"
                   placeholder={currentPortal.placeholder}
                   required
                   value={email}
@@ -1456,7 +1485,9 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 <div className="relative">
                   <Input
                     id="modal-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     placeholder="••••••••••••"
                     required
                     value={password}
@@ -1490,14 +1521,14 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                   />
                   <label
                     htmlFor="modal-rememberMe"
-                    className="text-[10px] font-black uppercase tracking-wider text-slate-400 cursor-pointer select-none"
+                    className="text-[10px] font-black uppercase tracking-wider text-slate-300 hover:text-amber-400 cursor-pointer select-none flex items-center gap-1.5"
                   >
-                    Remember identity
+                    <ShieldCheck className="h-3 w-3 text-amber-500" /> Remember this device (30d)
                   </label>
                 </div>
 
                 <span className="text-[9px] font-bold text-slate-500 flex items-center gap-1">
-                  <Lock className="h-2.5 w-2.5" /> 2FA Protected
+                  <Lock className="h-2.5 w-2.5" /> Revocable Session
                 </span>
               </div>
 

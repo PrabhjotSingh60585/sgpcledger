@@ -58,27 +58,43 @@ export const getPermissionsColumns = ({ onDelete }: { onDelete: (permissionId: s
       cell: ({ row }) => <GrantNameCell grantId={row.original.grantId} />,
     },
     {
+      accessorKey: 'purpose',
+      header: 'Purpose / Requester',
+      cell: ({ row }) => (
+        <div>
+          <div className="font-semibold text-xs text-foreground max-w-[200px] truncate">{row.original.purpose || 'Institutional Requisition'}</div>
+          <div className="text-[10px] text-muted-foreground">{row.original.requestedByName || 'Branch Staff'}</div>
+        </div>
+      ),
+    },
+    {
       accessorKey: 'totalAmount',
       header: () => <div className="text-right">Total Amount</div>,
-      cell: ({ row }) => <div className="text-right">{currencyFormatter.format(row.original.totalAmount)}</div>,
+      cell: ({ row }) => <div className="text-right font-mono font-bold">{currencyFormatter.format(row.original.totalAmount)}</div>,
     },
     {
       accessorKey: 'utilizedAmount',
       header: () => <div className="text-right">Utilized</div>,
-      cell: ({ row }) => <div className="text-right">{currencyFormatter.format(row.original.utilizedAmount)}</div>,
+      cell: ({ row }) => <div className="text-right font-mono text-muted-foreground">{currencyFormatter.format(row.original.utilizedAmount)}</div>,
     },
     {
       id: 'balance',
-      header: () => <div className="text-right">Balance</div>,
+      header: () => <div className="text-right">Unspent Balance</div>,
       cell: ({ row }) => {
         const balance = row.original.totalAmount - row.original.utilizedAmount;
-        return <div className="text-right font-semibold">{currencyFormatter.format(balance)}</div>;
+        return <div className="text-right font-mono font-bold text-emerald-600">{currencyFormatter.format(balance)}</div>;
       },
     },
     {
       accessorKey: 'status',
       header: 'Status',
-      cell: ({ row }) => <Badge>{row.original.status}</Badge>,
+      cell: ({ row }) => {
+        const st = row.original.status;
+        const color = st === 'Approved' ? 'bg-emerald-100 text-emerald-800' :
+          st === 'Pending' ? 'bg-amber-100 text-amber-800' :
+          st === 'Utilized' ? 'bg-blue-100 text-blue-800' : 'bg-rose-100 text-rose-800';
+        return <Badge className={color}>{st}</Badge>;
+      },
     },
     {
       id: 'actions',

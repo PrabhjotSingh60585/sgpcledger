@@ -27,6 +27,8 @@ export default function DashboardPage() {
   const router = useRouter();
   const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
   const isAdmin = currentUserRole === 'admin';
+  const isExecutive = currentUserRole === 'executive';
+  const canScopeBranch = isAdmin || isExecutive;
   const isBranch = currentUserRole === 'branch';
   const roleType = (isSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'branch' | 'user';
 
@@ -118,8 +120,10 @@ export default function DashboardPage() {
   React.useEffect(() => {
     if (isActualSuperAdmin) {
       router.replace('/dashboard/super-admin');
+    } else if (currentUserRole === 'executive') {
+      router.replace('/dashboard/executive');
     }
-  }, [isActualSuperAdmin, router]);
+  }, [isActualSuperAdmin, currentUserRole, router]);
 
   if (isActualSuperAdmin) {
     return (
@@ -128,6 +132,19 @@ export default function DashboardPage() {
           <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
             Routing to Super Admin Control Plane...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (currentUserRole === 'executive') {
+    return (
+      <div className="flex h-[60svh] w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4 text-slate-900 dark:text-slate-100">
+          <Loader2 className="h-10 w-10 animate-spin text-emerald-500 opacity-40" />
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
+            Routing to Executive Secretariat Hub...
           </p>
         </div>
       </div>
@@ -207,7 +224,7 @@ export default function DashboardPage() {
                 </div>
             </div>
 
-            {isAdmin && (
+            {canScopeBranch && (
                 <div className="grid gap-1.5 px-2 border-l">
                     <Label className="text-[10px] font-black uppercase text-muted-foreground tracking-widest ml-1">Branch Scope</Label>
                     <div className="flex items-center gap-2">

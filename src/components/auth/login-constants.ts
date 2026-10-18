@@ -25,7 +25,7 @@ import {
   Globe
 } from 'lucide-react';
 
-export type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin' | 'student';
+export type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin' | 'student' | 'executive';
 
 export const ROLE_PORTAL_DETAILS: Record<
   RolePortalType,
@@ -35,12 +35,23 @@ export const ROLE_PORTAL_DETAILS: Record<
     badge: string;
     badgeColor: string;
     description: string;
-    icon: typeof Building2 | typeof ShieldCheck | typeof Users | typeof ShieldAlert | typeof GraduationCap;
+    icon: typeof Building2 | typeof ShieldCheck | typeof Users | typeof ShieldAlert | typeof GraduationCap | typeof Landmark;
     placeholder: string;
     scope: string;
     bgAccent: string;
   }
 > = {
+  executive: {
+    title: 'Executive Login',
+    portalName: 'Executive Portal',
+    badge: 'Secretariat Clearance',
+    badgeColor: 'bg-emerald-500 text-slate-950 font-black',
+    description: 'Executive portal for the Secretary & Directorate. Monitor cross-institution consolidated financials and authorize administrative sanctions.',
+    icon: Landmark,
+    placeholder: 'secretary@sgpc.org',
+    scope: 'Consolidated Oversight & Sanctions',
+    bgAccent: 'from-emerald-500/15 via-teal-500/10 to-transparent',
+  },
   branch: {
     title: 'Branch Login',
     portalName: 'Branch Login',

@@ -87,6 +87,7 @@ import {
 } from '@/lib/user-identity-resolver';
 import { isCurrentDeviceTrusted, isDeviceAllowedToLogin, createTrustedDeviceSession, revokeDeviceSession } from '@/lib/device-verification';
 import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
+import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
@@ -190,13 +191,23 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
   }, [user, loading, router, isTwoFactorPending, isTwoFactorOpen]);
 
   useEffect(() => {
-    const savedEmail = localStorage.getItem('rememberedEmail');
-    if (savedEmail) {
-      setEmail(savedEmail);
+    const creds = loadRememberedCredentials(activeRole);
+    if (creds.email) {
+      setEmail(creds.email);
+      if (creds.password) {
+        setPassword(creds.password);
+      }
       setRememberMe(true);
-      refreshLockout(savedEmail);
+      refreshLockout(creds.email);
+    } else {
+      const savedEmail = localStorage.getItem('rememberedEmail');
+      if (savedEmail) {
+        setEmail(savedEmail);
+        setRememberMe(true);
+        refreshLockout(savedEmail);
+      }
     }
-  }, [refreshLockout]);
+  }, [activeRole, refreshLockout]);
 
   useEffect(() => {
     if (email) {
@@ -487,14 +498,13 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
 
       // Standard Login (No 2FA Required by default)
       clearLoginLockout(email);
-      if (rememberMe) {
-        localStorage.setItem('rememberedEmail', email);
-        try {
-          createTrustedDeviceSession(email, 30);
-        } catch (_) {}
-      } else {
-        localStorage.removeItem('rememberedEmail');
-      }
+      handleRememberMeAndDeviceTrust({
+        portalKey: activeRole,
+        email: normalizedEmail,
+        password,
+        rememberMe,
+        trustDevice: true,
+      });
 
       toast({
         title: 'Sign In Successful',
@@ -604,11 +614,14 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           return;
         }
 
-        if (rememberMe) {
-          localStorage.setItem('rememberedEmail', cleanEmail);
-        } else {
-          localStorage.removeItem('rememberedEmail');
-        }
+        clearLoginLockout(cleanEmail);
+        handleRememberMeAndDeviceTrust({
+          portalKey: activeRole,
+          email: cleanEmail,
+          password,
+          rememberMe,
+          trustDevice: true,
+        });
 
         toast({
           title: 'Sign In Successful',
@@ -1443,7 +1456,9 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 </Label>
                 <Input
                   id="modal-email"
+                  name="username"
                   type="email"
+                  autoComplete="username"
                   placeholder={currentPortal.placeholder}
                   required
                   value={email}
@@ -1470,7 +1485,9 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 <div className="relative">
                   <Input
                     id="modal-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     placeholder="••••••••••••"
                     required
                     value={password}

@@ -57,6 +57,7 @@ import { DisasterRecovery } from '@/components/super-admin/disaster-recovery';
 import { SmtpSuperControl } from '@/components/super-admin/smtp-super-control';
 import { WorkflowSmtpControl } from '@/components/super-admin/workflow-smtp-control';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
+import { SeedDemoBranchButton } from '@/components/super-admin/seed-demo-branch-button';
 
 type SuperAdminConfig = {
   smtpHost: string;
@@ -117,6 +118,11 @@ const defaultConfig: SuperAdminConfig = {
       budgets: true,
       workflows: true,
       feedback: true,
+      timetable: true,
+      digital_diary: true,
+      id_cards: true,
+      bus_pass: true,
+      certificates: true,
     },
     branch: {
       salary: true,
@@ -141,6 +147,11 @@ const defaultConfig: SuperAdminConfig = {
       budgets: true,
       workflows: true,
       feedback: true,
+      timetable: true,
+      digital_diary: true,
+      id_cards: true,
+      bus_pass: true,
+      certificates: true,
     },
   },
   globalSmtpEnabled: true,
@@ -422,7 +433,7 @@ const SLIDES_META: SlideMeta[] = [
   },
 ];
 
-function SuperAdminPageContent() {
+export function SuperAdminPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentTabParam = searchParams?.get('tab') || 'workflow_management';
@@ -614,6 +625,8 @@ function SuperAdminPageContent() {
               </SelectContent>
             </Select>
           </div>
+
+          <SeedDemoBranchButton />
 
           <Link href="/dashboard/surveys">
             <Button

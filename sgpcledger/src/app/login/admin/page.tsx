@@ -255,7 +255,9 @@ export default function AdminLoginPage() {
                 <Label className="text-[10px] font-black uppercase tracking-[2px] text-indigo-400/70">Admin Email</Label>
                 <Input
                   id="admin-email"
+                  name="username"
                   type="email"
+                  autoComplete="username"
                   placeholder="admin@sgpcledger.org"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
@@ -270,7 +272,9 @@ export default function AdminLoginPage() {
                 <div className="relative">
                   <Input
                     id="admin-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     placeholder="••••••••••••"
                     value={password}
                     onChange={e => setPassword(e.target.value)}

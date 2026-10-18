@@ -471,6 +471,7 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
           <div class="doc-title">Official Staff Service Book & Personnel Dossier</div>
           <div class="meta-bar">
             <span>Registry Sr. No: <b>${currentEmp.srNo || 'N/A'}</b></span>
+            <span>Staff Signup Code: <b style="font-family:monospace; color:#1e3a8a; font-size:10.5pt;">${currentEmp.signupCode || 'N/A'}</b></span>
             <span>Biometric ID: <b>${currentEmp.biometricId || 'N/A'}</b></span>
             <span>Date of Generation: <b>${todayStr}</b></span>
           </div>
@@ -708,6 +709,11 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                   <Badge variant="outline" className="text-[9px] font-bold uppercase py-0 px-1.5 bg-white">
                     {currentEmp.contractType || 'Regular'}
                   </Badge>
+                  {currentEmp.signupCode && (
+                    <Badge variant="outline" className="text-[9px] font-mono font-black uppercase py-0 px-2 bg-indigo-50 border-indigo-300 text-indigo-700">
+                      Signup Code: {currentEmp.signupCode}
+                    </Badge>
+                  )}
                   {currentEmp.biometricId && (
                     <span className="text-[11px] text-muted-foreground font-mono">
                       [Bio ID: {currentEmp.biometricId}]

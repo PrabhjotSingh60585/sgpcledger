@@ -19,56 +19,22 @@ import {
 export const firebaseApp: FirebaseApp =
   getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
-function cleanOrphanedFirestoreLocalStorage(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && (key.startsWith('firestore_clients_') || key.startsWith('firestore_mutations_'))) {
-        keysToRemove.push(key);
-      }
-    }
-    // If there are accumulated stale client keys (> 20), or localStorage is nearing capacity, clear them
-    if (keysToRemove.length > 5) {
-      keysToRemove.forEach((k) => {
-        try { localStorage.removeItem(k); } catch (_) {}
-      });
-    }
-  } catch (_) {}
-}
-
 function getSafeFirestore(app: FirebaseApp): Firestore {
   if (typeof window === 'undefined') {
     return getFirestore(app);
   }
-
-  // Pre-clean any stale client heartbeat keys that may have accumulated and breached quota
-  cleanOrphanedFirestoreLocalStorage();
-
-  // Try 1: Standard persistent local cache (IndexedDB based)
   try {
     return initializeFirestore(app, {
-      localCache: persistentLocalCache(),
+      localCache: persistentLocalCache({
+        tabManager: persistentMultipleTabManager(),
+        cacheSizeBytes: CACHE_SIZE_UNLIMITED,
+      }),
     });
-  } catch (err1) {
-    console.warn('Persistent local cache init failed, attempting cleanup fallback:', err1);
-    
-    // Purge any conflicting client keys
-    try {
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const k = localStorage.key(i);
-        if (k && k.includes('firestore')) {
-          localStorage.removeItem(k);
-        }
-      }
-    } catch (_) {}
-
-    // Try 2: Standard getFirestore
+  } catch (_) {
     try {
       return getFirestore(app);
-    } catch (err2) {
-      console.warn('Default getFirestore fallback failed:', err2);
+    } catch (e) {
+      console.warn('Firestore fallback initialization notice:', e);
       return getFirestore(app);
     }
   }

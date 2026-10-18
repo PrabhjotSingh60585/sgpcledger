@@ -17,9 +17,10 @@ import {
   QrCode, Copy, CheckCircle2, XCircle, Clock, IndianRupee, 
   Settings2, ExternalLink, RefreshCw, Smartphone, Share2,
   AlertTriangle, User, Calendar, Hash, CreditCard, Sparkles,
-  ShieldCheck, Check, KeyRound, Eye, EyeOff
+  ShieldCheck, Check, KeyRound, Eye, EyeOff, Landmark
 } from 'lucide-react';
 import type { OnlineFeePayment, Student } from '@/lib/types';
+import { CoupiBankAccountsManager } from './coupi-bank-accounts-manager';
 
 const INR = (n: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', minimumFractionDigits: 0 }).format(n);
 
@@ -634,28 +635,40 @@ export function OnlinePaymentPortal() {
                     </p>
                   </div>
 
-                  {/* Actions */}
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={testCoupiConnection}
-                      disabled={isTestingCoupi || !coupiApiUrl.trim()}
-                      className="flex-1 h-10 rounded-xl border-slate-200 text-xs font-black uppercase tracking-wider"
-                    >
-                      {isTestingCoupi ? <RefreshCw className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
-                      Test Ping
-                    </Button>
-                    <Button
-                      type="button"
-                      onClick={saveCoupiConfig}
-                      disabled={isSavingCoupi}
-                      className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider"
-                    >
-                      {isSavingCoupi ? 'Saving...' : '💾 Save COUPI'}
-                    </Button>
-                  </div>
-                </TabsContent>
+                    {/* Actions */}
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={testCoupiConnection}
+                        disabled={isTestingCoupi || !coupiApiUrl.trim()}
+                        className="flex-1 h-10 rounded-xl border-slate-200 text-xs font-black uppercase tracking-wider"
+                      >
+                        {isTestingCoupi ? <RefreshCw className="h-3.5 w-3.5 animate-spin mr-1" /> : null}
+                        Test Ping
+                      </Button>
+                      <Button
+                        type="button"
+                        onClick={saveCoupiConfig}
+                        disabled={isSavingCoupi}
+                        className="flex-1 h-10 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider"
+                      >
+                        {isSavingCoupi ? 'Saving...' : '💾 Save COUPI'}
+                      </Button>
+                    </div>
+
+                    {/* Integrated Receiving Bank & UPI Accounts Module */}
+                    <div className="pt-3 border-t border-slate-200 space-y-3">
+                      <div className="flex items-center gap-2">
+                        <Landmark className="h-4 w-4 text-emerald-600" />
+                        <div>
+                          <p className="text-xs font-black text-slate-900">Receiving Bank Accounts</p>
+                          <p className="text-[10px] text-muted-foreground">Manage accounts that receive online fee credits</p>
+                        </div>
+                      </div>
+                      <CoupiBankAccountsManager branchId={branchId} />
+                    </div>
+                  </TabsContent>
 
                 {/* RAZORPAY CONFIG */}
                 <TabsContent value="razorpay" className="space-y-4 m-0 focus-visible:ring-0">

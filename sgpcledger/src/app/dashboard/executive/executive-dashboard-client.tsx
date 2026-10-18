@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useState, useMemo, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { logAuditEvent } from '@/lib/audit-log';
@@ -127,12 +127,43 @@ export function ExecutiveDashboardClient() {
     }
   }, [currentUser, isExecutive, isSuperAdmin, currentUserProfile, db]);
 
+  const searchParams = useSearchParams();
+  const tabParam = searchParams?.get('tab');
+
   // Filters & State
   const [selectedBranchId, setSelectedBranchId] = useState<string>('ALL');
   const [selectedFy, setSelectedFy] = useState<string>(() => getFiscalYear());
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
   const [activeMainTab, setActiveMainTab] = useState<'financials' | 'academics' | 'approvals'>('financials');
   const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'fees' | 'trial-balance' | 'balance-sheet' | 'income-exp' | 'cash-bank' | 'budget' | 'institutions'>('overview');
+
+  // Sync tabParam from URL query to corresponding mainTab and subTab
+  useEffect(() => {
+    if (!tabParam) return;
+    if (tabParam === 'approvals') {
+      setActiveMainTab('approvals');
+    } else if (tabParam === 'academics') {
+      setActiveMainTab('academics');
+    } else if (tabParam === 'salary-audit') {
+      setActiveMainTab('approvals');
+      setApprovalModuleGroup('Salary');
+    } else if (tabParam === 'advances') {
+      setActiveMainTab('approvals');
+      setApprovalModuleGroup('Advance');
+    } else if (tabParam === 'budgets') {
+      setActiveMainTab('financials');
+      setFinancialSubTab('budget');
+    } else if (tabParam === 'purchase-orders') {
+      setActiveMainTab('approvals');
+      setApprovalModuleGroup('Procurement');
+    } else if (tabParam === 'all-reports') {
+      setActiveMainTab('financials');
+      setFinancialSubTab('overview');
+    } else if (tabParam === 'dashboard') {
+      setActiveMainTab('financials');
+      setFinancialSubTab('overview');
+    }
+  }, [tabParam]);
 
   // Approvals State
   const [approvalStatusFilter, setApprovalStatusFilter] = useState<'all' | 'Pending' | 'Approved' | 'Rejected' | 'Sent Back'>('Pending');

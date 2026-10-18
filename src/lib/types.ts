@@ -28,6 +28,7 @@ export type TeamMember = {
   createdBy: string;
   branchId: string;
   assignedDuties?: { [key: string]: boolean };
+  granularPermissions?: GranularPermissionMap;
   signatureURL?: string;
   assignedPresetId?: string;
   mustChangePassword?: boolean;
@@ -42,6 +43,8 @@ export type TeamMember = {
   linkedEmployeeDocId?: string;
   twoFactorEnabled?: boolean;
   branchCode?: string;
+  verificationStatus?: 'verified' | 'pending_verification' | 'unlinked';
+  verificationRemarks?: string;
 };
 
 export type NotificationType = 'info' | 'success' | 'warning' | 'error';
@@ -78,7 +81,13 @@ export type AuditAction =
   | 'ADMIN_DISABLED'
   | 'CONFIG_CHANGED'
   | 'MFA_ENABLED'
-  | 'MFA_DISABLED';
+  | 'APPROVAL_DECISION'
+  | 'EXECUTIVE_ACCESS'
+  | 'EXECUTIVE_RECORD_CREATED'
+  | 'EXECUTIVE_RECORD_EDITED'
+  | 'EXECUTIVE_APPROVAL_GRANTED'
+  | 'EXECUTIVE_APPROVAL_REJECTED'
+  | 'EXECUTIVE_APPROVAL_RETURNED';
 
 export type AuditLogEntry = {
   id: string;
@@ -101,6 +110,8 @@ export type Branch = {
   id: string;
   branchId: string;
   branchName: string;
+  name?: string;
+  city?: string;
   branchType: 'Gurdwara' | 'Hospital' | 'School/College' | 'Section Office' | 'Store Depot' | 'Other';
   contactEmail?: string;
   contactPhone?: string;
@@ -126,8 +137,8 @@ export type UserProfile = {
   photoURL?: string;
   signatureURL?: string;
   subheader?: string;
-  role?: 'superadmin' | 'super-admin' | 'admin' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff';
-  secondaryRole?: 'none' | 'superadmin' | 'admin' | 'branch' | 'user';
+  role?: 'superadmin' | 'super-admin' | 'admin' | 'executive' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff';
+  secondaryRole?: 'none' | 'superadmin' | 'admin' | 'executive' | 'branch' | 'user';
   designation?: string;
   staffCategory?: string;
   employeeId?: string;
@@ -138,6 +149,8 @@ export type UserProfile = {
   governedBranchIds?: string[];
   createdBy?: string;
   assignedPresetId?: string;
+  signupCode?: string;
+  signupRedeemedAt?: string;
   mustChangePassword?: boolean;
   isTemporaryPassword?: boolean;
   temporaryPassword?: string;
@@ -171,6 +184,7 @@ export type UserProfile = {
   };
   keyboardShortcuts?: ShortcutConfigItem[];
   assignedDuties?: { [key: string]: boolean };
+  granularPermissions?: GranularPermissionMap;
   dutyMatrix?: {
     canApproveSalaries?: boolean;
     canDisbursePayments?: boolean;
@@ -182,6 +196,8 @@ export type UserProfile = {
   };
   subAdminScope?: 'Finance Admin' | 'HR & Payroll Admin' | 'Store & Inventory Admin' | 'None';
   linkedEmployeeDocId?: string;
+  verificationStatus?: 'verified' | 'pending_verification' | 'unlinked';
+  verificationRemarks?: string;
   gmailAuthorized?: boolean;
   gmailEmail?: string;
   gmailAccessToken?: string;
@@ -227,11 +243,14 @@ export type Party = {
   id: string;
   name: string;
   type: 'Staff' | 'Vendor' | 'Department' | 'School' | 'College' | 'Budget Head' | 'Grant';
+  category?: string;
   userId: string;
   branchId: string;
   email?: string;
   phoneNumber?: string;
   address?: string;
+  gstin?: string;
+  pan?: string;
   srNo?: number;
   parentId?: string | null;
   nature?: 'Income' | 'Expense';
@@ -240,7 +259,64 @@ export type Party = {
   isLocked?: boolean;
   isActive?: boolean;
   status?: 'Pending' | 'Approved' | 'Rejected';
+  // Enhanced Grant Hub Master Attributes
+  sanctionedAmount?: number;
+  receivedAmount?: number;
+  allocatedAmount?: number;
+  committedAmount?: number;
+  fundingSource?: string;
+  sanctionRef?: string;
+  sanctionDate?: string;
+  fiscalYear?: string;
+  validityFrom?: string;
+  validityTo?: string;
+  restrictions?: string[];
+  eligibleBranches?: string[];
+  eligibleDepartments?: string[];
+  grantClassification?: 'Restricted' | 'Unrestricted' | 'Endowment' | 'Special Project';
+  ucRequired?: boolean;
+  ucStatus?: 'Pending' | 'In Progress' | 'Submitted' | 'Verified';
+  grantStatus?: 'Active' | 'Inactive' | 'Exhausted' | 'Expired' | 'Suspended';
 };
+
+export interface GrantAllocation {
+  id: string;
+  grantId: string;
+  grantName: string;
+  targetBranchId: string;
+  targetBranchName: string;
+  allocationAmount: number;
+  allocationDate: string;
+  purpose: string;
+  budgetHeadId?: string;
+  sanctionRef?: string;
+  approvedBy: string;
+  approvedByName?: string;
+  effectiveFiscalYear: string;
+  status: 'Active' | 'Reversed' | 'Expired';
+  notes?: string;
+  createdAt: string;
+}
+
+export interface GrantBalanceBreakdown {
+  grantId: string;
+  grantName: string;
+  classification: string;
+  sanctionedAmount: number;
+  receivedAmount: number;
+  allocatedAmount: number;
+  unallocatedAmount: number;
+  committedAmount: number; // approved unpaid permissions/POs
+  pendingPermissionsAmount: number; // pending requests
+  actualExpenditure: number; // realized posted expenses
+  paymentsMade: number; // paid expenses & POs
+  unspentCashBalance: number; // receivedAmount - paymentsMade
+  availableUncommittedBalance: number; // receivedAmount - committedAmount - actualExpenditure
+  billsAwaitingVerification: number;
+  unverifiedAmount: number;
+  paymentsAwaitingAuthorization: number;
+  isOvercommitted: boolean;
+}
 
 export type AdvanceProof = {
   dataUrl: string;
@@ -261,7 +337,10 @@ export type Advance = {
   amount: number;
   approvedAmount?: number;
   adjustedAmount: number;
-  status: 'Draft' | 'IN_SUMMARY' | 'Approved' | 'Rejected' | 'Closed' | 'Pending';
+  status: 'Draft' | 'IN_SUMMARY' | 'Approved' | 'Rejected' | 'Closed' | 'Pending' | 'Returned for Correction';
+  remarks?: string;
+  approvedBy?: string;
+  approvedAt?: string;
   userId: string;
   branchId: string;
   bankAccountId?: string;
@@ -295,6 +374,11 @@ export type Expense = {
   letterNo?: string;
   createdBy: string;
   isLocked?: boolean;
+  grantId?: string;
+  grantName?: string;
+  purchasePermissionId?: string;
+  verifiedGrnNumber?: string;
+  linkedApprovalId?: string;
 };
 
 export type Bill = {
@@ -309,6 +393,8 @@ export type Bill = {
   status: 'Pending' | 'Passed' | 'Rejected';
 };
 
+export type BankSyncStatus = 'LIVE' | 'STALE' | 'NOT_CONNECTED' | 'SYNC_FAILED' | 'MANUAL_STATEMENT';
+
 export type BankDetail = {
     id: string;
     userId: string;
@@ -317,6 +403,22 @@ export type BankDetail = {
     accountHolderName: string;
     accountNumber: string;
     ifscCode: string;
+    openingBalance?: number;
+    // Bank Authoritative Verification & Sync Metadata
+    connectionStatus?: 'Connected' | 'Not Connected' | 'Degraded' | 'Pending Approval';
+    syncStatus?: BankSyncStatus;
+    bankReportedAvailableBalance?: number | null;
+    bankReportedLedgerBalance?: number | null;
+    bankReportedCurrency?: string;
+    bankDataTimestamp?: string | null;
+    lastSuccessfulSync?: string | null;
+    syncErrorMessage?: string | null;
+    provider?: 'AXIS_CORPORATE' | 'HDFC_CORPORATE' | 'MANUAL' | 'NONE';
+    corporateClientId?: string;
+    channelId?: string;
+    isEncryptedCredentialsConfigured?: boolean;
+    unreconciledDifference?: number;
+    internalCalculatedBalance?: number;
 };
 
 export type Transaction = (Advance & { type: 'advance' }) | (Expense & { type: 'expense' });
@@ -459,7 +561,7 @@ export type Increment = {
   extraBenefits?: ExtraBenefit[];
   extraBenefitsTotal?: number;
   newGrossAmount?: number;
-  status?: 'Pending' | 'Approved' | 'Rejected';
+  status?: 'Pending' | 'Approved' | 'Rejected' | 'Returned for Correction';
   isApproved?: boolean;
   approvedBy?: string;
   approvedByName?: string;
@@ -494,6 +596,7 @@ export type Employee = {
   status: 'Active' | 'Inactive';
   createdBy: string;
   branchId: string;
+  branchCode?: string;
   userId?: string;
   accountNumber?: string;
   ifscCode?: string;
@@ -572,7 +675,53 @@ export type Employee = {
   previousExperience?: string;
   remarks?: string;
   dossierStatus?: 'Draft' | 'Submitted' | 'Approved' | 'Review';
+  verificationStatus?:
+    | 'Unverified'
+    | 'Staff ID Required'
+    | 'Invitation Sent'
+    | 'Awaiting Staff Submission'
+    | 'Pending HR Verification'
+    | 'Returned by HR'
+    | 'Pending Branch Verification'
+    | 'Returned by Branch'
+    | 'Fully Verified'
+    | 'Rejected'
+    | 'verified' // legacy
+    | 'pending_verification' // legacy
+    | 'unlinked'; // legacy
+  verificationStage?: 'Roster' | 'Staff_ID' | 'HR_Verification' | 'Branch_Verification' | 'Fully_Verified' | 'Rejected';
+  verificationRemarks?: string;
+  staffId?: string; // Canonical Staff ID code (e.g. SGPC-EMP-1001)
+  invitationStatus?: 'Not Sent' | 'Invitation Sent' | 'Accepted' | 'Expired';
+  invitationSentAt?: string;
+  staffSubmittedAt?: string;
+  hrVerifiedBy?: string;
+  hrVerifiedByName?: string;
+  hrVerifiedAt?: string;
+  hrRemarks?: string;
+  branchVerifiedBy?: string;
+  branchVerifiedByName?: string;
+  branchVerifiedAt?: string;
+  branchRemarks?: string;
+  verificationAuditTrail?: {
+    action: string;
+    performedBy: string;
+    performedByName?: string;
+    timestamp: string;
+    fromStatus?: string;
+    toStatus: string;
+    remarks?: string;
+  }[];
   eightyNineDayCycles?: EightyNineDayCycle[];
+  // Branch-Prefixed Staff Signup Code
+  signupCode?: string;
+  signupStatus?: 'Not Registered' | 'Registered' | 'Inactive';
+  signupRedeemedAt?: string;
+  signupRedeemedBy?: string;
+  // Branch-Configured Permission Matrix
+  assignedDuties?: { [key: string]: boolean };
+  assignedPresetId?: string;
+  granularPermissions?: GranularPermissionMap;
 };
 
 export type Salary = {
@@ -608,7 +757,8 @@ export type Salary = {
   otherDeductions: number;
   netSalary: number;
   netPayable?: number;
-  status: 'draft' | 'review' | 'submitted' | 'approved' | 'pending';
+  status: 'draft' | 'review' | 'submitted' | 'approved' | 'pending' | 'rejected' | 'returned_for_correction';
+  auditRemarks?: string;
   isLocked?: boolean;
   pendingReason?: string | null;
   createdBy: string;
@@ -929,15 +1079,36 @@ export type PurchaseOrder = {
   assignedToUserIds?: string[];
   createdAt: string;
   createdBy: string;
-  status: 'Draft' | 'Submitted' | 'Approved by Branch' | 'With Purchase Committee' | 'With Store' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin';
+  status: 'Draft' | 'Submitted' | 'Approved by Branch' | 'With Purchase Committee' | 'With Store' | 'Rejected by Branch' | 'Paid' | 'Closed' | 'Pending Bill Review' | 'Awaiting Final Approval' | 'Approved' | 'Rejected by Admin' | 'Returned for Correction';
   items: { id: string; name: string; quantity: number; weight?: string; length?: string; estimatedAmount: number }[];
   purpose: string;
   documents: { id: string; stage: string; type: string; url: string; uploadedBy: string; uploadedAt: string; fileName: string }[];
-  purchaseDetails?: { vendorId: string; billNumber: string; purchaseDate: string; items: { poItemId: string; name: string; quantity: number; rate: number }[] };
+  purchaseDetails?: {
+    vendorId: string;
+    billNumber: string;
+    purchaseDate: string;
+    items: { poItemId: string; name: string; quantity: number; rate: number }[];
+    // GST, TDS & Tax Compliance (Items 6 & 7)
+    gstin?: string;
+    taxableValue?: number;
+    cgst?: number;
+    sgst?: number;
+    igst?: number;
+    cess?: number;
+    tdsApplicable?: boolean;
+    tdsSection?: string;
+    tdsRate?: number;
+    tdsAmount?: number;
+    totalBillAmount?: number;
+    taxExemptionReason?: string;
+  };
   storeDetails?: { receivedAt: string; grnNumber: string; items: { poItemId: string; name: string; receivedQuantity: number; notes: string }[] };
   reviewDetails?: { reviewedBy: string; reviewedAt: string; notes: string };
   approvalDetails?: { approvedBy: string; approvedAt: string; remarks: string };
   paymentDetails?: { paidBy: string; paidAt: string; mode: 'Cash' | 'Bank'; transactionRef: string; bankAccountId?: string };
+  grantId?: string;
+  grantName?: string;
+  purchasePermissionId?: string;
 };
 
 export type PurchasePermission = {
@@ -946,10 +1117,29 @@ export type PurchasePermission = {
   branchId: string;
   grantId: string;
   permissionDate: string;
-  items: { id: string; name: string; quantity: number; rate: number; amount: number }[];
+  items: { id: string; name: string; quantity: number; rate: number; amount: number; receivedQty?: number }[];
   totalAmount: number;
   utilizedAmount: number;
-  status: 'Pending' | 'Approved' | 'Utilized' | 'Cancelled';
+  status: 'Pending' | 'Approved' | 'Utilized' | 'Cancelled' | 'Rejected' | 'Under Audit';
+  // Enhanced Grant-to-Permission Linkages
+  purpose?: string;
+  department?: string;
+  category?: string;
+  requestedBy?: string;
+  requestedByName?: string;
+  approvedBy?: string;
+  approvedAt?: string;
+  rejectionReason?: string;
+  linkedApprovalRequestId?: string;
+  linkedPoId?: string;
+  linkedCommunicationId?: string;
+  linkedLetterNo?: string;
+  quotations?: { vendorName: string; amount: number; fileUrl?: string; isSelected?: boolean }[];
+  verifiedBillNo?: string;
+  verifiedAmount?: number;
+  verificationStatus?: 'Unverified' | 'Partial' | 'Verified' | 'Disputed';
+  verificationOfficer?: string;
+  verificationDate?: string;
 };
 
 export type DispatchLetter = {
@@ -988,6 +1178,8 @@ export type DispatchLetter = {
   customLetterheadImage?: string;
   branchLogo?: string;
   useBranchLogo?: boolean;
+  confidential?: boolean;
+  urgent?: boolean;
 };
 
 export type ReceiptLetter = {
@@ -1006,7 +1198,7 @@ export type ReceiptLetter = {
 
 export type OfficialCommunication = {
   id: string;
-  category: 'Purchasing Approval' | 'Appointment Letter' | 'General Memo' | 'Leave Forwarding' | 'Notice' | 'Other';
+  category: 'Purchasing Approval' | 'Appointment Letter' | 'General Memo' | 'Leave Forwarding' | 'Notice' | 'Grant Sanction' | 'Grant Allocation' | 'Grant Permission' | 'Grant UC' | 'Other';
   subject: string;
   content: string;
   senderId: string; // branchId or 'HEAD_OFFICE'
@@ -1022,6 +1214,10 @@ export type OfficialCommunication = {
   fileType?: string;
   createdAt: string;
   createdBy: string;
+  grantId?: string;
+  grantName?: string;
+  purchasePermissionId?: string;
+  amount?: number;
   replies: {
     id: string;
     senderId: string;
@@ -1058,6 +1254,7 @@ export type BankStatementTransaction = {
   amount: number;
   type: 'Deposit' | 'Withdrawal';
   isMatched: boolean;
+  isReconciled?: boolean;
   reconciliationItemIds: string[];
 };
 
@@ -1104,6 +1301,18 @@ export type ReconciliationItem = {
   isResolved: boolean;
 };
 
+export type ChequeStatus =
+  | 'Issued'
+  | 'Deposited'
+  | 'Presented'
+  | 'Pending'
+  | 'Pending Clearance'
+  | 'Cleared'
+  | 'Bounced'
+  | 'Cancelled'
+  | 'Stale'
+  | 'Reconciliation Required';
+
 export type Cheque = {
   id: string;
   userId: string;
@@ -1114,11 +1323,43 @@ export type Cheque = {
   amount: number;
   partyId: string;
   bankName: string;
-  status: 'Pending' | 'Cleared' | 'Bounced' | 'Cancelled';
+  status: ChequeStatus;
   image?: { url: string; fileName: string; fileType: string };
   linkedTransactionId?: string;
   createdAt: string;
-}
+  // Enhanced Bank Reconciliation Links & Metadata
+  bankAccountId?: string;
+  accountNumberMasked?: string;
+  payeeOrPayerName?: string;
+  voucherRef?: string;
+  receiptRef?: string;
+  clearingDate?: string;
+  bankTransactionRef?: string;
+  bankStatementTransactionId?: string;
+  verificationSource?: 'BANK_STATEMENT_AUTO' | 'BANK_API_DIRECT' | 'MANUAL_OFFICIAL_OVERRIDE' | 'PENDING';
+  lastVerifiedAt?: string;
+  verifiedBy?: string;
+  verifiedByName?: string;
+  auditTrail?: {
+    action: string;
+    fromStatus?: string;
+    toStatus: string;
+    timestamp: string;
+    performedBy: string;
+    performedByName?: string;
+    referenceEvidence?: string;
+    notes?: string;
+  }[];
+  ambiguousMatches?: {
+    transactionId: string;
+    date: string;
+    amount: number;
+    description: string;
+    ref?: string;
+    confidence: 'HIGH' | 'MEDIUM' | 'LOW';
+    matchReason: string;
+  }[];
+};
 
 export type StationerySet = {
     id: string;
@@ -1154,6 +1395,8 @@ export type Student = {
     branchId: string;
     stream?: string;
     rollNo?: string;
+    rollNumber?: string;
+    currentClass?: string;
     fatherPhone?: string;
     fatherEmail?: string;
     motherName?: string;
@@ -1194,6 +1437,9 @@ export type ClassFee = {
     srNo?: number;
     fees: { headId: string; headName: string; amount: number }[];
     collections: { month: string; amount: number }[];
+    tuitionFee?: number;
+    annualCharges?: number;
+    admissionFee?: number;
     inChargeStaffIds?: string[];
     branchId: string;
 };
@@ -1226,7 +1472,10 @@ export type StudentReceipt = {
     studentId: string;
     branchId: string;
     receiptNo: string;
+    receiptNumber?: string;
+    receiptDate?: string;
     amount: number;
+    amountPaid?: number;
     balanceAmount: number;
     mode: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online' | string;
     receivedOn: string;
@@ -1252,6 +1501,7 @@ export type StudentReceipt = {
     admissionNo?: string;
     className?: string;
     section?: string;
+    createdAt?: string;
 };
 
 export type OnlineFeePayment = {
@@ -1266,11 +1516,17 @@ export type OnlineFeePayment = {
     payerPhone: string;
     paymentDate: string;
     screenshotUrl?: string;
-    status: 'pending' | 'verified' | 'rejected';
-    gateway?: 'razorpay' | 'upi';
+    status: 'pending' | 'verified' | 'rejected' | 'failed' | 'expired' | 'cancelled';
+    gateway?: 'razorpay' | 'upi' | 'coupi';
     razorpayOrderId?: string;
     razorpayPaymentId?: string;
     razorpaySignature?: string;
+    coupiPaymentId?: string;
+    coupiOrderId?: string;
+    checkoutUrl?: string;
+    currency?: string;
+    amountPaise?: number;
+    payerEmail?: string;
     verifiedBy?: string;
     verifiedAt?: string;
     rejectionReason?: string;
@@ -1308,7 +1564,6 @@ export type StaffDocument = {
   branchId: string;
   employeeId?: string;
   staffUserId?: string;
-  staffId?: string;
   staffName: string;
   staffEmail?: string;
   designation?: string;
@@ -1572,6 +1827,10 @@ export type FiscalBudget = {
   hardStop: boolean;
   quarterlyLimits?: { q1?: number; q2?: number; q3?: number; q4?: number };
   notes?: string;
+  status?: 'Draft' | 'Submitted' | 'Approved' | 'Rejected' | 'Returned for Correction';
+  remarks?: string;
+  approvedBy?: string;
+  approvedAt?: string;
   updatedAt: string;
   updatedBy: string;
 };
@@ -1586,7 +1845,7 @@ export type WorkflowApprovalStep = {
 export type WorkflowDefinition = {
   id: string;
   branchId: string;
-  module: 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure';
+  module: 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Grant' | 'Other';
   title: string;
   minAmount: number;
   maxAmount?: number;
@@ -1598,14 +1857,18 @@ export type WorkflowDefinition = {
 export type ApprovalRequest = {
   id: string;
   branchId: string;
-  module: 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure';
+  module: 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Grant' | 'Other';
   referenceId: string;
   referenceTitle: string;
   amount: number;
   requestedBy: string;
   requestedByName: string;
   currentStepIndex: number;
-  status: 'Pending' | 'Approved' | 'Rejected';
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Sent Back';
+  grantId?: string;
+  grantName?: string;
+  grantSanctionRef?: string;
+  availableGrantBalance?: number;
   history: {
     stepIndex: number;
     stepRole: string;
@@ -1627,6 +1890,75 @@ export type ApprovalRequest = {
  * Only Super Admin can write to this document.
  */
 export type UserPermissionOverrides = Record<string, Record<string, boolean>>;
+
+/**
+ * Granular Read, Write, Edit permissions for modules and submodules.
+ * - read: View information, tables, and reports only
+ * - write: Create and submit new records
+ * - edit: Update existing records
+ */
+export type ReadWriteEditPermissions = {
+  read: boolean;
+  write: boolean;
+  edit: boolean;
+};
+
+/**
+ * Maps moduleId -> subModuleId -> ReadWriteEditPermissions
+ */
+export type GranularPermissionMap = Record<string, Record<string, ReadWriteEditPermissions>>;
+
+/**
+ * Per-branch module permission boundaries configured by Admin.
+ * Stored in Firestore at system_settings/branch_permission_boundaries.
+ * Structure: { [branchId]: GranularPermissionMap }
+ */
+export type BranchPermissionBoundaries = Record<string, GranularPermissionMap>;
+
+/**
+ * Per-user granular module permissions assigned by Branch within Admin boundaries.
+ * Stored in Firestore at system_settings/user_granular_permissions or on UserProfile.granularPermissions.
+ * Structure: { [userId]: GranularPermissionMap }
+ */
+export type UserGranularPermissions = Record<string, GranularPermissionMap>;
+
+/**
+ * Executive Role Module Access Configuration:
+ * Explicitly separates general record Read, Write, and Edit access from Approval & Finalization actions.
+ */
+export type ExecutiveModuleAccess = {
+  moduleId: string;
+  canRead: boolean;
+  canWrite: boolean;
+  canEdit: boolean;
+  canApprove: boolean;
+  canReject: boolean;
+  canReturnForCorrection: boolean;
+  canFinalize: boolean; // Reserved for Super Admin signoff unless explicitly delegated
+  sensitivePayrollAllowed: boolean;
+};
+
+/**
+ * Detailed audit payload for Executive data edits and workflow decisions.
+ * Logs user ID, timestamp, previous value, updated value, and authorization notes.
+ */
+export type ExecutiveAuditRecord = {
+  id: string;
+  timestamp: string;
+  executiveUserId: string;
+  executiveEmail: string;
+  executiveName: string;
+  branchId: string;
+  branchName?: string;
+  actionType: 'READ' | 'CREATE' | 'EDIT' | 'APPROVE' | 'REJECT' | 'RETURN_FOR_CORRECTION';
+  module: string;
+  resourceId: string;
+  resourceType: string;
+  previousValue?: Record<string, any> | null;
+  updatedValue?: Record<string, any> | null;
+  remarks?: string;
+  ipAddress?: string;
+};
 
 export type ApiKey = {
   id: string;
@@ -1864,54 +2196,388 @@ export type SurveyResponse = {
   submittedAt?: string;
 };
 
-export type FeedbackCategory = 'Institutional Issue' | 'Grievance / Complaint' | 'Workplace Environment' | 'Suggestion / Improvement' | 'Harassment / Safety' | 'General Query' | 'Developer Feedback / Suggestion';
-export type FeedbackPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
-export type FeedbackStatus = 'Pending' | 'In Review' | 'Resolved' | 'Closed';
+// ---------------------------------------------------------------------------
+// TIMETABLE & ACADEMIC SCHEDULING
+// ---------------------------------------------------------------------------
+export type DayOfWeek = 'Monday' | 'Tuesday' | 'Wednesday' | 'Thursday' | 'Friday' | 'Saturday';
 
-export type StaffFeedback = {
+export type SubjectCategory = 'Core Academic' | 'Science & Lab' | 'Languages' | 'Divinity & Moral Science' | 'Vocational & Computer' | 'Sports & Co-Curricular' | 'Other';
+
+export type AcademicSubject = {
   id: string;
-  staffUserId: string; // auth uid
-  staffEmployeeId?: string; // roster employee ID
-  staffName: string;
-  staffDesignation?: string;
-  staffEmail?: string;
-  staffPhone?: string;
+  name: string;
+  code?: string;
+  category: SubjectCategory;
+  branchId?: string;
+  isElective?: boolean;
+};
+
+export type TimetablePeriod = {
+  id: string;
+  branchId?: string;
+  periodNumber: number;
+  periodName?: string; // e.g. "Period 1", "Zero Period", "Recess"
+  startTime: string; // "08:30"
+  endTime: string;   // "09:15"
+  day: DayOfWeek;
+  classId: string;
+  className: string;
+  section?: string;
+  subject: string;
+  subjectCategory?: SubjectCategory;
+  teacherId?: string; // employeeId or user uid
+  teacherName?: string;
+  roomNumber?: string;
+  isSubstitution?: boolean;
+  substitutionTeacherId?: string;
+  substitutionTeacherName?: string;
+  substitutionReason?: string;
+  notes?: string;
+};
+
+export type TimetableSchedule = {
+  id: string;
+  branchId: string;
+  title: string; // e.g. "Session 2025-26 Master Schedule"
+  academicYear: string;
+  periods: TimetablePeriod[];
+  effectiveFrom: string;
+  effectiveTo?: string;
+  createdAt: string;
+  updatedAt: string;
+  status: 'Draft' | 'Active' | 'Archived';
+};
+
+// ---------------------------------------------------------------------------
+// DIGITAL DIARY (TEACHER & STUDENT / BRANCH)
+// ---------------------------------------------------------------------------
+export type DigitalDiaryEntry = {
+  id: string;
   branchId: string;
   branchName?: string;
-  submitterRole?: string; // 'branch_admin' | 'staff' | 'student' | 'admin'
-  targetStaffId?: string; // if reporting/complaining about a particular staff member
-  targetStaffName?: string; // name of that particular staff member
-  category: FeedbackCategory;
-  priority: FeedbackPriority;
+  date: string; // YYYY-MM-DD
+  classId?: string;
+  class?: string;
+  className?: string;
+  section?: string;
   subject: string;
-  description: string;
-  attachmentUrl?: string; // document/evidence data URL or link
-  attachmentName?: string; // document file name
-  isAnonymous?: boolean;
-  status: FeedbackStatus;
-  adminResponse?: string;
-  respondedBy?: string;
-  respondedAt?: string;
+  teacherId: string;
+  teacherName: string;
+  topicCovered: string;
+  homeworkAssigned: string;
+  submissionDeadline?: string;
+  remarks?: string;
+  attachments?: ({ name: string; url: string; type?: string } | string)[];
+  lectureCompleted?: boolean;
+  status: 'Published' | 'Draft' | 'published' | 'draft';
+  createdAt: string;
+  updatedAt?: string;
+};
+
+// ---------------------------------------------------------------------------
+// STUDENT & STAFF ID CARDS
+// ---------------------------------------------------------------------------
+export type IdCardTemplate = {
+  id: string;
+  branchId: string;
+  targetType: 'Student' | 'Staff';
+  templateName: string;
+  layout: 'Vertical' | 'Horizontal';
+  primaryColor: string;
+  accentColor: string;
+  institutionName: string;
+  institutionSubtitle?: string;
+  showQrCode: boolean;
+  showBarcode: boolean;
+  showBloodGroup: boolean;
+  showEmergencyContact: boolean;
+  showTransportRoute: boolean;
+  signatoryTitle: string;
+  authorizedSignatoryUrl?: string;
+  logoUrl?: string;
+  isDefault?: boolean;
+  createdAt: string;
+};
+
+export type GeneratedIdCard = {
+  id: string;
+  branchId: string;
+  branchName?: string;
+  targetType: 'Student' | 'Staff' | 'student' | 'staff';
+  targetId?: string; // studentId or employeeId
+  holderId?: string;
+  holderName?: string;
+  name?: string;
+  identifier?: string; // Admission No or Biometric/Staff ID
+  classNameOrDesignation?: string;
+  classOrDesignation?: string;
+  rollNoOrEmpCode?: string;
+  fatherOrHusbandName?: string;
+  phoneNumber?: string;
+  emergencyPhone?: string;
+  emergencyContact?: string;
+  bloodGroup?: string;
+  address?: string;
+  photoUrl?: string;
+  validThrough?: string;
+  validUpto?: string;
+  routeAssigned?: string;
+  issuedAt?: string;
+  qrCodeData?: string;
+  status: 'Issued' | 'Expired' | 'Revoked' | 'active' | 'expired' | 'revoked';
+};
+
+// ---------------------------------------------------------------------------
+// BUS PASS / TRANSPORT PASS
+// ---------------------------------------------------------------------------
+export type BusPass = {
+  id: string;
+  passNumber: string; // e.g. "PASS-2026-0042"
+  branchId: string;
+  branchName?: string;
+  targetType: 'Student' | 'Staff' | 'student' | 'staff';
+  targetId?: string;
+  holderId?: string;
+  holderName?: string;
+  name?: string;
+  identifier?: string; // Admission No or Staff ID
+  classNameOrDesignation?: string;
+  classOrDesignation?: string;
+  photoUrl?: string;
+  vehicleRegistration?: string;
+  vehicleModel?: string;
+  busNumber?: string;
+  seatNumber?: string;
+  pickupStop?: string;
+  dropStop?: string;
+  routeId?: string;
+  routeName?: string;
+  routeNumber?: string;
+  stopName?: string;
+  tripType?: 'Both Ways' | 'Morning Only' | 'Afternoon Only';
+  fareAmount: number;
+  paymentStatus?: 'Paid' | 'Pending' | 'Exempt';
+  fareStatus?: 'paid' | 'pending' | 'exempt' | 'Paid' | 'Pending' | 'Exempt';
+  validFrom: string;
+  validUntil?: string;
+  validUpto?: string;
+  qrCodeData?: string;
+  status: 'Active' | 'Expired' | 'Suspended' | 'active' | 'expired' | 'suspended';
+  issuedAt?: string;
+  issuedBy?: string;
+  emergencyPhone?: string;
+};
+
+// ---------------------------------------------------------------------------
+// INSTITUTIONAL CERTIFICATES (BONAFIDE, CHARACTER, TRANSFER, MERIT, SERVICE)
+// ---------------------------------------------------------------------------
+export type CertificateType = 
+  | 'Bonafide Certificate' 
+  | 'Character Certificate' 
+  | 'Transfer Certificate (TC)' 
+  | 'Date of Birth Certificate' 
+  | 'Merit & Achievement Certificate' 
+  | 'Fee Concession Certificate'
+  | 'Experience / Service Certificate'
+  | 'No Objection Certificate (NOC)'
+  | 'bonafide'
+  | 'character'
+  | 'transfer'
+  | 'service';
+
+export type CertificateTemplate = {
+  id: string;
+  branchId?: string;
+  name?: string;
+  title: string;
+  certificateType: CertificateType;
+  headerTitle?: string;
+  headerSubtitle?: string;
+  bodyTemplate: string; // supports {{name}}, {{fatherName}}, {{admissionNo}}, {{class}}, {{session}}, {{conduct}}, {{date}}
+  signatory1Title?: string;
+  signatory2Title?: string;
+  signatory3Title?: string;
+  signatoryName?: string;
+  signatoryTitle?: string;
+  hasQrVerification?: boolean;
+  showSeal?: boolean;
+  borderStyle?: 'Ornate' | 'Modern' | 'Minimalist' | 'Classic SGPC Gold';
+  createdAt?: string;
+  status?: 'Draft' | 'Issued' | 'Revoked' | 'approved';
+};
+
+export type IssuedCertificate = {
+  id: string;
+  certificateNumber: string; // e.g. "SGPC/CERT/2026/014"
+  branchId: string;
+  branchName?: string;
+  templateId?: string;
+  title?: string;
+  certificateType: CertificateType;
+  targetType?: 'Student' | 'Staff';
+  recipientType?: 'student' | 'staff' | 'Student' | 'Staff';
+  targetId?: string;
+  recipientId?: string;
+  recipientName: string;
+  fatherOrHusbandName?: string;
+  motherName?: string;
+  admissionNoOrStaffId?: string;
+  classOrDesignation?: string;
+  classOrDepartment?: string;
+  academicSession?: string;
+  dateOfBirth?: string;
+  conduct?: 'Excellent' | 'Good' | 'Satisfactory';
+  leavingReason?: string;
+  purpose?: string;
+  issueDate: string;
+  validUntil?: string;
+  renderedContent?: string;
+  issuedByName?: string;
+  issuedByRole?: string;
+  signatoryName?: string;
+  signatoryTitle?: string;
+  status: 'Issued' | 'Draft' | 'Revoked' | 'approved';
+  qrVerificationCode?: string;
+  qrCodeData?: string;
+};
+
+export type CommunicationRequestPurpose =
+  | 'Permission Request'
+  | 'Purchase Approval'
+  | 'Duty Assignment / Duty Permission'
+  | 'Information / Intimation'
+  | 'Official Reply / Compliance Report'
+  | 'Action Required'
+  | 'General Correspondence'
+  | 'Survey / Form Assignment';
+
+export type BranchLetterheadTemplate = {
+  id: string;
+  branchId: string;
+  branchName: string;
+  version: number;
+  isActive: boolean;
+  effectiveDate: string;
+  templateType: 'custom_image' | 'pdf' | 'docx' | 'standard_branding';
+  letterheadImageUrl?: string;
+  branchLogoUrl?: string;
+  orgName: string;
+  branchDetails: string;
+  address: string;
+  contact: string;
+  topMargin: number;
+  bottomMargin: number;
+  leftMargin: number;
+  rightMargin: number;
+  refPlacement: 'left' | 'right';
+  datePlacement: 'left' | 'right';
+  signatory1: string;
+  signatory2: string;
+  signatory3: string;
+  uploadedBy: string;
+  uploadedByName?: string;
   createdAt: string;
   updatedAt: string;
 };
 
-export type StaffNotice = {
+export type OfficialWorkflowStatus =
+  | 'Pending Approval' // Pending Approval — Official Response Awaited
+  | 'Under Review'
+  | 'More Info Required'
+  | 'Returned for Correction'
+  | 'On Hold'
+  | 'Approved'
+  | 'Rejected'
+  | 'Execution Pending'
+  | 'Work in Progress'
+  | 'Completion Submitted'
+  | 'Completed'
+  | 'Cancelled';
+
+export type OfficialWorkflowRequest = {
   id: string;
-  title: string;
-  content: string;
-  noticeType: 'Official Letter' | 'Memo' | 'Warning Notice' | 'Circular' | 'Appreciation';
-  targetStaffId?: string; // specific staff member ID or 'all'
-  targetStaffName?: string;
-  targetBranchId: string; // branch ID or 'all'
-  senderId: string;
+  referenceNo: string;
+  letterId?: string;
+  surveyId?: string;
+  branchId: string;
+  branchName: string;
+  senderUid: string;
   senderName: string;
-  senderRole?: string;
-  issueDate: string;
-  referenceNo?: string;
-  attachmentUrl?: string;
-  attachmentName?: string;
-  isRead?: boolean;
-  acknowledgedAt?: string;
+  senderEmail: string;
+  recipientId: string; // branchId, 'HEAD_OFFICE', or user uid
+  recipientName: string;
+  purpose: CommunicationRequestPurpose;
+  subcategory?: string;
+  subject: string;
+  description: string;
+  priority: 'Routine' | 'Urgent' | 'Immediate' | 'Confidential';
+  requiredAction?: string;
+  dueDate?: string;
+  
+  // Specific payload for Purchase
+  purchaseDetails?: {
+    itemDescription: string;
+    quantity: number;
+    estimatedAmount: number;
+    vendorQuotationUrl?: string;
+    budgetHead?: string;
+    actualAmount?: number;
+    invoiceUrl?: string;
+  };
+
+  // Specific payload for Duty
+  dutyDetails?: {
+    dutyType: string;
+    staffIds: string[];
+    staffNames: string[];
+    startDate: string;
+    endDate?: string;
+    destination?: string;
+    purpose: string;
+    invitationOrderUrl?: string;
+  };
+
+  // Status & Lifecycle
+  status: OfficialWorkflowStatus;
+  
+  // Official Response / Decision Letter Verification
+  officialResponse?: {
+    letterRefNo: string;
+    issuingAuthority: string;
+    decisionDate: string;
+    decision: 'Approved' | 'Rejected' | 'Returned for Correction';
+    decisionLetterUrl?: string;
+    decisionLetterBase64?: string;
+    verifiedByUid: string;
+    verifiedByName: string;
+    verifiedAt: string;
+    verificationNotes?: string;
+  };
+
+  // Completion Evidence
+  completion?: {
+    submittedByUid: string;
+    submittedByName: string;
+    submittedAt: string;
+    completionNotes: string;
+    evidenceUrls?: string[];
+    verifiedByUid?: string;
+    verifiedByName?: string;
+    verifiedAt?: string;
+    isVerified: boolean;
+  };
+
+  // Audit and History
+  history: {
+    stage: string;
+    actionBy: string;
+    actionByName: string;
+    actionRole?: string;
+    timestamp: string;
+    remarks?: string;
+  }[];
+
   createdAt: string;
+  updatedAt: string;
 };
+

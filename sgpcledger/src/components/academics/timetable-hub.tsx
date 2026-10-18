@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
 import { useData } from '@/context/data-context';
+import { useAuth } from '@/firebase/provider';
 import {
   CalendarDays,
   Clock,
@@ -33,12 +34,15 @@ import {
   Upload,
   BookOpen,
   FileSpreadsheet,
-  FileText
+  FileText,
+  Palette,
+  RefreshCw,
 } from 'lucide-react';
 import type { TimetablePeriod, DayOfWeek, SubjectCategory, AcademicSubject } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
+import { ThemeDesignStudio, AcademicThemeConfig, ACADEMIC_THEME_PRESETS } from './theme-design-studio';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -67,6 +71,7 @@ export const INITIAL_SUBJECTS: AcademicSubject[] = [
 export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) {
   const { employees, classFees, branches, currentUserRole, currentUserProfile } = useData();
   const { toast } = useToast();
+  const auth = useAuth();
 
   const isExecutiveOrAdmin =
     currentUserRole === 'executive' ||
@@ -84,26 +89,15 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
   const [selectedCategory, setSelectedCategory] = React.useState<string>('all');
 
   // Subjects registry state
-  const [subjects, setSubjects] = React.useState<AcademicSubject[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('sgpc_academic_subjects');
-        if (saved) return JSON.parse(saved);
-      } catch (_) {}
-    }
-    return INITIAL_SUBJECTS;
-  });
+  const [subjects, setSubjects] = React.useState<AcademicSubject[]>(INITIAL_SUBJECTS);
 
   // Master periods state
-  const [periods, setPeriods] = React.useState<TimetablePeriod[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('sgpc_timetable_periods');
-        if (saved) return JSON.parse(saved);
-      } catch (_) {}
-    }
-    return [];
-  });
+  const [periods, setPeriods] = React.useState<TimetablePeriod[]>([]);
+  const [isLoading, setIsLoading] = React.useState(true);
+
+  // Theme Studio State
+  const [isThemeOpen, setIsThemeOpen] = React.useState(false);
+  const [activeTheme, setActiveTheme] = React.useState<AcademicThemeConfig>(ACADEMIC_THEME_PRESETS[0]);
 
   // Modal Dialog states
   const [isAddModalOpen, setIsAddModalOpen] = React.useState(false);
@@ -140,23 +134,62 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
   const [subTeacherName, setSubTeacherName] = React.useState('');
   const [subReason, setSubReason] = React.useState('Teacher on Casual Leave (CL)');
 
-  // Persistence helpers
-  const persistPeriods = (newPeriods: TimetablePeriod[]) => {
-    setPeriods(newPeriods);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sgpc_timetable_periods', JSON.stringify(newPeriods));
-      } catch (_) {}
+  const getAuthToken = React.useCallback(async () => {
+    try {
+      if (auth?.currentUser) return await auth.currentUser.getIdToken();
+    } catch {}
+    return '';
+  }, [auth]);
+
+  // Load cloud timetable periods
+  const loadCloudTimetable = React.useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const token = await getAuthToken();
+      const bId = selectedBranchId !== 'ALL' ? selectedBranchId : '';
+      const res = await fetch(`/api/academics/records?module=timetable&branchId=${bId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setPeriods(data.records || []);
+      }
+    } catch (e) {
+      console.warn('Could not load timetable from cloud:', e);
+    } finally {
+      setIsLoading(false);
     }
+  }, [getAuthToken, selectedBranchId]);
+
+  React.useEffect(() => {
+    loadCloudTimetable();
+  }, [loadCloudTimetable]);
+
+  // Persistence helpers
+  const persistPeriods = async (newPeriods: TimetablePeriod[], affectedPeriod?: TimetablePeriod) => {
+    setPeriods(newPeriods);
+    try {
+      const token = await getAuthToken();
+      if (affectedPeriod) {
+        await fetch('/api/academics/records', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            module: 'timetable',
+            action: 'save',
+            recordId: affectedPeriod.id,
+            recordData: affectedPeriod,
+          }),
+        });
+      }
+    } catch (_) {}
   };
 
   const persistSubjects = (newSubjects: AcademicSubject[]) => {
     setSubjects(newSubjects);
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('sgpc_academic_subjects', JSON.stringify(newSubjects));
-      } catch (_) {}
-    }
   };
 
   // Synchronize available classes strictly from the institutional Fee Hub (classFees)
@@ -598,6 +631,23 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
               className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-amber-400/40 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 shadow-md"
             >
               <Clock className="h-4 w-4 text-amber-400" /> Bulk Timing Update
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsThemeOpen(true)}
+              className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 shadow-md"
+            >
+              <Palette className="h-4 w-4" style={{ color: activeTheme.accentColor }} /> Theme Studio
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadCloudTimetable}
+              className="h-10 w-10 p-0 rounded-2xl border-white/20 bg-white/10 text-white hover:bg-white/20 shadow-md"
+              title="Refresh Schedule"
+            >
+              <RefreshCw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
             </Button>
             <Button
               size="sm"
@@ -1561,6 +1611,15 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* Theme Studio Modal */}
+      <ThemeDesignStudio
+        isOpen={isThemeOpen}
+        onClose={() => setIsThemeOpen(false)}
+        moduleName="timetable"
+        currentTheme={activeTheme}
+        onApplyTheme={setActiveTheme}
+      />
     </div>
   );
 }

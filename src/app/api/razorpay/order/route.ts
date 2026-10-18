@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createRazorpayOrder } from '@/lib/razorpay-server';
+import { getAdminDb } from '@/lib/firebase-admin';
 
 export async function POST(request: Request) {
   try {
@@ -35,6 +36,37 @@ export async function POST(request: Request) {
         period: period || 'Current Cycle',
       },
     });
+
+    // Persist pending attempt in online_fee_payments for audit & reconciliation
+    const db = getAdminDb();
+    if (db) {
+      try {
+        const now = new Date().toISOString();
+        const paymentRef = db.collection('online_fee_payments').doc(`rzp_${order.orderId}`);
+        await paymentRef.set({
+          id: `rzp_${order.orderId}`,
+          studentId,
+          studentName: studentName || 'Student',
+          admissionNo: admissionNo || '',
+          branchId: branchId || '',
+          amount: numAmount,
+          amountPaise: amountInPaise,
+          currency: order.currency || 'INR',
+          payerName: (body.payerName || studentName || 'Parent').trim(),
+          payerPhone: (body.payerPhone || '').trim(),
+          paymentDate: now.split('T')[0],
+          status: 'pending',
+          gateway: 'razorpay',
+          razorpayOrderId: order.orderId,
+          period: period || 'Current Cycle',
+          narration: `Razorpay Order Initialized (${order.orderId})`,
+          createdAt: now,
+          updatedAt: now,
+        });
+      } catch (logErr) {
+        console.warn('Could not persist pending Razorpay order in Firestore:', logErr);
+      }
+    }
 
     return NextResponse.json({
       success: true,

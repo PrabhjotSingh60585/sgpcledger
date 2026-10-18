@@ -18,6 +18,7 @@ import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
+import PendingSalaryTab from './pending-salary-tab';
 import { StaffVerificationDashboard } from '@/components/verification/staff-verification-dashboard';
 import Link from 'next/link';
 import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet, Fingerprint } from 'lucide-react';
@@ -71,6 +72,7 @@ export default function SalaryManagementPage() {
       return [
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
+        { value: 'pending-salary', label: 'Pending Salary', icon: FileSpreadsheet },
         { value: 'verification', label: 'Verification Desk', icon: ShieldCheck },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
@@ -87,6 +89,7 @@ export default function SalaryManagementPage() {
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
+        { value: 'pending-salary', label: 'Pending Salary', icon: FileSpreadsheet },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
     } else {
@@ -98,6 +101,7 @@ export default function SalaryManagementPage() {
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
+        can('canAccessSalaryReports') && { value: 'pending-salary', label: 'Pending Salary', icon: FileSpreadsheet },
         can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
@@ -264,6 +268,9 @@ export default function SalaryManagementPage() {
             </TabsContent>
             <TabsContent value="audit" className="m-0 focus-visible:ring-0">
                 <SalaryAuditTab />
+            </TabsContent>
+            <TabsContent value="pending-salary" className="m-0 focus-visible:ring-0">
+                <PendingSalaryTab />
             </TabsContent>
             <TabsContent value="verification" className="m-0 focus-visible:ring-0">
                 <StaffVerificationDashboard />

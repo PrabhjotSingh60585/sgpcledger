@@ -1,6 +1,7 @@
 'use client';
 
 import type { ColumnDef } from '@tanstack/react-table';
+import Link from 'next/link';
 import type { Branch, Employee, TeamMember } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { EditUserDialog } from '@/components/user-management/edit-user-dialog';
@@ -36,6 +37,8 @@ function StaffDossierLinkDialog({
   member,
   employees,
   branches,
+  currentUserRole,
+  currentUserBranchId,
   onLink,
 }: {
   member: TeamMember & {
@@ -43,9 +46,13 @@ function StaffDossierLinkDialog({
     linkedEmployeeDocId?: string;
     employeeId?: string;
     branchCode?: string;
+    verificationStatus?: string;
+    verificationRemarks?: string;
   };
   employees: Employee[];
   branches: Branch[];
+  currentUserRole?: string;
+  currentUserBranchId?: string;
   onLink: (employeeId: string, userId: string) => Promise<void>;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -65,16 +72,25 @@ function StaffDossierLinkDialog({
   const linkedEmployee = employees.find((employee) => employee.id === linkedEmployeeId) ||
     employees.find((employee) => employee.employeeId === linkedEmployeeId);
   const targetBranchIds = new Set(
-    [member.branchId, member.branchCode]
+    [member.branchId, member.branchCode, currentUserRole === 'branch' ? currentUserBranchId : undefined]
       .filter((value): value is string => Boolean(value))
       .map(canonicalBranchId)
   );
   const query = search.trim().toLowerCase();
-  // Show ALL staff dossiers so any account can be mapped to any staff ID.
-  // Same-branch matches float to the top; other branches follow alphabetically.
-  // Searching filters by staff ID / biometric / serial / user ID / name.
+
+  // Branch users are strictly restricted to their own branch.
+  // Admins can view and map across branches, with target branch floating first.
+  const isBranchScoped = currentUserRole === 'branch' && targetBranchIds.size > 0;
+
   const candidates = employees
     .filter((employee) => {
+      if (isBranchScoped) {
+        const empBranchIds = [employee.branchId, (employee as Employee & { branchCode?: string }).branchCode]
+          .filter((value): value is string => Boolean(value))
+          .map(canonicalBranchId);
+        const matchesBranch = empBranchIds.some((bId) => targetBranchIds.has(bId));
+        if (!matchesBranch) return false;
+      }
       if (!query) return true;
       return [
         employee.employeeId,
@@ -107,12 +123,28 @@ function StaffDossierLinkDialog({
     employee.employeeId || (employee.srNo ? `#${employee.srNo}` : employee.biometricId || employee.id);
 
   const handleLink = async (employee: Employee) => {
+    // Validate branch security
+    if (currentUserRole === 'branch' && targetBranchIds.size > 0) {
+      const empBranchIds = [employee.branchId, (employee as Employee & { branchCode?: string }).branchCode]
+        .filter((value): value is string => Boolean(value))
+        .map(canonicalBranchId);
+      const matchesBranch = empBranchIds.some((bId) => targetBranchIds.has(bId));
+      if (!matchesBranch) {
+        toast({
+          variant: 'destructive',
+          title: 'Branch Restriction',
+          description: 'You cannot link a staff member from another branch to this account.',
+        });
+        return;
+      }
+    }
+
     setIsSaving(true);
     try {
       await onLink(employee.id, member.id);
       toast({
-        title: 'Staff dossier linked',
-        description: `${employee.name} (${getStaffId(employee)}) is now linked to ${member.name}'s account.`,
+        title: 'Staff Dossier Linked & Synchronized',
+        description: `${employee.name} (${getStaffId(employee)}) is mapped to ${member.name}. Staff ID access synchronized.`,
       });
       setOpen(false);
       setSearch('');
@@ -127,19 +159,37 @@ function StaffDossierLinkDialog({
     }
   };
 
+  const isPendingVerification = !linkedEmployee && (member.verificationStatus === 'pending_verification' || !linkedEmployeeId);
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="h-8 rounded-lg gap-1.5 text-[10px] font-bold">
-          <Link2 className="h-3.5 w-3.5" />
-          {linkedEmployee ? `Staff ID: ${getStaffId(linkedEmployee)}` : 'Match Staff ID'}
+        <Button
+          variant={linkedEmployee ? 'outline' : 'secondary'}
+          size="sm"
+          className={`h-8 rounded-lg gap-1.5 text-[10px] font-bold ${
+            isPendingVerification
+              ? 'border-amber-500/50 text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/20'
+              : ''
+          }`}
+        >
+          <Link2 className="h-3.5 w-3.5 shrink-0" />
+          {linkedEmployee ? (
+            <span className="truncate">Staff ID: {getStaffId(linkedEmployee)}</span>
+          ) : isPendingVerification ? (
+            <span className="truncate text-amber-700 dark:text-amber-400">Needs Verification ⚠️</span>
+          ) : (
+            'Match Staff ID'
+          )}
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-xl rounded-2xl">
         <DialogHeader>
           <DialogTitle>Link account to staff dossier</DialogTitle>
           <DialogDescription>
-            Search all staff records by any staff ID, biometric ID, serial number, linked user ID, or name. All staff are listed — same-branch matches appear first. Selecting one maps this account to that staff dossier so it inherits that staff ID&apos;s data access. Existing links can be reassigned.
+            {isBranchScoped
+              ? 'Search and link staff dossiers in your branch by Staff ID, Biometric ID, or name. Cross-branch linking is prohibited.'
+              : 'Search all staff records by Staff ID, Biometric ID, Serial Number, or Name. Maps account identity directly to Staff Dossier.'}
           </DialogDescription>
         </DialogHeader>
         <div className="relative">
@@ -196,7 +246,9 @@ function StaffDossierLinkDialog({
             })
           ) : (
             <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
-              No staff dossiers match this search. Try a different staff ID or name.
+              {isBranchScoped
+                ? 'No staff dossiers found for your branch matching this search.'
+                : 'No staff dossiers match this search. Try a different staff ID or name.'}
             </p>
           )}
         </div>
@@ -210,7 +262,9 @@ export const userManagementColumns = (
   onToggle2FA?: (memberId: string, enabled: boolean) => void,
   employees: Employee[] = [],
   branches: Branch[] = [],
-  onLinkEmployeeToUser?: (employeeId: string, userId: string) => Promise<void>
+  onLinkEmployeeToUser?: (employeeId: string, userId: string) => Promise<void>,
+  currentUserRole?: string,
+  currentUserBranchId?: string
 ): ColumnDef<TeamMember>[] => [
   {
     accessorKey: 'name',
@@ -219,14 +273,25 @@ export const userManagementColumns = (
       const member = row.original;
       const isTemp = member.mustChangePassword || member.isTemporaryPassword;
       return (
-        <div className="flex flex-col">
-          <div className="flex items-center gap-2">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="font-black text-xs uppercase tracking-tight text-foreground">{member.name}</span>
             {isTemp && (
               <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 text-[8px] uppercase font-black px-1.5 py-0">
                 <KeyRound className="h-2.5 w-2.5 mr-0.5" /> Temp Key
               </Badge>
             )}
+            <Link href={`/dashboard/user-management/permissions/${member.id}`}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-6 px-2 rounded-lg text-[10px] font-black tracking-wider uppercase border-primary/30 text-primary hover:bg-primary/10 gap-1 shadow-xs"
+                title={`Manage full-screen permissions for ${member.name}`}
+              >
+                <ShieldCheck className="h-3 w-3 text-primary" />
+                <span>Manage Permissions</span>
+              </Button>
+            </Link>
           </div>
           <span className="text-[10px] text-muted-foreground font-mono truncate">{member.email}</span>
         </div>
@@ -247,6 +312,14 @@ export const userManagementColumns = (
     header: 'Account Status',
     cell: ({ row }) => {
       const member = row.original;
+      if (member.status === 'suspended') {
+        return (
+          <div className="flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-black text-[10px] uppercase">
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-500" />
+            <span>Disabled / Suspended</span>
+          </div>
+        );
+      }
       const isTemp = member.mustChangePassword || member.isTemporaryPassword;
       return isTemp ? (
         <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-400 font-black text-[10px] uppercase">
@@ -279,6 +352,8 @@ export const userManagementColumns = (
           member={member}
           employees={employees}
           branches={branches}
+          currentUserRole={currentUserRole}
+          currentUserBranchId={currentUserBranchId}
           onLink={onLinkEmployeeToUser}
         />
       );
@@ -351,6 +426,16 @@ export const userManagementColumns = (
 
       return (
         <div className="flex items-center gap-2 justify-end">
+          <Link href={`/dashboard/user-management/permissions/${member.id}`}>
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8 rounded-xl shadow-sm hover:border-primary hover:text-primary text-primary/80"
+              title="Open Full-Screen Permission Management"
+            >
+              <ShieldCheck className="h-4 w-4" />
+            </Button>
+          </Link>
           <EmployeeDocumentsDialog
             employee={pseudoEmployee}
             trigger={

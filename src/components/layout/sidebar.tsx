@@ -19,7 +19,6 @@ import {
   HandCoins,
   ClipboardList,
   Users,
-  User,
   Landmark,
   Wallet,
   Award,
@@ -57,15 +56,21 @@ import {
   RefreshCw,
   AlertTriangle,
   Sliders,
-  Mail,
   Fingerprint,
   MessageSquare,
+  BookOpen,
+  Contact,
+  Ticket,
+  ScrollText,
+  Clock,
+  Mail,
+  ShieldAlert,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
-import { hasPermission } from '@/lib/permission-presets';
+import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
 import { Button } from '@/components/ui/button';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 function Icon3D({
@@ -116,39 +121,20 @@ export function AppSidebar() {
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const isAdmin = effectiveRole === 'admin';
   const isBranch = effectiveRole === 'branch';
-  const roleType = effectiveRole as 'admin' | 'branch' | 'user';
+  const isExecutive = effectiveRole === 'executive';
+  const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 
   // Super Admin is governance-only — they never perform operational actions
   const can = (duty: string) => {
-    if (isAdmin || isBranch) return true;
+    if (isAdmin || isBranch || isExecutive) return true;
     const assignedDuties = currentUserProfile?.assignedDuties;
-    if (duty === 'canApproveLeaves') {
-      return (
-        hasPermission('canApproveLeaves', effectiveRole, assignedDuties) ||
-        hasPermission('canViewLeaveHistory', effectiveRole, assignedDuties)
-      );
+    if (
+      duty === 'canRequestStaffProfileUpdates' &&
+      (!assignedDuties || !Object.prototype.hasOwnProperty.call(assignedDuties, duty))
+    ) {
+      return true;
     }
-    if (duty === 'canRequestStaffProfileUpdates') {
-      return (
-        hasPermission('canRequestStaffProfileUpdates', effectiveRole, assignedDuties) ||
-        hasPermission('canManageStaffProfiles', effectiveRole, assignedDuties) ||
-        hasPermission('canVerifyStaffDocuments', effectiveRole, assignedDuties) ||
-        hasPermission('canVerifyStaffData', effectiveRole, assignedDuties)
-      );
-    }
-    if (duty === 'canManageFleet') {
-      return (
-        hasPermission('canManageFleet', effectiveRole, assignedDuties) ||
-        hasPermission('canManageFuelLogs', effectiveRole, assignedDuties) ||
-        hasPermission('canManageVehicleMaintenance', effectiveRole, assignedDuties) ||
-        hasPermission('canManageTransportRoutes', effectiveRole, assignedDuties)
-      );
-    }
-    if (duty === 'canManageSurveys') {
-      // In surveys, staff users can fill staff-level surveys; authoring requires canManageSurveys
-      return hasPermission('canManageSurveys', effectiveRole, assignedDuties);
-    }
-    return hasPermission(duty, effectiveRole, assignedDuties);
+    return hasPermission(duty, currentUserProfile?.designation || effectiveRole, assignedDuties);
   };
 
   const pendingSalariesCount = React.useMemo(() => {
@@ -332,6 +318,187 @@ export function AppSidebar() {
   // END SUPER ADMIN SIDEBAR
 
   // ---------------------------------------------------------------------------
+  // EXECUTIVE: isolated approval and financial monitoring sidebar
+  // Executive only sees approvals, salary audits, advances, budgets, POs (> ₹5,000), and consolidated reports
+  // ---------------------------------------------------------------------------
+  if (isExecutive) {
+    let currentExecutiveTab = 'dashboard';
+    try {
+      const sp = searchParams?.get('tab');
+      if (sp) currentExecutiveTab = sp;
+    } catch (_) {}
+
+    const executiveNavGroups = [
+      {
+        label: isPunjabi ? 'ਸਕੱਤਰੇਤ ਪ੍ਰਬੰਧਨ' : 'EXECUTIVE MONITORING',
+        items: [
+          {
+            tab: 'dashboard',
+            href: '/dashboard/executive?tab=dashboard',
+            label: isPunjabi ? 'ਡੈਸ਼ਬੋਰਡ' : 'Dashboard',
+            icon: LayoutDashboard,
+            color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900',
+          },
+          {
+            tab: 'approvals',
+            href: '/dashboard/executive?tab=approvals',
+            label: isPunjabi ? 'ਬਕਾਇਆ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Pending Approvals',
+            icon: ShieldCheck,
+            color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800',
+            notificationCount: pendingApprovalsCount,
+          },
+          {
+            tab: 'salary-audit',
+            href: '/dashboard/executive?tab=salary-audit',
+            label: isPunjabi ? 'ਤਨਖਾਹ ਆਡਿਟ' : 'Salary Audit',
+            icon: Wallet,
+            color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800',
+            notificationCount: pendingSalariesCount,
+          },
+          {
+            tab: 'advances',
+            href: '/dashboard/executive?tab=advances',
+            label: isPunjabi ? 'ਪੇਸ਼ਗੀ ਪ੍ਰਬੰਧਨ' : 'Advances',
+            icon: HandCoins,
+            color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700',
+            notificationCount: pendingAdvancesCount,
+          },
+          {
+            tab: 'budgets',
+            href: '/dashboard/executive?tab=budgets',
+            label: isPunjabi ? 'ਬਜਟ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Budget Approvals',
+            icon: PieChart,
+            color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800',
+          },
+          {
+            tab: 'purchase-orders',
+            href: '/dashboard/executive?tab=purchase-orders',
+            label: isPunjabi ? 'ਖ਼ਰੀਦ ਆਰਡਰ (> ₹5,000)' : 'Purchase Orders',
+            icon: ClipboardCheck,
+            color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700',
+          },
+        ],
+      },
+      {
+        label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' : 'CONSOLIDATED REPORTS',
+        items: [
+          {
+            tab: 'internal-audit',
+            href: '/dashboard/reports/internal-audit-hub',
+            label: isPunjabi ? 'ਇੰਟਰਨਲ ਆਡਿਟ ਅਤੇ ਤਨਖਾਹ' : 'Internal Audit & Salary Hub',
+            icon: FileSpreadsheet,
+            color: 'bg-gradient-to-br from-teal-500 via-emerald-600 to-green-800',
+          },
+          {
+            tab: 'all-reports',
+            href: '/dashboard/executive?tab=all-reports',
+            label: isPunjabi ? 'ਸਾਰੀਆਂ ਰਿਪੋਰਟਾਂ' : 'All Reports',
+            icon: FileSpreadsheet,
+            color: 'bg-gradient-to-br from-blue-600 via-indigo-700 to-violet-900',
+          },
+        ],
+      },
+    ];
+
+    return (
+      <Sidebar className="hidden md:flex border-r-0">
+        <SidebarHeader className="p-6 md:p-8">
+          <Link href="/dashboard/executive" className="block">
+            <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
+          </Link>
+        </SidebarHeader>
+
+        <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-4 md:space-y-6 pt-2 md:pt-4">
+          {executiveNavGroups.map((group) => (
+            <SidebarGroup key={group.label} className="p-0">
+              <SidebarGroupLabel className="text-[8px] md:text-[9px] font-black uppercase text-white/20 tracking-[0.4em] px-4 mb-2 md:mb-3">
+                {group.label}
+              </SidebarGroupLabel>
+              <SidebarMenu className="gap-1 md:gap-1.5">
+                {group.items.map(({ tab, href, label, icon: Icon, color, notificationCount }: any) => {
+                  const isCurrent = pathname === '/dashboard/executive' && currentExecutiveTab === tab;
+                  return (
+                    <SidebarMenuItem key={tab}>
+                      <Link href={href}>
+                        <SidebarMenuButton
+                          isActive={isCurrent}
+                          tooltip={label}
+                          className={cn(
+                            'relative h-11 px-3 rounded-2xl transition-all duration-300 group',
+                            isCurrent
+                              ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
+                              : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
+                          )}
+                        >
+                          <Icon3D icon={Icon} colorGradient={color} isActive={isCurrent} />
+                          <div className="flex flex-col min-w-0 flex-1">
+                            <span className="text-[11px] font-bold tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
+                          </div>
+                          {notificationCount !== undefined && notificationCount > 0 && (
+                            <span className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[9px] font-black mr-1 shadow-sm shrink-0">
+                              {notificationCount}
+                            </span>
+                          )}
+                          {isCurrent && <ChevronRight className="h-3.5 w-3.5 text-amber-300 ml-1 shrink-0" />}
+                        </SidebarMenuButton>
+                      </Link>
+                    </SidebarMenuItem>
+                  );
+                })}
+              </SidebarMenu>
+            </SidebarGroup>
+          ))}
+
+          <div className="mx-2 mt-4 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 group-data-[collapsible=icon]:hidden">
+            <p className="text-[8px] font-black uppercase tracking-widest text-emerald-400 mb-1">
+              {isPunjabi ? 'ਕਾਰਜਕਾਰੀ ਸਕੱਤਰੇਤ ਪੋਰਟਲ' : 'Executive Secretariat'}
+            </p>
+            <p className="text-[10px] text-white/60 font-medium leading-snug">
+              {isPunjabi
+                ? 'ਸਿਰਫ਼ ਪ੍ਰਵਾਨਗੀਆਂ, ਤਨਖਾਹ ਆਡਿਟ ਅਤੇ ਸਾਂਝੀਆਂ ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ ਲਈ ਸਮਰਪਿਤ।'
+                : 'Dedicated oversight: approvals, salary audits, budget variance, and consolidated institutional financials.'}
+            </p>
+          </div>
+        </SidebarContent>
+
+        <SidebarFooter className="p-4 md:p-6 mt-auto">
+          <div className="flex flex-col gap-3">
+            <ClearCacheDialog
+              trigger={
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start h-11 px-3.5 rounded-2xl bg-white/5 hover:bg-emerald-500/20 text-white/70 hover:text-emerald-300 font-black text-[10px] uppercase tracking-wider border border-white/5 hover:border-emerald-500/20 group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:justify-center active:scale-95 transition-all shadow-sm"
+                  title="Purge App Cache & Boost Speed"
+                >
+                  <div className="flex items-center justify-center h-7 w-7 rounded-lg bg-emerald-500/15 mr-2.5 shrink-0 text-emerald-400">
+                    <Sparkles className="h-3.5 w-3.5 animate-pulse" />
+                  </div>
+                  <span className="group-data-[collapsible=icon]:hidden font-black truncate">
+                    {isPunjabi ? 'ਕੈਸ਼ ਸਾਫ਼ ਕਰੋ' : 'Clear Cache & Boost'}
+                  </span>
+                </Button>
+              }
+            />
+            <div className="p-4 md:p-6 rounded-[2rem] md:rounded-[2.5rem] bg-white/5 border border-white/5 backdrop-blur-md group-data-[collapsible=icon]:hidden shadow-inner relative overflow-hidden group/footer">
+              <div className="absolute top-0 right-0 p-2 opacity-5 group-hover/footer:opacity-10 transition-opacity"><ShieldCheck className="h-16 w-16" /></div>
+              <div className="space-y-1.5">
+                <p className="text-[7px] md:text-[8px] font-black text-accent uppercase tracking-[0.3em]">
+                  {isPunjabi ? 'ਤਿਆਰ ਕਰਤਾ' : 'Created & Developed By'}
+                </p>
+                <p className="text-[10px] md:text-xs font-black text-white uppercase tracking-tight">Prabhjot Singh</p>
+                <p className="text-[8px] md:text-[9px] font-bold text-white/40 uppercase tracking-widest">
+                  {isPunjabi ? 'ਸੰਪਰਕ 6239760585' : 'Contact 6239760585'}
+                </p>
+              </div>
+            </div>
+          </div>
+        </SidebarFooter>
+      </Sidebar>
+    );
+  }
+  // END EXECUTIVE SIDEBAR
+
+  // ---------------------------------------------------------------------------
   // ADMIN / BRANCH / STAFF operational sidebar
   // ---------------------------------------------------------------------------
   const navGroups = [
@@ -339,7 +506,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Leave Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canApproveLeaves', featureId: 'leave' },
+        { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Leave Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਟਾ' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
       ]
@@ -361,6 +528,12 @@ export function AppSidebar() {
           color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
           duty: 'canManageBankDetails',
           featureId: 'accounts',
+          subItems: [
+            { href: '/dashboard/accounts/chart-of-accounts', label: isPunjabi ? 'ਚਾਰਟ ਆਫ਼ ਅਕਾਊਂਟਸ' : 'Chart of Accounts', icon: Building2 },
+            { href: '/dashboard/accounts/day-book', label: isPunjabi ? 'ਰੋਜ਼ਨਾਮਚਾ' : 'Day Book', icon: CalendarDays },
+            { href: '/dashboard/accounts/journal-vouchers', label: isPunjabi ? 'ਜਰਨਲ ਵਾਊਚਰ' : 'Journal Vouchers', icon: FileCheck2 },
+            { href: '/dashboard/accounts/tally-integration', label: isPunjabi ? 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਸਿੰਕ' : 'TallyPrime Sync', icon: FileSpreadsheet },
+          ]
         },
         {
           href: '/dashboard/banking',
@@ -376,10 +549,68 @@ export function AppSidebar() {
           ]
         },
         { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ' : (isAdmin ? 'Advance Audit' : 'Advances'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
-        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ' : 'Fleet', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', duty: 'canManageFleet', featureId: 'fleet' },
+        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ' : 'Fleet', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' },
         { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
         { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ' : 'Budgets', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
         { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ' : 'Grants', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
+      ]
+    },
+    {
+      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਵਿਦਿਆਰਥੀ ਸੇਵਾਵਾਂ' : 'ACADEMICS & STUDENT SERVICES',
+      items: [
+        {
+          href: '/dashboard/timetable',
+          label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ' : 'Timetable',
+          icon: CalendarDays,
+          color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-700',
+          duty: 'canManageTimetable',
+          featureId: 'timetable',
+          subItems: [
+            { href: '/dashboard/timetable?tab=substitution', label: isPunjabi ? 'ਅਧਿਆਪਕ ਤਬਦੀਲੀ' : "Teacher's Substitution", icon: Sparkles },
+            { href: '/dashboard/timetable?tab=workload', label: isPunjabi ? 'ਕੰਮ ਦਾ ਬੋਝ' : 'Teacher Workload', icon: Target },
+            { href: '/dashboard/timetable?tab=lectures', label: isPunjabi ? 'ਲੈਕਚਰ ਟ੍ਰੈਕਿੰਗ' : 'Lecture Tracking', icon: Clock },
+            { href: '/dashboard/timetable?tab=class', label: isPunjabi ? 'ਜਮਾਤ ਵਾਰ ਟਾਈਮ ਟੇਬਲ' : 'Class Time Table', icon: CalendarDays },
+            { href: '/dashboard/timetable?tab=teacher', label: isPunjabi ? 'ਅਧਿਆਪਕ ਟਾਈਮ ਟੇਬਲ' : 'Teacher Time Table', icon: Users },
+          ]
+        },
+        {
+          href: '/dashboard/digital-diary',
+          label: isPunjabi ? 'ਡਿਜੀਟਲ ਡਾਇਰੀ' : 'Digital Diary',
+          icon: BookOpen,
+          color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800',
+          duty: 'canManageDigitalDiary',
+          featureId: 'digital_diary',
+        },
+        {
+          href: '/dashboard/id-cards',
+          label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ' : 'ID Cards & Passes',
+          icon: Contact,
+          color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-rose-700',
+          duty: 'canIssueIdCards',
+          featureId: 'id_cards',
+        },
+        {
+          href: '/dashboard/bus-pass',
+          label: isPunjabi ? 'ਬੱਸ ਪਾਸ' : 'Bus Pass',
+          icon: Ticket,
+          color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-blue-700',
+          duty: 'canIssueBusPasses',
+          featureId: 'bus_pass',
+        },
+        {
+          href: '/dashboard/certificates',
+          label: isPunjabi ? 'ਸਰਟੀਫਿਕੇਟ' : 'Certificates',
+          icon: ScrollText,
+          color: 'bg-gradient-to-br from-rose-500 via-pink-600 to-amber-700',
+          duty: 'canIssueCertificates',
+          featureId: 'certificates',
+          subItems: [
+            { href: '/dashboard/certificates?tab=templates', label: isPunjabi ? 'ਟੈਮਪਲੇਟ ਕ੍ਰਿਏਟਰ' : 'Certificate Template Creator', icon: Sparkles },
+            { href: '/dashboard/certificates?tab=manage', label: isPunjabi ? 'ਸਰਟੀਫਿਕੇਟ ਪ੍ਰਬੰਧ' : 'Manage Certificates', icon: ScrollText },
+            { href: '/dashboard/certificates?tab=class-wise', label: isPunjabi ? 'ਜਮਾਤ ਵਾਰ ਸਰਟੀਫਿਕੇਟ' : 'Class-wise Student Certificate', icon: Users },
+            { href: '/dashboard/certificates?tab=reports', label: isPunjabi ? 'ਸਰਟੀਫਿਕੇਟ ਰਿਪੋਰਟਾਂ' : 'Certificates Report', icon: ClipboardList },
+          ]
+        },
       ]
     },
     {
@@ -400,7 +631,22 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਸਰਵੇਖਣ ਅਤੇ ਫਾਰਮ' : 'Surveys & Forms',
           icon: ClipboardList,
           color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-700',
+          roles: ['admin', 'branch'],
           featureId: 'surveys',
+        },
+        { 
+          href: '/dashboard/reports/internal-audit-hub', 
+          label: isPunjabi ? 'ਅੰਦਰੂਨੀ ਆਡਿਟ ਹੱਬ' : 'Internal Audit', 
+          icon: ShieldAlert, 
+          color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900', 
+          featureId: 'internal_audit' 
+        },
+        { 
+          href: '/dashboard/reports/pending-salaries', 
+          label: isPunjabi ? 'ਬਕਾਇਆ ਤਨਖਾਹਾਂ' : 'Pending Salaries', 
+          icon: FileSpreadsheet, 
+          color: 'bg-gradient-to-br from-amber-500 via-rose-600 to-orange-800', 
+          featureId: 'pending_salary' 
         },
         { href: '/dashboard/reports', label: isPunjabi ? 'ਆਡਿਟ ਰਿਪੋਰਟਾਂ' : 'Reports', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' },
       ]
@@ -414,15 +660,48 @@ export function AppSidebar() {
   ];
 
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
-    if (roles && !roles.includes(effectiveRole)) return null;
-    if (duty && !can(duty)) return null;
+    const uid = currentUser?.uid || currentUserProfile?.uid;
+    const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
+    const empId = currentUserProfile?.employeeId;
+    const candidateIds = [uid, linkedEmpId, empId].filter(Boolean) as string[];
 
+    let override: boolean | undefined = undefined;
     if (featureId) {
-      const uid = currentUser?.uid || currentUserProfile?.uid;
-      if (uid && userPermissionOverrides[uid] !== undefined) {
-        const override = userPermissionOverrides[uid][featureId];
-        if (override === false) return null;
-      } else {
+      for (const id of candidateIds) {
+        if (userPermissionOverrides[id]?.[featureId] !== undefined) {
+          override = userPermissionOverrides[id][featureId];
+          break;
+        }
+      }
+    }
+
+    // 1. Explicit per-user override always takes precedence if configured
+    if (override === false) return null;
+    if (override === true) {
+      // Explicitly enabled by branch manager or admin for this user
+    } else {
+      // 2. Compute whether the user has duty access or role-level clearance for this feature
+      const isFeaturePermitted = featureId
+        ? isFeatureAuthorized(featureId, currentUserProfile?.designation || effectiveRole, currentUserProfile?.assignedDuties)
+        : false;
+
+      const hasSpecificDutyAccess = duty ? can(duty) : false;
+      const hasAnyDutyAccess = isFeaturePermitted || hasSpecificDutyAccess;
+
+      // 3. Role restriction check:
+      // If the user has explicit duty clearance or preset clearance for this slide, bypass the generic role restriction
+      if (roles && !roles.includes(effectiveRole) && !hasAnyDutyAccess) {
+        return null;
+      }
+
+      // 4. Operational duty check:
+      // If a specific duty is configured, check it, but if the whole feature is authorized by other duties in its category, permit access
+      if (duty && !hasSpecificDutyAccess && !isFeaturePermitted) {
+        return null;
+      }
+
+      // 5. Role default feature toggle check (rolePermissions)
+      if (featureId) {
         const checkRolePerm = (perms: Record<string, boolean> | undefined) => {
           if (!perms) return true;
           if (perms[featureId] === false) return false;
@@ -430,9 +709,14 @@ export function AppSidebar() {
           if (featureId === 'fee' && perms['feeManagement'] === false) return false;
           return true;
         };
-        if (roleType === 'admin' && !checkRolePerm(rolePermissions?.admin)) return null;
-        if (roleType === 'branch' && !checkRolePerm(rolePermissions?.branch)) return null;
-        if (roleType === 'user' && !checkRolePerm((rolePermissions as any)?.user)) return null;
+
+        // If user does not have operational duty granted for this feature, check rolePermissions
+        if (!hasAnyDutyAccess) {
+          if (roleType === 'admin' && !checkRolePerm(rolePermissions?.admin)) return null;
+          if (roleType === 'branch' && !checkRolePerm(rolePermissions?.branch)) return null;
+          // Staff IDs must only receive permissions saved against their record
+          if (roleType === 'user') return null;
+        }
       }
     }
 

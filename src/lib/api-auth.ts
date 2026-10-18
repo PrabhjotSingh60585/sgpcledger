@@ -19,6 +19,7 @@ export type AdminRequestContext = {
   profile: UserProfile;
   isSuperAdmin: boolean;
   isAdmin: boolean;
+  isExecutive: boolean;
   isBranch: boolean;
   /** Email from the verified ID token — profile.email can be missing or stale. */
   authEmail: string | null;
@@ -50,7 +51,18 @@ export function isBranchOwnerOfUser(requester: AdminRequestContext, target: User
 export function canManageUserProfile(requester: AdminRequestContext, target: UserProfile): boolean {
   if (requester.isSuperAdmin) return true;
   if (requester.isAdmin) {
-    return target.adminId === requester.uid || target.createdBy === requester.uid;
+    if (target.adminId === requester.uid || target.createdBy === requester.uid) return true;
+    // Admins can manage non-superadmin and non-executive accounts within their managed branch hierarchy
+    if (target.role !== 'superadmin' && target.role !== 'executive' && (target.role === 'branch' || target.role === 'branch_manager' || target.role === 'user' || target.role === 'staff')) {
+      const requesterBranch = normalizeBranchIdentifier(requester.profile.branchId || requester.profile.branchCode);
+      const targetBranch = normalizeBranchIdentifier(target.branchId || target.branchCode);
+      if (requesterBranch && targetBranch && requesterBranch === targetBranch) return true;
+      // If target's adminId matches requester's email or uid
+      if (normalizeBranchIdentifier(target.adminId) === normalizeBranchIdentifier(requester.uid) ||
+          normalizeBranchIdentifier(target.adminId) === normalizeBranchIdentifier(requester.authEmail)) {
+        return true;
+      }
+    }
   }
   return isBranchOwnerOfUser(requester, target);
 }
@@ -61,17 +73,22 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
   if (!token) return null;
 
   try {
-    const decodedToken = await getAdminAuth().verifyIdToken(token);
-    const profileSnapshot = await getAdminDb().collection('users').doc(decodedToken.uid).get();
+    const adminAuth = getAdminAuth();
+    const adminDb = getAdminDb();
+    if (!adminAuth || !adminDb) return null;
+
+    const decodedToken = await adminAuth.verifyIdToken(token);
+    const profileSnapshot = await adminDb.collection('users').doc(decodedToken.uid).get();
     const profile = profileSnapshot.data() as UserProfile | undefined;
     const isSuperAdmin = SUPER_ADMIN_UIDS.includes(decodedToken.uid) ||
       SUPER_ADMIN_EMAILS.includes(decodedToken.email?.toLowerCase() || '') ||
       SUPER_ADMIN_EMAILS.includes(profile?.email?.toLowerCase() || '') ||
       profile?.role === 'superadmin';
 
+    const isExecutive = profile?.role === 'executive';
     const isAdmin = profile?.role === 'admin';
     const isBranch = profile?.role === 'branch' || profile?.role === 'branch_manager';
-    if (!profile || (!isSuperAdmin && !isAdmin && !isBranch)) return null;
+    if (!profile || (!isSuperAdmin && !isAdmin && !isExecutive && !isBranch)) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
     return {
@@ -79,6 +96,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
       profile,
       isSuperAdmin,
       isAdmin,
+      isExecutive,
       isBranch,
       authEmail: decodedToken.email?.toLowerCase() || null,
     };

@@ -332,7 +332,9 @@ export default function ExecutiveLoginPage() {
                 </Label>
                 <Input
                   id="executive-email"
+                  name="username"
                   type="email"
+                  autoComplete="username"
                   placeholder="secretary@sgpc.org"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
@@ -350,7 +352,9 @@ export default function ExecutiveLoginPage() {
                 <div className="relative">
                   <Input
                     id="executive-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     placeholder="••••••••••••"
                     value={password}
                     onChange={e => setPassword(e.target.value)}

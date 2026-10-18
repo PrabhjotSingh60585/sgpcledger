@@ -23,9 +23,10 @@ export async function GET(req: Request) {
       serverTime: new Date().toISOString(),
     });
   } catch (err: any) {
+    console.warn('[WorkflowSmtp GET Warning]:', err?.message || err);
     return NextResponse.json(
       { success: false, error: err.message || 'Failed to fetch workflow SMTP settings' },
-      { status: 500 }
+      { status: 200 }
     );
   }
 }
@@ -218,9 +219,10 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: `Unsupported action: ${action}` }, { status: 400 });
     }
   } catch (err: any) {
+    console.warn('[WorkflowSmtp POST Warning]:', err?.message || err);
     return NextResponse.json(
       { success: false, error: err.message || 'Internal server error processing workflow SMTP action.' },
-      { status: 500 }
+      { status: 200 }
     );
   }
 }

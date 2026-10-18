@@ -29,10 +29,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { UserPlus, UserCheck, Camera, Upload, X, Loader2, Info, BookOpen, Users, FileText, Landmark, HeartPulse, BusFront } from 'lucide-react';
+import { UserPlus, UserCheck, Camera, Upload, X, Loader2, Info, BookOpen, Users, FileText, Landmark, HeartPulse, BusFront, Lock, Key } from 'lucide-react';
 import Image from 'next/image';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Switch } from '@/components/ui/switch';
+import { initializeApp, deleteApp } from 'firebase/app';
+import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { firebaseConfig } from '@/firebase/config';
 
 const studentFormSchema = z.object({
   name: z.string().min(1, 'Student name is required.'),
@@ -81,6 +87,10 @@ const studentFormSchema = z.object({
   driverContact: z.string().optional(),
   aadharNumber: z.string().optional(),
   passportNo: z.string().optional(),
+  createPortalAccount: z.boolean().default(false),
+  loginIdentifierType: z.enum(['email', 'phone']).default('email'),
+  customLoginEmail: z.string().optional(),
+  loginPassword: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof studentFormSchema>;
@@ -94,7 +104,8 @@ export function AddStudentDialog({
   onOpenChange?: (open: boolean) => void;
   hideTrigger?: boolean;
 } = {}) {
-  const { addStudent, classFees, transportRoutes } = useData();
+  const { addStudent, classFees, transportRoutes, currentUserProfile } = useData();
+  const db = useFirestore();
   const { toast } = useToast();
   const [internalOpen, setInternalOpen] = React.useState(false);
   const open = controlledOpen ?? internalOpen;
@@ -155,6 +166,10 @@ export function AddStudentDialog({
       pickUpPoint: '',
       driverContact: '',
       passportNo: '',
+      createPortalAccount: false,
+      loginIdentifierType: 'email',
+      customLoginEmail: '',
+      loginPassword: '',
     },
   });
 
@@ -191,6 +206,65 @@ export function AddStudentDialog({
         transportPickupPoint: data.pickUpPoint,
         transportDriverContact: data.driverContact || selectedR?.driverPhone,
       });
+
+      // Optional: Provision Portal User Login
+      if (data.createPortalAccount && data.loginPassword) {
+        let authEmail = '';
+        if (data.loginIdentifierType === 'phone') {
+          const rawPhone = (data.phoneNumber || '').replace(/\D/g, '');
+          authEmail = `${rawPhone}@student.sgpc.edu`;
+        } else {
+          authEmail = (data.customLoginEmail || data.email || '').trim().toLowerCase();
+        }
+
+        if (authEmail && data.loginPassword.length >= 6) {
+          const tempAppName = `student-provision-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+          let tempApp: any = null;
+          try {
+            tempApp = initializeApp(firebaseConfig, tempAppName);
+            const tempAuth = getAuth(tempApp);
+            const cred = await createUserWithEmailAndPassword(tempAuth, authEmail, data.loginPassword);
+            if (data.name) {
+              try {
+                await updateProfile(cred.user, { displayName: data.name });
+              } catch (_) {}
+            }
+            if (db) {
+              await setDoc(doc(db, 'users', cred.user.uid), {
+                uid: cred.user.uid,
+                role: 'student',
+                email: authEmail,
+                phoneNumber: data.phoneNumber,
+                displayName: data.name,
+                studentName: data.name,
+                admissionNo: data.admissionNo,
+                classId: data.classId,
+                section: data.section,
+                branchId: currentUserProfile?.branchId || '',
+                branchName: currentUserProfile?.branchName || '',
+                createdAt: new Date().toISOString(),
+              }, { merge: true });
+            }
+            toast({
+              title: 'Student Portal User Created! 🟢',
+              description: `User ID created with ${data.loginIdentifierType === 'phone' ? 'Phone ' + data.phoneNumber : authEmail}. Password set successfully.`,
+            });
+          } catch (authErr: any) {
+            console.warn('Student auth provisioning notice:', authErr);
+            toast({
+              title: 'Admission Saved, Notice for Portal ID',
+              description: authErr.code === 'auth/email-already-in-use' 
+                ? 'Student admission recorded. User ID already exists for this email/phone.' 
+                : `Admission recorded. User account: ${authErr.message}`,
+            });
+          } finally {
+            if (tempApp) {
+              try { await deleteApp(tempApp); } catch (_) {}
+            }
+          }
+        }
+      }
+
       toast({ title: 'Admission Success', description: `Registry entry created for ${data.name}.` });
       setOpen(false);
       form.reset();
@@ -222,7 +296,7 @@ export function AddStudentDialog({
             <Tabs defaultValue="basic" className="flex-1 flex flex-col overflow-hidden">
               <div className="px-10 bg-orange-500/5 shrink-0">
                 <TabsList className="bg-transparent h-auto p-0 gap-2 overflow-x-auto no-scrollbar justify-start border-b border-orange-500/10">
-                  {[{ id: 'basic', label: 'Identity', icon: Info }, { id: 'academic', label: 'Academia', icon: BookOpen }, { id: 'parents', label: 'Guardians', icon: Users }, { id: 'transport', label: 'Logistics', icon: BusFront }, { id: 'medical', label: 'Medical', icon: HeartPulse }, { id: 'docs', label: 'Archive', icon: FileText }, { id: 'account', label: 'Bank', icon: Landmark }].map(tab => (
+                  {[{ id: 'basic', label: 'Identity', icon: Info }, { id: 'academic', label: 'Academia', icon: BookOpen }, { id: 'parents', label: 'Guardians', icon: Users }, { id: 'transport', label: 'Logistics', icon: BusFront }, { id: 'medical', label: 'Medical', icon: HeartPulse }, { id: 'docs', label: 'Archive', icon: FileText }, { id: 'account', label: 'Bank', icon: Landmark }, { id: 'portal', label: 'User ID / Login', icon: Lock }].map(tab => (
                     <TabsTrigger key={tab.id} value={tab.id} className="rounded-t-2xl rounded-b-none border-none data-[state=active]:bg-orange-500 data-[state=active]:text-white bg-white/50 text-orange-900/60 font-black uppercase text-[10px] tracking-widest px-8 py-5">
                       <tab.icon className="mr-2 h-4 w-4" /> {tab.label}
                     </TabsTrigger>
@@ -505,6 +579,117 @@ export function AddStudentDialog({
                           <FormField control={form.control} name="ifscCode" render={({ field }) => (
                             <FormItem><FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">IFSC Code</FormLabel><FormControl><Input {...field} className="h-12 rounded-2xl bg-muted/50 border-none font-black uppercase shadow-inner" /></FormControl></FormItem>
                           )} />
+                      </div>
+                    </TabsContent>
+
+                    <TabsContent value="portal" className="m-0 space-y-8 animate-in fade-in duration-300">
+                      <div className="p-6 rounded-3xl bg-orange-500/10 border border-orange-500/20 space-y-6">
+                        <div className="flex items-center justify-between">
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <Lock className="h-5 w-5 text-orange-600" />
+                              <h4 className="text-sm font-black uppercase tracking-wider text-slate-900">
+                                Create Student / Parent Portal User ID
+                              </h4>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              Provision an active login account immediately with phone number or email address and password.
+                            </p>
+                          </div>
+                          <FormField control={form.control} name="createPortalAccount" render={({ field }) => (
+                            <FormItem className="flex items-center space-x-2">
+                              <FormControl>
+                                <Switch
+                                  checked={field.value}
+                                  onCheckedChange={field.onChange}
+                                />
+                              </FormControl>
+                            </FormItem>
+                          )} />
+                        </div>
+
+                        {form.watch('createPortalAccount') && (
+                          <div className="pt-4 border-t border-orange-500/20 space-y-6 animate-in fade-in duration-300">
+                            <FormField control={form.control} name="loginIdentifierType" render={({ field }) => (
+                              <FormItem className="space-y-3">
+                                <FormLabel className="text-[10px] font-black uppercase text-muted-foreground">
+                                  User ID Login Identifier*
+                                </FormLabel>
+                                <FormControl>
+                                  <RadioGroup
+                                    onValueChange={field.onChange}
+                                    defaultValue={field.value}
+                                    className="flex gap-4"
+                                  >
+                                    <div className="flex items-center space-x-2 p-3.5 rounded-2xl bg-white border border-orange-500/20 flex-1 cursor-pointer">
+                                      <RadioGroupItem value="email" id="id-email" />
+                                      <Label htmlFor="id-email" className="text-xs font-bold cursor-pointer">
+                                        Email ID ({form.watch('email') || 'Official Email'})
+                                      </Label>
+                                    </div>
+                                    <div className="flex items-center space-x-2 p-3.5 rounded-2xl bg-white border border-orange-500/20 flex-1 cursor-pointer">
+                                      <RadioGroupItem value="phone" id="id-phone" />
+                                      <Label htmlFor="id-phone" className="text-xs font-bold cursor-pointer">
+                                        Mobile Phone ({form.watch('phoneNumber') || 'Parent Phone'})
+                                      </Label>
+                                    </div>
+                                  </RadioGroup>
+                                </FormControl>
+                              </FormItem>
+                            )} />
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                              {form.watch('loginIdentifierType') === 'email' ? (
+                                <FormField control={form.control} name="customLoginEmail" render={({ field }) => (
+                                  <FormItem>
+                                    <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">
+                                      Login Email Address
+                                    </FormLabel>
+                                    <FormControl>
+                                      <Input
+                                        {...field}
+                                        placeholder={form.watch('email') || 'student@domain.com'}
+                                        className="h-12 rounded-2xl bg-white border-orange-500/20 font-bold shadow-inner"
+                                      />
+                                    </FormControl>
+                                    <p className="text-[9px] text-muted-foreground ml-1">
+                                      Leaves empty to default to applicant email: {form.watch('email') || 'none'}
+                                    </p>
+                                  </FormItem>
+                                )} />
+                              ) : (
+                                <div className="space-y-1">
+                                  <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">
+                                    Login Phone Number
+                                  </Label>
+                                  <div className="h-12 rounded-2xl bg-white/70 border border-orange-500/20 px-4 flex items-center font-mono font-bold text-sm text-slate-800">
+                                    {form.watch('phoneNumber') ? `+91 ${form.watch('phoneNumber')}` : 'Enter parent contact in Identity tab'}
+                                  </div>
+                                  <p className="text-[9px] text-muted-foreground ml-1">
+                                    Authenticated portal alias: {form.watch('phoneNumber') ? `${form.watch('phoneNumber')}@student.sgpc.edu` : '—'}
+                                  </p>
+                                </div>
+                              )}
+
+                              <FormField control={form.control} name="loginPassword" render={({ field }) => (
+                                <FormItem>
+                                  <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1">
+                                    Portal Account Password* (Min 6 Characters)
+                                  </FormLabel>
+                                  <FormControl>
+                                    <Input
+                                      type="password"
+                                      {...field}
+                                      placeholder="••••••••"
+                                      className="h-12 rounded-2xl bg-white border-orange-500/20 font-black shadow-inner"
+                                    />
+                                  </FormControl>
+                                  <FormMessage />
+                                </FormItem>
+                              )} />
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </TabsContent>
                   </div>

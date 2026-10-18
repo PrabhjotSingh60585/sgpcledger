@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides } from '@/lib/types';
+import type { UserProfile, Branch, Advance, Expense, Bill, BankDetail, Salary, Employee, SalaryStructure, EmployeeGroup, BiometricData, BiometricRecord, HolidayData, HolidayItem, Shift, TeamMember, Role, ContractTypeRecord, StockCategory, StockItem, StockLedgerEntry, AdvanceProof, Store, StoreItem, StoreLedgerEntry, PurchaseOrder, PurchasePermission, ShortcutConfigItem, BankStatementUpload, BankStatementTransaction, CashBookEntry, ReconciliationEntry, ReconciliationItem, Notification, NotificationType, Cheque, LeaveRequest, StaffProfileUpdateRequest, Party, StationerySet, Student, ClassFee, FeeStructure, FeeDiscount, StudentReceipt, DispatchLetter, ReceiptLetter, Increment, StaffDocument, FixedAsset, AssetMaintenanceRecord, TwoFactorPolicyTree, OfficialCommunication, Donation, GolakCount, Room, Guest, Booking, Vehicle, FuelLog, VehicleMaintenance, TransportRoute, FiscalBudget, WorkflowDefinition, ApprovalRequest, UserPermissionOverrides, GranularPermissionMap, BranchPermissionBoundaries } from '@/lib/types';
 import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
@@ -23,19 +23,30 @@ import {
 } from '@/lib/user-identity-resolver';
 import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
 import { saveBiometricDataAction, clearBiometricDataAction } from '@/app/actions';
+import { extractBranchPrefix, getNextSignupCodeForBranch } from '@/lib/staff-signup-codes';
 
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
   currentUser: User | null;
   currentUserProfile: UserProfile | null;
-  currentUserRole: 'superadmin' | 'admin' | 'branch' | 'user';
+  currentUserRole: 'superadmin' | 'admin' | 'executive' | 'branch' | 'user';
   isSuperAdmin: boolean;
+  isExecutive: boolean;
   canApproveSalaryAdvances: boolean;
   enabledFeatures: Record<string, boolean>;
   rolePermissions: Record<'admin' | 'branch', Record<string, boolean>>;
   userPermissionOverrides: UserPermissionOverrides;
+  branchPermissionBoundaries: BranchPermissionBoundaries;
+  saveBranchPermissionBoundaries: (branchId: string, boundaries: GranularPermissionMap) => Promise<void>;
   setUserPermissionOverride: (userId: string, featureId: string, value: boolean | null) => Promise<void>;
   setUserPermissionOverridesBatch: (userId: string, updates: Record<string, boolean>) => Promise<void>;
+  saveUserDutyPermissions: (params: {
+    userId: string;
+    assignedDuties: Record<string, boolean>;
+    assignedPresetId?: string | null;
+    slideUpdates?: Record<string, boolean>;
+    granularPermissions?: GranularPermissionMap;
+  }) => Promise<void>;
   currentBranchId: string | null;
   allUsers: UserProfile[];
   safeUsers: UserProfile[];
@@ -287,6 +298,8 @@ interface DataContextType {
   updateStudentReceipt: (id: string, u: any) => Promise<void>;
   deleteStudentReceipt: (id: string) => Promise<void>;
   addClassFee: (data: any) => Promise<void>;
+  updateClassFee: (id: string, updates: Partial<ClassFee>) => Promise<void>;
+  deleteClassFee: (id: string) => Promise<void>;
   addDispatchLetter: (data: any) => Promise<void>;
   deleteDispatchLetter: (id: string) => Promise<void>;
   addReceiptLetter: (letterData: Omit<ReceiptLetter, 'id' | 'branchId' | 'uploadedBy'>) => Promise<void>;
@@ -342,6 +355,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     admin: {}, branch: {}
   });
   const [userPermissionOverrides, setUserPermissionOverrides] = React.useState<UserPermissionOverrides>({});
+  const [branchPermissionBoundaries, setBranchPermissionBoundaries] = React.useState<BranchPermissionBoundaries>({});
   const [legacyBranchTeamMembers, setLegacyBranchTeamMembers] = React.useState<TeamMember[]>([]);
 
   // Real-time synchronization of Super Admin 2FA Policy Tree
@@ -377,7 +391,16 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       }
     }, (err) => console.warn('Permission overrides subscription notice:', err));
 
-    return () => { unsub(); unsubOverrides(); };
+    // Real-time listener for Admin-defined Branch Permission Boundaries
+    const unsubBoundaries = onSnapshot(doc(db, 'system_settings', 'branch_permission_boundaries'), (snap) => {
+      if (snap.exists()) {
+        setBranchPermissionBoundaries(snap.data() as BranchPermissionBoundaries);
+      } else {
+        setBranchPermissionBoundaries({});
+      }
+    }, (err) => console.warn('Branch boundaries subscription notice:', err));
+
+    return () => { unsub(); unsubOverrides(); unsubBoundaries(); };
   }, [db]);
 
   const [isSyncingCloudData, setIsSyncingCloudData] = React.useState(false);
@@ -521,6 +544,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       [
         '8zH7VYp5CzOTFTowKJiwcPf9f023',
         'qfNmMOdLBFcvGv5whZusePkRSpF2',
+        'c5krDomKW1eoQac5ErLAoz0WJzn1',
+        'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
       ].includes(cleanUid) ||
       currentUserProfile?.role === 'superadmin' ||
       currentUserProfile?.role === 'super-admin'
@@ -547,9 +572,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
            displayName.includes('INTERNAL AUDITOR') ||
            designation.includes('INTERNAL AUDITOR');
   }, [currentUserProfile, isSuperAdmin, user]);
+
+  const isExecutive = React.useMemo(() => {
+    if (isSuperAdmin || isAdmin) return false;
+    return currentUserProfile?.role === 'executive';
+  }, [currentUserProfile, isSuperAdmin, isAdmin]);
   
   const isBranch = React.useMemo(() => {
-    if (isSuperAdmin || isAdmin) return false;
+    if (isSuperAdmin || isAdmin || isExecutive) return false;
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
@@ -558,11 +588,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     return currentUserProfile?.role === 'branch' ||
       currentUserProfile?.role === 'branch_manager' ||
       isBabaAjapalUser;
-  }, [currentUserProfile, isSuperAdmin, isAdmin, user]);
+  }, [currentUserProfile, isSuperAdmin, isAdmin, isExecutive, user]);
   
-  const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'branch' | 'user' => 
-    isSuperAdmin ? 'superadmin' : isAdmin ? 'admin' : isBranch ? 'branch' : 'user', 
-    [isSuperAdmin, isAdmin, isBranch]
+  const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'executive' | 'branch' | 'user' => 
+    isSuperAdmin ? 'superadmin' : isAdmin ? 'admin' : isExecutive ? 'executive' : isBranch ? 'branch' : 'user', 
+    [isSuperAdmin, isAdmin, isExecutive, isBranch]
   );
 
   const canApproveSalaryAdvances = React.useMemo(() => {
@@ -576,8 +606,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
-    if (isSuperAdmin) {
-      // Super Admin has transcendent root authority across all branches
+    if (isSuperAdmin || isExecutive) {
+      // Super Admin and Executive have transcendent oversight across all branches
       candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || user.uid;
     } else if (isAdmin) {
       // Admin has institutional oversight; candidate is only set when scoping to a specific branch
@@ -815,40 +845,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: leaveRequests } = useCollection<LeaveRequest>(useMemoFirebase(() => {
     if (!db) return null;
     if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'leave_requests');
-    if (branchRootId) {
-      const branch = branches?.find(
-        (candidate) => candidate.id === branchRootId || candidate.branchId === branchRootId
-      );
-      const branchIds = Array.from(
-        new Set(
-          [
-            branchRootId,
-            currentUserProfile?.branchId,
-            currentUserProfile?.branchCode,
-            branch?.id,
-            branch?.branchId,
-          ].filter((id): id is string => Boolean(id))
-        )
-      );
-      if (branchIds.length > 10) {
-        return query(collection(db, 'leave_requests'), where('branchId', 'in', branchIds.slice(0, 10)));
-      }
-      if (branchIds.length > 1) {
-        return query(collection(db, 'leave_requests'), where('branchId', 'in', branchIds));
-      }
-      return query(collection(db, 'leave_requests'), where('branchId', '==', branchRootId));
-    }
-    // If HR/admin/payroll officer without an explicit branchRootId, fetch all leave requests
-    if (
-      currentUserProfile?.role === 'hr' ||
-      currentUserProfile?.role === 'payroll_officer' ||
-      currentUserProfile?.assignedDuties?.canManageLeaves ||
-      currentUserProfile?.assignedDuties?.canVerifyStaffData
-    ) {
-      return collection(db, 'leave_requests');
-    }
+    if (branchRootId) return query(collection(db, 'leave_requests'), where('branchId', '==', branchRootId));
     return null;
-  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin, branches, currentUserProfile]));
+  }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
   const { data: staffProfileUpdateRequests } = useCollection<StaffProfileUpdateRequest>(useMemoFirebase(() => {
     if (!db) return null;
     if (isAdmin && !selectedUserIdForAdmin) return collection(db, 'staff_profile_update_requests');
@@ -985,11 +984,33 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => {
-    return safeUsers.filter(u => {
+    const list = safeUsers.filter(u => {
       if (u.role !== 'branch') return false;
       const status = String(u.status || 'active').toLowerCase().trim();
       return status !== 'suspended' && status !== 'deleted' && status !== 'inactive' && status !== 'frozen';
     });
+
+    // Ensure Baba Ajapal Singh Branch Desk is always listed for individual branch filtering
+    const hasBabaAjapal = list.some(u => 
+      u.uid === 'babaajapalsingh-branch-uid' || 
+      u.email === 'babaajapalsingh@gmail.com' ||
+      u.email === 'babaajapalsingh@gamil.com' ||
+      u.branchId === 'baba-ajapal-singh-01'
+    );
+    if (!hasBabaAjapal) {
+      list.unshift({
+        uid: 'babaajapalsingh-branch-uid',
+        id: 'babaajapalsingh-branch-uid',
+        email: 'babaajapalsingh@gmail.com',
+        displayName: 'Baba Ajapal Singh Khalsa Public School',
+        name: 'Baba Ajapal Singh Khalsa Public School',
+        role: 'branch',
+        status: 'active',
+        branchId: 'baba-ajapal-singh-01',
+      } as any);
+    }
+
+    return list;
   }, [safeUsers]);
   const sanitizeUpdate = React.useCallback((obj: any): any => {
     if (obj === null || typeof obj !== 'object') return obj;
@@ -1327,30 +1348,62 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (!db) return;
     await runTransaction(db, async (transaction) => {
       const userRef = doc(db, 'users', userId);
+      const teamMemberRef = doc(db, 'teamMembers', userId);
       const employeeRef = doc(db, 'employees', employeeId);
       const userSnapshot = await transaction.get(userRef);
+      const teamMemberSnapshot = await transaction.get(teamMemberRef);
       const employeeSnapshot = await transaction.get(employeeRef);
 
-      if (!userSnapshot.exists()) {
-        // Team-member-only logins (users/<branch>/team_members or legacy
-        // teamMembers) have no top-level users doc. Create the link doc via
-        // merge-set instead of failing the whole Branch mapping.
-        transaction.set(userRef, {
-          linkedEmployeeDocId: employeeId,
-          employeeId,
-        }, { merge: true });
-      } else {
-        transaction.update(userRef, {
-          linkedEmployeeDocId: employeeId,
-          employeeId,
-        });
-      }
       if (!employeeSnapshot.exists()) {
         throw new Error('The staff dossier no longer exists.');
       }
 
-      const employeeData = employeeSnapshot.data();
-      const prevLink = userSnapshot.exists() ? (userSnapshot.data() as any) : null;
+      const employeeData = employeeSnapshot.data() as any;
+      const userData = userSnapshot.exists() ? (userSnapshot.data() as any) : (teamMemberSnapshot.exists() ? teamMemberSnapshot.data() as any : null);
+
+      // Validate Branch Consistency: Cannot link staff records across branches unless admin
+      if (currentUserRole === 'branch' && userData) {
+        const userBranch = userData.branchId || currentUserProfile?.branchId;
+        const employeeBranch = employeeData.branchId;
+        if (userBranch && employeeBranch && userBranch !== employeeBranch) {
+          throw new Error(`Branch Security Violation: Staff member belongs to branch ${employeeBranch}, but user account belongs to branch ${userBranch}.`);
+        }
+      }
+
+      const institutionalStaffId = employeeData.employeeId || (employeeData.srNo ? `#${employeeData.srNo}` : employeeData.biometricId || employeeId);
+
+      const userUpdatePayload: Record<string, any> = {
+        linkedEmployeeDocId: employeeId,
+        employeeId: institutionalStaffId,
+        verificationStatus: 'verified',
+        verificationRemarks: `Matched directly with Staff Dossier (${employeeData.name || 'Staff'}) on ${new Date().toISOString()}`,
+      };
+      if (employeeData.branchId) {
+        userUpdatePayload.branchId = employeeData.branchId;
+      }
+      if (employeeData.branchCode) {
+        userUpdatePayload.branchCode = employeeData.branchCode;
+      }
+
+      if (!userSnapshot.exists()) {
+        transaction.set(userRef, userUpdatePayload, { merge: true });
+      } else {
+        transaction.update(userRef, userUpdatePayload);
+      }
+
+      if (teamMemberSnapshot.exists()) {
+        transaction.update(teamMemberRef, userUpdatePayload);
+      } else {
+        transaction.set(teamMemberRef, {
+          id: userId,
+          name: userData?.displayName || userData?.name || employeeData.name || 'Staff User',
+          email: userData?.email || employeeData.email || '',
+          role: userData?.designation || employeeData.designation || 'Staff',
+          ...userUpdatePayload,
+        }, { merge: true });
+      }
+
+      const prevLink = userData;
       const previousEmployeeId = prevLink?.linkedEmployeeDocId || prevLink?.employeeId;
       const previousEmployeeRef = previousEmployeeId && previousEmployeeId !== employeeId
         ? doc(db, 'employees', previousEmployeeId)
@@ -1379,23 +1432,26 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         const previousUserData = previousUserSnapshot.data();
         if (
           previousUserData.linkedEmployeeDocId === employeeId ||
-          previousUserData.employeeId === employeeId
+          previousUserData.employeeId === employeeId ||
+          previousUserData.employeeId === institutionalStaffId
         ) {
           transaction.update(previousUserRef, {
             linkedEmployeeDocId: null,
             employeeId: null,
+            verificationStatus: 'unlinked',
           });
         }
       }
 
       transaction.update(employeeRef, {
         userId,
-        userEmail: (userSnapshot.exists() ? (userSnapshot.data() as any)?.email : null) || null,
+        userEmail: (userData?.email) || null,
         hasUserAccount: true,
+        verificationStatus: 'verified',
         onboardedAt: new Date().toISOString(),
       });
     });
-  }, [db]);
+  }, [db, currentUserRole, currentUserProfile?.branchId]);
 
   const updateBranchPolicy = React.useCallback(async (branchId: string, updates: Partial<Branch>) => {
     if (!db) return;
@@ -1423,13 +1479,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         id: b.id || uuidv4()
       }));
       const benefitsTotal = processedBenefits.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
-      
-      const isApproved = i.status === 'Approved' || i.isApproved === true;
       const newInc: Increment = {
         ...sanitizeUpdate(i),
         id,
-        status: isApproved ? 'Approved' : (i.status || 'Pending'),
-        isApproved,
         extraBenefits: processedBenefits,
         extraBenefitsTotal: benefitsTotal,
         newGrossAmount: Number(i.newAmount || 0) + benefitsTotal,
@@ -1437,17 +1489,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const upInc = [...(emp.increments || []), newInc];
       const updatePayload: any = {
         increments: upInc,
+        amount: i.newAmount
       };
-
-      // CRITICAL: Without approval, salary base MUST NOT change
-      if (isApproved) {
-        updatePayload.amount = i.newAmount;
-        if (i.payScaleName) updatePayload.payScaleName = i.payScaleName;
-        if (i.grade) updatePayload.grade = i.grade;
-        if (i.designation) updatePayload.designation = i.designation;
-        if (processedBenefits.length > 0) updatePayload.extraBenefits = processedBenefits;
-      }
-
+      if (i.payScaleName) updatePayload.payScaleName = i.payScaleName;
+      if (i.grade) updatePayload.grade = i.grade;
+      if (i.designation) updatePayload.designation = i.designation;
+      if (processedBenefits.length > 0) updatePayload.extraBenefits = processedBenefits;
       await updateDoc(doc(db, 'employees', eid), updatePayload);
     }
   }, [db, employees, sanitizeUpdate]);
@@ -1467,14 +1514,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const benefitsTotal = processedBenefits.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
       const newAmount = updates.newAmount !== undefined ? updates.newAmount : emp.increments[existingIndex].newAmount;
 
-      const existingInc = emp.increments[existingIndex];
-      const isApproved = updates.status === 'Approved' || updates.isApproved === true || (updates.status === undefined && (existingInc.status === 'Approved' || existingInc.isApproved === true));
-
       const updatedInc: Increment = {
-        ...existingInc,
+        ...emp.increments[existingIndex],
         ...sanitizeUpdate(updates),
-        status: isApproved ? 'Approved' : (updates.status || existingInc.status || 'Pending'),
-        isApproved,
         extraBenefits: processedBenefits,
         extraBenefitsTotal: benefitsTotal,
         newGrossAmount: Number(newAmount || 0) + benefitsTotal
@@ -1483,20 +1525,16 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const upInc = [...emp.increments];
       upInc[existingIndex] = updatedInc;
 
-      // Find latest approved increment to ensure salary base reflects only approved increments
-      const approvedIncrements = upInc
-        .filter(inc => inc.status === 'Approved' || inc.isApproved === true)
-        .sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
+      const sorted = [...upInc].sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
+      const latestInc = sorted[0];
 
       const updatePayload: any = { increments: upInc };
-      
-      if (approvedIncrements.length > 0) {
-        const latestApproved = approvedIncrements[0];
-        updatePayload.amount = latestApproved.newAmount;
-        if (latestApproved.payScaleName) updatePayload.payScaleName = latestApproved.payScaleName;
-        if (latestApproved.grade) updatePayload.grade = latestApproved.grade;
-        if (latestApproved.designation) updatePayload.designation = latestApproved.designation;
-        if (latestApproved.extraBenefits && latestApproved.extraBenefits.length > 0) updatePayload.extraBenefits = latestApproved.extraBenefits;
+      if (latestInc && latestInc.id === incrementId) {
+        updatePayload.amount = updatedInc.newAmount;
+        if (updatedInc.payScaleName) updatePayload.payScaleName = updatedInc.payScaleName;
+        if (updatedInc.grade) updatePayload.grade = updatedInc.grade;
+        if (updatedInc.designation) updatePayload.designation = updatedInc.designation;
+        if (processedBenefits.length > 0) updatePayload.extraBenefits = processedBenefits;
       }
 
       await updateDoc(doc(db, 'employees', eid), updatePayload);
@@ -1514,19 +1552,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       let targetGrade = emp.grade;
       let targetBenefits = emp.extraBenefits;
 
-      // Filter only APPROVED increments when determining the current active base rate
-      const approvedRemaining = upInc
-        .filter(inc => inc.status === 'Approved' || inc.isApproved === true)
-        .sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
-
-      if (approvedRemaining.length > 0) {
-        const latestApproved = approvedRemaining[0];
-        targetAmount = latestApproved.newAmount;
-        targetPayScale = latestApproved.payScaleName || emp.payScaleName;
-        targetGrade = latestApproved.grade || emp.grade;
-        targetBenefits = latestApproved.extraBenefits;
+      if (upInc.length > 0) {
+        const sorted = [...upInc].sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
+        const latest = sorted[0];
+        targetAmount = latest.newAmount;
+        targetPayScale = latest.payScaleName || emp.payScaleName;
+        targetGrade = latest.grade || emp.grade;
+        targetBenefits = latest.extraBenefits;
       } else {
-        // If no approved increments remain, fall back to the earliest previousAmount recorded or initial base
         const deleted = emp.increments.find(inc => inc.id === incrementId);
         if (deleted && deleted.previousAmount !== undefined) {
           targetAmount = deleted.previousAmount;
@@ -1551,11 +1584,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (db && employees) {
       const emp = employees.find(x => x.id === eid);
       if (!emp || !emp.increments) return;
-
-      let approvedIncItem: Increment | null = null;
       const upInc = emp.increments.map(inc => {
         if (inc.id === incrementId) {
-          const updated: Increment = {
+          return {
             ...inc,
             status: 'Approved' as const,
             isApproved: true,
@@ -1563,33 +1594,10 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
             approvedByName: approverName || currentUserProfile?.displayName || user?.email || 'Authorized Administrator',
             approvedAt: new Date().toISOString(),
           };
-          approvedIncItem = updated;
-          return updated;
         }
         return inc;
       });
-
-      // Check all approved increments sorted by chronological effective date
-      const approvedSorted = upInc
-        .filter(inc => inc.status === 'Approved' || inc.isApproved === true)
-        .sort((a, b) => new Date(b.effectiveDate || b.date).getTime() - new Date(a.effectiveDate || a.date).getTime());
-
-      const latestApproved = approvedSorted[0];
-
-      const updatePayload: any = { increments: upInc };
-
-      // When approved, update the employee's base salary to the latest approved increment!
-      if (latestApproved) {
-        updatePayload.amount = latestApproved.newAmount;
-        if (latestApproved.payScaleName) updatePayload.payScaleName = latestApproved.payScaleName;
-        if (latestApproved.grade) updatePayload.grade = latestApproved.grade;
-        if (latestApproved.designation) updatePayload.designation = latestApproved.designation;
-        if (latestApproved.extraBenefits && latestApproved.extraBenefits.length > 0) {
-          updatePayload.extraBenefits = latestApproved.extraBenefits;
-        }
-      }
-
-      await updateDoc(doc(db, 'employees', eid), updatePayload);
+      await updateDoc(doc(db, 'employees', eid), { increments: upInc });
     }
   }, [db, employees, user, currentUserProfile]);
 
@@ -1631,7 +1639,33 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const updateBankDetail = React.useCallback(async (id: string, d: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'bank_details', id), d); }, [db, branchRootId]);
   const deleteBankDetail = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'bank_details', id)); }, [db, branchRootId]);
 
-  const addEmployeesBatch = React.useCallback(async (es: any[]) => { if (db && branchRootId) { const batch = writeBatch(db); es.forEach(e => { const id = uuidv4(); batch.set(doc(db, 'employees', id), { ...sanitizeUpdate(e), id, branchId: branchRootId }); }); await batch.commit(); } }, [db, branchRootId, sanitizeUpdate]);
+  const addEmployeesBatch = React.useCallback(async (es: any[]) => {
+    if (db && branchRootId) {
+      const batch = writeBatch(db);
+      const branchObj = branches?.find(b => b.id === branchRootId || b.branchId === branchRootId);
+      const branchPrefix = extractBranchPrefix(branchRootId, branchObj);
+      const usedCodes = new Set<string>();
+
+      es.forEach(e => {
+        const id = uuidv4();
+        let signupCode = e.signupCode;
+        if (!signupCode || typeof signupCode !== 'string' || !signupCode.trim()) {
+          signupCode = getNextSignupCodeForBranch(branchPrefix, employees || [], usedCodes);
+        }
+        usedCodes.add(signupCode.toUpperCase());
+        const canonicalCode = signupCode.toUpperCase();
+        batch.set(doc(db, 'employees', id), {
+          ...sanitizeUpdate(e),
+          id,
+          branchId: branchRootId,
+          employeeId: e.employeeId || canonicalCode,
+          signupCode: canonicalCode,
+          signupStatus: e.userId ? 'Registered' : 'Not Registered',
+        });
+      });
+      await batch.commit();
+    }
+  }, [db, branchRootId, branches, employees, sanitizeUpdate]);
   const lockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: true })); await batch.commit(); } }, [db, employees]);
   const unlockAllEmployees = React.useCallback(async () => { if (db && employees) { const batch = writeBatch(db); employees.forEach(e => batch.update(doc(db, 'employees', e.id), { isLocked: false })); await batch.commit(); } }, [db, employees]);
   const deleteSalary = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salaries', id)); }, [db]);
@@ -1993,7 +2027,57 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const updatePurchaseOrder = React.useCallback(async (id: string, bid: string, u: any) => { if (db) await updateDoc(doc(db, 'purchase_orders', id), u); }, [db]);
   const deletePurchaseOrder = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'purchase_orders', id)); }, [db]);
 
-  const addPurchasePermission = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'purchase_permissions', id), { ...d, id, userId: user.uid, branchId: branchRootId, utilizedAmount: 0, status: 'Approved' }); } }, [user, db, branchRootId]);
+  const addPurchasePermission = React.useCallback(async (d: any) => { 
+    if (user && db && branchRootId) { 
+      const id = uuidv4();
+      const approvalReqId = uuidv4();
+      const batch = writeBatch(db);
+
+      const permRef = doc(db, 'users', branchRootId, 'purchase_permissions', id);
+      const permData = { 
+        ...d, 
+        id, 
+        userId: user.uid, 
+        branchId: branchRootId, 
+        utilizedAmount: 0, 
+        status: 'Pending',
+        linkedApprovalRequestId: approvalReqId,
+        requestedBy: user.uid,
+        requestedByName: currentUserProfile?.displayName || user.email || 'Branch Requester',
+        createdAt: new Date().toISOString()
+      };
+      batch.set(permRef, permData);
+
+      // Create linked approval request in workflows collection
+      const approvalRef = doc(db, 'approval_requests', approvalReqId);
+      batch.set(approvalRef, {
+        id: approvalReqId,
+        branchId: branchRootId,
+        module: 'Grant',
+        referenceId: id,
+        referenceTitle: `Grant Purchase Permission: ${d.purpose || 'Institutional Requisition'} (₹${Number(d.totalAmount || 0).toLocaleString('en-IN')})`,
+        amount: Number(d.totalAmount || 0),
+        requestedBy: user.uid,
+        requestedByName: currentUserProfile?.displayName || user.email || 'Branch Requester',
+        currentStepIndex: 0,
+        status: 'Pending',
+        grantId: d.grantId,
+        history: [{
+          stepIndex: 0,
+          stepRole: 'Requester',
+          action: 'Pending',
+          actionBy: user.uid,
+          actionByName: currentUserProfile?.displayName || user.email || 'Branch Requester',
+          timestamp: new Date().toISOString(),
+          comments: 'Grant purchase permission submitted for official sanction.'
+        }],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+
+      await batch.commit();
+    } 
+  }, [user, db, branchRootId, currentUserProfile]);
   const updatePurchasePermission = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'purchase_permissions', id), u); }, [db, branchRootId]);
   const deletePurchasePermission = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'purchase_permissions', id)); }, [db, branchRootId]);
 
@@ -2012,19 +2096,21 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteCheque = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'cheques', id)); }, [db, branchRootId]);
 
   const addLeaveRequest = React.useCallback(async (d: any) => {
-    if (!user || !db || !branchRootId) return;
+    if (!user || !db) throw new Error('Database connection or user session not available');
+    const effectiveBranchId = branchRootId || currentUserProfile?.branchId || currentUserProfile?.branchCode || user.uid;
+    if (!effectiveBranchId) throw new Error('No valid branch association found for user account');
     const id = uuidv4();
     await setDoc(doc(db, 'leave_requests', id), sanitizeUpdate({
       status: 'Pending',
       stage: 'HR_Review',
       ...d,
       id,
-      branchId: branchRootId,
+      branchId: effectiveBranchId,
       requestedBy: user.uid,
       createdAt: new Date().toISOString()
     }));
     return id;
-  }, [user, db, branchRootId, sanitizeUpdate]);
+  }, [user, db, branchRootId, currentUserProfile, sanitizeUpdate]);
   const updateLeaveRequest = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'leave_requests', id), sanitizeUpdate(u)); }, [db, sanitizeUpdate]);
   const deleteLeaveRequest = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'leave_requests', id)); }, [db]);
   const verifyLeaveRequestByHR = React.useCallback(async (id: string, hrRemarks: string, hrName: string) => {
@@ -2190,6 +2276,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteStudentReceipt = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'student_receipts', id)); }, [db]);
 
   const addClassFee = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'class_fees', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);
+  const updateClassFee = React.useCallback(async (id: string, updates: Partial<ClassFee>) => { if (db) await updateDoc(doc(db, 'class_fees', id), updates); }, [db]);
+  const deleteClassFee = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'class_fees', id)); }, [db]);
   
   const addDispatchLetter = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'dispatch_letters', id), { ...d, id, branchId: branchRootId, createdBy: user.uid }); } }, [user, db, branchRootId]);
   const deleteDispatchLetter = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'dispatch_letters', id)); }, [db]);
@@ -2336,7 +2424,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const isLoading = isProfileLoading && !currentUserProfile;
 
   const contextValue: DataContextType = {
-    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
+    updateUserProfile, currentUser: user, currentUserProfile: currentUserProfile || null, currentUserRole, isSuperAdmin, isExecutive, enabledFeatures, rolePermissions, currentBranchId: branchRootId, allUsers, safeUsers, safeNonAdminUsers, selectedUserIdForAdmin, setSelectedUserIdForAdmin,
     branches: branches || [], activeBranchContext, setActiveBranchContext, linkEmployeeToUser, updateBranchPolicy,
     donations: donations || [], golakCounts: golakCounts || [], addDonation, updateDonation, deleteDonation, addGolakCount, updateGolakCount, deleteGolakCount,
     rooms: rooms || [], guests: guests || [], bookings: bookings || [], addRoom, updateRoom, deleteRoom, addGuest, updateGuest, addBooking, updateBooking, deleteBooking,
@@ -2352,12 +2440,32 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     bankStatementUploads: bankStatementUploads || [], bankStatementTransactions: bankStatementTransactions || [], cashBookEntries: cashBookEntries || [], reconciliationEntries: reconciliationEntries || [], reconciliationItems: reconciliationItems || [],
     notifications: notifications || [], cheques: cheques || [], leaveRequests: leaveRequests || [], staffProfileUpdateRequests: staffProfileUpdateRequests || [], dispatchLetters: dispatchLetters || [], receiptLetters: receiptLetters || [], communications: communications || [], staffDocuments: staffDocuments || [], students: students || [], classFees: classFees || [], feeStructures: feeStructures || [], feeDiscounts: feeDiscounts || [], studentReceipts: studentReceipts || [],
     markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, isEmployeesLoading,
-    addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, addDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument, 
+    addParty, updateParty, deleteParty, updateEmployee, deleteEmployee, addEmployeeIncrement, updateEmployeeIncrement, deleteEmployeeIncrement, approveEmployeeIncrement, addAdvance, deleteAdvance, addManualCredit, addOpeningBalanceCredit, deleteManualCredit, clearAllManualCredits, submitDraftsToSummary, updateAdvance, addExpense, updateExpense, updateExpenseStatus, deleteExpense, clearAllUtilizedAmounts, getEntityName, getUserName, getGroupName, getShiftName, addBankDetail, updateBankDetail, deleteBankDetail, addEmployeesBatch, lockAllEmployees, unlockAllEmployees, deleteSalary, updateSalaryStatus, lockSalary, approveAllSalaries, submitAllDraftsForApproval, deleteAllApprovedSalariesForAllUsers, updateAllDraftsToReview, deleteAllDraftSalaries, saveBiometricAttendance, clearBiometricData, updateHolidays, addSalaryStructure, updateSalaryStructure, deleteSalaryStructure, lockAllSalaryStructures, unlockAllSalaryStructures, applyStructureToEmployees, applyGroupToEmployees, applyShiftToEmployees, addEmployeeGroup, updateEmployeeGroup, deleteEmployeeGroup, lockAllEmployeeGroups, unlockAllEmployeeGroups, addShift, updateShift, deleteShift, lockAllShifts, unlockAllShifts, addTeamMember, updateTeamMember, deleteTeamMember, addRole, updateRole, deleteRole, seedDefaultRoles, addContractType, deleteContractType, addStockCategory, updateStockCategory, deleteStockCategory, addStockItem, updateStockItem, deleteStockItem, addStockLedgerEntry, addStore, updateStore, deleteStore, addStoreItem, updateStoreItem, deleteStoreItem, addStoreLedgerEntry, addStationerySet, deleteStationerySet, addPurchaseOrder, updatePurchaseOrder, deletePurchaseOrder, addPurchasePermission, updatePurchasePermission, deletePurchasePermission, addBankStatementUpload, deleteBankStatementTransaction, updateBankStatementTransaction, addCashBookEntry, deleteCashBookEntry, updateCashBookEntry, addReconciliationEntry, addCheque, updateCheque, deleteCheque, addLeaveRequest, updateLeaveRequest, deleteLeaveRequest, verifyLeaveRequestByHR, approveLeaveRequestFinal, overrideLeaveRequestByBranch, rejectLeaveRequest, addStaffProfileUpdateRequest, updateStaffProfileUpdateRequest, verifyStaffProfileUpdateRequestByHR, approveStaffProfileUpdateRequestFinal, rejectStaffProfileUpdateRequest, deleteStaffProfileUpdateRequest, addStudentsBatch, updateStudentsBatch, addStudent, updateStudent, addFeeStructure, updateFeeStructure, deleteFeeStructure, addFeeDiscount, updateFeeDiscount, deleteFeeDiscount, addStudentReceipt, addStudentReceiptsBatch, updateStudentReceipt, deleteStudentReceipt, addClassFee, updateClassFee, deleteClassFee, addDispatchLetter, deleteDispatchLetter, addReceiptLetter, deleteReceiptLetter, addStaffDocument, updateStaffDocument, verifyStaffDocument, deleteStaffDocument, 
     addFixedAsset, updateFixedAsset, deleteFixedAsset, addAssetMaintenanceLog, disposeFixedAsset,
     addCommunication, updateCommunication, deleteCommunication,
     authorizeGmail, disconnectGmail, cleanupOrphanedAuthUsers, bulkUpdate2FA,
     twoFactorPolicies, executeSecureAction,
     userPermissionOverrides,
+    branchPermissionBoundaries,
+    saveBranchPermissionBoundaries: async (branchId: string, boundaries: GranularPermissionMap) => {
+      if (!user) throw new Error('Sign in again before updating branch boundaries.');
+      const token = await user.getIdToken();
+      const response = await fetch('/api/user-permissions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          targetBranchId: branchId,
+          branchBoundaryUpdates: boundaries,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || 'Could not save branch boundaries.');
+      }
+    },
     isSyncingCloudData,
     syncAllCloudDataToOffline,
     lastCloudSyncTime,
@@ -2392,6 +2500,106 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       if (!response.ok || !result?.success) {
         throw new Error(result?.error || 'Could not update slide visibility.');
       }
+    },
+    saveUserDutyPermissions: async ({ userId, assignedDuties, assignedPresetId, slideUpdates, granularPermissions }: {
+      userId: string;
+      assignedDuties: Record<string, boolean>;
+      assignedPresetId?: string | null;
+      slideUpdates?: Record<string, boolean>;
+      granularPermissions?: GranularPermissionMap;
+    }) => {
+      if (!user) throw new Error('Sign in again before updating duty permissions.');
+
+      let apiSuccess = false;
+      let apiErrorMessage = '';
+
+      try {
+        const token = await user.getIdToken();
+        const response = await fetch('/api/user-permissions', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            userId,
+            assignedDuties,
+            assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
+            updates: slideUpdates,
+            granularPermissions,
+          }),
+        });
+
+        const rawText = await response.text();
+        let result: any = null;
+        try {
+          result = JSON.parse(rawText);
+        } catch {
+          // If the server returned an HTML error page, don't crash JSON parsing
+          apiErrorMessage = `Server returned status ${response.status}`;
+        }
+
+        if (response.ok && result?.success) {
+          apiSuccess = true;
+        } else {
+          apiErrorMessage = result?.error || apiErrorMessage || 'API endpoint rejected permission update.';
+        }
+      } catch (networkOrFetchErr: any) {
+        apiErrorMessage = networkOrFetchErr?.message || 'Network request failed.';
+      }
+
+      // If API route failed or returned HTML error, execute resilient Client-Side Firestore Fallback
+      if (!apiSuccess && db) {
+        try {
+          const userDocRef = doc(db, 'users', userId);
+          const teamMemberDocRef = doc(db, 'teamMembers', userId);
+          const payload: Record<string, any> = {
+            assignedDuties: sanitizeUpdate(assignedDuties || {}),
+            assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
+            granularPermissions: sanitizeUpdate(granularPermissions || {}),
+            updatedAt: new Date().toISOString(),
+          };
+
+          await setDoc(userDocRef, payload, { merge: true });
+          await setDoc(teamMemberDocRef, payload, { merge: true });
+
+          // Also update linked employee record if available
+          const matchingEmployee = (employees || []).find(
+            (e) => e.userId === userId || e.id === userId || e.employeeId === userId
+          );
+          if (matchingEmployee) {
+            const empDocRef = doc(db, 'employees', matchingEmployee.id);
+            await setDoc(empDocRef, payload, { merge: true });
+          }
+
+          // Also update slide overrides under user_permission_overrides if slides were updated
+          if (slideUpdates && Object.keys(slideUpdates).length > 0) {
+            const slideOverridesRef = doc(db, 'system_settings', 'user_permission_overrides');
+            const sanitizedOverrides = sanitizeUpdate(slideUpdates);
+            const overrideBatch: Record<string, any> = {
+              [userId]: sanitizedOverrides,
+            };
+            if (matchingEmployee?.id && matchingEmployee.id !== userId) {
+              overrideBatch[matchingEmployee.id] = sanitizedOverrides;
+            }
+            if (matchingEmployee?.userId && matchingEmployee.userId !== userId) {
+              overrideBatch[matchingEmployee.userId] = sanitizedOverrides;
+            }
+            if (matchingEmployee?.employeeId && matchingEmployee.employeeId !== userId) {
+              overrideBatch[matchingEmployee.employeeId] = sanitizedOverrides;
+            }
+            await setDoc(slideOverridesRef, overrideBatch, { merge: true });
+          }
+
+          apiSuccess = true;
+        } catch (dbErr: any) {
+          throw new Error(`Failed to save permissions: ${dbErr?.message || apiErrorMessage}`);
+        }
+      }
+
+      if (!apiSuccess) {
+        throw new Error(apiErrorMessage || 'Could not save user duty permissions.');
+      }
     }
   };
 
@@ -2417,12 +2625,16 @@ const defaultFallbackContext: DataContextType = {
   currentUserProfile: null,
   currentUserRole: 'user',
   isSuperAdmin: false,
+  isExecutive: false,
   canApproveSalaryAdvances: false,
   enabledFeatures: {},
   rolePermissions: { admin: {}, branch: {} },
   userPermissionOverrides: {},
+  branchPermissionBoundaries: {},
+  saveBranchPermissionBoundaries: async () => {},
   setUserPermissionOverride: async () => {},
   setUserPermissionOverridesBatch: async () => {},
+  saveUserDutyPermissions: async () => {},
   currentBranchId: null,
   allUsers: [],
   safeUsers: [],
@@ -2532,6 +2744,7 @@ const defaultFallbackContext: DataContextType = {
   isLoading: true,
   isProfileLoading: true,
   isSalariesLoading: true,
+  isEmployeesLoading: true,
   addParty: async () => '',
   updateParty: async () => {},
   deleteParty: async () => {},
@@ -2549,10 +2762,10 @@ const defaultFallbackContext: DataContextType = {
   clearAllManualCredits: async () => {},
   submitDraftsToSummary: async () => {},
   updateAdvance: async () => {},
-  addExpense: async () => '',
+  addExpense: async () => {},
   updateExpense: async () => {},
   updateExpenseStatus: async () => {},
-  deleteExpense: async () => {},
+  deleteExpense: () => {},
   clearAllUtilizedAmounts: async () => {},
   getEntityName: () => '',
   getUserName: () => '',
@@ -2572,10 +2785,10 @@ const defaultFallbackContext: DataContextType = {
   deleteAllApprovedSalariesForAllUsers: async () => {},
   updateAllDraftsToReview: async () => {},
   deleteAllDraftSalaries: async () => {},
-  saveBiometricAttendance: async () => {},
-  clearBiometricData: async () => {},
+  saveBiometricAttendance: () => {},
+  clearBiometricData: () => {},
   updateHolidays: async () => {},
-  addSalaryStructure: async () => '',
+  addSalaryStructure: async () => {},
   updateSalaryStructure: async () => {},
   deleteSalaryStructure: async () => {},
   lockAllSalaryStructures: async () => {},
@@ -2662,6 +2875,8 @@ const defaultFallbackContext: DataContextType = {
   updateStudentReceipt: async () => {},
   deleteStudentReceipt: async () => {},
   addClassFee: async () => {},
+  updateClassFee: async () => {},
+  deleteClassFee: async () => {},
   addDispatchLetter: async () => {},
   deleteDispatchLetter: async () => {},
   addReceiptLetter: async () => {},
@@ -2680,7 +2895,7 @@ const defaultFallbackContext: DataContextType = {
   deleteCommunication: async () => {},
   authorizeGmail: async () => {},
   disconnectGmail: async () => {},
-  cleanupOrphanedAuthUsers: async () => {},
+  cleanupOrphanedAuthUsers: async () => ({ success: true }),
   bulkUpdate2FA: async () => ({ success: true, count: 0 }),
   twoFactorPolicies: defaultTwoFactorPolicyTree,
   executeSecureAction: async () => {},

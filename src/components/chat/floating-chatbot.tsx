@@ -10,6 +10,10 @@ import {
     Send, 
     Volume2, 
     VolumeX, 
+    Volume1,
+    Play,
+    Pause,
+    Square,
     ShieldCheck, 
     Mic,
     MicOff,
@@ -21,7 +25,6 @@ import {
     Camera,
     Image as ImageIcon,
     Sparkles,
-    Volume1,
     Headphones
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -61,12 +64,13 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
         { 
             id: 'welcome', 
             role: 'model', 
-            content: 'Sat Sri Akal! I am your Latest Finance Assistant. Powered by Google Gemini AI, I can analyze your document scans and stream answers in real-time. How can I help you?' 
+            content: 'Sat Sri Akal! I am your Latest Finance Assistant. Powered by OpenAI, I can analyze your document scans and stream answers in real-time. How can I help you?' 
         }
     ]);
     const [language, setLanguage] = React.useState<'English' | 'Punjabi'>('English');
     const [isProcessing, setIsProcessing] = React.useState(false);
-    const [isPlayingId, setIsPlayingId] = React.useState<string | null>(null);
+    const [isPaused, setIsPaused] = React.useState(false);
+    const [volume, setVolume] = React.useState(1.0);
     const audioRef = React.useRef<HTMLAudioElement | null>(null);
     const scrollRef = React.useRef<HTMLDivElement>(null);
     const recognitionRef = React.useRef<any>(null);
@@ -93,14 +97,71 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
         }
     }, [toast]);
 
+    // Cleanup audio resources on unmount
+    React.useEffect(() => {
+        return () => {
+            if (audioRef.current) {
+                audioRef.current.pause();
+                audioRef.current.src = '';
+            }
+        };
+    }, []);
+
     const playAudio = (src: string, id: string) => {
         if (audioRef.current) {
+            // Stop and release previous audio before starting new track
+            audioRef.current.pause();
             audioRef.current.src = src;
+            audioRef.current.volume = volume;
             audioRef.current.load();
             audioRef.current.play().then(() => {
                 setIsPlayingId(id);
-            }).catch(e => console.warn("Audio blocked", e));
-            audioRef.current.onended = () => setIsPlayingId(null);
+                setIsPaused(false);
+            }).catch(e => {
+                console.warn("Audio playback issue:", e);
+                setIsPlayingId(null);
+                setIsPaused(false);
+            });
+
+            audioRef.current.onended = () => {
+                setIsPlayingId(null);
+                setIsPaused(false);
+            };
+            audioRef.current.onerror = () => {
+                setIsPlayingId(null);
+                setIsPaused(false);
+            };
+        }
+    };
+
+    const handlePauseAudio = () => {
+        if (audioRef.current && isPlayingId) {
+            audioRef.current.pause();
+            setIsPaused(true);
+        }
+    };
+
+    const handleResumeAudio = () => {
+        if (audioRef.current && isPlayingId && isPaused) {
+            audioRef.current.play().then(() => {
+                setIsPaused(false);
+            }).catch(() => {});
+        }
+    };
+
+    const handleStopAudio = () => {
+        if (audioRef.current) {
+            audioRef.current.pause();
+            audioRef.current.currentTime = 0;
+            setIsPlayingId(null);
+            setIsPaused(false);
+        }
+    };
+
+    const handleVolumeChange = (newVol: number) => {
+        setVolume(newVol);
+        if (audioRef.current) {
+            audioRef.current.volume = newVol;
         }
     };
 
@@ -201,8 +262,11 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
 
     const handleSpeakManual = (message: Message) => {
         if (isPlayingId === message.id) {
-            audioRef.current?.pause();
-            setIsPlayingId(null);
+            if (isPaused) {
+                handleResumeAudio();
+            } else {
+                handlePauseAudio();
+            }
             return;
         }
 
@@ -357,27 +421,49 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
                                     <p className="whitespace-pre-wrap">{m.content || (m.role === 'model' && !isProcessing ? 'Thinking...' : '')}</p>
                                 </div>
                                 {m.role === 'model' && m.content && (
-                                    <div className="flex items-center gap-3 mt-2.5 ml-2">
+                                    <div className="flex items-center gap-2 mt-2.5 ml-2 bg-slate-50 border border-slate-200/60 rounded-full px-3 py-1 shadow-sm">
+                                        {/* Play / Regenerate Button */}
                                         <Button 
                                             variant="ghost" 
                                             size="icon" 
                                             className={cn(
-                                                "h-8 w-8 rounded-full border bg-white shadow-sm transition-all", 
-                                                isPlayingId === m.id ? "text-primary border-primary/40 bg-primary/5" : "text-muted-foreground hover:text-primary"
+                                                "h-7 w-7 rounded-full border bg-white shadow-xs transition-all", 
+                                                isPlayingId === m.id ? "text-primary border-primary/40 bg-primary/10" : "text-muted-foreground hover:text-primary"
                                             )} 
                                             onClick={() => handleSpeakManual(m)}
                                             disabled={m.isAudioLoading}
+                                            title={isPlayingId === m.id ? (isPaused ? "Resume Audio" : "Pause Audio") : "Play Spoken Audio"}
                                         >
                                             {m.isAudioLoading ? (
-                                                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                                                <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
                                             ) : isPlayingId === m.id ? (
-                                                <VolumeX className="h-4 w-4" />
+                                                isPaused ? <Play className="h-3.5 w-3.5 text-primary fill-primary" /> : <Pause className="h-3.5 w-3.5 text-primary fill-primary" />
                                             ) : (
-                                                <Volume2 className={cn("h-4 w-4", m.audio ? "text-primary" : "text-muted-foreground")} />
+                                                <Volume2 className={cn("h-3.5 w-3.5", m.audio ? "text-primary" : "text-muted-foreground")} />
                                             )}
                                         </Button>
-                                        <span className="text-[9px] font-black uppercase text-muted-foreground tracking-widest opacity-50 italic">
-                                            {m.isAudioLoading ? 'Auto-generating audio...' : isPlayingId === m.id ? 'Playing' : m.audio ? 'Audio Ready' : 'Speak'}
+
+                                        {/* Stop Button (Active when this message is playing) */}
+                                        {isPlayingId === m.id && (
+                                            <Button
+                                                variant="ghost"
+                                                size="icon"
+                                                className="h-7 w-7 rounded-full border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition-all shadow-xs"
+                                                onClick={handleStopAudio}
+                                                title="Stop Audio Playback"
+                                            >
+                                                <Square className="h-3 w-3 fill-red-600" />
+                                            </Button>
+                                        )}
+
+                                        <span className="text-[9px] font-black uppercase text-muted-foreground tracking-wider opacity-70">
+                                            {m.isAudioLoading 
+                                                ? 'Generating voice...' 
+                                                : isPlayingId === m.id 
+                                                    ? (isPaused ? 'Paused' : 'Playing') 
+                                                    : m.audio 
+                                                        ? 'Audio Ready' 
+                                                        : 'Speak'}
                                         </span>
                                     </div>
                                 )}

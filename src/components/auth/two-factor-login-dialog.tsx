@@ -42,6 +42,7 @@ export function TwoFactorLoginDialog({
   onOpenChange,
   config,
   onSuccess,
+  onCancel,
 }: TwoFactorLoginDialogProps) {
   const { toast } = useToast();
   const [code, setCode] = React.useState('');

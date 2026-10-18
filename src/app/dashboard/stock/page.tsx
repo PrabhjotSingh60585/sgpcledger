@@ -10,9 +10,31 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Archive, PackageSearch, AlertTriangle, Boxes, LayoutGrid, FileText, ClipboardList, TrendingUp } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { cn } from '@/lib/utils';
+import { hasPermission } from '@/lib/permission-presets';
 
 export default function StockManagementPage() {
-  const { stockItems } = useData();
+  const { stockItems, currentUserRole, currentUserProfile } = useData();
+  const isAdmin = currentUserRole === 'admin';
+  const isBranch = currentUserRole === 'branch';
+
+  const can = (perm: string) => isAdmin || isBranch || hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
+
+  const availableTabs = React.useMemo(() => {
+    return [
+      can('canManageStock') && { value: 'categories', label: 'Item Catalog', icon: LayoutGrid },
+      can('canManageStock') && { value: 'items', label: 'Master List', icon: ClipboardList },
+      can('canUpdateStockLevels') && { value: 'update', label: 'Stock Wizard', icon: PackageSearch },
+      can('canViewStockLedger') && { value: 'ledger', label: 'Audit Trail', icon: FileText },
+    ].filter(Boolean) as { value: string; label: string; icon: any }[];
+  }, [currentUserRole, currentUserProfile, isAdmin, isBranch]);
+
+  const [activeTab, setActiveTab] = React.useState<string>(availableTabs[0]?.value || 'categories');
+
+  React.useEffect(() => {
+    if (availableTabs.length > 0 && !availableTabs.some(t => t.value === activeTab)) {
+      setActiveTab(availableTabs[0].value);
+    }
+  }, [availableTabs, activeTab]);
   
   const stats = React.useMemo(() => {
     const all = stockItems || [];
@@ -59,16 +81,11 @@ export default function StockManagementPage() {
         </Card>
       </div>
 
-      <Tabs defaultValue="categories" className="w-full space-y-10">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-10">
         <div className="relative">
             <div className="absolute top-1/2 left-0 w-full h-px bg-muted -translate-y-1/2 -z-10" />
             <TabsList className="bg-transparent h-auto w-full flex flex-wrap justify-between gap-4 p-0">
-                {[
-                    { value: 'categories', label: 'Item Catalog', icon: LayoutGrid },
-                    { value: 'items', label: 'Master List', icon: ClipboardList },
-                    { value: 'update', label: 'Stock Wizard', icon: PackageSearch },
-                    { value: 'ledger', label: 'Audit Trail', icon: FileText },
-                ].map(tab => (
+                {availableTabs.map(tab => (
                     <TabsTrigger 
                         key={tab.value} value={tab.value}
                         className={cn(

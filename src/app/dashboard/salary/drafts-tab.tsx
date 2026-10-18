@@ -280,7 +280,17 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         const inc = Math.round(Number(s.salaryAdjustment?.amount) || 0);
         const empEpf = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
         const empEsi = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
-        const advanceOrTds = Math.round((Number(s.advanceDeduction) || 0) + (Number(s.tdsDeduction) || 0) + (s.deductions?.filter(d => !['epf', 'esi'].includes(d.name.toLowerCase())).reduce((acc, d) => acc + (d.value || 0), 0) || 0));
+        const itemizedTds = s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value;
+        const tds = itemizedTds !== undefined
+          ? Math.round(itemizedTds)
+          : (s.fleetBreakdown && s.fleetBreakdown.length > 0
+              ? s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0)
+              : (Number(s.tdsDeduction) > 0 && s.tdsDeduction !== s.totalDeductions ? Math.round(Number(s.tdsDeduction)) : 0));
+        const advance = Math.round(Number(s.advanceDeduction || s.advance) || 0);
+        const otherNonEpfEsi = (s.deductions || [])
+          .filter(d => !['epf', 'esi'].includes(d.name.toLowerCase()) && !d.name.toLowerCase().includes('tds'))
+          .reduce((acc, d) => acc + (d.value || 0), 0);
+        const advanceOrTds = Math.round(tds + advance + otherNonEpfEsi);
         const employerEpf = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0);
         const employerEsi = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
         const gross = Math.round(Number(s.grossSalary) || 0);
@@ -419,8 +429,13 @@ export default function DraftsTab({ onEdit, onRowClick, selectedRowId }: { onEdi
         const group = employeeGroups.find(g => g.id === emp?.groupId)?.name || 'Unassigned';
         const empEpf = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'epf')?.value || 0);
         const empEsi = Math.round(s.deductions?.find(d => d.name.toLowerCase() === 'esi')?.value || 0);
-        const tds = Math.round(Number(s.tdsDeduction) || 0);
-        const advance = Math.round(Number(s.advanceDeduction) || 0);
+        const itemizedTds = s.deductions?.find(d => d.name.toLowerCase().includes('tds'))?.value;
+        const tds = itemizedTds !== undefined
+          ? Math.round(itemizedTds)
+          : (s.fleetBreakdown && s.fleetBreakdown.length > 0
+              ? s.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0)
+              : (Number(s.tdsDeduction) > 0 && s.tdsDeduction !== s.totalDeductions ? Math.round(Number(s.tdsDeduction)) : 0));
+        const advance = Math.round(Number(s.advanceDeduction || s.advance) || 0);
         const employerEpf = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer epf')?.value || 0);
         const employerEsi = Math.round(s.earnings?.find(e => e.name.toLowerCase() === 'employer esi')?.value || 0);
 

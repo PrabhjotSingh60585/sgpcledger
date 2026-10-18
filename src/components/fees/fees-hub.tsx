@@ -45,7 +45,8 @@ import {
     TrendingDown,
     ArrowDownRight,
     RefreshCw,
-    AlertCircle
+    AlertCircle,
+    UserCheck,
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -57,6 +58,7 @@ import { StudentFeeLedger } from './student-fee-ledger';
 import { AddStudentDialog } from './add-student-dialog';
 import { ImportStudentsDialog } from '@/components/fees/import-students-dialog';
 import { AddClassDialog } from './add-class-dialog';
+import { EditClassDialog } from './edit-class-dialog';
 import { FeeStructureDialog } from './fee-structure-dialog';
 import ManageDiscountsTab from './manage-discounts-tab';
 import { ReportsHub } from './reports-hub';
@@ -137,7 +139,7 @@ const feeActionTabs: {
 
 export function FeesHub() {
     const db = useFirestore();
-    const { students, studentReceipts, classFees, feeStructures, currentUserRole, currentUserProfile } = useData();
+    const { students, studentReceipts, classFees, feeStructures, currentUserRole, currentUserProfile, currentUser, allUsers, employees } = useData();
     const [activeTab, setActiveTab] = React.useState('fee_dashboard');
     const [configTab, setConfigTab] = React.useState('classes');
     const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
@@ -152,8 +154,26 @@ export function FeesHub() {
     const branchId = currentUserProfile?.branchId || currentUserProfile?.uid;
 
     // admin & superadmin = audit/read-only view
-    // branch & user (staff) = full operational controls
+    // branch & user (staff) = operational controls
     const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin' || (currentUserRole as string) === 'super-admin';
+    const isBranch = currentUserRole === 'branch';
+
+    // Staff user UID and linked employee identifiers
+    const userUid = currentUser?.uid;
+    const targetEmpId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
+
+    // Classes where current user is mapped as In-Charge
+    const staffInChargeClasses = React.useMemo(() => {
+        if (!classFees || !userUid) return [];
+        return classFees.filter(cf => {
+            const inChargeList = cf.inChargeStaffIds || [];
+            return inChargeList.includes(userUid) || (targetEmpId && inChargeList.includes(targetEmpId));
+        });
+    }, [classFees, userUid, targetEmpId]);
+
+    const staffInChargeClassIds = React.useMemo(() => {
+        return new Set(staffInChargeClasses.map(c => c.id));
+    }, [staffInChargeClasses]);
 
     // Real-time pending online payments count
     React.useEffect(() => {
@@ -243,6 +263,11 @@ export function FeesHub() {
     const filteredStudents = React.useMemo(() => {
         let list = [...(students || [])];
 
+        // If user is a staff member with assigned in-charge classes, default scope to their classes
+        if (!isAdmin && !isBranch && staffInChargeClassIds.size > 0 && selectedClassId === 'all') {
+            list = list.filter(s => staffInChargeClassIds.has(s.classId));
+        }
+
         if (selectedClassId !== 'all') {
             list = list.filter(s => s.classId === selectedClassId);
         }
@@ -261,7 +286,7 @@ export function FeesHub() {
             );
         }
         return list.sort((a,b) => a.name.localeCompare(b.name));
-    }, [students, searchQuery, selectedClassId, selectedStudentType]);
+    }, [students, searchQuery, selectedClassId, selectedStudentType, isAdmin, isBranch, staffInChargeClassIds]);
 
     const feeStudentResults = React.useMemo(() => {
         const queryText = feeStudentSearch.trim().toLowerCase();
@@ -773,7 +798,7 @@ export function FeesHub() {
                         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                             {stats.classBreakdown.map(cb => {
                                 const percentage = stats.totalCollected > 0 
-                                    ? Math.round((cb.totalCollected / stats.totalCollected) * 100) 
+                                    ? Math.round((cb.collected / stats.totalCollected) * 100) 
                                     : 0;
                                 return (
                                     <div 
@@ -790,7 +815,7 @@ export function FeesHub() {
                                             <div className="flex items-baseline justify-between mt-3 mb-1.5">
                                                 <span className="text-[11px] text-slate-500 font-medium">Realized</span>
                                                 <span className="font-black text-sm text-slate-900 tabular-nums">
-                                                    {currencyFormatter.format(cb.totalCollected)}
+                                                    {currencyFormatter.format(cb.collected)}
                                                 </span>
                                             </div>
                                             <div className="w-full bg-slate-200/70 rounded-full h-1.5 overflow-hidden">
@@ -1194,12 +1219,23 @@ export function FeesHub() {
                                             <TableRow className="border-none">
                                                 <TableHead className="pl-6 py-3.5 text-[10px] font-black uppercase text-slate-500">Class Name</TableHead>
                                                 <TableHead className="text-[10px] font-black uppercase text-slate-500">Section</TableHead>
+                                                <TableHead className="text-[10px] font-black uppercase text-slate-500">Class In-Charge (Staff)</TableHead>
                                                 <TableHead className="text-[10px] font-black uppercase text-slate-500">Fee Structure / Logic</TableHead>
+                                                <TableHead className="text-right pr-6 text-[10px] font-black uppercase text-slate-500">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
                                             {classFees && classFees.length > 0 ? classFees.map(cf => {
                                                 const structure = feeStructures?.find(fs => fs.id === cf.feeStructureId);
+                                                const inChargeId = cf.inChargeStaffIds?.[0];
+                                                const inChargeStaff = inChargeId ? (
+                                                    (allUsers || []).find(u => u.uid === inChargeId) ||
+                                                    (employees || []).find(e => e.id === inChargeId || e.userId === inChargeId)
+                                                ) : null;
+                                                const inChargeName = inChargeStaff ? (
+                                                    (inChargeStaff as any).displayName || inChargeStaff.name || (inChargeStaff as any).email
+                                                ) : null;
+
                                                 return (
                                                     <TableRow key={cf.id} className="group hover:bg-slate-50/50 transition-colors">
                                                         <TableCell className="pl-6 font-bold text-sm text-slate-900">{cf.className || cf.name}</TableCell>
@@ -1207,6 +1243,16 @@ export function FeesHub() {
                                                             <Badge variant="outline" className="font-black text-xs text-slate-600 bg-slate-100 border-slate-200">
                                                                 {cf.section}
                                                             </Badge>
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            {inChargeName ? (
+                                                                <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20 font-bold text-xs gap-1.5 px-2.5 py-1">
+                                                                    <UserCheck className="h-3 w-3 text-emerald-600" />
+                                                                    <span>{inChargeName}</span>
+                                                                </Badge>
+                                                            ) : (
+                                                                <span className="text-xs text-slate-400 italic">No In-Charge</span>
+                                                            )}
                                                         </TableCell>
                                                         <TableCell>
                                                             {structure ? (
@@ -1217,11 +1263,14 @@ export function FeesHub() {
                                                                 <span className="text-xs text-slate-400 italic">None Assigned</span>
                                                             )}
                                                         </TableCell>
+                                                        <TableCell className="text-right pr-6">
+                                                            <EditClassDialog classItem={cf} />
+                                                        </TableCell>
                                                     </TableRow>
                                                 );
                                             }) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={3} className="text-center py-12">
+                                                    <TableCell colSpan={5} className="text-center py-12">
                                                         <GraduationCap className="h-8 w-8 mx-auto text-slate-300 mb-3" />
                                                         <p className="text-sm font-bold text-slate-500">No Classes Configured</p>
                                                         <p className="text-xs text-slate-400 mt-1">Click "Add Class" to register a new grade or section.</p>

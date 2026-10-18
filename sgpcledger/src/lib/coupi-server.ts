@@ -214,3 +214,243 @@ export function verifyCoupiWebhookSignature(params: {
     reason: isValid ? undefined : 'HMAC-SHA256 signature mismatch.',
   };
 }
+
+export interface CoupiReceivingAccount {
+  id: string;
+  merchantId: string;
+  upiId: string;
+  payeeName: string;
+  bankName?: string | null;
+  accountNumber?: string | null;
+  fullAccountNumber?: string | null;
+  ifscCode?: string | null;
+  accountType: 'CURRENT' | 'SAVINGS';
+  branchIdentifier?: string | null;
+  verificationStatus: 'VERIFIED' | 'PENDING' | 'ERROR';
+  lastVerifiedAt?: string | null;
+  isMerchantEnabled: boolean;
+  isActive: boolean;
+  isSlotBusy: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Lists all receiving bank & UPI accounts directly from COUPI PG.
+ */
+export async function listCoupiReceivingAccounts(branchId?: string): Promise<CoupiReceivingAccount[]> {
+  const config = await getCoupiCredentials(branchId);
+  const response = await fetch(`${config.apiUrl}/api/v1/admin/upi-accounts`, {
+    headers: {
+      'x-merchant-id': config.merchantId,
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Failed to fetch COUPI receiving accounts [HTTP ${response.status}]: ${errorText}`);
+  }
+
+  const data = await response.json();
+  return data.accounts || [];
+}
+
+/**
+ * Registers a new receiving bank / UPI account directly in the COUPI engine.
+ */
+export async function createCoupiReceivingAccount(
+  account: {
+    upiId: string;
+    payeeName: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    accountType?: 'CURRENT' | 'SAVINGS';
+    branchIdentifier?: string;
+    isActive?: boolean;
+  },
+  branchId?: string
+): Promise<CoupiReceivingAccount> {
+  const config = await getCoupiCredentials(branchId);
+  const response = await fetch(`${config.apiUrl}/api/v1/admin/upi-accounts`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-merchant-id': config.merchantId,
+    },
+    body: JSON.stringify({
+      merchantId: config.merchantId,
+      ...account,
+    }),
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    let parsedErr = errorText;
+    try {
+      parsedErr = JSON.parse(errorText).error || errorText;
+    } catch {}
+    throw new Error(`COUPI Registration Failed: ${parsedErr}`);
+  }
+
+  const data = await response.json();
+  return data.account;
+}
+
+/**
+ * Updates an existing receiving bank / UPI account in the COUPI engine.
+ */
+export async function updateCoupiReceivingAccount(
+  accountId: string,
+  account: {
+    upiId?: string;
+    payeeName?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    accountType?: 'CURRENT' | 'SAVINGS';
+    branchIdentifier?: string;
+    isActive?: boolean;
+    isMerchantEnabled?: boolean;
+  },
+  branchId?: string
+): Promise<CoupiReceivingAccount> {
+  const config = await getCoupiCredentials(branchId);
+  const response = await fetch(`${config.apiUrl}/api/v1/admin/upi-accounts/${accountId}/update`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-merchant-id': config.merchantId,
+    },
+    body: JSON.stringify(account),
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    let parsedErr = errorText;
+    try {
+      parsedErr = JSON.parse(errorText).error || errorText;
+    } catch {}
+    throw new Error(`COUPI Update Failed: ${parsedErr}`);
+  }
+
+  const data = await response.json();
+  return data.account;
+}
+
+/**
+ * Activates a receiving account as the primary receiving destination.
+ */
+export async function activateCoupiReceivingAccount(accountId: string, branchId?: string): Promise<CoupiReceivingAccount> {
+  const config = await getCoupiCredentials(branchId);
+  const response = await fetch(`${config.apiUrl}/api/v1/admin/upi-accounts/${accountId}/activate`, {
+    method: 'POST',
+    headers: {
+      'x-merchant-id': config.merchantId,
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Failed to activate receiving account [HTTP ${response.status}]: ${errorText}`);
+  }
+
+  const data = await response.json();
+  return data.activeAccount;
+}
+
+/**
+ * Toggles an account active/inactive state.
+ */
+export async function toggleCoupiReceivingAccount(accountId: string, branchId?: string): Promise<CoupiReceivingAccount> {
+  const config = await getCoupiCredentials(branchId);
+  const response = await fetch(`${config.apiUrl}/api/v1/admin/upi-accounts/${accountId}/toggle`, {
+    method: 'POST',
+    headers: {
+      'x-merchant-id': config.merchantId,
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Failed to toggle receiving account [HTTP ${response.status}]: ${errorText}`);
+  }
+
+  const data = await response.json();
+  return data.account;
+}
+
+/**
+ * Verifies or tests connectivity with the receiving account.
+ */
+export async function verifyCoupiReceivingAccount(accountId: string, branchId?: string): Promise<any> {
+  const config = await getCoupiCredentials(branchId);
+  const response = await fetch(`${config.apiUrl}/api/v1/admin/upi-accounts/${accountId}/verify`, {
+    method: 'POST',
+    headers: {
+      'x-merchant-id': config.merchantId,
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Verification Ping Failed [HTTP ${response.status}]: ${errorText}`);
+  }
+
+  return await response.json();
+}
+
+/**
+ * Safely deletes a receiving account if no active slots are running.
+ */
+export async function deleteCoupiReceivingAccount(accountId: string, branchId?: string): Promise<boolean> {
+  const config = await getCoupiCredentials(branchId);
+  const response = await fetch(`${config.apiUrl}/api/v1/admin/upi-accounts/${accountId}`, {
+    method: 'DELETE',
+    headers: {
+      'x-merchant-id': config.merchantId,
+    },
+    signal: AbortSignal.timeout(8000),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    let parsedErr = errorText;
+    try {
+      parsedErr = JSON.parse(errorText).error || errorText;
+    } catch {}
+    throw new Error(`Could not delete account: ${parsedErr}`);
+  }
+
+  return true;
+}
+
+/**
+ * Queries real-time observers (Android/SMS, Gmail IMAP) status from COUPI PG.
+ */
+export async function getCoupiObserversStatus(branchId?: string): Promise<any> {
+  const config = await getCoupiCredentials(branchId);
+  try {
+    const response = await fetch(`${config.apiUrl}/api/v1/admin/observers`, {
+      headers: {
+        'x-merchant-id': config.merchantId,
+      },
+      signal: AbortSignal.timeout(5000),
+    });
+
+    if (!response.ok) {
+      return { available: false, error: `Gateway returned HTTP ${response.status}` };
+    }
+
+    const data = await response.json();
+    return { available: true, observers: data };
+  } catch (err: any) {
+    return { available: false, error: err.message };
+  }
+}

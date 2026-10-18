@@ -39,6 +39,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { SalaryPreviewDialog } from '@/components/salary/salary-preview-dialog';
+import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
@@ -104,7 +105,12 @@ const getActualAmount = (s: Salary | undefined, name: string, isEarning: boolean
             return val(s.esiDeduction || (s as any).esi);
         }
         if (searchName.includes('tds') || searchName.includes('income tax')) {
-            return val(s.tdsDeduction || (s as any).tds);
+            const rawTds = val(s.tdsDeduction || (s as any).tds);
+            const otherDeds = val(s.epfDeduction) + val(s.esiDeduction) + val(s.professionalTax) + val(s.recovery) + val(s.advance);
+            if (rawTds > 0 && s.totalDeductions !== undefined && s.totalDeductions > 0 && rawTds === s.totalDeductions && otherDeds > 0) {
+                return Math.max(0, s.totalDeductions - otherDeds);
+            }
+            return rawTds;
         }
         if (searchName.includes('professional') || searchName.includes('ptax')) {
             return val(s.professionalTax);
@@ -616,7 +622,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   const [groupFilter, setGroupFilter] = React.useState('all');
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
-  const [statusFilter, setStatusFilter] = React.useState<'all' | 'draft' | 'submitted' | 'pending' | 'approved'>('all');
+  const [statusFilter, setStatusFilter] = React.useState<string>('all');
+  const [implementationFilter, setImplementationFilter] = React.useState<'All' | 'Pending' | 'In Progress' | 'Completed' | 'Blocked' | 'Needs Review'>('All');
   const [allMonths, setAllMonths] = React.useState(false);
   const [isExportingQr, setIsExportingQr] = React.useState(false);
 
@@ -929,6 +936,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                         {isAdmin && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-primary text-white" onClick={handleApproveAll}><ShieldCheck className="h-4 w-4 text-amber-400" /> Batch Approve All</Button>}
                         {isBranch && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-blue-600 text-white" onClick={handleNotifyAdmin}><ShieldCheck className="h-4 w-4 text-amber-400" /> Forward to Admin</Button>}
                         {selectedGroup && <GroupEvidenceHub group={selectedGroup} />}
+                        <PendingSalaryDialog />
                     </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-4 text-slate-900">
@@ -998,54 +1006,56 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 </div>
             </CardHeader>
             <CardContent className="p-0 text-slate-900">
-                {/* Status Navigation Filter Pills */}
-                <div className="flex flex-wrap items-center gap-2 px-8 py-3.5 border-b bg-muted/20">
-                    <span className="text-[10px] font-black uppercase text-muted-foreground mr-1 tracking-widest">Filter Status:</span>
-                    <Button 
-                        type="button"
-                        size="sm" 
-                        variant={statusFilter === 'all' ? 'default' : 'outline'} 
-                        onClick={() => setStatusFilter('all')}
-                        className={cn("h-8 rounded-xl font-black text-[10px] uppercase gap-1.5", statusFilter === 'all' ? "bg-slate-900 text-white" : "bg-white text-slate-700 border-slate-200")}
-                    >
-                        All Records ({filteredSalaries.length})
-                    </Button>
-                    <Button 
-                        type="button"
-                        size="sm" 
-                        variant={statusFilter === 'draft' ? 'default' : 'outline'} 
-                        onClick={() => setStatusFilter('draft')}
-                        className={cn("h-8 rounded-xl font-black text-[10px] uppercase gap-1.5", statusFilter === 'draft' ? "bg-amber-600 text-white" : "bg-white text-amber-700 border-amber-200 hover:bg-amber-50")}
-                    >
-                        <FileText className="h-3 w-3" /> Drafts ({draftSalaries.length})
-                    </Button>
-                    <Button 
-                        type="button"
-                        size="sm" 
-                        variant={statusFilter === 'submitted' ? 'default' : 'outline'} 
-                        onClick={() => setStatusFilter('submitted')}
-                        className={cn("h-8 rounded-xl font-black text-[10px] uppercase gap-1.5", statusFilter === 'submitted' ? "bg-blue-600 text-white" : "bg-white text-blue-700 border-blue-200 hover:bg-blue-50")}
-                    >
-                        <RefreshCw className="h-3 w-3" /> Pending Approval ({submittedSalaries.length})
-                    </Button>
-                    <Button 
-                        type="button"
-                        size="sm" 
-                        variant={statusFilter === 'pending' ? 'default' : 'outline'} 
-                        onClick={() => setStatusFilter('pending')}
-                        className={cn("h-8 rounded-xl font-black text-[10px] uppercase gap-1.5", statusFilter === 'pending' ? "bg-rose-600 text-white" : "bg-white text-rose-700 border-rose-200 hover:bg-rose-50")}
-                    >
-                        <PauseCircle className="h-3 w-3" /> On Hold ({pendingSalaries.length})
-                    </Button>
-                    <Button 
-                        type="button"
-                        size="sm" 
-                        variant={statusFilter === 'approved' ? 'default' : 'outline'} 
-                        onClick={() => setStatusFilter('approved')}
-                        className={cn("h-8 rounded-xl font-black text-[10px] uppercase gap-1.5", statusFilter === 'approved' ? "bg-emerald-600 text-white" : "bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50")}
-                    >
-                        <CheckCircle2 className="h-3 w-3" /> Approved ({approvedSalaries.length})
-                    </Button>
+                {/* Status Navigation Filter Pills & Implementation Tracker */}
+                <div className="flex flex-col gap-3 px-8 py-4 border-b bg-muted/20">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] font-black uppercase text-muted-foreground mr-1 tracking-widest">Workflow Status:</span>
+                        {[
+                          { id: 'all', label: `All (${filteredSalaries.length})`, color: 'bg-slate-900 text-white' },
+                          { id: 'draft', label: `Draft (${draftSalaries.length})`, color: 'bg-amber-600 text-white' },
+                          { id: 'submitted', label: `Submitted (${submittedSalaries.length})`, color: 'bg-blue-600 text-white' },
+                          { id: 'under_review', label: 'Under Review', color: 'bg-indigo-600 text-white' },
+                          { id: 'pending_info', label: 'Pending Info', color: 'bg-orange-600 text-white' },
+                          { id: 'approved', label: `Approved (${approvedSalaries.length})`, color: 'bg-emerald-600 text-white' },
+                          { id: 'rejected', label: 'Rejected', color: 'bg-red-700 text-white' },
+                          { id: 'pending', label: `On Hold (${pendingSalaries.length})`, color: 'bg-rose-600 text-white' },
+                          { id: 'completed', label: 'Completed', color: 'bg-teal-600 text-white' },
+                          { id: 'cancelled', label: 'Cancelled', color: 'bg-slate-600 text-white' },
+                        ].map(st => (
+                          <Button
+                            key={st.id}
+                            type="button"
+                            size="sm"
+                            variant={statusFilter === st.id ? 'default' : 'outline'}
+                            onClick={() => setStatusFilter(st.id)}
+                            className={cn(
+                              "h-7 rounded-xl font-black text-[9px] uppercase px-3 transition-all",
+                              statusFilter === st.id ? st.color : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+                            )}
+                          >
+                            {st.label}
+                          </Button>
+                        ))}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1 border-t border-slate-200/60">
+                      <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Implementation Tracker:</span>
+                      {(['All', 'Pending', 'In Progress', 'Completed', 'Blocked', 'Needs Review'] as const).map(imp => (
+                        <button
+                          key={imp}
+                          type="button"
+                          onClick={() => setImplementationFilter(imp)}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all",
+                            implementationFilter === imp
+                              ? "bg-primary text-white shadow-xs"
+                              : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
+                          )}
+                        >
+                          {imp}
+                        </button>
+                      ))}
+                    </div>
                 </div>
 
                 {/* ─── Compact Sticky Filter Bar (applies to all tabs) ─── */}

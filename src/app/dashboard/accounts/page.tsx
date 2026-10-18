@@ -113,13 +113,13 @@ const MODULES = [
     color: 'from-rose-500/10 to-orange-500/10 border-rose-500/30 text-rose-700',
   },
   {
-    title: 'Tally Integration',
-    punjabi: 'ਟੈਲੀ ਇੰਟੀਗ੍ਰੇਸ਼ਨ ਗੇਟਵੇ',
-    desc: 'XML sync gateway for direct batch transaction import into TallyPrime & Tally ERP 9.',
+    title: 'TallyPrime Live Gateway',
+    punjabi: 'ਟੈਲੀ ਪ੍ਰਾਈਮ ਲਾਈਵ ਗੇਟਵੇ',
+    desc: 'Direct Port 9000 XML Server connection and compliant batch voucher export for TallyPrime Release 3.x / 4.x & Tally ERP 9.',
     href: '/dashboard/accounts/tally-integration',
     icon: FileSpreadsheet,
-    badge: 'Tally Sync',
-    color: 'from-orange-500/10 to-amber-500/10 border-orange-500/30 text-orange-700',
+    badge: 'Live Sync & XML',
+    color: 'from-orange-500/20 to-amber-500/20 border-orange-500/40 text-orange-800',
   },
 ];
 

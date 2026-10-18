@@ -1,11 +1,11 @@
 import { Metadata } from 'next';
-import { SurveysClient } from './surveys-client';
+import { DispatchClient } from '../dispatch/dispatch-client';
 
 export const metadata: Metadata = {
-  title: 'Surveys & Forms | SGPC Ledger',
-  description: 'Central institutional data collection, compliance audits, infrastructure census, and Google Forms-style reporting for SGPC branches.',
+  title: 'Surveys & Forms | Communication Hub | SGPC Ledger',
+  description: 'Central institutional data collection, compliance audits, infrastructure census, and forms integrated in the unified Communication Hub.',
 };
 
 export default function SurveysPage() {
-  return <SurveysClient />;
+  return <DispatchClient defaultInitialTab="surveys" />;
 }

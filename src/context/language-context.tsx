@@ -84,6 +84,7 @@ const DICTIONARY: Record<string, { en: string; pa: string }> = {
   'slide.user_management': { en: 'Users & Access', pa: 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' },
   'slide.settings': { en: 'Settings', pa: 'ਸੈਟਿੰਗਾਂ' },
   'slide.help': { en: 'SGPC Service Manual & Help', pa: 'ਨਿਯਮਾਵਲੀ ਅਤੇ ਸਹਾਇਤਾ' },
+  'slide.feedback': { en: 'Feedback & Grievance', pa: 'ਫੀਡਬੈਕ ਅਤੇ ਸ਼ਿਕਾਇਤ' },
 
   // Institutional Roles
   'role.superadmin': { en: 'Super Administrator', pa: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕ' },

@@ -270,6 +270,7 @@ export default function SuperAdminLoginPage() {
               <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-red-500/60">Root Identity</Label>
               <Input
                 id="superadmin-email"
+                name="username"
                 type="email"
                 placeholder="superadmin@sgpcledger.org"
                 value={email}
@@ -277,7 +278,7 @@ export default function SuperAdminLoginPage() {
                 required
                 disabled={isSubmitting || lockoutStatus.isLocked}
                 className="h-12 rounded-xl bg-black/50 border-red-900/40 text-white placeholder:text-white/15 focus:border-red-500/50 focus:ring-red-500/10 font-mono text-sm"
-                autoComplete="off"
+                autoComplete="username"
               />
             </div>
             <div className="space-y-2">
@@ -285,6 +286,7 @@ export default function SuperAdminLoginPage() {
               <div className="relative">
                 <Input
                   id="superadmin-password"
+                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••••••••••"
                   value={password}
@@ -292,7 +294,7 @@ export default function SuperAdminLoginPage() {
                   required
                   disabled={isSubmitting || lockoutStatus.isLocked}
                   className="h-12 rounded-xl bg-black/50 border-red-900/40 text-white placeholder:text-white/15 focus:border-red-500/50 focus:ring-red-500/10 font-mono text-sm pr-12"
-                  autoComplete="new-password"
+                  autoComplete="current-password"
                 />
                 <button type="button" onClick={() => setShowPassword(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-white/20 hover:text-red-400 transition-colors">
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}

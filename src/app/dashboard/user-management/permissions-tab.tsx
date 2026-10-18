@@ -1,10 +1,12 @@
 'use client';
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
@@ -24,39 +26,83 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import { 
-    ShieldCheck, 
-    Search, 
-    Users, 
-    ChevronRight, 
-    Save, 
-    LayoutGrid, 
-    Wallet, 
-    Receipt, 
-    Package, 
-    Loader2, 
-    Mail, 
-    Briefcase, 
-    FileText,
-    Sparkles,
-    Sliders,
-    Scale,
-    CalendarDays,
-    GraduationCap,
-    Truck
+  ShieldCheck, 
+  Search, 
+  Users, 
+  ChevronRight, 
+  Save, 
+  LayoutGrid, 
+  Wallet, 
+  Receipt, 
+  Package, 
+  Loader2, 
+  Mail, 
+  Briefcase, 
+  FileText,
+  Sparkles,
+  Sliders,
+  Scale,
+  CalendarDays,
+  GraduationCap,
+  Truck,
+  ClipboardList,
+  GitPullRequest,
+  RotateCcw,
+  History,
+  Lock,
+  Unlock,
+  Building,
+  CheckCircle2,
+  AlertTriangle,
+  Eye,
+  FileEdit,
+  PlusCircle,
+  HelpCircle
 } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
-import type { UserProfile } from '@/lib/types';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import type { UserProfile, GranularPermissionMap, ReadWriteEditPermissions } from '@/lib/types';
 import {
   PREDEFINED_PERMISSION_PRESETS,
   DUTY_CATEGORIES,
   STAFF_SLIDE_FEATURES,
   getPresetById,
   detectMatchingPreset,
-  getDutySummary
+  getDutySummary,
+  deriveSlideBatchFromDuties,
+  DUTY_TO_FEATURE_MAP,
+  isTeachingStaff,
 } from '@/lib/permission-presets';
+import {
+  GRANULAR_SYSTEM_MODULES,
+  getDefaultBranchBoundary,
+  enforceBoundaryConstraints,
+  createDefaultGranularPermissions,
+  type GranularModuleDefinition
+} from '@/lib/granular-permissions';
 
 const ICON_MAP: Record<string, React.ElementType> = {
   LayoutGrid,
@@ -69,28 +115,307 @@ const ICON_MAP: Record<string, React.ElementType> = {
   Scale,
   CalendarDays,
   GraduationCap,
-  Truck
+  Truck,
+  ClipboardList,
+  GitPullRequest,
 };
 
-function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile; isTeamMemberRecord: boolean }) {
-  const {
-    updateUserProfile,
-    updateTeamMember,
-    currentUserRole,
-    userPermissionOverrides,
-    setUserPermissionOverride,
-    setUserPermissionOverridesBatch,
-  } = useData();
+/**
+ * Dialog for Admin to set the maximum Read/Write/Edit permission boundaries for a specific Branch.
+ */
+export function BranchBoundariesDialog({
+  branchId,
+  branchName,
+  trigger,
+}: {
+  branchId: string;
+  branchName: string;
+  trigger?: React.ReactNode;
+}) {
+  const { branchPermissionBoundaries, saveBranchPermissionBoundaries } = useData();
   const { toast } = useToast();
-  const [localDuties, setLocalDuties] = React.useState<Record<string, boolean>>(user.assignedDuties || {});
-  const [localPresetId, setLocalPresetId] = React.useState<string>(user.assignedPresetId || '');
+  const [open, setOpen] = React.useState(false);
   const [isSaving, setIsSaving] = React.useState(false);
 
-  // Sync state when user prop changes
+  const initialBoundaries = React.useMemo(() => {
+    return branchPermissionBoundaries[branchId] || getDefaultBranchBoundary();
+  }, [branchPermissionBoundaries, branchId]);
+
+  const [boundaries, setBoundaries] = React.useState<GranularPermissionMap>(initialBoundaries);
+
+  React.useEffect(() => {
+    setBoundaries(branchPermissionBoundaries[branchId] || getDefaultBranchBoundary());
+  }, [branchPermissionBoundaries, branchId, open]);
+
+  const handleToggle = (
+    moduleId: string,
+    subModuleId: string,
+    action: 'read' | 'write' | 'edit',
+    checked: boolean
+  ) => {
+    setBoundaries((prev) => {
+      const next = { ...prev };
+      const mod = { ...(next[moduleId] || {}) };
+      const curSub = mod[subModuleId] || { read: true, write: true, edit: true };
+
+      mod[subModuleId] = {
+        ...curSub,
+        [action]: checked,
+      };
+      // If read is disabled, write and edit must also be disabled
+      if (action === 'read' && !checked) {
+        mod[subModuleId].write = false;
+        mod[subModuleId].edit = false;
+      }
+      next[moduleId] = mod;
+      return next;
+    });
+  };
+
+  const handleToggleAllActionForModule = (
+    moduleId: string,
+    action: 'read' | 'write' | 'edit',
+    enabled: boolean
+  ) => {
+    setBoundaries((prev) => {
+      const next = { ...prev };
+      const modDef = GRANULAR_SYSTEM_MODULES.find((m) => m.id === moduleId);
+      if (!modDef) return prev;
+
+      const mod = { ...(next[moduleId] || {}) };
+      modDef.subModules.forEach((sub) => {
+        const cur = mod[sub.id] || { read: true, write: true, edit: true };
+        mod[sub.id] = {
+          ...cur,
+          [action]: enabled,
+        };
+        if (action === 'read' && !enabled) {
+          mod[sub.id].write = false;
+          mod[sub.id].edit = false;
+        }
+      });
+      next[moduleId] = mod;
+      return next;
+    });
+  };
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      await saveBranchPermissionBoundaries(branchId, boundaries);
+      toast({
+        title: 'Branch Boundaries Updated 🟢',
+        description: `Admin permission boundaries saved for branch: ${branchName}. The branch can only assign permissions within this ceiling.`,
+      });
+      setOpen(false);
+    } catch (e) {
+      toast({
+        variant: 'destructive',
+        title: 'Error Saving Boundaries',
+        description: e instanceof Error ? e.message : 'Could not persist boundaries.',
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {trigger || (
+          <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs font-bold border-amber-500/40 text-amber-700 hover:bg-amber-50">
+            <Lock className="h-3.5 w-3.5 text-amber-600" />
+            <span>Admin Branch Ceiling</span>
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0 rounded-[2.5rem] border-none shadow-2xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+        <DialogHeader className="p-8 pb-4 border-b bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-amber-500 rounded-xl text-white shadow-md">
+              <Lock className="h-5 w-5" />
+            </div>
+            <div>
+              <DialogTitle className="text-xl font-black">
+                Admin Branch Boundary: {branchName}
+              </DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                Define the maximum Read, Write, and Edit permissions this Branch can use or assign to its staff.
+              </DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <ScrollArea className="flex-1 p-8 pt-4">
+          <div className="space-y-6">
+            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3">
+              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <div>
+                <span className="font-bold">Hierarchy Enforcement:</span> If you revoke Write or Edit for any module here, the Branch is immediately blocked and cannot grant that ability to any of its staff members.
+              </div>
+            </div>
+
+            <div className="space-y-6">
+              {GRANULAR_SYSTEM_MODULES.map((mod) => {
+                const modBound = boundaries[mod.id] || {};
+                const IconComponent = ICON_MAP[mod.iconName] || LayoutGrid;
+
+                return (
+                  <Card key={mod.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+                    <div className="bg-slate-50 dark:bg-slate-800/60 p-4 border-b flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5">
+                        <IconComponent className="h-4 w-4 text-primary" />
+                        <div>
+                          <h4 className="text-sm font-black text-slate-800 dark:text-slate-200">{mod.label}</h4>
+                          <p className="text-[11px] text-muted-foreground">{mod.description}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3 text-xs">
+                        <span className="text-[10px] uppercase font-black text-muted-foreground">All Submodules:</span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-[10px] font-bold px-2 hover:bg-slate-200"
+                          onClick={() => handleToggleAllActionForModule(mod.id, 'read', true)}
+                        >
+                          + Read All
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-[10px] font-bold px-2 hover:bg-slate-200"
+                          onClick={() => handleToggleAllActionForModule(mod.id, 'write', true)}
+                        >
+                          + Write All
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 text-[10px] font-bold px-2 hover:bg-slate-200"
+                          onClick={() => handleToggleAllActionForModule(mod.id, 'edit', true)}
+                        >
+                          + Edit All
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800">
+                      {mod.subModules.map((sub) => {
+                        const cur = modBound[sub.id] || { read: true, write: true, edit: true };
+
+                        return (
+                          <div key={sub.id} className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div className="max-w-md">
+                              <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">{sub.label}</span>
+                              <span className="text-[10px] text-muted-foreground">{sub.description}</span>
+                            </div>
+
+                            <div className="flex items-center gap-4 shrink-0 bg-slate-50 dark:bg-slate-800/40 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                                <Checkbox
+                                  checked={cur.read}
+                                  onCheckedChange={(c) => handleToggle(mod.id, sub.id, 'read', Boolean(c))}
+                                />
+                                <span className="text-[11px] text-blue-700 dark:text-blue-400">Read</span>
+                              </label>
+
+                              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                                <Checkbox
+                                  checked={cur.write}
+                                  disabled={!cur.read}
+                                  onCheckedChange={(c) => handleToggle(mod.id, sub.id, 'write', Boolean(c))}
+                                />
+                                <span className="text-[11px] text-emerald-700 dark:text-emerald-400">Write</span>
+                              </label>
+
+                              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                                <Checkbox
+                                  checked={cur.edit}
+                                  disabled={!cur.read}
+                                  onCheckedChange={(c) => handleToggle(mod.id, sub.id, 'edit', Boolean(c))}
+                                />
+                                <span className="text-[11px] text-amber-700 dark:text-amber-400">Edit</span>
+                              </label>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        </ScrollArea>
+
+        <DialogFooter className="p-6 border-t bg-slate-50 dark:bg-slate-900/80 flex items-center justify-between">
+          <Button variant="ghost" onClick={() => setOpen(false)} disabled={isSaving}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={isSaving} className="font-bold bg-amber-600 hover:bg-amber-700 text-white gap-2 shadow-lg">
+            {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Save Branch Ceiling
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Upgraded UserPermissionsSheet supporting Granular Read / Write / Edit controls + Admin boundary enforcement.
+ */
+export function UserPermissionsSheet({
+  user,
+  isTeamMemberRecord,
+  trigger,
+}: {
+  user: UserProfile;
+  isTeamMemberRecord: boolean;
+  trigger?: React.ReactNode;
+}) {
+  const {
+    saveUserDutyPermissions,
+    currentUserRole,
+    currentUserProfile,
+    userPermissionOverrides,
+    branchPermissionBoundaries,
+  } = useData();
+  const { toast } = useToast();
+
+  const [activeTab, setActiveTab] = React.useState<'granular' | 'duties'>('granular');
+  const [localDuties, setLocalDuties] = React.useState<Record<string, boolean>>(user.assignedDuties || {});
+  const [localPresetId, setLocalPresetId] = React.useState<string>(user.assignedPresetId || '');
+  const [localSlideOverrides, setLocalSlideOverrides] = React.useState<Record<string, boolean>>({});
+  const [localGranular, setLocalGranular] = React.useState<GranularPermissionMap>(() => {
+    return user.granularPermissions || createDefaultGranularPermissions(false);
+  });
+
+  const [isSaving, setIsSaving] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
+  const [confirmResetOpen, setConfirmResetOpen] = React.useState(false);
+
+  // Determine branch boundary ceiling for this user's branch
+  const branchRoot = user.branchId || currentUserProfile?.branchId || '';
+  const branchBoundary = React.useMemo(() => {
+    return branchPermissionBoundaries[branchRoot] || getDefaultBranchBoundary();
+  }, [branchPermissionBoundaries, branchRoot]);
+
+  // Is target user a teaching staff member?
+  const isTeacher = React.useMemo(() => {
+    return isTeachingStaff(user.designation || user.role);
+  }, [user.designation, user.role]);
+
+  // Sync state when sheet opens
   React.useEffect(() => {
     setLocalDuties(user.assignedDuties || {});
     setLocalPresetId(user.assignedPresetId || '');
-  }, [user]);
+    const userOverrides = userPermissionOverrides[user.uid] || {};
+    setLocalSlideOverrides(userOverrides);
+
+    const baseGranular = user.granularPermissions || createDefaultGranularPermissions(false);
+    setLocalGranular(enforceBoundaryConstraints(baseGranular, branchBoundary));
+  }, [user, userPermissionOverrides, branchBoundary, open]);
 
   const summary = React.useMemo(() => getDutySummary(localDuties), [localDuties]);
   const matchedPreset = React.useMemo(() => {
@@ -101,69 +426,159 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
     return detectMatchingPreset(localDuties);
   }, [localPresetId, localDuties]);
 
+  // Preset Selection
   const handlePresetSelect = (presetId: string) => {
     setLocalPresetId(presetId);
     const preset = getPresetById(presetId);
     if (preset) {
-      setLocalDuties({ ...preset.duties });
+      const nextDuties = { ...preset.duties };
+      setLocalDuties(nextDuties);
+      const derivedSlides = deriveSlideBatchFromDuties(nextDuties);
+      setLocalSlideOverrides((prev) => ({ ...prev, ...derivedSlides }));
 
-      // Automatically sync slide feature visibility with preset duties in batch
-      const slideBatchUpdates: Record<string, boolean> = {};
-      DUTY_CATEGORIES.forEach((cat) => {
-        if (cat.featureId) {
-          const hasAnyDuty = cat.items.some((it) => preset.duties[it.id] === true);
-          slideBatchUpdates[cat.featureId] = hasAnyDuty;
-        }
-      });
-      setUserPermissionOverridesBatch(user.uid, slideBatchUpdates).catch((err) => {
-        console.warn('Batch slide sync error:', err);
+      // Automatically configure granular permissions matching the preset
+      setLocalGranular((prev) => {
+        const next = { ...prev };
+        GRANULAR_SYSTEM_MODULES.forEach((mod) => {
+          next[mod.id] = next[mod.id] || {};
+          const isEnabled = mod.isAcademic ? isTeacher : true;
+          mod.subModules.forEach((sub) => {
+            next[mod.id][sub.id] = {
+              read: isEnabled,
+              write: isEnabled && sub.defaultRWE.write,
+              edit: isEnabled && sub.defaultRWE.edit,
+            };
+          });
+        });
+        return enforceBoundaryConstraints(next, branchBoundary);
       });
 
       toast({
         title: 'Template Applied',
-        description: `Applied ${preset.name} duty template. Click Save Permissions to persist.`,
+        description: `Applied ${preset.name} template. Review Read/Write/Edit settings and click Save.`,
       });
     }
   };
 
-  const handleToggle = (dutyId: string, checked: boolean) => {
-    setLocalDuties((prev) => ({ ...prev, [dutyId]: checked }));
+  // Toggle granular R/W/E
+  const handleToggleGranular = (
+    moduleId: string,
+    subModuleId: string,
+    action: 'read' | 'write' | 'edit',
+    checked: boolean
+  ) => {
+    // Check if Admin branch ceiling allows this action
+    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true };
+    if (checked && !bound[action]) {
+      toast({
+        variant: 'destructive',
+        title: 'Action Prohibited by Admin',
+        description: `Admin has restricted ${action.toUpperCase()} permission for this submodule. The branch cannot grant what Admin has revoked.`,
+      });
+      return;
+    }
+
+    setLocalGranular((prev) => {
+      const next = { ...prev };
+      const mod = { ...(next[moduleId] || {}) };
+      const curSub = mod[subModuleId] || { read: false, write: false, edit: false };
+
+      mod[subModuleId] = {
+        ...curSub,
+        [action]: checked,
+      };
+
+      // If read is unchecked, uncheck write and edit
+      if (action === 'read' && !checked) {
+        mod[subModuleId].write = false;
+        mod[subModuleId].edit = false;
+      }
+
+      next[moduleId] = mod;
+      return next;
+    });
+  };
+
+  // Quick module-level toggles
+  const handleToggleAllModuleAction = (
+    moduleId: string,
+    action: 'read' | 'write' | 'edit',
+    enable: boolean
+  ) => {
+    setLocalGranular((prev) => {
+      const next = { ...prev };
+      const modDef = GRANULAR_SYSTEM_MODULES.find((m) => m.id === moduleId);
+      if (!modDef) return prev;
+
+      const mod = { ...(next[moduleId] || {}) };
+      modDef.subModules.forEach((sub) => {
+        const bound = branchBoundary?.[moduleId]?.[sub.id] || { read: true, write: true, edit: true };
+        const allowed = enable ? bound[action] : false;
+        const cur = mod[sub.id] || { read: false, write: false, edit: false };
+
+        mod[sub.id] = {
+          ...cur,
+          [action]: allowed,
+        };
+        if (action === 'read' && !enable) {
+          mod[sub.id].write = false;
+          mod[sub.id].edit = false;
+        }
+      });
+      next[moduleId] = mod;
+      return next;
+    });
+  };
+
+  // Reset to default safe permissions
+  const handleResetToDefault = () => {
+    setLocalDuties({});
+    setLocalPresetId('');
+    setLocalGranular(createDefaultGranularPermissions(false));
+    setLocalSlideOverrides({});
+    setConfirmResetOpen(false);
+    toast({
+      title: 'Permissions Cleared',
+      description: 'Reset all permissions to zero. Click Save to persist.',
+    });
   };
 
   const handleSave = async () => {
     setIsSaving(true);
     try {
-      const updates = {
-        assignedDuties: localDuties,
-        assignedPresetId: localPresetId || undefined,
+      const derivedSlides = deriveSlideBatchFromDuties(localDuties);
+      const combinedSlideUpdates = {
+        ...derivedSlides,
+        ...localSlideOverrides,
       };
 
-      // Ensure slide overrides mirror active duties on final save in one single batch
-      const slideBatchUpdates: Record<string, boolean> = {};
-      for (const cat of DUTY_CATEGORIES) {
-        if (cat.featureId) {
-          const hasActiveDuty = cat.items.some((it) => localDuties[it.id] === true);
-          slideBatchUpdates[cat.featureId] = hasActiveDuty;
-        }
+      // Strict enforcement of Admin boundary before submission
+      const sanitizedGranular = enforceBoundaryConstraints(localGranular, branchBoundary);
+
+      // If user is non-teaching staff, strip any accidental academic permissions
+      if (!isTeacher && sanitizedGranular.academics) {
+        Object.keys(sanitizedGranular.academics).forEach((k) => {
+          sanitizedGranular.academics[k] = { read: false, write: false, edit: false };
+        });
       }
 
-      await setUserPermissionOverridesBatch(user.uid, slideBatchUpdates).catch((err) => {
-        console.warn('Batch slide overrides error:', err);
+      await saveUserDutyPermissions({
+        userId: user.uid,
+        assignedDuties: localDuties,
+        assignedPresetId: localPresetId || null,
+        slideUpdates: combinedSlideUpdates,
+        granularPermissions: sanitizedGranular,
       });
 
-      if (isTeamMemberRecord) {
-        await updateTeamMember(user.uid, updates);
-      } else {
-        await updateUserProfile(updates, user.uid);
-      }
       toast({
-        title: 'Permissions Saved',
-        description: `Duties and slide visibility updated for ${user.displayName || user.email}.`,
+        title: 'Permissions Saved Successfully 🟢',
+        description: `Granular Read, Write & Edit access saved permanently for ${user.displayName || user.email}.`,
       });
+      setOpen(false);
     } catch (e) {
       toast({
         variant: 'destructive',
-        title: 'Error',
+        title: 'Error Saving Permissions',
         description: e instanceof Error ? e.message : 'Failed to save permissions.',
       });
     } finally {
@@ -172,188 +587,302 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
   };
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="ghost" className="w-full justify-between hover:bg-primary/5 group h-16 rounded-2xl px-4">
-          <div className="flex items-center gap-3">
-            <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-black text-sm shadow-inner">
-              {(user.displayName || user.email || '?').charAt(0).toUpperCase()}
+        {trigger ? (
+          trigger
+        ) : (
+          <Button variant="ghost" className="w-full justify-between hover:bg-primary/5 group h-16 rounded-2xl px-4">
+            <div className="flex items-center gap-3">
+              <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-black text-sm shadow-inner">
+                {(user.displayName || user.email || '?').charAt(0).toUpperCase()}
+              </div>
+              <div className="text-left">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-black uppercase tracking-tight text-slate-900">{user.displayName || user.email}</p>
+                  {matchedPreset && (
+                    <Badge variant="outline" className="text-[9px] font-bold border-primary/30 text-primary py-0 px-2 h-5">
+                      {matchedPreset.name}
+                    </Badge>
+                  )}
+                  {isTeacher && (
+                    <Badge className="text-[9px] font-bold bg-sky-100 text-sky-800 border-sky-300 py-0 px-1.5 h-4">
+                      Academic Faculty
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">
+                  {user.designation || 'Staff Member'} • Read/Write/Edit Matrix Active
+                </p>
+              </div>
             </div>
-            <div className="text-left">
-              <div className="flex items-center gap-2">
-                <p className="text-sm font-black uppercase tracking-tight text-slate-900">{user.displayName || user.email}</p>
-                {matchedPreset && (
-                  <Badge variant="outline" className="text-[9px] font-bold border-primary/30 text-primary py-0 px-2 h-5">
-                    {matchedPreset.name}
-                  </Badge>
+            <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform opacity-30" />
+          </Button>
+        )}
+      </SheetTrigger>
+      <SheetContent className="w-full sm:max-w-4xl lg:max-w-5xl flex flex-col p-0 text-slate-900 border-none shadow-2xl rounded-l-[3rem]">
+        <SheetHeader className="p-8 pb-4 border-b bg-gradient-to-br from-primary/10 via-amber-500/5 to-transparent text-slate-900">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="h-12 w-12 rounded-2xl bg-primary/20 text-primary flex items-center justify-center font-black shadow-inner">
+                <ShieldCheck className="h-6 w-6" />
+              </div>
+              <div>
+                <SheetTitle className="text-xl font-black uppercase tracking-tight">
+                  {user.displayName || user.email}
+                </SheetTitle>
+                <SheetDescription className="text-xs font-semibold text-muted-foreground">
+                  {user.designation || 'Staff'} • Branch: {user.branchId || 'Self'}
+                </SheetDescription>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <AlertDialog open={confirmResetOpen} onOpenChange={setConfirmResetOpen}>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-8 gap-1 text-xs font-bold text-destructive hover:bg-destructive/10 border-destructive/30">
+                    <RotateCcw className="h-3 w-3" />
+                    <span>Reset</span>
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent className="rounded-3xl border-none shadow-2xl">
+                  <AlertDialogHeader>
+                    <AlertDialogTitle className="font-black text-lg">Confirm Permission Revocation</AlertDialogTitle>
+                    <AlertDialogDescription className="text-xs">
+                      Are you sure you want to remove all permissions and duty assignments for {user.displayName || user.email}? This staff member will immediately lose access to all protected modules.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel className="rounded-xl font-bold">Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleResetToDefault} className="rounded-xl font-bold bg-destructive text-white hover:bg-destructive/90">
+                      Revoke All Access
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            </div>
+          </div>
+
+          <div className="pt-4 flex items-center justify-between gap-3">
+            <div className="w-full">
+              <Label className="text-[10px] uppercase font-black tracking-wider text-muted-foreground block mb-1">
+                Quick Apply Preset
+              </Label>
+              <Select value={localPresetId} onValueChange={handlePresetSelect}>
+                <SelectTrigger className="h-9 rounded-xl text-xs font-bold bg-white/70">
+                  <SelectValue placeholder="Select an operational template..." />
+                </SelectTrigger>
+                <SelectContent className="rounded-2xl shadow-xl max-h-72">
+                  {PREDEFINED_PERMISSION_PRESETS.map((p) => (
+                    <SelectItem key={p.id} value={p.id} className="text-xs py-2">
+                      <span className="font-black block">{p.name}</span>
+                      <span className="text-[10px] text-muted-foreground block">{p.tagline}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="pt-4">
+            <TabsList className="grid grid-cols-2 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+              <TabsTrigger value="granular" className="rounded-lg text-xs font-black gap-1.5 data-[state=checked]:bg-white data-[state=checked]:shadow-sm">
+                <Sliders className="h-3.5 w-3.5 text-primary" />
+                <span>Read / Write / Edit Matrix</span>
+              </TabsTrigger>
+              <TabsTrigger value="duties" className="rounded-lg text-xs font-black gap-1.5 data-[state=checked]:bg-white data-[state=checked]:shadow-sm">
+                <ClipboardList className="h-3.5 w-3.5 text-primary" />
+                <span>Operational Duties ({summary.activeCount})</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </SheetHeader>
+
+        <ScrollArea className="flex-1 p-6">
+          {activeTab === 'granular' ? (
+            <div className="space-y-6">
+              <div className="p-3 bg-muted/40 rounded-2xl flex items-center justify-between text-xs font-bold text-slate-700">
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="border-blue-300 text-blue-700 bg-blue-50">Read = View Only</Badge>
+                  <Badge variant="outline" className="border-emerald-300 text-emerald-700 bg-emerald-50">Write = Create</Badge>
+                  <Badge variant="outline" className="border-amber-300 text-amber-700 bg-amber-50">Edit = Update</Badge>
+                </div>
+                {!isTeacher && (
+                  <span className="text-[10px] text-muted-foreground italic">
+                    * Academic modules hidden for non-teaching staff
+                  </span>
                 )}
               </div>
-              <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">
-                {user.designation || 'Staff Member'} • {summary.activeCount} / {summary.totalCount} Duties Active
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform opacity-30" />
-        </Button>
-      </SheetTrigger>
-      <SheetContent className="sm:max-w-xl flex flex-col p-0 text-slate-900 border-none shadow-2xl rounded-l-[3rem]">
-        <SheetHeader className="p-8 pb-6 border-b bg-gradient-to-br from-primary/10 via-amber-500/5 to-transparent text-slate-900">
-          <div className="flex items-center gap-6">
-            <div className="h-16 w-16 rounded-[1.5rem] bg-primary flex items-center justify-center text-white text-2xl font-black shadow-xl shrink-0">
-              {(user.displayName || '?').charAt(0).toUpperCase()}
-            </div>
-            <div className="space-y-1 text-left">
-              <SheetTitle className="text-2xl font-black tracking-tight text-slate-900 uppercase">Manage Permissions</SheetTitle>
-              <SheetDescription className="font-medium text-slate-600">{user.displayName} • {user.email}</SheetDescription>
-              <div className="flex items-center gap-2 pt-1">
-                <Badge className="text-[10px] font-black uppercase bg-primary/10 text-primary border-none">
-                  {summary.activeCount} / {summary.totalCount} Clearances Granted
-                </Badge>
+
+              <div className="space-y-4">
+                {GRANULAR_SYSTEM_MODULES.map((mod) => {
+                  // Academic modules are hidden from non-teaching staff
+                  if (mod.isAcademic && !isTeacher) {
+                    return null;
+                  }
+
+                  const modPerms = localGranular[mod.id] || {};
+                  const modBound = branchBoundary?.[mod.id] || {};
+                  const IconComponent = ICON_MAP[mod.iconName] || LayoutGrid;
+
+                  return (
+                    <Card key={mod.id} className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+                      <div className="bg-slate-50 dark:bg-slate-800/60 p-3.5 border-b flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <IconComponent className="h-4 w-4 text-primary" />
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h4 className="text-xs font-black text-slate-900">{mod.label}</h4>
+                              {mod.isAcademic && (
+                                <Badge className="text-[8px] h-4 bg-sky-500 text-white font-bold py-0">Academic</Badge>
+                              )}
+                            </div>
+                            <p className="text-[10px] text-muted-foreground">{mod.description}</p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 text-[10px]">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-1.5 font-bold hover:bg-slate-200"
+                            onClick={() => handleToggleAllModuleAction(mod.id, 'read', true)}
+                          >
+                            + Read
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-1.5 font-bold hover:bg-slate-200"
+                            onClick={() => handleToggleAllModuleAction(mod.id, 'write', true)}
+                          >
+                            + Write
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-6 px-1.5 font-bold hover:bg-slate-200"
+                            onClick={() => handleToggleAllModuleAction(mod.id, 'edit', true)}
+                          >
+                            + Edit
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="p-3 divide-y divide-slate-100">
+                        {mod.subModules.map((sub) => {
+                          const cur = modPerms[sub.id] || { read: false, write: false, edit: false };
+                          const bound = modBound[sub.id] || { read: true, write: true, edit: true };
+
+                          return (
+                            <div key={sub.id} className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                              <div className="max-w-xs">
+                                <span className="text-xs font-bold text-slate-800 block">{sub.label}</span>
+                                <span className="text-[10px] text-muted-foreground leading-tight">{sub.description}</span>
+                              </div>
+
+                              <div className="flex items-center gap-3.5 shrink-0 bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200">
+                                {/* READ */}
+                                <label className={`flex items-center gap-1 text-[11px] font-bold cursor-pointer ${!bound.read ? 'opacity-40 line-through' : ''}`}>
+                                  <Checkbox
+                                    checked={cur.read}
+                                    disabled={!bound.read || isSaving}
+                                    onCheckedChange={(c) => handleToggleGranular(mod.id, sub.id, 'read', Boolean(c))}
+                                  />
+                                  <span className="text-blue-700">Read</span>
+                                </label>
+
+                                {/* WRITE */}
+                                <label className={`flex items-center gap-1 text-[11px] font-bold cursor-pointer ${(!bound.write || !cur.read) ? 'opacity-40' : ''}`}>
+                                  <Checkbox
+                                    checked={cur.write}
+                                    disabled={!bound.write || !cur.read || isSaving}
+                                    onCheckedChange={(c) => handleToggleGranular(mod.id, sub.id, 'write', Boolean(c))}
+                                  />
+                                  <span className="text-emerald-700">Write</span>
+                                </label>
+
+                                {/* EDIT */}
+                                <label className={`flex items-center gap-1 text-[11px] font-bold cursor-pointer ${(!bound.edit || !cur.read) ? 'opacity-40' : ''}`}>
+                                  <Checkbox
+                                    checked={cur.edit}
+                                    disabled={!bound.edit || !cur.read || isSaving}
+                                    onCheckedChange={(c) => handleToggleGranular(mod.id, sub.id, 'edit', Boolean(c))}
+                                  />
+                                  <span className="text-amber-700">Edit</span>
+                                </label>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </Card>
+                  );
+                })}
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="space-y-6">
+              {DUTY_CATEGORIES.map((category) => {
+                // Academic duties hidden from non-teaching staff
+                if (category.id === 'academics' && !isTeacher) {
+                  return null;
+                }
 
-          {/* Quick Predefined Preset Selector */}
-          <div className="mt-4 p-4 rounded-2xl bg-background/80 border text-left space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                Apply Predefined Role Template
-              </Label>
-              {matchedPreset && (
-                <span className="text-[10px] font-bold text-muted-foreground">
-                  Current: <strong className="text-foreground">{matchedPreset.name}</strong>
-                </span>
-              )}
-            </div>
-            <Select value={localPresetId} onValueChange={handlePresetSelect}>
-              <SelectTrigger className="h-10 rounded-xl bg-muted/40 border font-bold text-xs text-foreground">
-                <SelectValue placeholder="Select predefined permission preset..." />
-              </SelectTrigger>
-              <SelectContent className="rounded-2xl shadow-2xl text-foreground">
-                {PREDEFINED_PERMISSION_PRESETS.map((p) => (
-                  <SelectItem key={p.id} value={p.id} className="py-2">
-                    <div className="flex flex-col text-left">
-                      <span className="font-bold text-xs">{p.name}</span>
-                      <span className="text-[10px] text-muted-foreground">{p.tagline}</span>
-                    </div>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </SheetHeader>
-        
-        <ScrollArea className="flex-1 px-8">
-          <div className="space-y-8 py-8">
-            {/* UNIFIED DUTY GROUPS & SLIDE ACCESS CONTROL */}
-            {DUTY_CATEGORIES.map((category) => {
-              const IconComp = ICON_MAP[category.iconName] || LayoutGrid;
-              const catActiveCount = category.items.filter((item) => localDuties[item.id] === true).length;
-              const catFeatureId = category.featureId;
-              const isSlideExplicitlyHidden = catFeatureId ? userPermissionOverrides[user.uid]?.[catFeatureId] === false : false;
+                const catActiveCount = category.items.filter((item) => localDuties[item.id] === true).length;
+                const IconComponent = ICON_MAP[category.iconName] || LayoutGrid;
 
-              return (
-                <div key={category.id} className="space-y-4 rounded-2xl border p-4 bg-card/40">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-primary">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 rounded-xl bg-primary/10">
-                        <IconComp className="h-4 w-4" />
+                return (
+                  <div key={category.id} className="rounded-2xl border p-4 space-y-3 bg-white/60">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <IconComponent className="h-4 w-4 text-primary" />
+                        <span className="font-black text-xs uppercase tracking-wider">{category.label}</span>
                       </div>
-                      <div>
-                        <h3 className="text-xs font-black uppercase tracking-[0.15em]">{category.label}</h3>
-                        {catFeatureId && (
-                          <p className="text-[10px] text-muted-foreground">
-                            Sidebar Slide: {catActiveCount > 0 && !isSlideExplicitlyHidden ? (
-                              <span className="text-emerald-600 font-bold">Visible on Desk</span>
-                            ) : (
-                              <span className="text-slate-400 font-semibold">Hidden (No duties assigned)</span>
-                            )}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 self-start sm:self-auto">
-                      {catFeatureId && ['branch', 'admin', 'superadmin'].includes(currentUserRole) && (user.role === 'user' || user.role === 'staff') && (
-                        <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-muted/60 text-[10px] font-bold">
-                          <span>Slide:</span>
-                          <Switch
-                            id={`slide-${user.uid}-${catFeatureId}`}
-                            checked={!isSlideExplicitlyHidden && catActiveCount > 0}
-                            disabled={catActiveCount === 0 || isSaving}
-                            onCheckedChange={async (checked) => {
-                              try {
-                                await setUserPermissionOverride(user.uid, catFeatureId, checked ? null : false);
-                                toast({
-                                  title: `Slide ${checked ? 'Enabled' : 'Hidden'}`,
-                                  description: `Updated slide visibility for ${category.label}.`,
-                                });
-                              } catch (e) {
-                                toast({ variant: 'destructive', title: 'Error', description: 'Failed to update slide.' });
-                              }
-                            }}
-                            className="scale-75"
-                          />
-                        </div>
-                      )}
                       <Badge variant="secondary" className="text-[9px] font-bold">
                         {catActiveCount} / {category.items.length} Active
                       </Badge>
                     </div>
-                  </div>
 
-                  <div className="grid gap-2.5 pl-2 sm:pl-9 pt-1">
-                    {category.items.map((item) => (
-                      <div key={item.id} className="flex items-center justify-between p-2.5 rounded-xl hover:bg-muted/30 transition-colors group">
-                        <div className="pr-4">
-                          <Label
-                            htmlFor={`duty-${user.uid}-${item.id}`}
-                            className="text-xs font-bold cursor-pointer group-hover:text-primary transition-colors text-slate-800 block"
-                          >
-                            {item.label}
-                          </Label>
-                          {item.description && (
-                            <p className="text-[10px] text-muted-foreground">{item.description}</p>
-                          )}
+                    <div className="grid gap-2 pt-1">
+                      {category.items.map((item) => (
+                        <div key={item.id} className="flex items-center justify-between p-2 rounded-xl hover:bg-muted/40 transition-colors">
+                          <div className="pr-4">
+                            <Label htmlFor={`duty-${user.uid}-${item.id}`} className="text-xs font-bold cursor-pointer block">
+                              {item.label}
+                            </Label>
+                            {item.description && <p className="text-[10px] text-muted-foreground">{item.description}</p>}
+                          </div>
+                          <Switch
+                            id={`duty-${user.uid}-${item.id}`}
+                            checked={localDuties[item.id] === true}
+                            onCheckedChange={(checked) => {
+                              setLocalDuties((prev) => ({ ...prev, [item.id]: checked }));
+                            }}
+                            disabled={isSaving}
+                            className="data-[state=checked]:bg-primary"
+                          />
                         </div>
-                        <Switch
-                          id={`duty-${user.uid}-${item.id}`}
-                          checked={localDuties[item.id] === true}
-                          onCheckedChange={async (checked) => {
-                            handleToggle(item.id, checked);
-
-                            // When duty is toggled OFF, check if any other duty in this category remains active
-                            if (!checked && catFeatureId) {
-                              const remainingInCat = category.items.filter((it) => it.id !== item.id && localDuties[it.id] === true).length;
-                              if (remainingInCat === 0) {
-                                // Automatically hide the slide when no duties remain in this group
-                                try {
-                                  await setUserPermissionOverride(user.uid, catFeatureId, false);
-                                } catch (_) {}
-                              }
-                            } else if (checked && catFeatureId) {
-                              // If a duty is enabled, ensure the slide is visible
-                              try {
-                                await setUserPermissionOverride(user.uid, catFeatureId, null);
-                              } catch (_) {}
-                            }
-                          }}
-                          disabled={isSaving}
-                          className="data-[state=checked]:bg-primary shrink-0"
-                        />
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </ScrollArea>
 
-        <SheetFooter className="p-6 border-t bg-muted/5">
-          <Button className="w-full h-13 text-sm font-black uppercase tracking-widest shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleSave} disabled={isSaving}>
+        <SheetFooter className="p-6 border-t bg-muted/5 flex items-center justify-between gap-3">
+          <Button variant="ghost" onClick={() => setOpen(false)} disabled={isSaving}>
+            Cancel
+          </Button>
+          <Button
+            className="flex-1 h-12 text-xs font-black uppercase tracking-widest shadow-xl bg-primary text-white"
+            onClick={handleSave}
+            disabled={isSaving}
+          >
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-            Save Permissions
+            Save Permissions Permanently
           </Button>
         </SheetFooter>
       </SheetContent>
@@ -361,14 +890,30 @@ function UserPermissionsSheet({ user, isTeamMemberRecord }: { user: UserProfile;
   );
 }
 
+/**
+ * Main upgraded PermissionsTab for User Management.
+ */
 export default function PermissionsTab() {
-  const { allUsers, teamMembers, currentUser, isLoading, currentUserRole, currentUserProfile } = useData();
+  const {
+    allUsers,
+    teamMembers,
+    branches,
+    currentUser,
+    isLoading,
+    currentUserRole,
+    currentUserProfile,
+    isSuperAdmin,
+  } = useData();
+
   const [search, setSearch] = React.useState('');
+  const [selectedBranchFilter, setSelectedBranchFilter] = React.useState('all');
+  const isAdminOrSuper = currentUserRole === 'admin' || isSuperAdmin;
 
   const filteredUsers = React.useMemo(() => {
     if (!allUsers || !currentUser) return [];
     const usersById = new Map(allUsers.map((user) => [user.uid, user]));
     const teamMemberOnlyIds = new Set<string>();
+
     if (currentUserRole === 'branch') {
       (teamMembers || []).forEach((member) => {
         const existing = usersById.get(member.id);
@@ -378,6 +923,7 @@ export default function PermissionsTab() {
             branchId: member.branchId || existing.branchId,
             branchCode: member.branchCode || existing.branchCode,
             createdBy: member.createdBy || existing.createdBy,
+            granularPermissions: member.granularPermissions || existing.granularPermissions,
           });
           return;
         }
@@ -394,92 +940,208 @@ export default function PermissionsTab() {
           assignedDuties: member.assignedDuties,
           assignedPresetId: member.assignedPresetId,
           status: member.status,
+          granularPermissions: member.granularPermissions,
         });
       });
     }
-    let list = Array.from(usersById.values()).filter(u =>
-      u.uid !== currentUser.uid &&
-      (u.role as string) !== 'superadmin' &&
-      (u.role as string) !== 'super-admin' &&
-      u.email?.toLowerCase() !== 'prabhjotsinghmusic@gmail.com' &&
-      u.email?.toLowerCase() !== 'babaajapalsingh@gmail.com' &&
-      u.uid !== 'prabhjotsinghmusic-superadmin'
+
+    let list = Array.from(usersById.values()).filter(
+      (u) =>
+        u.uid !== currentUser.uid &&
+        (u.role as string) !== 'superadmin' &&
+        (u.role as string) !== 'super-admin' &&
+        u.email?.toLowerCase() !== 'prabhjotsinghmusic@gmail.com' &&
+        u.email?.toLowerCase() !== 'babaajapalsingh@gmail.com' &&
+        u.uid !== 'prabhjotsinghmusic-superadmin'
     );
-    
+
+    // Branch role strictly controls ONLY its own branch users!
     if (currentUserRole === 'branch') {
-        const branchValues = new Set<string>();
-        [currentUserProfile?.branchId, currentUserProfile?.branchCode, currentUserProfile?.email, currentUser?.email, currentUser.uid]
-          .filter(Boolean)
-          .forEach((value) => {
-            const normalized = String(value).trim();
-            if (!normalized) return;
-            const variants = [normalized, normalized.toLowerCase(), normalized.toUpperCase()];
-            variants.forEach((variant) => branchValues.add(variant));
-          });
+      const branchValues = new Set<string>();
+      [
+        currentUserProfile?.branchId,
+        currentUserProfile?.branchCode,
+        currentUserProfile?.email,
+        currentUser?.email,
+        currentUser.uid,
+      ]
+        .filter(Boolean)
+        .forEach((value) => {
+          const normalized = String(value).trim();
+          if (!normalized) return;
+          branchValues.add(normalized);
+          branchValues.add(normalized.toLowerCase());
+          branchValues.add(normalized.toUpperCase());
+        });
 
-        const matchesBranchContext = (candidate?: string) => {
-          const value = String(candidate || '').trim();
-          if (!value) return false;
-          return branchValues.has(value) || branchValues.has(value.toLowerCase()) || branchValues.has(value.toUpperCase());
-        };
-
-        const branchCode = currentUserProfile?.branchCode?.trim().toUpperCase();
-        list = list.filter(u => 
-            u.role !== 'admin' && 
-            (
-              teamMemberOnlyIds.has(u.uid) ||
-              matchesBranchContext(u.branchId) ||
-              matchesBranchContext(u.branchCode) ||
-              matchesBranchContext(u.createdBy) ||
-              (Boolean(branchCode) && String(u.branchCode || '').trim().toUpperCase() === branchCode) ||
-              String(u.branchId || '').trim().toLowerCase() === String(currentUserProfile?.email || '').trim().toLowerCase() ||
-              String(u.branchId || '').trim().toLowerCase() === String(currentUser?.email || '').trim().toLowerCase()
-            )
+      const matchesBranchContext = (candidate?: string) => {
+        const value = String(candidate || '').trim();
+        if (!value) return false;
+        return (
+          branchValues.has(value) ||
+          branchValues.has(value.toLowerCase()) ||
+          branchValues.has(value.toUpperCase())
         );
+      };
+
+      const branchCode = currentUserProfile?.branchCode?.trim().toUpperCase();
+      list = list.filter(
+        (u) =>
+          u.role !== 'admin' &&
+          (teamMemberOnlyIds.has(u.uid) ||
+            matchesBranchContext(u.branchId) ||
+            matchesBranchContext(u.branchCode) ||
+            matchesBranchContext(u.createdBy) ||
+            (Boolean(branchCode) &&
+              String(u.branchCode || '').trim().toUpperCase() === branchCode) ||
+            String(u.branchId || '').trim().toLowerCase() ===
+              String(currentUserProfile?.email || '').trim().toLowerCase() ||
+            String(u.branchId || '').trim().toLowerCase() ===
+              String(currentUser?.email || '').trim().toLowerCase())
+      );
+    } else if (isAdminOrSuper && selectedBranchFilter !== 'all') {
+      list = list.filter(
+        (u) =>
+          u.branchId === selectedBranchFilter ||
+          u.branchCode === selectedBranchFilter
+      );
     }
 
     if (search) {
       const q = search.toLowerCase();
-      list = list.filter(u => 
-        (u.displayName || '').toLowerCase().includes(q) || 
-        (u.email || '').toLowerCase().includes(q) ||
-        (u.designation || '').toLowerCase().includes(q) ||
-        u.uid.toLowerCase().includes(q)
+      list = list.filter(
+        (u) =>
+          (u.displayName || '').toLowerCase().includes(q) ||
+          (u.email || '').toLowerCase().includes(q) ||
+          (u.designation || '').toLowerCase().includes(q) ||
+          u.uid.toLowerCase().includes(q)
       );
     }
-    return list.sort((a,b) => (a.displayName || '').localeCompare(b.displayName || ''));
-  }, [allUsers, teamMembers, currentUser, search, currentUserRole, currentUserProfile]);
 
-  if (isLoading) return <div className="flex h-64 items-center justify-center"><Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" /></div>;
+    return list.sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+  }, [
+    allUsers,
+    teamMembers,
+    currentUser,
+    search,
+    currentUserRole,
+    currentUserProfile,
+    isAdminOrSuper,
+    selectedBranchFilter,
+  ]);
+
+  if (isLoading) {
+    return (
+      <div className="flex h-64 items-center justify-center">
+        <Loader2 className="h-10 w-10 animate-spin text-primary opacity-20" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8 animate-in fade-in duration-500 text-slate-900">
-      <Card className="rounded-[3rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
+      <Card className="rounded-[3rem] border-none shadow-xl overflow-hidden bg-white/70 backdrop-blur-sm text-slate-900">
         <CardHeader className="bg-primary/5 pb-8 border-b px-10 pt-10 text-slate-900">
-          <div className="flex items-center gap-4">
-            <div className="p-3 bg-primary rounded-[1.25rem] text-white shadow-lg"><ShieldCheck className="h-7 w-7" /></div>
-            <div>
-              <CardTitle className="text-2xl font-black uppercase tracking-tight">Security Authorization Bench</CardTitle>
-              <CardDescription className="font-medium text-slate-600">
-                Apply predefined permission presets or customize granular operational duties for branch personnel.
-              </CardDescription>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-primary rounded-[1.25rem] text-white shadow-lg">
+                <ShieldCheck className="h-7 w-7" />
+              </div>
+              <div>
+                <CardTitle className="text-2xl font-black uppercase tracking-tight">
+                  Security Authorization & Permissions Bench
+                </CardTitle>
+                <CardDescription className="font-medium text-slate-600">
+                  Granular Read, Write & Edit access control for staff members governed by Admin Branch boundaries.
+                </CardDescription>
+              </div>
             </div>
+
+            {/* If Admin, show Branch Boundary manager dropdown */}
+            {isAdminOrSuper && (
+              <div className="flex items-center gap-2">
+                <Select value={selectedBranchFilter} onValueChange={setSelectedBranchFilter}>
+                  <SelectTrigger className="h-10 w-48 rounded-xl font-bold text-xs bg-white shadow-sm">
+                    <SelectValue placeholder="Filter Branch..." />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl shadow-xl">
+                    <SelectItem value="all">All Branches</SelectItem>
+                    {branches.map((b) => (
+                      <SelectItem key={b.id || b.branchId} value={b.id || b.branchId}>
+                        {b.branchName || b.name || b.branchId}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {selectedBranchFilter !== 'all' && (
+                  <BranchBoundariesDialog
+                    branchId={selectedBranchFilter}
+                    branchName={
+                      branches.find((b) => (b.id || b.branchId) === selectedBranchFilter)?.branchName ||
+                      selectedBranchFilter
+                    }
+                  />
+                )}
+              </div>
+            )}
           </div>
         </CardHeader>
+
         <CardContent className="p-10 text-slate-900">
-          <div className="relative mb-10 max-w-xl">
+          <div className="relative mb-8 max-w-xl">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-            <Input placeholder="Search personnel by name, email, or designation..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-12 h-14 rounded-3xl bg-muted/30 border-none font-bold text-base shadow-inner focus-visible:ring-primary/20 text-slate-900" />
+            <Input
+              placeholder="Search personnel by name, email, or designation..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-12 h-14 rounded-3xl bg-muted/30 border-none font-bold text-base shadow-inner focus-visible:ring-primary/20 text-slate-900"
+            />
           </div>
+
           <div className="grid gap-3">
-            {filteredUsers.map((user) => (
-              <div key={user.uid} className="border-b last:border-0">
-                <UserPermissionsSheet
-                  user={user}
-                  isTeamMemberRecord={!allUsers?.some((profile) => profile.uid === user.uid)}
-                />
+            {filteredUsers.length === 0 ? (
+              <div className="p-12 text-center text-muted-foreground font-bold text-sm bg-muted/10 rounded-3xl">
+                No personnel found matching search criteria.
               </div>
-            ))}
+            ) : (
+              filteredUsers.map((user) => (
+                <div key={user.uid} className="border-b last:border-0 p-3 hover:bg-muted/30 rounded-2xl transition-colors flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center text-primary font-black text-sm shadow-inner shrink-0">
+                      {(user.displayName || user.email || '?').charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-black uppercase tracking-tight text-slate-900 dark:text-slate-100">
+                          {user.displayName || user.email}
+                        </span>
+                        {user.designation && (
+                          <Badge variant="outline" className="text-[9px] font-bold border-primary/30 text-primary py-0 px-2 h-5">
+                            {user.designation}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground font-mono truncate">
+                        {user.email} • ID: {user.employeeId || user.uid}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Link href={`/dashboard/user-management/permissions/${user.uid}`}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-9 px-4 rounded-xl font-black text-xs uppercase tracking-wider border-primary/40 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
+                    >
+                      <ShieldCheck className="h-4 w-4" />
+                      <span>Manage Permissions</span>
+                      <ChevronRight className="h-3.5 w-3.5 ml-1 opacity-70" />
+                    </Button>
+                  </Link>
+                </div>
+              ))
+            )}
           </div>
         </CardContent>
       </Card>

@@ -65,9 +65,17 @@ export function SmtpSuperControl() {
       const params = new URLSearchParams();
       if (currentUser?.email) params.set('requesterEmail', currentUser.email);
       if (currentUserRole) params.set('requesterRole', currentUserRole);
+      if (currentUser?.uid) params.set('requesterUid', currentUser.uid);
 
       const res = await fetch(`/api/super-admin/smtp-root-control?${params.toString()}`);
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        console.warn(`[SMTP Super Control] Server returned non-JSON response (${res.status}):`, rawText.slice(0, 100));
+        return;
+      }
       if (data.success) {
         setStatusData(data.status);
         if (data.credentials) {
@@ -133,10 +141,21 @@ export function SmtpSuperControl() {
           saveVercelTokenInCloud,
           requesterEmail: currentUser?.email,
           requesterRole: currentUserRole,
+          requesterUid: currentUser?.uid,
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        const snippet = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+        throw new Error(
+          snippet || `Server response format invalid (HTTP ${res.status}). Ensure the API route is running.`
+        );
+      }
+
       if (data.success) {
         setCliCommand(data.cliCommand || '');
         let output = `🟢 [ROOT SYNC SUCCESS]: ${data.message}\n`;
@@ -209,10 +228,21 @@ export function SmtpSuperControl() {
           testRecipient: target,
           requesterEmail: currentUser?.email,
           requesterRole: currentUserRole,
+          requesterUid: currentUser?.uid,
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        const snippet = rawText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+        throw new Error(
+          snippet || `Server response format invalid (HTTP ${res.status}). Ensure the API route is running.`
+        );
+      }
+
       if (data.success) {
         setDiagnosticOutput(
           `🟢 [TEST DISPATCH DELIVERED]\n` +
@@ -267,7 +297,18 @@ export function SmtpSuperControl() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any;
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        throw new Error(
+          res.status >= 500
+            ? `Server Error (${res.status}): Server returned an error page.`
+            : `Network Error (${res.status}): Unexpected response format.`
+        );
+      }
+
       if (data.success) {
         setDiagnosticOutput(
           `🟢 [UNIVERSAL MULTI-WORKFLOW SUITE DELIVERED]\n` +

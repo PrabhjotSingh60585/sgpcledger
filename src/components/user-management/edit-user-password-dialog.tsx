@@ -51,6 +51,7 @@ interface EditUserPasswordDialogProps {
 export function EditUserPasswordDialog({ member }: EditUserPasswordDialogProps) {
   const { updateUserProfile, updateTeamMember, currentUser } = useData();
   const [open, setOpen] = React.useState(false);
+  const [isSubmitting, setIsSubmitting] = React.useState(false);
   const { toast } = useToast();
   
   const form = useForm<PasswordFormValues>({
@@ -66,43 +67,60 @@ export function EditUserPasswordDialog({ member }: EditUserPasswordDialogProps) 
       toast({ variant: 'destructive', title: 'Update Failed', description: 'Sign in again before changing this password.' });
       return;
     }
-    const idToken = await currentUser.getIdToken();
-    const result = await updateAuthUserPassword(member.id, data.newPassword, member.email, idToken);
-    
-    if (result.success) {
-      try {
-        await updateUserProfile({
-          mustChangePassword: false,
-          isTemporaryPassword: false,
-          temporaryPassword: '',
-          inviteStatus: 'active',
-        }, member.id);
-        await updateTeamMember(member.id, {
-          mustChangePassword: false,
-          isTemporaryPassword: false,
-          temporaryPassword: '',
-          inviteStatus: 'active',
+    setIsSubmitting(true);
+    try {
+      const idToken = await currentUser.getIdToken(true);
+      const result = await updateAuthUserPassword(member.id, data.newPassword, member.email, idToken);
+      
+      if (result.success) {
+        try {
+          await updateUserProfile({
+            mustChangePassword: false,
+            isTemporaryPassword: false,
+            temporaryPassword: '',
+            inviteStatus: 'active',
+          }, member.id);
+          await updateTeamMember(member.id, {
+            mustChangePassword: false,
+            isTemporaryPassword: false,
+            temporaryPassword: '',
+            inviteStatus: 'active',
+          });
+        } catch (e) {
+          console.warn('Could not sync user profile state:', e);
+        }
+        toast({ title: 'Password Updated 🟢', description: `Password for ${member.name} has been updated successfully.` });
+        setOpen(false);
+        form.reset();
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Update Failed',
+          description: result.error || 'Could not update password.',
+          duration: 7000,
         });
-      } catch (e) {
-        console.warn('Could not sync user profile state:', e);
       }
-      toast({ title: 'Password Updated', description: `Password for ${member.name} has been updated.` });
-      setOpen(false);
-      form.reset();
-    } else {
+    } catch (err: any) {
       toast({
         variant: 'destructive',
-        title: 'Update Failed',
-        description: result.error || 'Could not update password.',
+        title: 'Network / System Error',
+        description: err?.message || 'Failed to update password. Please check your connection and try again.',
         duration: 7000,
       });
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="icon" className="h-8 w-8">
+        <Button
+          variant="outline"
+          size="icon"
+          className="h-8 w-8 rounded-xl shadow-sm hover:border-amber-500 hover:text-amber-500 text-slate-700 dark:text-slate-200"
+          title={`Change Password for ${member.name}`}
+        >
             <KeyRound className="h-4 w-4" />
         </Button>
       </DialogTrigger>
@@ -140,9 +158,11 @@ export function EditUserPasswordDialog({ member }: EditUserPasswordDialogProps) 
                 </FormItem>
               )}
             />
-            <DialogFooter>
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button type="submit">Update Password</Button>
+            <DialogFooter className="gap-2 pt-2">
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={isSubmitting}>Cancel</Button>
+              <Button type="submit" disabled={isSubmitting} className="font-bold">
+                {isSubmitting ? 'Updating...' : 'Update Password'}
+              </Button>
             </DialogFooter>
           </form>
         </Form>

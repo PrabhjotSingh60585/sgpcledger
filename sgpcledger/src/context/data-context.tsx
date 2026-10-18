@@ -2027,7 +2027,57 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const updatePurchaseOrder = React.useCallback(async (id: string, bid: string, u: any) => { if (db) await updateDoc(doc(db, 'purchase_orders', id), u); }, [db]);
   const deletePurchaseOrder = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'purchase_orders', id)); }, [db]);
 
-  const addPurchasePermission = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'users', branchRootId, 'purchase_permissions', id), { ...d, id, userId: user.uid, branchId: branchRootId, utilizedAmount: 0, status: 'Approved' }); } }, [user, db, branchRootId]);
+  const addPurchasePermission = React.useCallback(async (d: any) => { 
+    if (user && db && branchRootId) { 
+      const id = uuidv4();
+      const approvalReqId = uuidv4();
+      const batch = writeBatch(db);
+
+      const permRef = doc(db, 'users', branchRootId, 'purchase_permissions', id);
+      const permData = { 
+        ...d, 
+        id, 
+        userId: user.uid, 
+        branchId: branchRootId, 
+        utilizedAmount: 0, 
+        status: 'Pending',
+        linkedApprovalRequestId: approvalReqId,
+        requestedBy: user.uid,
+        requestedByName: currentUserProfile?.displayName || user.email || 'Branch Requester',
+        createdAt: new Date().toISOString()
+      };
+      batch.set(permRef, permData);
+
+      // Create linked approval request in workflows collection
+      const approvalRef = doc(db, 'approval_requests', approvalReqId);
+      batch.set(approvalRef, {
+        id: approvalReqId,
+        branchId: branchRootId,
+        module: 'Grant',
+        referenceId: id,
+        referenceTitle: `Grant Purchase Permission: ${d.purpose || 'Institutional Requisition'} (₹${Number(d.totalAmount || 0).toLocaleString('en-IN')})`,
+        amount: Number(d.totalAmount || 0),
+        requestedBy: user.uid,
+        requestedByName: currentUserProfile?.displayName || user.email || 'Branch Requester',
+        currentStepIndex: 0,
+        status: 'Pending',
+        grantId: d.grantId,
+        history: [{
+          stepIndex: 0,
+          stepRole: 'Requester',
+          action: 'Pending',
+          actionBy: user.uid,
+          actionByName: currentUserProfile?.displayName || user.email || 'Branch Requester',
+          timestamp: new Date().toISOString(),
+          comments: 'Grant purchase permission submitted for official sanction.'
+        }],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+
+      await batch.commit();
+    } 
+  }, [user, db, branchRootId, currentUserProfile]);
   const updatePurchasePermission = React.useCallback(async (id: string, u: any) => { if (db && branchRootId) await updateDoc(doc(db, 'users', branchRootId, 'purchase_permissions', id), u); }, [db, branchRootId]);
   const deletePurchasePermission = React.useCallback(async (id: string) => { if (db && branchRootId) await deleteDoc(doc(db, 'users', branchRootId, 'purchase_permissions', id)); }, [db, branchRootId]);
 

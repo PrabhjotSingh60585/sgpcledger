@@ -13,9 +13,11 @@ import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
 import { OtpPasswordResetDialog } from '@/components/auth/otp-password-reset-dialog';
 import { TwoFactorLoginDialog, type TwoFactorChallengeConfig } from '@/components/auth/two-factor-login-dialog';
-import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout, clearAllLockouts } from '@/lib/login-lockout';
+import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
 import { cacheOfflineUserCredentials, verifyOfflineCredentials, setActiveOfflineSession } from '@/lib/offline-auth';
 import { resolveRealUserProfile, isGenuineUid, syncUserIdentityToCloud, cleanupAccidentalEmailUserDoc } from '@/lib/user-identity-resolver';
+import { Checkbox } from '@/components/ui/checkbox';
+import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import type { UserProfile } from '@/lib/types';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
@@ -23,6 +25,8 @@ import { cn } from '@/lib/utils';
 export default function BranchLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [trustDevice, setTrustDevice] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
@@ -37,7 +41,14 @@ export default function BranchLoginPage() {
   const auth = useAuth();
 
   useEffect(() => {
-    clearAllLockouts();
+    const remembered = loadRememberedCredentials('branch');
+    if (remembered.email) {
+      setEmail(remembered.email);
+      if (remembered.password) {
+        setPassword(remembered.password);
+      }
+      setTrustDevice(remembered.trustDevice);
+    }
   }, []);
 
   const refreshLockout = useCallback((e: string) => {
@@ -118,13 +129,21 @@ export default function BranchLoginPage() {
         if (snap.exists()) profile = snap.data();
       }
       if (!profile) {
-        profile = await resolveRealUserProfile(firestore, cleanEmail);
+        await import('firebase/auth').then(({ signOut }) => signOut(auth));
+        toast({ variant: 'destructive', title: 'Account Not Found', description: 'No branch profile found for this account.' });
+        setIsSubmitting(false);
+        return;
       }
-      const role = profile?.role || 'branch';
+      if (profile.role !== 'branch') {
+        await import('firebase/auth').then(({ signOut }) => signOut(auth));
+        toast({ variant: 'destructive', title: '🚫 Wrong Login Portal', description: `This account is registered as "${profile.role}". Please use the correct login page.` });
+        setIsSubmitting(false);
+        return;
+      }
       try {
-        await cacheOfflineUserCredentials(cleanEmail, password, { uid, email: cleanEmail, role, displayName: profile?.displayName || profile?.name || cleanEmail, branchId: profile?.branchId });
+        await cacheOfflineUserCredentials(cleanEmail, password, { uid, email: cleanEmail, role: profile.role, displayName: profile.displayName || profile.name, branchId: profile.branchId });
       } catch (_) {}
-      if (profile?.twoFactorEnabled) {
+      if (profile.twoFactorEnabled) {
         setTwoFactorConfig({ email: cleanEmail, method: 'gmail_otp', totpSecret: profile.twoFactorSecret });
         setIsTwoFactorPending(true);
         setIsTwoFactorOpen(true);
@@ -132,14 +151,22 @@ export default function BranchLoginPage() {
         return;
       }
       clearLoginLockout(cleanEmail);
-      toast({ title: 'Branch Login Successful ✅', description: `Welcome, ${profile?.displayName || profile?.name || cleanEmail}.` });
-      router.push(role === 'student' ? '/dashboard/student' : role === 'superadmin' ? '/dashboard/super-admin' : '/dashboard');
+      handleRememberMeAndDeviceTrust({
+        portalKey: 'branch',
+        email: cleanEmail,
+        password,
+        rememberMe,
+        trustDevice,
+      });
+      toast({ title: 'Branch Login Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}.` });
+      router.push('/dashboard');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
       setLockoutStatus(updated);
-      const { getAuthErrorMessage } = await import('@/lib/auth-error');
-      const errInfo = getAuthErrorMessage(err, updated.remainingAttempts, updated.isLocked);
-      toast({ variant: 'destructive', title: errInfo.title, description: errInfo.message });
+      const msg = updated.isLocked
+        ? `10 failed attempts. Account locked for 15 minutes.`
+        : `Invalid credentials. ${updated.remainingAttempts} attempt(s) remaining.`;
+      toast({ variant: 'destructive', title: 'Login Failed', description: msg });
     } finally {
       setIsSubmitting(false);
     }
@@ -258,7 +285,9 @@ export default function BranchLoginPage() {
                 <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Branch Email</Label>
                 <Input
                   id="branch-email"
+                  name="username"
                   type="email"
+                  autoComplete="username"
                   placeholder="branch@sgpc.org"
                   value={email}
                   onChange={e => { setEmail(e.target.value); refreshLockout(e.target.value); }}
@@ -273,7 +302,9 @@ export default function BranchLoginPage() {
                 <div className="relative">
                   <Input
                     id="branch-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     placeholder="••••••••••••"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
@@ -286,6 +317,38 @@ export default function BranchLoginPage() {
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-white/30 hover:text-amber-400 transition-colors">
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 pt-1">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="branch-remember-me"
+                    checked={rememberMe}
+                    onCheckedChange={(checked) => setRememberMe(!!checked)}
+                    className="border-amber-500/40 data-[state=checked]:bg-amber-500 data-[state=checked]:text-slate-950"
+                  />
+                  <label
+                    htmlFor="branch-remember-me"
+                    className="text-xs font-semibold text-white/80 cursor-pointer select-none"
+                  >
+                    Remember Email & Password on this device
+                  </label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="branch-trust-device"
+                    checked={trustDevice}
+                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
+                    className="border-amber-500/40 data-[state=checked]:bg-amber-500 data-[state=checked]:text-slate-950"
+                  />
+                  <label
+                    htmlFor="branch-trust-device"
+                    className="text-xs font-semibold text-amber-300/90 cursor-pointer select-none flex items-center gap-1.5"
+                  >
+                    <span>🛡️ Trust this device</span>
+                    <span className="text-[10px] text-white/40 font-normal">(Fast bypass & 90-day verification)</span>
+                  </label>
                 </div>
               </div>
 

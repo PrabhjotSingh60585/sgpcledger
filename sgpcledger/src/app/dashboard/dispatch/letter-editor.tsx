@@ -95,6 +95,58 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
   const [signeeCenter, setSigneeCenter] = React.useState('Principal');
   const [signeeRight, setSigneeRight] = React.useState('Secretary');
 
+  // Purpose & Workflow Integration
+  const [communicationPurpose, setCommunicationPurpose] = React.useState<string>('General Correspondence');
+  const [requestSubcategory, setRequestSubcategory] = React.useState<string>('');
+  const [priority, setPriority] = React.useState<string>('Routine');
+  const [requiredAction, setRequiredAction] = React.useState<string>('');
+  const [dueDate, setDueDate] = React.useState<string>('');
+  
+  // Purchase Fields
+  const [purchaseItem, setPurchaseItem] = React.useState<string>('');
+  const [purchaseQty, setPurchaseQty] = React.useState<number>(1);
+  const [purchaseEstAmount, setPurchaseEstAmount] = React.useState<number>(0);
+  const [purchaseBudgetHead, setPurchaseBudgetHead] = React.useState<string>('General Operational Fund');
+  
+  // Duty Fields
+  const [dutyType, setDutyType] = React.useState<string>('Institutional Inspection');
+  const [dutyStaff, setDutyStaff] = React.useState<string>('');
+  const [dutyStartDate, setDutyStartDate] = React.useState<string>(new Date().toISOString().split('T')[0]);
+  const [dutyEndDate, setDutyEndDate] = React.useState<string>('');
+  const [dutyDestination, setDutyDestination] = React.useState<string>('Sri Amritsar');
+
+  // Available Branch Letterheads
+  const [branchLetterheads, setBranchLetterheads] = React.useState<any[]>([]);
+  const [selectedLetterheadId, setSelectedLetterheadId] = React.useState<string>('default');
+
+  React.useEffect(() => {
+    // Fetch authorized branch letterhead
+    const fetchLetterhead = async () => {
+      try {
+        const bId = currentUserProfile?.branchId || '';
+        const res = await fetch(`/api/communication/letterhead?branchId=${bId}`);
+        if (res.ok) {
+          const d = await res.json();
+          if (d.letterheads && d.letterheads.length > 0) {
+            setBranchLetterheads(d.letterheads);
+            const active = d.letterheads.find((l: any) => l.isActive) || d.letterheads[0];
+            setSelectedLetterheadId(active.id);
+            if (active.templateType === 'custom_image' && active.letterheadImageUrl) {
+              setCustomLetterheadImage(active.letterheadImageUrl);
+            }
+            if (active.orgName) setHeaderOrgName(active.orgName);
+            if (active.branchDetails) setHeaderBranchDetails(active.branchDetails);
+            if (active.address) setHeaderAddress(active.address);
+            if (active.contact) setHeaderContact(active.contact);
+            if (active.topMargin) setTopMargin(String(active.topMargin));
+            if (active.leftMargin) setSideMargin(String(active.leftMargin));
+          }
+        }
+      } catch (_) {}
+    };
+    fetchLetterhead();
+  }, [currentUserProfile]);
+
   const [isDictating, setIsDictating] = React.useState(false);
   const [dictationLanguage, setDictationLanguage] = React.useState<'en-IN' | 'pa-Guru-IN'>('pa-Guru-IN');
   const recognitionRef = React.useRef<any>(null);
@@ -448,6 +500,26 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
         signeeLeft,
         signeeCenter,
         signeeRight,
+        communicationPurpose,
+        requestSubcategory,
+        priority,
+        requiredAction,
+        dueDate,
+        purchaseDetails: communicationPurpose === 'Purchase Approval' ? {
+          itemDescription: purchaseItem,
+          quantity: purchaseQty,
+          estimatedAmount: purchaseEstAmount,
+          budgetHead: purchaseBudgetHead,
+        } : undefined,
+        dutyDetails: communicationPurpose === 'Duty Assignment / Duty Permission' ? {
+          dutyType,
+          staffIds: [],
+          staffNames: [dutyStaff],
+          startDate: dutyStartDate,
+          endDate: dutyEndDate,
+          destination: dutyDestination,
+          purpose: subject,
+        } : undefined,
       });
     } finally {
       setIsSubmitting(false);
@@ -586,6 +658,121 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
                     </div>
                 </div>
             </div>
+            <div className="grid gap-2">
+                <Label className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2 ml-1">
+                    <FileText className="h-3 w-3" />
+                    Communication Purpose / Request Type *
+                </Label>
+                <Select value={communicationPurpose} onValueChange={setCommunicationPurpose}>
+                    <SelectTrigger className="h-11 rounded-2xl bg-primary/5 border-2 border-primary/20 font-bold text-primary shadow-inner">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-2xl">
+                        <SelectItem value="Permission Request" className="font-bold">1. Permission Request (Sanction Required)</SelectItem>
+                        <SelectItem value="Purchase Approval" className="font-bold">2. Purchase Approval (Procurement Sanction)</SelectItem>
+                        <SelectItem value="Duty Assignment / Duty Permission" className="font-bold">3. Duty Assignment / Duty Permission</SelectItem>
+                        <SelectItem value="Information / Intimation" className="font-bold">4. Information / Intimation (Non-Approval)</SelectItem>
+                        <SelectItem value="Official Reply / Compliance Report" className="font-bold">5. Official Reply / Compliance Report</SelectItem>
+                        <SelectItem value="Action Required" className="font-bold">6. Action Required (Direct Task)</SelectItem>
+                        <SelectItem value="General Correspondence" className="font-bold">7. General Correspondence</SelectItem>
+                        <SelectItem value="Survey / Form Assignment" className="font-bold">8. Survey / Form Assignment</SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+
+            {/* Conditional Purchase Approval Fields */}
+            {communicationPurpose === 'Purchase Approval' && (
+                <div className="p-4 rounded-2xl bg-amber-500/10 border-2 border-amber-500/30 space-y-3 animate-in fade-in">
+                    <div className="text-xs font-black uppercase text-amber-700 dark:text-amber-400">
+                        Purchase / Procurement Specifications
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="grid gap-1">
+                            <Label className="text-[9px] font-black uppercase">Item / Service Description</Label>
+                            <Input
+                                value={purchaseItem}
+                                onChange={(e) => setPurchaseItem(e.target.value)}
+                                placeholder="e.g. Science Lab Microscope & Glassware"
+                                className="h-9 rounded-xl bg-white dark:bg-slate-900 text-xs font-bold"
+                            />
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                            <div className="grid gap-1">
+                                <Label className="text-[9px] font-black uppercase">Qty</Label>
+                                <Input
+                                    type="number"
+                                    value={purchaseQty}
+                                    onChange={(e) => setPurchaseQty(Number(e.target.value))}
+                                    className="h-9 rounded-xl bg-white dark:bg-slate-900 text-xs font-bold"
+                                />
+                            </div>
+                            <div className="grid gap-1">
+                                <Label className="text-[9px] font-black uppercase">Est. Amount (₹)</Label>
+                                <Input
+                                    type="number"
+                                    value={purchaseEstAmount}
+                                    onChange={(e) => setPurchaseEstAmount(Number(e.target.value))}
+                                    className="h-9 rounded-xl bg-white dark:bg-slate-900 text-xs font-bold"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Conditional Duty Assignment Fields */}
+            {communicationPurpose === 'Duty Assignment / Duty Permission' && (
+                <div className="p-4 rounded-2xl bg-indigo-500/10 border-2 border-indigo-500/30 space-y-3 animate-in fade-in">
+                    <div className="text-xs font-black uppercase text-indigo-700 dark:text-indigo-400">
+                        Official Duty Assignment Parameters
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                        <div className="grid gap-1">
+                            <Label className="text-[9px] font-black uppercase">Duty Staff Name / IDs</Label>
+                            <Input
+                                value={dutyStaff}
+                                onChange={(e) => setDutyStaff(e.target.value)}
+                                placeholder="e.g. Prof. Gurpreet Singh & Staff"
+                                className="h-9 rounded-xl bg-white dark:bg-slate-900 text-xs font-bold"
+                            />
+                        </div>
+                        <div className="grid gap-1">
+                            <Label className="text-[9px] font-black uppercase">Destination / Venue</Label>
+                            <Input
+                                value={dutyDestination}
+                                onChange={(e) => setDutyDestination(e.target.value)}
+                                placeholder="e.g. Sri Amritsar / Central Secretariat"
+                                className="h-9 rounded-xl bg-white dark:bg-slate-900 text-xs font-bold"
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Priority</Label>
+                    <Select value={priority} onValueChange={setPriority}>
+                        <SelectTrigger className="h-10 rounded-xl bg-muted/50 border-none font-bold text-xs"><SelectValue /></SelectTrigger>
+                        <SelectContent className="rounded-xl">
+                            <SelectItem value="Routine">Routine</SelectItem>
+                            <SelectItem value="Urgent">Urgent</SelectItem>
+                            <SelectItem value="Immediate">Immediate / High Priority</SelectItem>
+                            <SelectItem value="Confidential">Confidential</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="grid gap-1.5">
+                    <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Required Response By</Label>
+                    <Input
+                        type="date"
+                        value={dueDate}
+                        onChange={(e) => setDueDate(e.target.value)}
+                        className="h-10 rounded-xl bg-muted/50 border-none font-bold text-xs"
+                    />
+                </div>
+            </div>
+
             <div className="grid gap-2">
                 <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2 ml-1">
                     <User className="h-3 w-3" />
@@ -730,6 +917,50 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
             </div>
             {showLetterHead && (
                 <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
+                    {/* Authorized Branch Letterhead Selector */}
+                    <div className="p-3 rounded-2xl bg-primary/5 border border-primary/20 space-y-2">
+                        <div className="flex items-center justify-between">
+                            <Label className="text-[10px] font-black uppercase text-primary">
+                                Authorized Branch Letterhead
+                            </Label>
+                            <Badge variant="outline" className="text-[9px] font-bold text-primary bg-primary/10">
+                                {currentUserProfile?.branchName || 'Current Branch'}
+                            </Badge>
+                        </div>
+                        {branchLetterheads.length > 0 ? (
+                            <Select
+                                value={selectedLetterheadId}
+                                onValueChange={(val) => {
+                                    setSelectedLetterheadId(val);
+                                    const selected = branchLetterheads.find((l: any) => l.id === val);
+                                    if (selected) {
+                                        if (selected.templateType === 'custom_image' && selected.letterheadImageUrl) {
+                                            setCustomLetterheadImage(selected.letterheadImageUrl);
+                                        }
+                                        if (selected.orgName) setHeaderOrgName(selected.orgName);
+                                        if (selected.branchDetails) setHeaderBranchDetails(selected.branchDetails);
+                                        if (selected.address) setHeaderAddress(selected.address);
+                                        if (selected.contact) setHeaderContact(selected.contact);
+                                    }
+                                }}
+                            >
+                                <SelectTrigger className="h-9 rounded-xl font-bold text-xs bg-white dark:bg-slate-900">
+                                    <SelectValue placeholder="Select Template Version..." />
+                                </SelectTrigger>
+                                <SelectContent className="rounded-xl">
+                                    {branchLetterheads.map((lh: any) => (
+                                        <SelectItem key={lh.id} value={lh.id}>
+                                            v{lh.version} - {lh.branchName} ({lh.templateType})
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        ) : (
+                            <div className="text-[10px] text-amber-600 dark:text-amber-400 font-medium bg-amber-500/10 p-2 rounded-xl">
+                                Standard SGPC Institutional Letterhead active. You can upload custom branch letterheads under Administration.
+                            </div>
+                        )}
+                    </div>
                     <div className="grid gap-1">
                         <Label className="text-[9px] font-black uppercase text-muted-foreground ml-1">Custom Letterhead Image (Optional)</Label>
                         <Input 

@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
+import { Checkbox } from '@/components/ui/checkbox';
+import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import Link from 'next/link';
 
 export default function StudentLoginPage() {
@@ -19,6 +21,8 @@ export default function StudentLoginPage() {
   // Form fields
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [trustDevice, setTrustDevice] = useState(true);
   
   // Sign up extra fields
   const [studentName, setStudentName] = useState('');
@@ -32,6 +36,17 @@ export default function StudentLoginPage() {
   const { user, loading } = useUser();
   const { toast } = useToast();
   const auth = useAuth();
+
+  useEffect(() => {
+    const remembered = loadRememberedCredentials('student');
+    if (remembered.email) {
+      setEmail(remembered.email);
+      if (remembered.password) {
+        setPassword(remembered.password);
+      }
+      setTrustDevice(remembered.trustDevice);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -79,6 +94,13 @@ export default function StudentLoginPage() {
             return;
           }
         }
+        handleRememberMeAndDeviceTrust({
+          portalKey: 'student',
+          email: email.trim().toLowerCase(),
+          password,
+          rememberMe,
+          trustDevice,
+        });
         toast({ title: 'Login Successful', description: 'Welcome to the Student Portal.' });
         router.push('/dashboard/student');
       } else {
@@ -93,17 +115,22 @@ export default function StudentLoginPage() {
           section: section,
           createdAt: new Date().toISOString()
         });
+        handleRememberMeAndDeviceTrust({
+          portalKey: 'student',
+          email: email.trim().toLowerCase(),
+          password,
+          rememberMe,
+          trustDevice,
+        });
         toast({ title: 'Account Created', description: 'Your student account has been created successfully.' });
         router.push('/dashboard/student');
       }
     } catch (err: any) {
       console.error(err);
-      const { getAuthErrorMessage } = await import('@/lib/auth-error');
-      const errInfo = getAuthErrorMessage(err);
       toast({ 
         variant: 'destructive', 
-        title: isLogin ? errInfo.title : 'Sign Up Failed', 
-        description: isLogin ? errInfo.message : (err.message || 'Please check your details and try again.') 
+        title: isLogin ? 'Login Failed' : 'Sign Up Failed', 
+        description: err.message || 'Please check your details and try again.' 
       });
     } finally {
       setIsSubmitting(false);
@@ -263,7 +290,9 @@ export default function StudentLoginPage() {
                     <Mail className="h-4 w-4 text-white/30" />
                   </div>
                   <Input
+                    name="username"
                     type="email"
+                    autoComplete="username"
                     placeholder="student@example.com"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
@@ -282,7 +311,9 @@ export default function StudentLoginPage() {
                     <Lock className="h-4 w-4 text-white/30" />
                   </div>
                   <Input
+                    name="password"
                     type="password"
+                    autoComplete={isLogin ? 'current-password' : 'new-password'}
                     placeholder="••••••••"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
@@ -291,6 +322,38 @@ export default function StudentLoginPage() {
                     className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20 font-medium tracking-widest"
                     style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
                   />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2.5 pt-1">
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="student-remember-me"
+                    checked={rememberMe}
+                    onCheckedChange={(checked) => setRememberMe(!!checked)}
+                    className="border-blue-500/40 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white"
+                  />
+                  <label
+                    htmlFor="student-remember-me"
+                    className="text-xs font-semibold text-white/80 cursor-pointer select-none"
+                  >
+                    Remember Email & Password on this device
+                  </label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox
+                    id="student-trust-device"
+                    checked={trustDevice}
+                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
+                    className="border-blue-500/40 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white"
+                  />
+                  <label
+                    htmlFor="student-trust-device"
+                    className="text-xs font-semibold text-blue-300/90 cursor-pointer select-none flex items-center gap-1.5"
+                  >
+                    <span>🛡️ Trust this device</span>
+                    <span className="text-[10px] text-white/40 font-normal">(90-day fast access)</span>
+                  </label>
                 </div>
               </div>
 

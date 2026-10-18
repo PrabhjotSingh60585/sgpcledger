@@ -12,46 +12,65 @@ function formatPrivateKey(key: string | undefined): string | undefined {
   return clean.replace(/\\n/g, '\n');
 }
 
-export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth>; db: ReturnType<typeof getFirestore> } {
-  if (getApps().length > 0) {
-    const app = getApp();
-    return { app, auth: getAuth(app), db: getFirestore(app) };
-  }
+let cachedAdminResult: { app: App; auth: ReturnType<typeof getAuth>; db: ReturnType<typeof getFirestore> } | null = null;
 
-  // getEnvValue() also reads the .env.local discovered via SGPC_USER_DATA_DIR /
-  // SGPC_APP_ROOT, which is how the packaged desktop app (whose process.cwd() is
-  // the .next/standalone build output) resolves its service account.
-  const projectId =
-    getEnvValue('FIREBASE_PROJECT_ID') ||
-    getEnvValue('NEXT_PUBLIC_FIREBASE_PROJECT_ID') ||
-    'studio-2642813347-1f8c4';
-  const clientEmail = getEnvValue('FIREBASE_CLIENT_EMAIL');
-  const privateKey = formatPrivateKey(getEnvValue('FIREBASE_PRIVATE_KEY'));
+export function initFirebaseAdmin(): { app: App; auth: ReturnType<typeof getAuth>; db: ReturnType<typeof getFirestore> } | null {
+  if (cachedAdminResult) return cachedAdminResult;
 
-  let app: App;
+  try {
+    if (getApps().length > 0) {
+      const app = getApp();
+      cachedAdminResult = { app, auth: getAuth(app), db: getFirestore(app) };
+      return cachedAdminResult;
+    }
 
-  if (clientEmail && privateKey) {
-    app = initializeApp({
-      credential: cert({
+    // getEnvValue() also reads the .env.local discovered via SGPC_USER_DATA_DIR /
+    // SGPC_APP_ROOT, which is how the packaged desktop app (whose process.cwd() is
+    // the .next/standalone build output) resolves its service account.
+    const projectId =
+      getEnvValue('FIREBASE_PROJECT_ID') ||
+      getEnvValue('NEXT_PUBLIC_FIREBASE_PROJECT_ID') ||
+      'studio-2642813347-1f8c4';
+    const clientEmail = getEnvValue('FIREBASE_CLIENT_EMAIL');
+    const privateKey = formatPrivateKey(getEnvValue('FIREBASE_PRIVATE_KEY'));
+
+    let app: App;
+
+    if (clientEmail && privateKey) {
+      app = initializeApp({
+        credential: cert({
+          projectId,
+          clientEmail,
+          privateKey,
+        }),
         projectId,
-        clientEmail,
-        privateKey,
-      }),
-      projectId,
-    });
-  } else {
-    // Fallback to application default credentials (ADC) or environment-managed credential
-    app = initializeApp({
-      projectId,
-    });
-  }
+      });
+    } else {
+      // Fallback to application default credentials (ADC) or environment-managed credential
+      app = initializeApp({
+        projectId,
+      });
+    }
 
-  return {
-    app,
-    auth: getAuth(app),
-    db: getFirestore(app),
-  };
+    cachedAdminResult = {
+      app,
+      auth: getAuth(app),
+      db: getFirestore(app),
+    };
+    return cachedAdminResult;
+  } catch (err: any) {
+    console.warn('[Firebase Admin Initialization Notice]:', err?.message || err);
+    return null;
+  }
 }
 
-export const getAdminAuth = () => initFirebaseAdmin().auth;
-export const getAdminDb = () => initFirebaseAdmin().db;
+export const getAdminAuth = () => {
+  const admin = initFirebaseAdmin();
+  return admin ? admin.auth : null;
+};
+
+export const getAdminDb = () => {
+  const admin = initFirebaseAdmin();
+  return admin ? admin.db : null;
+};
+

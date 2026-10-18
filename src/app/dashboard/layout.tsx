@@ -25,6 +25,7 @@ import { prefetchCoreRoutes } from '@/lib/cache-boost';
 import { GlobalBroadcastBanner } from '@/components/layout/global-broadcast-banner';
 import { ImmersiveModeProvider, useImmersiveMode } from '@/context/immersive-mode-context';
 import { LanguageProvider } from '@/context/language-context';
+import { isFeatureAuthorized } from '@/lib/permission-presets';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const {
@@ -77,15 +78,47 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       '/dashboard/surveys': 'surveys',
       '/dashboard/reports': 'report',
       '/dashboard/user-management': 'user_permissions',
-      '/dashboard/settings': 'configuration',
-      '/dashboard/knowledge-base': 'knowledge_base',
+      '/dashboard/feedback': 'feedback',
+      '/dashboard/timetable': 'timetable',
+      '/dashboard/digital-diary': 'digital_diary',
+      '/dashboard/id-cards': 'id_cards',
+      '/dashboard/bus-pass': 'bus_pass',
+      '/dashboard/certificates': 'certificates',
     };
 
     return routeFeatures[pathname] || null;
   }, [pathname, searchParams]);
-  const isStaffSlideHidden = currentUserRole === 'user' &&
-    Boolean(currentUser?.uid && staffSlideForRoute &&
-      userPermissionOverrides[currentUser.uid]?.[staffSlideForRoute] === false);
+
+  const isStaffSlideHidden = React.useMemo(() => {
+    if (currentUserRole !== 'user') return false;
+    if (!staffSlideForRoute) return false;
+    const uid = currentUser?.uid || currentUserProfile?.uid;
+    const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
+    const empId = currentUserProfile?.employeeId;
+
+    const candidateIds = [uid, linkedEmpId, empId].filter(Boolean) as string[];
+    if (candidateIds.length === 0) return true;
+
+    // 1. Explicit override takes precedence across any associated user/employee ID
+    let override: boolean | undefined = undefined;
+    for (const id of candidateIds) {
+      if (userPermissionOverrides[id]?.[staffSlideForRoute] !== undefined) {
+        override = userPermissionOverrides[id][staffSlideForRoute];
+        break;
+      }
+    }
+
+    if (override === false) return true;
+    if (override === true) return false;
+
+    // 2. Operational duty authorization (fail-closed: must be explicitly authorized)
+    const isPermitted = isFeatureAuthorized(
+      staffSlideForRoute,
+      currentUserProfile?.designation || currentUserRole,
+      currentUserProfile?.assignedDuties
+    );
+    return !isPermitted;
+  }, [currentUserRole, staffSlideForRoute, currentUser?.uid, currentUserProfile, userPermissionOverrides]);
 
   useEffect(() => {
     if (!isProfileLoading && isStaffSlideHidden) {

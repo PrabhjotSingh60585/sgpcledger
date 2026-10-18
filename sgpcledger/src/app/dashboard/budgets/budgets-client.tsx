@@ -77,6 +77,7 @@ import { BudgetActualsTracker } from './budget-actuals-tracker';
 import { BudgetReportView } from './budget-report-view';
 import { BudgetRegistryTable } from './budget-registry-table';
 import { BudgetMasterHeadDirectory } from './budget-master-head-directory';
+import { SgpcOfficialBudgetSchedule2026 } from './sgpc-official-budget-schedule-2026';
 import {
   SgpcBudgetHeadTemplate,
   SGPC_PREDEFINED_BUDGET_HEADS,
@@ -606,9 +607,13 @@ export function BudgetsClient() {
               <Printer className="w-4 h-4 md:w-5 md:h-5 text-purple-600" />
               <span>{isPunjabi ? '੪. ਰਿਪੋਰਟ ਤੇ ਨਿਰਯਾਤ' : '4. Report & Export'}</span>
             </TabsTrigger>
+            <TabsTrigger value="official_2026" className="flex-1 min-w-[140px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
+              <FileSpreadsheet className="w-4 h-4 md:w-5 md:h-5 text-teal-600" />
+              <span>{isPunjabi ? '੫. ਅਧਿਕਾਰਤ ਨਮੂਨਾ ੨੦੨੬-੨੭' : '5. Official Proforma 2026-27'}</span>
+            </TabsTrigger>
             <TabsTrigger value="master_heads" className="flex-1 min-w-[130px] h-10 md:h-11 px-4 rounded-xl text-xs md:text-sm font-black data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-md flex items-center justify-center gap-2.5 shrink-0 sm:shrink">
               <BookOpen className="w-4 h-4 md:w-5 md:h-5 text-amber-600" />
-              <span>{isPunjabi ? '੫. ਖਾਤਾ ਮੱਦਾਂ (੭੭)' : '5. Master Heads (77)'}</span>
+              <span>{isPunjabi ? '੬. ਖਾਤਾ ਮੱਦਾਂ (੭੭)' : '6. Master Heads (77)'}</span>
             </TabsTrigger>
           </TabsList>
         </div>
@@ -654,7 +659,12 @@ export function BudgetsClient() {
           <BudgetReportView budget={activeBudget} />
         </TabsContent>
 
-        {/* Tab 5: Account Head Master */}
+        {/* Tab 5: Official SGPC 2026-27 Multi-Schedule Reference Proformas */}
+        <TabsContent value="official_2026">
+          <SgpcOfficialBudgetSchedule2026 />
+        </TabsContent>
+
+        {/* Tab 6: Account Head Master */}
         <TabsContent value="master_heads">
           <BudgetMasterHeadDirectory />
         </TabsContent>

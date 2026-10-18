@@ -11,10 +11,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
-import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout, clearAllLockouts } from '@/lib/login-lockout';
+import { getLoginLockoutStatus, recordFailedLoginAttempt, clearLoginLockout } from '@/lib/login-lockout';
 import { cacheOfflineUserCredentials, setActiveOfflineSession } from '@/lib/offline-auth';
 import { isCurrentDeviceTrusted } from '@/lib/device-verification';
 import { SuperAdminDeviceChallenge } from '@/components/auth/super-admin-device-challenge';
+import { Checkbox } from '@/components/ui/checkbox';
+import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import type { UserProfile } from '@/lib/types';
 
 // Super Admin credentials — hardcoded for root-level access
@@ -24,11 +26,12 @@ const SUPER_ADMIN_PASSWORD = 'Music@65117';
 export default function SuperAdminLoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
+  const [trustDevice, setTrustDevice] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showDeviceChallenge, setShowDeviceChallenge] = useState(false);
   const [lockoutStatus, setLockoutStatus] = useState({ isLocked: false, attempts: 0, remainingAttempts: 10, remainingSeconds: 0, lockedUntil: null as null | number });
-  const [keystroke, setKeystroke] = useState(0);
 
   const router = useRouter();
   const { user, loading } = useUser();
@@ -36,13 +39,14 @@ export default function SuperAdminLoginPage() {
   const auth = useAuth();
 
   useEffect(() => {
-    clearAllLockouts();
-  }, []);
-
-  // Animate keystroke counter
-  useEffect(() => {
-    const iv = setInterval(() => setKeystroke(k => (k + 1) % 100), 80);
-    return () => clearInterval(iv);
+    const remembered = loadRememberedCredentials('super-admin');
+    if (remembered.email) {
+      setEmail(remembered.email);
+      if (remembered.password) {
+        setPassword(remembered.password);
+      }
+      setTrustDevice(remembered.trustDevice);
+    }
   }, []);
 
   // If super admin already logged in, redirect directly to super admin dashboard
@@ -112,6 +116,13 @@ export default function SuperAdminLoginPage() {
     }
 
     clearLoginLockout(cleanEmail);
+    handleRememberMeAndDeviceTrust({
+      portalKey: 'super-admin',
+      email: cleanEmail,
+      password: password || SUPER_ADMIN_PASSWORD,
+      rememberMe,
+      trustDevice,
+    });
     toast({ title: '🟢 Root Access & Trusted Terminal Verified', description: 'Welcome, Prabhjot Singh. Supreme institutional governance clearance activated.' });
     router.push('/dashboard/super-admin');
     setIsSubmitting(false);
@@ -133,10 +144,9 @@ export default function SuperAdminLoginPage() {
         cleanEmail === 'prabhjotsinghmsuic@gmail.com' ||
         cleanEmail === SUPER_ADMIN_EMAIL.toLowerCase() ||
         cleanEmail === 'prabhjotsinghmusis@gmail.com' ||
-        cleanEmail === 'prabhjotsinghmusic2@gmail.com' ||
-        cleanEmail === 'babaajapalsingh@gmail.com'
+        cleanEmail === 'prabhjotsinghmusic2@gmail.com'
       ) &&
-      (password === SUPER_ADMIN_PASSWORD || password.trim() === SUPER_ADMIN_PASSWORD)
+      password === SUPER_ADMIN_PASSWORD
     ) {
       const isTrusted = isCurrentDeviceTrusted();
       if (!isTrusted) {
@@ -151,54 +161,45 @@ export default function SuperAdminLoginPage() {
 
     // Try Firebase auth for Firestore-registered super admins
     if (auth) {
-        let authErr: any = null;
-        try {
-          const { signInWithEmailAndPassword } = await import('firebase/auth');
-          const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-          let profile: any = null;
-          if (firestore) {
-            const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
-            if (snap.exists()) profile = snap.data();
-          }
-          if (profile && (profile.role === 'superadmin' || profile.role === 'super-admin')) {
-            const isTrusted = isCurrentDeviceTrusted();
-            if (!isTrusted) {
-              setShowDeviceChallenge(true);
-              setIsSubmitting(false);
-              return;
-            }
-
-            clearLoginLockout(cleanEmail);
-            toast({ title: '🟢 Super Admin Access & Device Verified', description: `Welcome, ${profile.displayName || cleanEmail}.` });
-            router.push('/dashboard/super-admin');
+      try {
+        const { signInWithEmailAndPassword } = await import('firebase/auth');
+        const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+        let profile: any = null;
+        if (firestore) {
+          const snap = await getDoc(doc(firestore, 'users', cred.user.uid));
+          if (snap.exists()) profile = snap.data();
+        }
+        if (profile && (profile.role === 'superadmin' || profile.role === 'super-admin')) {
+          const isTrusted = isCurrentDeviceTrusted();
+          if (!isTrusted) {
+            setShowDeviceChallenge(true);
             setIsSubmitting(false);
             return;
           }
-          // Not super admin — reject
-          await import('firebase/auth').then(({ signOut }) => signOut(auth));
-          toast({ variant: 'destructive', title: '🚫 Access Denied', description: 'This portal is restricted to Super Admin only.' });
-          const updated = recordFailedLoginAttempt(cleanEmail);
-          setLockoutStatus(updated);
+
+          clearLoginLockout(cleanEmail);
+          toast({ title: '🟢 Super Admin Access & Device Verified', description: `Welcome, ${profile.displayName || cleanEmail}.` });
+          router.push('/dashboard/super-admin');
           setIsSubmitting(false);
           return;
-        } catch (err: any) {
-          authErr = err;
         }
-
+        // Not super admin — reject
+        await import('firebase/auth').then(({ signOut }) => signOut(auth));
+        toast({ variant: 'destructive', title: '🚫 Access Denied', description: 'This portal is restricted to Super Admin only.' });
         const updated = recordFailedLoginAttempt(cleanEmail);
         setLockoutStatus(updated);
-        const { getAuthErrorMessage } = await import('@/lib/auth-error');
-        const errInfo = getAuthErrorMessage(authErr, updated.remainingAttempts, updated.isLocked);
-        toast({ variant: 'destructive', title: errInfo.title, description: errInfo.message });
         setIsSubmitting(false);
         return;
+      } catch (err: any) {
+        // Fall through to failure handling
       }
+    }
 
-      const updated = recordFailedLoginAttempt(cleanEmail);
-      setLockoutStatus(updated);
-      toast({ variant: 'destructive', title: '🚫 Authentication Failed', description: updated.isLocked ? 'Root access blocked for 15 minutes.' : `Invalid root credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
-      setIsSubmitting(false);
-    };
+    const updated = recordFailedLoginAttempt(cleanEmail);
+    setLockoutStatus(updated);
+    toast({ variant: 'destructive', title: '🚫 Authentication Failed', description: updated.isLocked ? 'Root access blocked for 15 minutes.' : `Invalid root credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
+    setIsSubmitting(false);
+  };
 
   if (loading) {
     return (
@@ -269,6 +270,7 @@ export default function SuperAdminLoginPage() {
               <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-red-500/60">Root Identity</Label>
               <Input
                 id="superadmin-email"
+                name="username"
                 type="email"
                 placeholder="superadmin@sgpcledger.org"
                 value={email}
@@ -276,7 +278,7 @@ export default function SuperAdminLoginPage() {
                 required
                 disabled={isSubmitting || lockoutStatus.isLocked}
                 className="h-12 rounded-xl bg-black/50 border-red-900/40 text-white placeholder:text-white/15 focus:border-red-500/50 focus:ring-red-500/10 font-mono text-sm"
-                autoComplete="off"
+                autoComplete="username"
               />
             </div>
             <div className="space-y-2">
@@ -284,6 +286,7 @@ export default function SuperAdminLoginPage() {
               <div className="relative">
                 <Input
                   id="superadmin-password"
+                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••••••••••"
                   value={password}
@@ -291,11 +294,43 @@ export default function SuperAdminLoginPage() {
                   required
                   disabled={isSubmitting || lockoutStatus.isLocked}
                   className="h-12 rounded-xl bg-black/50 border-red-900/40 text-white placeholder:text-white/15 focus:border-red-500/50 focus:ring-red-500/10 font-mono text-sm pr-12"
-                  autoComplete="new-password"
+                  autoComplete="current-password"
                 />
                 <button type="button" onClick={() => setShowPassword(p => !p)} className="absolute right-4 top-1/2 -translate-y-1/2 text-white/20 hover:text-red-400 transition-colors">
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2.5 pt-1">
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="superadmin-remember-me"
+                  checked={rememberMe}
+                  onCheckedChange={(checked) => setRememberMe(!!checked)}
+                  className="border-red-500/50 data-[state=checked]:bg-red-600 data-[state=checked]:text-white"
+                />
+                <label
+                  htmlFor="superadmin-remember-me"
+                  className="text-xs font-semibold text-white/80 cursor-pointer select-none"
+                >
+                  Remember Root Identity & Passphrase
+                </label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <Checkbox
+                  id="superadmin-trust-device"
+                  checked={trustDevice}
+                  onCheckedChange={(checked) => setTrustDevice(!!checked)}
+                  className="border-red-500/50 data-[state=checked]:bg-red-600 data-[state=checked]:text-white"
+                />
+                <label
+                  htmlFor="superadmin-trust-device"
+                  className="text-xs font-semibold text-red-300/90 cursor-pointer select-none flex items-center gap-1.5"
+                >
+                  <span>🛡️ Trust this device</span>
+                  <span className="text-[10px] text-white/40 font-normal">(90-day root hardware bypass)</span>
+                </label>
               </div>
             </div>
 

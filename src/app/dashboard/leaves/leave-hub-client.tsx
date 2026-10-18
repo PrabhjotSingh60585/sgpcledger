@@ -43,8 +43,6 @@ import {
     Zap
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore } from '@/firebase';
-import { doc, getDoc } from 'firebase/firestore';
 import { RequestLeaveDialog } from './request-leave-dialog';
 import { EditLeaveDialog } from './edit-leave-dialog';
 import { SetLeaveBalanceDialog } from './set-leave-balance-dialog';
@@ -93,27 +91,23 @@ export function LeaveHubClient() {
 
     const isAdmin = currentUserRole === 'admin';
     const isBranch = currentUserRole === 'branch';
-    const hasLeaveManagementDuty = 
-        currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
-        currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true ||
-        currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
-    const hasLeaveViewDuty = 
-        currentUserProfile?.assignedDuties?.['canViewLeaveHistory'] === true;
-
-    const designationStr = (currentUserProfile?.designation || '').toLowerCase();
     const isHR = currentUserProfile?.role === 'hr' || 
-                 currentUserProfile?.role === 'hr_reviewer' ||
-                 currentUserProfile?.role === 'hr_manager' ||
                  currentUserProfile?.role === 'payroll_officer' || 
-                 designationStr.includes('hr') ||
-                 designationStr.includes('human resource') ||
-                 designationStr.includes('payroll') ||
-                 hasLeaveManagementDuty;
-    const canApprove = isAdmin || isBranch || hasPermission('canApproveLeaves', currentUserRole, currentUserProfile?.assignedDuties);
+                 currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
+                 currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true ||
+                 currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
+    const canApprove = isAdmin || isBranch || currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true;
 
-    // Default tab based on role: HR users default to Stage 1 HR Review
-    const defaultInitialTab = isHR ? 'stage1-hr' : (isAdmin || isBranch) ? 'stage2-branch' : 'my-requests';
+    // Default tab based on role and clearances
+    const defaultInitialTab = (isAdmin || isBranch) ? 'stage2-branch' : isHR ? 'stage1-hr' : 'my-requests';
     const [activeTab, setActiveTab] = React.useState<string>(defaultInitialTab);
+
+    // Keep activeTab aligned when clearances load or update
+    React.useEffect(() => {
+        if (!isAdmin && !isBranch && isHR) {
+            setActiveTab(prev => (prev === 'stage2-branch' || prev === 'my-requests') ? 'stage1-hr' : prev);
+        }
+    }, [isAdmin, isBranch, isHR]);
 
     // Advanced Filters
     const [statusFilter, setStatusFilter] = React.useState<string>('all');
@@ -129,26 +123,21 @@ export function LeaveHubClient() {
     const [isSyncingWithPayroll, setIsSyncingWithPayroll] = React.useState(false);
     const [isBatchProcessing, setIsBatchProcessing] = React.useState(false);
 
-    const firestore = useFirestore();
-    const [firestoreFallbackEmployee, setFirestoreFallbackEmployee] = React.useState<Employee | null>(null);
-
     // Match logged-in staff member to employee database record.
     // Priority is the explicit branch link (linkedEmployeeDocId/employeeId),
-    // so the logged-in employee only resolves to her own dossier.
-    const matchedEmployeeInList = React.useMemo(() => {
+    // so the logged-in employee (e.g. Kamaljot Kaur) only resolves to her own dossier.
+    const myEmployee = React.useMemo(() => {
         if (!employees || !currentUser) return null;
         const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
         if (linkedEmployeeId) {
-            const linked = employees.find(e => e.id === linkedEmployeeId || (e as any).employeeId === linkedEmployeeId);
+            const linked = employees.find(e => e.id === linkedEmployeeId);
             if (linked) return linked;
         }
         const userEmail = (currentUser.email || currentUserProfile?.email || '').toLowerCase().trim();
         const userName = (currentUserProfile?.displayName || currentUser.displayName || '').toLowerCase().trim();
-        const userUid = currentUser.uid || currentUserProfile?.uid;
         return employees.find(e => {
-            const rec = e as any;
-            if (userUid && (rec.userId === userUid || e.id === userUid)) return true;
-            if (currentUserProfile?.employeeId && rec.employeeId === currentUserProfile.employeeId) return true;
+            if (currentUser.uid && (e as any).userId === currentUser.uid) return true;
+            if (currentUserProfile?.employeeId && (e as any).employeeId === currentUserProfile.employeeId) return true;
             const offEmail = (e.officialEmail || '').toLowerCase().trim();
             const perEmail = (e.personalEmail || '').toLowerCase().trim();
             const genEmail = (e.email || '').toLowerCase().trim();
@@ -157,55 +146,6 @@ export function LeaveHubClient() {
             return false;
         }) || null;
     }, [employees, currentUser, currentUserProfile]);
-
-    // Direct Firestore fetch fallback if branch filter or cold cache prevents finding employee in the list
-    React.useEffect(() => {
-        if (matchedEmployeeInList) {
-            setFirestoreFallbackEmployee(null);
-            return;
-        }
-        const fallbackId = (currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || '').trim();
-        if (!fallbackId || !firestore) return;
-
-        let cancelled = false;
-        void (async () => {
-            try {
-                const snap = await getDoc(doc(firestore, 'employees', fallbackId));
-                if (!cancelled && snap.exists()) {
-                    setFirestoreFallbackEmployee({ ...(snap.data() as Employee), id: snap.id });
-                }
-            } catch (err) {
-                console.error('Error loading fallback employee:', err);
-            }
-        })();
-        return () => {
-            cancelled = true;
-        };
-    }, [matchedEmployeeInList, currentUserProfile?.linkedEmployeeDocId, currentUserProfile?.employeeId, firestore]);
-
-    const myEmployee = React.useMemo<Employee | null>(() => {
-        if (matchedEmployeeInList) return matchedEmployeeInList;
-        if (firestoreFallbackEmployee) return firestoreFallbackEmployee;
-
-        if (currentUserProfile || currentUser) {
-            const linkedId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || currentUser?.uid;
-            const displayName = currentUserProfile?.displayName || currentUser?.displayName;
-            if (linkedId || displayName) {
-                return {
-                    id: linkedId || 'staff-profile',
-                    name: displayName || 'Staff Member',
-                    email: currentUser?.email || currentUserProfile?.email || '',
-                    designation: currentUserProfile?.designation || 'Staff Member',
-                    phoneNumber: currentUserProfile?.phoneNumber || '',
-                    status: 'Active',
-                    dossierStatus: 'Draft',
-                    calculationSource: 'Basic Salary',
-                    amount: 0,
-                } as Employee;
-            }
-        }
-        return null;
-    }, [matchedEmployeeInList, firestoreFallbackEmployee, currentUserProfile, currentUser]);
 
     const getEmployeeName = React.useCallback((id: string) => {
         const emp = employees.find(e => e.id === id);
@@ -217,8 +157,9 @@ export function LeaveHubClient() {
     }, [employees]);
 
     // Filtered requests with multi-dimensional criteria.
-    // Standard staff self-service only sees their own leave, unless granted institutional leave inspection/management duty.
-    const isStaffSelfService = !isAdmin && !isBranch && !isHR && !hasLeaveViewDuty;
+    // Staff self-service (non-admin / non-branch / non-HR) can only ever see
+    // their own leave (e.g. Kamaljot Kaur only sees Kamaljot Kaur).
+    const isStaffSelfService = !isAdmin && !isBranch && !isHR;
     const filteredRequests = React.useMemo(() => {
         let list = [...(leaveRequests || [])];
 
@@ -814,13 +755,15 @@ export function LeaveHubClient() {
                 <div className="space-y-1">
                     <div className="flex items-center gap-2 text-primary font-black uppercase tracking-[0.2em] text-[10px]">
                         <CalendarDays className="h-3.5 w-3.5" />
-                        Human Resource & Leave Authority
+                        {isStaffSelfService ? 'Staff Personnel Attendance & Leave Portal' : 'Human Resource & Leave Authority'}
                     </div>
                     <h1 className="text-3xl font-black tracking-tight md:text-4xl text-slate-900 dark:text-slate-50">
-                        Leave Management Hub
+                        {isStaffSelfService ? 'My Leaves & Balance Terminal' : 'Leave Management Hub'}
                     </h1>
                     <p className="text-muted-foreground font-medium text-xs md:text-sm">
-                        Multi-tier workflow: Staff Requisition &rarr; HR/Payroll Verification (Stage 1) &rarr; Branch Final Authorization (Stage 2).
+                        {isStaffSelfService 
+                            ? 'Track your active leaves, Casual (CL) & Medical (ML) quotas, submit absence requisitions and view authorization status.'
+                            : 'Multi-tier workflow: Staff Requisition → HR/Payroll Verification (Stage 1) → Branch Final Authorization (Stage 2).'}
                     </p>
                 </div>
                 
@@ -877,63 +820,133 @@ export function LeaveHubClient() {
             </div>
 
             {/* KPI Metrics */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                {(!isBranch || isAdmin) && (
-                    <Card className="rounded-[2rem] border-none shadow-xl bg-amber-500 text-white overflow-hidden">
+            {isStaffSelfService ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white overflow-hidden">
                         <CardHeader className="pb-2">
-                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 1: HR Review</CardTitle>
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Casual Leaves (CL)</CardTitle>
                         </CardHeader>
                         <CardContent>
-                            <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage1Pending.length}</div>
-                            <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending HR Verification</p>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-3xl font-black tracking-tighter text-white font-mono">{staffLeaveLedger[0]?.remainingCl ?? 0}</span>
+                                <span className="text-xs font-bold text-white/70">Remaining / {staffLeaveLedger[0]?.allowedCl ?? 12}</span>
+                            </div>
+                            <p className="text-[10px] font-bold text-emerald-200 mt-1 uppercase">
+                                Taken: {staffLeaveLedger[0]?.clDays ?? 0} days {staffLeaveLedger[0]?.carriedForward ? `(+${staffLeaveLedger[0].carriedForward} c/f)` : ''}
+                            </p>
                         </CardContent>
                     </Card>
-                )}
 
-                <Card className="rounded-[2rem] border-none shadow-xl bg-blue-600 text-white overflow-hidden">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 2: Branch Approval</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage2Pending.length}</div>
-                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending Branch Final Signoff</p>
-                    </CardContent>
-                </Card>
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Medical Leaves (ML)</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex items-baseline gap-2">
+                                <span className="text-3xl font-black tracking-tighter text-white font-mono">{staffLeaveLedger[0]?.remainingMl ?? 0}</span>
+                                <span className="text-xs font-bold text-white/70">Remaining / {staffLeaveLedger[0]?.allowedMl ?? 10}</span>
+                            </div>
+                            <p className="text-[10px] font-bold text-blue-200 mt-1 uppercase">
+                                Taken: {staffLeaveLedger[0]?.mlDays ?? 0} days this session
+                            </p>
+                        </CardContent>
+                    </Card>
 
-                <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-green-600">Casual Leaves (CL)</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-green-700 font-mono">
-                            {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'CL').length}
-                        </div>
-                        <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Authorized paid days</p>
-                    </CardContent>
-                </Card>
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">In Pipeline</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-white font-mono">
+                                {myRequests.filter(r => r.status === 'Pending' || r.status === 'HR_Verified').length}
+                            </div>
+                            <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Awaiting Authorization</p>
+                        </CardContent>
+                    </Card>
 
-                <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600">Medical Leaves (ML)</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-blue-700 font-mono">
-                            {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'ML').length}
-                        </div>
-                        <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Medical certified</p>
-                    </CardContent>
-                </Card>
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-rose-600">Unpaid Leaves (LWP)</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-rose-700 font-mono">
+                                {staffLeaveLedger[0]?.lwpDays ?? 0} <span className="text-xs font-bold text-muted-foreground">days</span>
+                            </div>
+                            <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Loss of Pay Deductions</p>
+                        </CardContent>
+                    </Card>
 
-                <Card className="rounded-[2rem] border-none shadow-xl bg-slate-900 text-white overflow-hidden">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-400">On Leave Today</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-3xl font-black tracking-tighter text-amber-400 font-mono">{activeLeavesToday.length}</div>
-                        <p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Active absences today</p>
-                    </CardContent>
-                </Card>
-            </div>
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-slate-900 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-400">Total Leaves Taken</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-amber-400 font-mono">
+                                {staffLeaveLedger[0]?.totalLeaves ?? myRequests.filter(r => r.status === 'Approved').length}
+                            </div>
+                            <p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Approved absence days</p>
+                        </CardContent>
+                    </Card>
+                </div>
+            ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    {(!isBranch || isAdmin) && (
+                        <Card className="rounded-[2rem] border-none shadow-xl bg-amber-500 text-white overflow-hidden">
+                            <CardHeader className="pb-2">
+                                <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 1: HR Review</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage1Pending.length}</div>
+                                <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending HR Verification</p>
+                            </CardContent>
+                        </Card>
+                    )}
+
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-blue-600 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Stage 2: Branch Approval</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-white font-mono">{stage2Pending.length}</div>
+                            <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Pending Branch Final Signoff</p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-green-600">Casual Leaves (CL)</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-green-700 font-mono">
+                                {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'CL').length}
+                            </div>
+                            <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Authorized paid days</p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600">Medical Leaves (ML)</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-blue-700 font-mono">
+                                {(leaveRequests || []).filter(r => r.status === 'Approved' && r.type === 'ML').length}
+                            </div>
+                            <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Medical certified</p>
+                        </CardContent>
+                    </Card>
+
+                    <Card className="rounded-[2rem] border-none shadow-xl bg-slate-900 text-white overflow-hidden">
+                        <CardHeader className="pb-2">
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-amber-400">On Leave Today</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-3xl font-black tracking-tighter text-amber-400 font-mono">{activeLeavesToday.length}</div>
+                            <p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Active absences today</p>
+                        </CardContent>
+                    </Card>
+                </div>
+            )}
 
             {/* Filter Controls Bar */}
             <div className="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 p-3.5 backdrop-blur-md shadow-sm">
@@ -1072,7 +1085,7 @@ export function LeaveHubClient() {
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                 <div className="w-full overflow-x-auto no-scrollbar py-1">
                     <TabsList className="h-12 w-full bg-slate-100/90 dark:bg-slate-800/90 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-1.5 backdrop-blur-md shadow-sm">
-                        {(isHR || isAdmin) && (
+                        {(isHR || isAdmin) && !isBranch && (
                             <TabsTrigger 
                                 value="stage1-hr" 
                                 className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-amber-600 data-[state=active]:shadow-sm"
@@ -1105,21 +1118,21 @@ export function LeaveHubClient() {
                             className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
                         >
                             <Clock className="h-3.5 w-3.5" />
-                            <span>My Requests ({myRequests.length})</span>
-                        </TabsTrigger>
-                        <TabsTrigger 
-                            value="history" 
-                            className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
-                        >
-                            <History className="h-3.5 w-3.5" />
-                            <span>Audit History ({historyRequests.length})</span>
+                            <span>{isStaffSelfService ? 'My Applications' : 'My Requests'} ({myRequests.length})</span>
                         </TabsTrigger>
                         <TabsTrigger 
                             value="staff-balances" 
                             className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
                         >
                             <Users className="h-3.5 w-3.5" />
-                            <span>{isStaffSelfService ? 'My Leave Quota & Balance' : 'Staff Quotas & Ledger'}</span>
+                            <span>{isStaffSelfService ? 'My Quota & Balances' : 'Staff Quotas & Ledger'}</span>
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="history" 
+                            className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
+                        >
+                            <History className="h-3.5 w-3.5" />
+                            <span>{isStaffSelfService ? 'Past Approvals' : 'Audit History'} ({historyRequests.length})</span>
                         </TabsTrigger>
                         <TabsTrigger 
                             value="calendar" 
@@ -1133,7 +1146,7 @@ export function LeaveHubClient() {
 
                 <div className="pt-2">
                     {/* Stage 1: HR Verification Queue */}
-                    {(isHR || isAdmin) && (
+                    {(isHR || isAdmin) && !isBranch && (
                         <TabsContent value="stage1-hr" className="m-0 focus-visible:ring-0">
                             <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                                 <CardHeader className="bg-amber-50/50 border-b py-6 px-10 flex flex-row items-center justify-between">
@@ -1279,9 +1292,7 @@ export function LeaveHubClient() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                                 <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
                                     <CardHeader className="pb-2">
-                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-green-600">
-                                            {isStaffSelfService ? 'My Remaining CL' : 'Total CL Liability'}
-                                        </CardTitle>
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-green-600">Total CL Liability</CardTitle>
                                     </CardHeader>
                                     <CardContent>
                                         <div className="flex items-end justify-between">
@@ -1289,9 +1300,7 @@ export function LeaveHubClient() {
                                                 <div className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white font-mono">
                                                     {staffLeaveLedger.reduce((acc, item) => acc + item.remainingCl, 0)} <span className="text-sm text-muted-foreground font-bold">days</span>
                                                 </div>
-                                                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">
-                                                    {isStaffSelfService ? 'Available Casual Leaves' : 'Institutional CL Balance'}
-                                                </p>
+                                                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Institutional CL Balance</p>
                                             </div>
                                             <div className="text-right">
                                                 <div className="text-xs font-black text-green-600">Taken: {staffLeaveLedger.reduce((acc, item) => acc + item.clDays, 0)}</div>
@@ -1302,9 +1311,7 @@ export function LeaveHubClient() {
 
                                 <Card className="rounded-[2rem] border-none shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
                                     <CardHeader className="pb-2">
-                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600">
-                                            {isStaffSelfService ? 'My Remaining ML' : 'Total ML Liability'}
-                                        </CardTitle>
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-blue-600">Total ML Liability</CardTitle>
                                     </CardHeader>
                                     <CardContent>
                                         <div className="flex items-end justify-between">
@@ -1312,9 +1319,7 @@ export function LeaveHubClient() {
                                                 <div className="text-3xl font-black tracking-tighter text-slate-900 dark:text-white font-mono">
                                                     {staffLeaveLedger.reduce((acc, item) => acc + item.remainingMl, 0)} <span className="text-sm text-muted-foreground font-bold">days</span>
                                                 </div>
-                                                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">
-                                                    {isStaffSelfService ? 'Available Medical Leaves' : 'Institutional ML Balance'}
-                                                </p>
+                                                <p className="text-[10px] font-bold text-muted-foreground mt-1 uppercase">Institutional ML Balance</p>
                                             </div>
                                             <div className="text-right">
                                                 <div className="text-xs font-black text-blue-600">Taken: {staffLeaveLedger.reduce((acc, item) => acc + item.mlDays, 0)}</div>
@@ -1325,25 +1330,19 @@ export function LeaveHubClient() {
 
                                 <Card className="rounded-[2rem] border-none shadow-xl bg-red-600 text-white overflow-hidden">
                                     <CardHeader className="pb-2">
-                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">
-                                            {isStaffSelfService ? 'My Unpaid LWP' : 'Total LWP Taken'}
-                                        </CardTitle>
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Total LWP Taken</CardTitle>
                                     </CardHeader>
                                     <CardContent>
                                         <div className="text-3xl font-black tracking-tighter text-white font-mono">
                                             {staffLeaveLedger.reduce((acc, item) => acc + item.lwpDays, 0)} <span className="text-sm text-white/70 font-bold">days</span>
                                         </div>
-                                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">
-                                            {isStaffSelfService ? 'Leaves Without Pay' : 'Unpaid Leaves Total'}
-                                        </p>
+                                        <p className="text-[10px] font-bold text-white/80 mt-1 uppercase">Unpaid Leaves Total</p>
                                     </CardContent>
                                 </Card>
 
                                 <Card className="rounded-[2rem] border-none shadow-xl bg-purple-600 text-white overflow-hidden">
                                     <CardHeader className="pb-2">
-                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">
-                                            {isStaffSelfService ? 'My On Duty Absences' : 'Total OD Taken'}
-                                        </CardTitle>
+                                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/80">Total OD Taken</CardTitle>
                                     </CardHeader>
                                     <CardContent>
                                         <div className="text-3xl font-black tracking-tighter text-white font-mono">
@@ -1357,26 +1356,18 @@ export function LeaveHubClient() {
                         <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                             <CardHeader className="bg-muted/30 border-b py-6 px-10 flex flex-row items-center justify-between flex-wrap gap-4">
                                 <div>
-                                    <CardTitle className="text-xl font-black text-slate-900">
-                                        {isStaffSelfService ? 'My Leave Quotas & Annual Entitlement' : 'Institutional Leave Quota & Balances'}
-                                    </CardTitle>
-                                    <CardDescription className="font-medium">
-                                        {isStaffSelfService 
-                                            ? 'Annual leave allocations (CL/ML), carried forward quota, consumed leaves, and available balances for your profile.' 
-                                            : 'Annual employee allocations (CL/ML), carried forward balances, and active leaves taken across branch.'}
-                                    </CardDescription>
+                                    <CardTitle className="text-xl font-black text-slate-900">Institutional Leave Quota &amp; Balances</CardTitle>
+                                    <CardDescription className="font-medium">Annual employee allocations (CL/ML), carried forward balances, and active leaves taken.</CardDescription>
                                 </div>
-                                {!isStaffSelfService && (
-                                    <Button 
-                                        variant="outline" 
-                                        size="sm"
-                                        onClick={handleExportQuotaExcel}
-                                        className="rounded-2xl font-bold h-10 px-4 border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 shadow-sm gap-2"
-                                    >
-                                        <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                                        Export Quota Ledger (XLSX)
-                                    </Button>
-                                )}
+                                <Button 
+                                    variant="outline" 
+                                    size="sm"
+                                    onClick={handleExportQuotaExcel}
+                                    className="rounded-2xl font-bold h-10 px-4 border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 shadow-sm gap-2"
+                                >
+                                    <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                                    Export Quota Ledger (XLSX)
+                                </Button>
                             </CardHeader>
                             <CardContent className="p-0">
                                 <Table>
@@ -1391,7 +1382,7 @@ export function LeaveHubClient() {
                                             <TableHead className="text-center text-red-700">LWP (Unpaid)</TableHead>
                                             <TableHead className="text-center text-purple-700">OD Days</TableHead>
                                             <TableHead className="text-center font-black">Total Leaves</TableHead>
-                                            <TableHead className="text-right pr-10">Manage &amp; Grant</TableHead>
+                                            <TableHead className="text-right pr-10">{isStaffSelfService ? 'Action' : 'Manage & Grant'}</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -1470,7 +1461,7 @@ export function LeaveHubClient() {
                                                 </TableCell>
                                                 <TableCell className="text-right pr-10">
                                                     <div className="flex items-center justify-end gap-1.5">
-                                                        {canApprove && (
+                                                        {!isStaffSelfService && (
                                                             <>
                                                                 <SetLeaveBalanceDialog
                                                                     initialEmployeeId={item.employee.id}
@@ -1490,11 +1481,10 @@ export function LeaveHubClient() {
                                                                 />
                                                             </>
                                                         )}
-                                                        <RequestLeaveDialog
-                                                            initialEmployeeId={item.employee.id}
+                                                        <RequestLeaveDialog 
                                                             triggerButton={
-                                                                <Button size="sm" variant="default" className="rounded-xl h-8 px-2.5 text-[10px] font-bold bg-primary text-white gap-1 shadow-sm">
-                                                                    <PlusCircle className="h-3 w-3" /> Apply
+                                                                <Button size="sm" className="rounded-xl h-8 px-3 text-xs font-bold bg-primary text-white hover:bg-primary/90 gap-1">
+                                                                    <PlusCircle className="h-3.5 w-3.5" /> Apply
                                                                 </Button>
                                                             }
                                                         />

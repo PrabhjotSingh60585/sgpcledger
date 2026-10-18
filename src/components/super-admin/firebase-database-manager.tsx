@@ -54,6 +54,9 @@ export function FirebaseDatabaseManager() {
   const db = useFirestore();
   const { toast } = useToast();
   const {
+    currentUser,
+    currentUserProfile,
+    currentUserRole,
     allUsers,
     employees,
     salaries,
@@ -95,18 +98,39 @@ export function FirebaseDatabaseManager() {
     { id: 'system_logs', name: 'System Logs', description: 'Immutable audit trail & activity entries', count: 50, category: 'SYSTEM' },
   ], [allUsers, employees, salaries, advances, bills, parties, cheques, leaveRequests, staffDocuments]);
 
-  // Load documents for selected collection
+  // Load documents for selected collection using Server Admin API with client-side fallback
   const loadCollectionDocs = React.useCallback(async (colId: string) => {
-    if (!db) return;
     setIsLoadingDocs(true);
     try {
-      const q = query(collection(db, colId), limit(60));
-      const snap = await getDocs(q);
-      const docs: Array<{ id: string; data: any }> = [];
-      snap.forEach((d) => {
-        docs.push({ id: d.id, data: d.data() });
+      // 1. First attempt via Server-Side Admin SDK (bypasses client security rule restrictions for root owner)
+      const params = new URLSearchParams({
+        collection: colId,
+        limit: '60',
+        requesterEmail: currentUser?.email || currentUserProfile?.email || '',
+        requesterUid: currentUser?.uid || currentUserProfile?.uid || '',
+        requesterRole: currentUserRole || currentUserProfile?.role || 'superadmin',
       });
-      setCollectionDocs(docs);
+
+      const res = await fetch(`/api/super-admin/database?${params.toString()}`);
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        if (json?.success && Array.isArray(json.docs)) {
+          setCollectionDocs(json.docs);
+          setIsLoadingDocs(false);
+          return;
+        }
+      }
+
+      // 2. Client-side fallback if server API route is unavailable
+      if (db) {
+        const q = query(collection(db, colId), limit(60));
+        const snap = await getDocs(q);
+        const docs: Array<{ id: string; data: any }> = [];
+        snap.forEach((d) => {
+          docs.push({ id: d.id, data: d.data() });
+        });
+        setCollectionDocs(docs);
+      }
     } catch (err: any) {
       toast({
         variant: 'destructive',
@@ -116,7 +140,7 @@ export function FirebaseDatabaseManager() {
     } finally {
       setIsLoadingDocs(false);
     }
-  }, [db, toast]);
+  }, [db, toast, currentUser, currentUserProfile, currentUserRole]);
 
   React.useEffect(() => {
     loadCollectionDocs(selectedCollection);
@@ -146,7 +170,7 @@ export function FirebaseDatabaseManager() {
   };
 
   const handleSaveEditedJson = async () => {
-    if (!db || !inspectDoc) return;
+    if (!inspectDoc) return;
     try {
       const parsed = JSON.parse(editJsonContent);
       await executeSecureAction(
@@ -158,13 +182,44 @@ export function FirebaseDatabaseManager() {
         async () => {
           setIsSavingDoc(true);
           try {
-            await setDoc(doc(db, selectedCollection, inspectDoc.id), parsed, { merge: true });
-            toast({
-              title: 'Document Updated in Firestore 🟢',
-              description: `Successfully applied changes to ${inspectDoc.id}.`,
+            // Attempt server admin update first
+            const res = await fetch('/api/super-admin/database', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'save_doc',
+                collection: selectedCollection,
+                docId: inspectDoc.id,
+                data: parsed,
+                requesterEmail: currentUser?.email || currentUserProfile?.email,
+                requesterUid: currentUser?.uid || currentUserProfile?.uid,
+                requesterRole: currentUserRole || currentUserProfile?.role || 'superadmin',
+              }),
             });
-            setInspectDoc(null);
-            loadCollectionDocs(selectedCollection);
+
+            if (res.ok) {
+              const resJson = await res.json().catch(() => null);
+              if (resJson?.success) {
+                toast({
+                  title: 'Document Updated in Firestore 🟢',
+                  description: `Successfully applied changes to ${inspectDoc.id}.`,
+                });
+                setInspectDoc(null);
+                loadCollectionDocs(selectedCollection);
+                return;
+              }
+            }
+
+            // Fallback to client Firestore write
+            if (db) {
+              await setDoc(doc(db, selectedCollection, inspectDoc.id), parsed, { merge: true });
+              toast({
+                title: 'Document Updated in Firestore 🟢',
+                description: `Successfully applied changes to ${inspectDoc.id}.`,
+              });
+              setInspectDoc(null);
+              loadCollectionDocs(selectedCollection);
+            }
           } catch (err: any) {
             toast({
               variant: 'destructive',
@@ -186,7 +241,6 @@ export function FirebaseDatabaseManager() {
   };
 
   const handleDeleteDoc = async (docId: string) => {
-    if (!db) return;
     await executeSecureAction(
       'superAdminPolicyChange',
       {
@@ -195,13 +249,43 @@ export function FirebaseDatabaseManager() {
       },
       async () => {
         try {
-          await deleteDoc(doc(db, selectedCollection, docId));
-          toast({
-            title: 'Document Purged 🟢',
-            description: `Permanently removed record ${docId}.`,
+          // Attempt server admin delete first
+          const res = await fetch('/api/super-admin/database', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'delete_doc',
+              collection: selectedCollection,
+              docId,
+              requesterEmail: currentUser?.email || currentUserProfile?.email,
+              requesterUid: currentUser?.uid || currentUserProfile?.uid,
+              requesterRole: currentUserRole || currentUserProfile?.role || 'superadmin',
+            }),
           });
-          loadCollectionDocs(selectedCollection);
-          if (inspectDoc?.id === docId) setInspectDoc(null);
+
+          if (res.ok) {
+            const resJson = await res.json().catch(() => null);
+            if (resJson?.success) {
+              toast({
+                title: 'Document Purged 🟢',
+                description: `Permanently removed record ${docId}.`,
+              });
+              loadCollectionDocs(selectedCollection);
+              if (inspectDoc?.id === docId) setInspectDoc(null);
+              return;
+            }
+          }
+
+          // Fallback to client Firestore delete
+          if (db) {
+            await deleteDoc(doc(db, selectedCollection, docId));
+            toast({
+              title: 'Document Purged 🟢',
+              description: `Permanently removed record ${docId}.`,
+            });
+            loadCollectionDocs(selectedCollection);
+            if (inspectDoc?.id === docId) setInspectDoc(null);
+          }
         } catch (err: any) {
           toast({
             variant: 'destructive',

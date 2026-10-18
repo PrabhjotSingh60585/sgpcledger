@@ -576,6 +576,8 @@ export default function DetailedAttendanceReport({
     const [livePunches, setLivePunches] = React.useState<any[]>([]);
     const [isSyncing, setIsSyncing] = React.useState(false);
     const isAdmin = currentUserRole === 'admin';
+    const isExecutive = currentUserRole === 'executive';
+    const canScopeBranch = isAdmin || isExecutive;
 
     // Synchronize with parent tabs when activeTabMonth or activeTabYear changes
     React.useEffect(() => {
@@ -648,7 +650,16 @@ export default function DetailedAttendanceReport({
     }, [syncLivePunches]);
 
     const employeesInReport = React.useMemo(() => {
-        const userEmployees = employees.filter(e => isAdmin ? (selectedUserIdForAdmin === null || e.branchId === selectedUserIdForAdmin) : e.branchId === currentUserProfile?.branchId);
+        const userEmployees = employees.filter(e => {
+            if (canScopeBranch) {
+                if (selectedUserIdForAdmin === null) return true;
+                const matchesDirect = e.branchId === selectedUserIdForAdmin;
+                const isBabaAjapalScope = selectedUserIdForAdmin === 'babaajapalsingh-branch-uid' || selectedUserIdForAdmin === 'baba-ajapal-singh-01' || selectedUserIdForAdmin === 'babaajapalsingh@gmail.com';
+                const isBabaAjapalEmp = e.branchId === 'baba-ajapal-singh-01' || e.branchId === 'babaajapalsingh-branch-uid' || e.branchId === 'babaajapalsingh@gmail.com';
+                return matchesDirect || (isBabaAjapalScope && isBabaAjapalEmp);
+            }
+            return e.branchId === currentUserProfile?.branchId;
+        });
         let filtered = userEmployees;
         if (groupFilter !== 'all') filtered = groupFilter === 'unassigned' ? userEmployees.filter(e => !e.groupId) : userEmployees.filter(e => e.groupId === groupFilter);
         if (selectedEmployeeIds.length > 0) filtered = filtered.filter(e => selectedEmployeeIds.includes(e.id));
@@ -1015,7 +1026,7 @@ export default function DetailedAttendanceReport({
                 </CardHeader>
                 <CardContent className="p-8 px-10 text-slate-900">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-6 text-slate-900">
-                        {isAdmin && (
+                        {canScopeBranch && (
                             <div className="grid gap-2 text-slate-900">
                                 <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Branch Focus</Label>
                                 <Select value={selectedUserIdForAdmin || 'all'} onValueChange={v => setSelectedUserIdForAdmin(v === 'all' ? null : v)}>

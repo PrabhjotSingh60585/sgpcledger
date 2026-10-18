@@ -49,8 +49,15 @@ export function DesignationSelect({
   const [searchTerm, setSearchTerm] = React.useState('');
 
   const allDesignations = React.useMemo(() => {
-    return getUnifiedDesignations(roles, employees);
-  }, [roles, employees]);
+    const list = getUnifiedDesignations(roles, employees);
+    if (value && value.trim()) {
+      const valTrimmed = value.trim();
+      if (!list.some((d) => d.toLowerCase() === valTrimmed.toLowerCase())) {
+        return [valTrimmed, ...list];
+      }
+    }
+    return list;
+  }, [roles, employees, value]);
 
   const filteredDesignations = React.useMemo(() => {
     if (!searchTerm.trim()) return allDesignations;

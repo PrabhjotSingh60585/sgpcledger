@@ -253,6 +253,15 @@ export function SalaryPreviewDialog({ salary, employee }: { salary: Salary; empl
                 payableDays: totals.payable,
                 earnings: data.earnings as any,
                 deductions: data.deductions as any,
+                totalDeductions: Math.round(totals.totalDeductions),
+                tdsDeduction: Math.round(
+                  (data.deductions || []).find(d => d.name?.toLowerCase().includes('tds'))?.value ??
+                  (totals.fleetBreakdown && totals.fleetBreakdown.length > 0
+                    ? totals.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0)
+                    : 0)
+                ),
+                epfDeduction: Math.round((data.deductions || []).find(d => d.name?.toLowerCase() === 'epf')?.value || 0),
+                esiDeduction: Math.round((data.deductions || []).find(d => d.name?.toLowerCase() === 'esi')?.value || 0),
                 grossSalary: Math.round(totals.gross),
                 netSalary: Math.round(totals.net),
                 adminCharge: Math.round(((data.deductions || []).find(d => d.name.toLowerCase() === 'epf')?.value || 0) / 24),

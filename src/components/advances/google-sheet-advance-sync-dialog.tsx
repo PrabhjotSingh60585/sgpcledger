@@ -491,7 +491,7 @@ export function GoogleSheetAdvanceSyncDialog({
                     <SelectContent className="rounded-2xl">
                       {(bankDetails || []).map((b) => (
                         <SelectItem key={b.id} value={b.id} className="font-bold">
-                          {b.bankName} - A/C #{b.accountNumber} ({b.accountType})
+                          {b.bankName} - A/C #{b.accountNumber} {((b as any).accountType || (b as any).type) ? `(${((b as any).accountType || (b as any).type)})` : ''}
                         </SelectItem>
                       ))}
                     </SelectContent>

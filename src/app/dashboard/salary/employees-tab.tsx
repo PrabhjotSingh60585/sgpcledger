@@ -5,7 +5,15 @@ import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Edit, PlusCircle, Trash2, User, Calculator, Filter, X, Bus, ShieldCheck, Search, Loader2, Upload, TrendingUp, History, Briefcase, BriefcaseBusiness, ChevronRight, CalendarDays, Sparkles, FileSpreadsheet, Award, Layers, Sliders, BellRing, Mail, Wallet} from 'lucide-react';
+import { Edit, PlusCircle, Trash2, User, Calculator, Filter, X, Bus, ShieldCheck, Search, Loader2, Upload, TrendingUp, History, Briefcase, BriefcaseBusiness, ChevronRight, CalendarDays, Sparkles, FileSpreadsheet, Award, Layers, Sliders, BellRing, Mail, Wallet, SlidersHorizontal, Columns, Phone, CreditCard, Calendar, CheckSquare } from 'lucide-react';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
 import { checkAndSend89DayRemindersAction } from '@/app/actions';
@@ -79,9 +87,11 @@ import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-d
 import { StaffDossierDialog } from '@/components/staff-documents/staff-dossier-dialog';
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
 import { LinkStaffAccountDialog } from '@/components/staff-documents/link-staff-account-dialog';
+import { DownloadSignupCodesDialog } from '@/components/staff-documents/download-signup-codes-dialog';
+import { MapExistingStaffAccountsDialog } from '@/components/staff-documents/map-existing-staff-accounts-dialog';
 import { EightyNineDayCard } from '@/components/salary/eighty-nine-day-card';
 import { EightyNineDaySchedulerDialog } from '@/components/salary/eighty-nine-day-scheduler-dialog';
-import { calculate89DayEndDate, format89DayShortDate, getFinancialYearStartDate } from '@/lib/eighty-nine-days';
+import { calculate89DayEndDate, format89DayShortDate } from '@/lib/eighty-nine-days';
 import { hasPermission } from '@/lib/permission-presets';
 
 const currencyFormatter = new Intl.NumberFormat('en-IN', {
@@ -348,33 +358,18 @@ function EmployeeFormContent({ form, employeeGroups, salaryStructures, shifts, p
                                 <FormLabel className="text-[10px] font-black uppercase text-muted-foreground ml-1 flex items-center justify-between">
                                     <span>Contract Start</span>
                                     {form.watch("contractType") === '89 Days' && (
-                                        <div className="flex items-center gap-1.5">
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    const fyStart = getFinancialYearStartDate(new Date(), 'current');
-                                                    const autoEnd = calculate89DayEndDate(fyStart);
-                                                    form.setValue("contractStartDate", fyStart, { shouldDirty: true });
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (field.value) {
+                                                    const autoEnd = calculate89DayEndDate(field.value);
                                                     form.setValue("contractEndDate", autoEnd, { shouldDirty: true });
-                                                }}
-                                                className="text-[9px] font-black text-amber-800 bg-amber-100 hover:bg-amber-200 px-1.5 py-0.5 rounded shadow-xs"
-                                                title="Align with 1st April (Beginning of Financial Year)"
-                                            >
-                                                Start of FY (1 Apr)
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    if (field.value) {
-                                                        const autoEnd = calculate89DayEndDate(field.value);
-                                                        form.setValue("contractEndDate", autoEnd, { shouldDirty: true });
-                                                    }
-                                                }}
-                                                className="text-[9px] font-bold text-amber-600 hover:text-amber-700 underline"
-                                            >
-                                                Auto-Calc 89d
-                                            </button>
-                                        </div>
+                                                }
+                                            }}
+                                            className="text-[9px] font-bold text-amber-600 hover:text-amber-700 underline"
+                                        >
+                                            Auto-Calc 89d
+                                        </button>
                                     )}
                                 </FormLabel>
                                 <FormControl>
@@ -1080,10 +1075,29 @@ export default function EmployeesTab() {
   const { employees, isLoading, employeeGroups, getGroupName, salaryStructures, shifts, currentUserRole, parties, deleteEmployee, roles, allUsers, branches, linkEmployeeToUser } = useData();
   const isAdmin = currentUserRole === "admin";
   const [groupFilter, setGroupFilter] = React.useState("all");
+  const [contractTypeFilter, setContractTypeFilter] = React.useState("all");
+  const [statusFilter, setStatusFilter] = React.useState("all");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selected89DayEmp, setSelected89DayEmp] = React.useState<Employee | null>(null);
   const [is89DaySchedulerOpen, setIs89DaySchedulerOpen] = React.useState(false);
   const [isChecking89Day, setIsChecking89Day] = React.useState(false);
+
+  // Column visibility controls for showing more staff data
+  const [visibleColumns, setVisibleColumns] = React.useState<Record<string, boolean>>({
+    designation: true,
+    phone: false,
+    biometricId: false,
+    contractType: false,
+    signupCode: false,
+    bankDetails: false,
+    joiningDate: false,
+    status: false,
+  });
+
+  const toggleColumn = (key: string) => {
+    setVisibleColumns(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
   const { toast } = useToast();
   const { currentUserProfile } = useData();
 
@@ -1113,7 +1127,34 @@ export default function EmployeesTab() {
   };
 
   const nextSrNo = React.useMemo(() => { if (!employees || employees.length === 0) return 1; return Math.max(...employees.map(e => e.srNo || 0)) + 1; }, [employees]);
-  const filteredEmployees = React.useMemo(() => { if (!employees) return []; let list = [...employees]; if (groupFilter !== "all") list = groupFilter === "unassigned" ? list.filter(e => !e.groupId) : list.filter(e => e.groupId === groupFilter); if (searchQuery) { const q = searchQuery.toLowerCase(); list = list.filter(e => e.name.toLowerCase().includes(q) || e.designation.toLowerCase().includes(q) || String(e.srNo).includes(q) || (e.payScaleName && e.payScaleName.toLowerCase().includes(q)) || (e.grade && e.grade.toLowerCase().includes(q))); } return list.sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999)); }, [employees, groupFilter, searchQuery]);
+  const filteredEmployees = React.useMemo(() => {
+    if (!employees) return [];
+    let list = [...employees];
+    if (groupFilter !== "all") {
+      list = groupFilter === "unassigned" ? list.filter(e => !e.groupId) : list.filter(e => e.groupId === groupFilter);
+    }
+    if (contractTypeFilter !== "all") {
+      list = list.filter(e => (e.contractType || '').toLowerCase() === contractTypeFilter.toLowerCase());
+    }
+    if (statusFilter !== "all") {
+      list = list.filter(e => (e.status || 'Active').toLowerCase() === statusFilter.toLowerCase());
+    }
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(e =>
+        e.name.toLowerCase().includes(q) ||
+        (e.designation && e.designation.toLowerCase().includes(q)) ||
+        String(e.srNo).includes(q) ||
+        (e.payScaleName && e.payScaleName.toLowerCase().includes(q)) ||
+        (e.grade && e.grade.toLowerCase().includes(q)) ||
+        (e.signupCode && e.signupCode.toLowerCase().includes(q)) ||
+        (e.biometricId && e.biometricId.toLowerCase().includes(q)) ||
+        (e.phone && e.phone.toLowerCase().includes(q)) ||
+        (e.phoneNumber && e.phoneNumber.toLowerCase().includes(q))
+      );
+    }
+    return list.sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999));
+  }, [employees, groupFilter, contractTypeFilter, statusFilter, searchQuery]);
 
   const handleAIPayrollAudit = () => {
     const staffSummary = (employees || []).map(e => ({
@@ -1174,53 +1215,236 @@ Identify any staff members with missing or invalid records and generate a struct
             </Button>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Department / Group Filter */}
             <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border shadow-sm group">
-                <div className="flex items-center gap-2 px-2"><Filter className="h-4 w-4 text-muted-foreground group-hover:text-primary" /><span className="text-[10px] font-black uppercase text-muted-foreground">Group:</span></div>
-                <Select value={groupFilter} onValueChange={setGroupFilter}><SelectTrigger className="w-[180px] border-none shadow-none h-9 bg-transparent font-bold text-slate-900"><SelectValue /></SelectTrigger><SelectContent className="rounded-xl shadow-2xl">
-                        <SelectItem value="all" className="font-bold">Institutional (All)</SelectItem><SelectItem value="unassigned" className="font-bold">Unassigned</SelectItem>{(employeeGroups || []).sort((a,b)=>(a.srNo||0)-(b.srNo||0)).map(g=>(<SelectItem key={g.id} value={g.id} className="font-bold">{g.name}</SelectItem>))}
-                    </SelectContent></Select>
-            </div>
-            <div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Identity, scale, grade..." value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} className="pl-10 h-11 w-52 rounded-2xl bg-white border-none shadow-inner font-bold text-slate-900" /></div>
-            {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
-              <div className="flex gap-3">
-                <ImportEmployeesDialog />
-                <AddStaffDossierDialog />
-                <AddEmployeeDialog nextSrNo={nextSrNo} employeeGroups={employeeGroups} salaryStructures={salaryStructures} shifts={shifts} parties={parties} roles={roles} />
+              <div className="flex items-center gap-2 px-2">
+                <Filter className="h-4 w-4 text-muted-foreground group-hover:text-primary" />
+                <span className="text-[10px] font-black uppercase text-muted-foreground">Dept:</span>
               </div>
-            )}
+              <Select value={groupFilter} onValueChange={setGroupFilter}>
+                <SelectTrigger className="w-[160px] border-none shadow-none h-9 bg-transparent font-bold text-slate-900 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-2xl">
+                  <SelectItem value="all" className="font-bold">All Departments</SelectItem>
+                  <SelectItem value="unassigned" className="font-bold">Unassigned</SelectItem>
+                  {(employeeGroups || []).sort((a,b)=>(a.srNo||0)-(b.srNo||0)).map(g=>(
+                    <SelectItem key={g.id} value={g.id} className="font-bold">{g.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Contract Type Filter */}
+            <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border shadow-sm group">
+              <div className="flex items-center gap-1.5 px-2">
+                <Briefcase className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />
+                <span className="text-[10px] font-black uppercase text-muted-foreground">Tenure:</span>
+              </div>
+              <Select value={contractTypeFilter} onValueChange={setContractTypeFilter}>
+                <SelectTrigger className="w-[130px] border-none shadow-none h-9 bg-transparent font-bold text-slate-900 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-2xl">
+                  <SelectItem value="all" className="font-bold">All Types</SelectItem>
+                  <SelectItem value="regular" className="font-bold">Regular</SelectItem>
+                  <SelectItem value="89 days" className="font-bold">89 Days</SelectItem>
+                  <SelectItem value="adhoc" className="font-bold">Adhoc</SelectItem>
+                  <SelectItem value="contract" className="font-bold">Contract</SelectItem>
+                  <SelectItem value="part-time" className="font-bold">Part-Time</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Status Filter */}
+            <div className="flex items-center gap-2 bg-white p-1.5 rounded-2xl border shadow-sm group">
+              <div className="flex items-center gap-1.5 px-2">
+                <CheckSquare className="h-3.5 w-3.5 text-muted-foreground group-hover:text-primary" />
+                <span className="text-[10px] font-black uppercase text-muted-foreground">Status:</span>
+              </div>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[110px] border-none shadow-none h-9 bg-transparent font-bold text-slate-900 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-2xl">
+                  <SelectItem value="all" className="font-bold">All</SelectItem>
+                  <SelectItem value="active" className="font-bold">Active</SelectItem>
+                  <SelectItem value="inactive" className="font-bold">Inactive</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Search Input */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+              <Input 
+                placeholder="Search staff, ID, code..." 
+                value={searchQuery} 
+                onChange={e => setSearchQuery(e.target.value)} 
+                className="pl-10 h-11 w-48 rounded-2xl bg-white border-none shadow-inner font-bold text-slate-900 text-xs" 
+              />
+            </div>
+
+            {/* Filter / Show More Data Dropdown Button */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button 
+                  variant="outline" 
+                  className="rounded-2xl border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 font-black uppercase text-[10px] tracking-wider h-11 px-4 shadow-sm flex items-center gap-2"
+                >
+                  <SlidersHorizontal className="h-4 w-4 text-indigo-600" />
+                  Show More Data
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56 p-2 rounded-2xl shadow-2xl border-slate-200 bg-white">
+                <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-wider text-muted-foreground px-2 py-1.5">
+                  Toggle Visible Columns
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuCheckboxItem
+                  checked={visibleColumns.phone}
+                  onCheckedChange={() => toggleColumn('phone')}
+                  className="font-bold text-xs rounded-lg py-2"
+                >
+                  <Phone className="h-3.5 w-3.5 mr-2 text-slate-500" /> Phone & Contact
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleColumns.biometricId}
+                  onCheckedChange={() => toggleColumn('biometricId')}
+                  className="font-bold text-xs rounded-lg py-2"
+                >
+                  <User className="h-3.5 w-3.5 mr-2 text-slate-500" /> Biometric ID
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleColumns.contractType}
+                  onCheckedChange={() => toggleColumn('contractType')}
+                  className="font-bold text-xs rounded-lg py-2"
+                >
+                  <Briefcase className="h-3.5 w-3.5 mr-2 text-slate-500" /> Tenure / Contract
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleColumns.signupCode}
+                  onCheckedChange={() => toggleColumn('signupCode')}
+                  className="font-bold text-xs rounded-lg py-2"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 mr-2 text-slate-500" /> Signup Code
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleColumns.bankDetails}
+                  onCheckedChange={() => toggleColumn('bankDetails')}
+                  className="font-bold text-xs rounded-lg py-2"
+                >
+                  <CreditCard className="h-3.5 w-3.5 mr-2 text-slate-500" /> Bank & Account
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleColumns.joiningDate}
+                  onCheckedChange={() => toggleColumn('joiningDate')}
+                  className="font-bold text-xs rounded-lg py-2"
+                >
+                  <Calendar className="h-3.5 w-3.5 mr-2 text-slate-500" /> Joining Date
+                </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={visibleColumns.status}
+                  onCheckedChange={() => toggleColumn('status')}
+                  className="font-bold text-xs rounded-lg py-2"
+                >
+                  <CheckSquare className="h-3.5 w-3.5 mr-2 text-slate-500" /> Account Status
+                </DropdownMenuCheckboxItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
+            <div className="flex gap-2">
+              <MapExistingStaffAccountsDialog />
+              <DownloadSignupCodesDialog />
+              <ImportEmployeesDialog />
+              <AddStaffDossierDialog />
+            </div>
+          )}
         </div>
       </CardHeader>
       <CardContent className="p-0 text-slate-900">
         <Table>
           <TableHeader className="bg-muted/50 border-none text-slate-900">
             <TableRow className="border-none text-slate-900">
-              <TableHead className="pl-10 text-[10px] font-black uppercase tracking-widest py-4 text-slate-900">Sr.</TableHead>
+              <TableHead className="pl-8 text-[10px] font-black uppercase tracking-widest py-4 text-slate-900 w-12">Sr.</TableHead>
               <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Identity & Scale</TableHead>
               <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Dept.</TableHead>
               <TableHead className="text-right text-[10px] font-black uppercase tracking-widest text-slate-900">Base Rate</TableHead>
+              {visibleColumns.phone && (
+                <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Phone</TableHead>
+              )}
+              {visibleColumns.biometricId && (
+                <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Biometric ID</TableHead>
+              )}
+              {visibleColumns.contractType && (
+                <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Contract Type</TableHead>
+              )}
+              {visibleColumns.signupCode && (
+                <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Signup Code</TableHead>
+              )}
+              {visibleColumns.bankDetails && (
+                <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Bank / IFSC</TableHead>
+              )}
+              {visibleColumns.joiningDate && (
+                <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Joining Date</TableHead>
+              )}
+              {visibleColumns.status && (
+                <TableHead className="text-[10px] font-black uppercase tracking-widest text-slate-900">Status</TableHead>
+              )}
               <TableHead className="text-[10px] font-black uppercase tracking-widest text-center text-slate-900">Fleet</TableHead>
-              <TableHead className="text-right pr-10 text-[10px] font-black uppercase tracking-widest text-slate-900">Audit & Increment</TableHead>
+              <TableHead className="text-right pr-8 text-[10px] font-black uppercase tracking-widest text-slate-900 w-28">Action</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {isLoading ? <TableRow><TableCell colSpan={6} className="h-64 text-center animate-pulse text-muted-foreground font-medium italic">Analyzing staff registry...</TableCell></TableRow>
-            : filteredEmployees.length > 0 ? filteredEmployees.map((employee) => {
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={7 + Object.values(visibleColumns).filter(Boolean).length} className="h-64 text-center animate-pulse text-muted-foreground font-medium italic">
+                  Analyzing staff registry...
+                </TableCell>
+              </TableRow>
+            ) : filteredEmployees.length > 0 ? filteredEmployees.map((employee) => {
                 const totalFleetRent = (employee.fleet || []).reduce((s, v) => s + (Number(v.amount) || 0), 0);
                 const displayAmount = employee.calculationSource === "Monthly Rent" && totalFleetRent > 0 ? totalFleetRent : employee.amount;
                 const incCount = employee.increments?.length || 0;
 
                 return (
                 <TableRow key={employee.id} className="border-muted/50 hover:bg-primary/5 transition-all text-slate-900">
-                  <TableCell className="pl-10 font-black text-xs text-muted-foreground/60">{employee.srNo}</TableCell>
+                  <TableCell className="pl-8 font-black text-xs text-muted-foreground/60">{employee.srNo}</TableCell>
                   <TableCell>
                     <div className="flex items-center gap-3 text-slate-900">
                       <div className="h-9 w-9 rounded-xl bg-primary/5 flex items-center justify-center text-primary font-black text-xs">
                         {(employee.name || "?").charAt(0)}
                       </div>
                       <div className="flex flex-col">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-black text-sm uppercase text-slate-800">{employee.name}</span>
+                          {employee.signupCode && (
+                            <Badge variant="outline" className="text-[9px] font-mono font-black uppercase bg-indigo-50/80 text-indigo-700 border-indigo-300 h-4 px-1.5" title={`Staff Signup Code: ${employee.signupCode} (${employee.signupStatus || (employee.userId ? 'Registered' : 'Not Registered')})`}>
+                              {employee.signupCode}
+                            </Badge>
+                          )}
+                          {/* Verification Workflow Status Badge */}
+                          {employee.verificationStatus === 'Fully Verified' ? (
+                            <Badge className="text-[8px] font-black uppercase bg-emerald-600 text-white h-4 px-1.5 shadow-sm">
+                              ✓ Verified
+                            </Badge>
+                          ) : employee.verificationStatus === 'Pending HR Verification' ? (
+                            <Badge variant="outline" className="text-[8px] font-black uppercase bg-amber-50 text-amber-800 border-amber-300 h-4 px-1.5">
+                              Pending HR
+                            </Badge>
+                          ) : employee.verificationStatus === 'Pending Branch Verification' ? (
+                            <Badge variant="outline" className="text-[8px] font-black uppercase bg-blue-50 text-blue-800 border-blue-300 h-4 px-1.5">
+                              Pending Branch
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[8px] font-bold uppercase bg-slate-100 text-slate-600 border-slate-300 h-4 px-1.5">
+                              Unverified
+                            </Badge>
+                          )}
                           {incCount > 0 && (
                             <Badge variant="outline" className="text-[8px] font-black uppercase bg-amber-50 text-amber-700 border-amber-200 h-4 px-1.5">
                               {incCount} {incCount === 1 ? 'Inc' : 'Incs'}
@@ -1275,71 +1499,76 @@ Identify any staff members with missing or invalid records and generate a struct
                   </TableCell>
                   <TableCell><Badge variant="outline" className="text-[9px] font-black uppercase border-primary/10 bg-white text-slate-600">{getGroupName(employee.groupId)}</Badge></TableCell>
                   <TableCell className="text-right font-black text-sm text-slate-900">{currencyFormatter.format(displayAmount)}</TableCell>
+                  
+                  {/* Dynamic Column Data */}
+                  {visibleColumns.phone && (
+                    <TableCell className="text-xs font-medium text-slate-700">
+                      {employee.phone || employee.phoneNumber || employee.mobileNumber || '—'}
+                    </TableCell>
+                  )}
+                  {visibleColumns.biometricId && (
+                    <TableCell className="text-xs font-mono font-bold text-slate-800">
+                      {employee.biometricId || '—'}
+                    </TableCell>
+                  )}
+                  {visibleColumns.contractType && (
+                    <TableCell>
+                      <Badge variant="outline" className="text-[9px] font-bold uppercase border-slate-300 bg-slate-50 text-slate-700">
+                        {employee.contractType || 'Regular'}
+                      </Badge>
+                    </TableCell>
+                  )}
+                  {visibleColumns.signupCode && (
+                    <TableCell className="text-xs font-mono font-bold text-indigo-700">
+                      {employee.signupCode || '—'}
+                    </TableCell>
+                  )}
+                  {visibleColumns.bankDetails && (
+                    <TableCell className="text-xs text-slate-700">
+                      <div className="font-mono text-[11px]">{employee.accountNumber || '—'}</div>
+                      {employee.ifscCode && <div className="text-[10px] text-muted-foreground uppercase">{employee.ifscCode}</div>}
+                    </TableCell>
+                  )}
+                  {visibleColumns.joiningDate && (
+                    <TableCell className="text-xs font-medium text-slate-700">
+                      {employee.appointmentDate || employee.joiningDate || '—'}
+                    </TableCell>
+                  )}
+                  {visibleColumns.status && (
+                    <TableCell>
+                      <Badge className={cn("text-[9px] font-black uppercase", (employee.status || 'Active').toLowerCase() === 'active' ? 'bg-emerald-600 text-white' : 'bg-slate-300 text-slate-700')}>
+                        {employee.status || 'Active'}
+                      </Badge>
+                    </TableCell>
+                  )}
+
                   <TableCell className="text-center">{(employee.fleet || []).length > 0 ? <Popover><PopoverTrigger asChild><Button variant="ghost" size="icon" className="h-7 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-black text-[9px] uppercase px-3">{(employee.fleet || []).length} Vans</Button></PopoverTrigger><PopoverContent className="w-80 rounded-2xl shadow-2xl border-indigo-100 p-6 bg-white text-slate-900"><div className="space-y-4"><p className="text-[10px] font-black uppercase tracking-widest text-indigo-400">Contractor Fleet Summary</p><div className="space-y-2">{(employee.fleet || []).map((van, i) => (<div key={i} className="flex items-center justify-between p-2 rounded-xl bg-indigo-50/50 border border-indigo-100/50"><Badge variant="outline" className="bg-white border-indigo-100 text-indigo-700 font-black text-[10px] h-6">{van.vanNumber}</Badge><span className="text-[11px] font-black text-indigo-900">{currencyFormatter.format(van.amount)}</span></div>))}</div><div className="pt-2 border-t flex justify-between items-center"><span className="text-[9px] font-black uppercase opacity-40">Aggregate Rent</span><span className="text-sm font-black text-indigo-600">{currencyFormatter.format(totalFleetRent)}</span></div></div></PopoverContent></Popover> : <span className="text-[9px] font-black uppercase opacity-20 italic">No Fleet</span>}</TableCell>
-                  <TableCell className="text-right pr-10">
-                    <div className="flex justify-end items-center gap-2">
-                        {employee.contractType === '89 Days' && (
+                  <TableCell className="text-right pr-8">
+                    <div className="flex justify-end items-center">
+                      <AddStaffDossierDialog
+                        employeeToEdit={employee}
+                        trigger={
                           <Button
-                            variant="ghost"
-                            size="icon"
-                            title="89-Day Annual Tenure & Break Ledger"
-                            onClick={() => {
-                              setSelected89DayEmp(employee);
-                              setIs89DaySchedulerOpen(true);
-                            }}
-                            className="h-8 w-8 rounded-xl hover:bg-amber-100 text-amber-600"
+                            variant="outline"
+                            size="sm"
+                            title="Edit Staff Record & Salary Dossier"
+                            className="h-8 px-3 rounded-xl border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center gap-1.5 shadow-sm"
                           >
-                            <CalendarDays className="h-4 w-4" />
+                            <Edit className="h-3.5 w-3.5 text-indigo-600" />
+                            <span>Edit</span>
                           </Button>
-                        )}
-                        <StaffDossierDialog
-                          employee={employee}
-                          defaultTab="salary-desk"
-                          trigger={
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              title="View & Audit Salary Dossier"
-                              className="h-8 px-2.5 rounded-xl border-emerald-300/80 bg-emerald-50/80 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center gap-1.5 shadow-sm"
-                            >
-                              <Wallet className="h-3.5 w-3.5 text-emerald-600" />
-                              <span>Salary Dossier</span>
-                            </Button>
-                          }
-                        />
-                        {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
-                          <>
-                            <LinkStaffAccountDialog
-                              employee={employee}
-                              users={allUsers}
-                              branches={branches}
-                              onLink={linkEmployeeToUser}
-                            />
-                            <AddStaffDossierDialog
-                              employeeToEdit={employee}
-                              trigger={
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  title="Edit All Staff Details"
-                                  className="h-8 px-2.5 rounded-xl border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 text-indigo-700 font-bold text-xs flex items-center gap-1.5 shadow-sm"
-                                >
-                                  <Edit className="h-3.5 w-3.5 text-indigo-600" />
-                                  <span>Edit</span>
-                                </Button>
-                              }
-                            />
-                            <AddIncrementDialog employee={employee} />
-                          </>
-                        )}
-                        <IncrementHistoryDialog employee={employee} />
-                        {hasPermission('canManageEmployees', currentUserRole, currentUserProfile?.assignedDuties) && (
-                            <AlertDialog><AlertDialogTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 rounded-xl text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></Button></AlertDialogTrigger><AlertDialogContent className="rounded-3xl border-none shadow-2xl text-slate-900"><AlertDialogHeader><AlertDialogTitle className="text-xl font-black">Archive Staff Record?</AlertDialogTitle><AlertDialogDescription className="font-medium text-sm text-slate-600">This will permanently remove <b>{employee.name}</b> from the registry. All past salary records will remain in the archive.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel className="rounded-2xl font-bold">Cancel</AlertDialogCancel><AlertDialogAction onClick={() => deleteEmployee(employee.id)} className="rounded-2xl font-black bg-destructive text-white border-none shadow-lg">Confirm Delete</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-                        )}
+                        }
+                      />
                     </div>
                   </TableCell>
                 </TableRow>
-              )}) : <TableRow><TableCell colSpan={6} className="h-64 text-center text-muted-foreground italic font-medium">No records identified.</TableCell></TableRow>}
+              )}) : (
+                <TableRow>
+                  <TableCell colSpan={7 + Object.values(visibleColumns).filter(Boolean).length} className="h-64 text-center text-muted-foreground italic font-medium">
+                    No records identified.
+                  </TableCell>
+                </TableRow>
+              )}
           </TableBody>
         </Table>
       </CardContent>

@@ -697,7 +697,13 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         baseAmount: data.basicSalary, basicSalary: roundValue(totals.proratedBasic), grossSalary: totals.totalEarnings, netSalary: roundValue(totals.netSalary), payableDays: totals.payableDays,
         status, createdBy: existingSalaryInfo ? salaries.find(s => s.id === existingSalaryInfo.id)?.createdBy : user.uid, branchId,
         earnings: totals.calculatedEarnings as any, deductions: totals.calculatedDeductions as any,
-        tdsDeduction: totals.totalDeductions,
+        tdsDeduction: roundValue(
+          totals.calculatedDeductions?.find(d => d.name?.toLowerCase().includes('tds'))?.value ??
+          (totals.fleetBreakdown && totals.fleetBreakdown.length > 0
+            ? totals.fleetBreakdown.reduce((sum, v) => sum + (v.tds || 0), 0)
+            : 0)
+        ),
+        totalDeductions: roundValue(totals.totalDeductions),
         salaryAdjustment: (showAdjustment && isEligibleForIncrements) ? data.salaryAdjustment : null, fleetBreakdown: totals.fleetBreakdown,
         description: data.description || '', showDescriptionOnSalaryBill: data.showDescriptionOnSalaryBill || false,
         showDescriptionOnAttendanceSheet: data.showDescriptionOnAttendanceSheet || false,
@@ -705,7 +711,6 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
 
       if (showAdjustment && isEligibleForIncrements && (data.salaryAdjustment?.percentage || data.salaryAdjustment?.amount)) {
           const incrementId = uuidv4();
-          const isSalaryApproved = status === 'approved';
           const newIncrement: Increment = {
               id: incrementId,
               date: new Date().toISOString(),
@@ -715,11 +720,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
               changeType: (data.salaryAdjustment.amount || 0) > 0 ? 'fixed' : 'percentage',
               changeValue: (data.salaryAdjustment.amount || 0) > 0 ? data.salaryAdjustment.amount : data.salaryAdjustment.percentage,
               effectiveDate: new Date(data.year, data.month - 1, 1).toISOString(),
-              remarks: `Automated from Salary Hub (${data.month}/${data.year})`,
-              status: isSalaryApproved ? 'Approved' : 'Pending',
-              isApproved: isSalaryApproved,
-              approvedAt: isSalaryApproved ? new Date().toISOString() : undefined,
-              approvedByName: isSalaryApproved ? (currentUserProfile?.displayName || 'Authorized Administrator') : undefined,
+              remarks: `Automated from Salary Hub (${data.month}/${data.year})`
           };
           
           await addEmployeeIncrement(selectedEmployee.id, newIncrement);

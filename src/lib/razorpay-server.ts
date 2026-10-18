@@ -24,23 +24,25 @@ export async function getRazorpayCredentials(branchId?: string): Promise<Razorpa
 
   try {
     const db = getAdminDb();
-    const snap = await db.collection('system_settings').doc('razorpay_config').get();
-    if (snap.exists) {
-      const data = snap.data() || {};
-      const branchData = branchId && data.branches?.[branchId] ? data.branches[branchId] : null;
+    if (db) {
+      const snap = await db.collection('system_settings').doc('razorpay_config').get();
+      if (snap.exists) {
+        const data = snap.data() || {};
+        const branchData = branchId && data.branches?.[branchId] ? data.branches[branchId] : null;
 
-      if (branchData && branchData.keyId) {
-        keyId = branchData.keyId;
-        keySecret = branchData.keySecret || keySecret;
-        enabled = branchData.enabled !== false;
-        testMode = branchData.testMode ?? data.testMode ?? testMode;
-        instituteName = branchData.instituteName || data.globalName || instituteName;
-      } else if (data.keyId) {
-        keyId = data.keyId;
-        keySecret = data.keySecret || keySecret;
-        enabled = data.enabled !== false;
-        testMode = data.testMode ?? testMode;
-        instituteName = data.globalName || instituteName;
+        if (branchData && branchData.keyId) {
+          keyId = branchData.keyId;
+          keySecret = branchData.keySecret || keySecret;
+          enabled = branchData.enabled !== false;
+          testMode = branchData.testMode ?? data.testMode ?? testMode;
+          instituteName = branchData.instituteName || data.globalName || instituteName;
+        } else if (data.keyId) {
+          keyId = data.keyId;
+          keySecret = data.keySecret || keySecret;
+          enabled = data.enabled !== false;
+          testMode = data.testMode ?? testMode;
+          instituteName = data.globalName || instituteName;
+        }
       }
     }
   } catch (error) {

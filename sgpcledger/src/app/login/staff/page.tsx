@@ -506,7 +506,9 @@ export default function StaffLoginPage() {
                 <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/70">Staff Email</Label>
                 <Input
                   id="staff-email"
+                  name="username"
                   type="email"
+                  autoComplete="username"
                   placeholder="staff@sgpc.org"
                   value={email}
                   onChange={e => setEmail(e.target.value)}
@@ -521,7 +523,9 @@ export default function StaffLoginPage() {
                 <div className="relative">
                   <Input
                     id="staff-password"
+                    name="password"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete={isSignUp ? 'new-password' : 'current-password'}
                     placeholder="••••••••••••"
                     value={password}
                     onChange={e => setPassword(e.target.value)}

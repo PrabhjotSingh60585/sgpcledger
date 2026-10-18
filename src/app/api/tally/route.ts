@@ -1,114 +1,174 @@
 import { NextRequest, NextResponse } from 'next/server';
+import http from 'http';
 
 /**
- * Tally Gateway API Route
- * Handles communication between the web application and TallyPrime / Tally ERP 9.
- * 
- * Supports:
- * - Ping / Healthcheck (GET or action=ping)
- * - Remote Relay / Proxy dispatch to local or network Tally IP:Port (POST)
+ * Tally Prime ODBC / XML Direct Gateway API
+ * Default Tally Prime XML Server listens on HTTP Port 9000 (configurable).
+ * This endpoint acts as a server-side proxy to bridge browser requests with
+ * local/networked TallyPrime instances without CORS, Private Network Access blocks,
+ * or Node IPv6 resolution failures.
  */
+
+interface TallyDispatchResult {
+  ok: boolean;
+  status: number;
+  text: string;
+  hostUsed: string;
+}
+
+function dispatchToTally(
+  host: string,
+  port: number,
+  xmlPayload: string,
+  timeoutMs: number = 8000
+): Promise<TallyDispatchResult> {
+  return new Promise((resolve, reject) => {
+    const postData = Buffer.from(xmlPayload, 'utf-8');
+
+    const req = http.request(
+      {
+        hostname: host,
+        port: port,
+        path: '/',
+        method: 'POST',
+        family: 4, // Force IPv4 to prevent Windows ::1 IPv6 socket resets
+        headers: {
+          'Content-Type': 'text/xml;charset=utf-8',
+          'Content-Length': postData.length,
+        },
+        timeout: timeoutMs,
+      },
+      (res) => {
+        let body = '';
+        res.setEncoding('utf-8');
+        res.on('data', (chunk) => {
+          body += chunk;
+        });
+        res.on('end', () => {
+          resolve({
+            ok: (res.statusCode ?? 500) >= 200 && (res.statusCode ?? 500) < 300,
+            status: res.statusCode ?? 500,
+            text: body,
+            hostUsed: host,
+          });
+        });
+      }
+    );
+
+    req.on('error', (err) => {
+      reject(err);
+    });
+
+    req.on('timeout', () => {
+      req.destroy();
+      reject(new Error(`Connection to Tally on ${host}:${port} timed out (${timeoutMs}ms)`));
+    });
+
+    req.write(postData);
+    req.end();
+  });
+}
+
+async function executeWithFallback(
+  primaryHost: string,
+  port: number,
+  xmlPayload: string,
+  timeoutMs: number = 8000
+): Promise<TallyDispatchResult> {
+  // Candidate hosts to try sequentially in case loopback or local binding differs
+  const candidates = Array.from(new Set([
+    primaryHost,
+    '127.0.0.1',
+    'localhost',
+    '192.168.1.37',
+  ].filter(Boolean)));
+
+  let lastError: any = null;
+
+  for (const candidate of candidates) {
+    try {
+      const result = await dispatchToTally(candidate, port, xmlPayload, timeoutMs);
+      return result;
+    } catch (err: any) {
+      lastError = err;
+    }
+  }
+
+  throw lastError || new Error(`Failed to connect to Tally on port ${port}`);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const { 
       host = '127.0.0.1', 
       port = 9000, 
-      xml, 
-      action = 'sync' 
+      xmlPayload, 
+      action = 'query' 
     } = body;
 
-    const cleanHost = String(host || '127.0.0.1').trim().replace(/^https?:\/\//, '');
-    const cleanPort = Number(port) || 9000;
-    const targetUrl = `http://${cleanHost}:${cleanPort}`;
+    const parsedPort = Number(port) || 9000;
+    const cleanHost = String(host).trim() || '127.0.0.1';
 
-    // Standard Tally Ping XML payload to check if Tally is listening and get loaded company
-    const pingPayload = `<ENVELOPE>
-  <HEADER>
-    <TALLYREQUEST>Export Data</TALLYREQUEST>
-  </HEADER>
-  <BODY>
-    <EXPORTDATA>
-      <REQUESTDESC>
-        <REPORTNAME>List of Companies</REPORTNAME>
-      </REQUESTDESC>
-    </EXPORTDATA>
-  </BODY>
-</ENVELOPE>`;
+    if (action === 'ping') {
+      // Trial Balance request is supported across all TallyPrime & Tally.ERP9 versions
+      const pingPayload = `<ENVELOPE><HEADER><TALLYREQUEST>Export Data</TALLYREQUEST></HEADER><BODY><EXPORTDATA><REQUESTDESC><REPORTNAME>Trial Balance</REPORTNAME><STATICVARIABLES><SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT></STATICVARIABLES></REQUESTDESC></EXPORTDATA></BODY></ENVELOPE>`;
 
-    const payload = action === 'ping' ? pingPayload : (xml || pingPayload);
+      try {
+        const result = await executeWithFallback(cleanHost, parsedPort, pingPayload, 5000);
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+        if (!result.ok) {
+          return NextResponse.json({
+            connected: false,
+            error: `Tally server responded with HTTP status ${result.status}`,
+          }, { status: 200 });
+        }
 
+        return NextResponse.json({
+          connected: true,
+          targetUrl: `http://${result.hostUsed}:${parsedPort}`,
+          hostUsed: result.hostUsed,
+          rawResponse: result.text.substring(0, 500),
+          message: `Connected to TallyPrime XML Server via ${result.hostUsed}:${parsedPort}`,
+        });
+      } catch (connErr: any) {
+        return NextResponse.json({
+          connected: false,
+          error: connErr.message || 'Cannot reach Tally on specified host/port',
+          hint: `Ensure TallyPrime is open with "Client/Server configuration" enabled on Port ${parsedPort}`,
+        }, { status: 200 });
+      }
+    }
+
+    if (!xmlPayload) {
+      return NextResponse.json({ error: 'xmlPayload is required for Tally transmission' }, { status: 400 });
+    }
+
+    // Push Journal Vouchers / Day Book / Masters to TallyPrime
     try {
-      const tallyResponse = await fetch(targetUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'text/xml;charset=utf-8',
-          'Content-Length': Buffer.byteLength(payload).toString(),
-        },
-        body: payload,
-        signal: controller.signal,
-      });
+      const pushResult = await executeWithFallback(cleanHost, parsedPort, xmlPayload, 12000);
+      const responseText = pushResult.text;
 
-      clearTimeout(timeout);
-      const resText = await tallyResponse.text();
-
-      // Check for errors in Tally response XML
-      const hasError = resText.includes('<STATUS>0</STATUS>') || 
-                       resText.includes('<LINEERROR>') ||
-                       resText.includes('RESPONSE: ERROR');
+      const isSuccess = responseText.includes('<CREATED>1</CREATED>') || 
+                        responseText.includes('<ALTERED>1</ALTERED>') || 
+                        (!responseText.includes('<LINEERROR>') && !responseText.includes('<EXCEPTION>'));
 
       return NextResponse.json({
-        success: !hasError,
-        status: tallyResponse.status,
-        data: resText,
-        target: `${cleanHost}:${cleanPort}`,
-        message: hasError 
-          ? 'Tally responded with an error. Verify your company name or chart of accounts.' 
-          : 'Successfully communicated with Tally port ' + cleanPort
+        success: isSuccess,
+        targetUrl: `http://${pushResult.hostUsed}:${parsedPort}`,
+        hostUsed: pushResult.hostUsed,
+        rawResponse: responseText,
       });
-    } catch (fetchErr: any) {
-      clearTimeout(timeout);
-
-      // In cloud-deployed environments (Railway/Vercel), server cannot reach client's 127.0.0.1.
-      // This is expected and normal for cloud servers.
-      const isConnectionRefused = fetchErr?.code === 'ECONNREFUSED' || 
-                                  fetchErr?.message?.includes('fetch failed') ||
-                                  fetchErr?.name === 'AbortError';
-
+    } catch (pushErr: any) {
       return NextResponse.json({
         success: false,
-        isCloudDeployment: true,
-        target: `${cleanHost}:${cleanPort}`,
-        error: fetchErr?.message || 'Connection failed',
-        message: `Cloud server cannot reach ${cleanHost}:${cleanPort} directly (Localhost is on user's PC). Use Client Direct Sync or Download XML.`
+        error: pushErr.message || 'Error transmitting payload to TallyPrime',
       }, { status: 200 });
     }
-  } catch (err: any) {
+  } catch (error: any) {
     return NextResponse.json({
       success: false,
-      error: err?.message || 'Invalid request body'
-    }, { status: 400 });
+      error: error.message || 'Internal proxy error communicating with TallyPrime',
+    }, { status: 500 });
   }
-}
-
-export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const host = searchParams.get('host') || '127.0.0.1';
-  const port = searchParams.get('port') || '9000';
-
-  return NextResponse.json({
-    status: 'Tally Gateway Service Ready',
-    configuredDefaultHost: host,
-    configuredDefaultPort: port,
-    instructions: 'Send POST with { host, port, xml, action } to relay to local/network Tally.',
-    tallyPortGuide: {
-      defaultPort: 9000,
-      tallyPath: 'Gateway of Tally > F1: Help > Settings > Connectivity > Client/Server configuration',
-      serverMode: 'TallyPrime Acting as: Both or Server',
-      portSetting: 'Port: 9000'
-    }
-  });
 }

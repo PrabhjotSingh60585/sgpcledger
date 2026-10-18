@@ -16,6 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { Building2, Search, ShieldCheck, Lock, Unlock, Eye, Sliders, AlertTriangle, Users, Landmark, DollarSign, CheckCircle2, ShieldAlert, ToggleLeft, ToggleRight } from 'lucide-react';
+import { SeedDemoBranchButton } from '@/components/super-admin/seed-demo-branch-button';
 
 export interface BranchPolicy {
   branchId: string;
@@ -281,6 +282,9 @@ export function BranchOverlordManager() {
           >
             Frozen ({branches.filter((b) => b.status === 'suspended').length})
           </Button>
+          <div className="pl-2 border-l border-slate-800">
+            <SeedDemoBranchButton />
+          </div>
         </div>
       </div>
 

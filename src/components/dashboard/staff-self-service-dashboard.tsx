@@ -37,13 +37,18 @@ import {
   FileCheck,
   ExternalLink,
   MessageSquare,
+  HelpCircle,
+  Calendar,
+  BookOpen,
+  CreditCard,
+  Bus,
+  Award,
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { hasPermission } from '@/lib/permission-presets';
+import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
 import { RequestProfileUpdateDialog } from '@/components/staff-documents/request-profile-update-dialog';
 import { AddStaffDossierDialog } from '@/components/staff-documents/add-staff-dossier-dialog';
-import { StaffFeedbackHub } from '@/components/staff-documents/staff-feedback-hub';
 import { VendorAdvanceRequestDialog } from '@/components/advances/vendor-advance-request-dialog';
 import { ClearAdvanceBillDialog } from '@/components/advances/clear-advance-bill-dialog';
 import { useFirestore } from '@/firebase';
@@ -73,14 +78,40 @@ export function StaffSelfServiceDashboard() {
   const userUid = currentUser?.uid || currentUserProfile?.uid;
   const userEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
-  const assignedDuties = currentUserProfile?.assignedDuties;
-  const slideOverrides = userPermissionOverrides[userUid || ''] || {};
-  const isSlideVisible = (featureId: string) => slideOverrides[featureId] !== false;
+
+  // Inherit permissions and duties from either userProfile or the linked Staff Dossier record
+  const assignedDuties = React.useMemo(() => {
+    return (
+      currentUserProfile?.assignedDuties ||
+      matchedEmployeeInList?.assignedDuties ||
+      firestoreFallbackEmployee?.assignedDuties ||
+      {}
+    );
+  }, [currentUserProfile?.assignedDuties, matchedEmployeeInList?.assignedDuties, firestoreFallbackEmployee?.assignedDuties]);
+
+  const slideOverrides = React.useMemo(() => {
+    const directUidOverrides = userUid ? userPermissionOverrides[userUid] : undefined;
+    const linkedDocOverrides = currentUserProfile?.linkedEmployeeDocId ? userPermissionOverrides[currentUserProfile.linkedEmployeeDocId] : undefined;
+    const empIdOverrides = currentUserProfile?.employeeId ? userPermissionOverrides[currentUserProfile.employeeId] : undefined;
+    const matchedIdOverrides = matchedEmployeeInList?.id ? userPermissionOverrides[matchedEmployeeInList.id] : undefined;
+    return directUidOverrides || linkedDocOverrides || empIdOverrides || matchedIdOverrides || {};
+  }, [userPermissionOverrides, userUid, currentUserProfile?.linkedEmployeeDocId, currentUserProfile?.employeeId, matchedEmployeeInList?.id]);
+
+  const isSlideVisible = (featureId: string) => {
+    if (slideOverrides[featureId] === false) return false;
+    if (slideOverrides[featureId] === true) return true;
+    return isFeatureAuthorized(featureId, currentUserProfile?.designation || matchedEmployeeInList?.designation || effectiveRole, assignedDuties);
+  };
   const canViewSalary = isSlideVisible('salary') && hasPermission('canManageSalary', effectiveRole, assignedDuties);
   const canViewAdvances = isSlideVisible('advance') && (assignedDuties?.canManageAdvances !== false);
-  const canViewLeaves = isSlideVisible('leave') && hasPermission('canApproveLeaves', effectiveRole, assignedDuties);
+  const canViewLeaves = isSlideVisible('leave');
   const canViewStaffDossier =
     isSlideVisible('staff_dossiers') && assignedDuties?.canRequestStaffProfileUpdates !== false;
+  const canViewTimetable = isSlideVisible('timetable');
+  const canViewDiary = isSlideVisible('digital_diary');
+  const canViewIdCards = isSlideVisible('id_cards');
+  const canViewBusPass = isSlideVisible('bus_pass');
+  const canViewCertificates = isSlideVisible('certificates');
 
   const firestore = useFirestore();
   const [firestoreFallbackEmployee, setFirestoreFallbackEmployee] = React.useState<Employee | null>(null);
@@ -90,19 +121,21 @@ export function StaffSelfServiceDashboard() {
     if (!employees || employees.length === 0) return null;
     const linkedEmployeeId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
     const nameMatch = (currentUserProfile?.displayName || currentUserProfile?.name || currentUser?.displayName || '').toLowerCase().trim();
+    const signupCodeMatch = (currentUserProfile?.signupCode || '').trim().toUpperCase();
 
     return (
       employees.find((employee) => {
         const rec = employee as any;
         if (linkedEmployeeId && employee.id === linkedEmployeeId) return true;
         if (userUid && String(rec.userId || '').trim() === userUid) return true;
+        if (signupCodeMatch && String(rec.signupCode || '').trim().toUpperCase() === signupCodeMatch) return true;
         if (
           currentUserProfile?.employeeId &&
           (employee.id === currentUserProfile.employeeId ||
             String(rec.employeeId || '').trim() === String(currentUserProfile.employeeId).trim())
         )
           return true;
-        const emails = [employee.email, employee.officialEmail, employee.personalEmail]
+        const emails = [employee.email, employee.officialEmail, employee.personalEmail, rec.userEmail]
           .filter(Boolean)
           .map((value) => String(value).toLowerCase().trim());
         if (userEmail && emails.includes(userEmail)) return true;
@@ -119,14 +152,52 @@ export function StaffSelfServiceDashboard() {
       return;
     }
     const fallbackId = (currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId || '').trim();
-    if (!fallbackId || !firestore) return;
+    const signupCode = (currentUserProfile?.signupCode || '').trim().toUpperCase();
+    if (!firestore) return;
 
     let cancelled = false;
     void (async () => {
       try {
-        const snap = await getDoc(doc(firestore, 'employees', fallbackId));
-        if (!cancelled && snap.exists()) {
-          setFirestoreFallbackEmployee({ ...(snap.data() as Employee), id: snap.id });
+        // 1. Try by doc ID
+        if (fallbackId) {
+          const snap = await getDoc(doc(firestore, 'employees', fallbackId));
+          if (!cancelled && snap.exists()) {
+            setFirestoreFallbackEmployee({ ...(snap.data() as Employee), id: snap.id });
+            return;
+          }
+        }
+        // 2. Try querying employees where userId == userUid
+        if (userUid) {
+          const { query, collection, where, getDocs } = await import('firebase/firestore');
+          const uidQuery = query(collection(firestore, 'employees'), where('userId', '==', userUid));
+          const uidSnap = await getDocs(uidQuery);
+          if (!cancelled && !uidSnap.empty) {
+            const firstDoc = uidSnap.docs[0];
+            setFirestoreFallbackEmployee({ ...(firstDoc.data() as Employee), id: firstDoc.id });
+            return;
+          }
+        }
+        // 3. Try querying employees by signupCode
+        if (signupCode) {
+          const { query, collection, where, getDocs } = await import('firebase/firestore');
+          const codeQuery = query(collection(firestore, 'employees'), where('signupCode', '==', signupCode));
+          const codeSnap = await getDocs(codeQuery);
+          if (!cancelled && !codeSnap.empty) {
+            const firstDoc = codeSnap.docs[0];
+            setFirestoreFallbackEmployee({ ...(firstDoc.data() as Employee), id: firstDoc.id });
+            return;
+          }
+        }
+        // 4. Try querying employees by userEmail / personalEmail
+        if (userEmail) {
+          const { query, collection, where, getDocs } = await import('firebase/firestore');
+          const emailQuery = query(collection(firestore, 'employees'), where('userEmail', '==', userEmail));
+          const emailSnap = await getDocs(emailQuery);
+          if (!cancelled && !emailSnap.empty) {
+            const firstDoc = emailSnap.docs[0];
+            setFirestoreFallbackEmployee({ ...(firstDoc.data() as Employee), id: firstDoc.id });
+            return;
+          }
         }
       } catch (err) {
         console.error('Error loading fallback employee:', err);
@@ -135,7 +206,7 @@ export function StaffSelfServiceDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [matchedEmployeeInList, currentUserProfile?.linkedEmployeeDocId, currentUserProfile?.employeeId, firestore]);
+  }, [matchedEmployeeInList, currentUserProfile?.linkedEmployeeDocId, currentUserProfile?.employeeId, currentUserProfile?.signupCode, userUid, userEmail, firestore]);
 
   // If still not matched, synthesize a fallback employee object from currentUserProfile so form fields are pre-filled!
   const matchedEmployee = React.useMemo<Employee | null>(() => {
@@ -275,15 +346,23 @@ export function StaffSelfServiceDashboard() {
   }, [currentUserProfile]);
 
   const assignedClasses = React.useMemo(() => {
-    if (!classFees || !userUid) return [];
-    return classFees.filter((cf) => cf.inChargeStaffIds?.includes(userUid));
-  }, [classFees, userUid]);
+    if (!classFees) return [];
+    return classFees.filter((cf) => {
+      const inChargeList = cf.inChargeStaffIds || [];
+      return (userUid && inChargeList.includes(userUid)) || (targetEmpId && inChargeList.includes(targetEmpId));
+    });
+  }, [classFees, userUid, targetEmpId]);
+
+  const [selectedClassForRoster, setSelectedClassForRoster] = React.useState<any | null>(null);
 
   const getFeesStatsForClass = (classId: string) => {
-    if (!students) return { totalStudents: 0, feesCollected: 0 };
+    if (!students) return { totalStudents: 0, feesCollected: 0, totalDue: 0 };
     const classStudents = students.filter((s) => s.classId === classId);
     let collected = 0;
+    let totalFee = 0;
     classStudents.forEach((stu) => {
+      const stuFee = Number((stu as any).netFee || (stu as any).totalFee || (stu as any).annualFee || 0);
+      totalFee += stuFee;
       collected += ((stu as any).receipts || []).reduce(
         (sum: number, r: any) => sum + (Number(r.amount) || 0),
         0
@@ -292,6 +371,7 @@ export function StaffSelfServiceDashboard() {
     return {
       totalStudents: classStudents.length,
       feesCollected: collected,
+      totalDue: Math.max(0, totalFee - collected),
     };
   };
 
@@ -326,25 +406,13 @@ export function StaffSelfServiceDashboard() {
             <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black uppercase tracking-tight text-white">
               Welcome, {currentUserProfile?.displayName || currentUserProfile?.name || matchedEmployee?.name || 'Staff Member'}
             </h1>
-            <div className="flex flex-wrap items-center gap-2 text-slate-300 text-xs sm:text-sm font-medium leading-relaxed">
-              <span>{matchedEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee'}</span>
-              <span>•</span>
-              <span>{currentUserProfile?.branchName || 'SGPC Regional Unit'}</span>
-              <span>•</span>
-              <span className="inline-flex items-center gap-1.5">
-                Staff ID:
-                <span className="font-mono font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded-lg border border-amber-400/20">
-                  {matchedEmployee?.id && !matchedEmployee.id.startsWith('staff-profile') && !matchedEmployee.id.startsWith('auto-')
-                    ? matchedEmployee.id
-                    : (currentUserProfile?.employeeId || currentUserProfile?.linkedEmployeeDocId || 'PENDING-ENROLLMENT')}
-                </span>
+            <p className="text-slate-300 text-xs sm:text-sm font-medium max-w-xl leading-relaxed">
+              {matchedEmployee?.designation || currentUserProfile?.designation || 'Institutional Employee'} •{' '}
+              {currentUserProfile?.branchName || 'SGPC Regional Unit'} • Staff ID:{' '}
+              <span className="font-mono font-bold text-amber-400">
+                {matchedEmployee?.employeeId || (matchedEmployee?.srNo ? `#${matchedEmployee.srNo}` : matchedEmployee?.biometricId) || currentUserProfile?.employeeId || matchedEmployee?.id || '—'}
               </span>
-              {currentUserProfile?.assignedPresetId && (
-                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                  Duty: {currentUserProfile.assignedPresetId.replace(/_/g, ' ')}
-                </span>
-              )}
-            </div>
+            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -374,12 +442,34 @@ export function StaffSelfServiceDashboard() {
               <Link href="/dashboard/leaves">
                 <Button variant="outline" className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-white/20 bg-white/10 hover:bg-white/20 text-white shadow-lg active:scale-95 transition-all">
                   <CalendarDays className="h-4 w-4 mr-2 text-sky-300" />
-                  Apply Leave
+                  Leaves & Balance
                 </Button>
               </Link>
             )}
+            <Link href="/dashboard/feedback">
+              <Button variant="outline" className="h-11 px-5 rounded-2xl font-black text-xs uppercase tracking-wider border-rose-400/30 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 shadow-lg active:scale-95 transition-all">
+                <MessageSquare className="h-4 w-4 mr-2 text-rose-300" />
+                Feedback & Grievance
+              </Button>
+            </Link>
           </div>
         </div>
+
+        {/* Verification Alert Banner if staff record is not linked or pending verification */}
+        {(!currentUserProfile?.linkedEmployeeDocId && !matchedEmployee && currentUserProfile?.verificationStatus !== 'verified') && (
+          <div className="relative z-10 mt-5 p-4 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-200 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <AlertCircle className="h-5 w-5 text-amber-400 shrink-0" />
+              <div className="text-xs">
+                <span className="font-bold uppercase tracking-wider">Account Pending Staff Dossier Verification:</span>{' '}
+                Your user login has not been linked to a verified Branch Staff Dossier record yet. Please contact your Branch Manager or Institutional Administrator to link your Staff ID.
+              </div>
+            </div>
+            <Badge className="bg-amber-500 text-slate-950 font-black text-[9px] uppercase px-2 py-0.5 shrink-0">
+              Needs Verification
+            </Badge>
+          </div>
+        )}
       </div>
 
       {/* 2. STATS AT A GLANCE */}
@@ -502,13 +592,24 @@ export function StaffSelfServiceDashboard() {
                 <span>Vendor Advances & Bills ({myAdvances.length})</span>
               </TabsTrigger>
             )}
-            <TabsTrigger
-              value="feedback"
-              className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
-            >
-              <MessageSquare className="h-3.5 w-3.5 text-indigo-500" />
-              <span>Feedback &amp; Grievances</span>
-            </TabsTrigger>
+            {canViewTimetable && (
+              <TabsTrigger
+                value="timetable"
+                className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+              >
+                <Calendar className="h-3.5 w-3.5 text-blue-500" />
+                <span>My Timetable & Substitution</span>
+              </TabsTrigger>
+            )}
+            {canViewDiary && (
+              <TabsTrigger
+                value="diary"
+                className="rounded-xl font-black text-xs uppercase tracking-wider py-2.5 px-4 data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-emerald-500" />
+                <span>Digital Diary</span>
+              </TabsTrigger>
+            )}
           </TabsList>
 
           <div className="flex items-center gap-2">
@@ -1085,104 +1186,130 @@ export function StaffSelfServiceDashboard() {
           </TabsContent>
         )}
 
-        {/* TAB 5: FEEDBACK, COMPLAINTS & GRIEVANCES */}
-        <TabsContent value="feedback" className="mt-0">
-          <StaffFeedbackHub currentEmployee={matchedEmployee} />
-        </TabsContent>
-      </Tabs>
-
-      {/* 4. OPERATIONAL CLEARANCE & SLIDE PERMISSIONS */}
-      <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
-        <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-indigo-500" />
-                <span>Assigned Operational Duties &amp; Slide Clearances</span>
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Authorized slides, modules, and operational duties active on your Staff ID.
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge className="text-[10px] font-black uppercase bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 px-2.5 py-1">
-                {assignedDutiesList.length} Active Duties
-              </Badge>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="p-6 md:p-8 space-y-6">
-          {/* Slide Visibility Matrix */}
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-3">
-              Module &amp; Slide Access on Desk
-            </p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {[
-                { id: 'salary', label: 'Salary Desk', href: '/dashboard/salary', visible: canViewSalary },
-                { id: 'leave', label: 'Leaves Hub', href: '/dashboard/leaves', visible: canViewLeaves },
-                { id: 'advance', label: 'Advances Hub', href: '/dashboard/advances', visible: canViewAdvances },
-                { id: 'staff_dossiers', label: 'Staff Data', href: '/dashboard/staff-documents', visible: canViewStaffDossier },
-                { id: 'inventory', label: 'Inventory', href: '/dashboard/inventory', visible: isSlideVisible('inventory') && hasPermission('canManageStock', effectiveRole, assignedDuties) },
-                { id: 'procurement', label: 'Procurement', href: '/dashboard/bill-management', visible: isSlideVisible('procurement') && hasPermission('canAccessPurchaseWorkflow', effectiveRole, assignedDuties) },
-              ].map((slide) => (
-                <div
-                  key={slide.id}
-                  className={`p-3 rounded-2xl border transition-all flex flex-col justify-between ${
-                    slide.visible
-                      ? 'bg-emerald-500/5 border-emerald-500/20 text-slate-900 dark:text-slate-100'
-                      : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 opacity-60'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-black truncate">{slide.label}</span>
-                    {slide.visible ? (
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    ) : (
-                      <span className="text-[9px] font-bold text-muted-foreground">Off</span>
-                    )}
-                  </div>
-                  {slide.visible ? (
-                    <Link href={slide.href} className="mt-1">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="w-full h-7 text-[9px] font-black uppercase tracking-wider p-0 rounded-lg text-primary hover:bg-primary/10 flex items-center justify-center gap-1"
-                      >
-                        Open Desk <ExternalLink className="h-3 w-3" />
+        {/* TAB 5: MY TIMETABLE & LECTURE TRACKING */}
+        {canViewTimetable && (
+          <TabsContent value="timetable" className="space-y-6 mt-0">
+            <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+              <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                    <Calendar className="h-5 w-5 text-blue-500" />
+                    <span>My Teaching Schedule & Lecture Substitution</span>
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Your assigned class periods, substitute duties, and daily workload allocation.
+                  </CardDescription>
+                </div>
+                <Link href="/dashboard/timetable?tab=teacher">
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs font-bold">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Open Full Timetable Studio</span>
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 p-6 text-center bg-slate-50/50 dark:bg-slate-800/30">
+                  <Calendar className="h-10 w-10 text-blue-500 mx-auto mb-2 opacity-80" />
+                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    Assigned Schedule: {matchedEmployee?.name || 'Faculty Member'}
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+                    Manage daily period breakdowns, log substitute classes, and review assigned academic slots directly in the Timetable Studio.
+                  </p>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <Link href="/dashboard/timetable?tab=teacher">
+                      <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs gap-1.5">
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>View My Teacher Schedule</span>
                       </Button>
                     </Link>
-                  ) : (
-                    <span className="text-[9px] text-muted-foreground">Slide Hidden</span>
-                  )}
+                    <Link href="/dashboard/timetable?tab=substitution">
+                      <Button size="sm" variant="outline" className="font-bold text-xs gap-1.5">
+                        <UserCheck className="h-3.5 w-3.5 text-amber-500" />
+                        <span>Check Proxy & Substitution</span>
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+
+        {/* TAB 6: DIGITAL DIARY & HOMEWORK */}
+        {canViewDiary && (
+          <TabsContent value="diary" className="space-y-6 mt-0">
+            <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+              <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
+                <div>
+                  <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                    <BookOpen className="h-5 w-5 text-emerald-500" />
+                    <span>My Classroom Digital Diary</span>
+                  </CardTitle>
+                  <CardDescription className="text-xs">
+                    Post daily lecture topics covered, assignments, and homework deadlines to students.
+                  </CardDescription>
+                </div>
+                <Link href="/dashboard/digital-diary">
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs font-bold">
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    <span>Open Digital Diary Hub</span>
+                  </Button>
+                </Link>
+              </CardHeader>
+              <CardContent className="p-6 md:p-8">
+                <div className="rounded-2xl border border-dashed border-emerald-500/30 p-6 text-center bg-emerald-50/20 dark:bg-emerald-950/10">
+                  <BookOpen className="h-10 w-10 text-emerald-500 mx-auto mb-2 opacity-80" />
+                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                    Daily Homework & Lecture Diary
+                  </h4>
+                  <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
+                    Keep students and parents aligned on daily classroom lectures, pending homework, and upcoming submission dates.
+                  </p>
+                  <div className="mt-4">
+                    <Link href="/dashboard/digital-diary">
+                      <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5">
+                        <PlusCircle className="h-3.5 w-3.5" />
+                        <span>Post New Diary Entry</span>
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
+      </Tabs>
+
+      {/* 4. OPERATIONAL CLEARANCE & DUTIES */}
+      <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
+        <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-indigo-500" />
+            <span>Assigned Operational Duties & Permissions Clearance</span>
+          </CardTitle>
+          <CardDescription className="text-xs">
+            Institutional functions authorized by the Head Office Administrator for your account.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="p-6 md:p-8">
+          {assignedDutiesList.length === 0 ? (
+            <p className="text-xs text-muted-foreground font-medium">
+              Standard Self-Service Clearance. Contact your Branch Manager or Administrator for extended duty delegations.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+              {assignedDutiesList.map(([dutyKey], idx) => (
+                <div
+                  key={idx}
+                  className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300"
+                >
+                  <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+                  <span className="truncate">{dutyKey.replace(/^can/, '')}</span>
                 </div>
               ))}
             </div>
-          </div>
-
-          {/* Granular Assigned Operational Duties */}
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-3">
-              Detailed Duty Clearance Flags
-            </p>
-            {assignedDutiesList.length === 0 ? (
-              <p className="text-xs text-muted-foreground font-medium p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-dashed">
-                Standard Self-Service Clearance. Contact your Branch Manager or Administrator to assign extended permissions.
-              </p>
-            ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {assignedDutiesList.map(([dutyKey], idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-2 text-xs font-bold text-emerald-800 dark:text-emerald-300"
-                  >
-                    <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
-                    <span className="truncate">{dutyKey.replace(/^can/, '')}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+          )}
         </CardContent>
       </Card>
 
@@ -1190,13 +1317,23 @@ export function StaffSelfServiceDashboard() {
       {isSlideVisible('fee') && assignedClasses.length > 0 && (
         <Card className="rounded-[2.5rem] border-orange-200 dark:border-orange-900/50 shadow-xl bg-orange-50/30 dark:bg-orange-950/20 overflow-hidden">
           <CardHeader className="p-6 md:p-8 pb-4 border-b border-orange-100 dark:border-orange-900/50">
-            <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
-              <Building2 className="h-5 w-5 text-orange-500" />
-              <span className="text-orange-900 dark:text-orange-100">Class In-Charge: Fee Reports</span>
-            </CardTitle>
-            <CardDescription className="text-xs text-orange-700/70 dark:text-orange-300/70">
-              Overview of student strength and fee collections for the classes you manage.
-            </CardDescription>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <CardTitle className="text-lg font-black uppercase tracking-tight flex items-center gap-2">
+                  <Building2 className="h-5 w-5 text-orange-500" />
+                  <span className="text-orange-900 dark:text-orange-100">Class In-Charge: Fee & Student Roster</span>
+                </CardTitle>
+                <CardDescription className="text-xs text-orange-700/70 dark:text-orange-300/70">
+                  Overview of student strength, fee collections, dues, and student details for your assigned classes.
+                </CardDescription>
+              </div>
+              <Link href="/dashboard/fees">
+                <Button variant="outline" size="sm" className="h-8 rounded-xl text-xs font-bold border-orange-200 dark:border-orange-800 bg-white dark:bg-slate-900 hover:bg-orange-50 dark:hover:bg-orange-950/40 text-orange-700 dark:text-orange-300">
+                  <span>Open Full Fee Hub</span>
+                  <ExternalLink className="h-3.5 w-3.5 ml-1.5" />
+                </Button>
+              </Link>
+            </div>
           </CardHeader>
           <CardContent className="p-6 md:p-8">
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -1207,20 +1344,39 @@ export function StaffSelfServiceDashboard() {
                     <div className="absolute top-0 right-0 p-4 opacity-5 pointer-events-none group-hover:opacity-10 transition-opacity group-hover:scale-110">
                       <Wallet className="h-16 w-16 text-orange-600" />
                     </div>
-                    <div className="relative z-10">
-                      <h4 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
-                        {cls.className || cls.name} <span className="text-orange-500">Sec {cls.section}</span>
-                      </h4>
-                      <div className="mt-4 space-y-3">
-                        <div className="flex justify-between items-center text-sm">
+                    <div className="relative z-10 space-y-3">
+                      <div className="flex items-start justify-between">
+                        <h4 className="text-lg font-black text-slate-900 dark:text-white uppercase tracking-tight">
+                          {cls.className || cls.name} <span className="text-orange-500">Sec {cls.section}</span>
+                        </h4>
+                        <Badge className="bg-orange-100 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border-none text-[10px] font-black uppercase">
+                          In-Charge
+                        </Badge>
+                      </div>
+                      <div className="space-y-2 text-sm pt-1">
+                        <div className="flex justify-between items-center">
                           <span className="text-slate-500 font-medium">Class Strength</span>
                           <span className="font-black text-slate-700 dark:text-slate-300">{stats.totalStudents} Students</span>
                         </div>
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-slate-500 font-medium">Total Fees Collected</span>
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500 font-medium">Fees Collected</span>
                           <span className="font-black text-emerald-600 dark:text-emerald-400">₹{stats.feesCollected.toLocaleString('en-IN')}</span>
                         </div>
+                        <div className="flex justify-between items-center">
+                          <span className="text-slate-500 font-medium">Outstanding Dues</span>
+                          <span className="font-black text-amber-600 dark:text-amber-400">₹{stats.totalDue.toLocaleString('en-IN')}</span>
+                        </div>
                       </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="w-full mt-2 h-8 rounded-xl text-xs font-bold border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/40"
+                        onClick={() => setSelectedClassForRoster(cls)}
+                      >
+                        <Eye className="h-3.5 w-3.5 mr-1.5" />
+                        View Student Roster ({stats.totalStudents})
+                      </Button>
                     </div>
                   </div>
                 );
@@ -1229,6 +1385,97 @@ export function StaffSelfServiceDashboard() {
           </CardContent>
         </Card>
       )}
+
+      {/* CLASS ROSTER MODAL FOR IN-CHARGE */}
+      <Dialog open={!!selectedClassForRoster} onOpenChange={(open) => !open && setSelectedClassForRoster(null)}>
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto rounded-3xl p-6">
+          <DialogHeader>
+            <div className="flex items-center gap-2">
+              <GraduationCap className="h-6 w-6 text-orange-500" />
+              <div>
+                <DialogTitle className="text-lg font-black uppercase">
+                  {selectedClassForRoster?.className || selectedClassForRoster?.name} Section {selectedClassForRoster?.section} — Student Roster
+                </DialogTitle>
+                <DialogDescription className="text-xs">
+                  Detailed student roster and fee payment status for this class.
+                </DialogDescription>
+              </div>
+            </div>
+          </DialogHeader>
+          <div className="mt-4 space-y-3">
+            {(() => {
+              if (!selectedClassForRoster) return null;
+              const classStudents = (students || []).filter((s) => s.classId === selectedClassForRoster.id);
+              if (classStudents.length === 0) {
+                return (
+                  <div className="p-8 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-900 border border-dashed">
+                    <GraduationCap className="h-8 w-8 mx-auto mb-2 opacity-40 text-orange-500" />
+                    <p className="text-xs font-bold">No students registered in this class yet.</p>
+                  </div>
+                );
+              }
+              return (
+                <div className="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase font-black text-[10px] tracking-wider border-b border-slate-200 dark:border-slate-800">
+                        <tr>
+                          <th className="px-4 py-3">Adm No / Roll</th>
+                          <th className="px-4 py-3">Student Name</th>
+                          <th className="px-4 py-3">Father / Guardian</th>
+                          <th className="px-4 py-3">Contact</th>
+                          <th className="px-4 py-3 text-right">Fee Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                        {classStudents.map((stu) => {
+                          const paid = ((stu as any).receipts || []).reduce((sum: number, r: any) => sum + (Number(r.amount) || 0), 0);
+                          const total = Number((stu as any).netFee || (stu as any).totalFee || (stu as any).annualFee || 0);
+                          const due = Math.max(0, total - paid);
+                          return (
+                            <tr key={stu.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                              <td className="px-4 py-3 font-mono font-bold text-slate-600 dark:text-slate-400">
+                                {stu.admissionNo || (stu as any).admissionNumber || (stu as any).rollNumber || '—'}
+                              </td>
+                              <td className="px-4 py-3 font-black text-slate-900 dark:text-white">
+                                {stu.name || (stu as any).studentName}
+                              </td>
+                              <td className="px-4 py-3 text-slate-600 dark:text-slate-300 font-medium">
+                                {stu.fatherName || '—'}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-slate-500">
+                                {(stu as any).phone || (stu as any).phoneNumber || (stu as any).emergencyContact || '—'}
+                              </td>
+                              <td className="px-4 py-3 text-right">
+                                {due <= 0 && total > 0 ? (
+                                  <Badge className="bg-emerald-500/15 text-emerald-600 border-none font-black text-[10px] uppercase">
+                                    Paid (₹{paid.toLocaleString('en-IN')})
+                                  </Badge>
+                                ) : due > 0 ? (
+                                  <div className="space-y-0.5">
+                                    <Badge className="bg-amber-500/15 text-amber-600 border-none font-black text-[10px] uppercase">
+                                      Due ₹{due.toLocaleString('en-IN')}
+                                    </Badge>
+                                    <div className="text-[10px] text-muted-foreground">Paid: ₹{paid.toLocaleString('en-IN')}</div>
+                                  </div>
+                                ) : (
+                                  <Badge className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-none font-bold text-[10px]">
+                                    ₹{paid.toLocaleString('en-IN')}
+                                  </Badge>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* PROOF / BILL PREVIEW DIALOG */}
       <Dialog open={!!selectedProofPreview} onOpenChange={(open) => !open && setSelectedProofPreview(null)}>

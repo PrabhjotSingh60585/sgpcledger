@@ -269,7 +269,6 @@ export function AddIncrementDialog({ employee }: { employee: Employee }) {
 
     setIsSaving(true);
     try {
-      const isAutoApproved = false; // By default requires administrative sanction approval
       const incrementRecord: Omit<Increment, 'id'> = {
         date: new Date().toISOString(),
         effectiveDate: new Date(effectiveDate).toISOString(),
@@ -297,15 +296,13 @@ export function AddIncrementDialog({ employee }: { employee: Employee }) {
         })),
         extraBenefitsTotal: totalExtraBenefits,
         newGrossAmount: revisedGrossPackage,
-        status: 'Pending',
-        isApproved: false,
       };
 
       await addEmployeeIncrement(employee.id, incrementRecord);
 
       toast({
-        title: 'Increment Logged (Pending Approval)',
-        description: `Logged proposed revision for ${employee.name}. Base salary remains ${currencyFormatter.format(employee.amount || 0)} until administrative approval is granted.`
+        title: 'Increment Recorded & Audited',
+        description: `${employee.name}'s revised base rate set to ${currencyFormatter.format(calculatedNewAmount)} with ${extraBenefits.length} extra benefits logged.`
       });
 
       setOpen(false);
@@ -1134,10 +1131,7 @@ export function IncrementHistoryDialog({ employee }: { employee: Employee }) {
   const handleApproveIncrement = async (incrementId: string) => {
     try {
       await approveEmployeeIncrement(employee.id, incrementId);
-      toast({ 
-        title: 'Increment Sanction Approved', 
-        description: 'Increment entry approved and employee base salary officially updated in the institutional registry.' 
-      });
+      toast({ title: 'Increment Sanction Approved', description: 'Increment entry marked approved in institutional registry.' });
     } catch (err: any) {
       toast({ variant: 'destructive', title: 'Approval Error', description: err.message || 'Failed to approve increment.' });
     }
