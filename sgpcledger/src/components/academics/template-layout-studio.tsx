@@ -31,20 +31,25 @@ export interface AcademicTemplate {
 }
 
 interface TemplateLayoutStudioProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  type: 'timetable' | 'diary' | 'id_card' | 'bus_pass' | 'certificate';
+  open?: boolean;
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onClose?: () => void;
+  type?: 'timetable' | 'diary' | 'id_card' | 'bus_pass' | 'certificate';
+  templateType?: 'timetable' | 'diary' | 'id_card' | 'bus_pass' | 'certificate';
   branchId?: string;
   onSelectTemplate?: (template: AcademicTemplate) => void;
 }
 
-export function TemplateLayoutStudio({
-  open,
-  onOpenChange,
-  type,
-  branchId,
-  onSelectTemplate,
-}: TemplateLayoutStudioProps) {
+export function TemplateLayoutStudio(props: TemplateLayoutStudioProps) {
+  const open = props.open ?? props.isOpen ?? false;
+  const onOpenChange = (isOpen: boolean) => {
+    if (props.onOpenChange) props.onOpenChange(isOpen);
+    if (!isOpen && props.onClose) props.onClose();
+  };
+  const effectiveType = props.type || props.templateType || 'id_card';
+  const branchId = props.branchId;
+  const onSelectTemplate = props.onSelectTemplate;
   const { toast } = useToast();
   const auth = useAuth();
 
@@ -76,7 +81,7 @@ export function TemplateLayoutStudio({
     setIsLoading(true);
     try {
       const token = await getAuthToken();
-      const res = await fetch(`/api/academics/templates?branchId=${branchId || ''}&type=${type}`, {
+      const res = await fetch(`/api/academics/templates?branchId=${branchId || ''}&type=${effectiveType}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -88,7 +93,7 @@ export function TemplateLayoutStudio({
     } finally {
       setIsLoading(false);
     }
-  }, [branchId, type, getAuthToken]);
+  }, [branchId, effectiveType, getAuthToken]);
 
   React.useEffect(() => {
     if (open) loadTemplates();
@@ -96,8 +101,8 @@ export function TemplateLayoutStudio({
 
   const openNewEditor = () => {
     setSelectedTemplate(null);
-    setFormName(`New ${type.toUpperCase()} Template`);
-    setFormLayout(type === 'id_card' || type === 'bus_pass' ? 'CR80_Card' : 'A4_Portrait');
+    setFormName(`New ${effectiveType.toUpperCase()} Template`);
+    setFormLayout(effectiveType === 'id_card' || effectiveType === 'bus_pass' ? 'CR80_Card' : 'A4_Portrait');
     setFormTitle('OFFICIAL INSTITUTIONAL TEMPLATE');
     setFormSubtitle('Sri Guru Ram Das Educational Trust');
     setFormBody('This certifies that {{name}} has been officially issued this document.');
@@ -136,7 +141,7 @@ export function TemplateLayoutStudio({
           templateId: selectedTemplate?.id,
           templateData: {
             name: formName.trim(),
-            type,
+            type: effectiveType,
             branchId: branchId || 'GLOBAL',
             layout: formLayout,
             primaryTitle: formTitle.trim(),
@@ -195,7 +200,7 @@ export function TemplateLayoutStudio({
                 <div>
                   <DialogTitle className="text-base font-black">Template & Layout Studio</DialogTitle>
                   <DialogDescription className="text-xs">
-                    Visual template designer and custom layouts for {type.replace('_', ' ').toUpperCase()}.
+                    Visual template designer and custom layouts for {(effectiveType || '').replace('_', ' ').toUpperCase()}.
                   </DialogDescription>
                 </div>
               </div>
