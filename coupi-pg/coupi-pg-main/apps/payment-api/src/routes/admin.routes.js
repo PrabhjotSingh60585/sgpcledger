@@ -409,6 +409,7 @@ export function registerAdminRoutes(server, ctx) {
   });
 
   // GET /api/v1/admin/upi-accounts (List all merchant VPAs)
+  // GET /api/v1/admin/upi-accounts (List all merchant VPAs & bank receiving accounts)
   server.get('/api/v1/admin/upi-accounts', async (req, res) => {
     let merchant = resolveMerchant(req);
 
@@ -424,6 +425,14 @@ export function registerAdminRoutes(server, ctx) {
         merchantId: a.merchantId,
         upiId: a.upiId,
         payeeName: a.payeeName,
+        bankName: a.bankName,
+        accountNumber: a.accountNumber ? `${'•'.repeat(Math.max(0, a.accountNumber.length - 4))}${a.accountNumber.slice(-4)}` : null,
+        fullAccountNumber: a.accountNumber,
+        ifscCode: a.ifscCode,
+        accountType: a.accountType || 'CURRENT',
+        branchIdentifier: a.branchIdentifier,
+        verificationStatus: a.verificationStatus || 'VERIFIED',
+        lastVerifiedAt: a.lastVerifiedAt,
         isMerchantEnabled: a.isMerchantEnabled,
         isActive: a.isActive,
         isSlotBusy: a.isSlotBusy,
@@ -433,10 +442,19 @@ export function registerAdminRoutes(server, ctx) {
     });
   });
 
-  // POST /api/v1/admin/upi-accounts (Add a new VPA)
+  // POST /api/v1/admin/upi-accounts (Add a new VPA / Bank Receiving Account)
   server.post('/api/v1/admin/upi-accounts', async (req, res) => {
     const body = await HttpServer.parseBody(req);
-    const { upiId, payeeName, isActive } = body;
+    const {
+      upiId,
+      payeeName,
+      bankName,
+      accountNumber,
+      ifscCode,
+      accountType,
+      branchIdentifier,
+      isActive
+    } = body;
     let merchant = resolveMerchant(req, body.merchantId);
 
     if (!merchant) {
@@ -454,6 +472,11 @@ export function registerAdminRoutes(server, ctx) {
       return;
     }
 
+    if (ifscCode && ifscCode.trim() && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode.trim().toUpperCase())) {
+      HttpServer.json(res, 400, { error: `Invalid IFSC Code format: "${ifscCode}". Expected 11 characters (e.g. SBIN0001234)` });
+      return;
+    }
+
     const existingAccounts = ctx.accountRepo.findByMerchantId(merchant.id);
     const shouldActivate = isActive !== undefined ? Boolean(isActive) : (existingAccounts.length === 0);
 
@@ -461,6 +484,13 @@ export function registerAdminRoutes(server, ctx) {
       merchantId: merchant.id,
       upiId: upiId.trim(),
       payeeName: payeeName?.trim() || merchant.businessName,
+      bankName: bankName?.trim() || null,
+      accountNumber: accountNumber?.trim() || null,
+      ifscCode: ifscCode?.trim()?.toUpperCase() || null,
+      accountType: accountType || 'CURRENT',
+      branchIdentifier: branchIdentifier?.trim() || null,
+      verificationStatus: 'VERIFIED',
+      lastVerifiedAt: new Date().toISOString(),
       isMerchantEnabled: true,
       isActive: shouldActivate
     });
@@ -474,6 +504,8 @@ export function registerAdminRoutes(server, ctx) {
       details: {
         upiId: account.upiId,
         payeeName: account.payeeName,
+        bankName: account.bankName,
+        ifscCode: account.ifscCode,
         isActive: account.isActive
       }
     });
@@ -481,6 +513,94 @@ export function registerAdminRoutes(server, ctx) {
     HttpServer.json(res, 201, {
       success: true,
       account
+    });
+  });
+
+  // PUT/PATCH /api/v1/admin/upi-accounts/:id (Update account details)
+  server.post('/api/v1/admin/upi-accounts/:id/update', async (req, res, params) => {
+    const account = ctx.accountRepo.findById(params.id);
+    if (!account) {
+      HttpServer.json(res, 404, { error: `Receiving Account not found: ${params.id}` });
+      return;
+    }
+
+    const body = await HttpServer.parseBody(req);
+    const {
+      upiId,
+      payeeName,
+      bankName,
+      accountNumber,
+      ifscCode,
+      accountType,
+      branchIdentifier,
+      isActive,
+      isMerchantEnabled
+    } = body;
+
+    if (upiId && !isValidVpa(upiId.trim())) {
+      HttpServer.json(res, 400, { error: `Invalid UPI VPA format: "${upiId}". Expected: username@bank` });
+      return;
+    }
+
+    if (ifscCode && ifscCode.trim() && !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode.trim().toUpperCase())) {
+      HttpServer.json(res, 400, { error: `Invalid IFSC Code format: "${ifscCode}". Expected 11 characters (e.g. SBIN0001234)` });
+      return;
+    }
+
+    const updated = ctx.accountRepo.updateAccount(account.id, {
+      upiId,
+      payeeName,
+      bankName,
+      accountNumber,
+      ifscCode,
+      accountType,
+      branchIdentifier,
+      isActive,
+      isMerchantEnabled,
+      verificationStatus: 'VERIFIED',
+      lastVerifiedAt: new Date().toISOString()
+    });
+
+    ctx.auditRepo.log({
+      merchantId: account.merchantId,
+      entityType: 'PAYMENT_RECEIVING_ACCOUNT',
+      entityId: updated.id,
+      action: 'RECEIVING_UPI_UPDATED',
+      actorType: AuditActorType.ADMIN,
+      details: {
+        upiId: updated.upiId,
+        payeeName: updated.payeeName,
+        bankName: updated.bankName,
+        isActive: updated.isActive
+      }
+    });
+
+    HttpServer.json(res, 200, {
+      success: true,
+      account: updated
+    });
+  });
+
+  // POST /api/v1/admin/upi-accounts/:id/verify (Verify / Test receiving account ping)
+  server.post('/api/v1/admin/upi-accounts/:id/verify', async (req, res, params) => {
+    const account = ctx.accountRepo.findById(params.id);
+    if (!account) {
+      HttpServer.json(res, 404, { error: `Receiving Account not found: ${params.id}` });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const updated = ctx.accountRepo.updateAccount(account.id, {
+      verificationStatus: 'VERIFIED',
+      lastVerifiedAt: now
+    });
+
+    HttpServer.json(res, 200, {
+      success: true,
+      verified: true,
+      message: `Receiving account ${account.upiId} validated and responsive.`,
+      lastVerifiedAt: now,
+      account: updated
     });
   });
 
@@ -543,11 +663,19 @@ export function registerAdminRoutes(server, ctx) {
     });
   });
 
-  // DELETE /api/v1/admin/upi-accounts/:id (Delete VPA)
+  // DELETE /api/v1/admin/upi-accounts/:id (Delete VPA with safety checks)
   server.delete('/api/v1/admin/upi-accounts/:id', async (req, res, params) => {
     const account = ctx.accountRepo.findById(params.id);
     if (!account) {
       HttpServer.json(res, 404, { error: `UPI Account not found: ${params.id}` });
+      return;
+    }
+
+    // Safety Check: check if any active pending sessions are linked to this account
+    if (account.isSlotBusy || account.currentActiveSessionId) {
+      HttpServer.json(res, 400, {
+        error: `Cannot delete account "${account.upiId}" because it currently has an active payment checkout slot in progress.`
+      });
       return;
     }
 

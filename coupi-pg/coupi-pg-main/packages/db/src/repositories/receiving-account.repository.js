@@ -31,10 +31,11 @@ export class ReceivingAccountRepository {
 
       const sql = `
         INSERT INTO payment_receiving_accounts (
-          id, merchant_id, upi_id, payee_name, is_merchant_enabled,
-          is_active, is_slot_busy, current_active_session_id, created_at, updated_at
+          id, merchant_id, upi_id, payee_name, bank_name, account_number, ifsc_code,
+          account_type, branch_identifier, verification_status, last_verified_at,
+          is_merchant_enabled, is_active, is_slot_busy, current_active_session_id, created_at, updated_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `;
 
       this.db.execute(sql, [
@@ -42,6 +43,13 @@ export class ReceivingAccountRepository {
         data.merchantId,
         data.upiId.trim(),
         data.payeeName.trim(),
+        data.bankName ? data.bankName.trim() : null,
+        data.accountNumber ? data.accountNumber.trim() : null,
+        data.ifscCode ? data.ifscCode.trim().toUpperCase() : null,
+        data.accountType || 'CURRENT',
+        data.branchIdentifier || null,
+        data.verificationStatus || 'VERIFIED',
+        data.lastVerifiedAt || now,
         isMerchantEnabled ? 1 : 0,
         isActive ? 1 : 0,
         0,
@@ -128,6 +136,13 @@ export class ReceivingAccountRepository {
       const now = new Date().toISOString();
       const upiId = data.upiId !== undefined ? data.upiId.trim() : existing.upiId;
       const payeeName = data.payeeName !== undefined ? data.payeeName.trim() : existing.payeeName;
+      const bankName = data.bankName !== undefined ? (data.bankName ? data.bankName.trim() : null) : existing.bankName;
+      const accountNumber = data.accountNumber !== undefined ? (data.accountNumber ? data.accountNumber.trim() : null) : existing.accountNumber;
+      const ifscCode = data.ifscCode !== undefined ? (data.ifscCode ? data.ifscCode.trim().toUpperCase() : null) : existing.ifscCode;
+      const accountType = data.accountType !== undefined ? data.accountType : existing.accountType;
+      const branchIdentifier = data.branchIdentifier !== undefined ? data.branchIdentifier : existing.branchIdentifier;
+      const verificationStatus = data.verificationStatus !== undefined ? data.verificationStatus : existing.verificationStatus;
+      const lastVerifiedAt = data.lastVerifiedAt !== undefined ? data.lastVerifiedAt : (data.verificationStatus === 'VERIFIED' ? now : existing.lastVerifiedAt);
       const isMerchantEnabled = data.isMerchantEnabled !== undefined ? Boolean(data.isMerchantEnabled) : existing.isMerchantEnabled;
 
       if (data.isActive === true) {
@@ -139,21 +154,27 @@ export class ReceivingAccountRepository {
 
         this.db.execute(`
           UPDATE payment_receiving_accounts
-          SET upi_id = ?, payee_name = ?, is_merchant_enabled = ?, is_active = 1, updated_at = ?
+          SET upi_id = ?, payee_name = ?, bank_name = ?, account_number = ?, ifsc_code = ?,
+              account_type = ?, branch_identifier = ?, verification_status = ?, last_verified_at = ?,
+              is_merchant_enabled = ?, is_active = 1, updated_at = ?
           WHERE id = ?
-        `, [upiId, payeeName, isMerchantEnabled ? 1 : 0, now, id]);
+        `, [upiId, payeeName, bankName, accountNumber, ifscCode, accountType, branchIdentifier, verificationStatus, lastVerifiedAt, isMerchantEnabled ? 1 : 0, now, id]);
       } else if (data.isActive === false) {
         this.db.execute(`
           UPDATE payment_receiving_accounts
-          SET upi_id = ?, payee_name = ?, is_merchant_enabled = ?, is_active = 0, updated_at = ?
+          SET upi_id = ?, payee_name = ?, bank_name = ?, account_number = ?, ifsc_code = ?,
+              account_type = ?, branch_identifier = ?, verification_status = ?, last_verified_at = ?,
+              is_merchant_enabled = ?, is_active = 0, updated_at = ?
           WHERE id = ?
-        `, [upiId, payeeName, isMerchantEnabled ? 1 : 0, now, id]);
+        `, [upiId, payeeName, bankName, accountNumber, ifscCode, accountType, branchIdentifier, verificationStatus, lastVerifiedAt, isMerchantEnabled ? 1 : 0, now, id]);
       } else {
         this.db.execute(`
           UPDATE payment_receiving_accounts
-          SET upi_id = ?, payee_name = ?, is_merchant_enabled = ?, updated_at = ?
+          SET upi_id = ?, payee_name = ?, bank_name = ?, account_number = ?, ifsc_code = ?,
+              account_type = ?, branch_identifier = ?, verification_status = ?, last_verified_at = ?,
+              is_merchant_enabled = ?, updated_at = ?
           WHERE id = ?
-        `, [upiId, payeeName, isMerchantEnabled ? 1 : 0, now, id]);
+        `, [upiId, payeeName, bankName, accountNumber, ifscCode, accountType, branchIdentifier, verificationStatus, lastVerifiedAt, isMerchantEnabled ? 1 : 0, now, id]);
       }
 
       return this.findById(id);
@@ -228,6 +249,13 @@ export class ReceivingAccountRepository {
       merchantId: row.merchant_id,
       upiId: row.upi_id,
       payeeName: row.payee_name,
+      bankName: row.bank_name || null,
+      accountNumber: row.account_number || null,
+      ifscCode: row.ifsc_code || null,
+      accountType: row.account_type || 'CURRENT',
+      branchIdentifier: row.branch_identifier || null,
+      verificationStatus: row.verification_status || 'VERIFIED',
+      lastVerifiedAt: row.last_verified_at ? new Date(row.last_verified_at) : null,
       isMerchantEnabled: Boolean(row.is_merchant_enabled !== undefined ? row.is_merchant_enabled : 1),
       isActive: Boolean(row.is_active),
       isSlotBusy: Boolean(row.is_slot_busy),
