@@ -1,1 +1,6 @@
-{"buildCommand":"cd sgpcledger && npm run build:vercel","framework":"nextjs","installCommand":"cd sgpcledger && npm install","outputDirectory":"sgpcledger/.next"}
+{
+  "framework": "nextjs",
+  "installCommand": "cd sgpcledger && npm install --no-audit --no-fund",
+  "buildCommand": "cd sgpcledger && npm run build:vercel",
+  "outputDirectory": "sgpcledger/.next"
+}
