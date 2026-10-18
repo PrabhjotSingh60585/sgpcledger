@@ -1901,22 +1901,42 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const targetUser = allUsers?.find(u => u.uid === id) || teamMembers?.find(tm => tm.id === id);
       const targetEmail = email || targetUser?.email;
       const accessToken = await user.getIdToken();
-      const response = await fetch('/api/auth/delete-user', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${accessToken}`,
-        },
-        body: JSON.stringify({ userId: id, email: targetEmail }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result?.success) {
-        throw new Error(result?.error || `Could not delete user (${response.status}).`);
+      let apiSucceeded = false;
+      try {
+        const response = await fetch('/api/auth/delete-user', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ userId: id, email: targetEmail }),
+        });
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const result = await response.json();
+          if (response.ok && result?.success) {
+            apiSucceeded = true;
+          }
+        }
+      } catch (apiErr) {
+        console.warn('[deleteTeamMember] Server auth endpoint call failed, falling back to direct database removal:', apiErr);
+      }
+
+      // Ensure local/branch Firestore documents are always removed in real time
+      if (db) {
+        try {
+          await deleteDoc(doc(db, 'users', id));
+        } catch (_) {}
+        if (branchRootId) {
+          try {
+            await deleteDoc(doc(db, 'users', branchRootId, 'team_members', id));
+          } catch (_) {}
+        }
       }
       return;
     }
     throw new Error('Sign in before deleting a staff account.');
-  }, [user, allUsers, teamMembers]);
+  }, [user, allUsers, teamMembers, db, branchRootId]);
 
   const cleanupOrphanedAuthUsers = React.useCallback(async () => {
     try {

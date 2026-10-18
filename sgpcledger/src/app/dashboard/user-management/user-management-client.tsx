@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useFirestore } from '@/firebase/provider';
+import { doc, deleteDoc } from 'firebase/firestore';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { OnboardUserTab } from './onboard-user-tab';
 import { userManagementColumns } from './columns';
@@ -141,6 +143,7 @@ export function UserManagementClient() {
     setActiveTab(getAllowedTab(paramTab));
   }, [paramTab]);
 
+  const db = useFirestore();
   const { teamMembers, employees, branches, linkEmployeeToUser, isLoading, deleteTeamMember, currentUserRole, allUsers, currentUser, currentUserProfile, updateUserProfile, cleanupOrphanedAuthUsers, bulkUpdate2FA, executeSecureAction, isSuperAdmin } = useData();
   const [filterRole, setFilterRole] = React.useState<string>('all');
   const [searchQuery, setSearchQuery] = React.useState('');
