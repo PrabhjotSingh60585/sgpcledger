@@ -30,6 +30,12 @@ export async function POST(request: Request) {
     const { keyId, keySecret, branchId, enabled = true, testMode, instituteName } = body;
 
     const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json(
+        { success: false, error: 'Database service is currently unavailable.' },
+        { status: 503 }
+      );
+    }
     const docRef = db.collection('system_settings').doc('razorpay_config');
     const snap = await docRef.get();
     const existing = snap.exists ? snap.data() || {} : {};

@@ -42,9 +42,32 @@ export async function POST(request: Request) {
     }
 
     const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json(
+        { success: false, error: 'Database service is currently unavailable.' },
+        { status: 503 }
+      );
+    }
     const now = new Date().toISOString();
     const numAmount = parseFloat(amount);
     const receiptNo = `RZP-${paymentId.slice(-6).toUpperCase()}`;
+
+    // Check for idempotency: if already processed, return existing receipt without duplicate ledger creation
+    const existingPaymentSnap = await db.collection('online_fee_payments')
+      .where('razorpayPaymentId', '==', paymentId)
+      .limit(1)
+      .get();
+
+    if (!existingPaymentSnap.empty) {
+      const existingDoc = existingPaymentSnap.docs[0].data();
+      return NextResponse.json({
+        success: true,
+        message: 'Payment already processed and verified.',
+        receiptId: existingDoc.receiptId,
+        receiptNo: `RZP-${paymentId.slice(-6).toUpperCase()}`,
+        paymentId,
+      });
+    }
 
     // 1. Prepare fee items breakdown if provided, otherwise default to Tuition Fee
     const items = Array.isArray(feeHeads) && feeHeads.length > 0
@@ -76,8 +99,11 @@ export async function POST(request: Request) {
     };
     await receiptRef.set(receiptData);
 
-    // 3. Post into online_fee_payments
-    const paymentRef = db.collection('online_fee_payments').doc();
+    // 3. Post/update into online_fee_payments
+    const pendingDocRef = db.collection('online_fee_payments').doc(`rzp_${orderId}`);
+    const pendingSnap = await pendingDocRef.get();
+    const paymentRef = pendingSnap.exists ? pendingDocRef : db.collection('online_fee_payments').doc(`rzp_${paymentId}`);
+
     const paymentData = {
       id: paymentRef.id,
       studentId,
@@ -85,6 +111,7 @@ export async function POST(request: Request) {
       admissionNo: admissionNo || '',
       branchId: branchId || '',
       amount: numAmount,
+      amountPaise: Math.round(numAmount * 100),
       utrNumber: paymentId,
       payerName: payerName.trim() || studentName || 'Parent',
       payerPhone: payerPhone.trim(),
@@ -97,11 +124,11 @@ export async function POST(request: Request) {
       verifiedBy: 'Razorpay Automated Gateway',
       verifiedAt: now,
       receiptId: receiptRef.id,
-      createdAt: now,
       period: period || 'Current Cycle',
       narration: `Razorpay Online Instant Collection (ID: ${paymentId})`,
+      updatedAt: now,
     };
-    await paymentRef.set(paymentData);
+    await paymentRef.set(paymentData, { merge: true });
 
     return NextResponse.json({
       success: true,

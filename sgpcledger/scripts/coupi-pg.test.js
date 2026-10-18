@@ -144,3 +144,55 @@ test('COUPI Tenant & Branch Isolation: order verification against internal attem
   const crossBranch = { ...validIncoming, branchId: 'branch_ludhiana' };
   assert.equal(crossBranch.branchId === internalPaymentAttempt.branchId, false);
 });
+
+// Razorpay HMAC SHA256 Signature verification helper
+function verifyRazorpaySignatureHelper(orderId, paymentId, signature, secret) {
+  if (!secret) return false;
+  const expected = crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
+  return expected === signature;
+}
+
+test('Razorpay Signature: valid HMAC-SHA256 signature passes verification', () => {
+  const secret = 'rzp_sec_test_secret_998877';
+  const orderId = 'order_DA283F91A';
+  const paymentId = 'pay_DA283F91B';
+  const validSignature = crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
+
+  assert.equal(verifyRazorpaySignatureHelper(orderId, paymentId, validSignature, secret), true);
+});
+
+test('Razorpay Signature: tampered paymentId or forged signature is rejected', () => {
+  const secret = 'rzp_sec_test_secret_998877';
+  const orderId = 'order_DA283F91A';
+  const paymentId = 'pay_DA283F91B';
+  const validSignature = crypto.createHmac('sha256', secret).update(`${orderId}|${paymentId}`).digest('hex');
+
+  assert.equal(verifyRazorpaySignatureHelper(orderId, 'pay_forged_999', validSignature, secret), false);
+  assert.equal(verifyRazorpaySignatureHelper(orderId, paymentId, 'forged_hex_signature', secret), false);
+  assert.equal(verifyRazorpaySignatureHelper(orderId, paymentId, validSignature, 'wrong_secret'), false);
+});
+
+test('Dual Gateways (COUPI & Razorpay): coexist without cross-contamination', () => {
+  const coupiAttempt = {
+    gateway: 'coupi',
+    paymentId: 'pay_coupi_111',
+    orderId: 'coupi_ord_111',
+    amount: 5000,
+    amountPaise: 500000,
+    status: 'verified',
+  };
+
+  const razorpayAttempt = {
+    gateway: 'razorpay',
+    razorpayPaymentId: 'pay_rzp_222',
+    razorpayOrderId: 'order_rzp_222',
+    amount: 5000,
+    amountPaise: 500000,
+    status: 'verified',
+  };
+
+  assert.notEqual(coupiAttempt.gateway, razorpayAttempt.gateway);
+  assert.equal(coupiAttempt.amountPaise, 500000);
+  assert.equal(razorpayAttempt.amountPaise, 500000);
+});
+

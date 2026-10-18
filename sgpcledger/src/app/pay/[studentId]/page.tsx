@@ -54,6 +54,9 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
   const [razorpayEnabled, setRazorpayEnabled] = useState<boolean>(true);
   const [isRazorpayProcessing, setIsRazorpayProcessing] = useState(false);
 
+  // Gateway tabs selection state
+  const [activePaymentTab, setActivePaymentTab] = useState<string>('razorpay');
+
   // COUPI PG Gateway state
   const [coupiEnabled, setCoupiEnabled] = useState<boolean>(false);
   const [coupiTestMode, setCoupiTestMode] = useState<boolean>(true);
@@ -145,6 +148,7 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
               setCoupiTestMode(coupiData.testMode ?? true);
               setCoupiLabel(coupiData.paymentMethodLabel || 'Zero-Fee Sovereign UPI (COUPI)');
               setCoupiCheckoutUrl(coupiData.checkoutUrl || '');
+              setActivePaymentTab('coupi');
             }
           }
         } catch (_) {}
@@ -622,7 +626,7 @@ export default function PaymentPage({ params }: { params: Promise<{ studentId: s
         <div className="space-y-3">
           <Label className="text-[10px] font-black uppercase tracking-widest text-slate-400 pl-1">Step 2: Choose Payment Method</Label>
           
-          <Tabs defaultValue={coupiEnabled ? "coupi" : "razorpay"} className="w-full">
+          <Tabs value={activePaymentTab} onValueChange={setActivePaymentTab} className="w-full">
             <TabsList className={`grid ${coupiEnabled ? 'grid-cols-3' : 'grid-cols-2'} h-14 bg-slate-900 border border-slate-800/80 p-1.5 rounded-2xl`}>
               {coupiEnabled && (
                 <TabsTrigger 
