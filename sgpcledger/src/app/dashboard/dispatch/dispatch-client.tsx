@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, isValid } from 'date-fns';
-import { FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, Inbox, Send, LayoutGrid, ClipboardCheck, ClipboardList, ArrowRight, Mail, AlertTriangle, Loader2, Cloud, Calendar, AlertCircle, RefreshCw, Upload, CheckCircle2, Building2, MailOpen, QrCode, ExternalLink, Sparkles } from 'lucide-react';
+import { FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, Inbox, Send, LayoutGrid, ClipboardCheck, ClipboardList, ArrowRight, Mail, AlertTriangle, Loader2, Cloud, Calendar, AlertCircle, RefreshCw, Upload, CheckCircle2, Building2, MailOpen, QrCode, ExternalLink, Sparkles, ShieldCheck } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { LetterEditor } from './letter-editor';
 import { useToast } from '@/hooks/use-toast';
