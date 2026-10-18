@@ -20,10 +20,18 @@ import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-d
 import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
 import PendingSalaryTab from './pending-salary-tab';
 import Link from 'next/link';
-import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet, Fingerprint } from 'lucide-react';
+import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet, Fingerprint, PanelRightClose, SlidersHorizontal, ChevronRight } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from '@/components/ui/sheet';
 import Image from 'next/image';
 import { isPdf, openDocument } from '@/lib/utils';
 import { format } from 'date-fns';
@@ -43,6 +51,7 @@ export default function SalaryManagementPage() {
   const [selectedSalaryId, setSelectedSalaryId] = React.useState<string | null>(null);
   
   const [salaryToEditId, setSalaryToEditId] = React.useState<string | null>(null);
+  const [isPendingSalarySlideOpen, setIsPendingSalarySlideOpen] = React.useState(false);
 
   // Reactively set default tab once role resolves from context (handles late hydration)
   React.useEffect(() => {
@@ -152,6 +161,32 @@ export default function SalaryManagementPage() {
         </div>
         
         <div className="flex flex-wrap items-center gap-2.5">
+            <Sheet open={isPendingSalarySlideOpen} onOpenChange={setIsPendingSalarySlideOpen}>
+                <SheetTrigger asChild>
+                    <Button
+                        variant="outline"
+                        className="h-9 rounded-xl font-black text-xs gap-1.5 border-emerald-600/40 text-emerald-800 bg-emerald-50/70 hover:bg-emerald-100 shadow-sm transition-all active:scale-95 group"
+                    >
+                        <FileSpreadsheet className="h-4 w-4 text-emerald-600 group-hover:scale-110 transition-transform" />
+                        <span>Pending Salary</span>
+                        <span className="text-[10px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-emerald-600 text-white ml-0.5">
+                            Slide
+                        </span>
+                    </Button>
+                </SheetTrigger>
+                <SheetContent
+                    side="right"
+                    className="w-full sm:max-w-4xl lg:max-w-6xl xl:max-w-7xl p-0 overflow-y-auto bg-slate-50 dark:bg-slate-950 border-l border-emerald-500/20 shadow-2xl z-50"
+                >
+                    <SheetHeader className="sr-only">
+                        <SheetTitle>Pending Salary Desk</SheetTitle>
+                        <SheetDescription>Slide-out pending salary records and audit proforma</SheetDescription>
+                    </SheetHeader>
+                    <div className="p-4 sm:p-6 lg:p-8">
+                        <PendingSalaryTab isSlideOver={true} onClose={() => setIsPendingSalarySlideOpen(false)} />
+                    </div>
+                </SheetContent>
+            </Sheet>
             <PendingSalaryDialog />
             <ImportSalaryDialog
                 onImportSuccess={() => {

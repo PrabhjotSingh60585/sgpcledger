@@ -45,6 +45,7 @@ import {
   HandCoins,
   ShieldCheck,
   ExternalLink,
+  X,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import * as XLSX from 'xlsx';
@@ -84,7 +85,13 @@ export interface PendingSalaryRow {
   ifscCode: string;
 }
 
-export default function PendingSalaryTab() {
+export default function PendingSalaryTab({
+  isSlideOver = false,
+  onClose,
+}: {
+  isSlideOver?: boolean;
+  onClose?: () => void;
+} = {}) {
   const {
     employees,
     salaries,
@@ -595,6 +602,17 @@ export default function PendingSalaryTab() {
               >
                 <Download className="h-4 w-4" /> Export Proforma (.xlsx)
               </Button>
+              {onClose && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onClose}
+                  className="h-10 w-10 rounded-xl text-white hover:bg-white/20 ml-1"
+                  title="Close Slide Panel"
+                >
+                  <X className="h-5 w-5" />
+                </Button>
+              )}
             </div>
           </div>
         </CardHeader>
