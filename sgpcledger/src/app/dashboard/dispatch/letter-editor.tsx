@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Bold, Italic, Underline, AlignLeft, AlignCenter, AlignJustify, Printer, Save, RotateCcw, List, ListOrdered, AlignRight, Settings2, Type, MoveVertical, CalendarIcon, User, FileText, Hash, CalendarDays, X } from 'lucide-react';
 import type { DispatchLetter } from '@/lib/types';
