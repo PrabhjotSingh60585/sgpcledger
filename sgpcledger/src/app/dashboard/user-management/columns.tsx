@@ -26,7 +26,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Trash2, KeyRound, CheckCircle2, FileText, ShieldCheck, ShieldAlert, Link2, Search } from 'lucide-react';
+import { Trash2, KeyRound, CheckCircle2, FileText, ShieldCheck, ShieldAlert, Link2, Search, UserX, UserCheck } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { EmployeeDocumentsDialog } from '@/components/staff-documents/employee-documents-dialog';
@@ -264,7 +264,8 @@ export const userManagementColumns = (
   branches: Branch[] = [],
   onLinkEmployeeToUser?: (employeeId: string, userId: string) => Promise<void>,
   currentUserRole?: string,
-  currentUserBranchId?: string
+  currentUserBranchId?: string,
+  onToggleStatus?: (memberId: string, currentStatus: string) => Promise<void>
 ): ColumnDef<TeamMember>[] => [
   {
     accessorKey: 'name',
@@ -450,6 +451,25 @@ export const userManagementColumns = (
             }
           />
           <EditUserDialog member={member} />
+          {onToggleStatus && (
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => onToggleStatus(member.id, member.status || 'active')}
+              className={`h-8 w-8 rounded-xl shadow-sm transition-all ${
+                member.status === 'suspended'
+                  ? 'border-emerald-500/50 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 dark:hover:bg-emerald-950/40'
+                  : 'border-amber-500/50 text-amber-600 hover:bg-amber-50 hover:text-amber-700 dark:hover:bg-amber-950/40'
+              }`}
+              title={member.status === 'suspended' ? 'Activate / Enable Account' : 'Disable / Suspend Account'}
+            >
+              {member.status === 'suspended' ? (
+                <UserCheck className="h-4 w-4" />
+              ) : (
+                <UserX className="h-4 w-4" />
+              )}
+            </Button>
+          )}
           <EditUserPasswordDialog member={member} />
           <AlertDialog>
             <AlertDialogTrigger asChild>

@@ -126,6 +126,7 @@ export interface SecurePdfOptions {
   approvalRemarks?: string;
   institutionName?: string;
   metadata?: Record<string, any>;
+  suppressTopStamp?: boolean;
 }
 
 export async function generateSecurePdf(
@@ -197,15 +198,17 @@ export async function generateSecurePdf(
       docInstance.text('SCAN TO VERIFY', pageWidth - 37.5, 64, { align: 'center' });
       docInstance.text(`ID: ${docId.substring(0, 8).toUpperCase()}`, pageWidth - 37.5, 68, { align: 'center' });
       
-      // Security Meta & Real-time Verification Text
-      docInstance.setFontSize(7.5);
-      docInstance.setTextColor(70, 80, 95);
-      
-      const approvalTag = options.approvalStatus || (options.isApproved ? 'Branch Approved' : 'Real-Time Tracked');
-      
-      docInstance.text(`SGPC SECURE DOC ID: ${docId}`, 30, 20);
-      docInstance.text(`BRANCH: ${branchDisplay}`, 30, 29);
-      docInstance.text(`STATUS: [${approvalTag}]  |  DATE: ${new Date(timestamp).toLocaleString('en-IN')}`, 30, 38);
+      // Security Meta & Real-time Verification Text (only if not suppressed by custom document headers)
+      if (!options.suppressTopStamp) {
+        docInstance.setFontSize(7.5);
+        docInstance.setTextColor(70, 80, 95);
+        
+        const approvalTag = options.approvalStatus || (options.isApproved ? 'Branch Approved' : 'Real-Time Tracked');
+        
+        docInstance.text(`SGPC SECURE DOC ID: ${docId}`, 30, 20);
+        docInstance.text(`BRANCH: ${branchDisplay}`, 30, 29);
+        docInstance.text(`STATUS: [${approvalTag}]  |  DATE: ${new Date(timestamp).toLocaleString('en-IN')}`, 30, 38);
+      }
     }
     
     // Save log to Firestore collection 'secure_documents' (dual strategy: client-side + server API fallback)

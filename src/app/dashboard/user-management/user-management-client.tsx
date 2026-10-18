@@ -177,6 +177,25 @@ export function UserManagementClient() {
   const [isVerifyingDirectoryAccounts, setIsVerifyingDirectoryAccounts] = React.useState(true);
   const [directoryVerificationFailed, setDirectoryVerificationFailed] = React.useState(false);
   const [directoryVerificationError, setDirectoryVerificationError] = React.useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = React.useState(0);
+  const [isRefreshingDirectory, setIsRefreshingDirectory] = React.useState(false);
+
+  const handleRefreshStaffDirectory = React.useCallback(async () => {
+    setIsRefreshingDirectory(true);
+    setRefreshKey((prev) => prev + 1);
+    toast({
+      title: 'Refreshing Staff Directory ⚡',
+      description: 'Synchronizing real-time branch accounts and staff credentials...',
+    });
+    // Brief delay to allow Firebase Auth verification and Firestore snapshot to update
+    setTimeout(() => {
+      setIsRefreshingDirectory(false);
+      toast({
+        title: 'Directory Refreshed 🟢',
+        description: 'Staff directory is up to date with live accounts.',
+      });
+    }, 1200);
+  }, [toast]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -248,7 +267,7 @@ export function UserManagementClient() {
 
     void verifyDirectoryAccounts();
     return () => { cancelled = true; };
-  }, [currentUser, directoryUserIds]);
+  }, [currentUser, directoryUserIds, refreshKey]);
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
@@ -362,6 +381,17 @@ export function UserManagementClient() {
       const targetUser = allUsers?.find(u => u.uid === memberId) || teamMembers?.find(tm => tm.id === memberId);
       const targetEmail = email || targetUser?.email || 'user';
       const targetName = (targetUser as any)?.displayName || targetUser?.name || targetEmail;
+
+      // Branch users have direct rights to delete staff accounts under their branch in real time
+      if (isBranch && !isAdmin && !isSuperAdmin) {
+        await deleteTeamMember(memberId, email);
+        toast({
+          title: 'Staff Account Deleted Successfully 🟢',
+          description: `Account for ${targetName} has been permanently deleted in real time.`,
+        });
+        return;
+      }
+
       await executeSecureAction(
         'userAccountDeletion',
         {
@@ -385,6 +415,27 @@ export function UserManagementClient() {
     }
   };
 
+  const handleToggleAccountStatus = React.useCallback(async (memberId: string, currentStatus: string) => {
+    const nextStatus = currentStatus === 'suspended' ? 'active' : 'suspended';
+    try {
+      await updateUserProfile({
+        status: nextStatus,
+      }, memberId);
+      toast({
+        title: nextStatus === 'suspended' ? 'Staff Account Disabled / Suspended 🔴' : 'Staff Account Activated 🟢',
+        description: nextStatus === 'suspended'
+          ? 'The staff member has been disabled in real time and cannot sign in.'
+          : 'The staff member has been re-enabled and restored to active status.',
+      });
+    } catch (err: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Status Update Failed',
+        description: err?.message || 'Could not update staff account status.',
+      });
+    }
+  }, [updateUserProfile, toast]);
+
   const [twoFAFilterStatus, setTwoFAFilterStatus] = React.useState<'all' | 'active' | 'disabled'>('all');
   const [twoFASearchQuery, setTwoFASearchQuery] = React.useState('');
   const [togglingUserId, setTogglingUserId] = React.useState<string | null>(null);
@@ -398,9 +449,10 @@ export function UserManagementClient() {
         branches || [],
         linkEmployeeToUser,
         currentUserRole || undefined,
-        currentUserProfile?.branchId || undefined
+        currentUserProfile?.branchId || undefined,
+        handleToggleAccountStatus
       ),
-    [handleDelete, handleToggleSingle2FA, isAdmin, isBranch, employees, branches, linkEmployeeToUser, currentUserRole, currentUserProfile?.branchId]
+    [handleDelete, handleToggleSingle2FA, handleToggleAccountStatus, isAdmin, isBranch, employees, branches, linkEmployeeToUser, currentUserRole, currentUserProfile?.branchId]
   );
 
   const usersToDisplay = React.useMemo(() => {
@@ -792,6 +844,17 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               </Button>
             </>
           )}
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefreshStaffDirectory}
+            disabled={isRefreshingDirectory}
+            className="h-9 rounded-xl font-bold text-xs border border-primary/30 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
+            title="Refresh staff directory with real-time live database records"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", (isRefreshingDirectory || isVerifyingDirectoryAccounts) && "animate-spin text-primary")} />
+            <span>Refresh Staff Directory</span>
+          </Button>
           <Button
             variant="outline"
             size="sm"

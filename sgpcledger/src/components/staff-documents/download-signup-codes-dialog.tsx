@@ -179,16 +179,38 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     }
   };
 
-  // Helper to resolve branch name
+  // Helper to resolve branch name in full (never incomplete or raw UIDs)
   const getBranchLabel = (branchId?: string, emp?: Employee): string => {
-    if (!branchId) return 'SGPC Branch';
-    const found = branches.find((b) => b.id === branchId || b.branchId === branchId);
-    if (found) return found.branchName || found.name || found.id;
-    if (emp?.signupCode) {
-      const prefix = emp.signupCode.replace(/\d+$/, '');
-      if (prefix) return `Branch (${prefix})`;
+    // Check known branch UIDs / email identifiers first for canonical institutional names
+    const checkId = branchId || emp?.branchId;
+    if (
+      checkId === 'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2' ||
+      checkId === 'babaajapalsingh@gmail.com' ||
+      checkId === 'babaajapalsingh@gamil.com' ||
+      emp?.signupCode?.toUpperCase().startsWith('YORU') ||
+      emp?.signupCode?.toUpperCase().startsWith('BAS')
+    ) {
+      return 'Baba Ajapal Singh Khalsa Public School, Nabha';
     }
-    return branchId;
+
+    if (currentUserProfile?.branchName && (checkId === userBranchId || !checkId)) {
+      return currentUserProfile.branchName;
+    }
+
+    if (!checkId) {
+      return currentUserProfile?.branchName || 'Baba Ajapal Singh Khalsa Public School, Nabha';
+    }
+
+    const found = branches.find((b) => b.id === checkId || b.branchId === checkId);
+    if (found && (found.branchName || found.name)) {
+      return (found.branchName || found.name) as string;
+    }
+
+    if (currentUserProfile?.branchName) {
+      return currentUserProfile.branchName;
+    }
+
+    return 'Baba Ajapal Singh Khalsa Public School, Nabha';
   };
 
   // 1. Bulk PDF Export (Comprehensive tabular report)
@@ -240,8 +262,8 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
       doc.setFontSize(10);
       doc.text(`Scope / Branch: ${branchLabel}`, 40, 80);
       doc.text(`Generated On: ${todayStr}`, 40, 95);
-      doc.text(`Total Records: ${targetEmployees.length}`, 700, 80);
-      doc.text(`Authorized Officer: ${currentUserProfile?.displayName || currentUser?.email || 'Administrator'}`, 700, 95);
+      doc.text(`Total Records: ${targetEmployees.length}`, 620, 80);
+      doc.text(`Authorized Officer: ${currentUserProfile?.displayName || currentUser?.email || 'Administrator'}`, 620, 95);
 
       const tableHead = [
         [
@@ -249,7 +271,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
           'Full Name',
           'Designation',
           'Branch / School Name',
-          'Staff Unique ID',
+          'Staff Unique ID / Code',
           'Staff Signup Code',
           'Registration Status',
         ],
@@ -257,7 +279,8 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
 
       const tableBody = targetEmployees.map((emp, index) => {
         const branchName = getBranchLabel(emp.branchId, emp);
-        const staffUniqueId = emp.employeeId || emp.staffId || (emp.srNo ? `#${emp.srNo}` : emp.id.slice(0, 8));
+        // User instruction: unique code is the unique id as well
+        const staffUniqueId = emp.signupCode || emp.employeeId || emp.staffId || (emp.srNo ? `#${emp.srNo}` : emp.id.slice(0, 8));
         const code = emp.signupCode || 'PENDING';
         const regStatus = emp.status === 'Inactive' ? 'Inactive' : (emp.signupStatus || (emp.userId ? 'Registered' : 'Not Registered'));
 
@@ -321,7 +344,12 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
           'Staff Signup Codes Register',
           currentUser?.uid || 'Unknown',
           userBranchId || 'Unknown',
-          { approvalStatus: 'Approved' }
+          {
+            approvalStatus: 'Approved',
+            branchName: branchLabel,
+            institutionName: branchLabel,
+            suppressTopStamp: true,
+          }
         );
       } catch (_) {}
 
@@ -363,7 +391,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     const slipsHtml = targetEmployees
       .map((emp) => {
         const branchName = getBranchLabel(emp.branchId, emp);
-        const staffUniqueId = emp.employeeId || emp.staffId || (emp.srNo ? `#${emp.srNo}` : emp.id.slice(0, 8));
+        const staffUniqueId = emp.signupCode || emp.employeeId || emp.staffId || (emp.srNo ? `#${emp.srNo}` : emp.id.slice(0, 8));
         const code = emp.signupCode || 'PENDING';
         const regStatus = emp.status === 'Inactive' ? 'Inactive' : (emp.signupStatus || (emp.userId ? 'Registered' : 'Not Registered'));
 
@@ -385,7 +413,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
               <span class="val">${emp.designation || 'Staff'}</span>
             </div>
             <div class="field-row">
-              <span class="label">Existing Staff Unique ID:</span>
+              <span class="label">Staff Unique ID / Code:</span>
               <span class="val mono">${staffUniqueId}</span>
             </div>
             <div class="field-row">
@@ -643,7 +671,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
                 <th className="p-2.5 text-left font-bold">Full Name</th>
                 <th className="p-2.5 text-left font-bold">Designation</th>
                 <th className="p-2.5 text-left font-bold">Branch / School</th>
-                <th className="p-2.5 text-left font-bold">Staff Unique ID</th>
+                <th className="p-2.5 text-left font-bold">Staff Unique ID / Code</th>
                 <th className="p-2.5 text-center font-bold">Signup Code</th>
                 <th className="p-2.5 text-center font-bold">Status</th>
                 <th className="p-2.5 text-center font-bold">Slip</th>
@@ -661,7 +689,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
                   const isChecked = selectedEmployeeIds.has(emp.id);
                   const branchName = getBranchLabel(emp.branchId, emp);
                   const staffUniqueId =
-                    emp.employeeId || emp.staffId || (emp.srNo ? `#${emp.srNo}` : emp.id.slice(0, 8));
+                    emp.signupCode || emp.employeeId || emp.staffId || (emp.srNo ? `#${emp.srNo}` : emp.id.slice(0, 8));
                   const code = emp.signupCode || 'PENDING';
                   const regStatus =
                     emp.status === 'Inactive'
