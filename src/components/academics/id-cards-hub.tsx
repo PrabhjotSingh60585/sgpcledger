@@ -953,8 +953,11 @@ export function IdCardsHub() {
 
       {/* Template Layout Studio */}
       <TemplateLayoutStudio
+        open={isTemplateOpen}
         isOpen={isTemplateOpen}
+        onOpenChange={setIsTemplateOpen}
         onClose={() => setIsTemplateOpen(false)}
+        type="id_card"
         templateType="id_card"
         onSelectTemplate={(tpl) => {
           toast({

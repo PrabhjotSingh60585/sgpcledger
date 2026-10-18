@@ -940,8 +940,11 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
 
       {/* Template Layout Studio */}
       <TemplateLayoutStudio
+        open={isTemplateStudioOpen}
         isOpen={isTemplateStudioOpen}
+        onOpenChange={setIsTemplateStudioOpen}
         onClose={() => setIsTemplateStudioOpen(false)}
+        type="certificate"
         templateType="certificate"
         onSelectTemplate={(tpl) => {
           toast({
