@@ -75,12 +75,11 @@ export default function SalaryManagementPage() {
   const tabs = React.useMemo(() => {
     const can = (perm: string) => hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
-    // Central administrators: Final Review, Salary Audit, Staff Data, Salary Setup, Attendance, Calculator, Drafts, Pending Salary
+    // Central administrators: Final Review, Salary Audit, Staff Data, Salary Setup, Attendance, Calculator, Drafts
     if (isAdmin) {
       return [
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
-        { value: 'pending-salary', label: 'Pending Salary', icon: FileSpreadsheet },
         { value: 'employees', label: 'Staff Data', icon: Users },
         { value: 'setup', label: 'Salary Setup', icon: Settings2 },
         { value: 'attendance', label: 'Attendance', icon: Clock },
@@ -95,7 +94,6 @@ export default function SalaryManagementPage() {
         { value: 'process', label: 'Calculator', icon: Calculator },
         { value: 'drafts', label: 'My Drafts', icon: FileText },
         { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
-        { value: 'pending-salary', label: 'Pending Salary', icon: FileSpreadsheet },
         { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ];
     } else {
@@ -106,7 +104,6 @@ export default function SalaryManagementPage() {
         can('canProcessSalary') && { value: 'process', label: 'Calculator', icon: Calculator },
         can('canManageSalaryDrafts') && { value: 'drafts', label: 'My Drafts', icon: FileText },
         can('canAccessSalaryReports') && { value: 'audit', label: 'Salary Audit', icon: BarChart3 },
-        can('canAccessSalaryReports') && { value: 'pending-salary', label: 'Pending Salary', icon: FileSpreadsheet },
         can('canManageSalaryApprovals') && { value: 'review', label: 'Final Review', icon: ClipboardCheck },
       ].filter(Boolean) as { value: string; label: string; icon: any }[];
     }
