@@ -9,7 +9,7 @@ import { Scale, FileCheck2, Landmark, Building2, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { BRSClient } from '@/app/dashboard/brs/brs-client';
 import { ChequeRegisterClient } from '@/app/dashboard/cheque-register/cheque-register-client';
-import { MyBankDetailsClient } from '@/app/dashboard/my-bank-details/page';
+import MyBankDetailsClient from '@/app/dashboard/my-bank-details/page';
 import { StatutoryPaymentDialog } from '@/components/salary/statutory-payment-dialog';
 import { useData } from '@/context/data-context';
 

@@ -209,10 +209,10 @@ export function WorkflowQueue({ mode, onRefreshKpis }: WorkflowQueueProps) {
   const filteredRequests = React.useMemo(() => {
     return requests.filter((r) => {
       const matchesSearch =
-        r.referenceNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.subject.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.branchName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        r.requesterName.toLowerCase().includes(searchQuery.toLowerCase());
+        (r.referenceNumber || r.referenceNo || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (r.subject || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (r.branchName || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (r.requesterName || r.senderName || '').toLowerCase().includes(searchQuery.toLowerCase());
 
       const matchesStatus = statusFilter === 'all' || r.status === statusFilter;
       const matchesPurpose = purposeFilter === 'all' || r.purpose === purposeFilter;

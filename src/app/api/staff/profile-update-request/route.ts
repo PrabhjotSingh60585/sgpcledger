@@ -41,14 +41,22 @@ async function getLinkedStaffContext(req: Request) {
   const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
   if (!token) return { response: NextResponse.json({ error: 'Authentication required.' }, { status: 401 }) };
 
+  const adminAuth = getAdminAuth();
+  if (!adminAuth) {
+    return { response: NextResponse.json({ error: 'Authentication service unavailable.' }, { status: 503 }) };
+  }
+
   let decodedToken;
   try {
-    decodedToken = await getAdminAuth().verifyIdToken(token);
+    decodedToken = await adminAuth.verifyIdToken(token);
   } catch {
     return { response: NextResponse.json({ error: 'Your session is invalid or expired.' }, { status: 401 }) };
   }
 
   const db = getAdminDb();
+  if (!db) {
+    return { response: NextResponse.json({ error: 'Database service unavailable.' }, { status: 503 }) };
+  }
   const profileSnapshot = await db.collection('users').doc(decodedToken.uid).get();
   let profile = profileSnapshot.data();
   if (!profileSnapshot.exists) {

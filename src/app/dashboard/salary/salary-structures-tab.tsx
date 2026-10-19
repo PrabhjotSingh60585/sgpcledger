@@ -310,7 +310,7 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                     <CardHeader>
                         <div className='flex items-center justify-between'>
                             <CardTitle className='text-base'>Earnings Components</CardTitle>
-                            <Button type="button" size="sm" variant="outline" onClick={() => appendEarning({ id: uuidv4(), name: '', isCustom: true, calculationType: 'Fixed', value: 0, isAttendanceBased: false })}>Add Custom</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => appendEarning({ id: uuidv4(), name: '', isCustom: true, calculationType: 'Fixed', value: 0, isAttendanceBased: false, ceilingCap: 0, hasCeiling: false })}>Add Custom</Button>
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -367,7 +367,7 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                     <CardHeader>
                         <div className='flex items-center justify-between'>
                             <CardTitle className='text-base'>Deductions Components</CardTitle>
-                            <Button type="button" size="sm" variant="outline" onClick={() => appendDeduction({ id: uuidv4(), name: '', isCustom: true, calculationType: 'Fixed', value: 0, isAttendanceBased: false })}>Add Custom</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => appendDeduction({ id: uuidv4(), name: '', isCustom: true, calculationType: 'Fixed', value: 0, isAttendanceBased: false, ceilingCap: 0, hasCeiling: false })}>Add Custom</Button>
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-4">

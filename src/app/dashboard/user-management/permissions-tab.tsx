@@ -915,6 +915,7 @@ export default function PermissionsTab() {
     currentUserRole,
     currentUserProfile,
     isSuperAdmin,
+    branchPermissionBoundaries,
   } = useData();
 
   const [search, setSearch] = React.useState('');

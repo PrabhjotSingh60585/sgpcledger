@@ -173,7 +173,7 @@ function AddBankDetailDialog() {
   );
 }
 
-export function MyBankDetailsPage() {
+export default function MyBankDetailsPage() {
   const {
     bankDetails,
     deleteBankDetail,
@@ -527,13 +527,12 @@ export function MyBankDetailsPage() {
 
                     {/* 3. Unreconciled Difference */}
                     <div
-                      className={`p-3.5 rounded-2xl border ${
-                        unreconciledDifference === 0
+                      className={`p-3.5 rounded-2xl border ${unreconciledDifference === 0
                           ? 'bg-emerald-50/40 border-emerald-200 text-emerald-900'
                           : unreconciledDifference !== null
-                          ? 'bg-rose-50/60 border-rose-200 text-rose-900'
-                          : 'bg-slate-50 border-slate-200 text-slate-700'
-                      }`}
+                            ? 'bg-rose-50/60 border-rose-200 text-rose-900'
+                            : 'bg-slate-50 border-slate-200 text-slate-700'
+                        }`}
                     >
                       <div className="text-[10px] font-black uppercase tracking-wider flex items-center justify-between">
                         <span>Unreconciled Difference</span>
@@ -579,8 +578,8 @@ export function MyBankDetailsPage() {
                           {detail.provider === 'AXIS_CORPORATE'
                             ? 'Axis Bank Corporate API'
                             : detail.provider === 'HDFC_CORPORATE'
-                            ? 'HDFC Bank Corporate API'
-                            : 'Manual / Statement Import'}
+                              ? 'HDFC Bank Corporate API'
+                              : 'Manual / Statement Import'}
                         </div>
                       </div>
                       <div className="text-[10px] text-slate-500 font-medium mt-2 pt-2 border-t border-slate-200">
@@ -668,6 +667,3 @@ export function MyBankDetailsPage() {
     </div>
   );
 }
-
-export { MyBankDetailsPage as MyBankDetailsClient };
-export default MyBankDetailsPage;

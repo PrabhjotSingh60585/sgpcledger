@@ -26,6 +26,9 @@ export async function POST(req: Request) {
     }
 
     const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
+    }
     // Firestore API keys carry their branch; environment/disk keys fall back to
     // BIOMETRIC_BRANCH_ID or the first configured branch.
     const branchId = await resolveBiometricBranchId(auth.branchId, db);

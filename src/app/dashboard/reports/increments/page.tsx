@@ -417,7 +417,7 @@ function IncrementReportContent() {
       }
     });
 
-    await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
+    await generateSecurePdf(firestore, doc, 'Document Export', currentUser?.uid || 'Unknown', currentUserProfile?.branchId || 'Unknown', { approvalStatus: 'Draft' });
         doc.save(`Increment_Audit_Report_${format(new Date(), 'yyyyMMdd')}.pdf`);
     toast({ title: 'PDF Generated', description: 'Landscape audit report exported successfully.' });
   };

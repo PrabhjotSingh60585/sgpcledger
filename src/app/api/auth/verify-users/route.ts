@@ -22,6 +22,9 @@ export async function POST(req: Request) {
 
     const db = getAdminDb();
     const auth = getAdminAuth();
+    if (!db || !auth) {
+      return NextResponse.json({ success: false, error: 'Database or authentication service unavailable.' }, { status: 503 });
+    }
     const existingUserIds: string[] = [];
     const branchRoots = requester.isBranch
       ? Array.from(new Set([

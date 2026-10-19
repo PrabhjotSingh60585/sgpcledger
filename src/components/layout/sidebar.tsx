@@ -587,6 +587,39 @@ export function AppSidebar() {
           featureId: 'digital_diary',
         },
         {
+          href: '/dashboard/academic-planner',
+          label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ' : 'Academic Planner',
+          icon: Target,
+          color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-cyan-800',
+          featureId: 'academic_planner',
+          subItems: [
+            { href: '/dashboard/academic-planner?tab=syllabus', label: isPunjabi ? 'ਸਿਲੇਬਸ ਵੰਡ' : 'Syllabus Distribution', icon: BookOpen },
+            { href: '/dashboard/academic-planner?tab=plans', label: isPunjabi ? 'ਪਾਠ ਯੋਜਨਾਵਾਂ' : 'Lesson Plans', icon: CalendarDays },
+            { href: '/dashboard/academic-planner?tab=substitute', label: isPunjabi ? 'ਤਬਦੀਲ ਅਧਿਆਪਕ ਹੈਂਡਓਵਰ' : 'Substitute Handover', icon: Sparkles },
+            { href: '/dashboard/academic-planner?tab=reports', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਰਿਪੋਰਟਾਂ' : 'Completion Reports', icon: ClipboardList },
+          ]
+        },
+        {
+          href: '/dashboard/e-learning',
+          label: isPunjabi ? 'ਈ-ਲਰਨਿੰਗ ਹੱਬ' : 'E-Learning & Books',
+          icon: Sparkles,
+          color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-900',
+          featureId: 'e_learning',
+          subItems: [
+            { href: '/dashboard/e-learning?tab=chapters', label: isPunjabi ? 'ਅਧਿਆਇ ਸਿੱਖਿਆ' : 'Chapter Lessons', icon: BookOpen },
+            { href: '/dashboard/e-learning?tab=videos', label: isPunjabi ? 'ਸਿੱਖਿਆ ਵੀਡੀਓਜ਼' : 'Curated Videos', icon: Zap },
+            { href: '/dashboard/e-learning?tab=worksheets', label: isPunjabi ? 'ਵਰਕਸ਼ੀਟਾਂ ਅਤੇ ਨੋਟਸ' : 'Worksheets & Notes', icon: FileSpreadsheet },
+            { href: '/dashboard/e-learning?tab=quizzes', label: isPunjabi ? 'ਕਵਿਜ਼ ਅਤੇ ਦੁਹਰਾਈ' : 'Quizzes & Revision', icon: Target },
+          ]
+        },
+        {
+          href: '/dashboard/batch-modules',
+          label: isPunjabi ? 'ਬਲਕ ਮੌਡਿਊਲ ਨਿਰਮਾਣ' : 'Batch Module Creator',
+          icon: Zap,
+          color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-red-800',
+          featureId: 'batch_modules',
+        },
+        {
           href: '/dashboard/id-cards',
           label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ' : 'ID Cards & Passes',
           icon: Contact,

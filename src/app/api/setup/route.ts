@@ -14,6 +14,12 @@ export async function POST(req: Request) {
 
     const auth = getAdminAuth();
     const db = getAdminDb();
+    if (!auth || !db) {
+      return NextResponse.json(
+        { error: 'Firebase Admin Auth or DB unavailable.' },
+        { status: 503 }
+      );
+    }
     const usersRef = db.collection('users');
 
     const targetEmail = email.trim().toLowerCase();

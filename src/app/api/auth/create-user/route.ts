@@ -87,6 +87,9 @@ export async function POST(req: Request) {
     try {
       const auth = getAdminAuth();
       const db = getAdminDb();
+      if (!auth || !db) {
+        throw new Error('Firebase Admin Auth or DB unavailable, falling back to client-side auth flow.');
+      }
 
       try {
         const userRecord = await auth.createUser({

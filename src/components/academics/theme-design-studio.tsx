@@ -21,6 +21,12 @@ export interface AcademicThemeConfig {
   cardRadius: string;
   fontFamily: string;
   mode?: 'light' | 'dark' | 'system';
+  borderRadius?: string;
+  headerStyle?: string;
+  typography?: {
+    fontFamily?: string;
+    fontSize?: string;
+  };
 }
 
 export const ACADEMIC_THEME_PRESETS: AcademicThemeConfig[] = [
@@ -76,35 +82,51 @@ export const ACADEMIC_THEME_PRESETS: AcademicThemeConfig[] = [
   },
 ];
 
-interface ThemeDesignStudioProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+export interface ThemeDesignStudioProps {
+  open?: boolean;
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onClose?: () => void;
   moduleId?: string;
+  moduleName?: string;
   branchId?: string;
+  currentTheme?: AcademicThemeConfig;
   onThemeApplied?: (theme: AcademicThemeConfig) => void;
+  onApplyTheme?: (theme: AcademicThemeConfig | ((prev: AcademicThemeConfig) => AcademicThemeConfig)) => void;
 }
 
 export function ThemeDesignStudio({
   open,
+  isOpen,
   onOpenChange,
-  moduleId = 'global',
+  onClose,
+  moduleId,
+  moduleName,
   branchId,
+  currentTheme: propTheme,
   onThemeApplied,
+  onApplyTheme,
 }: ThemeDesignStudioProps) {
+  const isModalOpen = open ?? isOpen ?? false;
+  const handleOpenChange = (val: boolean) => {
+    if (onOpenChange) onOpenChange(val);
+    if (!val && onClose) onClose();
+  };
+  const resolvedModuleId = moduleId || moduleName || 'global';
   const { toast } = useToast();
   const auth = useAuth();
 
-  const [currentTheme, setCurrentTheme] = React.useState<AcademicThemeConfig>(ACADEMIC_THEME_PRESETS[0]);
+  const [currentTheme, setCurrentTheme] = React.useState<AcademicThemeConfig>(propTheme || ACADEMIC_THEME_PRESETS[0]);
   const [selectedPreset, setSelectedPreset] = React.useState<string>(ACADEMIC_THEME_PRESETS[0].id || '');
   const [isSaving, setIsSaving] = React.useState(false);
 
   // Load existing saved theme on mount
   React.useEffect(() => {
-    if (!open) return;
+    if (!isModalOpen) return;
     const fetchTheme = async () => {
       try {
         const token = auth?.currentUser ? await auth.currentUser.getIdToken() : '';
-        const res = await fetch(`/api/academics/theme?branchId=${branchId || ''}&moduleId=${moduleId}`, {
+        const res = await fetch(`/api/academics/theme?branchId=${branchId || ''}&moduleId=${resolvedModuleId}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (res.ok) {
@@ -119,7 +141,7 @@ export function ThemeDesignStudio({
       }
     };
     fetchTheme();
-  }, [open, branchId, moduleId, auth]);
+  }, [isModalOpen, branchId, resolvedModuleId, auth]);
 
   const handleSelectPreset = (preset: AcademicThemeConfig) => {
     setSelectedPreset(preset.id || '');
@@ -138,7 +160,7 @@ export function ThemeDesignStudio({
         },
         body: JSON.stringify({
           branchId,
-          moduleId,
+          moduleId: resolvedModuleId,
           theme: currentTheme,
         }),
       });
@@ -147,7 +169,8 @@ export function ThemeDesignStudio({
       if (res.ok && data.success) {
         toast({ title: 'Theme Saved', description: 'Academic theme applied and saved across modules.' });
         if (onThemeApplied) onThemeApplied(currentTheme);
-        onOpenChange(false);
+        if (onApplyTheme) onApplyTheme(currentTheme);
+        handleOpenChange(false);
       } else {
         toast({ variant: 'destructive', title: 'Error', description: data.error || 'Failed to save theme' });
       }
@@ -165,7 +188,7 @@ export function ThemeDesignStudio({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={isModalOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-[620px] rounded-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="flex items-center gap-2.5">
@@ -309,7 +332,7 @@ export function ThemeDesignStudio({
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => onOpenChange(false)}
+              onClick={() => handleOpenChange(false)}
               className="rounded-xl text-xs font-bold"
             >
               Cancel

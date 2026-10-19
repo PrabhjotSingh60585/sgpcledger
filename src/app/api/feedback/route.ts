@@ -8,9 +8,14 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     }
 
+    const adminAuth = getAdminAuth();
+    if (!adminAuth) {
+      return NextResponse.json({ success: false, error: 'Authentication service unavailable.' }, { status: 503 });
+    }
+
     let decoded;
     try {
-      decoded = await getAdminAuth().verifyIdToken(token);
+      decoded = await adminAuth.verifyIdToken(token);
     } catch {
       return NextResponse.json({ success: false, error: 'Invalid or expired authentication session.' }, { status: 401 });
     }
@@ -36,6 +41,9 @@ export async function POST(req: Request) {
     }
 
     const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
+    }
     const userDoc = await db.collection('users').doc(decoded.uid).get();
     const userData = userDoc.exists ? userDoc.data() : null;
 

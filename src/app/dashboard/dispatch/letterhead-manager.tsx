@@ -247,7 +247,7 @@ export function LetterheadManager() {
                 </CardContent>
               </div>
               <CardFooter className="border-t pt-3 pb-3 bg-slate-50/50 dark:bg-slate-800/20 flex items-center justify-between text-[10px] text-muted-foreground font-semibold">
-                <span>Effective: {new Date(tpl.effectiveDate).toLocaleDateString()}</span>
+                <span>Effective: {tpl.effectiveDate ? new Date(tpl.effectiveDate).toLocaleDateString() : 'Active'}</span>
                 <span className="flex items-center gap-1 text-emerald-600 font-bold">
                   <ShieldCheck className="h-3.5 w-3.5" /> Verified
                 </span>

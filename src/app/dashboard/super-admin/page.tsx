@@ -433,7 +433,7 @@ const SLIDES_META: SlideMeta[] = [
   },
 ];
 
-export function SuperAdminPageContent() {
+function SuperAdminPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const currentTabParam = searchParams?.get('tab') || 'workflow_management';
