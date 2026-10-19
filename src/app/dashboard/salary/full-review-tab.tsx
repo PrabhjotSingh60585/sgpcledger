@@ -623,9 +623,40 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
   const [statusFilter, setStatusFilter] = React.useState<string>('all');
+  const [activeAccordionItems, setActiveAccordionItems] = React.useState<string[]>([
+    'pending-approval',
+    'approved',
+    'drafts',
+    'on-hold'
+  ]);
   const [implementationFilter, setImplementationFilter] = React.useState<'All' | 'Pending' | 'In Progress' | 'Completed' | 'Blocked' | 'Needs Review'>('All');
   const [allMonths, setAllMonths] = React.useState(false);
   const [isExportingQr, setIsExportingQr] = React.useState(false);
+
+  // Status mapping to accordion item key
+  const statusToAccordionKey: Record<string, string> = {
+    draft: 'drafts',
+    submitted: 'pending-approval',
+    pending: 'on-hold',
+    approved: 'approved',
+  };
+
+  const handleSelectStatus = (selectedStatus: string) => {
+    if (statusFilter === selectedStatus) {
+      // Toggle back to All and expand all sections
+      setStatusFilter('all');
+      setActiveAccordionItems(['pending-approval', 'approved', 'drafts', 'on-hold']);
+    } else {
+      // Filter by selected status, bring it to top, and collapse other statuses
+      setStatusFilter(selectedStatus);
+      const targetAccordionKey = statusToAccordionKey[selectedStatus];
+      if (targetAccordionKey) {
+        setActiveAccordionItems([targetAccordionKey]);
+      } else {
+        setActiveAccordionItems(['pending-approval', 'approved', 'drafts', 'on-hold']);
+      }
+    }
+  };
 
   const today = new Date();
   const prevMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
@@ -874,7 +905,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
             {/* Draft Ledger Card */}
             <Card 
-                onClick={() => setStatusFilter(statusFilter === 'draft' ? 'all' : 'draft')}
+                onClick={() => handleSelectStatus('draft')}
                 className={cn(
                     "cursor-pointer rounded-3xl border-2 transition-all p-5 relative overflow-hidden group shadow-md hover:shadow-xl",
                     statusFilter === 'draft' 
@@ -905,7 +936,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
 
             {/* Submitted / Under Review Card */}
             <Card 
-                onClick={() => setStatusFilter(statusFilter === 'submitted' ? 'all' : 'submitted')}
+                onClick={() => handleSelectStatus('submitted')}
                 className={cn(
                     "cursor-pointer rounded-3xl border-2 transition-all p-5 relative overflow-hidden group shadow-md hover:shadow-xl",
                     statusFilter === 'submitted' 
@@ -936,7 +967,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
 
             {/* Approved / Sanctioned Card */}
             <Card 
-                onClick={() => setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')}
+                onClick={() => handleSelectStatus('approved')}
                 className={cn(
                     "cursor-pointer rounded-3xl border-2 transition-all p-5 relative overflow-hidden group shadow-md hover:shadow-xl",
                     statusFilter === 'approved' 
@@ -967,7 +998,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
 
             {/* On Hold / Variances Card */}
             <Card 
-                onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
+                onClick={() => handleSelectStatus('pending')}
                 className={cn(
                     "cursor-pointer rounded-3xl border-2 transition-all p-5 relative overflow-hidden group shadow-md hover:shadow-xl",
                     statusFilter === 'pending' 
@@ -1177,7 +1208,7 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                             type="button"
                             size="sm"
                             variant={statusFilter === st.id ? 'default' : 'outline'}
-                            onClick={() => setStatusFilter(st.id)}
+                            onClick={() => handleSelectStatus(st.id)}
                             className={cn(
                               "h-7 rounded-xl font-black text-[9px] uppercase px-3 transition-all",
                               statusFilter === st.id ? st.color : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
@@ -1324,7 +1355,12 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                     </div>
                 </div>
 
-                <Accordion type="multiple" defaultValue={['pending-approval', 'approved', 'drafts', 'on-hold']} className="w-full text-slate-900">
+                <Accordion 
+                    type="multiple" 
+                    value={activeAccordionItems} 
+                    onValueChange={setActiveAccordionItems} 
+                    className="w-full text-slate-900"
+                >
                     {/* Draft Salaries */}
                     {(statusFilter === 'all' || statusFilter === 'draft') && (
                         <AccordionItem value="drafts" className="border-none text-slate-900">
