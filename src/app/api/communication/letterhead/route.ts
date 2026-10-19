@@ -31,6 +31,7 @@ export async function GET(request: Request) {
       success: true,
       count: letterheads.length,
       letterheads,
+      templates: letterheads,
     });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
@@ -45,7 +46,10 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { action = 'save', letterheadId, data } = body;
+    // Accept flat payload from LetterheadManager or nested { data }
+    const action = body.action || 'save';
+    const letterheadId = body.letterheadId || body.id;
+    const data = body.data || body;
 
     const db = getAdminDb();
     if (!db) {
@@ -72,25 +76,24 @@ export async function POST(request: Request) {
       id: docId,
       branchId: targetBranch,
       branchName: data?.branchName || authContext.profile.branchName || 'SGPC Institutional Campus',
+      institutionHeader: data?.institutionHeader || data?.orgName || 'SHIROMANI GURDWARA PARBANDHAK COMMITTEE',
+      subHeader: data?.subHeader || data?.branchDetails || `OFFICE OF ${targetBranch.toUpperCase()}`,
+      addressLine: data?.addressLine || data?.address || 'Golden Temple Complex, Sri Amritsar, Punjab',
+      contactPhone: data?.contactPhone || 'Contact: +91-183-2553957',
+      contactEmail: data?.contactEmail || 'Email: info@sgpc.net',
+      authorizedSignatory: data?.authorizedSignatory || data?.signatory1 || 'Principal',
+      signatoryDesignation: data?.signatoryDesignation || 'Principal / Officer In-Charge',
       version: Number(data?.version) || 1,
       isActive: data?.isActive !== false,
       effectiveDate: data?.effectiveDate || now.split('T')[0],
-      templateType: data?.templateType || 'standard_branding',
-      letterheadImageUrl: data?.letterheadImageUrl || '',
-      branchLogoUrl: data?.branchLogoUrl || '',
-      orgName: data?.orgName || 'SHIROMANI GURDWARA PARBANDHAK COMMITTEE',
-      branchDetails: data?.branchDetails || `OFFICE OF ${targetBranch.toUpperCase()}`,
-      address: data?.address || 'Golden Temple Complex, Sri Amritsar, Punjab',
-      contact: data?.contact || 'Contact: +91-183-2553957 | Email: info@sgpc.net',
-      topMargin: Number(data?.topMargin) || 25,
-      bottomMargin: Number(data?.bottomMargin) || 25,
-      leftMargin: Number(data?.leftMargin) || 25,
-      rightMargin: Number(data?.rightMargin) || 25,
-      refPlacement: data?.refPlacement || 'left',
-      datePlacement: data?.datePlacement || 'right',
-      signatory1: data?.signatory1 || 'Accountant',
-      signatory2: data?.signatory2 || 'Principal',
-      signatory3: data?.signatory3 || 'Secretary',
+      templateType: data?.templateType || 'digital_config',
+      logoUrl: data?.logoUrl || data?.branchLogoUrl || '',
+      headerImageUrl: data?.headerImageUrl || data?.letterheadImageUrl || '',
+      footerImageUrl: data?.footerImageUrl || '',
+      marginTopMm: Number(data?.marginTopMm ?? data?.topMargin ?? 25),
+      marginBottomMm: Number(data?.marginBottomMm ?? data?.bottomMargin ?? 25),
+      marginLeftMm: Number(data?.marginLeftMm ?? data?.leftMargin ?? 25),
+      marginRightMm: Number(data?.marginRightMm ?? data?.rightMargin ?? 25),
       uploadedBy: authContext.uid,
       uploadedByName: authContext.profile.displayName || authContext.authEmail,
       createdAt: now,
@@ -113,6 +116,7 @@ export async function POST(request: Request) {
       success: true,
       message: 'Official branch letterhead saved successfully.',
       letterhead: payload,
+      template: payload,
     });
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 });

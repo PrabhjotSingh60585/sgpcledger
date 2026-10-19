@@ -169,13 +169,15 @@ export function UserManagementClient() {
   const [isSmtpDialogOpen, setIsSmtpDialogOpen] = React.useState(false);
   const [branchCode, setBranchCode] = React.useState(currentUserProfile?.branchCode || '');
   const [isSavingBranchCode, setIsSavingBranchCode] = React.useState(false);
-  const directoryUserIds = React.useMemo(
+  const rawDirectoryUserIds = React.useMemo(
     () => Array.from(new Set([
       ...(allUsers || []).map((user) => user.uid).filter(Boolean),
       ...(teamMembers || []).map((member) => member.id).filter(Boolean),
-    ])),
+    ])).sort(),
     [allUsers, teamMembers]
   );
+  const directoryUserIdsKey = rawDirectoryUserIds.join(',');
+  const directoryUserIds = React.useMemo(() => rawDirectoryUserIds, [directoryUserIdsKey]);
   const [verifiedDirectoryUserIds, setVerifiedDirectoryUserIds] = React.useState<Set<string> | null>(null);
   const [isVerifyingDirectoryAccounts, setIsVerifyingDirectoryAccounts] = React.useState(true);
   const [directoryVerificationFailed, setDirectoryVerificationFailed] = React.useState(false);
@@ -1451,10 +1453,10 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
       {(isAdmin || isBranch) && (
         <>
           <TabsContent value="roles" className="m-0 focus-visible:ring-0">
-            <RoleManagementTab />
+            {activeTab === 'roles' && <RoleManagementTab />}
           </TabsContent>
           <TabsContent value="permissions" className="m-0 focus-visible:ring-0">
-            <PermissionsTab />
+            {activeTab === 'permissions' && <PermissionsTab />}
           </TabsContent>
         </>
       )}

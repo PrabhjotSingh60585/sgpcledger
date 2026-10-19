@@ -144,7 +144,9 @@ export function BranchBoundariesDialog({
   const [boundaries, setBoundaries] = React.useState<GranularPermissionMap>(initialBoundaries);
 
   React.useEffect(() => {
-    setBoundaries(branchPermissionBoundaries[branchId] || getDefaultBranchBoundary());
+    if (open) {
+      setBoundaries(branchPermissionBoundaries[branchId] || getDefaultBranchBoundary());
+    }
   }, [branchPermissionBoundaries, branchId, open]);
 
   const handleToggle = (
@@ -420,6 +422,7 @@ export function UserPermissionsSheet({
 
   // Sync state when sheet opens
   React.useEffect(() => {
+    if (!open) return;
     setLocalDuties(user.assignedDuties || {});
     setLocalPresetId(user.assignedPresetId || '');
     const userOverrides = userPermissionOverrides[user.uid] || {};

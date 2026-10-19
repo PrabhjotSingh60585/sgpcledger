@@ -567,6 +567,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ' : 'Timetable',
           icon: CalendarDays,
           color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-700',
+          roles: ['admin', 'branch'],
           duty: 'canManageTimetable',
           featureId: 'timetable',
           subItems: [
@@ -582,6 +583,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਡਿਜੀਟਲ ਡਾਇਰੀ' : 'Digital Diary',
           icon: BookOpen,
           color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800',
+          roles: ['admin', 'branch'],
           duty: 'canManageDigitalDiary',
           featureId: 'digital_diary',
         },
@@ -590,6 +592,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ' : 'Academic Planner',
           icon: Target,
           color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-cyan-800',
+          roles: ['admin', 'branch'],
           featureId: 'academic_planner',
           subItems: [
             { href: '/dashboard/academic-planner?tab=syllabus', label: isPunjabi ? 'ਸਿਲੇਬਸ ਵੰਡ' : 'Syllabus Distribution', icon: BookOpen },
@@ -603,6 +606,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਈ-ਲਰਨਿੰਗ ਹੱਬ' : 'E-Learning & Books',
           icon: Sparkles,
           color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-900',
+          roles: ['admin', 'branch'],
           featureId: 'e_learning',
           subItems: [
             { href: '/dashboard/e-learning?tab=chapters', label: isPunjabi ? 'ਅਧਿਆਇ ਸਿੱਖਿਆ' : 'Chapter Lessons', icon: BookOpen },
@@ -616,6 +620,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਬਲਕ ਮੌਡਿਊਲ ਨਿਰਮਾਣ' : 'Batch Module Creator',
           icon: Zap,
           color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-red-800',
+          roles: ['admin', 'branch'],
           featureId: 'batch_modules',
         },
         {
@@ -623,6 +628,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਦਰਜਾਬੰਦੀ ਅਤੇ ਅਵਾਰਡ' : 'Student Ranking & Awards',
           icon: Award,
           color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700',
+          roles: ['admin', 'branch'],
           featureId: 'student_ranking',
           subItems: [
             { href: '/dashboard/student-ranking?tab=rankings', label: isPunjabi ? 'ਜਮਾਤ-ਵਾਰ ਰੈਂਕਿੰਗ' : 'Class Rankings', icon: Award },
@@ -636,6 +642,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ' : 'ID Cards & Passes',
           icon: Contact,
           color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-rose-700',
+          roles: ['admin', 'branch'],
           duty: 'canIssueIdCards',
           featureId: 'id_cards',
         },
@@ -644,6 +651,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਬੱਸ ਪਾਸ' : 'Bus Pass',
           icon: Ticket,
           color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-blue-700',
+          roles: ['admin', 'branch'],
           duty: 'canIssueBusPasses',
           featureId: 'bus_pass',
         },
@@ -652,6 +660,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਸਰਟੀਫਿਕੇਟ' : 'Certificates',
           icon: ScrollText,
           color: 'bg-gradient-to-br from-rose-500 via-pink-600 to-amber-700',
+          roles: ['admin', 'branch'],
           duty: 'canIssueCertificates',
           featureId: 'certificates',
           subItems: [
