@@ -152,29 +152,68 @@ export default function StaffLoginPage() {
       // Client-side Firestore fallback check if API was unreachable or didn't match
       if (firestore) {
         try {
+          const matchCode = clean.match(/^([A-Z0-9]+?)0*(\d+)$/);
+          const prefixPart = matchCode ? matchCode[1] : '';
+          const seqNum = matchCode ? parseInt(matchCode[2], 10) : null;
+          const unpadded = matchCode ? `${prefixPart}${matchCode[2]}` : clean;
+          const padded2 = matchCode && seqNum !== null ? `${prefixPart}${String(seqNum).padStart(2, '0')}` : clean;
+          const padded3 = matchCode && seqNum !== null ? `${prefixPart}${String(seqNum).padStart(3, '0')}` : clean;
+          const candidates = Array.from(new Set([clean, clean.toLowerCase(), unpadded, padded2, padded3]));
+
           const empColl = collection(firestore, 'employees');
-          let empSnap = await getDocs(query(empColl, where('signupCode', '==', clean)));
-          if (empSnap.empty) {
-            empSnap = await getDocs(query(empColl, where('signupCode', '==', clean.toLowerCase())));
+          let empSnap: any = { empty: true, docs: [] };
+
+          for (const cand of candidates) {
+            let snap = await getDocs(query(empColl, where('signupCode', '==', cand)));
+            if (!snap.empty) { empSnap = snap; break; }
+            snap = await getDocs(query(empColl, where('employeeId', '==', cand)));
+            if (!snap.empty) { empSnap = snap; break; }
+            snap = await getDocs(query(empColl, where('staffId', '==', cand)));
+            if (!snap.empty) { empSnap = snap; break; }
           }
-          if (empSnap.empty) {
-            empSnap = await getDocs(query(empColl, where('employeeId', '==', clean)));
-          }
-          if (empSnap.empty) {
-            empSnap = await getDocs(query(empColl, where('staffId', '==', clean)));
-          }
+
           if (empSnap.empty) {
             const allEmp = await getDocs(empColl);
-            const matchedDoc = allEmp.docs.find(d => {
-              const c = d.data()?.signupCode;
-              const eid = d.data()?.employeeId;
-              const sid = d.data()?.staffId;
+            let matchedDoc = allEmp.docs.find(d => {
+              const data = d.data();
+              const c = String(data?.signupCode || '').trim().toUpperCase();
+              const eid = String(data?.employeeId || '').trim().toUpperCase();
+              const sid = String(data?.staffId || '').trim().toUpperCase();
+              const bid = String(data?.biometricId || '').trim().toUpperCase();
+              const did = String(d.id || '').trim().toUpperCase();
               return (
-                (c && String(c).trim().toUpperCase() === clean) ||
-                (eid && String(eid).trim().toUpperCase() === clean) ||
-                (sid && String(sid).trim().toUpperCase() === clean)
+                candidates.some(cand => cand.toUpperCase() === c || cand.toUpperCase() === eid || cand.toUpperCase() === sid || cand.toUpperCase() === bid || cand.toUpperCase() === did)
               );
             });
+
+            if (!matchedDoc && prefixPart && seqNum !== null) {
+              const branchEmployees = allEmp.docs.filter(d => {
+                const data = d.data();
+                const bId = String(data?.branchId || '').trim().toUpperCase();
+                const bName = String(data?.branchName || '').trim().toUpperCase();
+                const sc = String(data?.signupCode || '').trim().toUpperCase();
+                if (prefixPart === 'YORU' || prefixPart === 'BAS') {
+                  return (
+                    bId.includes('YORU') ||
+                    bId.includes('BABA') ||
+                    bName.includes('NABHA') ||
+                    bName.includes('AJAPAL') ||
+                    sc.startsWith('YORU') ||
+                    sc.startsWith('BAS')
+                  );
+                }
+                return bId.startsWith(prefixPart) || sc.startsWith(prefixPart);
+              });
+
+              matchedDoc = branchEmployees.find((d, idx) => {
+                const data = d.data();
+                const sr = Number(data?.srNo || data?.serialNo || data?.order);
+                if (sr === seqNum) return true;
+                if (idx + 1 === seqNum) return true;
+                return false;
+              });
+            }
+
             if (matchedDoc) {
               empSnap = { empty: false, docs: [matchedDoc] } as any;
             }

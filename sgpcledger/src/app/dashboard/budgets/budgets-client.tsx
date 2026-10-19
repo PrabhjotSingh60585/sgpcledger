@@ -45,7 +45,10 @@ import {
   ArrowRight,
   Clock,
   ExternalLink,
-  Upload
+  Upload,
+  Edit3,
+  Send,
+  Save
 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
@@ -149,6 +152,20 @@ export function BudgetsClient() {
   const [approvalRemarks, setApprovalRemarks] = React.useState<string>('');
   const [isApproving, setIsApproving] = React.useState<boolean>(false);
 
+  // Dialog State: Edit All Budget Details Proforma
+  const [isEditDetailsOpen, setIsEditDetailsOpen] = React.useState<boolean>(false);
+  const [editInstitutionName, setEditInstitutionName] = React.useState<string>('');
+  const [editFinancialYear, setEditFinancialYear] = React.useState<string>('');
+  const [editBudgetName, setEditBudgetName] = React.useState<string>('');
+  const [editBudgetHead, setEditBudgetHead] = React.useState<string>('');
+  const [editBudgetType, setEditBudgetType] = React.useState<BudgetType>('Annual Budget');
+  const [editPreparationDate, setEditPreparationDate] = React.useState<string>('');
+  const [editEffectiveFY, setEditEffectiveFY] = React.useState<string>('');
+  const [editDescription, setEditDescription] = React.useState<string>('');
+  const [editPreparedBy, setEditPreparedBy] = React.useState<string>('');
+  const [editRemarks, setEditRemarks] = React.useState<string>('');
+  const [isSavingDetails, setIsSavingDetails] = React.useState<boolean>(false);
+
   // Load budgets & registries on mount
   React.useEffect(() => {
     setIsLoading(true);
@@ -232,6 +249,90 @@ export function BudgetsClient() {
       });
     } catch (err: any) {
       toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  // Open Edit All Details Dialog
+  const handleOpenEditDetails = () => {
+    setEditInstitutionName(activeBudget.institutionName || 'Baba Ajapal Singh Khalsa Public School, Nabha');
+    setEditFinancialYear(activeBudget.financialYear || '2027-2028');
+    setEditBudgetName(activeBudget.budgetName || 'Institutional Budget');
+    setEditBudgetHead(activeBudget.budgetHead || activeBudget.institutionName || '');
+    setEditBudgetType(activeBudget.budgetType || 'Annual Budget');
+    setEditPreparationDate(activeBudget.preparationDate || new Date().toISOString().split('T')[0]);
+    setEditEffectiveFY(activeBudget.effectiveFinancialYear || activeBudget.financialYear || '2027-2028');
+    setEditDescription(activeBudget.description || '');
+    setEditPreparedBy(activeBudget.preparedBy || currentUserProfile?.name || currentUser?.displayName || 'Accounts Officer');
+    setEditRemarks(activeBudget.remarks || '');
+    setIsEditDetailsOpen(true);
+  };
+
+  // Save All Proforma Details
+  const handleSaveAllDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setIsSavingDetails(true);
+      const updatedBudget: BudgetDocument = {
+        ...activeBudget,
+        institutionName: editInstitutionName.trim(),
+        financialYear: editFinancialYear.trim(),
+        budgetName: editBudgetName.trim(),
+        budgetHead: editBudgetHead.trim(),
+        budgetType: editBudgetType,
+        preparationDate: editPreparationDate,
+        effectiveFinancialYear: editEffectiveFY.trim(),
+        description: editDescription.trim(),
+        preparedBy: editPreparedBy.trim(),
+        remarks: editRemarks.trim(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      await saveBudgetDocument(updatedBudget);
+      handleUpdateActiveBudget(updatedBudget);
+      setIsEditDetailsOpen(false);
+
+      toast({
+        title: 'Proforma Details Saved',
+        description: `Updated institution, financial year, and header details for ${updatedBudget.budgetName}.`,
+      });
+    } catch (err: any) {
+      toast({ title: 'Save Failed', description: err.message, variant: 'destructive' });
+    } finally {
+      setIsSavingDetails(false);
+    }
+  };
+
+  // Save and directly submit proforma to Admin / DG Office
+  const handleSaveAndSubmitToAdmin = async () => {
+    try {
+      setIsSaving(true);
+      const submitterName = currentUserProfile?.name || currentUser?.displayName || 'Branch Accounts Officer';
+      // First persist any draft figures
+      await saveBudgetDocument({
+        ...activeBudget,
+        status: 'SUBMITTED',
+        submittedAt: new Date().toISOString(),
+        submittedBy: submitterName,
+      });
+
+      const updated = await updateBudgetStatus(
+        activeBudget.id,
+        'SUBMITTED',
+        submitterName,
+        'Submitted directly to Central Admin / SGPC Directorate for audit and sanction.'
+      );
+
+      if (updated) {
+        handleUpdateActiveBudget(updated);
+        toast({
+          title: 'Budget Submitted to Admin 🏛️',
+          description: `${updated.budgetName} (${updated.financialYear}) has been successfully submitted to Admin / Directorate for review and sanction.`,
+        });
+      }
+    } catch (err: any) {
+      toast({ title: 'Submission Failed', description: err.message, variant: 'destructive' });
     } finally {
       setIsSaving(false);
     }
@@ -510,23 +611,35 @@ export function BudgetsClient() {
 
         {/* Workflow Actions */}
         <div className="flex items-center gap-2 flex-wrap pt-2 lg:pt-0">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleOpenEditDetails}
+            className="text-xs h-8 border-slate-300 hover:bg-slate-100 text-slate-800 dark:text-slate-200 dark:border-slate-700 dark:hover:bg-slate-800 gap-1.5 font-bold shadow-sm"
+          >
+            <Edit3 className="w-3.5 h-3.5 text-blue-600" />
+            {isPunjabi ? 'ਵੇਰਵੇ ਸੋਧੋ' : 'Edit Proforma Details'}
+          </Button>
+
           {activeBudget.status === 'DRAFT' && (
             <>
               <Button
                 size="sm"
                 onClick={handleSaveBudget}
                 disabled={isSaving}
-                className="text-xs h-8 bg-slate-800 hover:bg-slate-900 text-white"
+                className="text-xs h-8 bg-slate-800 hover:bg-slate-900 text-white font-bold gap-1 shadow-sm"
               >
+                <Save className="w-3.5 h-3.5" />
                 {isSaving ? (isPunjabi ? 'ਸੁਰੱਖਿਅਤ ਹੋ ਰਿਹਾ ਹੈ...' : 'Saving...') : (isPunjabi ? 'ਡਰਾਫਟ ਸੇਵ ਕਰੋ' : 'Save Draft')}
               </Button>
               <Button
                 size="sm"
-                onClick={handleSubmitForReview}
-                className="text-xs h-8 bg-brand-600 hover:bg-brand-700 text-white gap-1"
+                onClick={handleSaveAndSubmitToAdmin}
+                disabled={isSaving}
+                className="text-xs h-8 bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-bold shadow-sm"
               >
-                {isPunjabi ? 'ਪੜਤਾਲ ਲਈ ਭੇਜੋ' : 'Submit for Review'}
-                <ArrowRight className="w-3.5 h-3.5" />
+                <Send className="w-3.5 h-3.5" />
+                {isPunjabi ? 'ਐਡਮਿਨ ਨੂੰ ਜਮ੍ਹਾ ਕਰੋ' : 'Save & Submit to Admin'}
               </Button>
             </>
           )}
@@ -908,6 +1021,183 @@ export function BudgetsClient() {
               {isImporting ? 'Parsing Excel...' : 'Import & Build Grid'}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* EDIT ALL PROFORMA DETAILS DIALOG */}
+      <Dialog open={isEditDetailsOpen} onOpenChange={setIsEditDetailsOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-black flex items-center gap-2 text-slate-900 dark:text-slate-100">
+              <Edit3 className="w-5 h-5 text-blue-600" />
+              {isPunjabi ? 'ਬਜਟ ਪ੍ਰੋਫਾਰਮਾ ਦੇ ਸਮੁੱਚੇ ਵੇਰਵੇ ਸੋਧੋ' : 'Edit All Budget Proforma Details'}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              {isPunjabi
+                ? 'ਇੱਥੇ ਸੰਸਥਾ ਦਾ ਨਾਮ, ਵਿੱਤੀ ਵਰ੍ਹਾ, ਮੁੱਖ ਮੱਦ, ਬਜਟ ਕਿਸਮ, ਨੋਟਸ ਅਤੇ ਐਡਮਿਨ ਲਈ ਟਿੱਪਣੀਆਂ ਸੋਧੋ।'
+                : 'Modify institutional title, fiscal year, sanction head, budget category, preparer notes, and submission remarks.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSaveAllDetails} className="space-y-4 py-2 text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  {isPunjabi ? 'ਸੰਸਥਾ / ਸ਼ਾਖਾ ਦਾ ਨਾਮ *' : 'Institution / Branch Name *'}
+                </Label>
+                <Input
+                  required
+                  placeholder="e.g. Baba Ajapal Singh Khalsa Public School, Nabha"
+                  value={editInstitutionName}
+                  onChange={e => setEditInstitutionName(e.target.value)}
+                  className="text-xs font-medium"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  {isPunjabi ? 'ਵਿੱਤੀ ਵਰ੍ਹਾ (Financial Year) *' : 'Financial Year *'}
+                </Label>
+                <Select value={editFinancialYear} onValueChange={setEditFinancialYear}>
+                  <SelectTrigger className="h-9 text-xs font-medium">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="2025-2026">2025–2026</SelectItem>
+                    <SelectItem value="2026-2027">2026–2027</SelectItem>
+                    <SelectItem value="2027-2028">2027–2028</SelectItem>
+                    <SelectItem value="2028-2029">2028–2029</SelectItem>
+                    <SelectItem value="2029-2030">2029–2030</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  {isPunjabi ? 'ਬਜਟ ਫਾਈਲ ਦਾ ਨਾਮ *' : 'Budget Document Name *'}
+                </Label>
+                <Input
+                  required
+                  placeholder="e.g. Annual School Budget 2027-28"
+                  value={editBudgetName}
+                  onChange={e => setEditBudgetName(e.target.value)}
+                  className="text-xs font-medium"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  {isPunjabi ? 'ਬਜਟ ਮੁੱਖ ਮੱਦ / ਸ਼ਾਖਾ *' : 'Budget Head / Executing Entity *'}
+                </Label>
+                <Input
+                  required
+                  placeholder="e.g. Directorate of Education SGPC / Branch Nabha"
+                  value={editBudgetHead}
+                  onChange={e => setEditBudgetHead(e.target.value)}
+                  className="text-xs font-medium"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  {isPunjabi ? 'ਬਜਟ ਕਿਸਮ' : 'Budget Type'}
+                </Label>
+                <Select value={editBudgetType} onValueChange={val => setEditBudgetType(val as BudgetType)}>
+                  <SelectTrigger className="h-9 text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Annual Budget">Annual Budget</SelectItem>
+                    <SelectItem value="Revised Budget">Revised Budget</SelectItem>
+                    <SelectItem value="Supplementary Budget">Supplementary Budget</SelectItem>
+                    <SelectItem value="Special Budget">Special Budget</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  {isPunjabi ? 'ਤਿਆਰੀ ਦੀ ਮਿਤੀ' : 'Preparation Date'}
+                </Label>
+                <Input
+                  type="date"
+                  value={editPreparationDate}
+                  onChange={e => setEditPreparationDate(e.target.value)}
+                  className="h-9 text-xs font-mono"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  {isPunjabi ? 'ਤਿਆਰ ਕਰਤਾ ਅਧਿਕਾਰੀ' : 'Prepared By Officer'}
+                </Label>
+                <Input
+                  value={editPreparedBy}
+                  onChange={e => setEditPreparedBy(e.target.value)}
+                  placeholder="Accounts Officer"
+                  className="h-9 text-xs font-medium"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                {isPunjabi ? 'ਪ੍ਰੋਫਾਰਮਾ ਵਿਸਥਾਰ / ਪ੍ਰਵਾਨਗੀ ਹਵਾਲਾ' : 'Description & Administrative Sanction Reference'}
+              </Label>
+              <Textarea
+                placeholder="Institutional budget proforma prepared under SGPC rules and accounts regulations..."
+                value={editDescription}
+                onChange={e => setEditDescription(e.target.value)}
+                className="text-xs min-h-[60px]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                {isPunjabi ? 'ਐਡਮਿਨ / ਡਾਇਰੈਕਟਰ ਦਫ਼ਤਰ ਲਈ ਵਿਸ਼ੇਸ਼ ਟਿੱਪਣੀਆਂ' : 'Remarks / Submission Notes for Admin'}
+              </Label>
+              <Textarea
+                placeholder="Provide special notes or compliance points for Admin / Management review..."
+                value={editRemarks}
+                onChange={e => setEditRemarks(e.target.value)}
+                className="text-xs min-h-[60px]"
+              />
+            </div>
+
+            <DialogFooter className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={() => setIsEditDetailsOpen(false)}>
+                {isPunjabi ? 'ਰੱਦ ਕਰੋ' : 'Cancel'}
+              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={isSavingDetails}
+                  className="bg-slate-900 hover:bg-slate-800 text-white font-bold gap-1.5"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {isSavingDetails ? (isPunjabi ? 'ਸੇਵ ਹੋ ਰਿਹਾ ਹੈ...' : 'Saving...') : (isPunjabi ? 'ਸਾਰੇ ਵੇਰਵੇ ਸੇਵ ਕਰੋ' : 'Save Details')}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isSavingDetails}
+                  onClick={async () => {
+                    await handleSaveAllDetails({ preventDefault: () => {} } as any);
+                    await handleSaveAndSubmitToAdmin();
+                  }}
+                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-1.5 shadow-sm"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  {isPunjabi ? 'ਸੇਵ ਕਰੋ ਤੇ ਐਡਮਿਨ ਨੂੰ ਭੇਜੋ' : 'Save & Submit to Admin'}
+                </Button>
+              </div>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

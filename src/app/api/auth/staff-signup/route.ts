@@ -23,44 +23,110 @@ async function findEmployeeByCodeOrId(adminDb: any, cleanCode: string) {
   const normUpper = cleanCode.trim().toUpperCase();
   const normLower = cleanCode.trim().toLowerCase();
 
-  // 1. Try direct uppercase signupCode match
-  let snap = await adminDb.collection('employees').where('signupCode', '==', normUpper).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
+  // Parse code prefix & sequence number (e.g. YORU03 -> prefix: YORU, sequence: 3)
+  const match = normUpper.match(/^([A-Z0-9]+?)0*(\d+)$/);
+  const prefixPart = match ? match[1] : '';
+  const seqNum = match ? parseInt(match[2], 10) : null;
+  const unpaddedCode = match ? `${prefixPart}${match[2]}` : normUpper;
+  const twoDigitCode = match && seqNum !== null ? `${prefixPart}${String(seqNum).padStart(2, '0')}` : normUpper;
+  const threeDigitCode = match && seqNum !== null ? `${prefixPart}${String(seqNum).padStart(3, '0')}` : normUpper;
 
-  // 2. Try lowercase signupCode match
-  snap = await adminDb.collection('employees').where('signupCode', '==', normLower).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
+  const candidateCodes = Array.from(new Set([
+    normUpper,
+    normLower,
+    unpaddedCode,
+    twoDigitCode,
+    threeDigitCode
+  ]));
 
-  // 3. Try employeeId match
-  snap = await adminDb.collection('employees').where('employeeId', '==', normUpper).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
-  snap = await adminDb.collection('employees').where('employeeId', '==', normLower).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
+  // 1. Try direct match on signupCode across candidate variations
+  for (const c of candidateCodes) {
+    let snap = await adminDb.collection('employees').where('signupCode', '==', c).limit(1).get();
+    if (!snap.empty) return snap.docs[0];
+  }
 
-  // 4. Try staffId match
-  snap = await adminDb.collection('employees').where('staffId', '==', normUpper).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
-  snap = await adminDb.collection('employees').where('staffId', '==', normLower).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
+  // 2. Try employeeId match across candidate variations
+  for (const c of candidateCodes) {
+    let snap = await adminDb.collection('employees').where('employeeId', '==', c).limit(1).get();
+    if (!snap.empty) return snap.docs[0];
+  }
 
-  // 5. Try biometricId match
-  snap = await adminDb.collection('employees').where('biometricId', '==', normUpper).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
-  snap = await adminDb.collection('employees').where('biometricId', '==', normLower).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
+  // 3. Try staffId match across candidate variations
+  for (const c of candidateCodes) {
+    let snap = await adminDb.collection('employees').where('staffId', '==', c).limit(1).get();
+    if (!snap.empty) return snap.docs[0];
+  }
 
-  // 6. Fallback: Scan employees collection in batches to find matching code
+  // 4. Try biometricId match across candidate variations
+  for (const c of candidateCodes) {
+    let snap = await adminDb.collection('employees').where('biometricId', '==', c).limit(1).get();
+    if (!snap.empty) return snap.docs[0];
+  }
+
+  // 5. Try document ID direct lookup
   try {
-    const allSnap = await adminDb.collection('employees').limit(500).get();
-    const matched = allSnap.docs.find((d: any) => {
-      const data = d.data();
-      const sc = String(data?.signupCode || '').trim().toUpperCase();
-      const eid = String(data?.employeeId || '').trim().toUpperCase();
-      const sid = String(data?.staffId || '').trim().toUpperCase();
-      const bid = String(data?.biometricId || '').trim().toUpperCase();
-      return sc === normUpper || eid === normUpper || sid === normUpper || bid === normUpper;
-    });
-    if (matched) return matched;
+    const directDoc = await adminDb.collection('employees').doc(cleanCode.trim()).get();
+    if (directDoc.exists) return directDoc;
+  } catch (_) {}
+
+  // 6. Fallback: Scan employees collection with fuzzy & sequential resolution
+  try {
+    const allSnap = await adminDb.collection('employees').limit(1000).get();
+    if (!allSnap.empty) {
+      // 6a. Exact string or candidate matches
+      let matched = allSnap.docs.find((d: any) => {
+        const data = d.data();
+        const sc = String(data?.signupCode || '').trim().toUpperCase();
+        const eid = String(data?.employeeId || '').trim().toUpperCase();
+        const sid = String(data?.staffId || '').trim().toUpperCase();
+        const bid = String(data?.biometricId || '').trim().toUpperCase();
+        const docId = String(d.id || '').trim().toUpperCase();
+
+        return (
+          candidateCodes.includes(sc) ||
+          candidateCodes.includes(eid) ||
+          candidateCodes.includes(sid) ||
+          candidateCodes.includes(bid) ||
+          candidateCodes.includes(docId)
+        );
+      });
+      if (matched) return matched;
+
+      // 6b. Match by branch prefix + sequence number (e.g. YORU03 matches 3rd employee in Nabha / YoRUU... branch)
+      if (prefixPart && seqNum !== null) {
+        // Find employees belonging to branch with matching prefix (e.g. branchId starts with prefix or Nabha)
+        const branchEmployees = allSnap.docs.filter((d: any) => {
+          const data = d.data();
+          const bId = String(data?.branchId || '').trim().toUpperCase();
+          const bName = String(data?.branchName || '').trim().toUpperCase();
+          const empSignup = String(data?.signupCode || '').trim().toUpperCase();
+
+          if (prefixPart === 'YORU' || prefixPart === 'BAS') {
+            return (
+              bId.includes('YORU') ||
+              bId.includes('BABA') ||
+              bName.includes('NABHA') ||
+              bName.includes('AJAPAL') ||
+              empSignup.startsWith('YORU') ||
+              empSignup.startsWith('BAS')
+            );
+          }
+          return bId.startsWith(prefixPart) || empSignup.startsWith(prefixPart);
+        });
+
+        // Check if any has matching srNo or index
+        matched = branchEmployees.find((d: any, idx: number) => {
+          const data = d.data();
+          const sr = Number(data?.srNo || data?.serialNo || data?.order);
+          if (sr === seqNum) return true;
+          // Or 1-based index in the branch
+          if (idx + 1 === seqNum) return true;
+          return false;
+        });
+
+        if (matched) return matched;
+      }
+    }
   } catch (_) {}
 
   return null;

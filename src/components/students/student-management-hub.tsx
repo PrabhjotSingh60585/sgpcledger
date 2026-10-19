@@ -1,0 +1,502 @@
+'use client';
+
+import * as React from 'react';
+import { useData } from '@/context/data-context';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { 
+  Users, 
+  UserPlus, 
+  Upload, 
+  Search, 
+  GraduationCap, 
+  PhoneCall, 
+  Calculator, 
+  Download, 
+  ArrowRight,
+  BookOpen,
+  Award,
+  Layers,
+  Sparkles,
+  CheckCircle2,
+  Filter
+} from 'lucide-react';
+import Link from 'next/link';
+import * as XLSX from 'xlsx';
+import { AddStudentDialog } from '@/components/fees/add-student-dialog';
+import { EditStudentDialog } from '@/components/fees/edit-student-dialog';
+import { ImportStudentsDialog } from '@/components/fees/import-students-dialog';
+import { StudentFeeLedger } from '@/components/fees/student-fee-ledger';
+import { StudentPaymentQrDialog } from '@/components/fees/student-payment-qr-dialog';
+import { BulkOperationsDialog } from '@/components/fees/bulk-operations-dialog';
+import type { Student } from '@/lib/types';
+
+export function StudentManagementHub() {
+  const { students, classFees, currentUserRole, currentUser, currentUserProfile, employees, allUsers } = useData();
+
+  const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission'>('matrix');
+  const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
+  const [selectedStudentType, setSelectedStudentType] = React.useState<string>('all');
+  const [openAction, setOpenAction] = React.useState<'admission' | 'bulk-admission' | null>(null);
+
+  const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
+  const isBranch = currentUserRole === 'branch';
+
+  const userUid = currentUser?.uid;
+  const targetEmpId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
+
+  // Classes where current user is mapped as In-Charge
+  const staffInChargeClasses = React.useMemo(() => {
+    if (!classFees || !userUid) return [];
+    return classFees.filter(cf => {
+      const inChargeList = cf.inChargeStaffIds || [];
+      return inChargeList.includes(userUid) || (targetEmpId && inChargeList.includes(targetEmpId));
+    });
+  }, [classFees, userUid, targetEmpId]);
+
+  const staffInChargeClassIds = React.useMemo(() => {
+    return new Set(staffInChargeClasses.map(c => c.id));
+  }, [staffInChargeClasses]);
+
+  const stats = React.useMemo(() => {
+    const list = students || [];
+    const regular = list.filter(s => s.studentType !== 'New').length;
+    const newStudents = list.filter(s => s.studentType === 'New').length;
+    const transport = list.filter(s => s.transportEnrolled).length;
+    return {
+      total: list.length,
+      regular,
+      newStudents,
+      transport,
+    };
+  }, [students]);
+
+  const filteredStudents = React.useMemo(() => {
+    let list = [...(students || [])];
+
+    // Default to in-charge class for staff if not all
+    if (!isAdmin && !isBranch && staffInChargeClassIds.size > 0 && selectedClassId === 'all') {
+      list = list.filter(s => staffInChargeClassIds.has(s.classId));
+    }
+
+    if (selectedClassId !== 'all') {
+      list = list.filter(s => s.classId === selectedClassId);
+    }
+
+    if (selectedStudentType !== 'all') {
+      list = list.filter(s => s.studentType === selectedStudentType);
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim();
+      list = list.filter(s => 
+        (s.name || '').toLowerCase().includes(q) || 
+        (s.admissionNo || '').toLowerCase().includes(q) ||
+        (s.fatherName && s.fatherName.toLowerCase().includes(q)) ||
+        (s.phoneNumber && s.phoneNumber.includes(q))
+      );
+    }
+    return list.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+  }, [students, searchQuery, selectedClassId, selectedStudentType, isAdmin, isBranch, staffInChargeClassIds]);
+
+  const selectedStudent = React.useMemo(() => 
+    students?.find(s => s.id === selectedStudentId) || null, 
+  [students, selectedStudentId]);
+
+  const handleExportRoster = () => {
+    if (!filteredStudents.length) return;
+    const exportData = filteredStudents.map(student => {
+      const className = classFees?.find(cf => cf.id === student.classId)?.name || 'N/A';
+      return {
+        'Admission No': student.admissionNo || '',
+        'Student Name': student.name || '',
+        'Father Name': student.fatherName || '',
+        'Class': className,
+        'Section': student.section || 'A',
+        'Admission Type': student.studentType || 'Regular',
+        'Academic Year': student.academicYear || '',
+        'Phone': student.phoneNumber || '',
+        'Van Contact': student.privateVanMobile || '',
+      };
+    });
+
+    const ws = XLSX.utils.json_to_sheet(exportData);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Student Roster');
+    XLSX.writeFile(wb, `Student_Roster_${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  if (selectedStudentId) {
+    return (
+      <StudentFeeLedger
+        student={selectedStudent}
+        onBack={() => {
+          setSelectedStudentId(null);
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-8 max-w-[1600px] mx-auto text-slate-900 pb-16 animate-in fade-in duration-500">
+      {/* Dialog Workflows */}
+      <ImportStudentsDialog
+        hideTrigger
+        open={openAction === 'bulk-admission'}
+        onOpenChange={isOpen => setOpenAction(isOpen ? 'bulk-admission' : null)}
+      />
+      <AddStudentDialog
+        hideTrigger
+        open={openAction === 'admission'}
+        onOpenChange={isOpen => setOpenAction(isOpen ? 'admission' : null)}
+      />
+
+      {/* Header Banner */}
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6 bg-gradient-to-r from-slate-900 via-sky-950 to-slate-900 text-white p-8 rounded-3xl shadow-xl relative overflow-hidden">
+        <div className="absolute top-0 right-0 w-96 h-96 bg-sky-500/10 rounded-full blur-3xl pointer-events-none" />
+        <div className="space-y-2 relative z-10">
+          <div className="flex items-center gap-2 text-sky-400 font-black uppercase tracking-[0.2em] text-[11px]">
+            <Users className="h-4 w-4" />
+            SGPC Institutional Student Registry
+          </div>
+          <h1 className="text-3xl md:text-4xl font-black tracking-tight text-white">
+            Student Management Hub
+          </h1>
+          <p className="text-slate-300 text-sm max-w-2xl font-medium">
+            Central repository for student admissions, profile dossiers, class assignments, promotions, and academic record tracking.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3 relative z-10 flex-wrap">
+          <Button
+            onClick={() => setOpenAction('admission')}
+            className="h-11 rounded-2xl bg-sky-600 hover:bg-sky-500 font-black text-xs uppercase tracking-wider text-white px-5 shadow-lg shadow-sky-600/30"
+          >
+            <UserPlus className="h-4 w-4 mr-2" /> New Admission
+          </Button>
+          <Button
+            onClick={() => setOpenAction('bulk-admission')}
+            variant="outline"
+            className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider px-5"
+          >
+            <Upload className="h-4 w-4 mr-2 text-amber-400" /> Bulk Excel
+          </Button>
+          <Link href="/dashboard/class-management">
+            <Button variant="outline" className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider px-4">
+              <GraduationCap className="h-4 w-4 mr-1.5 text-indigo-400" /> Classes
+            </Button>
+          </Link>
+          <Link href="/dashboard/student-ranking">
+            <Button variant="outline" className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider px-4">
+              <Award className="h-4 w-4 mr-1.5 text-yellow-400" /> Rankings
+            </Button>
+          </Link>
+        </div>
+      </div>
+
+      {/* KPI Stats Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 hover:shadow-md transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total Enrolled</span>
+            <div className="h-9 w-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm shadow-sky-200">
+              <Users className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="text-3xl font-black tracking-tight text-slate-900 mt-3">
+            {stats.total} <span className="text-xs font-bold text-slate-400">Students</span>
+          </div>
+          <div className="text-xs text-slate-500 font-medium mt-1">
+            Active in database registry
+          </div>
+        </Card>
+
+        <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 hover:shadow-md transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Regular Students</span>
+            <div className="h-9 w-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-200">
+              <CheckCircle2 className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="text-3xl font-black tracking-tight text-slate-900 mt-3">
+            {stats.regular} <span className="text-xs font-bold text-slate-400">Continuing</span>
+          </div>
+          <div className="text-xs text-slate-500 font-medium mt-1">
+            Promoted / returning scholars
+          </div>
+        </Card>
+
+        <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 hover:shadow-md transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">New Admissions</span>
+            <div className="h-9 w-9 rounded-xl bg-orange-500 text-white flex items-center justify-center shadow-sm shadow-orange-200">
+              <UserPlus className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="text-3xl font-black tracking-tight text-slate-900 mt-3">
+            {stats.newStudents} <span className="text-xs font-bold text-slate-400">Fresh Enrollees</span>
+          </div>
+          <div className="text-xs text-orange-600 font-bold mt-1">
+            Current academic session
+          </div>
+        </Card>
+
+        <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 hover:shadow-md transition-all">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Van / Transport</span>
+            <div className="h-9 w-9 rounded-xl bg-purple-600 text-white flex items-center justify-center shadow-sm shadow-purple-200">
+              <Sparkles className="h-4 w-4" />
+            </div>
+          </div>
+          <div className="text-3xl font-black tracking-tight text-slate-900 mt-3">
+            {stats.transport} <span className="text-xs font-bold text-slate-400">Bus / Van</span>
+          </div>
+          <div className="text-xs text-slate-500 font-medium mt-1">
+            Linked to fleet management
+          </div>
+        </Card>
+      </div>
+
+      {/* Tabs Layout */}
+      <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="w-full space-y-6">
+        <div className="bg-white border border-slate-200/80 p-1.5 rounded-2xl shadow-sm inline-flex">
+          <TabsList className="bg-transparent h-auto p-0 flex gap-2">
+            <TabsTrigger value="matrix" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
+              Student Matrix Roster
+            </TabsTrigger>
+            <TabsTrigger value="admission" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
+              Single Admission
+            </TabsTrigger>
+            <TabsTrigger value="bulk-admission" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
+              Bulk Upload (Excel)
+            </TabsTrigger>
+          </TabsList>
+        </div>
+
+        {/* Tab 1: Student Matrix Roster Table */}
+        <TabsContent value="matrix" className="m-0 focus-visible:ring-0 space-y-5">
+          {/* Filters & Search Toolbar */}
+          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-4">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="relative w-full md:w-96">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <Input 
+                  placeholder="Search student by name, admission no, father..." 
+                  className="pl-10 h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-medium text-slate-900 focus:border-sky-500"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                <div className="flex items-center gap-2">
+                  <GraduationCap className="h-4 w-4 text-slate-400" />
+                  <Select value={selectedClassId} onValueChange={setSelectedClassId}>
+                    <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700 min-w-[150px]">
+                      <SelectValue placeholder="All Classes" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl">
+                      <SelectItem value="all">All Classes</SelectItem>
+                      {(classFees || []).map(cf => (
+                        <SelectItem key={cf.id} value={cf.id} className="font-medium text-xs">
+                          {cf.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <Select value={selectedStudentType} onValueChange={setSelectedStudentType}>
+                  <SelectTrigger className="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold text-slate-700 min-w-[130px]">
+                    <SelectValue placeholder="All Types" />
+                  </SelectTrigger>
+                  <SelectContent className="rounded-xl">
+                    <SelectItem value="all">All Enrollees</SelectItem>
+                    <SelectItem value="Regular">Regular</SelectItem>
+                    <SelectItem value="New">New Admission</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <BulkOperationsDialog />
+              </div>
+            </div>
+          </Card>
+
+          {/* Students Table */}
+          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="bg-slate-50/80 border-b border-slate-100 py-4 px-6 flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-black text-slate-900">Institutional Student Roster</CardTitle>
+                <CardDescription className="text-xs text-slate-500">
+                  Showing {filteredStudents.length} of {students?.length || 0} registered students
+                </CardDescription>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportRoster}
+                disabled={filteredStudents.length === 0}
+                className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-slate-200 text-slate-700 hover:bg-slate-100"
+              >
+                <Download className="h-3.5 w-3.5 text-sky-600" /> Export Excel
+              </Button>
+            </CardHeader>
+
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader className="bg-slate-50 border-b border-slate-100">
+                  <TableRow className="border-none text-slate-500">
+                    <TableHead className="pl-6 text-[10px] font-black uppercase tracking-wider py-3.5">Adm No</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase tracking-wider">Student Profile</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase tracking-wider">Class Context</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase tracking-wider text-center">Admission</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase tracking-wider">Guardian Phone</TableHead>
+                    <TableHead className="text-right pr-6 text-[10px] font-black uppercase tracking-wider">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredStudents.length > 0 ? (
+                    filteredStudents.map(student => {
+                      const studentClassName = classFees?.find(cf => cf.id === student.classId)?.name || 'N/A';
+                      const initials = (student.name || 'S')
+                        .split(' ')
+                        .map(n => n[0])
+                        .slice(0, 2)
+                        .join('')
+                        .toUpperCase();
+
+                      return (
+                        <TableRow 
+                          key={student.id} 
+                          className="border-b border-slate-100 hover:bg-sky-50/30 transition-colors cursor-pointer group text-slate-900"
+                          onClick={() => setSelectedStudentId(student.id)}
+                        >
+                          <TableCell className="pl-6 py-4 font-mono text-xs font-black text-sky-600">
+                            {student.admissionNo}
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-3">
+                              <div className="h-9 w-9 rounded-xl bg-slate-100 border border-slate-200/80 flex items-center justify-center font-black text-xs text-slate-700 shrink-0 group-hover:bg-sky-600 group-hover:text-white transition-colors">
+                                {initials}
+                              </div>
+                              <div>
+                                <div className="font-black text-xs uppercase tracking-tight text-slate-800 group-hover:text-sky-600 transition-colors">
+                                  {student.name}
+                                </div>
+                                <div className="text-[10px] text-slate-500 uppercase">
+                                  S/O {student.fatherName || 'Guardian'}
+                                </div>
+                              </div>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="font-bold text-[10px] border-slate-200 bg-slate-50 text-slate-700">
+                              {studentClassName} - {student.section || 'A'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Badge 
+                              variant={student.studentType === 'New' ? 'default' : 'secondary'} 
+                              className={student.studentType === 'New' ? "text-[9px] font-black uppercase bg-orange-500 text-white" : "text-[9px] font-black uppercase bg-slate-100 text-slate-700"}
+                            >
+                              {student.studentType || 'Regular'}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                              <PhoneCall className="h-3 w-3 text-slate-400" />
+                              {student.phoneNumber || '—'}
+                            </div>
+                            {student.privateVanMobile && (
+                              <div className="text-[9px] font-black uppercase text-blue-600 mt-0.5">
+                                VAN: {student.privateVanMobile}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right pr-6" onClick={e => e.stopPropagation()}>
+                            <div className="flex items-center justify-end gap-2">
+                              <StudentPaymentQrDialog student={student} />
+                              <Button
+                                size="sm"
+                                onClick={() => setSelectedStudentId(student.id)}
+                                className="h-8 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-black text-[10px] uppercase tracking-wider px-3 gap-1"
+                              >
+                                <Calculator className="h-3 w-3" /> Ledger
+                              </Button>
+                              <EditStudentDialog student={student} />
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={6} className="h-64 text-center text-slate-400 text-xs">
+                        No students matched the selected filters.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 2: Single Admission Banner */}
+        <TabsContent value="admission" className="m-0 focus-visible:ring-0 space-y-6">
+          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+              <div className="flex items-start gap-4">
+                <div className="h-14 w-14 rounded-2xl bg-sky-600 flex items-center justify-center text-white shrink-0 shadow-lg shadow-sky-200">
+                  <UserPlus className="h-7 w-7" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-sky-600 bg-sky-50 px-2.5 py-1 rounded-md">Individual Enrollment</span>
+                  <h3 className="text-2xl font-black tracking-tight text-slate-900 mt-2">New Student Admission Registry</h3>
+                  <p className="text-sm text-slate-500 max-w-2xl mt-1">Register a new student with admission number, class assignment, parent details, van transport requirements, and initial fee category.</p>
+                </div>
+              </div>
+              <Button
+                onClick={() => setOpenAction('admission')}
+                className="h-12 rounded-2xl bg-sky-600 hover:bg-sky-700 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-sky-200"
+              >
+                Register New Student <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            </div>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 3: Bulk Admission Banner */}
+        <TabsContent value="bulk-admission" className="m-0 focus-visible:ring-0 space-y-6">
+          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm p-6 sm:p-8">
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+              <div className="flex items-start gap-4">
+                <div className="h-14 w-14 rounded-2xl bg-amber-500 flex items-center justify-center text-white shrink-0 shadow-lg shadow-amber-200">
+                  <Upload className="h-7 w-7" />
+                </div>
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-amber-600 bg-amber-50 px-2.5 py-1 rounded-md">Batch Enrollment</span>
+                  <h3 className="text-2xl font-black tracking-tight text-slate-900 mt-2">Bulk Student Admission by Excel</h3>
+                  <p className="text-sm text-slate-500 max-w-2xl mt-1">Import hundreds of student records, assign sections, roll numbers, and parent contacts in bulk using official Excel templates.</p>
+                </div>
+              </div>
+              <Button
+                onClick={() => setOpenAction('bulk-admission')}
+                className="h-12 rounded-2xl bg-amber-500 hover:bg-amber-600 font-black text-xs uppercase tracking-wider text-white px-6 shadow-md shadow-amber-200"
+              >
+                Upload Admission Workbook <ArrowRight className="h-4 w-4 ml-2" />
+              </Button>
+            </div>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  );
+}

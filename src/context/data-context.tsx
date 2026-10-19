@@ -2460,7 +2460,20 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     salaries: salaries || [], employees: employees || [], salaryStructures: salaryStructures || [], employeeGroups: employeeGroups || [], shifts: shifts || [], 
     teamMembers: teamMembers || [], roles: roles || [], contractTypes: contractTypes || [], stockItems: stockItems || [], stockCategories: stockCategories || [], stockLedgerEntries: stockLedgerEntries || [], stores: stores || [], storeItems: storeItems || [], storeLedgerEntries: storeLedgerEntries || [], 
     fixedAssets: fixedAssets || [],
-    stationerySets: stationerySets || [], purchasePermissions: purchasePermissions || [], keyboardShortcuts: currentUserProfile?.keyboardShortcuts || defaultShortcutConfig, biometricData: biometricData || null, holidays: holidays || null, 
+    stationerySets: stationerySets || [], purchasePermissions: purchasePermissions || [], 
+    keyboardShortcuts: React.useMemo(() => {
+      const userShortcuts = currentUserProfile?.keyboardShortcuts || [];
+      const userMap = new Map(userShortcuts.map(sc => [sc.key, sc]));
+      // Ensure all current application slides from defaultShortcutConfig are present
+      return defaultShortcutConfig.map(def => {
+        const existing = userMap.get(def.key);
+        if (existing) {
+          return { ...def, disabled: existing.disabled ?? false };
+        }
+        return { ...def, disabled: false };
+      });
+    }, [currentUserProfile?.keyboardShortcuts]), 
+    biometricData: biometricData || null, holidays: holidays || null, 
     bankStatementUploads: bankStatementUploads || [], bankStatementTransactions: bankStatementTransactions || [], cashBookEntries: cashBookEntries || [], reconciliationEntries: reconciliationEntries || [], reconciliationItems: reconciliationItems || [],
     notifications: notifications || [], cheques: cheques || [], leaveRequests: leaveRequests || [], staffProfileUpdateRequests: staffProfileUpdateRequests || [], dispatchLetters: dispatchLetters || [], receiptLetters: receiptLetters || [], communications: communications || [], staffDocuments: staffDocuments || [], students: students || [], classFees: classFees || [], feeStructures: feeStructures || [], feeDiscounts: feeDiscounts || [], studentReceipts: studentReceipts || [],
     markNotificationAsRead, deleteNotification, addSystemNotification, saveBiometricData, isLoading, isProfileLoading, isSalariesLoading, isEmployeesLoading,

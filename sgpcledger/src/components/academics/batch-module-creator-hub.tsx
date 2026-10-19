@@ -28,56 +28,8 @@ import {
 } from 'lucide-react';
 import { BatchModuleJob } from '@/lib/types';
 
-const INITIAL_JOBS: BatchModuleJob[] = [
-  {
-    id: 'job-1',
-    branchId: 'main',
-    createdBy: 'Central Academic Board',
-    createdAt: new Date(Date.now() - 3600000 * 24).toISOString(),
-    status: 'completed',
-    totalChapters: 24,
-    completedChapters: 24,
-    targetClasses: ['Class 10th', 'Class 9th'],
-    targetSubjects: ['Punjabi Literature', 'Sikh History & Heritage'],
-    failedChapters: [],
-    options: {
-      generateAiSummaries: true,
-      generateWorksheets: true,
-      generateQuizzes: true,
-      generateFlashcards: true,
-    },
-    log: [
-      'Initialized syllabus import for 24 chapters',
-      'Created standard resource containers',
-      'Synthesized AI concept summaries in English & Gurmukhi',
-      'Assigned review tasks to Subject Experts (2 per subject)',
-      'Completed batch successfully with zero duplicates',
-    ],
-  },
-  {
-    id: 'job-2',
-    branchId: 'main',
-    createdBy: 'S. Gurpreet Singh',
-    createdAt: new Date().toISOString(),
-    status: 'processing',
-    totalChapters: 12,
-    completedChapters: 8,
-    targetClasses: ['Class 8th'],
-    targetSubjects: ['General Science & Physics'],
-    failedChapters: [],
-    options: {
-      generateAiSummaries: true,
-      generateWorksheets: true,
-      generateQuizzes: false,
-      generateFlashcards: true,
-    },
-    log: [
-      'Imported 12 chapter records from CSV',
-      'Generated 8 module units and worksheets',
-      'Processing Chapter 9: Light and Reflection...',
-    ],
-  },
-];
+// Production state: Batch jobs created by administrators
+const INITIAL_JOBS: BatchModuleJob[] = [];
 
 export function BatchModuleCreatorHub() {
   const { isPunjabi } = useLanguage();

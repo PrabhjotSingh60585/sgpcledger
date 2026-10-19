@@ -153,19 +153,21 @@ function ShortcutsCard() {
                         </div>
                         <div>
                             <CardTitle className="text-lg font-black tracking-tight">Keyboard Command Center</CardTitle>
-                            <CardDescription className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Interactive hotkeys configured for staff and admin</CardDescription>
+                            <CardDescription className="text-[10px] font-medium uppercase tracking-widest text-muted-foreground">Interactive hotkeys and slide visibility switches (toggle off to hide slide from sidebar)</CardDescription>
                         </div>
                     </div>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleResetShortcutsForStaff}
-                        className="h-8 rounded-xl font-black text-[10px] uppercase tracking-wider bg-white dark:bg-slate-900 border-primary/30 text-primary hover:bg-primary/10 gap-1.5"
-                    >
-                        <Zap className="h-3.5 w-3.5 text-amber-500" />
-                        <span>Update / Sync by Staff ID</span>
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleResetShortcutsForStaff}
+                            className="h-8 rounded-xl font-black text-[10px] uppercase tracking-wider bg-white dark:bg-slate-900 border-primary/30 text-primary hover:bg-primary/10 gap-1.5"
+                        >
+                            <Zap className="h-3.5 w-3.5 text-amber-500" />
+                            <span>Enable All Slides & Hotkeys</span>
+                        </Button>
+                    </div>
                 </div>
             </CardHeader>
             <CardContent className="p-0">

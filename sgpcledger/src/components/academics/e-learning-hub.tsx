@@ -39,124 +39,29 @@ import {
 } from 'lucide-react';
 import { ChapterResourceBundle } from '@/lib/types';
 
-const SAMPLE_BUNDLE: ChapterResourceBundle = {
-  id: 'bundle-ch-1',
-  chapterId: 'ch-1',
-  curatedVideos: [
-    {
-      id: 'v-1',
-      title: 'Banda Singh Bahadur & Battle of Chappar Chiri Animation',
-      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      platform: 'youtube',
-      durationSec: 420,
-      description: 'Historical 3D animated walkthrough of the strategy and victory at Sirhind.',
-      verifiedByExpert: true,
-    },
-    {
-      id: 'v-2',
-      title: 'Gurmukhi Literary Meters Explained Simply',
-      url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-      platform: 'youtube',
-      durationSec: 360,
-      description: 'Explanation of metre, chhand, and poetic rhythms in Punjabi prose.',
-      verifiedByExpert: true,
-    },
-  ],
-  textbookQA: [
-    {
-      id: 'qa-1',
-      question: 'What were the principal agricultural reforms introduced by Baba Banda Singh Bahadur?',
-      answer:
-        'Baba Banda Singh Bahadur abolished the Zamindari system, giving proprietary rights directly to the tillers of the soil. This liberated peasants from feudal exploitation and marked the first progressive agrarian reform in Punjab.',
-      pageNumber: 24,
-      difficulty: 'Medium',
-    },
-    {
-      id: 'qa-2',
-      question: 'Explain the symbolic significance of the seal struck on the first Sikh coins.',
-      answer:
-        'The coins were struck in the names of Guru Nanak Dev Ji and Guru Gobind Singh Ji with the Persian inscription acknowledging Degh, Tegh, and Fateh granted through the Gurus.',
-      pageNumber: 27,
-      difficulty: 'Hard',
-    },
-  ],
-  notebookWork: [
-    {
-      id: 'nb-1',
-      topic: 'Chronology of Khalsa Campaigns (1709-1715)',
-      notes:
-        '1. Capture of Samana (Nov 1709)\n2. Battles of Sadhaura and Ghuram\n3. Victory at Chappar Chiri (May 1710)\n4. Establishment of capital at Mukhlisgarh (Lohgarh)\n5. Siege of Gurdas Nangal (1715)',
-      important: true,
-    },
-    {
-      id: 'nb-2',
-      topic: 'Key Character Traits & Leadership Model',
-      notes:
-        'Egalitarian leadership, fearlessness in the face of tyranny, and total devotion to the teachings of the Sikh Gurus.',
-      important: false,
-    },
-  ],
+const EMPTY_BUNDLE: ChapterResourceBundle = {
+  id: '',
+  chapterId: '',
+  curatedVideos: [],
+  textbookQA: [],
+  notebookWork: [],
   summary: {
-    keyDefinitions: [
-      'Zamindari: A colonial/feudal tax-farming land tenancy system abolished by Banda Singh Bahadur.',
-      'Lohgarh: The Iron Fort chosen as the first capital of the sovereign Khalsa Republic.',
-      'Sikka: Royal currency coin symbolizing statehood and financial sovereignty.',
-    ],
-    summaryText:
-      'This chapter explores the era immediately following Guru Gobind Singh Ji, detailing how Baba Banda Singh Bahadur unified the peasants and established the first sovereign rule grounded in justice, land reform, and religious freedom.',
-    punjabiSummary:
-      'ਇਹ ਅਧਿਆਇ ਗੁਰੂ ਗੋਬਿੰਦ ਸਿੰਘ ਜੀ ਤੋਂ ਬਾਅਦ ਬਾਬਾ ਬੰਦਾ ਸਿੰਘ ਬਹਾਦਰ ਵੱਲੋਂ ਖ਼ਾਲਸਾ ਰਾਜ ਦੀ ਸਥਾਪਨਾ, ਕਿਸਾਨਾਂ ਨੂੰ ਜ਼ਮੀਨਾਂ ਦੀ ਮਾਲਕੀ ਦੇਣ ਅਤੇ ਜ਼ੁਲਮ ਦੇ ਖ਼ਾਤਮੇ ਦੇ ਇਤਿਹਾਸ ਨੂੰ ਉਜਾਗਰ ਕਰਦਾ ਹੈ।',
-    additionalFacts: [
-      'The first sovereign Sikh coins were minted in Lohgarh in 1710 CE.',
-      'Banda Singh Bahadur abolished capital punishment in his court, favoring ethical restitution.',
-    ],
+    keyDefinitions: [],
+    summaryText: '',
+    punjabiSummary: '',
+    additionalFacts: [],
   },
-  worksheets: [
-    {
-      id: 'ws-1',
-      title: 'Class 10th - Banda Singh Bahadur Historical Map & Timeline Worksheet',
-      description: 'Fill-in-the-blank timeline and geographical labeling exercise for major battle sites.',
-      isPrintable: true,
-      fileUrl: '#',
-    },
-    {
-      id: 'ws-2',
-      title: 'Agrarian Reforms Analytical Essay Prompt',
-      description: 'Long-answer writing prompt with structured scoring rubric.',
-      isPrintable: true,
-      fileUrl: '#',
-    },
-  ],
-  flashcards: [
-    {
-      id: 'fc-1',
-      front: 'When did the Battle of Chappar Chiri take place?',
-      back: 'May 12, 1710 CE (near Sirhind).',
-      hint: 'Early summer of 1710',
-    },
-    {
-      id: 'fc-2',
-      front: 'What was the first capital of the Khalsa Raj?',
-      back: 'Mukhlisgarh, renamed Lohgarh (Fort of Iron).',
-      hint: 'Located in the Himalayan foothills',
-    },
-    {
-      id: 'fc-3',
-      front: 'Whose names appeared on the sovereign coins?',
-      back: 'Guru Nanak Dev Ji and Guru Gobind Singh Ji.',
-      hint: 'The founder and tenth Guru',
-    },
-  ],
-  approvalStatus: 'approved',
-  approvedBy: 'Central Academic Board (SGPC)',
-  approvalDate: '2026-03-15',
-  version: 2,
+  worksheets: [],
+  flashcards: [],
+  approvalStatus: 'draft',
+  approvedBy: '',
+  version: 1,
   createdAt: new Date().toISOString(),
 };
 
 export function ELearningChapterHub() {
   const { isPunjabi } = useLanguage();
-  const [bundle, setBundle] = useState<ChapterResourceBundle>(SAMPLE_BUNDLE);
+  const [bundle, setBundle] = useState<ChapterResourceBundle>(EMPTY_BUNDLE);
   const [activeFlashcard, setActiveFlashcard] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [aiTutorOpen, setAiTutorOpen] = useState(false);

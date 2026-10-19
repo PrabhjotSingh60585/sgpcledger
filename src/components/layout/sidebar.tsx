@@ -67,6 +67,9 @@ import {
   ShieldAlert,
   HelpCircle,
   FileDown,
+  AlertCircle,
+  ChevronsDownUp,
+  ChevronsUpDown,
 } from 'lucide-react';
 import { Logo } from '@/components/icons/logo';
 import { useData } from '@/context/data-context';
@@ -75,6 +78,7 @@ import { cn } from '@/lib/utils';
 import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
 import { checkGranularPermission, getDefaultBranchBoundary } from '@/lib/granular-permissions';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
 function Icon3D({
   icon: Icon,
@@ -118,7 +122,7 @@ export function AppSidebar() {
   const searchParams = useSearchParams();
   const {
     currentUserRole, currentUserProfile, currentUser, salaries, advances, leaveRequests, staffDocuments,
-    approvalRequests, isSuperAdmin, rolePermissions, userPermissionOverrides, branchPermissionBoundaries, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers
+    approvalRequests, isSuperAdmin, rolePermissions, userPermissionOverrides, branchPermissionBoundaries, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, keyboardShortcuts
   } = useData();
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
@@ -175,6 +179,30 @@ export function AppSidebar() {
   const toggleExpand = (key: string, e: React.MouseEvent) => {
     e.preventDefault();
     setExpandedKeys(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  // Group collapse state (all slides open/expanded by default)
+  const [collapsedGroups, setCollapsedGroups] = React.useState<Record<string, boolean>>({});
+  const isAllGroupsCollapsed = React.useMemo(() => {
+    return Object.keys(collapsedGroups).length > 0 && Object.values(collapsedGroups).every(Boolean);
+  }, [collapsedGroups]);
+
+  const toggleGroupCollapse = (label: string) => {
+    setCollapsedGroups(prev => ({ ...prev, [label]: !prev[label] }));
+  };
+
+  const handleToggleAllGroups = () => {
+    if (isAllGroupsCollapsed) {
+      // Expand all groups
+      setCollapsedGroups({});
+    } else {
+      // Collapse all groups
+      const allCollapsed: Record<string, boolean> = {};
+      navGroups.forEach(g => {
+        allCollapsed[g.label] = true;
+      });
+      setCollapsedGroups(allCollapsed);
+    }
   };
 
   // ---------------------------------------------------------------------------
@@ -510,6 +538,7 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/reports/pending-salaries', label: isPunjabi ? 'ਬਕਾਇਆ ਤਨਖਾਹ' : 'Pending Salaries', icon: AlertCircle, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-rose-700', roles: ['admin', 'branch'], duty: 'canManagePendingSalaries', featureId: 'pending_salary' },
         { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Leave Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਟਾ' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
@@ -527,7 +556,7 @@ export function AppSidebar() {
       items: [
         {
           href: '/dashboard/accounts',
-          label: isPunjabi ? 'ਖਾਤਾ-ਬਹੀ' : 'Accounts',
+          label: isPunjabi ? 'ਖਾਤਾ-ਬਹੀ ਅਤੇ ਰੋਜ਼ਨਾਮਚਾ ਲੈੱਜਰ' : 'Accounts & General Ledger',
           icon: Building2,
           color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
           duty: 'canManageBankDetails',
@@ -541,7 +570,7 @@ export function AppSidebar() {
         },
         {
           href: '/dashboard/banking',
-          label: isPunjabi ? 'ਬੈਂਕਿੰਗ' : 'Banking',
+          label: isPunjabi ? 'ਬੈਂਕਿੰਗ, ਬੀ.ਆਰ.ਐਸ ਅਤੇ ਚੈੱਕ ਪ੍ਰਬੰਧਨ' : 'Banking, BRS & Cheque Management',
           icon: Landmark,
           color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-blue-800',
           duty: 'canManageBankDetails',
@@ -552,16 +581,34 @@ export function AppSidebar() {
             { href: '/dashboard/banking?tab=accounts', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts', icon: Landmark, featureId: 'bank_accounts' },
           ]
         },
-        { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ' : (isAdmin ? 'Advance Audit' : 'Advances'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
-        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ' : 'Fleet', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' },
-        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸਾਂ' : (isAdmin ? 'Fee Audit' : 'Fees'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
-        { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ' : 'Budgets', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
-        { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ' : 'Grants', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
+        { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ ਅਦਾਇਗੀਆਂ ਅਤੇ ਆਡਿਟ' : (isAdmin ? 'Advance Sanctions & Audit' : 'Staff Advances & Recovery'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
+        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ, ਤੇਲ ਅਤੇ ਵਾਹਨ ਲੌਜਿਸਟਿਕਸ' : 'Fleet, Fuel & Vehicle Logistics', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' },
+        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਸੰਸਥਾਗਤ ਫੀਸ ਅਤੇ ਕਾਊਂਟਰ ਉਗਰਾਹੀ ਹੱਬ' : (isAdmin ? 'Institutional Fee & Collection Audit' : 'Student Fees & Counter Collections'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
+        { href: '/dashboard/budgets', label: isPunjabi ? 'ਵਿੱਤੀ ਬਜਟ ਪ੍ਰੋਫਾਰਮਾ ਅਤੇ ਮਨਜ਼ੂਰੀ' : 'Fiscal Budgets & Sanctions Proforma', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
+        { href: '/dashboard/grant', label: isPunjabi ? 'ਸਰਕਾਰੀ ਗ੍ਰਾਂਟਾਂ ਅਤੇ ਵਿੱਤੀ ਵੰਡ' : 'Government Grants & Sanction Allocations', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
       ]
     },
     {
       label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਵਿਦਿਆਰਥੀ ਸੇਵਾਵਾਂ' : 'ACADEMICS & STUDENT SERVICES',
       items: [
+        {
+          href: '/dashboard/student-management',
+          label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਪ੍ਰਬੰਧਨ' : 'Student Management',
+          icon: Users,
+          color: 'bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800',
+          roles: ['admin', 'branch'],
+          duty: 'canManageFees',
+          featureId: 'student_management',
+        },
+        {
+          href: '/dashboard/class-management',
+          label: isPunjabi ? 'ਜਮਾਤ ਪ੍ਰਬੰਧਨ' : 'Class Management',
+          icon: GraduationCap,
+          color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-slate-900',
+          roles: ['admin', 'branch'],
+          duty: 'canManageFees',
+          featureId: 'class_management',
+        },
         {
           href: '/dashboard/timetable',
           label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ' : 'Timetable',
@@ -730,6 +777,12 @@ export function AppSidebar() {
 
     // 1. Explicit per-user override takes precedence if configured, but cannot breach Admin branch boundary
     if (override === false) return null;
+
+    // Check if slide visibility is turned off via Keyboard Command Center switch
+    const matchingShortcut = (keyboardShortcuts || []).find((sc: any) => sc.path === href || (href.split('?')[0] && sc.path === href.split('?')[0]));
+    if (matchingShortcut && matchingShortcut.disabled) {
+      return null;
+    }
 
     // Check Admin Branch Boundary Ceiling: If Admin revoked read access on the branch ceiling, hide module immediately
     if (featureId && !isAdmin && !isSuperAdmin) {
@@ -930,19 +983,53 @@ export function AppSidebar() {
         </div>
       )}
 
-      <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-6 md:space-y-8 pt-2 md:pt-4">
+      <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-5 md:space-y-6 pt-2 md:pt-4">
+        {/* Quick Collapse All / Expand All Action Button */}
+        <div className="px-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={handleToggleAllGroups}
+            className="w-full h-8 px-3 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 hover:text-white font-black text-[9px] uppercase tracking-wider flex items-center justify-between border border-white/5 transition-all"
+            title={isAllGroupsCollapsed ? "Expand all slide groups" : "Collapse all slide groups into one view"}
+          >
+            <span className="flex items-center gap-1.5">
+              {isAllGroupsCollapsed ? (
+                <ChevronsUpDown className="h-3.5 w-3.5 text-amber-400" />
+              ) : (
+                <ChevronsDownUp className="h-3.5 w-3.5 text-sky-400" />
+              )}
+              <span>{isAllGroupsCollapsed ? (isPunjabi ? 'ਸਾਰੇ ਗਰੁੱਪ ਖੋਲ੍ਹੋ' : 'Expand All Slides') : (isPunjabi ? 'ਸਾਰੇ ਗਰੁੱਪ ਸਮੇਟੋ' : 'Collapse All Slides')}</span>
+            </span>
+            <Badge variant="outline" className="text-[8px] font-bold border-white/10 bg-white/5 text-white/50 px-1.5 py-0 h-4">
+              {navGroups.length}
+            </Badge>
+          </Button>
+        </div>
+
         {navGroups.map((group) => {
           const visibleItems = group.items.map(renderItem).filter(Boolean);
           if (visibleItems.length === 0) return null;
+          const isCollapsed = Boolean(collapsedGroups[group.label]);
 
           return (
             <SidebarGroup key={group.label} className="p-0">
-              <SidebarGroupLabel className="text-[8px] md:text-[9px] font-black uppercase text-white/20 tracking-[0.4em] px-4 mb-2 md:mb-3">
-                {group.label}
+              <SidebarGroupLabel 
+                onClick={() => toggleGroupCollapse(group.label)}
+                className="cursor-pointer select-none text-[8px] md:text-[9px] font-black uppercase text-white/30 hover:text-white/70 tracking-[0.3em] px-4 mb-1 md:mb-2 flex items-center justify-between group transition-colors"
+              >
+                <span>{group.label}</span>
+                <ChevronDown className={cn(
+                  "h-3 w-3 text-white/30 group-hover:text-white/70 transition-transform duration-200",
+                  isCollapsed ? "-rotate-90" : "rotate-0"
+                )} />
               </SidebarGroupLabel>
-              <SidebarMenu className="gap-1 md:gap-1.5">
-                {visibleItems}
-              </SidebarMenu>
+              {!isCollapsed && (
+                <SidebarMenu className="gap-1 md:gap-1.5 animate-in fade-in duration-200">
+                  {visibleItems}
+                </SidebarMenu>
+              )}
             </SidebarGroup>
           );
         })}
