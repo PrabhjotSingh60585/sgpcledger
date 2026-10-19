@@ -79,7 +79,7 @@ export function WorkflowsClient() {
 
   // Edit Policy Dialog State
   const [editingPolicy, setEditingPolicy] = React.useState<WorkflowDefinition | null>(null);
-  const [editModule, setEditModule] = React.useState<'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Other'>('Advance');
+  const [editModule, setEditModule] = React.useState<'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Grant' | 'Other'>('Advance');
   const [editTitle, setEditTitle] = React.useState('');
   const [editMinAmount, setEditMinAmount] = React.useState<number>(0);
   const [editMaxAmount, setEditMaxAmount] = React.useState<number>(0);
@@ -93,7 +93,7 @@ export function WorkflowsClient() {
   const [deletingRequest, setDeletingRequest] = React.useState<ApprovalRequest | null>(null);
 
   // Policy Form State
-  const [policyModule, setPolicyModule] = React.useState<'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Other'>('Advance');
+  const [policyModule, setPolicyModule] = React.useState<'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Grant' | 'Other'>('Advance');
   const [policyTitle, setPolicyTitle] = React.useState('Tiered Advance Sanction');
   const [minAmount, setMinAmount] = React.useState<number>(10000);
   const [maxAmount, setMaxAmount] = React.useState<number>(500000);
@@ -102,7 +102,7 @@ export function WorkflowsClient() {
   const [step3Role, setStep3Role] = React.useState('President / General Secretary');
 
   // Request Form State
-  const [reqModule, setReqModule] = React.useState<'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Other'>('Advance');
+  const [reqModule, setReqModule] = React.useState<'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Grant' | 'Other'>('Advance');
   const [reqTitle, setReqTitle] = React.useState('');
   const [reqAmount, setReqAmount] = React.useState<number>(25000);
   const [reqRefId, setReqRefId] = React.useState('');

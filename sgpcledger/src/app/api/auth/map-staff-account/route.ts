@@ -3,6 +3,26 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import type { UserProfile, Employee } from '@/lib/types';
 
+async function findEmployeeInRegistry(db: any, cleanCode: string) {
+  // 1. Direct signupCode
+  let snap = await db.collection('employees').where('signupCode', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 2. employeeId
+  snap = await db.collection('employees').where('employeeId', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 3. staffId
+  snap = await db.collection('employees').where('staffId', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  // 4. biometricId
+  snap = await db.collection('employees').where('biometricId', '==', cleanCode).limit(1).get();
+  if (!snap.empty) return snap.docs[0];
+
+  return null;
+}
+
 /**
  * GET /api/auth/map-staff-account
  * Query Params:
@@ -81,26 +101,6 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: err.message || 'Could not fetch unmapped users.' }, { status: 500 });
     }
   }
-
-async function findEmployeeInRegistry(db: any, cleanCode: string) {
-  // 1. Direct signupCode
-  let snap = await db.collection('employees').where('signupCode', '==', cleanCode).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
-
-  // 2. employeeId
-  snap = await db.collection('employees').where('employeeId', '==', cleanCode).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
-
-  // 3. staffId
-  snap = await db.collection('employees').where('staffId', '==', cleanCode).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
-
-  // 4. biometricId
-  snap = await db.collection('employees').where('biometricId', '==', cleanCode).limit(1).get();
-  if (!snap.empty) return snap.docs[0];
-
-  return null;
-}
 
   if (action === 'verify-code') {
     const rawCode = searchParams.get('code');

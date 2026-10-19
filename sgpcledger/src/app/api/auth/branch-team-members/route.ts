@@ -8,9 +8,11 @@ export async function GET(req: Request) {
   if (!requester?.isBranch) {
     return NextResponse.json({ success: false, error: 'Branch manager authentication required.' }, { status: 403 });
   }
-
   try {
     const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
+    }
     const branchRoots = Array.from(new Set([
       requester.uid,
       requester.profile.branchId,

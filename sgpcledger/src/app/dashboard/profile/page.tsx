@@ -9,14 +9,9 @@ export const metadata = {
 export default async function ProfilePage({
   searchParams,
 }: {
-  searchParams?:
-    | Promise<Record<string, string | string[] | undefined>>
-    | Record<string, string | string[] | undefined>;
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const resolvedSearchParams =
-    searchParams && typeof (searchParams as Promise<Record<string, string | string[] | undefined>>).then === 'function'
-      ? await searchParams
-      : searchParams || {};
+  const resolvedSearchParams = (await searchParams) || {};
 
   const employeeId =
     typeof resolvedSearchParams.employeeId === 'string'

@@ -510,7 +510,6 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/salary?tab=pending-salary', label: isPunjabi ? 'ਬਕਾਇਆ ਤਨਖਾਹਾਂ' : 'Pending Salaries', icon: FileSpreadsheet, color: 'bg-gradient-to-br from-amber-500 via-rose-600 to-orange-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
         { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Leave Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਟਾ' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
@@ -568,6 +567,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ' : 'Timetable',
           icon: CalendarDays,
           color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-700',
+          roles: ['admin', 'branch'],
           duty: 'canManageTimetable',
           featureId: 'timetable',
           subItems: [
@@ -583,14 +583,66 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਡਿਜੀਟਲ ਡਾਇਰੀ' : 'Digital Diary',
           icon: BookOpen,
           color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800',
+          roles: ['admin', 'branch'],
           duty: 'canManageDigitalDiary',
           featureId: 'digital_diary',
+        },
+        {
+          href: '/dashboard/academic-planner',
+          label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ' : 'Academic Planner',
+          icon: Target,
+          color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-cyan-800',
+          roles: ['admin', 'branch'],
+          featureId: 'academic_planner',
+          subItems: [
+            { href: '/dashboard/academic-planner?tab=syllabus', label: isPunjabi ? 'ਸਿਲੇਬਸ ਵੰਡ' : 'Syllabus Distribution', icon: BookOpen },
+            { href: '/dashboard/academic-planner?tab=plans', label: isPunjabi ? 'ਪਾਠ ਯੋਜਨਾਵਾਂ' : 'Lesson Plans', icon: CalendarDays },
+            { href: '/dashboard/academic-planner?tab=substitute', label: isPunjabi ? 'ਤਬਦੀਲ ਅਧਿਆਪਕ ਹੈਂਡਓਵਰ' : 'Substitute Handover', icon: Sparkles },
+            { href: '/dashboard/academic-planner?tab=reports', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਰਿਪੋਰਟਾਂ' : 'Completion Reports', icon: ClipboardList },
+          ]
+        },
+        {
+          href: '/dashboard/e-learning',
+          label: isPunjabi ? 'ਈ-ਲਰਨਿੰਗ ਹੱਬ' : 'E-Learning & Books',
+          icon: Sparkles,
+          color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-900',
+          roles: ['admin', 'branch'],
+          featureId: 'e_learning',
+          subItems: [
+            { href: '/dashboard/e-learning?tab=chapters', label: isPunjabi ? 'ਅਧਿਆਇ ਸਿੱਖਿਆ' : 'Chapter Lessons', icon: BookOpen },
+            { href: '/dashboard/e-learning?tab=videos', label: isPunjabi ? 'ਸਿੱਖਿਆ ਵੀਡੀਓਜ਼' : 'Curated Videos', icon: Zap },
+            { href: '/dashboard/e-learning?tab=worksheets', label: isPunjabi ? 'ਵਰਕਸ਼ੀਟਾਂ ਅਤੇ ਨੋਟਸ' : 'Worksheets & Notes', icon: FileSpreadsheet },
+            { href: '/dashboard/e-learning?tab=quizzes', label: isPunjabi ? 'ਕਵਿਜ਼ ਅਤੇ ਦੁਹਰਾਈ' : 'Quizzes & Revision', icon: Target },
+          ]
+        },
+        {
+          href: '/dashboard/batch-modules',
+          label: isPunjabi ? 'ਬਲਕ ਮੌਡਿਊਲ ਨਿਰਮਾਣ' : 'Batch Module Creator',
+          icon: Zap,
+          color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-red-800',
+          roles: ['admin', 'branch'],
+          featureId: 'batch_modules',
+        },
+        {
+          href: '/dashboard/student-ranking',
+          label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਦਰਜਾਬੰਦੀ ਅਤੇ ਅਵਾਰਡ' : 'Student Ranking & Awards',
+          icon: Award,
+          color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700',
+          roles: ['admin', 'branch'],
+          featureId: 'student_ranking',
+          subItems: [
+            { href: '/dashboard/student-ranking?tab=rankings', label: isPunjabi ? 'ਜਮਾਤ-ਵਾਰ ਰੈਂਕਿੰਗ' : 'Class Rankings', icon: Award },
+            { href: '/dashboard/student-ranking?tab=sotm', label: isPunjabi ? 'ਮਹੀਨੇ ਦਾ ਵਿਦਿਆਰਥੀ' : 'Student of the Month', icon: Sparkles },
+            { href: '/dashboard/student-ranking?tab=evaluations', label: isPunjabi ? 'ਮਾਸਿਕ ਮੁਲਾਂਕਣ' : 'Monthly Evaluations', icon: ClipboardList },
+            { href: '/dashboard/student-ranking?tab=adaptive', label: isPunjabi ? 'ਅਨੁਕੂਲ ਸਿੱਖਿਆ' : 'Adaptive Learning Paths', icon: Target },
+          ]
         },
         {
           href: '/dashboard/id-cards',
           label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ' : 'ID Cards & Passes',
           icon: Contact,
           color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-rose-700',
+          roles: ['admin', 'branch'],
           duty: 'canIssueIdCards',
           featureId: 'id_cards',
         },
@@ -599,6 +651,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਬੱਸ ਪਾਸ' : 'Bus Pass',
           icon: Ticket,
           color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-blue-700',
+          roles: ['admin', 'branch'],
           duty: 'canIssueBusPasses',
           featureId: 'bus_pass',
         },
@@ -607,6 +660,7 @@ export function AppSidebar() {
           label: isPunjabi ? 'ਸਰਟੀਫਿਕੇਟ' : 'Certificates',
           icon: ScrollText,
           color: 'bg-gradient-to-br from-rose-500 via-pink-600 to-amber-700',
+          roles: ['admin', 'branch'],
           duty: 'canIssueCertificates',
           featureId: 'certificates',
           subItems: [
@@ -645,13 +699,6 @@ export function AppSidebar() {
           icon: ShieldAlert, 
           color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900', 
           featureId: 'internal_audit' 
-        },
-        { 
-          href: '/dashboard/reports/pending-salaries', 
-          label: isPunjabi ? 'ਬਕਾਇਆ ਤਨਖਾਹਾਂ' : 'Pending Salaries', 
-          icon: FileSpreadsheet, 
-          color: 'bg-gradient-to-br from-amber-500 via-rose-600 to-orange-800', 
-          featureId: 'pending_salary' 
         },
         { href: '/dashboard/reports', label: isPunjabi ? 'ਆਡਿਟ ਰਿਪੋਰਟਾਂ' : 'Reports', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' },
       ]
@@ -715,11 +762,12 @@ export function AppSidebar() {
     } else {
       // 2. Compute whether the user has duty access or role-level clearance for this feature
       const isFeaturePermitted = featureId
-        ? isFeatureAuthorized(featureId, currentUserProfile?.designation || effectiveRole, currentUserProfile?.assignedDuties)
+        ? (isFeatureAuthorized(featureId, effectiveRole, currentUserProfile?.assignedDuties) ||
+           (currentUserProfile?.designation ? isFeatureAuthorized(featureId, currentUserProfile.designation, currentUserProfile?.assignedDuties) : false))
         : false;
 
       const hasSpecificDutyAccess = duty ? can(duty) : false;
-      const hasAnyDutyAccess = isFeaturePermitted || hasSpecificDutyAccess;
+      const hasAnyDutyAccess = isFeaturePermitted || hasSpecificDutyAccess || (isBranch && roles?.includes('branch'));
 
       // 3. Role restriction check:
       // If the user has explicit duty clearance or preset clearance for this slide, bypass the generic role restriction
@@ -756,7 +804,7 @@ export function AppSidebar() {
     const currentFullUrl = searchParams?.toString() ? `${pathname}?${searchParams.toString()}` : pathname;
     const isActive = href.includes('?')
       ? (currentFullUrl === href || currentFullUrl.startsWith(href + '&'))
-      : ((pathname.startsWith(href) && href !== '/dashboard' && !pathname.includes('?')) || pathname === href) && !(href === '/dashboard/salary' && searchParams?.get('tab') === 'pending-salary');
+      : ((pathname.startsWith(href) && href !== '/dashboard' && !pathname.includes('?')) || pathname === href);
 
     if (subItems) {
       const isAnyChildActive = subItems.some((sub: any) => pathname === sub.href);

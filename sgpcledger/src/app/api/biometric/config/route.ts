@@ -101,6 +101,7 @@ function getResolvedConfig() {
       port: mysqlPort,
       table: mysqlTable,
     },
+    branchId: diskConfig.branchId || '',
     timeLimits: diskConfig.timeLimits || {
       enforceTimeLimits: false,
       maxInTime: '09:30',

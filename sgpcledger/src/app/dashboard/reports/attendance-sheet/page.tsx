@@ -193,8 +193,8 @@ function AttendanceSheetReportClient({ isReviewMode = false }: { isReviewMode?: 
             firestore, 
             doc, 
             'Document Export', 
-            (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), 
-            (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), 
+            currentUser?.uid || 'Unknown', 
+            currentUserProfile?.branchId || 'Unknown', 
             { 
                 approvalStatus: 'Draft',
                 branchName: currentUserProfile?.branchName || currentUserProfile?.displayName || currentUserProfile?.name || (isBabaAjapal ? 'Baba Ajapal Singh Branch Desk' : undefined),

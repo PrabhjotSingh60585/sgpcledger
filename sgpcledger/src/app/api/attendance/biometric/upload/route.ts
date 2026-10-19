@@ -148,6 +148,9 @@ export async function POST(req: Request) {
     }
 
     const db = getAdminDb();
+    if (!db) {
+      return NextResponse.json({ error: 'Database service unavailable.' }, { status: 503 });
+    }
 
     const branchId: string = auth.branchId;
     if (!branchId) {

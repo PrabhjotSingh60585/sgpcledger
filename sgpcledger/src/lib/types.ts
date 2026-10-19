@@ -93,14 +93,16 @@ export type AuditLogEntry = {
   id: string;
   timestamp: string;
   userId: string;
+  userName?: string;
   userEmail?: string;
   role?: UserProfile['role'];
+  userRole?: string;
   branchId?: string | null;
   adminId?: string | null;
-  action: AuditAction;
-  resource: string;
+  action: AuditAction | string;
+  resource?: string;
   resourceId?: string;
-  success: boolean;
+  success?: boolean;
   ipAddress?: string;
   sessionId?: string;
   details?: Record<string, unknown>;
@@ -109,6 +111,7 @@ export type AuditLogEntry = {
 export type Branch = {
   id: string;
   branchId: string;
+  branchCode?: string;
   branchName: string;
   name?: string;
   city?: string;
@@ -134,6 +137,7 @@ export type UserProfile = {
   email?: string;
   phone?: string;
   phoneNumber?: string;
+  department?: string;
   photoURL?: string;
   signatureURL?: string;
   subheader?: string;
@@ -211,32 +215,32 @@ export type UserProfile = {
 };
 
 export type PdfSettings = {
-    fontSize: number;
-    cellPadding: number;
-    minCellHeight: number;
-    isHeaderBold: boolean;
-    nameColumnWidth: number;
-    designationColumnWidth: number;
-    contractColumnWidth: number;
-    balanceColumnWidth: number;
-    isAllTextBold: boolean;
-    isAllTextCentered: boolean;
-    srNoColumnWidth?: number;
-    amountColumnWidth?: number;
-    attendanceColumnWidth?: number;
-    deductionColumnWidth?: number;
-    netPayColumnWidth?: number;
-    expenseDetailsColumnWidth?: number;
-    descriptionColumnWidth?: number;
-    paymentDateColumnWidth?: number;
-    paymentAmountColumnWidth?: number;
-    showExpenseDetails?: boolean;
-    showDescription?: boolean;
-    showRemarks?: boolean;
-    salaryBoxSize?: 'compact' | 'standard' | 'spacious' | 'large';
-    salaryBoxScale?: number;
-    lineWidth?: number;
-    showBalanceLeaves?: boolean;
+  fontSize: number;
+  cellPadding: number;
+  minCellHeight: number;
+  isHeaderBold: boolean;
+  nameColumnWidth: number;
+  designationColumnWidth: number;
+  contractColumnWidth: number;
+  balanceColumnWidth: number;
+  isAllTextBold: boolean;
+  isAllTextCentered: boolean;
+  srNoColumnWidth?: number;
+  amountColumnWidth?: number;
+  attendanceColumnWidth?: number;
+  deductionColumnWidth?: number;
+  netPayColumnWidth?: number;
+  expenseDetailsColumnWidth?: number;
+  descriptionColumnWidth?: number;
+  paymentDateColumnWidth?: number;
+  paymentAmountColumnWidth?: number;
+  showExpenseDetails?: boolean;
+  showDescription?: boolean;
+  showRemarks?: boolean;
+  salaryBoxSize?: 'compact' | 'standard' | 'spacious' | 'large';
+  salaryBoxScale?: number;
+  lineWidth?: number;
+  showBalanceLeaves?: boolean;
 };
 
 export type Party = {
@@ -363,6 +367,7 @@ export type Expense = {
   adjustments: { advanceId: string; amount: number }[];
   billStatus: 'Passed Bill' | 'Unpassed Bill';
   paymentMode: 'Bank' | 'Cash' | 'To be Paid';
+  category?: string;
   userId: string;
   branchId: string;
   bankAccountId?: string | null;
@@ -396,29 +401,30 @@ export type Bill = {
 export type BankSyncStatus = 'LIVE' | 'STALE' | 'NOT_CONNECTED' | 'SYNC_FAILED' | 'MANUAL_STATEMENT';
 
 export type BankDetail = {
-    id: string;
-    userId: string;
-    branchId: string;
-    bankName: string;
-    accountHolderName: string;
-    accountNumber: string;
-    ifscCode: string;
-    openingBalance?: number;
-    // Bank Authoritative Verification & Sync Metadata
-    connectionStatus?: 'Connected' | 'Not Connected' | 'Degraded' | 'Pending Approval';
-    syncStatus?: BankSyncStatus;
-    bankReportedAvailableBalance?: number | null;
-    bankReportedLedgerBalance?: number | null;
-    bankReportedCurrency?: string;
-    bankDataTimestamp?: string | null;
-    lastSuccessfulSync?: string | null;
-    syncErrorMessage?: string | null;
-    provider?: 'AXIS_CORPORATE' | 'HDFC_CORPORATE' | 'MANUAL' | 'NONE';
-    corporateClientId?: string;
-    channelId?: string;
-    isEncryptedCredentialsConfigured?: boolean;
-    unreconciledDifference?: number;
-    internalCalculatedBalance?: number;
+  id: string;
+  userId: string;
+  branchId: string;
+  bankName: string;
+  accountHolderName: string;
+  accountNumber: string;
+  ifscCode: string;
+  accountType?: string;
+  openingBalance?: number;
+  // Bank Authoritative Verification & Sync Metadata
+  connectionStatus?: 'Connected' | 'Not Connected' | 'Degraded' | 'Pending Approval';
+  syncStatus?: BankSyncStatus;
+  bankReportedAvailableBalance?: number | null;
+  bankReportedLedgerBalance?: number | null;
+  bankReportedCurrency?: string;
+  bankDataTimestamp?: string | null;
+  lastSuccessfulSync?: string | null;
+  syncErrorMessage?: string | null;
+  provider?: 'AXIS_CORPORATE' | 'HDFC_CORPORATE' | 'MANUAL' | 'NONE';
+  corporateClientId?: string;
+  channelId?: string;
+  isEncryptedCredentialsConfigured?: boolean;
+  unreconciledDifference?: number;
+  internalCalculatedBalance?: number;
 };
 
 export type Transaction = (Advance & { type: 'advance' }) | (Expense & { type: 'expense' });
@@ -526,14 +532,14 @@ export type ExtraBenefit = {
   remarks?: string;
 };
 
-export type IncrementCategory = 
-  | 'Annual Increment' 
-  | 'Promotion' 
-  | 'Pay Scale Revision' 
-  | 'Special Increment' 
-  | 'Stagnation Increment' 
-  | 'DA Hike' 
-  | 'Contractual Revision' 
+export type IncrementCategory =
+  | 'Annual Increment'
+  | 'Promotion'
+  | 'Pay Scale Revision'
+  | 'Special Increment'
+  | 'Stagnation Increment'
+  | 'DA Hike'
+  | 'Contractual Revision'
   | 'Other';
 
 export type Increment = {
@@ -589,7 +595,7 @@ export type Employee = {
   grade?: string;
   extraBenefits?: ExtraBenefit[];
   vanNumber?: string;
-  vanNumbers?: string; 
+  vanNumbers?: string;
   fleet?: VanDetail[];
   workingDays?: number;
   contractType: string;
@@ -621,6 +627,9 @@ export type Employee = {
   phone?: string;
   mobileNumber?: string;
   employeeId?: string;
+  empCode?: string;
+  role?: string;
+  staffCategory?: string;
   privateVanMobile?: string;
   contractorId?: string;
   increments?: Increment[];
@@ -676,19 +685,19 @@ export type Employee = {
   remarks?: string;
   dossierStatus?: 'Draft' | 'Submitted' | 'Approved' | 'Review';
   verificationStatus?:
-    | 'Unverified'
-    | 'Staff ID Required'
-    | 'Invitation Sent'
-    | 'Awaiting Staff Submission'
-    | 'Pending HR Verification'
-    | 'Returned by HR'
-    | 'Pending Branch Verification'
-    | 'Returned by Branch'
-    | 'Fully Verified'
-    | 'Rejected'
-    | 'verified' // legacy
-    | 'pending_verification' // legacy
-    | 'unlinked'; // legacy
+  | 'Unverified'
+  | 'Staff ID Required'
+  | 'Invitation Sent'
+  | 'Awaiting Staff Submission'
+  | 'Pending HR Verification'
+  | 'Returned by HR'
+  | 'Pending Branch Verification'
+  | 'Returned by Branch'
+  | 'Fully Verified'
+  | 'Rejected'
+  | 'verified' // legacy
+  | 'pending_verification' // legacy
+  | 'unlinked'; // legacy
   verificationStage?: 'Roster' | 'Staff_ID' | 'HR_Verification' | 'Branch_Verification' | 'Fully_Verified' | 'Rejected';
   verificationRemarks?: string;
   staffId?: string; // Canonical Staff ID code (e.g. SGPC-EMP-1001)
@@ -883,10 +892,10 @@ export type BiometricRecord = {
 }
 
 export type BiometricData = {
-    userId: string;
-    branchId: string;
-    data: BiometricRecord[];
-    updatedAt: string;
+  userId: string;
+  branchId: string;
+  data: BiometricRecord[];
+  updatedAt: string;
 }
 
 export type HolidayCategory = 'punjab_govt' | 'sgpc' | 'institutional' | 'national';
@@ -1362,178 +1371,182 @@ export type Cheque = {
 };
 
 export type StationerySet = {
-    id: string;
-    name: string;
-    items: { id: string; itemId: string; name: string; quantity: number; unitPrice: number; source: 'stock' | 'store' }[];
-    totalAmount: number;
-    userId: string;
-    branchId: string;
+  id: string;
+  name: string;
+  items: { id: string; itemId: string; name: string; quantity: number; unitPrice: number; source: 'stock' | 'store' }[];
+  totalAmount: number;
+  userId: string;
+  branchId: string;
 };
 
 export type Student = {
-    id: string;
-    admissionNo: string;
-    name: string;
-    classId: string;
-    className?: string;
-    section: string;
-    gender: 'Male' | 'Female' | 'Other';
-    phoneNumber: string;
-    privateVanMobile?: string;
-    dateOfBirth: string;
-    admissionDate: string;
-    academicYear: string;
-    admissionCategory: string;
-    studentType: 'New' | 'Old';
-    fatherName: string;
-    address: string;
-    city: string;
-    state: string;
-    pincode: string;
-    photoUrl: string | null;
-    status: 'Active' | 'Inactive';
-    branchId: string;
-    stream?: string;
-    rollNo?: string;
-    rollNumber?: string;
-    currentClass?: string;
-    fatherPhone?: string;
-    fatherEmail?: string;
-    motherName?: string;
-    aadharNumber?: string;
-    contactNumber?: string;
-    // Online payment fields
-    parentEmail?: string;
-    parentPhone?: string;
-    onlinePaymentEnabled?: boolean;
-    paymentLinkSentAt?: string;
-    // Transport & Fleet Allocation fields
-    transportEnrolled?: boolean;
-    transportRouteId?: string;
-    transportRouteName?: string;
-    transportVehicleId?: string;
-    transportVehicleNo?: string;
-    transportTripType?: 'One Side' | 'Both Sides';
-    transportFare?: number;
-    transportPickupPoint?: string;
-    transportDriverContact?: string;
-    // Fee Structure & Concession Allocation
-    feeStructureId?: string;
-    feeStructureName?: string;
-    discountId?: string;
-    discountName?: string;
-    discountType?: 'Percentage' | 'Fixed';
-    discountValue?: number;
-    customFeeHeads?: { headId: string; headName: string; amount: number }[];
+  id: string;
+  admissionNo: string;
+  name: string;
+  classId: string;
+  className?: string;
+  section: string;
+  gender: 'Male' | 'Female' | 'Other';
+  phoneNumber: string;
+  privateVanMobile?: string;
+  dateOfBirth: string;
+  admissionDate: string;
+  academicYear: string;
+  admissionCategory: string;
+  studentType: 'New' | 'Old';
+  fatherName: string;
+  address: string;
+  city: string;
+  state: string;
+  pincode: string;
+  photoUrl: string | null;
+  status: 'Active' | 'Inactive';
+  branchId: string;
+  stream?: string;
+  rollNo?: string;
+  rollNumber?: string;
+  currentClass?: string;
+  fatherPhone?: string;
+  fatherEmail?: string;
+  motherName?: string;
+  aadharNumber?: string;
+  contactNumber?: string;
+  // Online payment fields
+  parentEmail?: string;
+  parentPhone?: string;
+  onlinePaymentEnabled?: boolean;
+  paymentLinkSentAt?: string;
+  // Transport & Fleet Allocation fields
+  transportEnrolled?: boolean;
+  transportRouteId?: string;
+  transportRouteName?: string;
+  transportVehicleId?: string;
+  transportVehicleNo?: string;
+  transportTripType?: 'One Side' | 'Both Sides';
+  transportFare?: number;
+  transportPickupPoint?: string;
+  transportStop?: string;
+  emergencyContact?: string;
+  dob?: string;
+  userId?: string;
+  transportDriverContact?: string;
+  // Fee Structure & Concession Allocation
+  feeStructureId?: string;
+  feeStructureName?: string;
+  discountId?: string;
+  discountName?: string;
+  discountType?: 'Percentage' | 'Fixed';
+  discountValue?: number;
+  customFeeHeads?: { headId: string; headName: string; amount: number }[];
 };
 
 export type ClassFee = {
-    id: string;
-    name: string;
-    className?: string;
-    section: string;
-    feeStructureId?: string;
-    numberOfStudents: number;
-    srNo?: number;
-    fees: { headId: string; headName: string; amount: number }[];
-    collections: { month: string; amount: number }[];
-    tuitionFee?: number;
-    annualCharges?: number;
-    admissionFee?: number;
-    inChargeStaffIds?: string[];
-    branchId: string;
+  id: string;
+  name: string;
+  className?: string;
+  section: string;
+  feeStructureId?: string;
+  numberOfStudents: number;
+  srNo?: number;
+  fees: { headId: string; headName: string; amount: number }[];
+  collections: { month: string; amount: number }[];
+  tuitionFee?: number;
+  annualCharges?: number;
+  admissionFee?: number;
+  inChargeStaffIds?: string[];
+  branchId: string;
 };
 
 export type FeeStructure = {
-    id: string;
-    name?: string;
-    branchId: string;
-    classId: string;
-    section: string;
-    studentCategory: string;
-    stream: string;
-    admissionType: string;
-    heads: { id: string; name: string; collectionType: string; monthlyAmounts: Record<string, number> }[];
+  id: string;
+  name?: string;
+  branchId: string;
+  classId: string;
+  section: string;
+  studentCategory: string;
+  stream: string;
+  admissionType: string;
+  heads: { id: string; name: string; collectionType: string; monthlyAmounts: Record<string, number> }[];
 };
 
 export type FeeDiscount = {
-    id: string;
-    branchId: string;
-    name: string;
-    admissionType: 'New' | 'Old' | 'All';
-    discountType: 'Percentage' | 'Fixed';
-    value: number;
-    isActive: boolean;
-    createdAt: string;
+  id: string;
+  branchId: string;
+  name: string;
+  admissionType: 'New' | 'Old' | 'All';
+  discountType: 'Percentage' | 'Fixed';
+  value: number;
+  isActive: boolean;
+  createdAt: string;
 };
 
 export type StudentReceipt = {
-    id: string;
-    studentId: string;
-    branchId: string;
-    receiptNo: string;
-    receiptNumber?: string;
-    receiptDate?: string;
-    amount: number;
-    amountPaid?: number;
-    balanceAmount: number;
-    mode: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online' | string;
-    receivedOn: string;
-    transactionDate: string;
-    period: string;
-    items: { headId: string; headName: string; dueAmount: number; paidAmount: number }[];
-    narration?: string;
-    transactionId?: string;
-    bankAccountId?: string;
-    authorizedBy?: string;
-    sourceBank?: string;
-    proofs?: AdvanceProof[];
-    referenceNo?: string;
-    chequeNo?: string;
-    bankName?: string;
-    chequeStatus?: string;
-    source?: 'cash_desk' | 'online_upi' | 'parent_portal' | 'excel_import';
-    utrNumber?: string;
-    onlinePaymentStatus?: 'pending_verification' | 'verified' | 'rejected';
-    paymentMode?: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online';
-    status?: 'Paid' | 'Pending' | 'Cancelled' | 'Active';
-    studentName?: string;
-    admissionNo?: string;
-    className?: string;
-    section?: string;
-    createdAt?: string;
+  id: string;
+  studentId: string;
+  branchId: string;
+  receiptNo: string;
+  receiptNumber?: string;
+  receiptDate?: string;
+  amount: number;
+  amountPaid?: number;
+  balanceAmount: number;
+  mode: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online' | string;
+  receivedOn: string;
+  transactionDate: string;
+  period: string;
+  items: { headId: string; headName: string; dueAmount: number; paidAmount: number }[];
+  narration?: string;
+  transactionId?: string;
+  bankAccountId?: string;
+  authorizedBy?: string;
+  sourceBank?: string;
+  proofs?: AdvanceProof[];
+  referenceNo?: string;
+  chequeNo?: string;
+  bankName?: string;
+  chequeStatus?: string;
+  source?: 'cash_desk' | 'online_upi' | 'parent_portal' | 'excel_import';
+  utrNumber?: string;
+  onlinePaymentStatus?: 'pending_verification' | 'verified' | 'rejected';
+  paymentMode?: 'Cash' | 'Cheque' | 'UPI' | 'Card' | 'NEFT' | 'Razorpay' | 'Online';
+  status?: 'Paid' | 'Pending' | 'Cancelled' | 'Active';
+  studentName?: string;
+  admissionNo?: string;
+  className?: string;
+  section?: string;
+  createdAt?: string;
 };
 
 export type OnlineFeePayment = {
-    id: string;
-    studentId: string;
-    studentName: string;
-    admissionNo: string;
-    branchId: string;
-    amount: number;
-    utrNumber: string;
-    payerName: string;
-    payerPhone: string;
-    paymentDate: string;
-    screenshotUrl?: string;
-    status: 'pending' | 'verified' | 'rejected' | 'failed' | 'expired' | 'cancelled';
-    gateway?: 'razorpay' | 'upi' | 'coupi';
-    razorpayOrderId?: string;
-    razorpayPaymentId?: string;
-    razorpaySignature?: string;
-    coupiPaymentId?: string;
-    coupiOrderId?: string;
-    checkoutUrl?: string;
-    currency?: string;
-    amountPaise?: number;
-    payerEmail?: string;
-    verifiedBy?: string;
-    verifiedAt?: string;
-    rejectionReason?: string;
-    receiptId?: string;
-    createdAt: string;
-    period?: string;
-    narration?: string;
+  id: string;
+  studentId: string;
+  studentName: string;
+  admissionNo: string;
+  branchId: string;
+  amount: number;
+  utrNumber: string;
+  payerName: string;
+  payerPhone: string;
+  paymentDate: string;
+  screenshotUrl?: string;
+  status: 'pending' | 'verified' | 'rejected' | 'failed' | 'expired' | 'cancelled';
+  gateway?: 'razorpay' | 'upi' | 'coupi';
+  razorpayOrderId?: string;
+  razorpayPaymentId?: string;
+  razorpaySignature?: string;
+  coupiPaymentId?: string;
+  coupiOrderId?: string;
+  checkoutUrl?: string;
+  currency?: string;
+  amountPaise?: number;
+  payerEmail?: string;
+  verifiedBy?: string;
+  verifiedAt?: string;
+  rejectionReason?: string;
+  receiptId?: string;
+  createdAt: string;
+  period?: string;
+  narration?: string;
 };
 
 export type ShortcutModifier = 'cmd_ctrl' | 'alt';
@@ -1547,7 +1560,7 @@ export type ShortcutConfigItem = {
   disabled?: boolean;
 };
 
-export type StaffDocumentType = 
+export type StaffDocumentType =
   | 'DMC / Academic Transcript'
   | 'Joining Report / Joining Letter'
   | 'Appointment / Offer Letter'
@@ -1739,6 +1752,7 @@ export type TransportRoute = {
   id: string;
   branchId: string;
   routeName: string;
+  routeNumber?: string;
   source: string;
   destination: string;
   stops?: string[];
@@ -1963,7 +1977,7 @@ export type ExecutiveAuditRecord = {
 export type ApiKey = {
   id: string;
   branchId: string;
-  key: string; 
+  key: string;
   name: string;
   createdAt: string;
   createdBy: string;
@@ -2063,9 +2077,12 @@ export type DayBookEntry = {
   date: string;
   time?: string;
   voucherNumber: string;
+  voucherNo?: string;
   voucherType: 'Receipt' | 'Payment' | 'Contra' | 'Journal';
+  type?: 'Receipt' | 'Payment' | 'Contra' | 'Journal' | string;
   debitAccount: string;
   creditAccount: string;
+  accountHead?: string;
   particulars: string;
   paymentMode: 'Cash' | 'Bank' | 'Cheque' | 'Online' | 'Journal';
   chequeOrRefNo?: string;
@@ -2371,12 +2388,12 @@ export type BusPass = {
 // ---------------------------------------------------------------------------
 // INSTITUTIONAL CERTIFICATES (BONAFIDE, CHARACTER, TRANSFER, MERIT, SERVICE)
 // ---------------------------------------------------------------------------
-export type CertificateType = 
-  | 'Bonafide Certificate' 
-  | 'Character Certificate' 
-  | 'Transfer Certificate (TC)' 
-  | 'Date of Birth Certificate' 
-  | 'Merit & Achievement Certificate' 
+export type CertificateType =
+  | 'Bonafide Certificate'
+  | 'Character Certificate'
+  | 'Transfer Certificate (TC)'
+  | 'Date of Birth Certificate'
+  | 'Merit & Achievement Certificate'
   | 'Fee Concession Certificate'
   | 'Experience / Service Certificate'
   | 'No Objection Certificate (NOC)'
@@ -2457,27 +2474,42 @@ export type BranchLetterheadTemplate = {
   branchName: string;
   version: number;
   isActive: boolean;
-  effectiveDate: string;
-  templateType: 'custom_image' | 'pdf' | 'docx' | 'standard_branding';
+  effectiveDate?: string;
+  templateType: 'custom_image' | 'pdf' | 'docx' | 'standard_branding' | 'image' | 'digital_config';
   letterheadImageUrl?: string;
+  headerImageUrl?: string;
+  footerImageUrl?: string;
   branchLogoUrl?: string;
-  orgName: string;
-  branchDetails: string;
-  address: string;
-  contact: string;
-  topMargin: number;
-  bottomMargin: number;
-  leftMargin: number;
-  rightMargin: number;
-  refPlacement: 'left' | 'right';
-  datePlacement: 'left' | 'right';
-  signatory1: string;
-  signatory2: string;
-  signatory3: string;
-  uploadedBy: string;
+  logoUrl?: string;
+  institutionHeader?: string;
+  subHeader?: string;
+  addressLine?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  authorizedSignatory?: string;
+  signatoryDesignation?: string;
+  paperSize?: string;
+  marginTopMm?: number;
+  marginBottomMm?: number;
+  marginLeftMm?: number;
+  marginRightMm?: number;
+  orgName?: string;
+  branchDetails?: string;
+  address?: string;
+  contact?: string;
+  topMargin?: number;
+  bottomMargin?: number;
+  leftMargin?: number;
+  rightMargin?: number;
+  refPlacement?: 'left' | 'right';
+  datePlacement?: 'left' | 'right';
+  signatory1?: string;
+  signatory2?: string;
+  signatory3?: string;
+  uploadedBy?: string;
   uploadedByName?: string;
-  createdAt: string;
-  updatedAt: string;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type OfficialWorkflowStatus =
@@ -2497,12 +2529,14 @@ export type OfficialWorkflowStatus =
 export type OfficialWorkflowRequest = {
   id: string;
   referenceNo: string;
+  referenceNumber?: string;
   letterId?: string;
   surveyId?: string;
   branchId: string;
   branchName: string;
   senderUid: string;
   senderName: string;
+  requesterName?: string;
   senderEmail: string;
   recipientId: string; // branchId, 'HEAD_OFFICE', or user uid
   recipientName: string;
@@ -2513,7 +2547,7 @@ export type OfficialWorkflowRequest = {
   priority: 'Routine' | 'Urgent' | 'Immediate' | 'Confidential';
   requiredAction?: string;
   dueDate?: string;
-  
+
   // Specific payload for Purchase
   purchaseDetails?: {
     itemDescription: string;
@@ -2530,6 +2564,7 @@ export type OfficialWorkflowRequest = {
     dutyType: string;
     staffIds: string[];
     staffNames: string[];
+    staffInvolved?: string[];
     startDate: string;
     endDate?: string;
     destination?: string;
@@ -2539,10 +2574,11 @@ export type OfficialWorkflowRequest = {
 
   // Status & Lifecycle
   status: OfficialWorkflowStatus;
-  
+
   // Official Response / Decision Letter Verification
   officialResponse?: {
     letterRefNo: string;
+    responseRefNumber?: string;
     issuingAuthority: string;
     decisionDate: string;
     decision: 'Approved' | 'Rejected' | 'Returned for Correction';
@@ -2566,6 +2602,7 @@ export type OfficialWorkflowRequest = {
     verifiedAt?: string;
     isVerified: boolean;
   };
+  completionEvidence?: any;
 
   // Audit and History
   history: {
@@ -2580,4 +2617,359 @@ export type OfficialWorkflowRequest = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type FeedbackCategory =
+  | 'Institutional Issue'
+  | 'Grievance / Complaint'
+  | 'Workplace Environment'
+  | 'Suggestion / Improvement'
+  | 'Developer Feedback / Suggestion'
+  | 'Harassment / Safety'
+  | 'General Query'
+  | string;
+
+export type FeedbackPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
+
+export type StaffFeedback = {
+  id: string;
+  staffUserId: string;
+  staffEmployeeId?: string;
+  staffName: string;
+  staffDesignation?: string;
+  staffEmail?: string;
+  staffPhone?: string;
+  branchId: string;
+  branchName: string;
+  submitterRole: string;
+  targetStaffId?: string;
+  targetStaffName?: string;
+  category: FeedbackCategory;
+  priority: FeedbackPriority;
+  subject: string;
+  description: string;
+  attachmentUrl?: string;
+  attachmentName?: string;
+  isAnonymous?: boolean;
+  status: 'Pending' | 'In Review' | 'Resolved' | 'Dismissed';
+  adminResponse?: string;
+  respondedBy?: string;
+  respondedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type StaffNotice = {
+  id: string;
+  title: string;
+  noticeNumber?: string;
+  noticeType?: string;
+  referenceNo?: string;
+  issueDate?: string;
+  content: string;
+  issuedBy: string;
+  issuedByName: string;
+  branchId?: string;
+  targetBranchId?: string;
+  targetType: 'all' | 'branch' | 'individual';
+  targetStaffId?: string;
+  isRead?: boolean;
+  acknowledgedAt?: string;
+  attachmentUrl?: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
+// =============================================================================
+// ACADEMIC & E-LEARNING SCHOOL ERP CORE TYPES
+// =============================================================================
+
+export interface AcademicSession {
+  id: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  isActive: boolean;
+  terms: { id: string; name: string; startDate: string; endDate: string }[];
+  branchId?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface AcademicClass {
+  id: string;
+  name: string;
+  code: string;
+  sections: string[];
+  branchId?: string;
+  orderIndex: number;
+}
+
+export interface AcademicTextbook {
+  id: string;
+  title: string;
+  author?: string;
+  publisher?: string;
+  edition?: string;
+  coverImageUrl?: string;
+  pdfUrl?: string;
+}
+
+export interface AcademicChapter {
+  id: string;
+  subjectId: string;
+  subjectName?: string;
+  classId: string;
+  className?: string;
+  textbookId?: string;
+  chapterNumber: number;
+  title: string;
+  punjabiTitle?: string;
+  learningOutcomes: string[];
+  plannedHours: number;
+  completedHours?: number;
+  status: 'draft' | 'under_review' | 'approved' | 'published';
+  version: number;
+  branchId?: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface ChapterResourceBundle {
+  id: string;
+  chapterId: string;
+  branchId?: string;
+  curatedVideos: {
+    id: string;
+    title: string;
+    url: string;
+    platform: 'youtube' | 'local' | 'vimeo';
+    durationSec?: number;
+    description?: string;
+    verifiedByExpert?: boolean;
+  }[];
+  textbookQA: {
+    id: string;
+    question: string;
+    answer: string;
+    pageNumber?: number;
+    difficulty?: 'Easy' | 'Medium' | 'Hard';
+  }[];
+  notebookWork: {
+    id: string;
+    topic: string;
+    notes: string;
+    important: boolean;
+  }[];
+  summary: {
+    keyDefinitions: string[];
+    summaryText: string;
+    punjabiSummary?: string;
+    additionalFacts?: string[];
+  };
+  worksheets: {
+    id: string;
+    title: string;
+    description?: string;
+    fileUrl?: string;
+    isPrintable: boolean;
+    digitalQuestions?: any[];
+  }[];
+  flashcards: {
+    id: string;
+    front: string;
+    back: string;
+    hint?: string;
+  }[];
+  approvalStatus: 'draft' | 'expert_review' | 'approved' | 'published';
+  assignedExpertId?: string;
+  reviewedBy?: string;
+  reviewRemarks?: string;
+  approvedBy?: string;
+  approvalDate?: string;
+  version: number;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface LessonPlanEntry {
+  id: string;
+  teacherId: string;
+  teacherName: string;
+  classId: string;
+  className: string;
+  section: string;
+  subjectId: string;
+  subjectName: string;
+  chapterId: string;
+  chapterTitle: string;
+  planDate: string;
+  topicsPlanned: string[];
+  topicsTaught: string[];
+  homeworkAssigned?: string;
+  status: 'Draft' | 'Submitted' | 'Approved' | 'Handed Over' | 'Completed';
+  substituteTeacherId?: string;
+  substituteTeacherName?: string;
+  handoverRemarks?: string;
+  branchId: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface BatchModuleJob {
+  id: string;
+  branchId: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  totalChapters: number;
+  completedChapters: number;
+  targetClasses: string[];
+  targetSubjects: string[];
+  failedChapters: { chapterTitle: string; reason: string }[];
+  options: {
+    generateAiSummaries: boolean;
+    generateWorksheets: boolean;
+    generateQuizzes: boolean;
+    generateFlashcards: boolean;
+  };
+  log?: string[];
+}
+
+export interface LiveClassroomSession {
+  id: string;
+  branchId: string;
+  classId: string;
+  section: string;
+  subjectId: string;
+  chapterId?: string;
+  teacherId: string;
+  teacherName: string;
+  topic: string;
+  startTime: string;
+  durationMinutes: number;
+  zoomMeetingId: string;
+  joinUrl: string;
+  startUrl?: string;
+  password?: string;
+  status: 'scheduled' | 'live' | 'completed' | 'cancelled';
+  recordingUrl?: string;
+  attendeesCount?: number;
+  createdAt: string;
+}
+
+// =============================================================================
+// STUDENT PERFORMANCE, RANKING & ADAPTIVE ACADEMIC SYSTEM
+// =============================================================================
+
+export type LearningLevel = 'Level 1 — Foundation' | 'Level 2 — Developing' | 'Level 3 — Proficient' | 'Level 4 — Advanced' | 'Level 5 — Enrichment';
+
+export type RecognitionCategory = 
+  | 'Academic Excellence'
+  | 'Best Behaviour'
+  | 'Best Classwork'
+  | 'Best Homework'
+  | 'Most Improved Student'
+  | 'Consistent Effort'
+  | 'All-Round Performance';
+
+export interface StudentMonthlyEvaluation {
+  id: string;
+  studentId: string;
+  studentName: string;
+  rollNumber: string;
+  classId: string;
+  className: string;
+  section: string;
+  branchId: string;
+  month: string; // e.g., "2026-03"
+  academicSession: string; // e.g., "2026-2027"
+  
+  // Category scores (0 - 100)
+  academicScore: number;
+  behaviourScore: number;
+  classworkScore: number;
+  homeworkScore: number;
+  attendanceScore: number;
+  overallScore: number;
+
+  // Adaptive Learning Level per subject
+  subjectLevels: Record<string, LearningLevel>; // subjectId -> LearningLevel
+  
+  // Remarks & Tracking
+  teacherRemarks: string;
+  coordinatorRemarks?: string;
+  academicRemarks?: string;
+  strengths: string[];
+  areasOfImprovement: string[];
+  recommendedInterventions: string[];
+  
+  // Nomination & Status
+  nominatedForRecognition?: RecognitionCategory[];
+  status: 'Draft' | 'Submitted' | 'Coordinator_Reviewed' | 'Approved' | 'Published';
+  approvedBy?: string;
+  approvedByName?: string;
+  approvalDate?: string;
+  
+  evaluatedBy: string;
+  evaluatedByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentRankRecord {
+  rank: number;
+  previousRank?: number;
+  studentId: string;
+  studentName: string;
+  rollNumber: string;
+  className: string;
+  section: string;
+  academicScore: number;
+  behaviourScore: number;
+  classworkScore: number;
+  homeworkScore: number;
+  attendanceScore: number;
+  overallScore: number;
+  isJointRank: boolean;
+  coordinatorRemarks?: string;
+  trend: 'up' | 'down' | 'same';
+}
+
+export interface StudentOfTheMonthAward {
+  id: string;
+  studentId: string;
+  studentName: string;
+  rollNumber: string;
+  className: string;
+  section: string;
+  branchId: string;
+  month: string; // "2026-03"
+  academicSession: string;
+  category: RecognitionCategory;
+  citation: string;
+  nominationScore: number;
+  status: 'Nominated' | 'Approved' | 'Published';
+  approvedBy?: string;
+  approvedDate?: string;
+  certificateGenerated: boolean;
+  certificateUrl?: string;
+  createdAt: string;
+}
+
+export interface AdaptiveLearningPath {
+  studentId: string;
+  subjectId: string;
+  subjectName: string;
+  currentLevel: LearningLevel;
+  consecutiveHighScores: number;
+  consecutiveLowScores: number;
+  recommendedQuizzes: string[];
+  recommendedWorksheets: string[];
+  recommendedVideos: string[];
+  remedialConceptGaps: string[];
+  advancedChallenges: string[];
+  lastEvaluated: string;
+}
 

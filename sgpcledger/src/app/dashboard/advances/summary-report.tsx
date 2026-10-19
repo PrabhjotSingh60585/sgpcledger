@@ -623,6 +623,8 @@ function AddPreviousExpenseDialog({
                 description: description.trim() || 'Previous Expense Recorded',
                 partyId,
                 paymentMode,
+                billIds: [],
+                billStatus: 'Passed Bill',
                 bankAccountId: paymentMode === 'Bank' ? (bankAccountId || bankDetails?.[0]?.id || '') : undefined,
                 category: selectedParty?.name || 'General Expense',
             }, selectedParty);

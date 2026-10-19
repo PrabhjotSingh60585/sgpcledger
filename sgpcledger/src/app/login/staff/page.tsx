@@ -486,7 +486,6 @@ export default function StaffLoginPage() {
             email: cleanEmail,
             name: staffName,
             displayName: staffName,
-            role: 'user', // Staff canonical role
             status: 'active',
             branchId: staffBranch,
             designation: staffDesig,
@@ -494,7 +493,7 @@ export default function StaffLoginPage() {
             signupCode: staffCode,
             linkedEmployeeDocId: matchedEmpDocId || '',
             ...(profile || {}),
-            role: 'user', // ensure role is strictly set
+            role: 'user', // Staff canonical role
             updatedAt: new Date().toISOString(),
           };
 

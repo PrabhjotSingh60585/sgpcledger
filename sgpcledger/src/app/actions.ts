@@ -195,6 +195,9 @@ export async function updateAuthUserPassword(
 
     const cleanUserEmail = (userEmail || '').trim().toLowerCase();
     const adminDb = getAdminDb();
+    if (!adminDb) {
+      return { success: false, error: 'Database service unavailable.' };
+    }
     let targetProfile: UserProfile | undefined;
     let resolvedUserId = userId;
 

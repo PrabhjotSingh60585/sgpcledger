@@ -862,18 +862,170 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
     ? ['preview', 'approve', 'retract', 'edit', 'delete'] 
     : ['preview', 'retract', 'edit', 'delete'];
 
+  // Metric computations for the top bigger cards
+  const draftTotalAmount = React.useMemo(() => draftSalaries.reduce((sum, s) => sum + (Number(s.netSalary) || 0), 0), [draftSalaries]);
+  const submittedTotalAmount = React.useMemo(() => submittedSalaries.reduce((sum, s) => sum + (Number(s.netSalary) || 0), 0), [submittedSalaries]);
+  const approvedTotalAmount = React.useMemo(() => approvedSalaries.reduce((sum, s) => sum + (Number(s.netSalary) || 0), 0), [approvedSalaries]);
+  const onHoldTotalAmount = React.useMemo(() => pendingSalaries.reduce((sum, s) => sum + (Number(s.netSalary) || 0), 0), [pendingSalaries]);
+
   return (
-    <div className="space-y-10 text-slate-900">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 no-print">
-            <Card className="rounded-[2rem] border-none shadow-xl bg-green-500 text-white overflow-hidden relative group">
-                <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform"><Handshake className="h-16 w-16" /></div>
-                <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/60">Matched Traces (Confirmed)</CardTitle></CardHeader>
-                <CardContent><div className="text-3xl font-black tracking-tighter">{auditStats.matched} Records</div><p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Consistent with historical baseline</p></CardContent>
+    <div className="space-y-8 text-slate-900">
+        {/* Prominent High-Impact KPI Overview Cards at Top */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
+            {/* Draft Ledger Card */}
+            <Card 
+                onClick={() => setStatusFilter(statusFilter === 'draft' ? 'all' : 'draft')}
+                className={cn(
+                    "cursor-pointer rounded-3xl border-2 transition-all p-5 relative overflow-hidden group shadow-md hover:shadow-xl",
+                    statusFilter === 'draft' 
+                        ? "border-amber-500 bg-gradient-to-br from-amber-50 via-white to-amber-100/60 ring-2 ring-amber-400" 
+                        : "border-amber-200/80 bg-white hover:border-amber-400"
+                )}
+            >
+                <div className="flex items-center justify-between">
+                    <div className="h-12 w-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-600 group-hover:scale-105 transition-transform">
+                        <FileText className="h-6 w-6 text-amber-600" />
+                    </div>
+                    <Badge variant="outline" className="border-amber-300 text-amber-800 bg-amber-50 font-black text-xs uppercase px-2.5 py-0.5">
+                        Drafts
+                    </Badge>
+                </div>
+                <div className="mt-4">
+                    <div className="text-3xl font-black tracking-tight text-slate-900">
+                        {draftSalaries.length} <span className="text-xs font-semibold text-slate-500">records</span>
+                    </div>
+                    <div className="text-lg font-black text-amber-600 mt-1">
+                        ₹{currencyFormatter.format(draftTotalAmount)}
+                    </div>
+                    <p className="text-[11px] font-bold text-slate-500 mt-1 uppercase tracking-wide">
+                        Pending Branch Submission
+                    </p>
+                </div>
             </Card>
-            <Card className="rounded-[2rem] border-none shadow-xl bg-slate-900 text-white overflow-hidden relative group">
-                <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform"><Scale className="h-16 w-16" /></div>
-                <CardHeader className="pb-2"><CardTitle className="text-[10px] font-black uppercase tracking-widest text-white/60">Audit Variances (Alerts)</CardTitle></CardHeader>
-                <CardContent><div className="text-3xl font-black tracking-tighter text-red-400">{auditStats.unmatched} Records</div><p className="text-[10px] font-bold text-white/40 mt-1 uppercase">Requires manual audit verification</p></CardContent>
+
+            {/* Submitted / Under Review Card */}
+            <Card 
+                onClick={() => setStatusFilter(statusFilter === 'submitted' ? 'all' : 'submitted')}
+                className={cn(
+                    "cursor-pointer rounded-3xl border-2 transition-all p-5 relative overflow-hidden group shadow-md hover:shadow-xl",
+                    statusFilter === 'submitted' 
+                        ? "border-blue-500 bg-gradient-to-br from-blue-50 via-white to-blue-100/60 ring-2 ring-blue-400" 
+                        : "border-blue-200/80 bg-white hover:border-blue-400"
+                )}
+            >
+                <div className="flex items-center justify-between">
+                    <div className="h-12 w-12 rounded-2xl bg-blue-500/10 flex items-center justify-center text-blue-600 group-hover:scale-105 transition-transform">
+                        <Send className="h-6 w-6 text-blue-600" />
+                    </div>
+                    <Badge variant="outline" className="border-blue-300 text-blue-800 bg-blue-50 font-black text-xs uppercase px-2.5 py-0.5">
+                        Awaiting Action
+                    </Badge>
+                </div>
+                <div className="mt-4">
+                    <div className="text-3xl font-black tracking-tight text-slate-900">
+                        {submittedSalaries.length} <span className="text-xs font-semibold text-slate-500">records</span>
+                    </div>
+                    <div className="text-lg font-black text-blue-600 mt-1">
+                        ₹{currencyFormatter.format(submittedTotalAmount)}
+                    </div>
+                    <p className="text-[11px] font-bold text-slate-500 mt-1 uppercase tracking-wide">
+                        Ready for Administrative Clearance
+                    </p>
+                </div>
+            </Card>
+
+            {/* Approved / Sanctioned Card */}
+            <Card 
+                onClick={() => setStatusFilter(statusFilter === 'approved' ? 'all' : 'approved')}
+                className={cn(
+                    "cursor-pointer rounded-3xl border-2 transition-all p-5 relative overflow-hidden group shadow-md hover:shadow-xl",
+                    statusFilter === 'approved' 
+                        ? "border-emerald-500 bg-gradient-to-br from-emerald-50 via-white to-emerald-100/60 ring-2 ring-emerald-400" 
+                        : "border-emerald-200/80 bg-white hover:border-emerald-400"
+                )}
+            >
+                <div className="flex items-center justify-between">
+                    <div className="h-12 w-12 rounded-2xl bg-emerald-500/10 flex items-center justify-center text-emerald-600 group-hover:scale-105 transition-transform">
+                        <CheckCircle2 className="h-6 w-6 text-emerald-600" />
+                    </div>
+                    <Badge variant="outline" className="border-emerald-300 text-emerald-800 bg-emerald-50 font-black text-xs uppercase px-2.5 py-0.5">
+                        Sanctioned
+                    </Badge>
+                </div>
+                <div className="mt-4">
+                    <div className="text-3xl font-black tracking-tight text-slate-900">
+                        {approvedSalaries.length} <span className="text-xs font-semibold text-slate-500">records</span>
+                    </div>
+                    <div className="text-lg font-black text-emerald-600 mt-1">
+                        ₹{currencyFormatter.format(approvedTotalAmount)}
+                    </div>
+                    <p className="text-[11px] font-bold text-slate-500 mt-1 uppercase tracking-wide">
+                        Approved & QR Sanctioned
+                    </p>
+                </div>
+            </Card>
+
+            {/* On Hold / Variances Card */}
+            <Card 
+                onClick={() => setStatusFilter(statusFilter === 'pending' ? 'all' : 'pending')}
+                className={cn(
+                    "cursor-pointer rounded-3xl border-2 transition-all p-5 relative overflow-hidden group shadow-md hover:shadow-xl",
+                    statusFilter === 'pending' 
+                        ? "border-rose-500 bg-gradient-to-br from-rose-50 via-white to-rose-100/60 ring-2 ring-rose-400" 
+                        : "border-rose-200/80 bg-white hover:border-rose-400"
+                )}
+            >
+                <div className="flex items-center justify-between">
+                    <div className="h-12 w-12 rounded-2xl bg-rose-500/10 flex items-center justify-center text-rose-600 group-hover:scale-105 transition-transform">
+                        <PauseCircle className="h-6 w-6 text-rose-600" />
+                    </div>
+                    <Badge variant="outline" className="border-rose-300 text-rose-800 bg-rose-50 font-black text-xs uppercase px-2.5 py-0.5">
+                        On Hold
+                    </Badge>
+                </div>
+                <div className="mt-4">
+                    <div className="text-3xl font-black tracking-tight text-slate-900">
+                        {pendingSalaries.length} <span className="text-xs font-semibold text-slate-500">records</span>
+                    </div>
+                    <div className="text-lg font-black text-rose-600 mt-1">
+                        ₹{currencyFormatter.format(onHoldTotalAmount)}
+                    </div>
+                    <p className="text-[11px] font-bold text-slate-500 mt-1 uppercase tracking-wide">
+                        Audit Hold / Discrepancy
+                    </p>
+                </div>
+            </Card>
+        </div>
+
+        {/* Audit Verification Strip */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 no-print">
+            <Card className="rounded-2xl border border-emerald-200 bg-emerald-500/10 text-slate-900 p-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-sm">
+                        <Handshake className="h-5 w-5" />
+                    </div>
+                    <div>
+                        <div className="text-xs font-black uppercase tracking-wider text-emerald-800">Matched Historical Traces</div>
+                        <div className="text-xl font-black text-emerald-900">{auditStats.matched} Confirmed Records</div>
+                    </div>
+                </div>
+                <div className="text-right">
+                    <span className="text-xs font-bold text-emerald-700">₹{currencyFormatter.format(auditStats.matchedVal)}</span>
+                </div>
+            </Card>
+            <Card className="rounded-2xl border border-red-200 bg-red-500/10 text-slate-900 p-4 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 rounded-xl bg-red-600 text-white flex items-center justify-center shadow-sm">
+                        <Scale className="h-5 w-5" />
+                    </div>
+                    <div>
+                        <div className="text-xs font-black uppercase tracking-wider text-red-800">Audit Variances (Alerts)</div>
+                        <div className="text-xl font-black text-red-900">{auditStats.unmatched} Discrepancy Records</div>
+                    </div>
+                </div>
+                <div className="text-right">
+                    <span className="text-xs font-bold text-red-700">₹{currencyFormatter.format(auditStats.unmatchedVal)}</span>
+                </div>
             </Card>
         </div>
 

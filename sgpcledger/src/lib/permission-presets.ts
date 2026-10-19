@@ -92,6 +92,10 @@ export const STAFF_SLIDE_FEATURES = [
   { id: 'pending_salary', label: 'Pending Salaries Slide' },
   { id: 'timetable', label: 'Timetable & Academic Scheduling' },
   { id: 'digital_diary', label: 'Digital Diary & Homework' },
+  { id: 'academic_planner', label: 'Academic Planner & Syllabus' },
+  { id: 'e_learning', label: 'E-Learning & Digital Books' },
+  { id: 'batch_modules', label: 'Bulk Module Creator' },
+  { id: 'student_ranking', label: 'Student Performance & Ranking Hub' },
   { id: 'id_cards', label: 'ID Cards & Passes' },
   { id: 'bus_pass', label: 'Bus Pass Generator' },
   { id: 'certificates', label: 'Institutional Certificates' },
@@ -735,14 +739,26 @@ export function isFeatureAuthorized(
     return assignedDuties?.canManagePendingSalaries === true;
   }
 
-  // Academic modules (timetable, digital diary, id cards, bus pass, certificates)
-  const ACADEMIC_FEATURE_IDS = ['timetable', 'digital_diary', 'id_cards', 'bus_pass', 'certificates'];
+  // Academic modules (timetable, digital diary, academic planner, e-learning, batch modules, id cards, bus pass, certificates)
+  const ACADEMIC_FEATURE_IDS = [
+    'timetable',
+    'digital_diary',
+    'academic_planner',
+    'e_learning',
+    'batch_modules',
+    'student_ranking',
+    'id_cards',
+    'bus_pass',
+    'certificates',
+  ];
   if (ACADEMIC_FEATURE_IDS.includes(featureId)) {
     // If user has any academic duty assigned, authorize the academic feature
     if (assignedDuties) {
       if (
         assignedDuties.canManageTimetable ||
         assignedDuties.canManageDigitalDiary ||
+        assignedDuties.canManageAcademicPlanner ||
+        assignedDuties.canManageELearning ||
         assignedDuties.canIssueIdCards ||
         assignedDuties.canIssueBusPasses ||
         assignedDuties.canIssueCertificates

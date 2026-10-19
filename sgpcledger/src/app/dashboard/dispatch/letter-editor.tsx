@@ -302,8 +302,15 @@ export function LetterEditor({ initialLetter, onSave, onCancel }: LetterEditorPr
       doc.text(signeeRight, 210 - side - 15, sigY, { align: 'center' });
     }
 
-    const dataUri = await generateSecurePdf(firestore, doc, 'Document Export', (typeof currentUser !== 'undefined' ? currentUser?.uid : (typeof user !== 'undefined' ? user?.uid : 'Unknown')), (typeof currentUserProfile !== 'undefined' ? currentUserProfile?.branchId : 'Unknown'), { approvalStatus: 'Draft' });
-        doc.output('datauristring');
+    const dataUri = await generateSecurePdf(
+      firestore,
+      doc,
+      'Document Export',
+      currentUser?.uid || 'Unknown',
+      currentUserProfile?.branchId || 'Unknown',
+      { approvalStatus: 'Draft' }
+    );
+    doc.output('datauristring');
     return dataUri.split(',')[1];
   };
 

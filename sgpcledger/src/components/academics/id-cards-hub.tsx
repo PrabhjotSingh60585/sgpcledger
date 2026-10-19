@@ -640,7 +640,7 @@ export function IdCardsHub() {
                     size="sm"
                     variant="ghost"
                     className="h-8 w-8 p-0 text-muted-foreground hover:text-rose-500"
-                    onClick={() => handleDeleteCard(card.id, card.holderName)}
+                    onClick={() => handleDeleteCard(card.id, card.holderName || 'Card Holder')}
                     title="Delete Record"
                   >
                     <Trash2 className="h-3.5 w-3.5" />

@@ -5,6 +5,10 @@ import crypto from 'crypto';
 
 export async function autoProcessAttendance(branchId: string, month: number, year: number) {
   const db = getAdminDb();
+  if (!db) {
+    console.warn('[Attendance Auto Process] Firebase Admin DB is unavailable.');
+    return;
+  }
   
   // 1. Fetch Employees
   const employeesSnapshot = await db.collection('employees').where('branchId', '==', branchId).get();

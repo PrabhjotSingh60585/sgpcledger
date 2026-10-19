@@ -221,7 +221,7 @@ function ExpensesByPartyTab() {
 
 const BillGallery = ({ bills, title }: { bills: Bill[], title: string }) => {
     const { toast } = useToast();
-    const { currentUser, currentBranchId, currentBranch } = useData();
+    const { currentUser, currentBranchId, currentUserProfile } = useData();
     const db = useFirestore();
 
     const handleDownloadPdf = async () => {
@@ -269,9 +269,9 @@ const BillGallery = ({ bills, title }: { bills: Bill[], title: string }) => {
             currentUser?.uid || 'system',
             currentBranchId || 'all',
             {
-                creatorName: currentUser?.name || currentUser?.email || 'Authorized Officer',
+                creatorName: currentUser?.displayName || currentUserProfile?.displayName || currentUser?.email || 'Authorized Officer',
                 creatorEmail: currentUser?.email || '',
-                branchName: currentBranch?.name || 'SGPC Central Accounts',
+                branchName: currentUserProfile?.branchName || 'SGPC Central Accounts',
                 institutionName: 'Shiromani Gurdwara Parbandhak Committee',
                 approvalStatus: 'Approved'
             }
@@ -333,7 +333,7 @@ function BillStatusTab() {
 }
 
 function PendingPaymentsTab() {
-    const { expenses, getEntityName, getUserName, currentUser, currentBranchId, currentBranch } = useData();
+    const { expenses, getEntityName, getUserName, currentUser, currentBranchId, currentUserProfile } = useData();
     const db = useFirestore();
     const { toast } = useToast();
     
@@ -373,9 +373,9 @@ function PendingPaymentsTab() {
             currentUser?.uid || 'system',
             currentBranchId || 'all',
             {
-                creatorName: currentUser?.name || currentUser?.email || 'Authorized Officer',
+                creatorName: currentUser?.displayName || currentUserProfile?.displayName || currentUser?.email || 'Authorized Officer',
                 creatorEmail: currentUser?.email || '',
-                branchName: currentBranch?.name || 'SGPC Central Accounts',
+                branchName: currentUserProfile?.branchName || 'SGPC Central Accounts',
                 institutionName: 'Shiromani Gurdwara Parbandhak Committee',
                 approvalStatus: 'Draft'
             }

@@ -94,7 +94,7 @@ const allReports: Report[] = [
         title: "Pending Salaries & Arrears Schedule", 
         description: "Official SGPC Pending Salary Proforma with direct branch data fetch, arrear multipliers, Excel/PDF exports, and auto-settlement.", 
         format: "PDF / EXCEL", 
-        href: "/dashboard/reports/pending-salaries", 
+        href: "/dashboard/salary?tab=pending-salary", 
         icon: FileSpreadsheet, 
         category: 'Salary & Staff',
         badge: "Pending Proforma"

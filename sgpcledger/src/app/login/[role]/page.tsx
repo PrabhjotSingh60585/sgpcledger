@@ -4,10 +4,11 @@ import { redirect } from 'next/navigation';
 
 const validRoles: RolePortalType[] = ['branch', 'admin', 'staff', 'super-admin', 'executive'];
 
-export default function RoleLoginPage({ params }: { params: { role: string } }) {
-  if (!validRoles.includes(params.role as RolePortalType)) {
+export default async function RoleLoginPage({ params }: { params: Promise<{ role: string }> }) {
+  const resolvedParams = await params;
+  if (!validRoles.includes(resolvedParams.role as RolePortalType)) {
     redirect('/login');
   }
   
-  return <LoginForm selectedRole={params.role as RolePortalType} />;
+  return <LoginForm selectedRole={resolvedParams.role as RolePortalType} />;
 }

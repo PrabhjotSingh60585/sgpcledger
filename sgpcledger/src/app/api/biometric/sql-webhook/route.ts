@@ -402,7 +402,6 @@ export async function POST(req: Request) {
           direction: 'Direction',
           deviceNo: 'DeviceId',
         },
-        branchId: branchId || undefined,
         updatedAt: new Date().toISOString(),
       };
 

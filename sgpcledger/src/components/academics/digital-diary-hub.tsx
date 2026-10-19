@@ -118,10 +118,9 @@ export function DigitalDiaryHub() {
     loadEntries();
   }, [loadEntries]);
 
-  // Available classes strictly synchronized from Fee Hub
   const availableClasses = useMemo(() => {
-    const fromFees = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
-    const fromEntries = entries.map(e => e.class).filter(Boolean);
+    const fromFees = (classFees || []).map(c => c.name || c.className || '').filter((c): c is string => Boolean(c));
+    const fromEntries = entries.map(e => e.class).filter((c): c is string => Boolean(c));
     return Array.from(new Set([...fromFees, ...fromEntries])).sort();
   }, [classFees, entries]);
 
@@ -296,11 +295,11 @@ export function DigitalDiaryHub() {
   }, [entries, searchQuery, selectedClass, selectedSubject]);
 
   const uniqueClasses = useMemo(() => {
-    return Array.from(new Set(entries.map(e => e.class).filter(Boolean))).sort();
+    return Array.from(new Set(entries.map(e => e.class).filter((c): c is string => Boolean(c)))).sort();
   }, [entries]);
 
   const uniqueSubjects = useMemo(() => {
-    return Array.from(new Set(entries.map(e => e.subject).filter(Boolean))).sort();
+    return Array.from(new Set(entries.map(e => e.subject).filter((s): s is string => Boolean(s)))).sort();
   }, [entries]);
 
   return (
