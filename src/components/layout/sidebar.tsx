@@ -762,11 +762,12 @@ export function AppSidebar() {
     } else {
       // 2. Compute whether the user has duty access or role-level clearance for this feature
       const isFeaturePermitted = featureId
-        ? isFeatureAuthorized(featureId, currentUserProfile?.designation || effectiveRole, currentUserProfile?.assignedDuties)
+        ? (isFeatureAuthorized(featureId, effectiveRole, currentUserProfile?.assignedDuties) ||
+           (currentUserProfile?.designation ? isFeatureAuthorized(featureId, currentUserProfile.designation, currentUserProfile?.assignedDuties) : false))
         : false;
 
       const hasSpecificDutyAccess = duty ? can(duty) : false;
-      const hasAnyDutyAccess = isFeaturePermitted || hasSpecificDutyAccess;
+      const hasAnyDutyAccess = isFeaturePermitted || hasSpecificDutyAccess || (isBranch && roles?.includes('branch'));
 
       // 3. Role restriction check:
       // If the user has explicit duty clearance or preset clearance for this slide, bypass the generic role restriction
