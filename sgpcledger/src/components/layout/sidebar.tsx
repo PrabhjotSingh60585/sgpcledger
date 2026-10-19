@@ -556,7 +556,7 @@ export function AppSidebar() {
       items: [
         {
           href: '/dashboard/accounts',
-          label: isPunjabi ? 'ਖਾਤਾ-ਬਹੀ ਅਤੇ ਰੋਜ਼ਨਾਮਚਾ ਲੈੱਜਰ' : 'Accounts & General Ledger',
+          label: isPunjabi ? 'ਖਾਤਾ-ਬਹੀ ਤੇ ਰੋਜ਼ਨਾਮਚਾ' : 'General Ledger & Accounts',
           icon: Building2,
           color: 'bg-gradient-to-br from-blue-500 via-indigo-700 to-slate-900',
           duty: 'canManageBankDetails',
@@ -570,7 +570,7 @@ export function AppSidebar() {
         },
         {
           href: '/dashboard/banking',
-          label: isPunjabi ? 'ਬੈਂਕਿੰਗ, ਬੀ.ਆਰ.ਐਸ ਅਤੇ ਚੈੱਕ ਪ੍ਰਬੰਧਨ' : 'Banking, BRS & Cheque Management',
+          label: isPunjabi ? 'ਬੈਂਕਿੰਗ ਤੇ ਚੈੱਕ ਬੁੱਕ' : 'Banking & Cheque Desk',
           icon: Landmark,
           color: 'bg-gradient-to-br from-cyan-400 via-teal-600 to-blue-800',
           duty: 'canManageBankDetails',
@@ -581,11 +581,11 @@ export function AppSidebar() {
             { href: '/dashboard/banking?tab=accounts', label: isPunjabi ? 'ਬੈਂਕ ਖਾਤੇ' : 'Bank Accounts', icon: Landmark, featureId: 'bank_accounts' },
           ]
         },
-        { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ ਅਦਾਇਗੀਆਂ ਅਤੇ ਆਡਿਟ' : (isAdmin ? 'Advance Sanctions & Audit' : 'Staff Advances & Recovery'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
-        { href: '/dashboard/fleet', label: isPunjabi ? 'ਗੱਡੀਆਂ, ਤੇਲ ਅਤੇ ਵਾਹਨ ਲੌਜਿਸਟਿਕਸ' : 'Fleet, Fuel & Vehicle Logistics', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' },
-        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਸੰਸਥਾਗਤ ਫੀਸ ਅਤੇ ਕਾਊਂਟਰ ਉਗਰਾਹੀ ਹੱਬ' : (isAdmin ? 'Institutional Fee & Collection Audit' : 'Student Fees & Counter Collections'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
-        { href: '/dashboard/budgets', label: isPunjabi ? 'ਵਿੱਤੀ ਬਜਟ ਪ੍ਰੋਫਾਰਮਾ ਅਤੇ ਮਨਜ਼ੂਰੀ' : 'Fiscal Budgets & Sanctions Proforma', icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
-        { href: '/dashboard/grant', label: isPunjabi ? 'ਸਰਕਾਰੀ ਗ੍ਰਾਂਟਾਂ ਅਤੇ ਵਿੱਤੀ ਵੰਡ' : 'Government Grants & Sanction Allocations', icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
+        { href: '/dashboard/advances', label: isPunjabi ? 'ਐਡਵਾਂਸ ਤੇ ਵਸੂਲੀ' : (isAdmin ? 'Advance Sanctions' : 'Staff Advances'), icon: HandCoins, color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700', notificationCount: pendingAdvancesCount, duty: 'canManageAdvances', featureId: 'advance' },
+        { href: '/dashboard/fleet', label: isPunjabi ? 'ਵਾਹਨ ਤੇ ਤੇਲ ਲੌਜਿਸਟਿਕਸ' : 'Fleet & Fuel Logistics', icon: Truck, color: 'bg-gradient-to-br from-orange-500 via-red-500 to-rose-700', roles: ['admin', 'branch'], featureId: 'fleet' },
+        { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸ ਕਾਊਂਟਰ ਤੇ ਉਗਰਾਹੀ' : (isAdmin ? 'Fee Audit Hub' : 'Fee Collections'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
+        { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ ਪ੍ਰੋਫਾਰਮਾ ਤੇ ਮਨਜ਼ੂਰੀ' : (isAdmin ? 'Budget Sanctions' : 'Budget Proforma'), icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
+        { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ ਤੇ ਵਿੱਤੀ ਵੰਡ' : (isAdmin ? 'Grant Sanctions' : 'Grant Allocations'), icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
       ]
     },
     {
