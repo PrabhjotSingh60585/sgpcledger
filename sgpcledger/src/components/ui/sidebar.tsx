@@ -22,8 +22,8 @@ import {
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state"
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
-const SIDEBAR_WIDTH = "18rem"
-const SIDEBAR_WIDTH_MOBILE = "20rem"
+const SIDEBAR_WIDTH = "21.5rem"
+const SIDEBAR_WIDTH_MOBILE = "21.5rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 
 type SidebarContext = {

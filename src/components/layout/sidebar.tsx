@@ -872,15 +872,15 @@ export function AppSidebar() {
                 isActive={isParentActive}
                 tooltip={label}
                 className={cn(
-                  'relative h-12 px-3.5 rounded-2xl transition-all duration-300 group',
+                  'relative min-h-[3rem] h-auto py-2 px-3.5 rounded-2xl transition-all duration-300 group',
                   isParentActive
                     ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
                     : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
                 )}
               >
                 <Icon3D icon={Icon} colorGradient={color} isActive={isParentActive} />
-                <div className="flex flex-col min-w-0 flex-1">
-                  <span className="font-bold text-xs md:text-[13px] tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
+                <div className="flex flex-col min-w-0 flex-1 py-0.5">
+                  <span className="font-bold text-xs md:text-[13px] tracking-wide leading-snug break-words">{label}</span>
                 </div>
               </SidebarMenuButton>
             </Link>
@@ -888,7 +888,7 @@ export function AppSidebar() {
               variant="ghost"
               size="icon"
               onClick={(e) => toggleExpand(href, e)}
-              className="h-8 w-8 shrink-0 ml-1 rounded-lg text-white/50 hover:bg-white/10 hover:text-white"
+              className="h-8 w-8 shrink-0 ml-1 rounded-lg text-white/50 hover:bg-white/10 hover:text-white self-center"
             >
               <ChevronDown className={cn('h-4 w-4 transition-transform duration-200', isExpanded ? 'rotate-180' : '')} />
             </Button>
@@ -907,13 +907,13 @@ export function AppSidebar() {
                     <SidebarMenuButton
                       isActive={isSubActive}
                       className={cn(
-                        'h-9 px-3.5 rounded-xl transition-all',
+                        'min-h-[2.25rem] h-auto py-1.5 px-3.5 rounded-xl transition-all',
                         isSubActive
                           ? 'bg-white/15 text-white font-bold'
                           : 'text-white/60 hover:text-white hover:bg-white/10',
                       )}
                     >
-                      <span className="font-semibold text-xs tracking-wide">{sub.label}</span>
+                      <span className="font-semibold text-xs tracking-wide leading-snug break-words">{sub.label}</span>
                     </SidebarMenuButton>
                   </Link>
                 );
@@ -931,15 +931,15 @@ export function AppSidebar() {
             isActive={isActive}
             tooltip={label}
             className={cn(
-              'relative h-12 px-3.5 rounded-2xl transition-all duration-300 group',
+              'relative min-h-[3rem] h-auto py-2 px-3.5 rounded-2xl transition-all duration-300 group',
               isActive
                 ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
                 : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
             )}
           >
             <Icon3D icon={Icon} colorGradient={color} isActive={isActive} />
-            <div className="flex flex-col min-w-0 flex-1">
-              <span className="font-bold text-xs md:text-[13px] tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
+            <div className="flex flex-col min-w-0 flex-1 py-0.5">
+              <span className="font-bold text-xs md:text-[13px] tracking-wide leading-snug break-words">{label}</span>
             </div>
             {notificationCount && notificationCount > 0 && (
               <span className={cn(
