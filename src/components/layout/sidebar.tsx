@@ -620,6 +620,19 @@ export function AppSidebar() {
           featureId: 'batch_modules',
         },
         {
+          href: '/dashboard/student-ranking',
+          label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਦਰਜਾਬੰਦੀ ਅਤੇ ਅਵਾਰਡ' : 'Student Ranking & Awards',
+          icon: Award,
+          color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700',
+          featureId: 'student_ranking',
+          subItems: [
+            { href: '/dashboard/student-ranking?tab=rankings', label: isPunjabi ? 'ਜਮਾਤ-ਵਾਰ ਰੈਂਕਿੰਗ' : 'Class Rankings', icon: Award },
+            { href: '/dashboard/student-ranking?tab=sotm', label: isPunjabi ? 'ਮਹੀਨੇ ਦਾ ਵਿਦਿਆਰਥੀ' : 'Student of the Month', icon: Sparkles },
+            { href: '/dashboard/student-ranking?tab=evaluations', label: isPunjabi ? 'ਮਾਸਿਕ ਮੁਲਾਂਕਣ' : 'Monthly Evaluations', icon: ClipboardList },
+            { href: '/dashboard/student-ranking?tab=adaptive', label: isPunjabi ? 'ਅਨੁਕੂਲ ਸਿੱਖਿਆ' : 'Adaptive Learning Paths', icon: Target },
+          ]
+        },
+        {
           href: '/dashboard/id-cards',
           label: isPunjabi ? 'ਆਈ.ਡੀ ਕਾਰਡ' : 'ID Cards & Passes',
           icon: Contact,

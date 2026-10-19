@@ -84,6 +84,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       '/dashboard/academic-planner': 'academic_planner',
       '/dashboard/e-learning': 'e_learning',
       '/dashboard/batch-modules': 'batch_modules',
+      '/dashboard/student-ranking': 'student_ranking',
       '/dashboard/id-cards': 'id_cards',
       '/dashboard/bus-pass': 'bus_pass',
       '/dashboard/certificates': 'certificates',

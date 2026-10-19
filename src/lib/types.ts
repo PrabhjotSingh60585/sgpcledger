@@ -2858,3 +2858,118 @@ export interface LiveClassroomSession {
   attendeesCount?: number;
   createdAt: string;
 }
+
+// =============================================================================
+// STUDENT PERFORMANCE, RANKING & ADAPTIVE ACADEMIC SYSTEM
+// =============================================================================
+
+export type LearningLevel = 'Level 1 — Foundation' | 'Level 2 — Developing' | 'Level 3 — Proficient' | 'Level 4 — Advanced' | 'Level 5 — Enrichment';
+
+export type RecognitionCategory = 
+  | 'Academic Excellence'
+  | 'Best Behaviour'
+  | 'Best Classwork'
+  | 'Best Homework'
+  | 'Most Improved Student'
+  | 'Consistent Effort'
+  | 'All-Round Performance';
+
+export interface StudentMonthlyEvaluation {
+  id: string;
+  studentId: string;
+  studentName: string;
+  rollNumber: string;
+  classId: string;
+  className: string;
+  section: string;
+  branchId: string;
+  month: string; // e.g., "2026-03"
+  academicSession: string; // e.g., "2026-2027"
+  
+  // Category scores (0 - 100)
+  academicScore: number;
+  behaviourScore: number;
+  classworkScore: number;
+  homeworkScore: number;
+  attendanceScore: number;
+  overallScore: number;
+
+  // Adaptive Learning Level per subject
+  subjectLevels: Record<string, LearningLevel>; // subjectId -> LearningLevel
+  
+  // Remarks & Tracking
+  teacherRemarks: string;
+  coordinatorRemarks?: string;
+  academicRemarks?: string;
+  strengths: string[];
+  areasOfImprovement: string[];
+  recommendedInterventions: string[];
+  
+  // Nomination & Status
+  nominatedForRecognition?: RecognitionCategory[];
+  status: 'Draft' | 'Submitted' | 'Coordinator_Reviewed' | 'Approved' | 'Published';
+  approvedBy?: string;
+  approvedByName?: string;
+  approvalDate?: string;
+  
+  evaluatedBy: string;
+  evaluatedByName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StudentRankRecord {
+  rank: number;
+  previousRank?: number;
+  studentId: string;
+  studentName: string;
+  rollNumber: string;
+  className: string;
+  section: string;
+  academicScore: number;
+  behaviourScore: number;
+  classworkScore: number;
+  homeworkScore: number;
+  attendanceScore: number;
+  overallScore: number;
+  isJointRank: boolean;
+  coordinatorRemarks?: string;
+  trend: 'up' | 'down' | 'same';
+}
+
+export interface StudentOfTheMonthAward {
+  id: string;
+  studentId: string;
+  studentName: string;
+  rollNumber: string;
+  className: string;
+  section: string;
+  branchId: string;
+  month: string; // "2026-03"
+  academicSession: string;
+  category: RecognitionCategory;
+  citation: string;
+  nominationScore: number;
+  status: 'Nominated' | 'Approved' | 'Published';
+  approvedBy?: string;
+  approvedDate?: string;
+  certificateGenerated: boolean;
+  certificateUrl?: string;
+  createdAt: string;
+}
+
+export interface AdaptiveLearningPath {
+  studentId: string;
+  subjectId: string;
+  subjectName: string;
+  currentLevel: LearningLevel;
+  consecutiveHighScores: number;
+  consecutiveLowScores: number;
+  recommendedQuizzes: string[];
+  recommendedWorksheets: string[];
+  recommendedVideos: string[];
+  remedialConceptGaps: string[];
+  advancedChallenges: string[];
+  lastEvaluated: string;
+}
+
