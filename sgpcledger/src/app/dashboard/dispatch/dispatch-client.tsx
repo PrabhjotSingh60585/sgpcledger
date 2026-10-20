@@ -624,7 +624,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                     variant="outline"
                     size="lg"
                     className="h-14 px-6 rounded-3xl font-black text-xs gap-2 border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 shadow-md active:scale-95 transition-all"
-                    onClick={() => window.location.href = '/dashboard/surveys'}
+                    onClick={() => setActiveTab('surveys')}
                 >
                     <ClipboardList className="h-4 w-4 text-indigo-600" />
                     Surveys &amp; Forms

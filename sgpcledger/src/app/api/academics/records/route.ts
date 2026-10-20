@@ -4,6 +4,22 @@ import { getAdminDb } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
 
+const ACADEMIC_COLLECTION_MAP: Record<string, string> = {
+  timetable: 'academic_timetables',
+  diary: 'digital_diary_entries',
+  id_cards: 'generated_id_cards',
+  bus_pass: 'academic_bus_passes',
+  certificates: 'issued_certificates',
+  chapters: 'academic_chapters',
+  chapter_bundles: 'academic_chapter_bundles',
+  mastery_records: 'academic_concept_mastery',
+  assessments: 'academic_assessments',
+  lesson_plans: 'academic_lesson_plans',
+  student_evaluations: 'academic_student_evaluations',
+  sotm_awards: 'academic_sotm_awards',
+  batch_jobs: 'academic_batch_jobs',
+};
+
 export async function GET(request: Request) {
   try {
     const authContext = await getAdminRequestContext(request);
@@ -24,15 +40,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ success: false, error: 'Database service unavailable' }, { status: 503 });
     }
 
-    const collectionMap: Record<string, string> = {
-      timetable: 'academic_timetables',
-      diary: 'digital_diary_entries',
-      id_cards: 'generated_id_cards',
-      bus_pass: 'academic_bus_passes',
-      certificates: 'issued_certificates',
-    };
-
-    const targetCollection = collectionMap[moduleName];
+    const targetCollection = ACADEMIC_COLLECTION_MAP[moduleName];
     if (!targetCollection) {
       return NextResponse.json({ success: false, error: `Invalid module name: ${moduleName}` }, { status: 400 });
     }
@@ -74,15 +82,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { module: moduleName, action = 'save', recordId, recordData } = body;
 
-    const collectionMap: Record<string, string> = {
-      timetable: 'academic_timetables',
-      diary: 'digital_diary_entries',
-      id_cards: 'generated_id_cards',
-      bus_pass: 'academic_bus_passes',
-      certificates: 'issued_certificates',
-    };
-
-    const targetCollection = collectionMap[moduleName];
+    const targetCollection = ACADEMIC_COLLECTION_MAP[moduleName];
     if (!targetCollection) {
       return NextResponse.json({ success: false, error: `Invalid module name: ${moduleName}` }, { status: 400 });
     }

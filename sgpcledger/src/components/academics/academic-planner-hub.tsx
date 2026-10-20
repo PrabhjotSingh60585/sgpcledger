@@ -49,12 +49,35 @@ const INITIAL_LESSON_PLANS: LessonPlanEntry[] = [];
 
 export function AcademicPlannerHub() {
   const { isPunjabi } = useLanguage();
-  const { currentUserProfile, employees } = useData();
+  const { currentUserProfile, employees, classFees } = useData();
 
   const [chapters, setChapters] = useState<AcademicChapter[]>(INITIAL_CHAPTERS);
   const [lessonPlans, setLessonPlans] = useState<LessonPlanEntry[]>(INITIAL_LESSON_PLANS);
   const [selectedClass, setSelectedClass] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  // Derive genuine classes from classFees / Section registry
+  const availableClasses = useMemo(() => {
+    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
+    const unique = Array.from(new Set(list));
+    return unique.length > 0 ? unique.sort() : ['Class 10th', 'Class 9th', 'Class 8th', 'Class 7th', 'Class 6th'];
+  }, [classFees]);
+
+  // Unified institutional subjects
+  const availableSubjects = useMemo(() => {
+    return [
+      'Mathematics',
+      'Science (Physics)',
+      'Science (Chemistry)',
+      'English Literature',
+      'Punjabi Literature & Grammer',
+      'Divinity & Sikh History (Gurmat)',
+      'Social Studies & Geography',
+      'Computer Applications & Coding',
+      'Physical Education & Gatka'
+    ];
+  }, []);
 
   // Dialog State
   const [isNewChapterOpen, setIsNewChapterOpen] = useState(false);
@@ -64,10 +87,34 @@ export function AcademicPlannerHub() {
   // New Chapter Form
   const [newTitle, setNewTitle] = useState('');
   const [newPunjabiTitle, setNewPunjabiTitle] = useState('');
-  const [newSubject, setNewSubject] = useState('Punjabi Literature');
-  const [newClass, setNewClass] = useState('Class 10th');
+  const [newSubject, setNewSubject] = useState(availableSubjects[0]);
+  const [newClass, setNewClass] = useState(availableClasses[0] || 'Class 10th');
   const [newPlannedHours, setNewPlannedHours] = useState('10');
   const [newOutcomes, setNewOutcomes] = useState('');
+
+  // Fetch persisted chapters from academic records API
+  React.useEffect(() => {
+    let isMounted = true;
+    const fetchChapters = async () => {
+      try {
+        setIsLoading(true);
+        const branchParam = currentUserProfile?.branchId ? `&branchId=${currentUserProfile.branchId}` : '';
+        const res = await fetch(`/api/academics/records?module=chapters${branchParam}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted && Array.isArray(data.records) && data.records.length > 0) {
+            setChapters(data.records);
+          }
+        }
+      } catch (err) {
+        console.warn('Could not fetch cloud chapters:', err);
+      } finally {
+        if (isMounted) setIsLoading(false);
+      }
+    };
+    fetchChapters();
+    return () => { isMounted = false; };
+  }, [currentUserProfile?.branchId]);
 
   // Filtered Chapters
   const filteredChapters = useMemo(() => {
@@ -87,7 +134,7 @@ export function AcademicPlannerHub() {
   const totalCompletedHours = chapters.reduce((acc, c) => acc + (c.completedHours || 0), 0);
   const syllabusProgress = totalPlannedHours > 0 ? Math.round((totalCompletedHours / totalPlannedHours) * 100) : 0;
 
-  const handleAddChapter = () => {
+  const handleAddChapter = async () => {
     if (!newTitle.trim()) return;
     const item: AcademicChapter = {
       id: `ch-${Date.now()}`,
@@ -108,11 +155,25 @@ export function AcademicPlannerHub() {
       createdBy: currentUserProfile?.uid || 'user',
       createdAt: new Date().toISOString(),
     };
-    setChapters([item, ...chapters]);
+    const updated = [item, ...chapters];
+    setChapters(updated);
     setNewTitle('');
     setNewPunjabiTitle('');
     setNewOutcomes('');
     setIsNewChapterOpen(false);
+
+    try {
+      await fetch('/api/academics/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          module: 'chapters',
+          action: 'save',
+          recordId: item.id,
+          recordData: { ...item, branchId: currentUserProfile?.branchId || 'main_branch' },
+        }),
+      });
+    } catch {}
   };
 
   return (
@@ -271,12 +332,14 @@ export function AcademicPlannerHub() {
               <select
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
-                className="bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white px-3 py-1.5 outline-none"
+                className="bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white px-3 py-1.5 outline-none font-bold"
               >
-                <option value="all">All Classes</option>
-                <option value="Class 10th">Class 10th</option>
-                <option value="Class 9th">Class 9th</option>
-                <option value="Class 8th">Class 8th</option>
+                <option value="all">All Classes ({availableClasses.length})</option>
+                {availableClasses.map((cls) => (
+                  <option key={cls} value={cls}>
+                    {cls}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -497,13 +560,13 @@ export function AcademicPlannerHub() {
                 <select
                   value={newSubject}
                   onChange={(e) => setNewSubject(e.target.value)}
-                  className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white p-2"
+                  className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white p-2 font-bold"
                 >
-                  <option value="Punjabi Literature">Punjabi Literature</option>
-                  <option value="Sikh History & Heritage">Sikh History & Heritage</option>
-                  <option value="General Science & Physics">General Science & Physics</option>
-                  <option value="Mathematics">Mathematics</option>
-                  <option value="English Language">English Language</option>
+                  {availableSubjects.map((sub) => (
+                    <option key={sub} value={sub}>
+                      {sub}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -512,11 +575,13 @@ export function AcademicPlannerHub() {
                 <select
                   value={newClass}
                   onChange={(e) => setNewClass(e.target.value)}
-                  className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white p-2"
+                  className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white p-2 font-bold"
                 >
-                  <option value="Class 10th">Class 10th</option>
-                  <option value="Class 9th">Class 9th</option>
-                  <option value="Class 8th">Class 8th</option>
+                  {availableClasses.map((cls) => (
+                    <option key={cls} value={cls}>
+                      {cls}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>

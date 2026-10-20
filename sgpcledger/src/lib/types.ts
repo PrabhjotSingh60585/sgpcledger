@@ -1915,6 +1915,12 @@ export type ReadWriteEditPermissions = {
   read: boolean;
   write: boolean;
   edit: boolean;
+  /** Allows submitting a record for approval (Draft → Submitted) */
+  submit: boolean;
+  /** Allows approving or rejecting a submitted record */
+  approve: boolean;
+  /** Allows printing or exporting a finalized record */
+  print: boolean;
 };
 
 /**
@@ -2735,10 +2741,81 @@ export interface AcademicChapter {
   updatedAt?: string;
 }
 
+export interface ConceptMasteryItem {
+  id: string;
+  conceptName: string;
+  punjabiName?: string;
+  status: 'Mastered' | 'Developing' | 'Weak' | 'Not Assessed';
+  evidenceScore: number; // 0-100
+  evidenceSource: string; // e.g., 'Chapter Quiz 1, Notebook Assignment'
+  explanation: string;
+  lastAssessedDate?: string;
+  recommendedAction?: string;
+}
+
+export interface MisconceptionItem {
+  id: string;
+  conceptId?: string;
+  conceptName: string;
+  misconception: string;
+  whyIncorrect: string;
+  remedialExplanation: string;
+  targetedVideoUrl?: string;
+  suggestedPracticeQuestion?: string;
+  isConfirmedByTeacher?: boolean;
+}
+
+export interface AdaptivePracticeQuestion {
+  id: string;
+  conceptName: string;
+  difficulty: 'Foundation' | 'Standard' | 'Advanced';
+  question: string;
+  options?: string[];
+  correctAnswer: string;
+  explanation: string;
+  scaffoldingHint?: string;
+}
+
+export interface PersonalizedRevisionItem {
+  id: string;
+  conceptName: string;
+  urgency: 'High' | 'Medium' | 'Low';
+  reason: string; // e.g. "Repeated mistakes in exam prep", "Upcoming Midterm Exam"
+  suggestedResource: string;
+  recommendedRetestDate: string;
+  status: 'Pending' | 'Completed';
+}
+
+export interface TextbookAlignmentReport {
+  overallScore: number; // 0-100
+  status: 'Aligned' | 'Needs Review' | 'Discrepancies Found';
+  auditedDate: string;
+  alignedOutcomes: string[];
+  omittedOutcomes: string[];
+  unsupportedClaims: string[];
+  suggestedCorrections: string[];
+  teacherApproved?: boolean;
+  teacherRemarks?: string;
+}
+
+export interface TextbookUploadMetadata {
+  fileUrl?: string;
+  fileName: string;
+  fileSizeMb?: number;
+  pageRange?: string;
+  extractedTextPreview?: string;
+  keyHeadings?: string[];
+  diagramCount?: number;
+  confirmedByTeacher: boolean;
+  verifiedAt?: string;
+  verifiedBy?: string;
+}
+
 export interface ChapterResourceBundle {
   id: string;
   chapterId: string;
   branchId?: string;
+  textbookUpload?: TextbookUploadMetadata;
   curatedVideos: {
     id: string;
     title: string;
@@ -2747,6 +2824,8 @@ export interface ChapterResourceBundle {
     durationSec?: number;
     description?: string;
     verifiedByExpert?: boolean;
+    language?: 'English' | 'Punjabi' | 'Hindi';
+    approvedByTeacher?: boolean;
   }[];
   textbookQA: {
     id: string;
@@ -2754,18 +2833,21 @@ export interface ChapterResourceBundle {
     answer: string;
     pageNumber?: number;
     difficulty?: 'Easy' | 'Medium' | 'Hard';
+    conceptName?: string;
   }[];
   notebookWork: {
     id: string;
     topic: string;
     notes: string;
     important: boolean;
+    conceptName?: string;
   }[];
   summary: {
     keyDefinitions: string[];
     summaryText: string;
     punjabiSummary?: string;
     additionalFacts?: string[];
+    learningOutcomes?: string[];
   };
   worksheets: {
     id: string;
@@ -2773,6 +2855,8 @@ export interface ChapterResourceBundle {
     description?: string;
     fileUrl?: string;
     isPrintable: boolean;
+    questionCount?: number;
+    difficulty?: 'Easy' | 'Medium' | 'Hard' | 'Foundation' | 'Standard' | 'Advanced';
     digitalQuestions?: any[];
   }[];
   flashcards: {
@@ -2780,7 +2864,13 @@ export interface ChapterResourceBundle {
     front: string;
     back: string;
     hint?: string;
+    conceptName?: string;
   }[];
+  masteryMap?: ConceptMasteryItem[];
+  misconceptions?: MisconceptionItem[];
+  adaptiveQuestions?: AdaptivePracticeQuestion[];
+  revisionSchedule?: PersonalizedRevisionItem[];
+  alignmentReport?: TextbookAlignmentReport;
   approvalStatus: 'draft' | 'expert_review' | 'approved' | 'published';
   assignedExpertId?: string;
   reviewedBy?: string;
@@ -2865,7 +2955,7 @@ export interface LiveClassroomSession {
 
 export type LearningLevel = 'Level 1 — Foundation' | 'Level 2 — Developing' | 'Level 3 — Proficient' | 'Level 4 — Advanced' | 'Level 5 — Enrichment';
 
-export type RecognitionCategory = 
+export type RecognitionCategory =
   | 'Academic Excellence'
   | 'Best Behaviour'
   | 'Best Classwork'
@@ -2885,7 +2975,7 @@ export interface StudentMonthlyEvaluation {
   branchId: string;
   month: string; // e.g., "2026-03"
   academicSession: string; // e.g., "2026-2027"
-  
+
   // Category scores (0 - 100)
   academicScore: number;
   behaviourScore: number;
@@ -2896,7 +2986,7 @@ export interface StudentMonthlyEvaluation {
 
   // Adaptive Learning Level per subject
   subjectLevels: Record<string, LearningLevel>; // subjectId -> LearningLevel
-  
+
   // Remarks & Tracking
   teacherRemarks: string;
   coordinatorRemarks?: string;
@@ -2904,14 +2994,14 @@ export interface StudentMonthlyEvaluation {
   strengths: string[];
   areasOfImprovement: string[];
   recommendedInterventions: string[];
-  
+
   // Nomination & Status
   nominatedForRecognition?: RecognitionCategory[];
   status: 'Draft' | 'Submitted' | 'Coordinator_Reviewed' | 'Approved' | 'Published';
   approvedBy?: string;
   approvedByName?: string;
   approvalDate?: string;
-  
+
   evaluatedBy: string;
   evaluatedByName: string;
   createdAt: string;

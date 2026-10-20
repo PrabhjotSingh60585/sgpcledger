@@ -53,7 +53,7 @@ import {
   Archive,
 } from 'lucide-react';
 import { DigitalDiaryEntry } from '@/lib/types';
-import { ThemeDesignStudio, AcademicThemeConfig, ACADEMIC_THEME_PRESETS } from './theme-design-studio';
+import { AcademicAppearanceStudio, AcademicThemeConfig, ACADEMIC_THEME_PRESETS } from './theme-design-studio';
 
 export function DigitalDiaryHub() {
   const { currentUser, currentUserProfile, classFees, employees } = useData();
@@ -746,8 +746,8 @@ export function DigitalDiaryHub() {
         </Dialog>
       )}
 
-      {/* Theme Studio Modal */}
-      <ThemeDesignStudio
+      {/* Appearance Modal */}
+      <AcademicAppearanceStudio
         isOpen={isThemeOpen}
         onClose={() => setIsThemeOpen(false)}
         moduleName="diary"

@@ -57,12 +57,59 @@ const INITIAL_AWARDS: StudentOfTheMonthAward[] = [];
 
 export function StudentRankingHub() {
   const { isPunjabi } = useLanguage();
-  const { currentUserProfile } = useData();
+  const { currentUserProfile, students, classFees } = useData();
 
   const [evaluations, setEvaluations] = useState<StudentMonthlyEvaluation[]>(INITIAL_EVALUATIONS);
   const [awards, setAwards] = useState<StudentOfTheMonthAward[]>(INITIAL_AWARDS);
-  const [selectedClass, setSelectedClass] = useState<string>('Class 10th');
+
+  // Available classes strictly derived from real classFees / sections
+  const availableClasses = useMemo(() => {
+    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
+    const unique = Array.from(new Set(list));
+    return unique.length > 0 ? unique.sort() : ['Class 10th', 'Class 9th', 'Class 8th', 'Class 7th', 'Class 6th'];
+  }, [classFees]);
+
+  const [selectedClass, setSelectedClass] = useState<string>(availableClasses[0] || 'Class 10th');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedStudentId, setSelectedStudentId] = useState<string>('');
+
+  // Keep selectedClass synchronized if initial classes load asynchronously
+  React.useEffect(() => {
+    if (availableClasses.length > 0 && !availableClasses.includes(selectedClass)) {
+      setSelectedClass(availableClasses[0]);
+    }
+  }, [availableClasses, selectedClass]);
+
+  // Students belonging to currently selected class
+  const classStudents = useMemo(() => {
+    if (!students || students.length === 0) return [];
+    return students.filter(s => {
+      const sCls = (s.className || s.classId || '').toLowerCase().trim();
+      const target = selectedClass.toLowerCase().trim();
+      return sCls === target || sCls.includes(target) || target.includes(sCls);
+    });
+  }, [students, selectedClass]);
+
+  // Load cloud evaluations on mount / branch change
+  React.useEffect(() => {
+    let isMounted = true;
+    const fetchEvaluations = async () => {
+      try {
+        const branchParam = currentUserProfile?.branchId ? `&branchId=${currentUserProfile.branchId}` : '';
+        const res = await fetch(`/api/academics/records?module=student_evaluations${branchParam}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (isMounted && Array.isArray(data.records) && data.records.length > 0) {
+            setEvaluations(data.records);
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load evaluations from cloud:', e);
+      }
+    };
+    fetchEvaluations();
+    return () => { isMounted = false; };
+  }, [currentUserProfile?.branchId]);
 
   // Dialog State
   const [isNewEvalOpen, setIsNewEvalOpen] = useState(false);
@@ -77,6 +124,16 @@ export function StudentRankingHub() {
   const [evalHomework, setEvalHomework] = useState('87');
   const [evalAttendance, setEvalAttendance] = useState('95');
   const [evalRemarks, setEvalRemarks] = useState('');
+
+  // When student selection changes in dialog
+  const handleSelectStudentForEval = (stdId: string) => {
+    setSelectedStudentId(stdId);
+    const target = classStudents.find(s => s.id === stdId);
+    if (target) {
+      setEvalStudentName(target.name);
+      setEvalRollNo(target.rollNo || target.rollNumber || target.admissionNo || '');
+    }
+  };
 
   // Calculate Class Rankings automatically with transparent weighting
   const rankings: StudentRankRecord[] = useMemo(() => {
@@ -119,7 +176,7 @@ export function StudentRankingHub() {
     });
   }, [evaluations, selectedClass]);
 
-  const handleAddEvaluation = () => {
+  const handleAddEvaluation = async () => {
     if (!evalStudentName.trim()) return;
     const a = Number(evalAcademic) || 0;
     const b = Number(evalBehaviour) || 0;
@@ -128,15 +185,17 @@ export function StudentRankingHub() {
     const att = Number(evalAttendance) || 0;
     const overall = Number((a * 0.4 + b * 0.15 + c * 0.15 + h * 0.15 + att * 0.15).toFixed(1));
 
+    const matchedStd = classStudents.find(s => s.name === evalStudentName || s.id === selectedStudentId);
+
     const newEval: StudentMonthlyEvaluation = {
       id: `eval-${Date.now()}`,
-      studentId: `std-${Date.now()}`,
+      studentId: matchedStd?.id || `std-${Date.now()}`,
       studentName: evalStudentName,
-      rollNumber: evalRollNo || '10-A-12',
-      classId: 'cls-10',
+      rollNumber: evalRollNo || matchedStd?.rollNo || matchedStd?.admissionNo || '10-A-01',
+      classId: matchedStd?.classId || `cls-${selectedClass}`,
       className: selectedClass,
-      section: 'A',
-      branchId: currentUserProfile?.branchId || 'main',
+      section: matchedStd?.section || 'A',
+      branchId: currentUserProfile?.branchId || matchedStd?.branchId || 'main_branch',
       month: '2026-03',
       academicSession: '2026-2027',
       academicScore: a,
@@ -167,7 +226,21 @@ export function StudentRankingHub() {
     setEvalStudentName('');
     setEvalRollNo('');
     setEvalRemarks('');
+    setSelectedStudentId('');
     setIsNewEvalOpen(false);
+
+    try {
+      await fetch('/api/academics/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          module: 'student_evaluations',
+          action: 'save',
+          recordId: newEval.id,
+          recordData: newEval,
+        }),
+      });
+    } catch {}
   };
 
   return (
@@ -329,9 +402,11 @@ export function StudentRankingHub() {
                 onChange={(e) => setSelectedClass(e.target.value)}
                 className="bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white px-3 py-1.5 outline-none font-bold"
               >
-                <option value="Class 10th">Class 10th - Section A</option>
-                <option value="Class 9th">Class 9th - Section A</option>
-                <option value="Class 8th">Class 8th - Section A</option>
+                {availableClasses.map((cls) => (
+                  <option key={cls} value={cls}>
+                    {cls}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
@@ -598,6 +673,24 @@ export function StudentRankingHub() {
           </DialogHeader>
 
           <div className="space-y-3 py-2 text-xs">
+            {classStudents.length > 0 && (
+              <div>
+                <label className="text-white/70 font-semibold mb-1 block">Choose Enrolled Student ({selectedClass})</label>
+                <select
+                  value={selectedStudentId}
+                  onChange={(e) => handleSelectStudentForEval(e.target.value)}
+                  className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white p-2 font-bold mb-2"
+                >
+                  <option value="">-- Select from {classStudents.length} enrolled students --</option>
+                  {classStudents.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.rollNo || s.rollNumber || s.admissionNo || 'No Roll'}) - Sec {s.section}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="text-white/70 font-semibold mb-1 block">Student Name</label>
@@ -605,16 +698,16 @@ export function StudentRankingHub() {
                   placeholder="e.g. Navjot Singh"
                   value={evalStudentName}
                   onChange={(e) => setEvalStudentName(e.target.value)}
-                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs"
+                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Roll Number</label>
+                <label className="text-white/70 font-semibold mb-1 block">Roll Number / Admission No.</label>
                 <Input
                   placeholder="e.g. 10-A-15"
                   value={evalRollNo}
                   onChange={(e) => setEvalRollNo(e.target.value)}
-                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs font-mono"
+                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs font-mono font-bold"
                 />
               </div>
             </div>

@@ -42,7 +42,7 @@ import type { TimetablePeriod, DayOfWeek, SubjectCategory, AcademicSubject } fro
 import { cn } from '@/lib/utils';
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
-import { ThemeDesignStudio, AcademicThemeConfig, ACADEMIC_THEME_PRESETS } from './theme-design-studio';
+import { AcademicAppearanceStudio, AcademicThemeConfig, ACADEMIC_THEME_PRESETS } from './theme-design-studio';
 
 const DAYS: DayOfWeek[] = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -1612,8 +1612,8 @@ export function TimetableHub({ initialTab = 'class' }: { initialTab?: string }) 
         </DialogContent>
       </Dialog>
 
-      {/* Theme Studio Modal */}
-      <ThemeDesignStudio
+      {/* Appearance Modal */}
+      <AcademicAppearanceStudio
         isOpen={isThemeOpen}
         onClose={() => setIsThemeOpen(false)}
         moduleName="timetable"

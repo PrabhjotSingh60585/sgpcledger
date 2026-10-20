@@ -29,7 +29,7 @@ const AUTHORIZED_SUPER_ADMIN_UIDS = [
   'qfNmMOdLBFcvGv5whZusePkRSpF2',
   'prabhjotsinghmusic-superadmin',
   'c5krDomKW1eoQac5ErLAoz0WJzn1',
-  'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+  // NOTE: YoRUUJ06Y8gtoi4HhnyLHUWjY7o2 is a Branch account and has been removed.
 ];
 
 function isAuthorizedSuperAdmin(email?: string, role?: string, uid?: string): boolean {

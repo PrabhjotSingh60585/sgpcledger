@@ -34,6 +34,7 @@ export default function StaffLoginPage() {
   const [verifiedStaffInfo, setVerifiedStaffInfo] = useState<{
     officialName: string;
     designation: string;
+    branchId?: string;
     branchName?: string;
     email?: string;
     staffId?: string;
@@ -122,7 +123,8 @@ export default function StaffLoginPage() {
         setVerifiedStaffInfo({
           officialName: data.officialName || data.name,
           designation: data.designation,
-          branchName: data.branchName,
+          branchId: data.branchId,
+          branchName: data.branchName || data.branchId,
           email: data.email,
           staffId: data.staffId || data.code,
         });
@@ -231,6 +233,7 @@ export default function StaffLoginPage() {
             setVerifiedStaffInfo({
               officialName: offName,
               designation: empData.designation || 'Staff Member',
+              branchId: empData.branchId,
               branchName: empData.branchName || empData.branchId || '',
               email: empData.userEmail || empData.personalEmail || empData.officialEmail || empData.email || '',
               staffId: empData.employeeId || empData.staffId || clean,
@@ -360,7 +363,7 @@ export default function StaffLoginPage() {
             // Step 3: Ensure Firestore users/{uid} document is created and has role: 'user'
             const officialDisplayName = (name || verifiedStaffInfo?.officialName || cred.user.displayName || cleanEmail.split('@')[0]).trim();
             const staffDesignation = verifiedStaffInfo?.designation || staffProfileData?.designation || 'Staff Member';
-            const staffBranchId = verifiedStaffInfo?.branchName || staffProfileData?.branchId || '';
+            const staffBranchId = verifiedStaffInfo?.branchId || staffProfileData?.branchId || verifiedStaffInfo?.branchName || '';
             const staffEmployeeId = verifiedStaffInfo?.staffId || staffProfileData?.employeeId || normalizedSignupCode;
 
             const profileToSave = {
@@ -383,6 +386,28 @@ export default function StaffLoginPage() {
               try {
                 await setDoc(doc(firestore, 'users', userUid), profileToSave, { merge: true });
                 
+                // Also update top-level teamMembers document
+                const teamMemberPayload = {
+                  id: userUid,
+                  name: officialDisplayName,
+                  email: cleanEmail,
+                  role: staffDesignation,
+                  branchId: staffBranchId,
+                  employeeId: staffEmployeeId,
+                  signupCode: normalizedSignupCode,
+                  status: 'active',
+                  verificationStatus: 'verified',
+                  createdAt: new Date().toISOString(),
+                };
+                await setDoc(doc(firestore, 'teamMembers', userUid), teamMemberPayload, { merge: true });
+
+                // Also update branch subcollection users/{branchId}/team_members/{userUid}
+                if (staffBranchId) {
+                  try {
+                    await setDoc(doc(firestore, 'users', staffBranchId, 'team_members', userUid), teamMemberPayload, { merge: true });
+                  } catch (_) {}
+                }
+
                 // Also update matching employee record in Firestore to mark registered
                 const empQuery = query(collection(firestore, 'employees'), where('signupCode', '==', normalizedSignupCode));
                 const empSnap = await getDocs(empQuery);

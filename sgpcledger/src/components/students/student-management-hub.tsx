@@ -198,6 +198,11 @@ export function StudentManagementHub() {
               <Award className="h-4 w-4 mr-1.5 text-yellow-400" /> Rankings
             </Button>
           </Link>
+          <Link href="/dashboard/id-cards">
+            <Button variant="outline" className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider px-4">
+              <Sparkles className="h-4 w-4 mr-1.5 text-rose-400" /> ID Cards
+            </Button>
+          </Link>
         </div>
       </div>
 
