@@ -1915,6 +1915,12 @@ export type ReadWriteEditPermissions = {
   read: boolean;
   write: boolean;
   edit: boolean;
+  /** Allows submitting a record for approval (Draft → Submitted) */
+  submit: boolean;
+  /** Allows approving or rejecting a submitted record */
+  approve: boolean;
+  /** Allows printing or exporting a finalized record */
+  print: boolean;
 };
 
 /**

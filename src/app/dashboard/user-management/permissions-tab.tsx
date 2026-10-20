@@ -152,22 +152,29 @@ export function BranchBoundariesDialog({
   const handleToggle = (
     moduleId: string,
     subModuleId: string,
-    action: 'read' | 'write' | 'edit',
+    action: 'read' | 'write' | 'edit' | 'submit' | 'approve' | 'print',
     checked: boolean
   ) => {
     setBoundaries((prev) => {
       const next = { ...prev };
       const mod = { ...(next[moduleId] || {}) };
-      const curSub = mod[subModuleId] || { read: true, write: true, edit: true };
+      const curSub = mod[subModuleId] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
 
       mod[subModuleId] = {
         ...curSub,
         [action]: checked,
       };
-      // If read is disabled, write and edit must also be disabled
+      // If read is disabled, all dependent actions must also be disabled
       if (action === 'read' && !checked) {
         mod[subModuleId].write = false;
         mod[subModuleId].edit = false;
+        mod[subModuleId].submit = false;
+        mod[subModuleId].approve = false;
+        mod[subModuleId].print = false;
+      }
+      // If write is disabled, submit must also be disabled
+      if (action === 'write' && !checked) {
+        mod[subModuleId].submit = false;
       }
       next[moduleId] = mod;
       return next;
@@ -176,7 +183,7 @@ export function BranchBoundariesDialog({
 
   const handleToggleAllActionForModule = (
     moduleId: string,
-    action: 'read' | 'write' | 'edit',
+    action: 'read' | 'write' | 'edit' | 'submit' | 'approve' | 'print',
     enabled: boolean
   ) => {
     setBoundaries((prev) => {
@@ -186,7 +193,7 @@ export function BranchBoundariesDialog({
 
       const mod = { ...(next[moduleId] || {}) };
       modDef.subModules.forEach((sub) => {
-        const cur = mod[sub.id] || { read: true, write: true, edit: true };
+        const cur = mod[sub.id] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
         mod[sub.id] = {
           ...cur,
           [action]: enabled,
@@ -194,6 +201,12 @@ export function BranchBoundariesDialog({
         if (action === 'read' && !enabled) {
           mod[sub.id].write = false;
           mod[sub.id].edit = false;
+          mod[sub.id].submit = false;
+          mod[sub.id].approve = false;
+          mod[sub.id].print = false;
+        }
+        if (action === 'write' && !enabled) {
+          mod[sub.id].submit = false;
         }
       });
       next[moduleId] = mod;
@@ -242,7 +255,7 @@ export function BranchBoundariesDialog({
                 Admin Branch Boundary: {branchName}
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground mt-0.5">
-                Define the maximum Read, Write, and Edit permissions this Branch can use or assign to its staff.
+                Define the maximum Read, Write, Edit, Submit, Approve, and Print permissions this Branch can use or assign to its staff.
               </DialogDescription>
             </div>
           </div>
@@ -274,70 +287,49 @@ export function BranchBoundariesDialog({
                       </div>
                       <div className="flex items-center gap-3 text-xs">
                         <span className="text-[10px] uppercase font-black text-muted-foreground">All Submodules:</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 text-[10px] font-bold px-2 hover:bg-slate-200"
-                          onClick={() => handleToggleAllActionForModule(mod.id, 'read', true)}
-                        >
-                          + Read All
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 text-[10px] font-bold px-2 hover:bg-slate-200"
-                          onClick={() => handleToggleAllActionForModule(mod.id, 'write', true)}
-                        >
-                          + Write All
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 text-[10px] font-bold px-2 hover:bg-slate-200"
-                          onClick={() => handleToggleAllActionForModule(mod.id, 'edit', true)}
-                        >
-                          + Edit All
-                        </Button>
+                        {(['read', 'write', 'edit', 'submit', 'approve', 'print'] as const).map((action) => (
+                          <Button
+                            key={action}
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-[10px] font-bold px-2 hover:bg-slate-200"
+                            onClick={() => handleToggleAllActionForModule(mod.id, action, true)}
+                          >
+                            + {action.charAt(0).toUpperCase() + action.slice(1)} All
+                          </Button>
+                        ))}
                       </div>
                     </div>
 
                     <div className="p-4 divide-y divide-slate-100 dark:divide-slate-800">
                       {mod.subModules.map((sub) => {
-                        const cur = modBound[sub.id] || { read: true, write: true, edit: true };
+                        const cur = modBound[sub.id] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
 
                         return (
-                          <div key={sub.id} className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div className="max-w-md">
+                          <div key={sub.id} className="py-2.5 first:pt-0 last:pb-0 flex flex-col gap-2">
+                            <div>
                               <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">{sub.label}</span>
                               <span className="text-[10px] text-muted-foreground">{sub.description}</span>
                             </div>
 
-                            <div className="flex items-center gap-4 shrink-0 bg-slate-50 dark:bg-slate-800/40 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
-                              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
-                                <Checkbox
-                                  checked={cur.read}
-                                  onCheckedChange={(c) => handleToggle(mod.id, sub.id, 'read', Boolean(c))}
-                                />
-                                <span className="text-[11px] text-blue-700 dark:text-blue-400">Read</span>
-                              </label>
-
-                              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
-                                <Checkbox
-                                  checked={cur.write}
-                                  disabled={!cur.read}
-                                  onCheckedChange={(c) => handleToggle(mod.id, sub.id, 'write', Boolean(c))}
-                                />
-                                <span className="text-[11px] text-emerald-700 dark:text-emerald-400">Write</span>
-                              </label>
-
-                              <label className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
-                                <Checkbox
-                                  checked={cur.edit}
-                                  disabled={!cur.read}
-                                  onCheckedChange={(c) => handleToggle(mod.id, sub.id, 'edit', Boolean(c))}
-                                />
-                                <span className="text-[11px] text-amber-700 dark:text-amber-400">Edit</span>
-                              </label>
+                            <div className="flex flex-wrap items-center gap-4 bg-slate-50 dark:bg-slate-800/40 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700">
+                              {([
+                                { action: 'read', label: 'Read', color: 'text-blue-700 dark:text-blue-400' },
+                                { action: 'write', label: 'Write', color: 'text-emerald-700 dark:text-emerald-400' },
+                                { action: 'edit', label: 'Edit', color: 'text-amber-700 dark:text-amber-400' },
+                                { action: 'submit', label: 'Submit', color: 'text-violet-700 dark:text-violet-400' },
+                                { action: 'approve', label: 'Approve', color: 'text-rose-700 dark:text-rose-400' },
+                                { action: 'print', label: 'Print', color: 'text-cyan-700 dark:text-cyan-400' },
+                              ] as { action: 'read' | 'write' | 'edit' | 'submit' | 'approve' | 'print'; label: string; color: string }[]).map(({ action, label, color }) => (
+                                <label key={action} className="flex items-center gap-1.5 text-xs font-bold cursor-pointer">
+                                  <Checkbox
+                                    checked={Boolean((cur as any)[action])}
+                                    disabled={action !== 'read' && !cur.read}
+                                    onCheckedChange={(c) => handleToggle(mod.id, sub.id, action, Boolean(c))}
+                                  />
+                                  <span className={`text-[11px] ${color}`}>{label}</span>
+                                </label>
+                              ))}
                             </div>
                           </div>
                         );

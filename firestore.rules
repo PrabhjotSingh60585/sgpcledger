@@ -16,7 +16,6 @@ service cloud.firestore {
         request.auth.uid == 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
         request.auth.uid == 'prabhjotsinghmusic-superadmin' ||
         (request.auth.token.email != null && (
-          request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
           request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
         )) ||
         (
@@ -43,10 +42,9 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
           currentProfile().data.get('role', '') == 'admin' ||
-          (request.auth.token.email != null && (
-            request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
-            request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
-          ))
+          (request.auth.token.email != null &&
+            request.auth.token.email.lower() == 'iadesgpc@gmail.com'
+          )
         ) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended'
@@ -146,6 +144,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Branch permission boundaries are written only by Admin (or Super Admin) via server endpoint.
+    match /system_settings/branch_permission_boundaries {
+      allow read: if isSignedIn();
+      allow write: if false; // Only writable via Admin SDK in /api/user-permissions route
+    }
+
     // --- OTPs and Multi-PC Email Gateway Fallback ---
     match /otps/{otpId} {
       allow read, write: if true;
@@ -185,7 +189,8 @@ service cloud.firestore {
       allow list: if isSuperAdmin() || (
         isAdmin() && (
           resource.data.adminId == request.auth.uid ||
-          resource.data.get('createdBy', '') == request.auth.uid
+          resource.data.get('createdBy', '') == request.auth.uid ||
+          resource.data.get('role', '') == 'branch'
         )
       ) || (
         isBranch() &&

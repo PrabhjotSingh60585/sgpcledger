@@ -545,7 +545,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         '8zH7VYp5CzOTFTowKJiwcPf9f023',
         'qfNmMOdLBFcvGv5whZusePkRSpF2',
         'c5krDomKW1eoQac5ErLAoz0WJzn1',
-        'YoRUUJ06Y8gtoi4HhnyLHUWjY7o2',
+        // NOTE: YoRUUJ06Y8gtoi4HhnyLHUWjY7o2 is a Branch account (role: 'branch'), NOT a super admin.
+        // Removed from this list so Admin can see and manage it correctly.
       ].includes(cleanUid) ||
       currentUserProfile?.role === 'superadmin' ||
       currentUserProfile?.role === 'super-admin'
@@ -694,6 +695,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     return query(collection(db, 'users'), where('createdBy', '==', user.uid));
   }, [db, isAdmin, isSuperAdmin, selectedUserIdForAdmin, user]);
   const { data: adminCreatedUsersData } = useCollection<UserProfile>(adminCreatedUsersCollection);
+  // Admin-visible Branch accounts: query all users with role 'branch'.
+  // This ensures Admin sees branches regardless of adminId/createdBy fields.
+  const adminBranchesCollection = useMemoFirebase(() => {
+    if (!db || !isAdmin || isSuperAdmin || !user) return null;
+    return query(collection(db, 'users'), where('role', '==', 'branch'));
+  }, [db, isAdmin, isSuperAdmin, user]);
+  const { data: adminBranchesData } = useCollection<UserProfile>(adminBranchesCollection);
   const branchCreatedUsersCollection = useMemoFirebase(() => {
     if (!db || !isBranch || !user) return null;
     return query(collection(db, 'users'), where('createdBy', '==', user.uid));
@@ -972,6 +980,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const raw = getSafeUsers([
       ...(allUsersData || []),
       ...(adminCreatedUsersData || []),
+      ...(isAdmin ? adminBranchesData || [] : []),
       ...(isBranch ? branchCreatedUsersData || [] : []),
       ...(isBranch ? branchCodeUsersData || [] : []),
     ]);
@@ -980,7 +989,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       return raw.filter(u => !isSuperAdminUser(u));
     }
     return raw;
-  }, [allUsersData, adminCreatedUsersData, branchCreatedUsersData, branchCodeUsersData, isBranch, isSuperAdmin, isSuperAdminUser]);
+  }, [allUsersData, adminCreatedUsersData, adminBranchesData, branchCreatedUsersData, branchCodeUsersData, isBranch, isAdmin, isSuperAdmin, isSuperAdminUser]);
 
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => {

@@ -5,7 +5,14 @@ export interface SubModuleDefinition {
   id: string;
   label: string;
   description: string;
-  defaultRWE: ReadWriteEditPermissions;
+  defaultRWE: {
+    read: boolean;
+    write: boolean;
+    edit: boolean;
+    submit?: boolean;
+    approve?: boolean;
+    print?: boolean;
+  };
 }
 
 export interface GranularModuleDefinition {
@@ -169,6 +176,9 @@ export function createDefaultGranularPermissions(allEnabled: boolean = true): Gr
         read: allEnabled ? sub.defaultRWE.read : false,
         write: allEnabled ? sub.defaultRWE.write : false,
         edit: allEnabled ? sub.defaultRWE.edit : false,
+        submit: allEnabled ? (sub.defaultRWE.submit ?? sub.defaultRWE.write) : false,
+        approve: allEnabled ? (sub.defaultRWE.approve ?? false) : false,
+        print: allEnabled ? (sub.defaultRWE.print ?? sub.defaultRWE.read) : false,
       };
     });
   });
@@ -187,6 +197,9 @@ export function getDefaultBranchBoundary(): GranularPermissionMap {
         read: true,
         write: true,
         edit: true,
+        submit: true,
+        approve: true,
+        print: true,
       };
     });
   });
@@ -210,14 +223,17 @@ export function enforceBoundaryConstraints(
     const modBound = effectiveBoundary?.[mod.id] || {};
 
     mod.subModules.forEach((sub) => {
-      const boundRWE = modBound[sub.id] || { read: true, write: true, edit: true };
-      const reqRWE = modReq[sub.id] || { read: false, write: false, edit: false };
+      const boundRWE = modBound[sub.id] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
+      const reqRWE = modReq[sub.id] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
 
       // Strictly clamp: req can only be true if bound allows it
       safe[mod.id][sub.id] = {
         read: Boolean(reqRWE.read && boundRWE.read),
         write: Boolean(reqRWE.write && boundRWE.write),
         edit: Boolean(reqRWE.edit && boundRWE.edit),
+        submit: Boolean(reqRWE.submit && (boundRWE.submit ?? true)),
+        approve: Boolean(reqRWE.approve && (boundRWE.approve ?? true)),
+        print: Boolean(reqRWE.print && (boundRWE.print ?? true)),
       };
     });
   });
@@ -282,7 +298,7 @@ export const PERMISSION_FALLBACK_BEHAVIOR = {
 export function checkGranularPermission(params: {
   moduleId: string;
   subModuleId?: string;
-  action: 'read' | 'write' | 'edit';
+  action: 'read' | 'write' | 'edit' | 'submit' | 'approve' | 'print';
   userRole?: string;
   userDesignation?: string;
   userGranularPermissions?: GranularPermissionMap | null;

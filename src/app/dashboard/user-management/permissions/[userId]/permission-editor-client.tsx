@@ -333,6 +333,9 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
             read: false,
             write: false,
             edit: false,
+            submit: false,
+            approve: false,
+            print: false,
           };
         }
       });
@@ -349,7 +352,7 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
    * - Enabling Read Access NEVER auto-enables Write or Edit.
    */
   const handleToggleRead = (moduleId: string, subModuleId: string, enabled: boolean) => {
-    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true };
+    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
     if (enabled && !bound.read) {
       toast({
         variant: 'destructive',
@@ -362,14 +365,17 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
     setLocalGranular((prev) => {
       const next = { ...prev };
       const mod = { ...(next[moduleId] || {}) };
-      const cur = mod[subModuleId] || { read: false, write: false, edit: false };
+      const cur = mod[subModuleId] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
 
       mod[subModuleId] = {
         ...cur,
         read: enabled,
-        // Rule: Disabling read must turn off write and edit
+        // Rule: Disabling read must turn off all dependent actions
         write: enabled ? cur.write : false,
         edit: enabled ? cur.edit : false,
+        submit: enabled ? cur.submit : false,
+        approve: enabled ? cur.approve : false,
+        print: enabled ? cur.print : false,
       };
 
       next[moduleId] = mod;
@@ -384,7 +390,7 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
    * - Never auto-granted when Read is turned on.
    */
   const handleToggleWrite = (moduleId: string, subModuleId: string, enabled: boolean) => {
-    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true };
+    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
     if (enabled && !bound.write) {
       toast({
         variant: 'destructive',
@@ -397,7 +403,7 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
     setLocalGranular((prev) => {
       const next = { ...prev };
       const mod = { ...(next[moduleId] || {}) };
-      const cur = mod[subModuleId] || { read: false, write: false, edit: false };
+      const cur = mod[subModuleId] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
 
       if (enabled && !cur.read) {
         toast({
@@ -411,6 +417,8 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
       mod[subModuleId] = {
         ...cur,
         write: enabled,
+        // Disabling write also disables submit
+        submit: enabled ? cur.submit : false,
       };
 
       next[moduleId] = mod;
@@ -420,12 +428,9 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
 
   /**
    * 4. Edit Access toggle (Independent)
-   * Rule:
-   * - Independent control to modify existing records. Requires Read Access to be ON.
-   * - Never auto-granted when Read is turned on.
    */
   const handleToggleEdit = (moduleId: string, subModuleId: string, enabled: boolean) => {
-    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true };
+    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
     if (enabled && !bound.edit) {
       toast({
         variant: 'destructive',
@@ -438,7 +443,7 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
     setLocalGranular((prev) => {
       const next = { ...prev };
       const mod = { ...(next[moduleId] || {}) };
-      const cur = mod[subModuleId] || { read: false, write: false, edit: false };
+      const cur = mod[subModuleId] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
 
       if (enabled && !cur.read) {
         toast({
@@ -454,6 +459,78 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
         edit: enabled,
       };
 
+      next[moduleId] = mod;
+      return next;
+    });
+  };
+
+  /**
+   * 5. Submit Access toggle
+   * Requires both Read and Write to be ON.
+   */
+  const handleToggleSubmit = (moduleId: string, subModuleId: string, enabled: boolean) => {
+    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
+    if (enabled && !(bound.submit ?? true)) {
+      toast({ variant: 'destructive', title: 'Action Blocked by Admin', description: 'Admin has not granted Submit permission for this branch.' });
+      return;
+    }
+    setLocalGranular((prev) => {
+      const next = { ...prev };
+      const mod = { ...(next[moduleId] || {}) };
+      const cur = mod[subModuleId] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
+      if (enabled && (!cur.read || !cur.write)) {
+        toast({ variant: 'destructive', title: 'Read + Write Required', description: 'Submit requires both Read and Write access.' });
+        return prev;
+      }
+      mod[subModuleId] = { ...cur, submit: enabled };
+      next[moduleId] = mod;
+      return next;
+    });
+  };
+
+  /**
+   * 6. Approve Access toggle
+   * Requires Read to be ON.
+   */
+  const handleToggleApprove = (moduleId: string, subModuleId: string, enabled: boolean) => {
+    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
+    if (enabled && !(bound.approve ?? true)) {
+      toast({ variant: 'destructive', title: 'Action Blocked by Admin', description: 'Admin has not granted Approve permission for this branch.' });
+      return;
+    }
+    setLocalGranular((prev) => {
+      const next = { ...prev };
+      const mod = { ...(next[moduleId] || {}) };
+      const cur = mod[subModuleId] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
+      if (enabled && !cur.read) {
+        toast({ variant: 'destructive', title: 'Read Access Required', description: 'Approve requires Read access.' });
+        return prev;
+      }
+      mod[subModuleId] = { ...cur, approve: enabled };
+      next[moduleId] = mod;
+      return next;
+    });
+  };
+
+  /**
+   * 7. Print Access toggle
+   * Requires Read to be ON.
+   */
+  const handleTogglePrint = (moduleId: string, subModuleId: string, enabled: boolean) => {
+    const bound = branchBoundary?.[moduleId]?.[subModuleId] || { read: true, write: true, edit: true, submit: true, approve: true, print: true };
+    if (enabled && !(bound.print ?? true)) {
+      toast({ variant: 'destructive', title: 'Action Blocked by Admin', description: 'Admin has not granted Print permission for this branch.' });
+      return;
+    }
+    setLocalGranular((prev) => {
+      const next = { ...prev };
+      const mod = { ...(next[moduleId] || {}) };
+      const cur = mod[subModuleId] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
+      if (enabled && !cur.read) {
+        toast({ variant: 'destructive', title: 'Read Access Required', description: 'Print requires Read access.' });
+        return prev;
+      }
+      mod[subModuleId] = { ...cur, print: enabled };
       next[moduleId] = mod;
       return next;
     });
