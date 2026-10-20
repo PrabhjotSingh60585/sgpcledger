@@ -116,7 +116,7 @@
     "extraMetadata": {
       "dependencies": {}
     },
-    "asar": false,
+    "asar": true,
     "files": [
       "main.js",
       "build/**/*",
@@ -132,8 +132,8 @@
       "target": "nsis",
       "icon": "build/sgpc-ledger.png",
       "artifactName": "SGPC Ledger Setup.${ext}",
-      "signExecutable": false,
-      "forceCodeSigning": false
+      "signExecutable": true,
+      "forceCodeSigning": true
     },
     "nsis": {
       "oneClick": false,

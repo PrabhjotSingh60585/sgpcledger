@@ -5,8 +5,8 @@ const config: CapacitorConfig = {
   appName: 'SGPC Ledger',
   webDir: 'public',
   server: {
-    allowNavigation: ['*'],
-    cleartext: true,
+    allowNavigation: ['https://sgpcledger.org', 'https://*.sgpcledger.org', 'https://localhost:34567', 'http://127.0.0.1:34567'],
+    cleartext: false,
     androidScheme: 'https',
   },
   android: {

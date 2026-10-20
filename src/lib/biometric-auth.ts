@@ -13,7 +13,7 @@ import { getAdminDb } from '@/lib/firebase-admin';
  * was rejected with 401. Both endpoints now share this resolver.
  */
 
-export const FALLBACK_BIOMETRIC_KEY = 'SGPC_LOCAL_BIO_SECRET_2025';
+export const FALLBACK_BIOMETRIC_KEY = '';
 
 export type BiometricAuthResult = {
   authenticated: boolean;

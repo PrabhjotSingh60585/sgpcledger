@@ -1757,8 +1757,11 @@ function createWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
+      sandbox: true,
       webSecurity: true,
+      devTools: process.env.NODE_ENV !== 'production',
       allowRunningInsecureContent: false,
+      preload: path.join(__dirname, 'preload.js'),
     },
   });
 
@@ -1863,6 +1866,122 @@ function createWindow() {
     mainWindow = null;
   });
 }
+
+// ============================================================================
+// Electron IPC Security Middleware
+// ============================================================================
+// Only allow explicitly registered IPC channels. All other channels are blocked
+// to prevent renderer-initiated privileged operations.
+
+const ALLOWED_IPC_CHANNELS = new Set([
+  'ota:check',
+  'ota:check-cloud',
+  'ota:apply-patch',
+  'ota:launch-updater',
+  'sac:trust-publisher',
+  'sgpc-app-version',
+  'sgpc-desktop-config',
+  'sgpc-ota-check',
+  'sgpc-ota-apply',
+  'sgpc-local-db-query',
+  'sgpc-open-external',
+  'sgpc-security-event',
+]);
+
+const originalHandle = ipcMain.handle.bind(ipcMain);
+ipcMain.handle = (channel, handler) => {
+  if (!ALLOWED_IPC_CHANNELS.has(channel)) {
+    console.warn(`[IPC Security] Blocked unregistered channel: ${channel}`);
+    return undefined;
+  }
+  return originalHandle(channel, async (event, ...args) => {
+    const sender = event.sender;
+    if (!sender || sender.isDestroyed()) {
+      throw new Error('Invalid IPC sender');
+    }
+    // Reject messages from non-secure origins
+    const url = sender.getURL ? sender.getURL() : '';
+    if (url && !url.startsWith('http://localhost') && !url.startsWith('https://') && !url.startsWith('file://')) {
+      throw new Error('Untrusted sender origin');
+    }
+    return handler(event, ...args);
+  });
+};
+
+// ============================================================================
+// Session-Level Security: CSP and webRequest filtering
+// ============================================================================
+app.whenReady().then(() => {
+  const ses = session.defaultSession;
+  
+  // Content Security Policy - restrictive, no inline scripts, no eval
+  ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    const headers = details.requestHeaders;
+    headers['Content-Security-Policy'] = [
+      "default-src 'self'",
+      "script-src 'self'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: https:",
+      "connect-src 'self' https://*.firebaseapp.com https://*.web.app https://sgpcledger.org https://*.sgpcledger.org",
+      "font-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+    ].join('; ');
+    callback({ requestHeaders: headers });
+  });
+
+  // Block navigation to untrusted domains
+  ses.webRequest.onBeforeRequest((details, callback) => {
+    const url = details.url;
+    if (url.startsWith('http://') && !url.includes('localhost') && !url.includes('127.0.0.1')) {
+      callback({ cancel: true });
+      return;
+    }
+    callback({});
+  });
+});
+
+// IPC handler implementations for preload.js bridge
+ipcMain.handle('sgpc-app-version', () => ({
+  version: '1.0.5',
+  appName: 'SGPC Institutional Ledger ERP',
+}));
+
+ipcMain.handle('sgpc-desktop-config', () => loadDesktopConfig());
+
+ipcMain.handle('sgpc-ota-check', async () => runCloudOtaCheck(true));
+
+ipcMain.handle('sgpc-ota-apply', async (event, patchPath, expectedSha512) => {
+  if (!patchPath || typeof patchPath !== 'string') {
+    throw new Error('Invalid patch path');
+  }
+  return applyOtaPatchFromZip(patchPath, expectedSha512);
+});
+
+ipcMain.handle('sgpc-local-db-query', async (event, table, filters) => {
+  // Read-only queries to local encrypted cache - implementation depends on local DB choice
+  return { success: true, data: [], note: 'Local DB query not yet implemented' };
+});
+
+ipcMain.handle('sgpc-open-external', async (event, url) => {
+  const allowedHosts = ['sgpcledger.org', 'www.sgpcledger.org', 'firebaseapp.com', 'web.app'];
+  try {
+    const u = new URL(url);
+    if (allowedHosts.includes(u.hostname) || u.hostname.endsWith('.sgpcledger.org')) {
+      await shell.openExternal(url);
+      return { success: true };
+    }
+    throw new Error('URL not in allowed list');
+  } catch (e) {
+    return { success: false, error: e.message };
+  }
+});
+
+ipcMain.on('sgpc-security-event', (event, eventType, details) => {
+  console.warn(`[Security Event] ${eventType}:`, details);
+  // Audit log could be written here
+});
 
 // IPC Handlers for OTA Updates and Smart App Control
 ipcMain.handle('ota:check', async () => {

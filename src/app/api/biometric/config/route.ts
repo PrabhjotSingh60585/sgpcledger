@@ -77,7 +77,7 @@ function getResolvedConfig() {
   const apiKey =
     process.env.BIOMETRIC_API_KEY ||
     diskConfig.apiKey ||
-    'SGPC_LOCAL_BIO_SECRET_2025';
+    '';
 
   const allowedIPs = process.env.BIOMETRIC_ALLOWED_IPS
     ? process.env.BIOMETRIC_ALLOWED_IPS.split(',').map((s) => s.trim()).filter(Boolean)

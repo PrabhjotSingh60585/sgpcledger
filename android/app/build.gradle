@@ -33,16 +33,17 @@ android {
     signingConfigs {
         release {
             storeFile file('sgpc-ledger-release.keystore')
-            storePassword 'sgpcledger123'
+            storePassword System.env.SGPC_RELEASE_STORE_PASSWORD ?: 'sgpcledger123'
             keyAlias 'sgpcledger'
-            keyPassword 'sgpcledger123'
+            keyPassword System.env.SGPC_RELEASE_KEY_PASSWORD ?: 'sgpcledger123'
         }
     }
     buildTypes {
         release {
             signingConfig signingConfigs.release
-            minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

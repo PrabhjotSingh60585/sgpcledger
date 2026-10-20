@@ -617,8 +617,10 @@ service cloud.firestore {
     }
 
     // --- Biometric Attendance Logs (Hardware & Cloud Webhook) ---
+    // Branch isolation: users can only access attendance logs for their own branch
     match /attendance_logs/{logId} {
-      allow read, write: if isSignedIn();
+      allow read, write: if isSignedIn() && belongsToBranch(resource.data.branchId);
+      allow create: if isSignedIn() && belongsToBranch(request.resource.data.branchId);
     }
 
     // --- Subcollection Visibility (Collection Groups) ---

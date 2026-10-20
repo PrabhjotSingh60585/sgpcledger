@@ -178,19 +178,20 @@ const builderConfig = {
   directories: {
     output: outputDir,
   },
-  asar: false, // Keep unpacked for 100% reliable local Next.js standalone execution & instant file access
+  asar: true, // Package source code for protection against extraction
   nodeGypRebuild: false,
   npmRebuild: false,
   files: [
     '**/*',
-    '.env.local',
-    '.env.production',
+    '!.env.local',
+    '!.env.production',
+    '!.env',
     '.next/**/*',
     'public/**/*',
     'build/**/*',
     'bin/**/*',
-    'local_biometric_db.json',
-    'biometric.config.json',
+    '!local_biometric_db.json',
+    '!biometric.config.json',
   ],
   win: {
     target: [

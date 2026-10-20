@@ -58,7 +58,7 @@ export function BiometricSqlConsole() {
   const [sqlPassword, setSqlPassword] = useState('');
   const [sqlDatabase, setSqlDatabase] = useState('Attendance_DB');
   const [sqlTable, setSqlTable] = useState('AttendanceLogs');
-  const [apiKey, setApiKey] = useState('SGPC_LOCAL_BIO_SECRET_2025');
+  const [apiKey, setApiKey] = useState('');
   const [machineIp, setMachineIp] = useState('192.168.1.201');
   const [machinePort, setMachinePort] = useState('4370');
 
