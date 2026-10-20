@@ -454,6 +454,9 @@ export function UserPermissionsSheet({
               read: isEnabled,
               write: isEnabled && sub.defaultRWE.write,
               edit: isEnabled && sub.defaultRWE.edit,
+              submit: isEnabled && (sub.defaultRWE as any).submit,
+              approve: isEnabled && (sub.defaultRWE as any).approve,
+              print: isEnabled && (sub.defaultRWE as any).print,
             };
           });
         });
@@ -565,7 +568,7 @@ export function UserPermissionsSheet({
       // If user is non-teaching staff, strip any accidental academic permissions
       if (!isTeacher && sanitizedGranular.academics) {
         Object.keys(sanitizedGranular.academics).forEach((k) => {
-          sanitizedGranular.academics[k] = { read: false, write: false, edit: false };
+          sanitizedGranular.academics[k] = { read: false, write: false, edit: false, submit: false, approve: false, print: false };
         });
       }
 

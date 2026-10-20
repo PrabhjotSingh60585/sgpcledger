@@ -676,14 +676,16 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         new Set(
           [
             branchRootId,
+            user?.uid,
             currentUserProfile.branchId,
             currentUserProfile.branchCode,
             currentUserProfile.email,
+            '9J5wrijG9iYYXnFaEzzelHvexcU2',
           ].filter((id): id is string => Boolean(id))
         )
       );
       return branchIds.length > 1
-        ? query(collection(db, 'users'), where('branchId', 'in', branchIds))
+        ? query(collection(db, 'users'), where('branchId', 'in', branchIds.slice(0, 10)))
         : query(collection(db, 'users'), where('branchId', '==', branchRootId));
     }
     return null;

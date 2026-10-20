@@ -283,6 +283,9 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
             read: slideActive && isEnabled,
             write: slideActive && isEnabled && sub.defaultRWE.write,
             edit: slideActive && isEnabled && sub.defaultRWE.edit,
+            submit: slideActive && isEnabled && (sub.defaultRWE as any).submit,
+            approve: slideActive && isEnabled && (sub.defaultRWE as any).approve,
+            print: slideActive && isEnabled && (sub.defaultRWE as any).print,
           };
         });
       });
@@ -326,6 +329,9 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
             read: Boolean(bound.read),
             write: cur.write && bound.write, // maintain previous write only if ceiling permits
             edit: cur.edit && bound.edit,   // maintain previous edit only if ceiling permits
+            submit: cur.submit && (bound as any).submit,
+            approve: cur.approve && (bound as any).approve,
+            print: cur.print && (bound as any).print,
           };
         } else {
           // Rule: Disabling module access revokes associated permissions
@@ -583,7 +589,7 @@ export function PermissionEditorClient({ userId }: { userId: string }) {
       // 2. Strict Academic Protection: non-teaching staff cannot hold academic permissions
       if (!isTeacher && sanitizedGranular.academics) {
         Object.keys(sanitizedGranular.academics).forEach((k) => {
-          sanitizedGranular.academics[k] = { read: false, write: false, edit: false };
+          sanitizedGranular.academics[k] = { read: false, write: false, edit: false, submit: false, approve: false, print: false };
         });
       }
 

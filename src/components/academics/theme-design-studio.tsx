@@ -494,7 +494,7 @@ export function ThemeDesignStudio({
     if (bulkRecipientType === 'student') {
       return (students || []).filter(s => {
         if (bulkClassFilter === 'all') return true;
-        return (s.class || s.classId || s.className || '').toString() === bulkClassFilter;
+        return ((s as any).class || s.classId || s.className || '').toString() === bulkClassFilter;
       }).slice(0, 50); // limit batch to 50 for smooth rendering
     }
     return (employees || []).slice(0, 50);

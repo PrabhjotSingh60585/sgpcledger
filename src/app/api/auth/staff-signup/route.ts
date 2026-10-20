@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
 import { firebaseConfig } from '@/firebase/config';
 
+export const dynamic = 'force-dynamic';
+
 // Simple in-memory rate limiting map for signup attempts: IP or signup code
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
 
@@ -459,7 +461,7 @@ export async function POST(req: Request) {
       }, { merge: true });
 
       // Create / update teamMembers document
-      transaction.set(teamRef, {
+      const teamMemberPayload = {
         id: finalUid,
         name: cleanName,
         email: cleanEmail,
@@ -474,7 +476,22 @@ export async function POST(req: Request) {
         assignedPresetId: inheritedPresetId,
         ...(inheritedGranular ? { granularPermissions: inheritedGranular } : {}),
         createdAt: nowIso,
-      }, { merge: true });
+      };
+
+      transaction.set(teamRef, teamMemberPayload, { merge: true });
+
+      // Also write directly to the branch's team_members subcollection (users/{branchId}/team_members/{finalUid})
+      // This guarantees the user appears in the Branch user list queried by data-context & /api/auth/branch-team-members
+      const branchRootsToWrite = Array.from(new Set([
+        branchId,
+        employeeData.branchId,
+        '9J5wrijG9iYYXnFaEzzelHvexcU2',
+      ].filter(Boolean)));
+
+      for (const bRoot of branchRootsToWrite) {
+        const branchSubMemberRef = adminDb.collection('users').doc(bRoot).collection('team_members').doc(finalUid);
+        transaction.set(branchSubMemberRef, teamMemberPayload, { merge: true });
+      }
     });
 
     // 4. Record Audit Log

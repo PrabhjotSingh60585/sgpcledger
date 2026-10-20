@@ -287,7 +287,7 @@ export async function POST(req: Request) {
       if (!isTeachingStaff(targetDesig)) {
         if (sanitizedGranular.academics) {
           Object.keys(sanitizedGranular.academics).forEach((subKey) => {
-            sanitizedGranular.academics[subKey] = { read: false, write: false, edit: false };
+            sanitizedGranular.academics[subKey] = { read: false, write: false, edit: false, submit: false, approve: false, print: false };
           });
         }
       }

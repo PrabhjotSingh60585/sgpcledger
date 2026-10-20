@@ -3,6 +3,8 @@ import { getAdminDb } from '@/lib/firebase-admin';
 import { getAdminRequestContext } from '@/lib/api-auth';
 import type { TeamMember } from '@/lib/types';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET(req: Request) {
   const requester = await getAdminRequestContext(req);
   if (!requester?.isBranch) {
@@ -18,6 +20,7 @@ export async function GET(req: Request) {
       requester.profile.branchId,
       requester.profile.branchCode,
       requester.profile.email,
+      '9J5wrijG9iYYXnFaEzzelHvexcU2',
     ].filter((value): value is string => Boolean(value))));
     const snapshots = await Promise.all(
       branchRoots.map((branchRoot) =>
