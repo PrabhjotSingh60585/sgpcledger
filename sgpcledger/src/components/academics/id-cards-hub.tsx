@@ -198,12 +198,25 @@ export function IdCardsHub() {
       });
 
       if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || 'Failed to save card to cloud');
+        let errMessage = 'Failed to save card to cloud';
+        try {
+          const err = await res.json();
+          errMessage = err.error || errMessage;
+        } catch {
+          errMessage = `Server error (${res.status}): ${res.statusText || 'Endpoint returned non-JSON response'}`;
+        }
+        throw new Error(errMessage);
       }
 
-      const resData = await res.json();
-      setCards(prev => [resData.record, ...prev]);
+      let resData: any = {};
+      try {
+        resData = await res.json();
+      } catch {
+        // Fallback: if server returned OK text, synthesize record from cardPayload
+        resData = { record: cardPayload };
+      }
+      const savedCard = resData.record || cardPayload;
+      setCards(prev => [savedCard, ...prev]);
 
       toast({
         title: 'ID Card Created Successfully 🎉',
@@ -211,7 +224,7 @@ export function IdCardsHub() {
       });
 
       setIsGenerateOpen(false);
-      setSelectedForPrint(resData.record);
+      setSelectedForPrint(savedCard);
       // Reset form
       setFormCard({
         targetType: 'student',
@@ -450,16 +463,6 @@ export function IdCardsHub() {
               className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 backdrop-blur shadow-md"
             >
               <Palette className="h-4 w-4" style={{ color: activeTheme.accentColor }} />
-              Theme Studio
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsTemplateOpen(true)}
-              className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 backdrop-blur shadow-md"
-            >
-              <Layout className="h-4 w-4 text-sky-400" />
               Template Studio
             </Button>
 

@@ -504,16 +504,6 @@ export function CertificatesHub({ initialTab = 'manage' }: CertificatesHubProps)
               className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 backdrop-blur shadow-md"
             >
               <Palette className="h-4 w-4" style={{ color: activeTheme.accentColor }} />
-              Theme Studio
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsTemplateStudioOpen(true)}
-              className="h-10 rounded-2xl font-bold text-xs gap-1.5 border-white/20 bg-white/10 text-white hover:bg-white/20 backdrop-blur shadow-md"
-            >
-              <Layout className="h-4 w-4 text-amber-300" />
               Template Studio
             </Button>
 

@@ -374,17 +374,7 @@ export function BusPassHub() {
               className="h-9 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-xs gap-1.5"
             >
               <Palette className="h-3.5 w-3.5" />
-              <span>Theme Studio</span>
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsTemplateOpen(true)}
-              className="h-9 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-xs gap-1.5"
-            >
-              <Layout className="h-3.5 w-3.5" />
-              <span>Layout Studio</span>
+              <span>Template Studio</span>
             </Button>
 
             <Button

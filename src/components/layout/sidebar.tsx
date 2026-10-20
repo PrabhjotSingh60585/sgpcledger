@@ -663,14 +663,6 @@ export function AppSidebar() {
           ]
         },
         {
-          href: '/dashboard/batch-modules',
-          label: isPunjabi ? 'ਬਲਕ ਮੌਡਿਊਲ ਨਿਰਮਾਣ' : 'Batch Module Creator',
-          icon: Zap,
-          color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-red-800',
-          roles: ['admin', 'branch'],
-          featureId: 'batch_modules',
-        },
-        {
           href: '/dashboard/student-ranking',
           label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਦਰਜਾਬੰਦੀ ਅਤੇ ਅਵਾਰਡ' : 'Student Ranking & Awards',
           icon: Award,
