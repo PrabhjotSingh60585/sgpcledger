@@ -39,29 +39,99 @@ import {
 } from 'lucide-react';
 import { ChapterResourceBundle } from '@/lib/types';
 
-const EMPTY_BUNDLE: ChapterResourceBundle = {
-  id: '',
-  chapterId: '',
-  curatedVideos: [],
-  textbookQA: [],
-  notebookWork: [],
+const SAMPLE_BUNDLE: ChapterResourceBundle = {
+  id: 'ch-2-banda-bahadur',
+  chapterId: 'hist-10-ch2',
+  curatedVideos: [
+    {
+      id: 'v1',
+      title: 'Banda Singh Bahadur & Establishment of Khalsa Rule',
+      url: 'https://youtube.com',
+      durationSec: 720,
+      description: 'Historical documentary covering the conquest of Sirhind and agrarian reforms.',
+    },
+    {
+      id: 'v2',
+      title: 'The Abolition of Zamindari System by Baba Banda Singh Bahadur',
+      url: 'https://youtube.com',
+      durationSec: 540,
+      description: 'Focusing on the revolutionary transfer of land ownership to tillers.',
+    },
+  ],
+  textbookQA: [
+    {
+      id: 'qa1',
+      pageNumber: 24,
+      question: 'What were the major agrarian reforms initiated by Baba Banda Singh Bahadur?',
+      answer: 'Baba Banda Singh Bahadur abolished the exploitative Zamindari (landlordism) system, giving proprietary rights directly to the cultivators and tillers of the soil.',
+      difficulty: 'Medium',
+    },
+    {
+      id: 'qa2',
+      pageNumber: 28,
+      question: 'What was the significance of the coins minted by Baba Banda Singh Bahadur?',
+      answer: 'The coins bore the names of Guru Nanak Dev Ji and Guru Gobind Singh Ji, symbolizing the sovereignty and righteous rule of the Khalsa Commonwealth.',
+      difficulty: 'Easy',
+    },
+  ],
+  notebookWork: [
+    {
+      id: 'nb1',
+      topic: 'Battle of Chappar Chiri (1710)',
+      notes: '• Date: May 12, 1710\n• Opponent: Wazir Khan, Governor of Sirhind\n• Outcome: Decisive Khalsa victory, end of tyrannical Mughal rule in Sirhind region.\n• Consequence: Liberation of Punjab and establishment of first Khalsa capital at Mukhlisgarh (Lohgarh).',
+      important: true,
+    },
+  ],
   summary: {
-    keyDefinitions: [],
-    summaryText: '',
-    punjabiSummary: '',
-    additionalFacts: [],
+    summaryText: 'Baba Banda Singh Bahadur was a prominent Sikh military commander and disciple of Guru Gobind Singh Ji who established the first sovereign Sikh state in Punjab. His historic campaigns dismantled oppressive feudal systems, empowered peasantry, and established equal governance rooted in Gurmat principles.',
+    punjabiSummary: 'ਬਾਬਾ ਬੰਦਾ ਸਿੰਘ ਬਹਾਦਰ ਨੇ ਗੁਰੂ ਗੋਬਿੰਦ ਸਿੰਘ ਜੀ ਦੇ ਆਦੇਸ਼ ਅਨੁਸਾਰ ਪੰਜਾਬ ਵਿੱਚ ਜ਼ੁਲਮ ਦਾ ਖ਼ਾਤਮਾ ਕਰਕੇ ਪਹਿਲੇ ਖ਼ਾਲਸਾ ਰਾਜ ਦੀ ਸਥਾਪਨਾ ਕੀਤੀ ਅਤੇ ਕਿਸਾਨਾਂ ਨੂੰ ਜ਼ਮੀਨਾਂ ਦੀ ਮਾਲਕੀ ਦੇ ਅਧਿਕਾਰ ਦਿੱਤੇ।',
+    keyDefinitions: [
+      'ਖ਼ਾਲਸਾ ਰਾਜ (Khalsa Raj): Sovereign, egalitarian rule founded on justice and liberty.',
+      'ਜ਼ਿਮੀਂਦਾਰੀ ਖ਼ਾਤਮਾ (Abolition of Zamindari): Transferring ownership of land directly to the actual tillers.',
+      'ਲੋਹਗੜ੍ਹ (Lohgarh): The first sovereign capital fort established by Baba Banda Singh Bahadur.',
+    ],
+    additionalFacts: [
+      'The Khalsa seal and currency carried invocations honoring Guru Nanak Dev Ji and Guru Gobind Singh Ji.',
+      'Peasants across northern India were freed from feudal servitude for the first time in centuries.',
+    ],
   },
-  worksheets: [],
-  flashcards: [],
-  approvalStatus: 'draft',
-  approvedBy: '',
+  worksheets: [
+    {
+      id: 'ws1',
+      title: 'Chapter 2 Comprehensive Revision Worksheet',
+      description: 'Multiple choice questions, short answers, and map work identifying key campaign sites.',
+      isPrintable: true,
+    },
+  ],
+  flashcards: [
+    {
+      id: 'fc1',
+      front: 'Who was appointed by Guru Gobind Singh Ji to lead the Sikhs in Punjab in 1708?',
+      back: 'Baba Banda Singh Bahadur (formerly Madho Das).',
+      hint: 'Met Guru Gobind Singh Ji at Nanded.',
+    },
+    {
+      id: 'fc2',
+      front: 'Where was the capital of the first Sikh state established?',
+      back: 'Lohgarh (Mukhlisgarh Fort).',
+      hint: 'Located in the Himalayan foothills.',
+    },
+    {
+      id: 'fc3',
+      front: 'What was the revolutionary social reform enacted regarding land ownership?',
+      back: 'Abolition of the Zamindari system, granting land rights to tillers.',
+      hint: 'Agrarian reform.',
+    },
+  ],
+  approvalStatus: 'approved',
+  approvedBy: 'SGPC Curriculum Board',
   version: 1,
   createdAt: new Date().toISOString(),
 };
 
 export function ELearningChapterHub() {
   const { isPunjabi } = useLanguage();
-  const [bundle, setBundle] = useState<ChapterResourceBundle>(EMPTY_BUNDLE);
+  const [bundle, setBundle] = useState<ChapterResourceBundle>(SAMPLE_BUNDLE);
   const [activeFlashcard, setActiveFlashcard] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [aiTutorOpen, setAiTutorOpen] = useState(false);
@@ -341,53 +411,64 @@ export function ELearningChapterHub() {
         {/* Tab 6: Flashcards */}
         <TabsContent value="flashcards" className="space-y-4 mt-4">
           <div className="max-w-lg mx-auto space-y-4">
-            <div
-              onClick={() => setIsFlipped(!isFlipped)}
-              className="cursor-pointer min-h-[220px] p-8 rounded-3xl bg-gradient-to-br from-purple-900/40 to-slate-900 border border-purple-500/30 backdrop-blur-md shadow-2xl flex flex-col justify-between items-center text-center transition-all duration-300 hover:border-purple-400"
-            >
-              <Badge className="bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px]">
-                Card {activeFlashcard + 1} of {bundle.flashcards.length} • {isFlipped ? 'ANSWER' : 'QUESTION'}
-              </Badge>
-
-              <div className="py-4">
-                <p className="text-base font-bold text-white">
-                  {isFlipped
-                    ? bundle.flashcards[activeFlashcard].back
-                    : bundle.flashcards[activeFlashcard].front}
-                </p>
-                {!isFlipped && bundle.flashcards[activeFlashcard].hint && (
-                  <p className="text-xs text-purple-300/70 mt-2">
-                    Hint: {bundle.flashcards[activeFlashcard].hint}
-                  </p>
-                )}
+            {(!bundle.flashcards || bundle.flashcards.length === 0) ? (
+              <div className="p-8 rounded-3xl bg-slate-900/60 border border-white/10 text-center text-xs text-white/60">
+                {isPunjabi ? 'ਕੋਈ ਦੁਹਰਾਈ ਕਾਰਡ ਉਪਲਬਧ ਨਹੀਂ ਹੈ।' : 'No flashcards available for this chapter yet.'}
               </div>
+            ) : (() => {
+              const currentCard = bundle.flashcards[activeFlashcard] || bundle.flashcards[0];
+              return (
+                <>
+                  <div
+                    onClick={() => setIsFlipped(!isFlipped)}
+                    className="cursor-pointer min-h-[220px] p-8 rounded-3xl bg-gradient-to-br from-purple-900/40 to-slate-900 border border-purple-500/30 backdrop-blur-md shadow-2xl flex flex-col justify-between items-center text-center transition-all duration-300 hover:border-purple-400"
+                  >
+                    <Badge className="bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px]">
+                      Card {activeFlashcard + 1} of {bundle.flashcards.length} • {isFlipped ? 'ANSWER' : 'QUESTION'}
+                    </Badge>
 
-              <span className="text-[10px] text-white/40">Click to flip card</span>
-            </div>
+                    <div className="py-4">
+                      <p className="text-base font-bold text-white">
+                        {isFlipped
+                          ? currentCard?.back
+                          : currentCard?.front}
+                      </p>
+                      {!isFlipped && currentCard?.hint && (
+                        <p className="text-xs text-purple-300/70 mt-2">
+                          Hint: {currentCard.hint}
+                        </p>
+                      )}
+                    </div>
 
-            <div className="flex items-center justify-between">
-              <Button
-                variant="outline"
-                disabled={activeFlashcard === 0}
-                onClick={() => {
-                  setIsFlipped(false);
-                  setActiveFlashcard(activeFlashcard - 1);
-                }}
-                className="rounded-xl border-white/10 text-white text-xs"
-              >
-                Previous
-              </Button>
-              <Button
-                disabled={activeFlashcard === bundle.flashcards.length - 1}
-                onClick={() => {
-                  setIsFlipped(false);
-                  setActiveFlashcard(activeFlashcard + 1);
-                }}
-                className="rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold"
-              >
-                Next Card
-              </Button>
-            </div>
+                    <span className="text-[10px] text-white/40">Click to flip card</span>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <Button
+                      variant="outline"
+                      disabled={activeFlashcard === 0}
+                      onClick={() => {
+                        setIsFlipped(false);
+                        setActiveFlashcard(Math.max(0, activeFlashcard - 1));
+                      }}
+                      className="rounded-xl border-white/10 text-white text-xs"
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      disabled={activeFlashcard >= bundle.flashcards.length - 1}
+                      onClick={() => {
+                        setIsFlipped(false);
+                        setActiveFlashcard(Math.min(bundle.flashcards.length - 1, activeFlashcard + 1));
+                      }}
+                      className="rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold"
+                    >
+                      Next Card
+                    </Button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </TabsContent>
       </Tabs>
