@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense } from "react";
-import { IdCardsHub } from "@/components/academics/id-cards-hub";
+import { CredentialsBureauHub } from "@/components/academics/credentials-bureau-hub";
 import { Loader2 } from "lucide-react";
 
 export default function IdCardsPage() {
@@ -13,7 +13,7 @@ export default function IdCardsPage() {
         </div>
       }
     >
-      <IdCardsHub />
+      <CredentialsBureauHub />
     </Suspense>
   );
 }

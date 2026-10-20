@@ -1,7 +1,7 @@
 "use client";
 
 import React, { Suspense } from "react";
-import { BusPassHub } from "@/components/academics/bus-pass-hub";
+import { CredentialsBureauHub } from "@/components/academics/credentials-bureau-hub";
 import { Loader2 } from "lucide-react";
 
 export default function BusPassPage() {
@@ -13,7 +13,7 @@ export default function BusPassPage() {
         </div>
       }
     >
-      <BusPassHub />
+      <CredentialsBureauHub />
     </Suspense>
   );
 }

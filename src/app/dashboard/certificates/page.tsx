@@ -2,14 +2,11 @@
 
 import React, { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { CertificatesHub } from "@/components/academics/certificates-hub";
+import { CredentialsBureauHub } from "@/components/academics/credentials-bureau-hub";
 import { Loader2 } from "lucide-react";
 
 function CertificatesPageContent() {
-  const searchParams = useSearchParams();
-  const tab = searchParams.get("tab") || "manage";
-
-  return <CertificatesHub initialTab={tab} />;
+  return <CredentialsBureauHub />;
 }
 
 export default function CertificatesPage() {
