@@ -126,6 +126,16 @@ export function ClassManagementHub() {
               <Users className="h-4 w-4 text-sky-400" /> Student Directory
             </Button>
           </Link>
+          <Link href="/dashboard/timetable">
+            <Button variant="outline" className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider gap-2">
+              <Sparkles className="h-4 w-4 text-cyan-400" /> Timetable
+            </Button>
+          </Link>
+          <Link href="/dashboard/academic-planner">
+            <Button variant="outline" className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider gap-2">
+              <BookOpen className="h-4 w-4 text-emerald-400" /> Syllabus
+            </Button>
+          </Link>
           <Link href="/dashboard/fee-management">
             <Button variant="outline" className="h-11 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs uppercase tracking-wider gap-2">
               <Layers className="h-4 w-4 text-orange-400" /> Fee Hub

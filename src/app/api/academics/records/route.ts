@@ -30,6 +30,11 @@ export async function GET(request: Request) {
       id_cards: 'generated_id_cards',
       bus_pass: 'academic_bus_passes',
       certificates: 'issued_certificates',
+      chapters: 'academic_chapters',
+      lesson_plans: 'academic_lesson_plans',
+      student_evaluations: 'academic_student_evaluations',
+      sotm_awards: 'academic_sotm_awards',
+      batch_jobs: 'academic_batch_jobs',
     };
 
     const targetCollection = collectionMap[moduleName];
@@ -80,6 +85,11 @@ export async function POST(request: Request) {
       id_cards: 'generated_id_cards',
       bus_pass: 'academic_bus_passes',
       certificates: 'issued_certificates',
+      chapters: 'academic_chapters',
+      lesson_plans: 'academic_lesson_plans',
+      student_evaluations: 'academic_student_evaluations',
+      sotm_awards: 'academic_sotm_awards',
+      batch_jobs: 'academic_batch_jobs',
     };
 
     const targetCollection = collectionMap[moduleName];

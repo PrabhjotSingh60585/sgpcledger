@@ -38,8 +38,9 @@ import {
   BrainCircuit,
 } from 'lucide-react';
 import { ChapterResourceBundle } from '@/lib/types';
+import { useData } from '@/context/data-context';
 
-const SAMPLE_BUNDLE: ChapterResourceBundle = {
+const DEFAULT_RESOURCE_BUNDLE: ChapterResourceBundle = {
   id: 'ch-2-banda-bahadur',
   chapterId: 'hist-10-ch2',
   curatedVideos: [
@@ -131,13 +132,31 @@ const SAMPLE_BUNDLE: ChapterResourceBundle = {
 
 export function ELearningChapterHub() {
   const { isPunjabi } = useLanguage();
-  const [bundle, setBundle] = useState<ChapterResourceBundle>(SAMPLE_BUNDLE);
+  const { classFees, currentUserProfile } = useData();
+
+  // Derived genuine classes
+  const availableClasses = React.useMemo(() => {
+    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
+    const unique = Array.from(new Set(list));
+    return unique.length > 0 ? unique.sort() : ['Class 10th', 'Class 9th', 'Class 8th'];
+  }, [classFees]);
+
+  const [selectedClass, setSelectedClass] = useState<string>(availableClasses[0] || 'Class 10th');
+  const [selectedSubject, setSelectedSubject] = useState<string>('History & Culture');
+  const [bundle, setBundle] = useState<ChapterResourceBundle>(DEFAULT_RESOURCE_BUNDLE);
   const [activeFlashcard, setActiveFlashcard] = useState<number>(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [aiTutorOpen, setAiTutorOpen] = useState(false);
   const [aiQuestion, setAiQuestion] = useState('');
   const [aiResponse, setAiResponse] = useState('');
   const [isAiLoading, setIsAiLoading] = useState(false);
+
+  // Sync selectedClass if classes load asynchronously
+  React.useEffect(() => {
+    if (availableClasses.length > 0 && !availableClasses.includes(selectedClass)) {
+      setSelectedClass(availableClasses[0]);
+    }
+  }, [availableClasses, selectedClass]);
 
   const handleAiAsk = () => {
     if (!aiQuestion.trim()) return;
@@ -154,17 +173,25 @@ export function ELearningChapterHub() {
     <div className="space-y-6">
       {/* Chapter Title Banner */}
       <div className="p-6 rounded-3xl bg-gradient-to-r from-violet-950/60 via-purple-900/40 to-slate-900/60 border border-white/10 backdrop-blur-xl shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <Badge className="bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-bold">
-              Class 10th • History & Culture
-            </Badge>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedClass}
+              onChange={(e) => setSelectedClass(e.target.value)}
+              className="bg-purple-950/80 border border-purple-500/40 text-purple-200 text-xs font-black rounded-xl px-2.5 py-1 outline-none"
+            >
+              {availableClasses.map((cls) => (
+                <option key={cls} value={cls} className="bg-slate-900 text-white">
+                  {cls}
+                </option>
+              ))}
+            </select>
             <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold flex items-center gap-1">
               <CheckCircle className="h-3 w-3" /> SGPC Verified v{bundle.version}
             </Badge>
           </div>
           <h1 className="text-2xl font-black text-white tracking-tight">
-            Chapter 2: Banda Singh Bahadur & The Khalsa Raj
+            {selectedClass} • Chapter 2: Banda Singh Bahadur & The Khalsa Raj
           </h1>
           <p className="text-xs text-accent font-bold">
             ਅਧਿਆਇ ੨: ਬਾਬਾ ਬੰਦਾ ਸਿੰਘ ਬਹਾਦਰ ਅਤੇ ਖ਼ਾਲਸਾ ਰਾਜ

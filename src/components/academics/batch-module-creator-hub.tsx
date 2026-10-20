@@ -33,11 +33,30 @@ const INITIAL_JOBS: BatchModuleJob[] = [];
 
 export function BatchModuleCreatorHub() {
   const { isPunjabi } = useLanguage();
-  const { currentUserProfile } = useData();
+  const { currentUserProfile, classFees } = useData();
+
+  // Derived genuine classes
+  const availableClasses = React.useMemo(() => {
+    const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
+    const unique = Array.from(new Set(list));
+    return unique.length > 0 ? unique.sort() : ['Class 10th', 'Class 9th', 'Class 8th', 'Class 7th'];
+  }, [classFees]);
+
+  const institutionalSubjects = React.useMemo(() => [
+    'Mathematics',
+    'Science (Physics)',
+    'Science (Chemistry)',
+    'English Literature',
+    'Punjabi Literature & Grammer',
+    'Divinity & Sikh History (Gurmat)',
+    'Social Studies & Geography',
+    'Computer Applications & Coding',
+    'Physical Education & Gatka'
+  ], []);
 
   const [jobs, setJobs] = useState<BatchModuleJob[]>(INITIAL_JOBS);
-  const [selectedClasses, setSelectedClasses] = useState<string[]>(['Class 10th']);
-  const [selectedSubjects, setSelectedSubjects] = useState<string[]>(['Punjabi Literature']);
+  const [selectedClasses, setSelectedClasses] = useState<string[]>([availableClasses[0] || 'Class 10th']);
+  const [selectedSubjects, setSelectedSubjects] = useState<string[]>([institutionalSubjects[0]]);
   const [rawCsvText, setRawCsvText] = useState('');
   const [generateAiSummaries, setGenerateAiSummaries] = useState(true);
   const [generateWorksheets, setGenerateWorksheets] = useState(true);
@@ -45,41 +64,62 @@ export function BatchModuleCreatorHub() {
   const [generateFlashcards, setGenerateFlashcards] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleLaunchBatch = () => {
+  // Sync selectedClasses with availableClasses
+  React.useEffect(() => {
+    if (availableClasses.length > 0 && selectedClasses.length === 0) {
+      setSelectedClasses([availableClasses[0]]);
+    }
+  }, [availableClasses, selectedClasses]);
+
+  const handleLaunchBatch = async () => {
     setIsSubmitting(true);
+    const lines = rawCsvText
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const count = lines.length > 0 ? lines.length : 6;
+
+    const newJob: BatchModuleJob = {
+      id: `job-${Date.now()}`,
+      branchId: currentUserProfile?.branchId || 'main_branch',
+      createdBy: currentUserProfile?.displayName || 'Administrator',
+      createdAt: new Date().toISOString(),
+      status: 'processing',
+      totalChapters: count,
+      completedChapters: 0,
+      targetClasses: selectedClasses,
+      targetSubjects: selectedSubjects,
+      failedChapters: [],
+      options: {
+        generateAiSummaries,
+        generateWorksheets,
+        generateQuizzes,
+        generateFlashcards,
+      },
+      log: [
+        `Batch initiated for ${count} chapters across ${selectedClasses.join(', ')}`,
+        'Checking duplicate detection against existing syllabus...',
+        'Queued for asynchronous background module synthesis...',
+      ],
+    };
+
+    setJobs([newJob, ...jobs]);
+    setRawCsvText('');
+
+    try {
+      await fetch('/api/academics/records', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          module: 'batch_jobs',
+          action: 'save',
+          recordId: newJob.id,
+          recordData: newJob,
+        }),
+      });
+    } catch {}
+
     setTimeout(() => {
-      const lines = rawCsvText
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean);
-      const count = lines.length > 0 ? lines.length : 6;
-
-      const newJob: BatchModuleJob = {
-        id: `job-${Date.now()}`,
-        branchId: currentUserProfile?.branchId || 'main',
-        createdBy: currentUserProfile?.displayName || 'Administrator',
-        createdAt: new Date().toISOString(),
-        status: 'processing',
-        totalChapters: count,
-        completedChapters: 0,
-        targetClasses: selectedClasses,
-        targetSubjects: selectedSubjects,
-        failedChapters: [],
-        options: {
-          generateAiSummaries,
-          generateWorksheets,
-          generateQuizzes,
-          generateFlashcards,
-        },
-        log: [
-          `Batch initiated for ${count} chapters across ${selectedClasses.join(', ')}`,
-          'Checking duplicate detection against existing syllabus...',
-          'Queued for asynchronous background module synthesis...',
-        ],
-      };
-
-      setJobs([newJob, ...jobs]);
-      setRawCsvText('');
       setIsSubmitting(false);
     }, 1200);
   };
@@ -128,14 +168,16 @@ export function BatchModuleCreatorHub() {
             <div>
               <label className="text-white/70 font-semibold mb-1 block">Target Classes</label>
               <div className="flex flex-wrap gap-1.5">
-                {['Class 8th', 'Class 9th', 'Class 10th', 'Class +1', 'Class +2'].map((cls) => {
+                {availableClasses.map((cls) => {
                   const isSel = selectedClasses.includes(cls);
                   return (
                     <Badge
                       key={cls}
                       onClick={() => {
                         if (isSel) {
-                          setSelectedClasses(selectedClasses.filter((c) => c !== cls));
+                          if (selectedClasses.length > 1) {
+                            setSelectedClasses(selectedClasses.filter((c) => c !== cls));
+                          }
                         } else {
                           setSelectedClasses([...selectedClasses, cls]);
                         }
@@ -156,13 +198,15 @@ export function BatchModuleCreatorHub() {
             <div>
               <label className="text-white/70 font-semibold mb-1 block">Target Subject</label>
               <select
-                className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-white text-xs p-2.5 outline-none"
+                value={selectedSubjects[0] || institutionalSubjects[0]}
+                className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-white text-xs p-2.5 outline-none font-bold"
                 onChange={(e) => setSelectedSubjects([e.target.value])}
               >
-                <option value="Punjabi Literature">Punjabi Literature</option>
-                <option value="Sikh History & Heritage">Sikh History & Heritage</option>
-                <option value="General Science & Physics">General Science & Physics</option>
-                <option value="Mathematics">Mathematics</option>
+                {institutionalSubjects.map((sub) => (
+                  <option key={sub} value={sub} className="bg-slate-900 text-white">
+                    {sub}
+                  </option>
+                ))}
               </select>
             </div>
 
