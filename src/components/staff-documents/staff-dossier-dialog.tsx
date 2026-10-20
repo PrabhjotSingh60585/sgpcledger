@@ -1419,9 +1419,16 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                           <Landmark className="h-4 w-4 text-emerald-600" /> Latest Processed Salary Bill
                         </CardTitle>
                         {latestSalary && (
-                          <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] font-black uppercase">
-                            Month {latestSalary.month}/{latestSalary.year}
-                          </Badge>
+                          <div className="flex items-center gap-1.5">
+                            {latestSalary.isHistoricalImport ? (
+                              <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[9px] font-black uppercase">
+                                Historical Record
+                              </Badge>
+                            ) : null}
+                            <Badge className="bg-primary/10 text-primary border-primary/20 text-[9px] font-black uppercase">
+                              {format(new Date(latestSalary.year, (latestSalary.month || 1) - 1, 1), 'MMM yyyy')}
+                            </Badge>
+                          </div>
                         )}
                       </div>
                     </CardHeader>
@@ -1492,36 +1499,58 @@ export function StaffDossierDialog({ employee, trigger, defaultTab = 'service-bo
                 {/* Salary History Table */}
                 {employeeSalaries.length > 0 && (
                   <div className="space-y-3 pt-2">
-                    <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                      Past Payroll Bills on Salary Desk ({employeeSalaries.length})
-                    </h4>
-                    <div className="border rounded-2xl overflow-hidden bg-white shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                        Salary Records & Historical Registry ({employeeSalaries.length})
+                      </h4>
+                      <div className="flex items-center gap-2">
+                        {employeeSalaries.some(s => s.isHistoricalImport) && (
+                          <Badge className="bg-amber-500/15 text-amber-800 border-amber-500/30 text-[9px] font-black uppercase">
+                            Historical Records Present
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    <div className="border rounded-2xl overflow-hidden bg-white shadow-sm max-h-[360px] overflow-y-auto">
                       <table className="w-full text-xs text-left">
-                        <thead className="bg-muted/50 text-[10px] font-black uppercase text-muted-foreground border-b">
+                        <thead className="bg-muted/50 text-[10px] font-black uppercase text-muted-foreground border-b sticky top-0 bg-slate-50 z-10">
                           <tr>
                             <th className="py-2.5 px-4">Period</th>
                             <th className="py-2.5 px-3">Days</th>
+                            <th className="py-2.5 px-3">Basic Pay</th>
                             <th className="py-2.5 px-3">Gross</th>
                             <th className="py-2.5 px-3">EPF + ESI</th>
                             <th className="py-2.5 px-3">Net Disbursed</th>
-                            <th className="py-2.5 px-3 text-right">Bill Status</th>
+                            <th className="py-2.5 px-3 text-right">Record Type & Status</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y">
-                          {employeeSalaries.slice(0, 6).map((sal) => (
-                            <tr key={sal.id} className="hover:bg-muted/20">
-                              <td className="py-2 px-4 font-bold text-slate-900">{sal.month}/{sal.year}</td>
-                              <td className="py-2 px-3 font-semibold">{sal.payableDays}/{sal.totalDays}</td>
-                              <td className="py-2 px-3 font-bold">{currencyFormatter.format(sal.grossSalary)}</td>
-                              <td className="py-2 px-3">{currencyFormatter.format((sal.epfDeduction || 0) + (sal.esiDeduction || 0))}</td>
-                              <td className="py-2 px-3 font-black text-emerald-700">{currencyFormatter.format(sal.netSalary)}</td>
-                              <td className="py-2 px-3 text-right">
-                                <Badge variant="outline" className="text-[9px] font-black uppercase">
-                                  {sal.status}
-                                </Badge>
-                              </td>
-                            </tr>
-                          ))}
+                          {employeeSalaries.map((sal) => {
+                            const isHistorical = sal.isHistoricalImport || sal.approvalStatus?.includes('Historical');
+                            return (
+                              <tr key={sal.id} className="hover:bg-muted/20 transition-colors">
+                                <td className="py-2 px-4 font-bold text-slate-900">
+                                  {format(new Date(sal.year, (sal.month || 1) - 1, 1), 'MMM yyyy')}
+                                </td>
+                                <td className="py-2 px-3 font-semibold">{sal.payableDays}/{sal.totalDays}</td>
+                                <td className="py-2 px-3 font-semibold">{currencyFormatter.format(sal.baseAmount || sal.basicSalary || 0)}</td>
+                                <td className="py-2 px-3 font-bold">{currencyFormatter.format(sal.grossSalary)}</td>
+                                <td className="py-2 px-3">{currencyFormatter.format((sal.epfDeduction || 0) + (sal.esiDeduction || 0))}</td>
+                                <td className="py-2 px-3 font-black text-emerald-700">{currencyFormatter.format(sal.netSalary)}</td>
+                                <td className="py-2 px-3 text-right space-y-0.5">
+                                  {isHistorical ? (
+                                    <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[9px] font-black uppercase">
+                                      Approved — Historical Import
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="outline" className="text-[9px] font-black uppercase">
+                                      {sal.status}
+                                    </Badge>
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

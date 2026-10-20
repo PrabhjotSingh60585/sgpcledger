@@ -19,7 +19,7 @@ import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-d
 import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
 import PendingSalaryTab from './pending-salary-tab';
 import Link from 'next/link';
-import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet, Fingerprint, PanelRightClose, SlidersHorizontal, ChevronRight } from 'lucide-react';
+import { Filter, X, FileText, ExternalLink, Wallet, Users, LayoutDashboard, Clock, Settings2, BarChart3, ClipboardCheck, AlertCircle, RefreshCw, Loader2, Lock, Calculator, ShieldCheck, Send, FileSpreadsheet, Fingerprint, PanelRightClose, SlidersHorizontal, ChevronRight, History } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -209,6 +209,21 @@ export default function SalaryManagementPage() {
                 </SheetContent>
             </Sheet>
             <PendingSalaryDialog />
+            <ImportSalaryDialog
+                defaultMode="historical"
+                trigger={
+                    <Button
+                        variant="outline"
+                        className="h-9 rounded-xl font-black text-xs gap-1.5 border-amber-600/40 text-amber-800 bg-amber-50/70 hover:bg-amber-100 shadow-sm transition-all active:scale-95 group"
+                    >
+                        <History className="h-4 w-4 text-amber-600 group-hover:scale-110 transition-transform" />
+                        <span>Import Previous Salary Records</span>
+                    </Button>
+                }
+                onImportSuccess={() => {
+                    setActiveTab(isAdmin ? 'review' : 'employees');
+                }}
+            />
             <ImportSalaryDialog
                 onImportSuccess={() => {
                     setActiveTab('drafts');

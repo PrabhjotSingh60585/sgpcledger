@@ -789,6 +789,12 @@ export type Salary = {
     amount: number;
   } | null;
   fleetBreakdown?: { vanNumber: string; routeNo?: string; amount: number; daysWorked: number; amountPayable: number; tds: number; net: number }[];
+  isHistoricalImport?: boolean;
+  approvalStatus?: string;
+  importedAt?: string;
+  importedBy?: string;
+  importBatchId?: string;
+  rawHistoricalData?: Record<string, any>;
 };
 
 export type LeaveRequest = {
