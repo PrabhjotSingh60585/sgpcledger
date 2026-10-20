@@ -654,9 +654,10 @@ export function IdCardsHub() {
                     variant="outline"
                     className="h-8 gap-1.5 rounded-lg text-xs font-semibold hover:bg-primary hover:text-primary-foreground"
                     onClick={() => handleTriggerPrint(card)}
+                    title="Print or Save as PDF"
                   >
-                    <Printer className="h-3.5 w-3.5" />
-                    <span>Print</span>
+                    <Download className="h-3.5 w-3.5 text-indigo-500" />
+                    <span>PDF / Print</span>
                   </Button>
                 </div>
               </div>

@@ -1262,6 +1262,64 @@ export function ThemeDesignStudio({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* PRINT-ONLY BULK BATCH CONTAINER */}
+      <div id="bulk-batch-print-target" className="hidden print:block print:p-4">
+        {bulkTemplate && (
+          <div className="grid grid-cols-2 gap-4">
+            {bulkRecords.map((rec: any, idx: number) => {
+              const name = rec.name || rec.holderName || `${rec.firstName || ''} ${rec.lastName || ''}`.trim() || 'Candidate';
+              const code = rec.admissionNo || rec.empCode || rec.id || `REC-${idx + 1}`;
+              const sub = rec.className || rec.designation || rec.department || 'General';
+
+              return (
+                <div
+                  key={idx}
+                  className="w-[320px] rounded-xl border border-slate-300 p-4 bg-white text-slate-900 shadow-none page-break-inside-avoid relative overflow-hidden"
+                  style={{
+                    backgroundColor: bulkTemplate.backgroundColor || '#ffffff',
+                    color: bulkTemplate.textColor || '#0f172a',
+                    fontFamily: bulkTemplate.fontFamily || 'sans-serif',
+                  }}
+                >
+                  <div
+                    className="p-2.5 rounded-lg text-white mb-3 text-center"
+                    style={{ backgroundColor: bulkTemplate.primaryColor || '#1e3a8a' }}
+                  >
+                    <h3 className="text-xs font-black uppercase tracking-wider">{bulkTemplate.headerTitle || 'SGPC INSTITUTION'}</h3>
+                    {bulkTemplate.subHeaderTitle && (
+                      <p className="text-[9px] opacity-80">{bulkTemplate.subHeaderTitle}</p>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="h-14 w-12 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-[8px] text-slate-400 font-bold uppercase shrink-0">
+                      PHOTO
+                    </div>
+                    <div className="min-w-0">
+                      <h4 className="text-sm font-black truncate">{name}</h4>
+                      <p className="text-[10px] font-semibold text-slate-600">{sub}</p>
+                      <p className="text-[9px] font-mono text-slate-500">ID: {code}</p>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-200 flex items-end justify-between">
+                    {bulkTemplate.showQr && (
+                      <div className="p-1 rounded bg-white border border-slate-200">
+                        <QrCode className="h-7 w-7 text-slate-800" />
+                      </div>
+                    )}
+                    <div className="text-right">
+                      <p className="text-[8px] font-bold">{bulkTemplate.signatory1Name || 'Authorized Signatory'}</p>
+                      <p className="text-[7px] text-slate-500 uppercase">{bulkTemplate.signatory1Title || 'SGPC Executive'}</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </>
   );
 }

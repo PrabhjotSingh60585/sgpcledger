@@ -415,13 +415,6 @@ export function AppSidebar() {
         label: isPunjabi ? 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' : 'CONSOLIDATED REPORTS',
         items: [
           {
-            tab: 'internal-audit',
-            href: '/dashboard/reports/internal-audit-hub',
-            label: isPunjabi ? 'ਇੰਟਰਨਲ ਆਡਿਟ ਅਤੇ ਤਨਖਾਹ' : 'Internal Audit & Salary Hub',
-            icon: FileSpreadsheet,
-            color: 'bg-gradient-to-br from-teal-500 via-emerald-600 to-green-800',
-          },
-          {
             tab: 'help',
             href: '/dashboard/help',
             label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & Manual',
@@ -538,7 +531,6 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
         { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/reports/pending-salaries', label: isPunjabi ? 'ਬਕਾਇਆ ਤਨਖਾਹ' : 'Pending Salaries', icon: AlertCircle, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-rose-700', roles: ['admin', 'branch'], duty: 'canManagePendingSalaries', featureId: 'pending_salary' },
         { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Leave Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਟਾ' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
@@ -705,13 +697,6 @@ export function AppSidebar() {
         },
         { href: '/dashboard/feedback', label: isPunjabi ? 'ਫੀਡਬੈਕ ਅਤੇ ਸ਼ਿਕਾਇਤ' : 'Feedback & Grievance', icon: MessageSquare, color: 'bg-gradient-to-br from-rose-400 via-pink-600 to-purple-800', featureId: 'feedback' },
         { href: '/dashboard/workflows', label: isPunjabi ? 'ਪ੍ਰਵਾਨਗੀ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : (isAdmin ? 'Approvals & Workflows' : 'Workflows'), icon: GitPullRequest, color: 'bg-gradient-to-br from-purple-500 via-indigo-600 to-violet-800', notificationCount: pendingApprovalsCount, roles: ['admin'], featureId: 'workflows' },
-        { 
-          href: '/dashboard/reports/internal-audit-hub', 
-          label: isPunjabi ? 'ਅੰਦਰੂਨੀ ਆਡਿਟ ਹੱਬ' : 'Internal Audit', 
-          icon: ShieldAlert, 
-          color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900', 
-          featureId: 'internal_audit' 
-        },
         { href: '/dashboard/reports', label: isPunjabi ? 'ਆਡਿਟ ਰਿਪੋਰਟਾਂ' : 'Reports', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' },
       ]
     },
