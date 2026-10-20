@@ -14,7 +14,6 @@ import SalaryAuditTab from './salary-audit-tab';
 import { UserProfile, Salary } from '@/lib/types';
 import { hasPermission } from '@/lib/permission-presets';
 import DraftsTab from './drafts-tab';
-import FinalSubmitTab from './final-submit-tab';
 import { ImportSalaryDialog } from '@/components/salary/import-salary-dialog';
 import { ExportStaffExcelDialog } from '@/components/salary/export-staff-excel-dialog';
 import { PendingSalaryDialog } from '@/components/salary/pending-salary-dialog';
@@ -307,17 +306,11 @@ export default function SalaryManagementPage() {
                 <AttendanceTab />
             </TabsContent>
             <TabsContent value="review" className="m-0 focus-visible:ring-0">
-                <div className="flex flex-col gap-6">
-                  <FinalSubmitTab navigateToTab={setActiveTab} />
-                  <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
-                </div>
+                <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
             </TabsContent>
             {/* Backward-compatibility alias for approvals */}
             <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
-                <div className="flex flex-col gap-6">
-                  <FinalSubmitTab navigateToTab={setActiveTab} />
-                  <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
-                </div>
+                <FullReviewTab selectedUser={selectedUser} onEdit={handleEditRequest} onRowClick={setSelectedSalaryId} selectedRowId={selectedSalaryId}/>
             </TabsContent>
             <TabsContent value="audit" className="m-0 focus-visible:ring-0">
                 <SalaryAuditTab />
