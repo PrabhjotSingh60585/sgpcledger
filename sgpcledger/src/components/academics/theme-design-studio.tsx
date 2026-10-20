@@ -1278,17 +1278,17 @@ export function ThemeDesignStudio({
                   className="w-[320px] rounded-xl border border-slate-300 p-4 bg-white text-slate-900 shadow-none page-break-inside-avoid relative overflow-hidden"
                   style={{
                     backgroundColor: bulkTemplate.backgroundColor || '#ffffff',
-                    color: bulkTemplate.textColor || '#0f172a',
-                    fontFamily: bulkTemplate.fontFamily || 'sans-serif',
+                    color: '#0f172a',
+                    fontFamily: 'sans-serif',
                   }}
                 >
                   <div
                     className="p-2.5 rounded-lg text-white mb-3 text-center"
                     style={{ backgroundColor: bulkTemplate.primaryColor || '#1e3a8a' }}
                   >
-                    <h3 className="text-xs font-black uppercase tracking-wider">{bulkTemplate.headerTitle || 'SGPC INSTITUTION'}</h3>
-                    {bulkTemplate.subHeaderTitle && (
-                      <p className="text-[9px] opacity-80">{bulkTemplate.subHeaderTitle}</p>
+                    <h3 className="text-xs font-black uppercase tracking-wider">{bulkTemplate.primaryTitle || 'SGPC INSTITUTION'}</h3>
+                    {bulkTemplate.subtitle && (
+                      <p className="text-[9px] opacity-80">{bulkTemplate.subtitle}</p>
                     )}
                   </div>
 
@@ -1304,7 +1304,7 @@ export function ThemeDesignStudio({
                   </div>
 
                   <div className="pt-2 border-t border-slate-200 flex items-end justify-between">
-                    {bulkTemplate.showQr && (
+                    {bulkTemplate.showQrCode && (
                       <div className="p-1 rounded bg-white border border-slate-200">
                         <QrCode className="h-7 w-7 text-slate-800" />
                       </div>
