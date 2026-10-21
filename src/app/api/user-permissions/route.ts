@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, error: 'Administrator authentication required.' }, { status: 401 });
   }
   // Permission governance belongs to Admin -> Branch -> Staff. Super Admin is deliberately excluded.
-  if (requester.isSuperAdmin && !requester.isAdmin) {
+  if (requester.isSuperAdmin) {
     return NextResponse.json({ success: false, error: 'Super Admin does not manage branch or staff permissions. Use the Admin portal.' }, { status: 403 });
   }
 
