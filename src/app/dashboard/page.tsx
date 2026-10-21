@@ -18,6 +18,7 @@ import { BudgetsHub } from '@/components/budgets/budgets-hub';
 import { FeesHub } from '@/components/fees/fees-hub';
 import { BranchApprovalDispatch } from '@/components/dashboard/branch-approval-dispatch';
 import { AdminMultiBranchApprovalsHub } from '@/components/dashboard/admin-multi-branch-approvals';
+import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -26,6 +27,7 @@ import { Wallet, GraduationCap, BookOpen } from 'lucide-react';
 export default function DashboardPage() {
   const router = useRouter();
   const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
+  const branchAccounts = React.useMemo(() => (safeNonAdminUsers || []).filter((account: any) => ['branch', 'branch_manager'].includes(String(account.role || '').toLowerCase())), [safeNonAdminUsers]);
   const isAdmin = currentUserRole === 'admin';
   const isExecutive = currentUserRole === 'executive';
   const canScopeBranch = isAdmin || isExecutive;
@@ -232,7 +234,7 @@ export default function DashboardPage() {
                             <SelectTrigger id="user-filter" className="w-[200px] border-none shadow-none h-10 bg-muted/50 rounded-xl font-bold text-xs text-slate-900"><SelectValue placeholder="All Branches" /></SelectTrigger>
                             <SelectContent className="rounded-xl shadow-2xl border-primary/10 text-slate-900">
                                 <SelectItem value="all-users" className="font-bold text-primary italic">Consolidated View (All)</SelectItem>
-                                {safeNonAdminUsers.map(user => (<SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>))}
+                                {branchAccounts.map((user: any) => (<SelectItem key={user.uid} value={user.uid}>{user.branchName || user.displayName || user.email || user.uid}</SelectItem>))}
                             </SelectContent>
                         </Select>
                         {selectedUserIdForAdmin && (<Button variant="ghost" size="icon" className="h-10 w-10 rounded-xl" onClick={() => setSelectedUserIdForAdmin(null)}><X className="h-4 w-4 text-destructive" /></Button>)}
@@ -246,7 +248,10 @@ export default function DashboardPage() {
       <OperationalClearanceCard />
 
       {/* Admin Multi-Branch Approval Command Hub */}
-      {isAdmin && <AdminMultiBranchApprovalsHub />}
+      {isAdmin && <>
+        <AdminMultiBranchApprovalsHub />
+        <AdminInstitutionalReadDesk />
+      </>}
 
       {/* Branch Approval Dispatch — only visible to branch users */}
       {isBranch && <BranchApprovalDispatch />}
