@@ -75,7 +75,7 @@ export async function GET(req: Request) {
       const root = clean(profile.branchId) && !clean(profile.branchId).includes('@') ? clean(profile.branchId) : branchUid;
       const roots = Array.from(new Set([root, branchUid].filter(Boolean)));
       const readSubcollection = async (name: string) => {
-        const snapshots = await Promise.all(roots.map((id) => userCollection.doc(id).collection(name).limit(500).get()));
+        const snapshots = await Promise.all(roots.map((id) => userCollection.doc(id).collection(name).get()));
         const unique = new Map<string, Record<string, any>>();
         snapshots.forEach((snapshot) => snapshot.docs.forEach((doc) => unique.set(doc.id, { id: doc.id, ...doc.data() })));
         return Array.from(unique.values());
@@ -98,7 +98,6 @@ export async function GET(req: Request) {
         if (!branchIdentifiers.length) return [];
         const snapshot = await db.collection(name)
           .where('branchId', 'in', branchIdentifiers)
-          .limit(1000)
           .get();
         return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Record<string, any>));
       };
@@ -167,6 +166,66 @@ export async function GET(req: Request) {
           module: 'Bill',
           date: clean(record.uploadDate || record.createdAt),
           title: clean(record.billNo || record.expenseId) || 'Uploaded bill',
+          amount: 0,
+          status: clean(record.status) || 'Unknown',
+        })),
+        ...purchaseOrderRecords.map((record) => ({
+          id: record.id,
+          branchId: branchUid,
+          branchName: clean(profile.branchName || profile.displayName || profile.name) || branchUid,
+          module: 'Purchase Order',
+          date: clean(record.createdAt || record.purchaseDetails?.purchaseDate),
+          title: clean(record.purpose) || 'Purchase order',
+          amount: Number(record.purchaseDetails?.totalBillAmount ?? (record.items || []).reduce((sum: number, item: any) => sum + Number(item.estimatedAmount || 0), 0)),
+          status: clean(record.status) || 'Unknown',
+        })),
+        ...approvalRecords.map((record) => ({
+          id: record.id,
+          branchId: branchUid,
+          branchName: clean(profile.branchName || profile.displayName || profile.name) || branchUid,
+          module: 'Approval',
+          date: clean(record.updatedAt || record.createdAt),
+          title: clean(record.referenceTitle || record.referenceId) || 'Approval request',
+          amount: Number(record.amount || 0),
+          status: clean(record.status) || 'Unknown',
+        })),
+        ...budgetRecords.map((record) => ({
+          id: record.id,
+          branchId: branchUid,
+          branchName: clean(profile.branchName || profile.displayName || profile.name) || branchUid,
+          module: 'Budget',
+          date: clean(record.updatedAt || record.createdAt),
+          title: clean(record.budgetHeadName || record.fiscalYear) || 'Budget line',
+          amount: Number(record.revisedAmount ?? record.allocatedAmount ?? 0),
+          status: clean(record.status) || 'Unknown',
+        })),
+        ...receiptRecords.map((record) => ({
+          id: record.id,
+          branchId: branchUid,
+          branchName: clean(profile.branchName || profile.displayName || profile.name) || branchUid,
+          module: 'Fee Receipt',
+          date: clean(record.receiptDate || record.receivedOn || record.transactionDate),
+          title: clean(record.receiptNo || record.receiptNumber) || 'Fee receipt',
+          amount: Number(record.amountPaid ?? record.amount ?? 0),
+          status: clean(record.status) || 'Recorded',
+        })),
+        ...salaryRecords.map((record) => ({
+          id: record.id,
+          branchId: branchUid,
+          branchName: clean(profile.branchName || profile.displayName || profile.name) || branchUid,
+          module: 'Payroll',
+          date: String(record.year || '') + '-' + String(record.month || '').padStart(2, '0'),
+          title: 'Payroll period ' + String(record.month || '') + '/' + String(record.year || ''),
+          amount: Number(record.netPayable ?? record.netSalary ?? 0),
+          status: clean(record.status) || 'Unknown',
+        })),
+        ...leaveRecords.map((record) => ({
+          id: record.id,
+          branchId: branchUid,
+          branchName: clean(profile.branchName || profile.displayName || profile.name) || branchUid,
+          module: 'Leave',
+          date: clean(record.startDate || record.createdAt),
+          title: 'Leave request · ' + clean(record.type || 'Unspecified type'),
           amount: 0,
           status: clean(record.status) || 'Unknown',
         })),
