@@ -16,7 +16,12 @@ async function adminCanAccessBranch(db: FirebaseFirestore.Firestore, requester: 
   const direct = await users.doc(branchId).get();
   if (direct.exists) {
     const profile = direct.data() || {};
-    if (isBranchRole(profile.role) && (profile.adminId === requester.uid || profile.createdBy === requester.uid)) return true;
+    const identifiers = [branchId, profile.uid, profile.branchId, profile.branchCode, profile.email].map((value) => String(value || ''));
+    if (isBranchRole(profile.role) && (
+      profile.adminId === requester.uid ||
+      profile.createdBy === requester.uid ||
+      identifiers.some((identifier) => governed.includes(identifier))
+    )) return true;
   }
 
   const matches = await Promise.all([
