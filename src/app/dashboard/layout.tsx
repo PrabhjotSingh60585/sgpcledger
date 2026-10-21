@@ -67,6 +67,16 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       return pathname === '/dashboard/student' ? null : '/dashboard/student';
     }
     if (pathname === '/dashboard/student') return '/dashboard';
+    if (pathname === '/dashboard/assistant-director') {
+      return profileRole === 'assistant_director' ? null : '/dashboard';
+    }
+    if (profileRole === 'assistant_director') return '/dashboard/assistant-director';
+    if (pathname === '/dashboard/head-office') {
+      return profileRole === 'head_office' ? null : '/dashboard';
+    }
+    if (profileRole === 'head_office') {
+      return pathname === '/dashboard/dispatch' ? null : '/dashboard/head-office';
+    }
     if (pathname === '/dashboard/super-admin') {
       return effectiveRole === 'superadmin' ? null : '/dashboard';
     }
