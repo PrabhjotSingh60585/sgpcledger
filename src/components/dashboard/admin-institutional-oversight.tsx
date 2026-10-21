@@ -181,6 +181,9 @@ export function AdminInstitutionalOversight() {
     { href: '/dashboard/bill-management', label: 'Procurement & bills', icon: FileText, detail: 'Purchase orders and bill verification' },
     { href: '/dashboard/leaves', label: 'Leave register', icon: CalendarClock, detail: 'Pending and completed leave requests' },
     { href: '/dashboard/reports', label: 'Financial reports', icon: GraduationCap, detail: 'Reports, statements, and audit outputs' },
+    { href: '/dashboard/budgets', label: 'Budget allocations', icon: Wallet, detail: 'Branch budgets, limits, and utilization' },
+    { href: '/dashboard/fee-management', label: 'Fee collection records', icon: GraduationCap, detail: 'Student fee ledgers and receipt verification' },
+    { href: '/dashboard/staff-documents', label: 'Staff dossiers', icon: Users, detail: 'Credentials and HR verification status' },
     { href: '/dashboard/user-management', label: 'Access delegation', icon: ShieldCheck, detail: 'Admin → Branch → Staff permissions' },
   ];
 
