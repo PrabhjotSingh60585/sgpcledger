@@ -78,6 +78,8 @@ export default function StudentParentPortalPage() {
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'receipts'>('receipts');
+  const [feeDateFrom, setFeeDateFrom] = useState('');
+  const [feeDateTo, setFeeDateTo] = useState('');
 
   const canDeleteReceipt = (currentUserRole as string) === 'admin' || (currentUserRole as string) === 'superadmin' || userProfile?.role === 'admin' || userProfile?.role === 'superadmin';
 
@@ -139,7 +141,25 @@ export default function StudentParentPortalPage() {
     const admissionNo = (userProfile?.admissionNo || '').trim().toLowerCase();
 
     // Matching criteria:
+    const directMatches = students.filter(s => {
+      const profileStudentId = String(userProfile?.studentId || '');
+      if (profileStudentId && s.id === profileStudentId) return true;
+      if (user?.uid && (s.portalUserId === user.uid || s.userId === user.uid)) return true;
+      if (admissionNo && s.admissionNo?.toLowerCase() === admissionNo) return true;
+      if (userEmail && ((s.fatherEmail || '').toLowerCase() === userEmail || (s.parentEmail || '').toLowerCase() === userEmail)) return true;
+      if (userPhone && userPhone.length >= 7) {
+        const cleanUserPhone = userPhone.replace(/\\D/g, '');
+        const cleanFatherPhone = (s.fatherPhone || '').replace(/\\D/g, '');
+        const cleanParentPhone = (s.parentPhone || '').replace(/\\D/g, '');
+        const cleanContact = (s.phoneNumber || s.contactNumber || '').replace(/\\D/g, '');
+        if ([cleanFatherPhone, cleanParentPhone, cleanContact].some(phone => phone && phone.endsWith(cleanUserPhone.slice(-10)))) return true;
+      }
+      return false;
+    });
+    const verifiedSiblingGroups = new Set(directMatches.filter(s => s.siblingGroupVerified && s.siblingGroupId).map(s => s.siblingGroupId as string));
     const matched = students.filter(s => {
+      // A branch-verified sibling link may extend access only from an already-linked child.
+      if (s.siblingGroupVerified && s.siblingGroupId && verifiedSiblingGroups.has(s.siblingGroupId)) return true;
       // 1. Direct admission number match (if set in parent profile)
       if (admissionNo && s.admissionNo?.toLowerCase() === admissionNo) return true;
 
@@ -208,6 +228,47 @@ export default function StudentParentPortalPage() {
         return timeB - timeA;
       });
   }, [currentStudent, studentReceipts]);
+
+  const receiptsInDateRange = useMemo(() => currentStudentReceipts.filter((receipt) => {
+    const rawDate = receipt.receivedOn || receipt.transactionDate || '';
+    const date = rawDate.slice(0, 10);
+    if (feeDateFrom && (!date || date < feeDateFrom)) return false;
+    if (feeDateTo && (!date || date > feeDateTo)) return false;
+    return true;
+  }), [currentStudentReceipts, feeDateFrom, feeDateTo]);
+
+  const paidInDateRange = useMemo(
+    () => receiptsInDateRange.reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0),
+    [receiptsInDateRange]
+  );
+
+  const exportFeeReport = () => {
+    const rows = [
+      ['Student', currentStudent?.name || ''],
+      ['Admission Number', currentStudent?.admissionNo || ''],
+      ['From Date', feeDateFrom || 'All dates'],
+      ['To Date', feeDateTo || 'All dates'],
+      ['Payment Date', 'Receipt Number', 'Payment Mode', 'Period', 'Amount'],
+      ...receiptsInDateRange.map((receipt) => [
+        receipt.receivedOn || receipt.transactionDate || '',
+        receipt.receiptNo || '',
+        receipt.mode || '',
+        receipt.period || '',
+        Number(receipt.amount) || 0,
+      ]),
+      [],
+      ['Paid in selected range', paidInDateRange],
+      ['Current outstanding dues', feeFinancials.totalDues],
+    ];
+    const csv = rows.map((row) => row.map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(',')).join('\\r\\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `fee-report-${currentStudent?.admissionNo || 'student'}.csv`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
 
   // Compute live fee financials: Total Demand, Total Paid, and Outstanding Balance
   const feeFinancials = useMemo(() => {
@@ -596,6 +657,31 @@ export default function StudentParentPortalPage() {
             </div>
 
 
+              <Card className="rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                <CardContent className="p-4 md:p-5">
+                  <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900 dark:text-white">Fee Report Date Range</h3>
+                      <p className="text-xs text-muted-foreground mt-1">Paid amount reflects the selected dates; outstanding dues show the current ledger balance.</p>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <label className="text-xs font-semibold text-muted-foreground">From date
+                        <Input type="date" value={feeDateFrom} max={feeDateTo || undefined} onChange={(event) => setFeeDateFrom(event.target.value)} className="mt-1 h-10 rounded-xl" />
+                      </label>
+                      <label className="text-xs font-semibold text-muted-foreground">To date
+                        <Input type="date" value={feeDateTo} min={feeDateFrom || undefined} onChange={(event) => setFeeDateTo(event.target.value)} className="mt-1 h-10 rounded-xl" />
+                      </label>
+                    </div>
+                    <Button variant="outline" onClick={exportFeeReport} className="rounded-xl font-bold"><Download className="h-4 w-4 mr-2" /> Export Fee Report</Button>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
+                    <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-3"><p className="text-[10px] uppercase font-black tracking-wide text-emerald-700 dark:text-emerald-300">Paid in range</p><p className="text-xl font-black text-emerald-700 dark:text-emerald-300 mt-1">{currencyFormatter.format(paidInDateRange)}</p></div>
+                    <div className="rounded-xl bg-rose-50 dark:bg-rose-950/30 p-3"><p className="text-[10px] uppercase font-black tracking-wide text-rose-700 dark:text-rose-300">Current due</p><p className="text-xl font-black text-rose-700 dark:text-rose-300 mt-1">{currencyFormatter.format(feeFinancials.totalDues)}</p></div>
+                    <div className="rounded-xl bg-blue-50 dark:bg-blue-950/30 p-3"><p className="text-[10px] uppercase font-black tracking-wide text-blue-700 dark:text-blue-300">Receipts in range</p><p className="text-xl font-black text-blue-700 dark:text-blue-300 mt-1">{receiptsInDateRange.length}</p></div>
+                  </div>
+                </CardContent>
+              </Card>
+
               <Card className="rounded-[2.5rem] border-slate-200 dark:border-slate-800 shadow-xl bg-white dark:bg-slate-900 overflow-hidden">
                 <CardHeader className="p-6 md:p-8 pb-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div>
@@ -617,7 +703,7 @@ export default function StudentParentPortalPage() {
                   </div>
                 </CardHeader>
                 <CardContent className="p-6 md:p-8 space-y-3">
-                  {currentStudentReceipts
+                  {receiptsInDateRange
                     .filter(r => !searchTerm || r.receiptNo?.toLowerCase().includes(searchTerm.toLowerCase()) || r.mode?.toLowerCase().includes(searchTerm.toLowerCase()))
                     .length === 0 ? (
                     <div className="p-12 text-center text-muted-foreground rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed">
@@ -626,7 +712,7 @@ export default function StudentParentPortalPage() {
                       <p className="text-xs text-slate-400 mt-1">Once payments are recorded, receipts are preserved permanently.</p>
                     </div>
                   ) : (
-                    currentStudentReceipts
+                    receiptsInDateRange
                       .filter(r => !searchTerm || r.receiptNo?.toLowerCase().includes(searchTerm.toLowerCase()) || r.mode?.toLowerCase().includes(searchTerm.toLowerCase()))
                       .map((r) => (
                         <div
@@ -834,6 +920,19 @@ export default function StudentParentPortalPage() {
                 </Card>
               </Link>
 
+              {/* Attendance, assessments and learning resources */}
+              <Link href="/dashboard/attendance" className="block group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-rose-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2"><div className="h-10 w-10 rounded-xl bg-rose-500/15 border border-rose-500/25 flex items-center justify-center text-rose-600"><Calendar className="h-5 w-5" /></div><h3 className="font-bold text-sm text-slate-900 dark:text-white">Attendance</h3><p className="text-xs text-muted-foreground">Review attendance and absence records.</p></div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-rose-600"><span>View Attendance</span><ChevronRight className="h-3.5 w-3.5" /></div>
+                </Card>
+              </Link>
+              <Link href="/dashboard/student-ranking" className="block group">
+                <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-amber-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
+                  <div className="space-y-2"><div className="h-10 w-10 rounded-xl bg-amber-500/15 border border-amber-500/25 flex items-center justify-center text-amber-600"><Award className="h-5 w-5" /></div><h3 className="font-bold text-sm text-slate-900 dark:text-white">Academic Progress</h3><p className="text-xs text-muted-foreground">Explore available rankings and progress records.</p></div>
+                  <div className="mt-4 pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-semibold text-amber-600"><span>View Progress</span><ChevronRight className="h-3.5 w-3.5" /></div>
+                </Card>
+              </Link>
               {/* Certificates */}
               <Link href="/dashboard/certificates?tab=manage" className="block group">
                 <Card className="rounded-2xl border-slate-200 dark:border-slate-800 hover:border-purple-500/50 shadow-sm hover:shadow-md transition-all p-4 bg-white dark:bg-slate-900 h-full flex flex-col justify-between">
