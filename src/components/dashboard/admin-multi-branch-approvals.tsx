@@ -2,7 +2,6 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
-import { useFirestore } from '@/firebase/provider';
 import { useToast } from '@/hooks/use-toast';
 import { format } from 'date-fns';
 import {
@@ -47,11 +46,9 @@ type ModuleFilter = 'All' | 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Ex
 export function AdminMultiBranchApprovalsHub() {
   const {
     processApprovalAction,
-    deleteApprovalRequest,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
     currentUser,
-    currentUserProfile,
     salaries,
     advances,
     expenses,
@@ -59,7 +56,6 @@ export function AdminMultiBranchApprovalsHub() {
     leaveRequests,
   } = useData();
 
-  const db = useFirestore();
   const { toast } = useToast();
 
   const [activeTab, setActiveTab] = React.useState<'pending' | 'matrix' | 'cross_branch' | 'history'>('pending');
@@ -341,7 +337,7 @@ export function AdminMultiBranchApprovalsHub() {
               <Layers className="h-4 w-4 text-purple-400" />
             </div>
             <div className="text-2xl md:text-3xl font-black text-purple-300 mt-1">
-              {workflowDefinitions?.length || 0}
+              {activeWorkflowDefinitions.length}
             </div>
             <span className="text-[10px] text-slate-400 font-medium">Tiered sanction policies</span>
           </div>
@@ -617,10 +613,10 @@ export function AdminMultiBranchApprovalsHub() {
                         size="sm"
                         variant="secondary"
                         onClick={() => {
-                          setSelectedUserIdForAdmin(branch.uid);
+                          setSelectedUserIdForAdmin(branch.branchId);
                           toast({
                             title: 'Branch Scoped',
-                            description: `Scoped data view to ${branch.displayName || branch.email}.`,
+                            description: `Scoped data view to ${branch.branchName || branch.branchId}.`,
                           });
                         }}
                         className="w-full h-8 text-[11px] font-bold rounded-xl gap-1.5"
