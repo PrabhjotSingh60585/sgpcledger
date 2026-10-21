@@ -636,9 +636,9 @@ export function UserManagementClient() {
     if (searchQuery) {
         const q = searchQuery.toLowerCase();
         list = list.filter(u => 
-            u.name.toLowerCase().includes(q) || 
-            u.email.toLowerCase().includes(q) || 
-            u.role.toLowerCase().includes(q)
+            String(u.name || '').toLowerCase().includes(q) || 
+            String(u.email || '').toLowerCase().includes(q) || 
+            String(u.role || '').toLowerCase().includes(q)
         );
     }
 
@@ -669,9 +669,9 @@ export function UserManagementClient() {
     if (twoFASearchQuery) {
       const q = twoFASearchQuery.toLowerCase();
       list = list.filter(u =>
-        u.name.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.role.toLowerCase().includes(q)
+        String(u.name || '').toLowerCase().includes(q) ||
+        String(u.email || '').toLowerCase().includes(q) ||
+        String(u.role || '').toLowerCase().includes(q)
       );
     }
     return list;
