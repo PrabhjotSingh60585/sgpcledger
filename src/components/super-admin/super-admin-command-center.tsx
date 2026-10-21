@@ -4,7 +4,6 @@ import React, { useState, useMemo } from 'react';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { useToast } from '@/hooks/use-toast';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
 import {
   ShieldAlert,
   ShieldCheck,
@@ -21,7 +20,6 @@ import {
   Sparkles,
   Database,
   Cpu,
-  Sliders,
   Bell,
   Mail,
   Users,
@@ -39,7 +37,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 // Subcomponents
 import { ActivityLogStream } from '@/components/super-admin/activity-log-stream';
 import { FirebaseDatabaseManager } from '@/components/super-admin/firebase-database-manager';
-import { BranchOverlordManager } from '@/components/super-admin/branch-overlord-manager';
 import { GlobalBroadcastManager } from '@/components/super-admin/global-broadcast-manager';
 
 export function SuperAdminCommandCenter() {
@@ -53,67 +50,13 @@ export function SuperAdminCommandCenter() {
     isSuperAdmin,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
-    executeSecureAction,
   } = useData();
 
   const [activeTab, setActiveTab] = useState('overview');
-  const [isPerformingEmergencyAction, setIsPerformingEmergencyAction] = useState(false);
-  const [masterFreezeActive, setMasterFreezeActive] = useState(false);
 
   // Calculate live organization-wide aggregated metrics
   const branchNodes = useMemo(() => allUsers.filter((u) => u.role === 'branch'), [allUsers]);
   const activeBranchNodes = useMemo(() => branchNodes.filter((b) => b.status !== 'suspended'), [branchNodes]);
-
-  // Handle master kill switch toggle — OPTIMIZED: debounced, functional state (no stale value),
-  // writes canonical `systemKillSwitches` schema (fixes killSwitches/merge drift), 2FA-gated.
-  const handleToggleEmergencyFreeze = async () => {
-    if (!db || isPerformingEmergencyAction) return;
-    const nextState = !masterFreezeActive;
-    await executeSecureAction(
-      'superAdminPolicyChange',
-      {
-        title: nextState ? 'Engage Emergency Disbursement Freeze' : 'Lift Emergency Disbursement Freeze',
-        description: nextState
-          ? 'Lock all financial transactions and voucher generation organization-wide.'
-          : 'Restore normal institutional ledger transactions.',
-      },
-      async () => {
-        setIsPerformingEmergencyAction(true);
-        try {
-          await setDoc(
-            doc(db, 'system_settings', 'workflow_rules'),
-            {
-              systemKillSwitches: {
-                advanceDisbursementHalted: nextState,
-                salaryGenerationHalted: nextState,
-                procurementCommitteesHalted: nextState,
-              },
-              updatedAt: new Date().toISOString(),
-              updatedBy: currentUser?.email || 'Super Admin',
-            },
-            { merge: true }
-          );
-
-          setMasterFreezeActive(nextState);
-          toast({
-            title: nextState ? 'EMERGENCY DISBURSEMENT FREEZE ENGAGED' : 'DISBURSEMENT FREEZE LIFTED',
-            description: nextState
-              ? 'All financial transactions and voucher generation locked organization-wide.'
-              : 'Normal institutional ledger transactions restored.',
-            variant: nextState ? 'destructive' : 'default',
-          });
-        } catch (err: any) {
-          toast({
-            title: 'Action Failed',
-            description: err.message || 'Could not toggle emergency kill switch.',
-            variant: 'destructive',
-          });
-        } finally {
-          setIsPerformingEmergencyAction(false);
-        }
-      }
-    );
-  };
 
   return (
     <div className="space-y-6 md:space-y-8 animate-in fade-in duration-700 pb-16">
@@ -144,58 +87,10 @@ export function SuperAdminCommandCenter() {
             </h1>
 
             <p className="text-xs md:text-sm text-slate-400 max-w-3xl leading-relaxed">
-              Full architectural authority over the SGPC Ledger ecosystem. Dynamically configure business rules,
-              enforce financial limits, inspect real-time multi-branch activity in one slide, and manipulate Firestore
-              without modifying codebase.
+              System-level diagnostics and read-only institutional oversight. Operational approvals and branch/staff permissions are managed by the Institutional Admin.
             </p>
           </div>
 
-          {/* Quick Strike Emergency Controls */}
-          <div className="flex flex-wrap items-center gap-3 bg-slate-950/80 p-3 rounded-2xl border border-slate-800 shrink-0">
-            <Button
-              variant={masterFreezeActive ? 'default' : 'destructive'}
-              size="sm"
-              onClick={handleToggleEmergencyFreeze}
-              disabled={isPerformingEmergencyAction}
-              className={`font-black text-xs uppercase tracking-wider transition-all shadow-lg ${
-                masterFreezeActive
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-red-600 hover:bg-red-700 text-white shadow-red-950/50'
-              }`}
-            >
-              {masterFreezeActive ? (
-                <>
-                  <Unlock className="h-3.5 w-3.5 mr-1.5" />
-                  Restore Operations
-                </>
-              ) : (
-                <>
-                  <ShieldAlert className="h-3.5 w-3.5 mr-1.5 animate-pulse" />
-                  Master Disbursement Freeze
-                </>
-              )}
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setActiveTab('broadcast')}
-              className="text-xs font-bold bg-slate-900 border-slate-700 text-slate-200 hover:text-white"
-            >
-              <Radio className="h-3.5 w-3.5 mr-1.5 text-amber-400" />
-              Broadcast Alert
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setActiveTab('database')}
-              className="text-xs font-bold bg-slate-900 border-slate-700 text-cyan-400 hover:text-cyan-300"
-            >
-              <Database className="h-3.5 w-3.5 mr-1.5" />
-              DB Console
-            </Button>
-          </div>
         </div>
 
         {/* Global Key Performance Telemetry HUD */}
@@ -243,22 +138,6 @@ export function SuperAdminCommandCenter() {
             </TabsTrigger>
 
             <TabsTrigger
-              value="workflow"
-              className="rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-slate-400 hover:text-white transition-all"
-            >
-              <Sliders className="h-3.5 w-3.5 mr-2" />
-              Root Workflow Engine
-            </TabsTrigger>
-
-            <TabsTrigger
-              value="branches"
-              className="rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-slate-400 hover:text-white transition-all"
-            >
-              <Building2 className="h-3.5 w-3.5 mr-2" />
-              Gurdwaras & Section Offices
-            </TabsTrigger>
-
-            <TabsTrigger
               value="stream"
               className="rounded-xl px-4 py-2.5 text-xs font-black uppercase tracking-wider data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-slate-400 hover:text-white transition-all"
             >
@@ -300,22 +179,6 @@ export function SuperAdminCommandCenter() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div
-                    onClick={() => setActiveTab('branches')}
-                    className="p-4 rounded-2xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 cursor-pointer transition-all hover:border-cyan-500/50 group"
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <Building2 className="h-5 w-5 text-cyan-400 group-hover:scale-110 transition-transform" />
-                      <Badge variant="outline" className="text-[9px] uppercase border-slate-700 text-slate-300">
-                        {branchNodes.length} NODES
-                      </Badge>
-                    </div>
-                    <h4 className="text-sm font-black text-white">Gurdwaras & Section Offices</h4>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Manage daily limits, institution permissions, or inspect any Gurdwara or section office ledger directly.
-                    </p>
-                  </div>
-
                   <div
                     onClick={() => setActiveTab('stream')}
                     className="p-4 rounded-2xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 cursor-pointer transition-all hover:border-purple-500/50 group"
@@ -359,14 +222,6 @@ export function SuperAdminCommandCenter() {
                       Live status of all registered institutional operating units.
                     </CardDescription>
                   </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setActiveTab('branches')}
-                    className="text-xs font-bold"
-                  >
-                    View All Branches
-                  </Button>
                 </CardHeader>
                 <CardContent>
                   <div className="divide-y divide-slate-800">
@@ -489,11 +344,6 @@ export function SuperAdminCommandCenter() {
               </Card>
             </div>
           </div>
-        </TabsContent>
-
-        {/* Tab 3: Branch Overlord & Quotas */}
-        <TabsContent value="branches" className="space-y-6">
-          <BranchOverlordManager />
         </TabsContent>
 
         {/* Tab 4: Live Activity Trail ("One Slide") */}
