@@ -159,7 +159,7 @@ export default function DashboardPage() {
 
   // 3. Admin & Branch: Dedicated Respective Dashboards
   return (
-    <Tabs defaultValue="overview" className="w-full space-y-6 md:space-y-10 animate-in fade-in duration-500">
+    <Tabs defaultValue={isAdmin ? "institutional" : "overview"} className="w-full space-y-6 md:space-y-10 animate-in fade-in duration-500">
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
         <TabsList className="h-12 bg-white/40 dark:bg-slate-900/40 backdrop-blur-xl border shadow-sm rounded-2xl">
             <TabsTrigger value="overview" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
@@ -175,12 +175,12 @@ export default function DashboardPage() {
             </TabsTrigger>
             {(isAdmin || isBranch) && canSeeSlide('budget') && (
                 <TabsTrigger value="budgets" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
-                    <Wallet className="h-4 w-4" /> Budget Builder
+                    <Wallet className="h-4 w-4" /> {isAdmin ? "Budget Oversight" : "Budget Builder"}
                 </TabsTrigger>
             )}
             {(isAdmin || isBranch) && canSeeSlide('fee') && (
                 <TabsTrigger value="fees" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
-                    <GraduationCap className="h-4 w-4" /> Fee Management
+                    <GraduationCap className="h-4 w-4" /> {isAdmin ? "Fee Oversight" : "Fee Management"}
                 </TabsTrigger>
             )}
         </TabsList>
@@ -251,9 +251,6 @@ export default function DashboardPage() {
       {/* Operational Duties & Permissions Clearance Card */}
       <OperationalClearanceCard />
 
-      {/* Admin Multi-Branch Approval Command Hub */}
-      {isAdmin && <AdminMultiBranchApprovalsHub />}
-
       {/* Branch Approval Dispatch — only visible to branch users */}
       {isBranch && <BranchApprovalDispatch />}
 
@@ -288,7 +285,8 @@ export default function DashboardPage() {
       </TabsContent>
 
       {isAdmin && (
-          <TabsContent value="institutional" className="mt-0">
+          <TabsContent value="institutional" className="mt-0 space-y-6">
+              <AdminMultiBranchApprovalsHub />
               <AdminInstitutionalOversight />
           </TabsContent>
       )}
