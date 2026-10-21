@@ -69,7 +69,7 @@ export default function SuperAdminLoginPage() {
               router.push('/dashboard/super-admin');
             } else {
               await import('firebase/auth').then(({ signOut }) => signOut(auth!));
-              toast({ variant: 'destructive', title: 'Access Denied', description: 'This portal is restricted to Super Admin only.' });
+              toast({ variant: 'destructive', title: 'Access Denied', description: 'This portal is restricted to Developer accounts only.' });
             }
           }
         } catch (_) {}
@@ -96,9 +96,9 @@ export default function SuperAdminLoginPage() {
     const superAdminProfile: UserProfile = {
       uid: 'prabhjotsinghmusic-superadmin',
       email: cleanEmail,
-      displayName: 'Prabhjot Singh (Super Admin)',
+      displayName: 'Prabhjot Singh (Developer)',
       role: 'superadmin',
-      designation: 'Supreme System Architect & Super Administrator',
+      designation: 'System Developer & Platform Architect',
       status: 'active',
       twoFactorEnabled: false,
       branchId: undefined,
@@ -178,14 +178,14 @@ export default function SuperAdminLoginPage() {
           }
 
           clearLoginLockout(cleanEmail);
-          toast({ title: '🟢 Super Admin Access & Device Verified', description: `Welcome, ${profile.displayName || cleanEmail}.` });
+          toast({ title: '🟢 Developer Access & Device Verified', description: `Welcome, ${profile.displayName || cleanEmail}.` });
           router.push('/dashboard/super-admin');
           setIsSubmitting(false);
           return;
         }
         // Not super admin — reject
         await import('firebase/auth').then(({ signOut }) => signOut(auth));
-        toast({ variant: 'destructive', title: '🚫 Access Denied', description: 'This portal is restricted to Super Admin only.' });
+        toast({ variant: 'destructive', title: '🚫 Access Denied', description: 'This portal is restricted to Developer accounts only.' });
         const updated = recordFailedLoginAttempt(cleanEmail);
         setLockoutStatus(updated);
         setIsSubmitting(false);
