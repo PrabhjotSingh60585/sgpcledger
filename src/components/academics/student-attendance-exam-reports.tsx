@@ -68,10 +68,7 @@ export function StudentAttendanceExamReports() {
     const examsQuery = isInstitutionAdmin && !selectedUserIdForAdmin
       ? collection(db, 'academic_exams')
       : query(collection(db, 'academic_exams'), where('branchId', '==', branchId));
-    const resultsQuery = isInstitutionAdmin && !selectedUserIdForAdmin
-      ? collection(db, 'academic_exam_results')
-      : query(collection(db, 'academic_exam_results'), where('branchId', '==', branchId));
-    const stopAttendance = onSnapshot(attendanceQuery, snapshot => {
+     const stopAttendance = onSnapshot(attendanceQuery, snapshot => {
       const next = snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudentAttendanceRecord));
       setRecords(next);
       const todays = next.filter(item => item.date === attendanceDate);
@@ -90,10 +87,7 @@ export function StudentAttendanceExamReports() {
       setExams(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as AcademicExam))
         .sort((a, b) => a.examDate.localeCompare(b.examDate)));
     }, error => setStatusMessage(error.message || 'Unable to load exam schedule.'));
-    const stopResults = onSnapshot(resultsQuery, snapshot => {
-      setExamResults(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as any)));
-    }, error => setStatusMessage(error.message || 'Unable to load exam results.'));
-    return () => { stopAttendance(); stopExams(); stopResults(); };
+    return () => { stopAttendance(); stopExams(); };
   }, [db, branchId, attendanceDate, isInstitutionAdmin, selectedUserIdForAdmin]);
 
   const setAllStatus = (status: AttendanceStatus) => {
