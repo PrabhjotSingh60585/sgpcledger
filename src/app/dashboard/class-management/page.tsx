@@ -1,9 +1,9 @@
 'use client';
 
-import { ClassManagementHub } from '@/components/classes/class-management-hub';
+import { AcademicManagementHub } from '@/components/academics/academic-management-hub';
 
 export const dynamic = 'force-dynamic';
 
 export default function ClassManagementPage() {
-  return <ClassManagementHub />;
+  return <AcademicManagementHub defaultTab="classes" />;
 }
