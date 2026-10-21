@@ -97,7 +97,7 @@ export default function HomePage() {
           
           {/* Brand Logo with Protected Size and Glow */}
           <Link href="/" className="shrink-0 transition-transform hover:scale-[1.02]">
-            <Logo size="md" subtitleText="ESTD. 1920 · SRI AMRITSAR SAHIB" />
+            <Logo size="md" subtitleText="SINCE 2025" />
           </Link>
 
           {/* Desktop Navigation Links */}
@@ -742,7 +742,7 @@ export default function HomePage() {
           
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
             <div className="space-y-4 md:col-span-2">
-              <Logo size="md" subtitleText="ESTD. 1920 · SRI AMRITSAR SAHIB" />
+              <Logo size="md" subtitleText="SINCE 2025" />
               <p className="text-slate-400 text-xs leading-relaxed max-w-md mt-4">
                 Shiromani Gurdwara Parbandhak Committee (SGPC) LedgerLink ERP is the official statutory financial and administrative system deployed across Gurdwaras, colleges, schools, hospitals, and charitable trusts.
               </p>
