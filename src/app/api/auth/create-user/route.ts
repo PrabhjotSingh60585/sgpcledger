@@ -51,16 +51,17 @@ export async function POST(req: Request) {
     const cleanName = (name || cleanEmail.split('@')[0]).trim();
     const targetRole: 'superadmin' | 'admin' | 'branch' | 'user' = role === 'superadmin' ? 'superadmin' : role === 'admin' ? 'admin' : role === 'branch' ? 'branch' : 'user';
     
-    if (targetRole === 'superadmin') {
-      if (productionId !== 'PRODUCTION_ADMIN_SECRET') {
-        return NextResponse.json({ success: false, error: 'Invalid Production ID for creating Super Admin.' }, { status: 403 });
-      }
-    } else if (targetRole === 'admin' && !requester.isSuperAdmin) {
-      return NextResponse.json({ success: false, error: 'Only Super Admin can create administrators.' }, { status: 403 });
-    } else if (targetRole === 'branch' && !requester.isAdmin && !requester.isSuperAdmin) {
-      return NextResponse.json({ success: false, error: 'Only Administrators can create branch accounts.' }, { status: 403 });
-    } else if (targetRole === 'user' && !requester.isBranch && !requester.isAdmin && !requester.isSuperAdmin) {
-      return NextResponse.json({ success: false, error: 'Only Branch Managers can invite staff users.' }, { status: 403 });
+    // Operational onboarding follows a strict hierarchy:
+    // Admin creates Branch accounts only; Branch creates standard Staff accounts only.
+    // This endpoint never creates Admin or Super Admin accounts.
+    if (targetRole === 'admin' || targetRole === 'superadmin') {
+      return NextResponse.json({ success: false, error: 'This onboarding flow cannot create Admin or Super Admin accounts.' }, { status: 403 });
+    }
+    if (targetRole === 'branch' && !requester.isAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Institutional Admin can onboard Branch accounts.' }, { status: 403 });
+    }
+    if (targetRole === 'user' && !requester.isBranch) {
+      return NextResponse.json({ success: false, error: 'Only Branch accounts can onboard Staff users.' }, { status: 403 });
     }
 
     const effectiveAdminId = requester.isSuperAdmin
