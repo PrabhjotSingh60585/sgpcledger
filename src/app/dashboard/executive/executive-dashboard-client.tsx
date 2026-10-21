@@ -189,7 +189,8 @@ export function ExecutiveDashboardClient() {
     return (branches || []).filter(b => b.branchType === 'School/College' || !b.branchType);
   }, [branches]);
 
-  // Combined available institutions including individual branches & Baba Ajapal Singh Khalsa Public School
+  // Executive institution selector is built from real branch registry records and
+  // active Branch accounts only; Admin email aliases are never fabricated as branches.
   const availableInstitutions = useMemo(() => {
     const list: Array<{ id: string; name: string; city?: string }> = (branches || []).map(b => ({
       id: b.id,
@@ -198,6 +199,8 @@ export function ExecutiveDashboardClient() {
     }));
 
     (safeNonAdminUsers || []).forEach(u => {
+      const email = String(u.email || '').trim().toLowerCase();
+      if (email === 'babaajapalsingh@gmail.com' || email === 'babaajapalsingh@gamil.com') return;
       const branchId = u.branchId || u.uid;
       if (branchId && !list.some(b => b.id === branchId || b.id === u.uid)) {
         list.push({
@@ -207,21 +210,6 @@ export function ExecutiveDashboardClient() {
         });
       }
     });
-
-    const hasBabaAjapal = list.some(b => 
-      b.id === 'baba-ajapal-singh-01' || 
-      b.id === 'babaajapalsingh-branch-uid' ||
-      b.id === 'babaajapalsingh@gmail.com' ||
-      b.name.toLowerCase().includes('ajapal')
-    );
-
-    if (!hasBabaAjapal) {
-      list.unshift({
-        id: 'baba-ajapal-singh-01',
-        name: 'Baba Ajapal Singh Khalsa Public School',
-        city: 'Nabha',
-      });
-    }
 
     return list;
   }, [branches, safeNonAdminUsers]);
