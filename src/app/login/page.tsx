@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils';
 import { ROLE_PORTAL_DETAILS, INSTITUTION_CATEGORIES, EXTENDED_FEATURES, type RolePortalType } from '@/components/auth/login-constants';
 
 export default function LoginLandingPage() {
-  const visibleRoles: RolePortalType[] = ['assistant-director', 'head-office', 'principal', 'admin', 'branch', 'staff', 'student']; // Secretary Education and Developer use their dedicated portals
+  const visibleRoles: RolePortalType[] = ['executive', 'assistant-director', 'head-office', 'principal', 'admin', 'branch', 'staff', 'student']; // Executive role is displayed as Secretary Education; Developer uses a dedicated portal
 
   return (
     <main className="min-h-screen bg-[#020813] selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden flex flex-col justify-between relative">
