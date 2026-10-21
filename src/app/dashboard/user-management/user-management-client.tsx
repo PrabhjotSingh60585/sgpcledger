@@ -491,29 +491,30 @@ export function UserManagementClient() {
 
     let list = Array.from(directoryUsers.values()).map(u => {
       const cleanUEmail = (u.email || '').toLowerCase().trim();
-      const isSuper =
+      const isDesignatedBranch = cleanUEmail === 'babaajapalsingh@gmail.com';
+      const isSuper = !isDesignatedBranch && (
         (u.role as string) === 'superadmin' ||
         (u.role as string) === 'super-admin' ||
         u.uid === 'prabhjotsinghmusic-superadmin' ||
         cleanUEmail === 'prabhjotsinghmsuic@gmail.com' ||
         cleanUEmail === 'prabhjotsinghmusic@gmail.com' ||
         cleanUEmail === 'prabhjotsinghmusis@gmail.com' ||
-        cleanUEmail === 'prabhjotsinghmusic2@gmail.com';
+        cleanUEmail === 'prabhjotsinghmusic2@gmail.com'
+      );
 
       const isAdminAcc =
-        !isSuper &&
+        !isDesignatedBranch && !isSuper &&
         (
           u.role === 'admin' ||
           cleanUEmail === 'iadesgpc@gmail.com'
         );
 
-      // Branch role comes from the assigned account role, not an email alias.
+      // The designated Baba Ajapal account is always displayed as Branch, even if its saved role is stale.
       const isBranchAcc =
-        !isSuper && !isAdminAcc && (
+        isDesignatedBranch || (!isSuper && !isAdminAcc && (
           u.role === 'branch' ||
-          u.role === 'branch_manager' ||
-          cleanUEmail === 'babaajapalsingh@gmail.com'
-        );
+          u.role === 'branch_manager'
+        ));
 
       const resolvedSystemRole: 'superadmin' | 'admin' | 'branch' | 'user' = isSuper
         ? 'superadmin'
