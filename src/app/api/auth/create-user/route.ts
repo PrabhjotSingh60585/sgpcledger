@@ -49,35 +49,38 @@ export async function POST(req: Request) {
 
     const cleanEmail = email.toLowerCase().trim();
     const cleanName = (name || cleanEmail.split('@')[0]).trim();
-    const targetRole: 'superadmin' | 'admin' | 'branch' | 'user' = role === 'superadmin' ? 'superadmin' : role === 'admin' ? 'admin' : role === 'branch' ? 'branch' : 'user';
-    
-    // Operational onboarding follows a strict hierarchy:
-    // Admin creates Branch accounts only; Branch creates standard Staff accounts only.
-    // This endpoint never creates Admin or Super Admin accounts.
-    if (targetRole === 'admin' || targetRole === 'superadmin') {
-      return NextResponse.json({ success: false, error: 'This onboarding flow cannot create Admin or Super Admin accounts.' }, { status: 403 });
-    }
-    if (targetRole === 'branch' && !requester.isAdmin) {
-      return NextResponse.json({ success: false, error: 'Only Institutional Admin can onboard Branch accounts.' }, { status: 403 });
-    }
-    if (targetRole === 'user' && !requester.isBranch) {
-      return NextResponse.json({ success: false, error: 'Only Branch accounts can onboard Staff users.' }, { status: 403 });
+    const allowedRoles = ['superadmin', 'admin', 'branch', 'user', 'executive', 'assistant_director', 'head_office'];
+    const targetRole = allowedRoles.includes(role) ? role : 'user';
+    const isGlobalRole = ['superadmin', 'admin', 'executive', 'assistant_director', 'head_office'].includes(targetRole);
+
+    // Strict onboarding hierarchy: Developer can provision portal authorities;
+    // Auditor can onboard Branch accounts only; Branch can onboard Staff only.
+    if (requester.isSuperAdmin) {
+      // Developer has authority to provision system and institutional portal roles.
+    } else if (requester.isAdmin && targetRole !== 'branch') {
+      return NextResponse.json({ success: false, error: 'Auditor accounts can onboard Branch accounts only.' }, { status: 403 });
+    } else if (requester.isBranch && targetRole !== 'user') {
+      return NextResponse.json({ success: false, error: 'Branch accounts can onboard Staff users only.' }, { status: 403 });
+    } else if (!requester.isAdmin && !requester.isBranch) {
+      return NextResponse.json({ success: false, error: 'Only Developer, Auditor, or Branch accounts can onboard users.' }, { status: 403 });
     }
 
     const effectiveAdminId = requester.isSuperAdmin
-      ? (targetRole === 'admin' || targetRole === 'superadmin' ? undefined : adminId || undefined)
+      ? (isGlobalRole ? undefined : adminId || undefined)
       : requester.isBranch
         ? requester.profile.adminId || undefined
-        : (targetRole === 'admin' ? undefined : requester.uid);
+        : requester.uid;
     const effectiveInviterId = requester.uid;
     const requesterBranchId = requester.profile.branchId && !requester.profile.branchId.includes('@')
       ? requester.profile.branchId
       : (requester.uid && !requester.uid.includes('@') ? requester.uid : undefined);
     const finalBranchIdForRequest = targetRole === 'branch'
       ? (branchId || undefined)
-      : requester.isBranch
-        ? requesterBranchId || requester.profile.branchCode || requester.uid || 'main_branch'
-        : branchId || 'main_branch';
+      : isGlobalRole
+        ? ''
+        : requester.isBranch
+          ? requesterBranchId || requester.profile.branchCode || requester.uid || 'main_branch'
+          : branchId || 'main_branch';
     const SUPER_ADMIN_UID = '8zH7VYp5CzOTFTowKJiwcPf9f023';
 
     let finalUid = '';
