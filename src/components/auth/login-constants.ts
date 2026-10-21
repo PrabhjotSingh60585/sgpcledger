@@ -101,7 +101,7 @@ export const ROLE_PORTAL_DETAILS: Record<
     portalName: 'Assistant Director Portal',
     badge: 'Assistant Director Clearance',
     badgeColor: 'bg-cyan-500 text-slate-950 font-black',
-    description: 'Assistant Director portal with Secretary Education permissions for now; access rules can be refined after confirmation.',
+    description: 'Supports institutional administration, reviews branch submissions, monitors academic and financial operations, and routes matters for approval under the current Secretary Education access model. Final permissions will be confirmed separately.',
     icon: Landmark,
     placeholder: 'assistant.director@sgpc.org',
     scope: 'Institutional Oversight & Approvals',
