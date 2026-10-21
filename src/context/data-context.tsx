@@ -522,6 +522,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       return false;
     }
 
+    // This explicitly designated Branch identity must never inherit Super Admin from stale profile/UID metadata.
+    if (cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com') {
+      return false;
+    }
+
     // Direct canonical mapping for Super Admin: prabhjotsinghmsuic@gmail.com (and aliases)
     if (
       cleanUserEmail === 'prabhjotsinghmsuic@gmail.com' ||
