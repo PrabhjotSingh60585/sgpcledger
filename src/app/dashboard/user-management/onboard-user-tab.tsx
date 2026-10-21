@@ -118,6 +118,12 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
 
   const isAdmin = currentUserRole === 'admin';
   const isBranch = currentUserRole === 'branch';
+  const allowedTargetRole: 'branch' | 'user' = isAdmin ? 'branch' : 'user';
+
+  React.useEffect(() => {
+    setTargetRole(allowedTargetRole);
+    setSecondaryRole('none');
+  }, [allowedTargetRole]);
 
   // Mode: 'staff' (from staff database) vs 'manual' (administrative/direct entry)
   const [creationMode, setCreationMode] = React.useState<'staff' | 'manual'>('staff');
@@ -131,7 +137,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
   const [name, setName] = React.useState('');
   const [email, setEmail] = React.useState('');
   const [phone, setPhone] = React.useState('');
-  const [targetRole, setTargetRole] = React.useState<'user' | 'branch' | 'admin'>('user');
+  const [targetRole, setTargetRole] = React.useState<'user' | 'branch' | 'admin'>(currentUserRole === 'admin' ? 'branch' : 'user');
   const [secondaryRole, setSecondaryRole] = React.useState<'none' | 'admin' | 'branch' | 'user' | 'superadmin'>('none');
   const [designationId, setDesignationId] = React.useState<string>('');
   const [customDesignation, setCustomDesignation] = React.useState<string>('');
@@ -335,6 +341,17 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
       return;
     }
 
+    if ((!isAdmin && !isBranch) || targetRole !== allowedTargetRole || secondaryRole !== 'none') {
+      toast({
+        variant: 'destructive',
+        title: 'Onboarding Restricted',
+        description: isAdmin
+          ? 'Institutional Admin can onboard Branch accounts only.'
+          : 'Branch accounts can onboard standard Staff users only.',
+      });
+      return;
+    }
+
     if (!name.trim()) {
       toast({ variant: 'destructive', title: 'Missing Staff Name', description: 'Please enter or select a staff member name.' });
       return;
@@ -366,7 +383,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
 
     setIsSubmitting(true);
     try {
-      // Separate branchId and adminId according to hierarchy: Super Admin > Admin > Branch > User
+      // Admin creates Branch accounts only; Branch creates standard Staff accounts only.
       const effectiveBranchId =
         targetRole === 'branch'
           ? ''
@@ -958,76 +975,20 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
                 />
               </div>
 
-              {/* Institutional Role */}
+              {/* Fixed role: the creator cannot select a broader account scope. */}
               <div className="space-y-2">
                 <Label className="text-xs font-black uppercase text-foreground tracking-wider flex items-center gap-1.5">
                   <Briefcase className="h-3.5 w-3.5 text-primary" />
-                  System Account Scope
+                  Account Type
                 </Label>
-                <Select
-                  value={targetRole}
-                  onValueChange={(val: any) => setTargetRole(val)}
-                >
-                  <SelectTrigger className="h-11 rounded-xl bg-muted/30 border font-bold text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-2xl shadow-2xl">
-                    <SelectItem value="user" className="font-bold">
-                      Staff Member (Standard Access)
-                    </SelectItem>
-                    {isAdmin && (
-                      <>
-                        <SelectItem value="branch" className="font-bold">
-                          Branch Hub (Institutional Office)
-                        </SelectItem>
-                        <SelectItem value="admin" className="font-bold">
-                          Administrator (Global Auditor)
-                        </SelectItem>
-                      </>
-                    )}
-                  </SelectContent>
-                </Select>
+                <div className="h-11 rounded-xl border bg-muted/30 px-3 flex items-center gap-2 text-xs font-black">
+                  <ShieldCheck className="h-4 w-4 text-primary" />
+                  {isAdmin ? 'Branch User — Admin onboarding' : 'Staff User — Branch onboarding'}
+                </div>
               </div>
 
-              {/* Secondary Role */}
-              <div className="space-y-2">
-                <Label className="text-xs font-black uppercase text-foreground tracking-wider flex items-center gap-1.5">
-                  <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                  Secondary System Role
-                </Label>
-                <Select
-                  value={secondaryRole}
-                  onValueChange={(val: any) => setSecondaryRole(val)}
-                >
-                  <SelectTrigger className="h-11 rounded-xl bg-muted/30 border font-bold text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="rounded-2xl shadow-2xl">
-                    <SelectItem value="none" className="font-bold">
-                      None (Single Role)
-                    </SelectItem>
-                    <SelectItem value="user" className="font-bold">
-                      Staff Member (Standard Access)
-                    </SelectItem>
-                    {isAdmin && (
-                      <>
-                        <SelectItem value="branch" className="font-bold">
-                          Branch Hub (Institutional Office)
-                        </SelectItem>
-                        <SelectItem value="admin" className="font-bold">
-                          Administrator (Global Auditor)
-                        </SelectItem>
-                        <SelectItem value="superadmin" className="font-bold text-amber-500">
-                          Super Admin (Command Center)
-                        </SelectItem>
-                      </>
-                    )}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Branch Selector for Admin onboarding staff */}
-              {isAdmin && targetRole === 'user' && (
+              {/* Staff users created by a Branch remain scoped to that Branch. */}
+              {false && isAdmin && targetRole === 'user' && (
                 <div className="space-y-2">
                   <Label className="text-xs font-black uppercase text-foreground tracking-wider flex items-center gap-1.5">
                     <Building2 className="h-3.5 w-3.5 text-primary" />
