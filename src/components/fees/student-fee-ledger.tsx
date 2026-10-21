@@ -139,6 +139,7 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
       if (!active || !snapshot.exists()) return;
       const prefix = String(snapshot.data().receiptPrefix || 'REC').trim();
       setReceiptPrefix(prefix || 'REC');
+      setManualReceiptNo(previous => previous.startsWith('REC') ? `${prefix || 'REC'}${Date.now().toString().slice(-6)}` : previous);
     }).catch(() => {});
     return () => { active = false; };
   }, [db]);
