@@ -444,6 +444,12 @@ export function AdminMultiBranchApprovalsHub() {
                 const totalSteps = def?.steps.length || 3;
                 const currentStep = req.currentStepIndex + 1;
                 const currentRole = def?.steps[req.currentStepIndex]?.role || 'Reviewing Authority';
+                const currentStepDefinition = def?.steps[req.currentStepIndex];
+                const canAdminAct = Boolean(
+                  def &&
+                  (/admin|central|finance|approver|directorate|executive|secretary/.test(String(currentRole).toLowerCase()) ||
+                    currentStepDefinition?.assignedUserId === currentUser?.uid)
+                );
                 const modStyle = moduleColors[req.module] || moduleColors.Advance;
                 const ModIcon = modStyle.icon;
                 const branchLabel = getBranchLabel(req.branchId);
@@ -507,6 +513,11 @@ export function AdminMultiBranchApprovalsHub() {
                             {currentRole}
                           </span>
                         </div>
+                        {!canAdminAct && (
+                          <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                            {def ? 'Waiting for the configured ' + currentRole + ' step; Admin actions are disabled to prevent skipping approval levels.' : 'No active workflow is configured for this branch and module.'}
+                          </p>
+                        )}
                       </div>
 
                       {/* Right: Amount & Action Buttons */}
@@ -524,6 +535,7 @@ export function AdminMultiBranchApprovalsHub() {
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={!canAdminAct}
                             onClick={() => openActionDialog(req, 'Rejected')}
                             className="h-8 px-2.5 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl border-rose-200 dark:border-rose-900"
                           >
@@ -534,6 +546,7 @@ export function AdminMultiBranchApprovalsHub() {
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={!canAdminAct}
                             onClick={() => openActionDialog(req, 'Sent Back')}
                             className="h-8 px-2.5 text-xs font-bold text-amber-700 hover:text-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-xl border-amber-200 dark:border-amber-900"
                           >
@@ -543,6 +556,7 @@ export function AdminMultiBranchApprovalsHub() {
 
                           <Button
                             size="sm"
+                            disabled={!canAdminAct}
                             onClick={() => openActionDialog(req, 'Approved')}
                             className="h-8 px-3 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm"
                           >
