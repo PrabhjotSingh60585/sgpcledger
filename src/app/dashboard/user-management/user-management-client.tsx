@@ -509,7 +509,11 @@ export function UserManagementClient() {
 
       // Branch role comes from the assigned account role, not an email alias.
       const isBranchAcc =
-        !isSuper && !isAdminAcc && (u.role === 'branch' || u.role === 'branch_manager');
+        !isSuper && !isAdminAcc && (
+          u.role === 'branch' ||
+          u.role === 'branch_manager' ||
+          cleanUEmail === 'babaajapalsingh@gmail.com'
+        );
 
       const resolvedSystemRole: 'superadmin' | 'admin' | 'branch' | 'user' = isSuper
         ? 'superadmin'
@@ -902,16 +906,18 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
           {currentUserRole === 'admin' && (
             <BackendAccountManagerDialog />
           )}
-          <MapExistingStaffAccountsDialog />
-          <BulkUploadUsersDialog />
-          <Button
-            onClick={() => setActiveTab('onboard')}
-            size="sm"
-            className="h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-primary text-white hover:bg-primary/90 shadow-md gap-1.5 px-3.5"
-          >
-            <UserPlus className="h-3.5 w-3.5" />
-            <span>Enroll / Onboard Staff</span>
-          </Button>
+          {isBranch && <MapExistingStaffAccountsDialog />}
+          {isBranch && <BulkUploadUsersDialog />}
+          {(isAdmin || isBranch) && (
+            <Button
+              onClick={() => setActiveTab('onboard')}
+              size="sm"
+              className="h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-primary text-white hover:bg-primary/90 shadow-md gap-1.5 px-3.5"
+            >
+              <UserPlus className="h-3.5 w-3.5" />
+              <span>{isAdmin ? 'Onboard Branch User' : 'Onboard Staff'}</span>
+            </Button>
+          )}
         </div>
       </div>
 
