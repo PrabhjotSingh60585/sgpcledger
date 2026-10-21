@@ -525,9 +525,15 @@ export function UserManagementClient() {
         : 'user';
 
       const displayRoleTitle = isSuper
-        ? 'Super Administrator (Root Authority)'
+        ? 'Developer (Root Authority)'
+        : u.role === 'executive'
+        ? 'Secretary Education'
+        : u.role === 'assistant_director'
+        ? 'Assistant Director'
+        : u.role === 'head_office'
+        ? 'Head Office'
         : isAdminAcc
-        ? 'Institutional Admin / Auditor'
+        ? 'Auditor'
         : isBranchAcc
         ? 'Branch Desk Manager'
         : u.designation || u.staffCategory || 'Staff Member';
