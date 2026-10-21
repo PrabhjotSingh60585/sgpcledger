@@ -4,7 +4,6 @@ import * as React from 'react';
 import { useData } from '@/context/data-context';
 import { useFirestore } from '@/firebase/provider';
 import { useToast } from '@/hooks/use-toast';
-import { doc, updateDoc } from 'firebase/firestore';
 import { format } from 'date-fns';
 import {
   ShieldCheck,
@@ -401,7 +400,7 @@ export function AdminMultiBranchApprovalsHub() {
           ) : (
             <div className="space-y-3">
               {filteredPending.map((req) => {
-                const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
+                const def = workflowDefinitions?.find(w => w.module === req.module && w.branchId === req.branchId && w.isActive);
                 const totalSteps = def?.steps.length || 3;
                 const currentStep = req.currentStepIndex + 1;
                 const currentRole = def?.steps[req.currentStepIndex]?.role || 'Reviewing Authority';
