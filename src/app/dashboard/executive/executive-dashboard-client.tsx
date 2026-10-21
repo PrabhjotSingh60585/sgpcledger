@@ -730,14 +730,14 @@ export function ExecutiveDashboardClient() {
 
       {/* PRIMARY EXECUTIVE NAVIGATION TABS */}
       <Tabs value={activeMainTab} onValueChange={(v) => setActiveMainTab(v as any)} className="space-y-6">
-        <TabsList className="bg-slate-100 p-1.5 rounded-2xl h-12 w-full max-w-4xl grid grid-cols-4">
-          <TabsTrigger value="financials" className="rounded-xl font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
+        <TabsList className="bg-slate-100 p-1.5 rounded-2xl h-auto min-h-12 w-full max-w-4xl flex flex-wrap items-stretch justify-start gap-1 overflow-x-auto">
+          <TabsTrigger value="financials" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
             <Scale className="h-4 w-4 mr-2" /> Consolidated Financials
           </TabsTrigger>
-          <TabsTrigger value="academics" className="rounded-xl font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
+          <TabsTrigger value="academics" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
             <GraduationCap className="h-4 w-4 mr-2" /> Academic & Timetable Oversight
           </TabsTrigger>
-          <TabsTrigger value="approvals" className="rounded-xl font-bold text-xs relative data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
+          <TabsTrigger value="approvals" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 relative data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
             <UserCheck className="h-4 w-4 mr-2" /> Administrative Sanctions
             {pendingApprovalsCount > 0 && (
               <span className="ml-2 px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[10px] font-black">
@@ -745,7 +745,7 @@ export function ExecutiveDashboardClient() {
               </span>
             )}
           </TabsTrigger>
-          <TabsTrigger value="office-notes" className="rounded-xl font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
+          <TabsTrigger value="office-notes" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
             <FileText className="h-4 w-4 mr-2" /> Office Notes
           </TabsTrigger>
         </TabsList>
