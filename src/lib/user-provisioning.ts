@@ -161,7 +161,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
       };
     }
   } catch (apiErr) {
-    console.warn('[Create-User API route unreachable, executing client-side fallback]:', apiErr);
+    console.warn('[Create-User API route unreachable; failing closed]:', apiErr);
   }
 
   // Fail closed: account creation must pass the server-side role and hierarchy checks.
