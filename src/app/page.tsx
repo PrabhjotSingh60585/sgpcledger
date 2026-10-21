@@ -670,6 +670,27 @@ export default function HomePage() {
             </Link>
           </div>
 
+          {/* Principal Portal Card */}
+          <div className="p-8 rounded-3xl bg-gradient-to-b from-violet-950/40 to-slate-900 border border-violet-500/30 hover:border-violet-400 transition-all flex flex-col justify-between shadow-xl">
+            <div className="space-y-4">
+              <div className="h-12 w-12 rounded-2xl bg-violet-500/20 text-violet-400 flex items-center justify-center">
+                <GraduationCap className="w-6 h-6" />
+              </div>
+              <Badge className="bg-violet-500/20 text-violet-300 border-violet-500/40 text-[10px]">
+                INSTITUTIONAL REVIEW
+              </Badge>
+              <h3 className="text-2xl font-black text-white">Principal Portal</h3>
+              <p className="text-xs text-slate-300 leading-relaxed">
+                Review branch submissions, bills, salary, advances, purchase orders, and financial reports before Auditor/Admin verification.
+              </p>
+            </div>
+            <Link href="/dashboard/principal" className="mt-8">
+              <Button className="w-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
+                Open Principal Portal <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
+
           {/* Staff Portal Card */}
           <div className="p-8 rounded-3xl bg-gradient-to-b from-emerald-950/40 to-slate-900 border border-emerald-500/30 hover:border-emerald-400 transition-all flex flex-col justify-between shadow-xl">
             <div className="space-y-4">
