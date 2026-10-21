@@ -426,26 +426,6 @@ export default function ExecutiveLoginPage() {
                   )}
                 </Button>
               </div>
-
-              <div className="text-center pt-1 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setIsResetDialogOpen(true)}
-                  className="text-[11px] text-white/30 hover:text-emerald-400 font-bold uppercase tracking-wider transition-colors"
-                >
-                  Forgot Password?
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('secretaryeducationsgpc@gmail.com');
-                    setPassword('Secretary@123');
-                  }}
-                  className="text-[11px] text-emerald-400/80 hover:text-emerald-300 font-bold tracking-wider transition-colors"
-                >
-                  Fill Secretary Demo Credentials
-                </button>
-              </div>
             </form>
 
             {/* Scope highlights */}
