@@ -1257,46 +1257,65 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, sanitizeUpdate]);
 
   const processApprovalAction = React.useCallback(async (requestId: string, action: 'Approved' | 'Rejected' | 'Sent Back', comments?: string) => {
-    if (db && user) {
-      const req = approvalRequests?.find(r => r.id === requestId);
-      if (!req) return;
-      const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
-      const now = new Date().toISOString();
-      const newHistory = [...req.history, {
-        stepIndex: req.currentStepIndex,
-        stepRole: def?.steps[req.currentStepIndex]?.role || 'Approver',
-        action,
-        actionBy: user.uid,
-        actionByName: currentUserProfile?.displayName || user.email || 'Authorizer',
-        timestamp: now,
-        comments: comments || ''
-      }];
+    if (!db || !user) return;
 
-      if (action === 'Rejected') {
-        await updateDoc(doc(db, 'approval_requests', requestId), {
-          status: 'Rejected',
-          history: newHistory,
-          updatedAt: now
-        });
-      } else if (action === 'Sent Back') {
-        await updateDoc(doc(db, 'approval_requests', requestId), {
-          currentStepIndex: Math.max(0, req.currentStepIndex - 1),
-          history: newHistory,
-          updatedAt: now
-        });
-      } else {
-        const nextStep = req.currentStepIndex + 1;
-        const totalSteps = def?.steps.length || 1;
-        const isFinal = nextStep >= totalSteps;
-        await updateDoc(doc(db, 'approval_requests', requestId), {
-          currentStepIndex: nextStep,
-          status: isFinal ? 'Approved' : 'Pending',
-          history: newHistory,
-          updatedAt: now
-        });
+    // Admin decisions go through a server-verified endpoint. Client-side Firestore
+    // writes are intentionally not used to bypass the branch approval boundary.
+    if (currentUserRole === 'admin') {
+      const token = await user.getIdToken();
+      const response = await fetch('/api/admin/approval-action', {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ requestId, action, comments: comments || '' }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success) {
+        throw new Error(result?.error || 'Could not save the approval decision.');
       }
+      return;
     }
-  }, [db, user, currentUserProfile, approvalRequests, workflowDefinitions]);
+
+    const req = approvalRequests?.find(r => r.id === requestId);
+    if (!req) return;
+    const def = workflowDefinitions?.find(w => w.module === req.module && w.branchId === req.branchId && w.isActive);
+    const now = new Date().toISOString();
+    const newHistory = [...(req.history || []), {
+      stepIndex: req.currentStepIndex,
+      stepRole: def?.steps[req.currentStepIndex]?.role || 'Approver',
+      action,
+      actionBy: user.uid,
+      actionByName: currentUserProfile?.displayName || user.email || 'Authorizer',
+      timestamp: now,
+      comments: comments || ''
+    }];
+
+    if (action === 'Rejected') {
+      await updateDoc(doc(db, 'approval_requests', requestId), {
+        status: 'Rejected',
+        history: newHistory,
+        updatedAt: now
+      });
+    } else if (action === 'Sent Back') {
+      await updateDoc(doc(db, 'approval_requests', requestId), {
+        currentStepIndex: Math.max(0, req.currentStepIndex - 1),
+        history: newHistory,
+        updatedAt: now
+      });
+    } else {
+      const nextStep = req.currentStepIndex + 1;
+      const totalSteps = def?.steps.length || 1;
+      const isFinal = nextStep >= totalSteps;
+      await updateDoc(doc(db, 'approval_requests', requestId), {
+        currentStepIndex: nextStep,
+        status: isFinal ? 'Approved' : 'Pending',
+        history: newHistory,
+        updatedAt: now
+      });
+    }
+  }, [db, user, currentUserProfile, approvalRequests, workflowDefinitions, currentUserRole]);
 
   const deleteApprovalRequest = React.useCallback(async (id: string) => {
     if (db) await deleteDoc(doc(db, 'approval_requests', id));

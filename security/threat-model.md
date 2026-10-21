@@ -102,7 +102,7 @@ Mitigation:
 - Code-signed installers
 
 ### T7: Biometric API key abuse
-Threat: The hardcoded biometric API key SGPC_LOCAL_BIO_SECRET_2025 is discovered and used to inject false attendance records.
+Threat: A shared hardcoded biometric API key is discovered and used to inject false attendance records.
 Impact: Falsified attendance data, payroll fraud.
 Mitigation:
 - Remove hardcoded fallback key

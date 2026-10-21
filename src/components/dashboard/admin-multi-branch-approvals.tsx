@@ -2,9 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
-import { useFirestore } from '@/firebase/provider';
 import { useToast } from '@/hooks/use-toast';
-import { doc, updateDoc } from 'firebase/firestore';
 import { format } from 'date-fns';
 import {
   ShieldCheck,
@@ -40,31 +38,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import { ApprovalRequest, WorkflowDefinition, UserProfile, Branch } from '@/lib/types';
+import { ApprovalRequest, WorkflowDefinition } from '@/lib/types';
 import Link from 'next/link';
 
-type ModuleFilter = 'All' | 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure';
+type ModuleFilter = 'All' | 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Grant' | 'Other';
 
 export function AdminMultiBranchApprovalsHub() {
   const {
-    approvalRequests,
-    workflowDefinitions,
     processApprovalAction,
-    deleteApprovalRequest,
-    branches,
-    safeNonAdminUsers,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
     currentUser,
-    currentUserProfile,
-    salaries,
-    advances,
-    expenses,
-    purchaseOrders,
-    leaveRequests,
   } = useData();
 
-  const db = useFirestore();
   const { toast } = useToast();
 
   const [activeTab, setActiveTab] = React.useState<'pending' | 'matrix' | 'cross_branch' | 'history'>('pending');
@@ -86,23 +72,67 @@ export function AdminMultiBranchApprovalsHub() {
   });
 
   const [isProcessing, setIsProcessing] = React.useState(false);
+  const [serverApprovalData, setServerApprovalData] = React.useState<{
+    approvalRequests: ApprovalRequest[];
+    workflowDefinitions: WorkflowDefinition[];
+    branches: Array<{ branchId: string; branchIdentifiers?: string[]; branchName: string; status: string }>;
+  } | null>(null);
+  const [approvalReadError, setApprovalReadError] = React.useState<string | null>(null);
+  const [approvalRefreshKey, setApprovalRefreshKey] = React.useState(0);
 
-  // Helper map for branch names
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!currentUser) {
+      setServerApprovalData(null);
+      return;
+    }
+    const loadApprovals = async () => {
+      try {
+        const token = await currentUser.getIdToken();
+        const queryString = selectedUserIdForAdmin
+          ? '?branchId=' + encodeURIComponent(selectedUserIdForAdmin)
+          : '';
+        const response = await fetch('/api/admin/institutional-read' + queryString, {
+          headers: { Authorization: 'Bearer ' + token },
+          cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.success) {
+          throw new Error(result?.error || 'Unable to load the authorized approval queue.');
+        }
+        if (!cancelled) {
+          setServerApprovalData({
+            approvalRequests: Array.isArray(result.approvalRequests) ? result.approvalRequests : [],
+            workflowDefinitions: Array.isArray(result.workflowDefinitions) ? result.workflowDefinitions : [],
+            branches: Array.isArray(result.branches) ? result.branches : [],
+          });
+          setApprovalReadError(null);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setServerApprovalData(null);
+          setApprovalReadError(error instanceof Error ? error.message : 'Unable to load the authorized approval queue.');
+        }
+      }
+    };
+    void loadApprovals();
+    return () => { cancelled = true; };
+  }, [currentUser, selectedUserIdForAdmin, approvalRefreshKey]);
+
+  const activeApprovalRequests = serverApprovalData?.approvalRequests || [];
+  const activeWorkflowDefinitions = serverApprovalData?.workflowDefinitions || [];
+  const authorizedBranches = serverApprovalData?.branches || [];
+
+  // Branch labels come only from the server-verified Admin scope.
   const branchNameMap = React.useMemo(() => {
     const map = new Map<string, string>();
-    (branches || []).forEach(b => {
-      const name = b.branchName || b.id;
-      map.set(b.id, name);
-      if (b.branchId) map.set(b.branchId, name);
-    });
-    (safeNonAdminUsers || []).forEach(u => {
-      const name = u.displayName || u.email || u.uid;
-      map.set(u.uid, name);
-      if (u.branchId) map.set(u.branchId, name);
-      if (u.branchCode) map.set(u.branchCode, name);
+    authorizedBranches.forEach((branch) => {
+      const label = branch.branchName || branch.branchId;
+      map.set(branch.branchId, label);
+      (branch.branchIdentifiers || []).forEach((identifier) => map.set(identifier, label));
     });
     return map;
-  }, [branches, safeNonAdminUsers]);
+  }, [authorizedBranches]);
 
   const getBranchLabel = React.useCallback((branchId?: string) => {
     if (!branchId) return 'Institutional Central';
@@ -110,7 +140,7 @@ export function AdminMultiBranchApprovalsHub() {
   }, [branchNameMap]);
 
   // Filter pending and all requests
-  const allRequests = approvalRequests || [];
+  const allRequests = activeApprovalRequests;
   const pendingRequests = React.useMemo(() => {
     return allRequests.filter(r => r.status === 'Pending');
   }, [allRequests]);
@@ -127,7 +157,9 @@ export function AdminMultiBranchApprovalsHub() {
   const filteredPending = React.useMemo(() => {
     return pendingRequests.filter(req => {
       const matchMod = selectedModule === 'All' || req.module === selectedModule;
-      const matchBranch = branchFilter === 'all' || req.branchId === branchFilter;
+      const selectedBranch = authorizedBranches.find((branch) => branch.branchId === branchFilter);
+      const matchBranch = branchFilter === 'all' || req.branchId === branchFilter ||
+        Boolean(selectedBranch?.branchIdentifiers?.includes(req.branchId));
       const q = searchQuery.toLowerCase();
       const matchSearch =
         !q ||
@@ -138,7 +170,7 @@ export function AdminMultiBranchApprovalsHub() {
 
       return matchMod && matchBranch && matchSearch;
     });
-  }, [pendingRequests, selectedModule, branchFilter, searchQuery, getBranchLabel]);
+  }, [pendingRequests, selectedModule, branchFilter, searchQuery, getBranchLabel, authorizedBranches]);
 
   // Aggregate stats across all branches
   const totalPendingAmount = React.useMemo(() => {
@@ -161,6 +193,9 @@ export function AdminMultiBranchApprovalsHub() {
       Expenditure: 0,
       Salary: 0,
       Leave: 0,
+      Budget: 0,
+      Grant: 0,
+      Other: 0,
     };
     pendingRequests.forEach(r => {
       if (counts[r.module] !== undefined) {
@@ -190,6 +225,7 @@ export function AdminMultiBranchApprovalsHub() {
         description: `Request "${actionModal.request.referenceTitle}" has been processed.`,
       });
       setActionModal(prev => ({ ...prev, open: false, request: null }));
+      setApprovalRefreshKey((value) => value + 1);
     } catch (err: any) {
       toast({
         title: 'Action Failed',
@@ -211,6 +247,13 @@ export function AdminMultiBranchApprovalsHub() {
 
   return (
     <div className="space-y-6">
+      {approvalReadError && (
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardContent className="p-4 text-sm text-destructive" role="alert">
+            Approval data could not be loaded for this Admin account: {approvalReadError}
+          </CardContent>
+        </Card>
+      )}
       {/* Executive Hero Banner & KPI Ribbon */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-8 shadow-2xl border border-white/10">
         <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
@@ -298,7 +341,7 @@ export function AdminMultiBranchApprovalsHub() {
               <Layers className="h-4 w-4 text-purple-400" />
             </div>
             <div className="text-2xl md:text-3xl font-black text-purple-300 mt-1">
-              {workflowDefinitions?.length || 0}
+              {activeWorkflowDefinitions.length}
             </div>
             <span className="text-[10px] text-slate-400 font-medium">Tiered sanction policies</span>
           </div>
@@ -338,7 +381,7 @@ export function AdminMultiBranchApprovalsHub() {
           {/* Module Filter Chips & Search Bar */}
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border shadow-sm">
             <div className="flex items-center gap-1.5 flex-wrap">
-              {(['All', 'Advance', 'Procurement', 'Expenditure', 'Salary', 'Leave'] as ModuleFilter[]).map((mod) => {
+              {(['All', 'Advance', 'Procurement', 'Expenditure', 'Salary', 'Leave', 'Budget', 'Grant', 'Other'] as ModuleFilter[]).map((mod) => {
                 const count = mod === 'All' ? pendingRequests.length : moduleBreakdown[mod] || 0;
                 const isSelected = selectedModule === mod;
                 return (
@@ -366,9 +409,9 @@ export function AdminMultiBranchApprovalsHub() {
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-xl">
                   <SelectItem value="all" className="font-bold">All Branches ({distinctBranchesWithPending})</SelectItem>
-                  {safeNonAdminUsers.map(b => (
-                    <SelectItem key={b.uid} value={b.uid}>
-                      {b.displayName || b.name || b.email}
+                  {authorizedBranches.map(b => (
+                    <SelectItem key={b.branchId} value={b.branchId}>
+                      {b.branchName || b.branchId}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -401,10 +444,18 @@ export function AdminMultiBranchApprovalsHub() {
           ) : (
             <div className="space-y-3">
               {filteredPending.map((req) => {
-                const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
+                const requestBranch = authorizedBranches.find((branch) => branch.branchId === req.branchId || branch.branchIdentifiers?.includes(req.branchId));
+                const requestBranchIdentifiers = requestBranch?.branchIdentifiers || [req.branchId];
+                const def = activeWorkflowDefinitions.find(w => w.module === req.module && requestBranchIdentifiers.includes(w.branchId) && w.isActive);
                 const totalSteps = def?.steps.length || 3;
                 const currentStep = req.currentStepIndex + 1;
                 const currentRole = def?.steps[req.currentStepIndex]?.role || 'Reviewing Authority';
+                const currentStepDefinition = def?.steps[req.currentStepIndex];
+                const canAdminAct = Boolean(
+                  def &&
+                  (/\b(admin|administrator|central|finance|approver|directorate|executive|secretary)\b/.test(String(currentRole).toLowerCase()) && !/\b(not|non|without|except)\s+(admin|administrator|central|finance|approver)\b/.test(String(currentRole).toLowerCase()) ||
+                    currentStepDefinition?.assignedUserId === currentUser?.uid)
+                );
                 const modStyle = moduleColors[req.module] || moduleColors.Advance;
                 const ModIcon = modStyle.icon;
                 const branchLabel = getBranchLabel(req.branchId);
@@ -468,6 +519,11 @@ export function AdminMultiBranchApprovalsHub() {
                             {currentRole}
                           </span>
                         </div>
+                        {!canAdminAct && (
+                          <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                            {def ? 'Waiting for the configured ' + currentRole + ' step; Admin actions are disabled to prevent skipping approval levels.' : 'No active workflow is configured for this branch and module.'}
+                          </p>
+                        )}
                       </div>
 
                       {/* Right: Amount & Action Buttons */}
@@ -485,6 +541,7 @@ export function AdminMultiBranchApprovalsHub() {
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={!canAdminAct}
                             onClick={() => openActionDialog(req, 'Rejected')}
                             className="h-8 px-2.5 text-xs font-bold text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl border-rose-200 dark:border-rose-900"
                           >
@@ -495,6 +552,7 @@ export function AdminMultiBranchApprovalsHub() {
                           <Button
                             size="sm"
                             variant="outline"
+                            disabled={!canAdminAct}
                             onClick={() => openActionDialog(req, 'Sent Back')}
                             className="h-8 px-2.5 text-xs font-bold text-amber-700 hover:text-amber-800 hover:bg-amber-50 dark:hover:bg-amber-950/40 rounded-xl border-amber-200 dark:border-amber-900"
                           >
@@ -504,6 +562,7 @@ export function AdminMultiBranchApprovalsHub() {
 
                           <Button
                             size="sm"
+                            disabled={!canAdminAct}
                             onClick={() => openActionDialog(req, 'Approved')}
                             className="h-8 px-3 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm"
                           >
@@ -534,22 +593,22 @@ export function AdminMultiBranchApprovalsHub() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-                {safeNonAdminUsers.map((branch) => {
-                  const branchReqs = pendingRequests.filter(r => r.branchId === branch.uid || r.branchId === branch.branchCode);
+                {authorizedBranches.map((branch) => {
+                  const branchReqs = pendingRequests.filter(r => r.branchId === branch.branchId || branch.branchIdentifiers?.includes(r.branchId));
                   const branchPendingValue = branchReqs.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 
                   return (
                     <div
-                      key={branch.uid}
+                      key={branch.branchId}
                       className="p-4 rounded-2xl border bg-slate-50/60 dark:bg-slate-800/40 space-y-3 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <h5 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-                            {branch.displayName || branch.name || branch.email}
+                            {branch.branchName || branch.branchId}
                           </h5>
                           <span className="text-[10px] text-muted-foreground font-mono">
-                            ID: {branch.branchCode || branch.uid.slice(0, 10)}
+                            ID: {branch.branchId}
                           </span>
                         </div>
                         <Badge
@@ -574,10 +633,10 @@ export function AdminMultiBranchApprovalsHub() {
                         size="sm"
                         variant="secondary"
                         onClick={() => {
-                          setSelectedUserIdForAdmin(branch.uid);
+                          setSelectedUserIdForAdmin(branch.branchId);
                           toast({
                             title: 'Branch Scoped',
-                            description: `Scoped data view to ${branch.displayName || branch.email}.`,
+                            description: `Scoped data view to ${branch.branchName || branch.branchId}.`,
                           });
                         }}
                         className="w-full h-8 text-[11px] font-bold rounded-xl gap-1.5"

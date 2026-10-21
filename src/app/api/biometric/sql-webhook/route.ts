@@ -378,10 +378,20 @@ export async function POST(req: Request) {
         } catch (_) {}
       }
 
+      const resolvedApiKey = typeof apiKey === 'string' && apiKey.trim()
+        ? apiKey.trim()
+        : currentConfig.apiKey;
+      if (typeof resolvedApiKey !== 'string' || !resolvedApiKey.trim()) {
+        return NextResponse.json({
+          success: false,
+          error: 'Configure a unique biometric API key before saving the SQL integration.',
+        }, { status: 400 });
+      }
+
       const updated = {
         ...currentConfig,
         branchId: branchId || currentConfig.branchId,
-        apiKey: apiKey || currentConfig.apiKey || 'SGPC_LOCAL_BIO_SECRET_2025',
+        apiKey: resolvedApiKey,
         machine: {
           ip: machineIp || currentConfig.machine?.ip || '192.168.1.201',
           port: Number(machinePort) || currentConfig.machine?.port || 4370,
