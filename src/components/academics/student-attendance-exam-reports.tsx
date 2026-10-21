@@ -33,8 +33,9 @@ const toCSVDate = (value: string) => value || '';
 
 export function StudentAttendanceExamReports() {
   const db = useFirestore();
-  const { students = [], classFees = [], currentUser, currentUserProfile } = useData();
-  const branchId = currentUserProfile?.branchId || currentUserProfile?.uid || currentUser?.uid || '';
+  const { students = [], classFees = [], currentUser, currentUserProfile, currentUserRole, selectedUserIdForAdmin } = useData();
+  const isInstitutionAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin';
+  const branchId = selectedUserIdForAdmin || currentUserProfile?.branchId || currentUserProfile?.uid || currentUser?.uid || '';
   const [classId, setClassId] = React.useState('all');
   const [attendanceDate, setAttendanceDate] = React.useState(todayISO());
   const [attendance, setAttendance] = React.useState<Record<string, AttendanceStatus>>({});
@@ -61,8 +62,15 @@ export function StudentAttendanceExamReports() {
     if (!db || !branchId) return;
     setAttendance({});
     setNotes({});
-    const attendanceQuery = query(collection(db, 'student_attendance'), where('branchId', '==', branchId));
-    const examsQuery = query(collection(db, 'academic_exams'), where('branchId', '==', branchId));
+    const attendanceQuery = isInstitutionAdmin && !selectedUserIdForAdmin
+      ? collection(db, 'student_attendance')
+      : query(collection(db, 'student_attendance'), where('branchId', '==', branchId));
+    const examsQuery = isInstitutionAdmin && !selectedUserIdForAdmin
+      ? collection(db, 'academic_exams')
+      : query(collection(db, 'academic_exams'), where('branchId', '==', branchId));
+    const resultsQuery = isInstitutionAdmin && !selectedUserIdForAdmin
+      ? collection(db, 'academic_exam_results')
+      : query(collection(db, 'academic_exam_results'), where('branchId', '==', branchId));
     const stopAttendance = onSnapshot(attendanceQuery, snapshot => {
       const next = snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudentAttendanceRecord));
       setRecords(next);
@@ -105,7 +113,7 @@ export function StudentAttendanceExamReports() {
       visibleStudents.forEach((student: any) => {
         const recordId = `${student.id}_${attendanceDate}`;
         batch.set(doc(db, 'student_attendance', recordId), {
-          id: recordId, branchId, studentId: student.id, studentName: student.name || '',
+          id: recordId, branchId: student.branchId || branchId, studentId: student.id, studentName: student.name || '',
           admissionNo: student.admissionNo || '', classId: student.classId || '',
           className: classFees.find((c: any) => c.id === student.classId)?.name || '',
           date: attendanceDate, status: attendance[student.id] || 'Present',
@@ -136,8 +144,10 @@ export function StudentAttendanceExamReports() {
     setSavingExam(true);
     setStatusMessage('');
     try {
+      const selectedClass = classFees.find((item: any) => item.id === examForm.classId);
+      const examBranchId = selectedClass?.branchId || branchId;
       await addDoc(collection(db, 'academic_exams'), {
-        branchId, examName: examForm.examName.trim(), academicYear: examForm.academicYear,
+        branchId: examBranchId, examName: examForm.examName.trim(), academicYear: examForm.academicYear,
         term: examForm.term, classId: examForm.classId,
         className: classFees.find((c: any) => c.id === examForm.classId)?.name || '',
         subject: examForm.subject.trim(), examDate: examForm.examDate, maxMarks,
