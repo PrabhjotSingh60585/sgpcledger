@@ -72,7 +72,8 @@ export default function ACRPerformancePage() {
   }, [db, currentUser, toast]);
   React.useEffect(() => { void loadRecords(); }, [loadRecords]);
   const total = (form.scores || []).reduce((sum: number, value: string) => sum + Math.max(0, Math.min(5, Number(value) || 0)), 0);
-  const selectedRecord = records.find(r => r.id === selectedId);\n  const editable = !selectedId || (selectedRecord?.status === stage && selectedRecord?.status !== 'approved') || (isSecretary && selectedRecord?.status === 'secretary');
+  const selectedRecord = records.find(r => r.id === selectedId);
+  const editable = !selectedId || (selectedRecord?.status === stage && selectedRecord?.status !== 'approved') || (isSecretary && selectedRecord?.status === 'secretary');
   const update = (key: string, value: any) => setForm((old: any) => ({ ...old, [key]: value }));
   const openRecord = (record: ACRRecord) => { setSelectedId(record.id); setForm({ ...blankForm(), ...(record.form || {}), employeeName: record.employeeName || record.form?.employeeName || '', schoolName: record.schoolName || record.form?.schoolName || '', year: record.year || record.form?.year || '' }); };
   const save = async (submit: boolean, finalApprove = false, assistantApprove = false) => {
