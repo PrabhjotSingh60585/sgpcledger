@@ -141,7 +141,7 @@ export type UserProfile = {
   photoURL?: string;
   signatureURL?: string;
   subheader?: string;
-  role?: 'superadmin' | 'super-admin' | 'admin' | 'executive' | 'assistant_director' | 'head_office' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff' | 'student';
+  role?: 'superadmin' | 'super-admin' | 'admin' | 'principal' | 'executive' | 'assistant_director' | 'head_office' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff' | 'student';
   secondaryRole?: 'none' | 'superadmin' | 'admin' | 'executive' | 'assistant_director' | 'head_office' | 'branch' | 'user';
   designation?: string;
   staffCategory?: string;
@@ -1894,6 +1894,8 @@ export type ApprovalRequest = {
   requestedBy: string;
   requestedByName: string;
   currentStepIndex: number;
+  /** Server-enforced sequential approval stage: principal -> admin -> secretary_education. */
+  approvalStage?: 'principal' | 'admin' | 'secretary_education' | 'complete' | 'rejected';
   status: 'Pending' | 'Approved' | 'Rejected' | 'Sent Back';
   grantId?: string;
   grantName?: string;
