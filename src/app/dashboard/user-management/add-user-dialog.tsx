@@ -804,6 +804,14 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                                     </div>
                                     <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Auditor permissions</p>
                                   </button>
+                                  {isAdmin && <button
+                                    type="button"
+                                    onClick={() => { form.setValue('targetRole', 'principal'); form.setValue('targetBranchId', ''); }}
+                                    className={`p-2.5 rounded-2xl border text-left transition-all ${form.watch('targetRole') === 'principal' ? 'bg-primary/10 border-primary text-primary font-bold ring-2 ring-primary/20' : 'bg-muted/40 hover:bg-muted/60 text-muted-foreground'}`}
+                                  >
+                                    <div className="flex items-center gap-1.5 text-xs font-black"><Landmark className="h-3.5 w-3.5" /><span>Principal Portal</span></div>
+                                    <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Create Principal ID and password</p>
+                                  </button>}
                                   <button
                                     type="button"
                                     onClick={() => { form.setValue('targetRole', 'executive'); form.setValue('targetBranchId', ''); }}
