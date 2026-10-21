@@ -349,9 +349,9 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       const superAdminProfile: UserProfile = {
         uid: 'prabhjotsinghmusic-superadmin',
         email: cEmail,
-        displayName: 'Prabhjot Singh (Super Admin)',
+        displayName: 'Prabhjot Singh (Developer)',
         role: 'superadmin',
-        designation: 'Supreme System Architect & Super Administrator',
+        designation: 'Supreme System Architect & Developeristrator',
         status: 'active',
         twoFactorEnabled: false,
         branchId: undefined, // Transcendent: No branch binding
@@ -378,7 +378,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       }
 
       toast({
-        title: 'Super Admin & Trusted Terminal Verified 🟢',
+        title: 'Developer & Trusted Terminal Verified 🟢',
         description: 'Welcome Prabhjot Singh. Master institutional governance clearance activated.',
       });
       
@@ -386,7 +386,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       setIsSubmitting(false);
     };
 
-    // Instant Super Administrator Authentication for Prabhjot Singh with Device Verification
+    // Instant Developeristrator Authentication for Prabhjot Singh with Device Verification
     if (
       (
         cleanEmail === 'prabhjotsinghmsuic@gmail.com' ||
@@ -413,7 +413,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       toast({
         variant: 'destructive',
         title: '🔒 Unauthorized Hardware Terminal',
-        description: deviceCheck.reason || 'This device is not in the Super Admin allowed device registry.',
+        description: deviceCheck.reason || 'This device is not in the Developer allowed device registry.',
       });
       setIsSubmitting(false);
       return;
@@ -452,7 +452,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               console.warn('Could not cache offline credentials:', cacheErr);
             }
 
-            // Check user-level or Super Admin Policy Tree 2FA enforcement
+            // Check user-level or Developer Policy Tree 2FA enforcement
             if (profile.twoFactorEnabled) {
               is2faActive = true;
               totpSecret = profile.twoFactorSecret;
@@ -664,14 +664,14 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       let message = 'Incorrect credentials. Please verify your email and password.';
 
       if (error?.code === 'auth/user-not-found') {
-        title = 'Super Admin Account Not Provisioned';
-        message = 'This email is not registered in Firebase Authentication. Run the secure Super Admin provisioning command first.';
+        title = 'Developer Account Not Provisioned';
+        message = 'This email is not registered in Firebase Authentication. Run the secure Developer provisioning command first.';
       } else if (error?.code === 'auth/user-disabled') {
         title = 'Account Disabled';
-        message = 'This account is disabled. Contact the Super Admin or restore the Firebase Authentication account.';
+        message = 'This account is disabled. Contact the Developer or restore the Firebase Authentication account.';
       } else if (error?.code === 'auth/invalid-credential' || error?.code === 'auth/wrong-password') {
         title = 'Login Not Accepted';
-        message = 'Firebase did not accept this email and password. Confirm that the Super Admin account is provisioned in Firebase Authentication and that the password is correct.';
+        message = 'Firebase did not accept this email and password. Confirm that the Developer account is provisioned in Firebase Authentication and that the password is correct.';
       }
 
       if (updatedStatus.isLocked) {
@@ -790,7 +790,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 className="h-9 px-4 rounded-xl border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
               >
                 <ShieldAlert className="h-3.5 w-3.5 mr-1.5 text-rose-400" />
-                Super Admin
+                Developer
               </Button>
             </a>
           </div>
@@ -854,7 +854,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 className="h-12 px-6 rounded-2xl border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-black text-xs uppercase tracking-wider shadow-xl active:scale-95 transition-all"
               >
                 <ShieldAlert className="h-4 w-4 mr-2 text-rose-400" />
-                Super Admin
+                Developer
               </Button>
               <a
                 href="#contact"
@@ -996,7 +996,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               </div>
             </div>
 
-            {/* Super Auditor Portal Card */}
+            {/* Developer Portal Card */}
             <div
               onClick={() => handleOpenLogin('super-admin')}
               className="p-7 rounded-[2.5rem] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl border border-white/20 hover:border-rose-500/50 hover:shadow-rose-500/10 transition-all duration-300 cursor-pointer flex flex-col justify-between group hover:-translate-y-1.5"
@@ -1007,12 +1007,12 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                     <ShieldAlert className="h-7 w-7" />
                   </div>
                   <Badge className="bg-rose-600 text-white font-black text-[10px] uppercase px-3 py-1 rounded-full border-none">
-                    Supreme Authority
+                    Developer Access
                   </Badge>
                 </div>
                 <div>
                   <h3 className="text-xl font-black uppercase text-slate-900 dark:text-white tracking-tight">
-                    Super Admin
+                    Developer
                   </h3>
                   <p className="text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed mt-1.5">
                     Direct root access for Supreme Architects, Branch Provisioning, 2FA Master Policy Tree, Database Overlord & Global Overrides.
@@ -1021,12 +1021,12 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               </div>
 
               <div className="pt-6 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 mt-4">
-                <span className="text-[11px] font-bold text-slate-500">Root Governance</span>
+                <span className="text-[11px] font-bold text-slate-500">Developer Governance</span>
                 <Button
                   size="sm"
                   className="h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-wider bg-rose-600 hover:bg-rose-500 text-white group-hover:gap-2 transition-all shadow-md"
                 >
-                  <span>Super Admin</span>
+                  <span>Developer</span>
                   <ChevronRight className="h-4 w-4 ml-1" />
                 </Button>
               </div>
@@ -1581,7 +1581,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                   className="text-[10px] font-bold text-amber-400 hover:text-amber-300 hover:underline inline-flex items-center gap-1.5 transition-colors"
                 >
                   <KeyRound className="h-3 w-3 text-rose-400" />
-                  <span>Switch to Dedicated Super Admin Terminal (`/login/super-admin`)</span>
+                  <span>Switch to Dedicated Developer Terminal (`/login/super-admin`)</span>
                 </a>
               </div>
             </form>
@@ -1614,7 +1614,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
         onSuccess={handleTwoFactorSuccess}
       />
 
-      {/* Super Admin Device Verification Challenge */}
+      {/* Developer Device Verification Challenge */}
       <SuperAdminDeviceChallenge
         isOpen={showSuperAdminDeviceChallenge}
         onClose={() => setShowSuperAdminDeviceChallenge(false)}
@@ -1624,9 +1624,9 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           const superAdminProfile: UserProfile = {
             uid: 'prabhjotsinghmusic-superadmin',
             email: cEmail,
-            displayName: 'Prabhjot Singh (Super Admin)',
+            displayName: 'Prabhjot Singh (Developer)',
             role: 'superadmin',
-            designation: 'Supreme System Architect & Super Administrator',
+            designation: 'Supreme System Architect & Developeristrator',
             status: 'active',
             twoFactorEnabled: false,
             branchId: undefined,
@@ -1634,7 +1634,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           setActiveOfflineSession(superAdminProfile);
           clearLoginLockout(cEmail);
           toast({
-            title: 'Super Admin Access & Trusted Terminal Verified 🟢',
+            title: 'Developer Access & Trusted Terminal Verified 🟢',
             description: 'Welcome Prabhjot Singh. Master institutional governance clearance activated.',
           });
           
