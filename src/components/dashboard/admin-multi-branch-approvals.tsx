@@ -86,6 +86,7 @@ export function AdminMultiBranchApprovalsHub() {
   });
 
   const [isProcessing, setIsProcessing] = React.useState(false);
+  const branchAccounts = React.useMemo(() => (safeNonAdminUsers || []).filter((account: any) => ['branch', 'branch_manager'].includes(String(account.role || '').toLowerCase())), [safeNonAdminUsers]);
 
   // Helper map for branch names
   const branchNameMap = React.useMemo(() => {
@@ -95,14 +96,14 @@ export function AdminMultiBranchApprovalsHub() {
       map.set(b.id, name);
       if (b.branchId) map.set(b.branchId, name);
     });
-    (safeNonAdminUsers || []).forEach(u => {
+    branchAccounts.forEach(u => {
       const name = u.displayName || u.email || u.uid;
       map.set(u.uid, name);
       if (u.branchId) map.set(u.branchId, name);
       if (u.branchCode) map.set(u.branchCode, name);
     });
     return map;
-  }, [branches, safeNonAdminUsers]);
+  }, [branches, branchAccounts]);
 
   const getBranchLabel = React.useCallback((branchId?: string) => {
     if (!branchId) return 'Institutional Central';
@@ -127,7 +128,9 @@ export function AdminMultiBranchApprovalsHub() {
   const filteredPending = React.useMemo(() => {
     return pendingRequests.filter(req => {
       const matchMod = selectedModule === 'All' || req.module === selectedModule;
-      const matchBranch = branchFilter === 'all' || req.branchId === branchFilter;
+      const selectedBranch = branchAccounts.find((branch: any) => branch.uid === branchFilter);
+      const selectedBranchKeys = [branchFilter, selectedBranch?.branchId, selectedBranch?.branchCode].filter(Boolean);
+      const matchBranch = branchFilter === 'all' || selectedBranchKeys.includes(req.branchId);
       const q = searchQuery.toLowerCase();
       const matchSearch =
         !q ||
@@ -138,7 +141,7 @@ export function AdminMultiBranchApprovalsHub() {
 
       return matchMod && matchBranch && matchSearch;
     });
-  }, [pendingRequests, selectedModule, branchFilter, searchQuery, getBranchLabel]);
+  }, [pendingRequests, selectedModule, branchFilter, searchQuery, getBranchLabel, branchAccounts]);
 
   // Aggregate stats across all branches
   const totalPendingAmount = React.useMemo(() => {
@@ -366,7 +369,7 @@ export function AdminMultiBranchApprovalsHub() {
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-xl">
                   <SelectItem value="all" className="font-bold">All Branches ({distinctBranchesWithPending})</SelectItem>
-                  {safeNonAdminUsers.map(b => (
+                  {branchAccounts.map((b: any) => (
                     <SelectItem key={b.uid} value={b.uid}>
                       {b.displayName || b.name || b.email}
                     </SelectItem>
@@ -534,8 +537,8 @@ export function AdminMultiBranchApprovalsHub() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-                {safeNonAdminUsers.map((branch) => {
-                  const branchReqs = pendingRequests.filter(r => r.branchId === branch.uid || r.branchId === branch.branchCode);
+                {branchAccounts.map((branch: any) => {
+                  const branchReqs = pendingRequests.filter(r => [branch.uid, branch.branchId, branch.branchCode].filter(Boolean).includes(r.branchId));
                   const branchPendingValue = branchReqs.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 
                   return (
