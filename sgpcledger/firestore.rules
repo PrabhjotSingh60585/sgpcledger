@@ -74,6 +74,10 @@ service cloud.firestore {
         currentProfile().data.get('status', 'active') != 'suspended';
     }
 
+    function isStudent() {
+      return isActiveUser() && currentProfile().data.get('role', '') == 'student' && currentProfile().data.get('studentId', '') != '';
+    }
+
     function isExecutive() {
       return isSignedIn() && (
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
@@ -558,13 +562,13 @@ service cloud.firestore {
     }
 
     match /students/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if isStudent() ? currentProfile().data.get('studentId', '') == id : canAccessBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
     }
 
     match /student_receipts/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if isStudent() ? resource.data.get('studentId', '') == currentProfile().data.get('studentId', '') : canAccessBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
     }

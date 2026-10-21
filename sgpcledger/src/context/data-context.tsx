@@ -6,7 +6,7 @@ import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
-import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
@@ -24,6 +24,7 @@ import {
 import { isSalaryAdvance, canApproveSalaryAdvance, IADESGPC_ADMIN_EMAIL } from '@/lib/salary-advance-rules';
 import { saveBiometricDataAction, clearBiometricDataAction } from '@/app/actions';
 import { extractBranchPrefix, getNextSignupCodeForBranch } from '@/lib/staff-signup-codes';
+import { generateStudentAccessCode } from '@/lib/student-access-code';
 
 interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
@@ -920,7 +921,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (branchRootId) return query(collection(db, 'approval_requests'), where('branchId', '==', branchRootId));
     return null;
   }, [db, branchRootId, isAdmin, selectedUserIdForAdmin]));
-  const { data: students } = useCollection<Student>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'students'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
+  const { data: students } = useCollection<Student>(useMemoFirebase(() => {
+    if (!db || !branchRootId) return null;
+    if (currentUserProfile?.role === 'student' && currentUserProfile.studentId) {
+      return query(collection(db, 'students'), where(documentId(), '==', currentUserProfile.studentId));
+    }
+    return query(collection(db, 'students'), where('branchId', '==', branchRootId));
+  }, [db, branchRootId, currentUserProfile?.role, currentUserProfile?.studentId]));
   const { data: classFees } = useCollection<ClassFee>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'class_fees'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: feeStructures } = useCollection<FeeStructure>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fee_structures'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
   const { data: feeDiscounts } = useCollection<FeeDiscount>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'fee_discounts'), where('branchId', '==', branchRootId)) : null, [db, branchRootId]));
@@ -2266,7 +2273,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (db) await deleteDoc(doc(db, 'staff_profile_update_requests', id));
   }, [db]);
 
-  const addStudentsBatch = React.useCallback(async (ss: any[]) => { if (db && branchRootId) { const batch = writeBatch(db); ss.forEach(x => { const id = uuidv4(); batch.set(doc(db, 'students', id), { ...x, id, branchId: branchRootId }); }); await batch.commit(); } }, [db, branchRootId]);
+  const addStudentsBatch = React.useCallback(async (ss: any[]) => { if (db && branchRootId) { const batch = writeBatch(db); ss.forEach(x => { const id = uuidv4(); const studentAccessCode = x.studentAccessCode || generateStudentAccessCode(branchRootId, x.admissionNo); batch.set(doc(db, 'students', id), { ...x, id, branchId: branchRootId, studentAccessCode }); }); await batch.commit(); } }, [db, branchRootId]);
   const updateStudentsBatch = React.useCallback(async (updates: { id: string; data: Partial<Student> }[]) => {
     if (!db) return;
     for (let i = 0; i < updates.length; i += 400) {
@@ -2278,7 +2285,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       await batch.commit();
     }
   }, [db]);
-  const addStudent = React.useCallback(async (s: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'students', id), { ...s, id, branchId: branchRootId }); } }, [db, branchRootId]);
+  const addStudent = React.useCallback(async (s: any) => { if (db && branchRootId) { const id = uuidv4(); const studentAccessCode = s.studentAccessCode || generateStudentAccessCode(branchRootId, s.admissionNo); await setDoc(doc(db, 'students', id), { ...s, id, branchId: branchRootId, studentAccessCode }); } }, [db, branchRootId]);
   const updateStudent = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'students', id), u); }, [db]);
   
   const addFeeStructure = React.useCallback(async (d: any) => { if (db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'fee_structures', id), { ...d, id, branchId: branchRootId }); } }, [db, branchRootId]);

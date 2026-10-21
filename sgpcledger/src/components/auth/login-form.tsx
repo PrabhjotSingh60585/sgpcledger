@@ -91,6 +91,7 @@ import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
+import { getPortalLandingPath, isRoleAllowedForPortal } from '@/lib/portal-access';
 
 import { ROLE_PORTAL_DETAILS, INSTITUTION_CATEGORIES, EXTENDED_FEATURES, type RolePortalType } from '@/components/auth/login-constants';
 
@@ -302,6 +303,11 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       try {
         const offlineResult = await verifyOfflineCredentials(email, password);
         if (offlineResult.success && offlineResult.profile) {
+          if (!isRoleAllowedForPortal(activeRole, offlineResult.profile.role)) {
+            toast({ variant: 'destructive', title: 'Wrong Login Portal', description: 'This account is registered for a different portal.' });
+            setIsSubmitting(false);
+            return;
+          }
           clearLoginLockout(email);
           if (rememberMe) {
             localStorage.setItem('rememberedEmail', email);
@@ -417,6 +423,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       const userCredential = await signInWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
       const normalizedEmail = (user.email || email).trim().toLowerCase();
+      let authenticatedProfile: any = null;
 
       let is2faActive = false;
       let totpSecret: string | undefined = undefined;
@@ -428,6 +435,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
 
           if (userDocSnap.exists()) {
             const profile = userDocSnap.data();
+            authenticatedProfile = profile;
 
             // Save encrypted offline cache for field resilience
             try {
@@ -481,6 +489,17 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
         }
       }
 
+      if (!authenticatedProfile || !isRoleAllowedForPortal(activeRole, authenticatedProfile.role)) {
+        await import('firebase/auth').then(({ signOut }) => signOut(auth));
+        toast({
+          variant: 'destructive',
+          title: 'Wrong Login Portal',
+          description: `This account is registered as "${authenticatedProfile?.role || 'unknown'}". Please use the correct portal.`,
+        });
+        setIsSubmitting(false);
+        return;
+      }
+
       // Check if 2FA is explicitly enabled on this account
       if (is2faActive) {
         const config: TwoFactorChallengeConfig = {
@@ -511,7 +530,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
         description: 'Access granted to SGPC Institutional ERP.',
       });
       
-      router.push('/dashboard');
+      router.push(getPortalLandingPath(activeRole));
     } catch (error: any) {
       console.warn('Firebase primary sign-in attempt result:', error?.code || error?.message);
 
@@ -567,6 +586,11 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
 
       // If credentials matched verified reset password, grant immediate session!
       if (verifiedProfile) {
+        if (!isRoleAllowedForPortal(activeRole, verifiedProfile.role)) {
+          toast({ variant: 'destructive', title: 'Wrong Login Portal', description: 'This account is registered for a different portal.' });
+          setIsSubmitting(false);
+          return;
+        }
         // Guarantee genuine UID: If UID or branchId is an email address, resolve the true original branch profile
         if (!isGenuineUid(verifiedProfile.uid) || !isGenuineUid(verifiedProfile.branchId)) {
           const genuine = await resolveRealUserProfile(firestore, cleanEmail);
@@ -628,7 +652,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
           description: 'Access granted to SGPC Institutional ERP.',
         });
         
-        router.push('/dashboard');
+        router.push(getPortalLandingPath(activeRole));
         return;
       }
 
@@ -685,7 +709,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       description: 'Identity verified. Access granted to SGPC Institutional ERP.',
     });
     
-    router.push('/dashboard');
+    router.push(getPortalLandingPath(activeRole));
   };
 
   const handleTwoFactorCancel = () => {

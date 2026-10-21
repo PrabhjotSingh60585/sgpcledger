@@ -141,7 +141,7 @@ export type UserProfile = {
   photoURL?: string;
   signatureURL?: string;
   subheader?: string;
-  role?: 'superadmin' | 'super-admin' | 'admin' | 'executive' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff';
+  role?: 'superadmin' | 'super-admin' | 'admin' | 'executive' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff' | 'student';
   secondaryRole?: 'none' | 'superadmin' | 'admin' | 'executive' | 'branch' | 'user';
   designation?: string;
   staffCategory?: string;
@@ -154,6 +154,10 @@ export type UserProfile = {
   createdBy?: string;
   assignedPresetId?: string;
   signupCode?: string;
+  studentId?: string;
+  studentAccessCode?: string;
+  studentPasswordSet?: boolean;
+  mustSetStudentPassword?: boolean;
   signupRedeemedAt?: string;
   mustChangePassword?: boolean;
   isTemporaryPassword?: boolean;
@@ -1402,6 +1406,9 @@ export type Student = {
   photoUrl: string | null;
   status: 'Active' | 'Inactive';
   branchId: string;
+  studentAccessCode?: string;
+  portalUserId?: string;
+  portalPasswordSet?: boolean;
   stream?: string;
   rollNo?: string;
   rollNumber?: string;

@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, signInWithCustomToken } from 'firebase/auth';
 import { useAuth, useUser, firestore } from '@/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { GraduationCap, Mail, Lock, ShieldCheck, ArrowLeft, UserPlus, Building2, BookOpen, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,7 @@ import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib
 import Link from 'next/link';
 
 export default function StudentLoginPage() {
-  const [isLogin, setIsLogin] = useState(true);
+  const [isLogin] = useState(true);
   
   // Form fields
   const [email, setEmail] = useState('');
@@ -77,59 +77,26 @@ export default function StudentLoginPage() {
     setIsSubmitting(true);
 
     try {
-      if (isLogin) {
-        // LOGIN
-        const cred = await signInWithEmailAndPassword(auth, email, password);
-        const userRef = doc(firestore, 'users', cred.user.uid);
-        const snap = await getDoc(userRef);
-        if (!snap.exists()) {
-          // If no doc exists, create it
-          await setDoc(userRef, { role: 'student', email, createdAt: new Date().toISOString() });
-        } else {
-          const role = snap.data()?.role;
-          if (role !== 'student') {
-            await auth.signOut();
-            toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This email is associated with a staff account.' });
-            setIsSubmitting(false);
-            return;
-          }
-        }
-        handleRememberMeAndDeviceTrust({
-          portalKey: 'student',
-          email: email.trim().toLowerCase(),
-          password,
-          rememberMe,
-          trustDevice,
-        });
-        toast({ title: 'Login Successful', description: 'Welcome to the Student Portal.' });
-        router.push('/dashboard/student');
-      } else {
-        // SIGN UP
-        const cred = await createUserWithEmailAndPassword(auth, email, password);
-        await setDoc(doc(firestore, 'users', cred.user.uid), {
-          role: 'student',
-          email: email,
-          studentName: studentName,
-          branchCode: branchCode,
-          classId: classId,
-          section: section,
-          createdAt: new Date().toISOString()
-        });
-        handleRememberMeAndDeviceTrust({
-          portalKey: 'student',
-          email: email.trim().toLowerCase(),
-          password,
-          rememberMe,
-          trustDevice,
-        });
-        toast({ title: 'Account Created', description: 'Your student account has been created successfully.' });
-        router.push('/dashboard/student');
+      const code = email.trim().toUpperCase();
+      const response = await fetch('/api/auth/student-access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.error || 'Student access code could not be verified.');
+      if (result.customToken) {
+        await signInWithCustomToken(auth, result.customToken);
+        toast({ title: 'Code Verified', description: 'Welcome. Create your student portal password on the next screen.' });
+        router.push('/dashboard/student?setup=password');
+        return;
       }
+      if (!password) throw new Error('Enter your student portal password.');
+      await signInWithEmailAndPassword(auth, result.email, password);
+      handleRememberMeAndDeviceTrust({ portalKey: 'student', email: code, password, rememberMe, trustDevice });
+      toast({ title: 'Login Successful', description: 'Welcome to the Student Portal.' });
+      router.push('/dashboard/student');
     } catch (err: any) {
       console.error(err);
       toast({ 
         variant: 'destructive', 
-        title: isLogin ? 'Login Failed' : 'Sign Up Failed', 
+        title: 'Student Access Failed',
         description: err.message || 'Please check your details and try again.' 
       });
     } finally {
@@ -197,7 +164,7 @@ export default function StudentLoginPage() {
                   <GraduationCap className="h-3 w-3" />
                   <span>Student Portal</span>
                 </div>
-                <h1 className="text-3xl font-black text-white tracking-tight">{isLogin ? 'Student Login' : 'Student Sign Up'}</h1>
+                <h1 className="text-3xl font-black text-white tracking-tight">Student Login</h1>
                 <p className="text-white/40 text-xs font-semibold leading-relaxed">
                   Fee Payments · Timetable · Diary · Quizzes
                 </p>
@@ -207,7 +174,7 @@ export default function StudentLoginPage() {
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
               
-              {!isLogin && (
+              {false && (
                 <div className="space-y-4 mb-4">
                   <div className="space-y-2">
                     <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Student Full Name</Label>
@@ -284,16 +251,16 @@ export default function StudentLoginPage() {
               )}
 
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Email Address</Label>
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Student Access Code</Label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Mail className="h-4 w-4 text-white/30" />
                   </div>
                   <Input
                     name="username"
-                    type="email"
+                    type="text"
                     autoComplete="username"
-                    placeholder="student@example.com"
+                    placeholder="Code issued by your branch"
                     value={email}
                     onChange={e => setEmail(e.target.value)}
                     required
@@ -313,11 +280,11 @@ export default function StudentLoginPage() {
                   <Input
                     name="password"
                     type="password"
-                    autoComplete={isLogin ? 'current-password' : 'new-password'}
+                    autoComplete="current-password"
                     placeholder="••••••••"
                     value={password}
                     onChange={e => setPassword(e.target.value)}
-                    required
+                    required={false}
                     disabled={isSubmitting}
                     className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20 font-medium tracking-widest"
                     style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
@@ -360,35 +327,26 @@ export default function StudentLoginPage() {
               <div className="pt-2">
                 <Button
                   type="submit"
-                  disabled={isSubmitting || !email || !password}
+                  disabled={isSubmitting || !email}
                   className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
                   style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 50%, #2563eb 100%)', boxShadow: '0 8px 32px rgba(59,130,246,0.25)' }}
                 >
                   {isSubmitting ? (
                     <span className="flex items-center gap-2">
                       <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      {isLogin ? 'Logging in...' : 'Signing up...'}
+                      Verifying code...
                     </span>
                   ) : (
                     <span className="flex items-center gap-2">
-                      {isLogin ? <ShieldCheck className="h-4 w-4" /> : <UserPlus className="h-4 w-4" />}
-                      {isLogin ? 'Secure Login' : 'Create Account'}
+                      <ShieldCheck className="h-4 w-4" />
+                      Secure Login
                     </span>
                   )}
                 </Button>
               </div>
             </form>
 
-            <div className="mt-6 flex justify-center border-t border-white/5 pt-5">
-              <button 
-                type="button" 
-                onClick={() => setIsLogin(!isLogin)}
-                disabled={isSubmitting}
-                className="text-xs font-bold text-blue-400 hover:text-blue-300 transition-colors"
-              >
-                {isLogin ? "Don't have an account? Sign up" : "Already have an account? Log in"}
-              </button>
-            </div>
+            <p className="mt-6 border-t border-white/5 pt-5 text-center text-xs font-semibold text-white/40">Use the access code issued by your branch. First-time users create a password inside the portal.</p>
           </div>
         </div>
 

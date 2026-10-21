@@ -71,6 +71,9 @@ export default function StudentParentPortalPage() {
   const { toast } = useToast();
 
   const [userProfile, setUserProfile] = useState<any>(null);
+  const [portalPassword, setPortalPassword] = useState('');
+  const [portalPasswordConfirm, setPortalPasswordConfirm] = useState('');
+  const [isSavingPortalPassword, setIsSavingPortalPassword] = useState(false);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'receipts'>('receipts');
@@ -93,6 +96,31 @@ export default function StudentParentPortalPage() {
       });
     }
   }, [user]);
+
+  const needsPortalPassword = userProfile?.role === 'student' && userProfile?.studentPasswordSet !== true;
+
+  const handleSetPortalPassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!user || portalPassword.length < 8 || portalPassword !== portalPasswordConfirm) {
+      toast({ variant: 'destructive', title: 'Password not saved', description: 'Use at least 8 characters and make both passwords match.' });
+      return;
+    }
+    setIsSavingPortalPassword(true);
+    try {
+      const token = await user.getIdToken(true);
+      const response = await fetch('/api/auth/student-access', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'set-password', password: portalPassword }) });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.error || 'Unable to save password.');
+      setUserProfile((previous: any) => ({ ...previous, studentPasswordSet: true, mustSetStudentPassword: false }));
+      setPortalPassword('');
+      setPortalPasswordConfirm('');
+      toast({ title: 'Student Password Created', description: 'Use your branch access code and this password for future logins.' });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Password not saved', description: error?.message || 'Please try again.' });
+    } finally {
+      setIsSavingPortalPassword(false);
+    }
+  };
 
   // Find all students linked to this parent/account (Supports siblings!)
   const myStudents = useMemo(() => {
@@ -309,6 +337,21 @@ export default function StudentParentPortalPage() {
 
   return (
     <div className="space-y-6 md:space-y-8 animate-in fade-in duration-500 text-slate-900 dark:text-slate-100 max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
+      {needsPortalPassword && (
+        <Card className="rounded-3xl border-blue-300 bg-blue-50 shadow-lg dark:border-blue-900 dark:bg-blue-950/40">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-blue-900 dark:text-blue-100"><ShieldCheck className="h-5 w-5" /> Create your student portal password</CardTitle>
+            <CardDescription className="text-blue-800/70 dark:text-blue-200/70">Your branch access code has been verified. Set a private password for future access.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSetPortalPassword} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+              <Input type="password" value={portalPassword} onChange={(event) => setPortalPassword(event.target.value)} placeholder="New password (8+ characters)" minLength={8} required />
+              <Input type="password" value={portalPasswordConfirm} onChange={(event) => setPortalPasswordConfirm(event.target.value)} placeholder="Confirm password" minLength={8} required />
+              <Button type="submit" disabled={isSavingPortalPassword}>{isSavingPortalPassword ? 'Saving…' : 'Create Password'}</Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
       
       {/* 1. TOP HEADER & SIBLING / MULTI-STUDENT SELECTOR */}
       <div className="rounded-[2.5rem] bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 text-white shadow-2xl relative overflow-hidden border border-white/10 p-6 sm:p-8 lg:p-10">

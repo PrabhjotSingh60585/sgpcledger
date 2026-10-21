@@ -26,12 +26,14 @@ import { GlobalBroadcastBanner } from '@/components/layout/global-broadcast-bann
 import { ImmersiveModeProvider, useImmersiveMode } from '@/context/immersive-mode-context';
 import { LanguageProvider } from '@/context/language-context';
 import { isFeatureAuthorized } from '@/lib/permission-presets';
+import { normalizePortalRole } from '@/lib/portal-access';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const {
     currentUser,
     currentUserProfile,
     currentUserRole,
+    isExecutive,
     userPermissionOverrides,
     isProfileLoading,
     isSuperAdmin,
@@ -42,6 +44,41 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const [isCalculatorOpen, setIsCalculatorOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+
+  const portalRedirect = React.useMemo(() => {
+    if (isProfileLoading || !currentUserProfile || !pathname) return null;
+
+    const profileRole = normalizePortalRole(currentUserProfile.role);
+    const effectiveRole = isSuperAdmin
+      ? 'superadmin'
+      : isExecutive
+        ? 'executive'
+        : currentUserRole === 'admin'
+          ? 'admin'
+          : currentUserRole === 'branch'
+            ? 'branch'
+            : profileRole === 'student'
+              ? 'student'
+              : 'staff';
+
+    if (effectiveRole === 'student') {
+      return pathname === '/dashboard/student' ? null : '/dashboard/student';
+    }
+    if (pathname === '/dashboard/student') return '/dashboard';
+    if (pathname === '/dashboard/super-admin') {
+      return effectiveRole === 'superadmin' ? null : '/dashboard';
+    }
+    if (effectiveRole === 'superadmin') return '/dashboard/super-admin';
+    if (pathname === '/dashboard/executive') {
+      return effectiveRole === 'executive' ? null : '/dashboard';
+    }
+    if (effectiveRole === 'executive') return '/dashboard/executive';
+    return null;
+  }, [currentUserProfile, currentUserRole, isExecutive, isProfileLoading, isSuperAdmin, pathname]);
+
+  useEffect(() => {
+    if (portalRedirect && portalRedirect !== pathname) router.replace(portalRedirect);
+  }, [pathname, portalRedirect, router]);
 
   // Super Admin strict governance isolation: cannot access any operational routes (never applies to Central Admin iadesgpc@gmail.com)
   useEffect(() => {
@@ -325,6 +362,14 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       window.removeEventListener('mouseup', handleMouseUp);
     };
   }, [handleMouseMove, handleMouseUp]);
+
+  if (portalRedirect) {
+    return (
+      <div className="flex h-svh w-full items-center justify-center">
+        <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
+      </div>
+    );
+  }
 
   return (
     isStaffSlideHidden ? (

@@ -189,8 +189,10 @@ export function AddStudentDialog({
     try {
       const selectedR = transportRoutes?.find(r => r.id === data.transportRoute || r.routeName === data.transportRoute);
       const isEnrolled = data.transportRoute !== 'None' && Boolean(data.transportRoute);
+      const studentAccessCode = `STU-${String(currentUserProfile?.branchCode || currentUserProfile?.branchId || 'BRANCH').replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase()}-${String(data.admissionNo).replace(/[^a-z0-9]/gi, '').slice(-8).toUpperCase()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
       await addStudent({
         ...data,
+        studentAccessCode,
         photoUrl: photoPreview || null,
         status: 'Active',
         parentEmail: data.fatherEmail || data.email,
@@ -208,7 +210,7 @@ export function AddStudentDialog({
       });
 
       // Optional: Provision Portal User Login
-      if (data.createPortalAccount && data.loginPassword) {
+      if (false && data.createPortalAccount && data.loginPassword) {
         let authEmail = '';
         if (data.loginIdentifierType === 'phone') {
           const rawPhone = (data.phoneNumber || '').replace(/\D/g, '');
@@ -265,7 +267,7 @@ export function AddStudentDialog({
         }
       }
 
-      toast({ title: 'Admission Success', description: `Registry entry created for ${data.name}.` });
+      toast({ title: 'Admission Success', description: `Registry entry created. Student portal code: ${studentAccessCode}` });
       setOpen(false);
       form.reset();
       setPhotoPreview(null);
@@ -589,11 +591,11 @@ export function AddStudentDialog({
                             <div className="flex items-center gap-2">
                               <Lock className="h-5 w-5 text-orange-600" />
                               <h4 className="text-sm font-black uppercase tracking-wider text-slate-900">
-                                Create Student / Parent Portal User ID
+                                Student Portal Access Code
                               </h4>
                             </div>
                             <p className="text-xs text-muted-foreground">
-                              Provision an active login account immediately with phone number or email address and password.
+                              A unique access code is generated when this admission is saved. The student creates their own password on first access.
                             </p>
                           </div>
                           <FormField control={form.control} name="createPortalAccount" render={({ field }) => (
