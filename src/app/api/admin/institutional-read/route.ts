@@ -129,7 +129,7 @@ export async function GET(req: Request) {
 
       const pendingAdvances = advances.filter((record) => ['Pending', 'Draft', 'IN_SUMMARY', 'Returned for Correction'].includes(String(record.status || '')));
       const openExpenses = expenses.filter((record) => !['Approved', 'Rejected'].includes(String(record.status || '')));
-      const unpaidExpenses = expenses.filter((record) => record.paymentMode === 'To be Paid' || record.status !== 'Approved');
+      const unpaidExpenses = expenses.filter((record) => record.paymentMode === 'To be Paid' || !['Approved', 'Rejected'].includes(String(record.status || '')));
       const advanceAmount = advances.reduce((sum, record) => sum + Number(record.amount || 0), 0);
       const expenseAmount = expenses.reduce((sum, record) => sum + Number(record.amount || 0), 0);
       const payrollAmount = salaryRecords.reduce((sum, record) => sum + Number(record.netPayable ?? record.netSalary ?? 0), 0);
@@ -294,9 +294,20 @@ export async function GET(req: Request) {
       success: true,
       scope: branchFilter ? 'selected-branch' : 'admin-authorized-branches',
       branchCount: branchSummaries.length,
-      branches: branchSummaries.map(({ recentRecords: _recentRecords, approvalRequests: _approvalRequests, workflowDefinitions: _workflowDefinitions, ...branch }) => branch),
-      approvalRequests: branchSummaries.flatMap((branch) => branch.approvalRequests),
-      workflowDefinitions: branchSummaries.flatMap((branch) => branch.workflowDefinitions),
+      branches: branchSummaries.map((branch) => ({
+        branchId: branch.branchId,
+        branchIdentifiers: branch.branchIdentifiers,
+        branchName: branch.branchName,
+        status: branch.status,
+        counts: branch.counts,
+        totals: branch.totals,
+      })),
+      approvalRequests: Array.from(new Map(
+        branchSummaries.flatMap((branch) => branch.approvalRequests).map((request) => [String(request.id), request])
+      ).values()),
+      workflowDefinitions: Array.from(new Map(
+        branchSummaries.flatMap((branch) => branch.workflowDefinitions).map((workflow) => [String(workflow.id), workflow])
+      ).values()),
       totals: branchSummaries.reduce((totals, branch) => ({
         advances: totals.advances + branch.totals.advances,
         expenses: totals.expenses + branch.totals.expenses,
