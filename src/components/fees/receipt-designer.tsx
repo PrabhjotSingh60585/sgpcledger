@@ -1,35 +1,75 @@
 'use client';
 
 import * as React from 'react';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase/provider';
+import { useData } from '@/context/data-context';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Save, FileText, AlignLeft, CheckCircle2 } from 'lucide-react';
+import { Save, FileText, AlignLeft, CheckCircle2, Loader2 } from 'lucide-react';
 
 export function ReceiptDesigner() {
+    const db = useFirestore();
+    const { currentUser } = useData();
     const [settings, setSettings] = React.useState({
         showGuardian: true,
         showArrears: true,
         showContactInfo: true,
+        showAdmissionNo: true,
+        showPaymentMode: true,
+        showAmountInWords: true,
+        showSignature: true,
         showWatermark: false,
-        customHeader: 'SGPC Institutional Financial Registry',
+        customHeader: 'Baba Ajapal Singh Khalsa Public School',
+        schoolAddress: 'Alhoran Gate, Nabha',
+        schoolPhone: '6239760585',
+        receiptPrefix: 'REC',
+        paperSize: 'A5 Landscape',
+        copies: '2',
         customFooter: 'Thank you for your timely payment. This is a computer generated receipt.',
         logoUrl: '',
     });
 
     const [isSaving, setIsSaving] = React.useState(false);
     const [saved, setSaved] = React.useState(false);
+    const [loadError, setLoadError] = React.useState('');
 
-    const handleSave = () => {
+    React.useEffect(() => {
+        if (!db) return;
+        let active = true;
+        getDoc(doc(db, 'system_settings', 'fee_receipt_template')).then(snapshot => {
+            if (active && snapshot.exists()) setSettings(previous => ({ ...previous, ...snapshot.data() }));
+        }).catch(error => {
+            if (active) setLoadError(error?.message || 'Could not load saved receipt template.');
+        });
+        return () => { active = false; };
+    }, [db]);
+
+    const handleSave = async () => {
+        if (!db) {
+            setLoadError('Database is not ready. Please retry.');
+            return;
+        }
         setIsSaving(true);
-        setTimeout(() => {
-            setIsSaving(false);
+        setLoadError('');
+        try {
+            await setDoc(doc(db, 'system_settings', 'fee_receipt_template'), {
+                ...settings,
+                copies: Math.max(1, Math.min(4, Number(settings.copies) || 1)),
+                updatedAt: new Date().toISOString(),
+                updatedBy: currentUser?.uid || '',
+            }, { merge: true });
             setSaved(true);
             setTimeout(() => setSaved(false), 3000);
-            // In a real app, save to Firestore settings collection here
-        }, 800);
+        } catch (error: any) {
+            setLoadError(error?.message || 'Could not save receipt template.');
+        } finally {
+            setIsSaving(false);
+        }
     };
 
     return (
