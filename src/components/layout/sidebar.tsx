@@ -62,6 +62,7 @@ import {
   Contact,
   Ticket,
   ScrollText,
+  FileText,
   Clock,
   Mail,
   ShieldAlert,
