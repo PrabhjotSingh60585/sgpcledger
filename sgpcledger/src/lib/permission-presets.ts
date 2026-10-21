@@ -402,6 +402,10 @@ export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
       canAccessSettings: true,
       canManageNotifications: true,
       canViewLeaveHistory: true,
+      // Staff self-service: view own dossier and submit profile updates for approval.
+      canRequestStaffProfileUpdates: true,
+      // General staff may submit their own leave requests; approval remains with authorized managers.
+      canApplyForLeave: true,
       canManageBills: false,
       canManageSalary: false,
       canManageAdvances: false,
