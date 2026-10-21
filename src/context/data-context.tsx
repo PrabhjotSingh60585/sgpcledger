@@ -572,7 +572,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (isSuperAdmin) return false;
 
     // Explicit Branch role always wins over display-name/designation heuristics.
-    if (currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'branch_manager') {
+    if (
+      currentUserProfile?.role === 'branch' ||
+      currentUserProfile?.role === 'branch_manager' ||
+      cleanUserEmail === 'babaajapalsingh@gmail.com' ||
+      cleanProfileEmail === 'babaajapalsingh@gmail.com'
+    ) {
       return false;
     }
 
@@ -588,9 +593,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   
   const isBranch = React.useMemo(() => {
     if (isSuperAdmin || isAdmin || isExecutive) return false;
-    // Branch status must come from the actual assigned role, not an email alias.
+    // Baba Ajapal Singh's account is an explicitly designated Branch account.
+    const cleanUserEmail = (user?.email || '').toLowerCase().trim();
+    const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     return currentUserProfile?.role === 'branch' ||
-      currentUserProfile?.role === 'branch_manager';
+      currentUserProfile?.role === 'branch_manager' ||
+      cleanUserEmail === 'babaajapalsingh@gmail.com' ||
+      cleanProfileEmail === 'babaajapalsingh@gmail.com';
   }, [currentUserProfile, isSuperAdmin, isAdmin, isExecutive, user]);
   
   const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'executive' | 'branch' | 'user' => 
