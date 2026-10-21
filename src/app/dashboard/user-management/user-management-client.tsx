@@ -502,11 +502,16 @@ export function UserManagementClient() {
 
       const isAdminAcc =
         !isSuper &&
-        (u.role === 'admin' || cleanUEmail === 'iadesgpc@gmail.com');
+        (
+          u.role === 'admin' ||
+          cleanUEmail === 'iadesgpc@gmail.com' ||
+          cleanUEmail === 'babaajapalsingh@gmail.com' ||
+          cleanUEmail === 'babaajapalsingh@gamil.com'
+        );
 
+      // Never infer Branch role from the Baba Ajapal Admin email alias.
       const isBranchAcc =
-        !isSuper && !isAdminAcc &&
-        (u.role === 'branch' || cleanUEmail === 'babaajapalsingh@gmail.com' || cleanUEmail === 'babaajapalsingh@gamil.com');
+        !isSuper && !isAdminAcc && u.role === 'branch';
 
       const resolvedSystemRole: 'superadmin' | 'admin' | 'branch' | 'user' = isSuper
         ? 'superadmin'
