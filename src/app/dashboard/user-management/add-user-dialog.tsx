@@ -521,7 +521,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             </div>
             <div>
               <DialogTitle className="text-2xl font-black tracking-tight text-foreground">
-                {isAdmin ? 'Onboard Branch or Staff' : 'Invite Staff Member'}
+                {isAdmin ? 'Onboard Branch User' : isSuperAdmin ? 'Provision Portal Account' : 'Invite Staff Member'}
               </DialogTitle>
               <DialogDescription className="text-xs font-medium text-muted-foreground mt-1">
                 {isAdmin
