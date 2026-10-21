@@ -1,6 +1,8 @@
 'use client';
 
 import * as React from 'react';
+import { doc, getDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase/provider';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -62,10 +64,43 @@ interface PrintReceiptDialogProps {
 }
 
 export function PrintReceiptDialog({ open, onOpenChange, receipt, student, studentClass }: PrintReceiptDialogProps) {
+    const db = useFirestore();
     const [pageSize, setPageSize] = React.useState('A5 Landscape');
     const [template, setTemplate] = React.useState('Standard');
     const [showLogo, setShowLogo] = React.useState(false);
     const [copies, setCopies] = React.useState(2);
+    const [receiptSettings, setReceiptSettings] = React.useState<any>({
+        customHeader: 'Baba Ajapal Singh Khalsa Public School',
+        schoolAddress: 'Alhoran Gate, Nabha',
+        schoolPhone: '6239760585',
+        customFooter: 'Thank you for your timely payment. This is a computer generated receipt.',
+        logoUrl: '',
+        showGuardian: true,
+        showContactInfo: true,
+        showAdmissionNo: true,
+        showPaymentMode: true,
+        showAmountInWords: true,
+        showSignature: true,
+        showArrears: true,
+        showWatermark: false,
+        paperSize: 'A5 Landscape',
+        copies: 2,
+    });
+
+    React.useEffect(() => {
+        if (!db || !open) return;
+        let active = true;
+        getDoc(doc(db, 'system_settings', 'fee_receipt_template')).then(snapshot => {
+            if (!active || !snapshot.exists()) return;
+            const saved = snapshot.data();
+            setReceiptSettings((previous: any) => ({ ...previous, ...saved }));
+            const savedPaper = saved.paperSize === '80mm' ? 'Thermal' : saved.paperSize;
+            if (savedPaper) setPageSize(savedPaper);
+            if (saved.copies != null) setCopies(Math.max(1, Math.min(4, Number(saved.copies) || 1)));
+            setShowLogo(Boolean(saved.logoUrl));
+        }).catch(() => {});
+        return () => { active = false; };
+    }, [db, open]);
 
     const handlePrint = () => {
         if (!receipt || !student) return;
@@ -93,7 +128,7 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
         `).join('');
 
         const logoHtml = showLogo 
-            ? `<div style="text-align: center; margin-bottom: 10px;"><img src="https://ui-avatars.com/api/?name=BA&background=f97316&color=fff&rounded=true&size=64" alt="Logo" style="height: 50px; width: 50px;" /></div>` 
+            ? `<div style="text-align: center; margin-bottom: 10px;"><img src="${receiptSettings.logoUrl || 'https://ui-avatars.com/api/?name=SGPC&background=f97316&color=fff&rounded=true&size=64'}" alt="Institution Logo" style="height: 50px; max-width: 100px; object-fit: contain;" /></div>` 
             : '';
 
         const getCopyHtml = (copyType: string) => `
@@ -103,21 +138,22 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
                 </div>
                 ${logoHtml}
                 <div style="text-align: center; margin-bottom: 20px;">
-                    <h2 style="margin: 0; font-size: ${template === 'Detailed' ? '16pt' : '14pt'}; font-weight: 900; color: #0f172a;">Baba Ajapal Singh Khalsa Public</h2>
-                    <h2 style="margin: 0; font-size: ${template === 'Detailed' ? '16pt' : '14pt'}; font-weight: 900; color: #0f172a;">School, Nabha</h2>
-                    <p style="margin: 5px 0 0; font-size: 9pt;">Alhoran Gate, Nabha</p>
-                    <p style="margin: 2px 0 0; font-size: 9pt;">Contact: 6239760585</p>
+                    <h2 style="margin: 0; font-size: ${template === 'Detailed' ? '16pt' : '14pt'}; font-weight: 900; color: #0f172a;">${receiptSettings.customHeader || 'Institution Fee Receipt'}</h2>
+                    <p style="margin: 5px 0 0; font-size: 9pt;">${receiptSettings.schoolAddress || ''}</p>
+                    <p style="margin: 2px 0 0; font-size: 9pt;">Contact: ${receiptSettings.schoolPhone || ''}</p>
                 </div>
                 <div style="display: flex; justify-content: space-between; font-size: 9pt; margin-bottom: 15px; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px;">
                     <div>
                         <p style="margin: 3px 0;"><b>Rec No:</b> ${receipt.receiptNo}</p>
                         <p style="margin: 3px 0;"><b>Student:</b> ${student.name}</p>
+                        ${receiptSettings.showGuardian ? `<p style="margin: 3px 0;"><b>Father/Guardian:</b> ${student.fatherName || student.guardianName || '—'}</p>` : ''}
                         <p style="margin: 3px 0;"><b>Class:</b> ${studentClass?.name || 'N/A'}</p>
+                        ${receiptSettings.showContactInfo ? `<p style="margin: 3px 0;"><b>Contact:</b> ${student.phoneNumber || '—'}</p>` : ''}
                     </div>
                     <div style="text-align: right;">
                         <p style="margin: 3px 0;"><b>Date:</b> ${format(new Date(receipt.receivedOn), 'dd/MM/yyyy')}</p>
-                        <p style="margin: 3px 0;"><b>Adm No:</b> ${student.admissionNo}</p>
-                        ${template === 'Detailed' ? `<p style="margin: 3px 0;"><b>Mode:</b> ${receipt.paymentMode || 'Cash'}</p>` : ''}
+                        ${receiptSettings.showAdmissionNo ? `<p style="margin: 3px 0;"><b>Adm No:</b> ${student.admissionNo}</p>` : ''}
+                        ${receiptSettings.showPaymentMode ? `<p style="margin: 3px 0;"><b>Mode:</b> ${receipt.paymentMode || 'Cash'}</p>` : ''}
                     </div>
                 </div>
                 <table style="width: 100%; border-collapse: collapse; font-size: 9pt; margin-bottom: 15px;">
@@ -141,16 +177,13 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
                     </tfoot>
                 </table>
                 <div style="font-size: 9pt; margin-top: 10px;">
-                    <p style="margin: 3px 0;"><b>In Words:</b> ${numberToWords(receipt.amount)}</p>
+                    ${receiptSettings.showAmountInWords ? `<p style="margin: 3px 0;"><b>In Words:</b> ${numberToWords(receipt.amount)}</p>` : ''}
+                    ${receiptSettings.showArrears && Number((receipt as any).arrearsBalance || 0) > 0 ? `<p style="margin: 3px 0;"><b>Outstanding arrears:</b> ${currencyFormatter.format(Number((receipt as any).arrearsBalance))}</p>` : ''}
                     ${receipt.narration ? `<p style="margin: 3px 0;"><b>Notes:</b> ${receipt.narration}</p>` : ''}
                 </div>
                 <div style="margin-top: 40px; display: flex; justify-content: space-between; align-items: flex-end;">
-                    <div style="font-size: 8pt; color: #64748b; font-style: italic;">
-                        Computer generated receipt.
-                    </div>
-                    <div style="text-align: center; border-top: 1px solid #000; width: 150px; padding-top: 5px; font-size: 9pt; font-weight: bold;">
-                        Authorised Signatory
-                    </div>
+                    <div style="font-size: 8pt; color: #64748b; font-style: italic;">${receiptSettings.customFooter || 'Computer generated receipt.'}</div>
+                    ${receiptSettings.showSignature ? `<div style="text-align: center; border-top: 1px solid #000; width: 150px; padding-top: 5px; font-size: 9pt; font-weight: bold;">Authorised Signatory</div>` : ''}
                 </div>
             </div>
         `;
