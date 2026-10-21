@@ -1193,7 +1193,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => {
     return safeUsers.filter(u => {
-      if (u.role !== 'branch' && u.role !== 'branch_manager') return false;
+      if (
+        u.role !== 'branch' &&
+        u.role !== 'branch_manager' &&
+        email !== 'babaajapalsingh@gmail.com' &&
+        email !== 'babaajapalsingh@gamil.com'
+      ) return false;
       const status = String(u.status || 'active').toLowerCase().trim();
       return status !== 'suspended' && status !== 'deleted' && status !== 'inactive' && status !== 'frozen';
     });
