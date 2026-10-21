@@ -27,6 +27,7 @@ import { ImmersiveModeProvider, useImmersiveMode } from '@/context/immersive-mod
 import { LanguageProvider } from '@/context/language-context';
 import { isFeatureAuthorized } from '@/lib/permission-presets';
 import { normalizePortalRole } from '@/lib/portal-access';
+import { GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const {
@@ -35,6 +36,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     currentUserRole,
     isExecutive,
     userPermissionOverrides,
+    branchPermissionBoundaries,
     isProfileLoading,
     isSuperAdmin,
   } = useData();
@@ -131,16 +133,43 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }, [pathname, searchParams]);
 
   const isStaffSlideHidden = React.useMemo(() => {
-    if (currentUserRole !== 'user') return false;
-    if (!staffSlideForRoute) return false;
+    if (!staffSlideForRoute || isProfileLoading || isSuperAdmin || currentUserRole === 'admin' || isExecutive) return false;
+
+    const role = String(currentUserRole || currentUserProfile?.role || '').toLowerCase();
+    const isBranchAccount = role === 'branch' || role === 'branch_manager';
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
     const empId = currentUserProfile?.employeeId;
-
     const candidateIds = [uid, linkedEmpId, empId].filter(Boolean) as string[];
+
+    // First apply the Admin-defined branch ceiling to BOTH Branch and Staff.
+    // The boundary is keyed by granular module IDs, not always by sidebar feature IDs.
+    const branchKeys = [
+      currentUserProfile?.branchId,
+      currentUserProfile?.branchCode,
+      (currentUserProfile as any)?.branchUid,
+      ...(isBranchAccount ? [uid, currentUserProfile?.uid] : []),
+    ].filter(Boolean).map((value) => String(value));
+    let effectiveBoundary: any = null;
+    for (const key of branchKeys) {
+      if (branchPermissionBoundaries[key]) {
+        effectiveBoundary = branchPermissionBoundaries[key];
+        break;
+      }
+    }
+    const module = GRANULAR_SYSTEM_MODULES.find((item) => item.featureId === staffSlideForRoute);
+    const boundaryKey = module?.id || staffSlideForRoute;
+    const moduleBoundary = effectiveBoundary?.[boundaryKey] || effectiveBoundary?.[staffSlideForRoute];
+    if (moduleBoundary && !Object.values(moduleBoundary).some((permission: any) => permission?.read === true)) {
+      return true;
+    }
+
+    // Branch access is controlled by the Admin boundary. Staff access is further limited
+    // by the branch's per-user slide assignment and explicit operational duties.
+    if (isBranchAccount) return false;
+    if (role !== 'user' && role !== 'staff') return false;
     if (candidateIds.length === 0) return true;
 
-    // 1. Explicit override takes precedence across any associated user/employee ID
     let override: boolean | undefined = undefined;
     for (const id of candidateIds) {
       if (userPermissionOverrides[id]?.[staffSlideForRoute] !== undefined) {
@@ -148,18 +177,16 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         break;
       }
     }
-
     if (override === false) return true;
     if (override === true) return false;
 
-    // 2. Operational duty authorization (fail-closed: must be explicitly authorized)
     const isPermitted = isFeatureAuthorized(
       staffSlideForRoute,
       currentUserProfile?.designation || currentUserRole,
       currentUserProfile?.assignedDuties
     );
     return !isPermitted;
-  }, [currentUserRole, staffSlideForRoute, currentUser?.uid, currentUserProfile, userPermissionOverrides]);
+  }, [currentUserRole, staffSlideForRoute, currentUser?.uid, currentUserProfile, userPermissionOverrides, branchPermissionBoundaries, isProfileLoading, isSuperAdmin, isExecutive]);
 
   useEffect(() => {
     if (!isProfileLoading && isStaffSlideHidden) {
