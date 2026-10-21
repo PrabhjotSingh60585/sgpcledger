@@ -690,6 +690,14 @@ service cloud.firestore {
       allow delete: if belongsToBranch(resource.data.branchId) || isAdmin();
     }
 
+    match /academic_exam_results/{resultId} {
+      allow read: if canReadBranch(resource.data.branchId);
+      allow create: if belongsToBranch(request.resource.data.branchId);
+      allow update: if belongsToBranch(resource.data.branchId) &&
+        request.resource.data.branchId == resource.data.branchId;
+      allow delete: if belongsToBranch(resource.data.branchId) || isAdmin();
+    }
+
     // --- Hardware & Utility Hubs ---
 
     match /biometricData/{docId} {
