@@ -76,7 +76,7 @@ import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
 import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
-import { checkGranularPermission, getDefaultBranchBoundary } from '@/lib/granular-permissions';
+import { checkGranularPermission, GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
@@ -127,7 +127,8 @@ export function AppSidebar() {
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const isAdmin = effectiveRole === 'admin';
-  const isBranch = effectiveRole === 'branch';
+  // Branch manager is an alias used by older/provisioned accounts; treat it exactly like Branch.
+  const isBranch = effectiveRole === 'branch' || effectiveRole === 'branch_manager';
   const isExecutive = effectiveRole === 'executive';
   const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 
@@ -735,15 +736,18 @@ export function AppSidebar() {
     }
 
     // Check Admin Branch Boundary Ceiling: If Admin revoked read access on the branch ceiling, hide module immediately
-    if (featureId && !isAdmin && !isSuperAdmin) {
+    if (featureId && !isAdmin && !isSuperAdmin && !isExecutive) {
       const branchCand = [
+        // Admin boundaries may be keyed by the branch account UID, branchId, or branchCode.
+        currentUser?.uid,
+        currentUserProfile?.uid,
         currentUserProfile?.branchId,
         currentUserProfile?.branchCode,
         currentUserProfile?.email,
         currentUser?.email,
       ].filter(Boolean) as string[];
 
-      let effectiveBoundary: ReturnType<typeof getDefaultBranchBoundary> | null = null;
+      let effectiveBoundary: any = null;
       for (const bCand of branchCand) {
         if (branchPermissionBoundaries[bCand]) {
           effectiveBoundary = branchPermissionBoundaries[bCand];
@@ -751,16 +755,18 @@ export function AppSidebar() {
         }
       }
 
-      // Protected branch and staff navigation fails closed until Admin grants a boundary.
-      if (!effectiveBoundary) return null;
-
-      // If branch ceiling explicitly revoked read for this module, hide it
-      if (effectiveBoundary[featureId]) {
-        const anyReadAllowed = Object.values(effectiveBoundary[featureId]).some((sub) => sub.read === true);
-        if (!anyReadAllowed) {
-          return null;
-        }
+      // Granular boundaries apply to mapped operational modules. Slide-only modules are
+      // governed by explicit Admin/Branch slide assignments below.
+      const boundaryModule = GRANULAR_SYSTEM_MODULES.find((module) => module.featureId === featureId);
+      if (boundaryModule) {
+        if (!effectiveBoundary) return null;
+        const moduleBoundary = effectiveBoundary[boundaryModule.id] || effectiveBoundary[featureId];
+        if (!moduleBoundary || !Object.values(moduleBoundary).some((sub: any) => sub?.read === true)) return null;
       }
+
+      // A Branch must have an explicit Admin grant for the slide; role defaults alone
+      // must never reveal every slide in the Branch portal.
+      if (isBranch && override !== true) return null;
     }
 
     if (override === true) {

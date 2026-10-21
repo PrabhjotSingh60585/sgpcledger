@@ -26,8 +26,8 @@ import { GlobalBroadcastBanner } from '@/components/layout/global-broadcast-bann
 import { ImmersiveModeProvider, useImmersiveMode } from '@/context/immersive-mode-context';
 import { LanguageProvider } from '@/context/language-context';
 import { isFeatureAuthorized } from '@/lib/permission-presets';
-import { checkGranularPermission } from '@/lib/granular-permissions';
 import { normalizePortalRole } from '@/lib/portal-access';
+import { GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const {
@@ -57,7 +57,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         ? 'executive'
         : currentUserRole === 'admin'
           ? 'admin'
-          : currentUserRole === 'branch'
+          : (currentUserRole === 'branch' || currentUserRole === 'branch_manager' || profileRole === 'branch' || profileRole === 'branch_manager')
             ? 'branch'
             : profileRole === 'student'
               ? 'student'
@@ -133,66 +133,60 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }, [pathname, searchParams]);
 
   const isStaffSlideHidden = React.useMemo(() => {
-    if (currentUserRole !== 'user' && currentUserRole !== 'branch') return false;
-    if (!staffSlideForRoute) return false;
+    if (!staffSlideForRoute || isProfileLoading || isSuperAdmin || currentUserRole === 'admin' || isExecutive) return false;
+
+    const role = String(currentUserProfile?.role || currentUserRole || '').toLowerCase();
+    const isBranchAccount = role === 'branch' || role === 'branch_manager';
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
     const empId = currentUserProfile?.employeeId;
-
     const candidateIds = [uid, linkedEmpId, empId].filter(Boolean) as string[];
-    if (candidateIds.length === 0) return true;
 
-    // 1. Explicit override takes precedence across any associated user/employee ID
-    let override: boolean | undefined = undefined;
+    // Find the explicit slide assignment. A Branch requires an Admin grant; Staff
+    // requires a Branch grant (or a recognized assigned duty for legacy setups).
+    let override: boolean | undefined;
     for (const id of candidateIds) {
       if (userPermissionOverrides[id]?.[staffSlideForRoute] !== undefined) {
         override = userPermissionOverrides[id][staffSlideForRoute];
         break;
       }
     }
-
     if (override === false) return true;
 
-    const moduleByFeature: Record<string, string> = {
-      salary: 'salary', leave: 'leaves', staff_dossiers: 'hr', procurement: 'procurement',
-      inventory: 'inventory', accounts: 'finance', advance: 'finance', fleet: 'fleet',
-      fee: 'fees', budgets: 'finance', grant: 'finance', communication: 'communications',
-      workflows: 'procurement', report: 'finance', timetable: 'academics', digital_diary: 'academics',
-      academic_planner: 'academics', e_learning: 'academics', batch_modules: 'academics',
-      student_ranking: 'academics', id_cards: 'academics', bus_pass: 'academics', certificates: 'academics',
-    };
-    const moduleId = moduleByFeature[staffSlideForRoute];
-    const branchCandidates = [
+    // Admin's granular boundary caps mapped operational modules for both Branch and Staff.
+    // Slide-only features use the explicit slide assignment above.
+    const branchKeys = [
       currentUserProfile?.branchId,
       currentUserProfile?.branchCode,
-      currentUserProfile?.email,
-      currentUser?.email,
-    ].filter(Boolean) as string[];
-    const branchBoundary = branchCandidates
-      .map((candidate) => branchPermissionBoundaries[candidate])
-      .find(Boolean);
+      (currentUserProfile as any)?.branchUid,
+      ...(isBranchAccount ? [uid, currentUserProfile?.uid] : []),
+    ].filter(Boolean).map((value) => String(value));
+    let effectiveBoundary: any = null;
+    for (const key of branchKeys) {
+      if (branchPermissionBoundaries[key]) {
+        effectiveBoundary = branchPermissionBoundaries[key];
+        break;
+      }
+    }
+    const module = GRANULAR_SYSTEM_MODULES.find((item) => item.featureId === staffSlideForRoute);
+    if (module) {
+      if (!effectiveBoundary) return true;
+      const moduleBoundary = effectiveBoundary[module.id] || effectiveBoundary[staffSlideForRoute];
+      if (!moduleBoundary || !Object.values(moduleBoundary).some((permission: any) => permission?.read === true)) {
+        return true;
+      }
+    }
 
-    if (!branchBoundary) return true;
-    if (moduleId && !checkGranularPermission({
-      moduleId,
-      action: 'read',
-      userRole: currentUserRole,
-      userDesignation: currentUserProfile?.designation,
-      userGranularPermissions: currentUserProfile?.granularPermissions,
-      assignedDuties: currentUserProfile?.assignedDuties,
-      branchBoundaries: branchBoundary,
-    }) && override !== true) return true;
-
+    if (isBranchAccount) return override !== true;
     if (override === true) return false;
 
-    // 2. Operational duty authorization (fail-closed: must be explicitly authorized)
     const isPermitted = isFeatureAuthorized(
       staffSlideForRoute,
       currentUserProfile?.designation || currentUserRole,
       currentUserProfile?.assignedDuties
     );
     return !isPermitted;
-  }, [branchPermissionBoundaries, currentUserRole, staffSlideForRoute, currentUser?.uid, currentUser?.email, currentUserProfile, userPermissionOverrides]);
+  }, [currentUserRole, staffSlideForRoute, currentUser?.uid, currentUserProfile, userPermissionOverrides, branchPermissionBoundaries, isProfileLoading, isSuperAdmin, isExecutive]);
 
   useEffect(() => {
     if (!isProfileLoading && isStaffSlideHidden) {
