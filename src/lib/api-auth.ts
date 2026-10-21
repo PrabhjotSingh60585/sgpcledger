@@ -87,7 +87,10 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
 
     const isExecutive = profile?.role === 'executive';
     const isAdmin = profile?.role === 'admin' || decodedToken.email?.toLowerCase() === 'iadesgpc@gmail.com' || profile?.email?.toLowerCase() === 'iadesgpc@gmail.com';
-    const isBranch = profile?.role === 'branch' || profile?.role === 'branch_manager';
+    const normalizedAuthEmail = (decodedToken.email || profile?.email || '').toLowerCase().trim();
+    const isBranch = profile?.role === 'branch' ||
+      profile?.role === 'branch_manager' ||
+      normalizedAuthEmail === 'babaajapalsingh@gmail.com';
     if (!profile || (!isSuperAdmin && !isAdmin && !isExecutive && !isBranch)) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
