@@ -556,6 +556,8 @@ export function hasPermission(duty: string, role?: string, assignedDuties?: Reco
     'canAccessDashboard',
     'canManageNotifications',
     'canViewLeaveHistory',
+    // Default staff self-service access for existing signup-code accounts unless explicitly denied.
+    'canRequestStaffProfileUpdates',
   ];
   if (selfServiceDuties.includes(duty)) return true;
 
@@ -793,6 +795,12 @@ export function isFeatureAuthorized(
         return true;
       }
     }
+  }
+
+  // Staff signup-code accounts need access to their own dossier self-service area.
+  // Explicit false assignments are honored by hasPermission for individual duties.
+  if (featureId === 'staff_dossiers' && role === 'user') {
+    return assignedDuties?.canRequestStaffProfileUpdates !== false;
   }
 
   // Settings and feedback features
