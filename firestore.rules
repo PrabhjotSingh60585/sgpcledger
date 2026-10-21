@@ -152,7 +152,10 @@ service cloud.firestore {
     // System settings are readable by authenticated clients. Admin owns permission
     // governance; Super Admin cannot edit role/branch permission controls.
     match /system_settings/{settingId} {
-      allow read: if isSignedIn();
+      allow read: if isSignedIn() && (
+        !(settingId in ['user_permission_overrides', 'branch_permission_boundaries']) ||
+        isAdmin() || isBranch() || isExecutive()
+      );
       allow create: if isSignedIn() &&
         settingId != 'user_permission_overrides' &&
         settingId != 'branch_permission_boundaries' &&
@@ -211,25 +214,12 @@ service cloud.firestore {
       allow get: if isSignedIn() && (
         request.auth.uid == userId ||
         isSuperAdmin() ||
-        (
-          isAdmin() &&
-          (
-            resource.data.adminId == request.auth.uid ||
-            resource.data.get('createdBy', '') == request.auth.uid
-          )
-        ) ||
-        (
-          isBranchOwnerForBranch(userId) ||
-          isBranchOwnerOfUser(resource.data)
-        )
+        isAdmin() ||
+        isBranchOwnerForBranch(userId) ||
+        isBranchOwnerOfUser(resource.data)
       );
-      allow list: if isSuperAdmin() || (
-        isAdmin() && (
-          resource.data.adminId == request.auth.uid ||
-          resource.data.get('createdBy', '') == request.auth.uid ||
-          resource.data.get('role', '') == 'branch'
-        )
-      ) || (
+      // Admin needs the institution-wide user directory to administer Branch and Staff permissions.
+      allow list: if isSuperAdmin() || isAdmin() || (
         isBranch() &&
         isBranchOwnerOfUser(resource.data)
       );
