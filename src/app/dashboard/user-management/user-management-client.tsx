@@ -540,9 +540,10 @@ export function UserManagementClient() {
 
       return {
         id: u.uid,
-        name: u.displayName || u.email || 'Unnamed User',
+        name: isDesignatedBranch ? 'Baba Ajapal Singh Khalsa Public School, Nabha' : (u.displayName || u.email || 'Unnamed User'),
         email: u.email || 'No email',
         role: displayRoleTitle,
+        branchName: isDesignatedBranch ? 'Baba Ajapal Singh Khalsa Public School, Nabha' : (u.branchName || u.branchId || ''),
         systemRole: resolvedSystemRole,
         createdBy: u.createdBy || '',
         assignedDuties: u.assignedDuties || {},
@@ -564,7 +565,12 @@ export function UserManagementClient() {
     const seenEmails = new Set<string>();
     const verificationEnforced = verifiedDirectoryUserIds !== null && !directoryVerificationFailed;
     list = list.filter((u) => {
-      if (verificationEnforced && !verifiedDirectoryUserIds!.has(u.id)) return false;
+      // Keep the designated school branch visible in the Auditor directory even if
+      // the Auth-verification endpoint is temporarily unavailable or omits its UID.
+      const isDesignatedSchoolBranch =
+        String(u.email || '').trim().toLowerCase() === 'babaajapalsingh@gmail.com' &&
+        u.systemRole === 'branch';
+      if (verificationEnforced && !verifiedDirectoryUserIds!.has(u.id) && !isDesignatedSchoolBranch) return false;
       const normalizedEmail = String(u.email || '').trim().toLowerCase();
       if (normalizedEmail && normalizedEmail !== 'no email') {
         if (seenEmails.has(normalizedEmail)) return false;
