@@ -32,6 +32,8 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
+import { doc, updateDoc } from 'firebase/firestore';
+import { firestore } from '@/firebase';
 import { AddStudentDialog } from '@/components/fees/add-student-dialog';
 import { EditStudentDialog } from '@/components/fees/edit-student-dialog';
 import { ImportStudentsDialog } from '@/components/fees/import-students-dialog';
@@ -345,6 +347,20 @@ export function StudentManagementHub() {
                     { id: first.id, data: { siblingGroupId: groupId, siblingGroupVerified: true } },
                     { id: second.id, data: { siblingGroupId: groupId, siblingGroupVerified: true } },
                   ]);
+                  const linkedStudents = [first, second];
+                  const linkedPortalIds = new Set<string>();
+                  for (const student of linkedStudents) {
+                    if (student.portalUserId) linkedPortalIds.add(student.portalUserId);
+                    if (student.userId) linkedPortalIds.add(student.userId);
+                    (allUsers || []).filter((profile: any) => profile.studentId === student.id).forEach((profile: any) => {
+                      if (profile.uid) linkedPortalIds.add(profile.uid);
+                    });
+                  }
+                  if (firestore && linkedPortalIds.size) {
+                    await Promise.all(Array.from(linkedPortalIds).map((uid) =>
+                      updateDoc(doc(firestore, 'users', uid), { siblingGroupId: groupId, siblingGroupVerified: true })
+                    ));
+                  }
                   setSiblingSaveState(`Verified sibling link saved for ${first.name} and ${second.name}.`);
                 } catch (error: any) {
                   setSiblingSaveState(error?.message || 'Could not save sibling link.');
