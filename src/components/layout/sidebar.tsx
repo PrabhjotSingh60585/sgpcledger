@@ -135,7 +135,7 @@ export function AppSidebar() {
   const executivePortalPath = isAssistantDirector ? '/dashboard/assistant-director' : '/dashboard/executive';
   const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 
-  // Super Admin is governance-only — they never perform operational actions
+  // Developer is governance-only — they never perform operational actions
   const can = (duty: string) => {
     if (isAdmin || isBranch || isExecutive) return true;
     const assignedDuties = currentUserProfile?.assignedDuties;
@@ -211,7 +211,7 @@ export function AppSidebar() {
 
   // ---------------------------------------------------------------------------
   // SUPER ADMIN: isolated governance-only sidebar
-  // Super Admin does NOT operate any ERP module directly. All controls live
+  // Developer does NOT operate any ERP module directly. All controls live
   // exclusively on /dashboard/super-admin (Command Centre).
   const cleanEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
@@ -311,7 +311,7 @@ export function AppSidebar() {
             <p className="text-[10px] text-white/60 font-medium leading-snug">
               {isPunjabi
                 ? 'ਸੰਸਥਾਗਤ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮਾਵਲੀ। ਸੁਪਰ ਐਡਮਿਨ ਲਈ ਸਾਰੀਆਂ ਰੋਜ਼ਾਨਾ ਕਾਰਵਾਈਆਂ ਵੱਖਰੀਆਂ ਹਨ।'
-                : 'Institutional governance engine. Operational ERP actions are isolated and disabled for Super Admin.'}
+                : 'Institutional governance engine. Operational ERP actions are isolated and disabled for Developer.'}
             </p>
           </div>
         </SidebarContent>
@@ -389,7 +389,7 @@ export function AppSidebar() {
 
     const executiveNavGroups = [
       {
-        label: isPunjabi ? 'ਸਕੱਤਰੇਤ ਪ੍ਰਬੰਧਨ' : 'EXECUTIVE MONITORING',
+        label: isPunjabi ? 'ਸਕੱਤਰੇਤ ਪ੍ਰਬੰਧਨ' : 'SECRETARY EDUCATION',
         items: [
           {
             tab: 'dashboard',
@@ -455,7 +455,7 @@ export function AppSidebar() {
     return (
       <Sidebar className="hidden md:flex border-r-0">
         <SidebarHeader className="p-6 md:p-8">
-          <Link href="/dashboard/executive" className="block">
+          <Link href={executivePortalPath} className="block">
             <Logo className="w-full transform hover:scale-[1.05] transition-transform duration-700 ease-out cursor-pointer" />
           </Link>
         </SidebarHeader>
