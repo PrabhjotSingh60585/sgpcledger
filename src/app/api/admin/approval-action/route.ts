@@ -117,7 +117,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'The request step does not match its active workflow. Review the approval policy before continuing.' }, { status: 409 });
     }
     const expectedRole = String(currentStep.role || '').toLowerCase();
-    const adminStep = /admin|central|finance|approver|directorate|executive|secretary/.test(expectedRole);
+    const adminStep = /\\b(admin|administrator|central|finance|approver|directorate|executive|secretary)\\b/.test(expectedRole) && !/\\b(not|non|without|except)\\s+(admin|administrator|central|finance|approver)\\b/.test(expectedRole);
     const explicitlyAssigned = currentStep.assignedUserId === requester.uid;
     if (!adminStep && !explicitlyAssigned) {
       return NextResponse.json({ success: false, error: 'The current workflow step is not assigned to Admin. The request cannot skip its configured approver.' }, { status: 403 });
