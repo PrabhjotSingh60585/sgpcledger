@@ -1,12 +1,42 @@
 import { NextResponse } from 'next/server';
-import { getAdminRequestContext } from '@/lib/api-auth';
-import { getAdminDb } from '@/lib/firebase-admin';
+import { getAdminRequestContext, type AdminRequestContext } from '@/lib/api-auth';
+import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 
 export const dynamic = 'force-dynamic';
 
+async function getCommunicationContext(request: Request): Promise<AdminRequestContext | null> {
+  const authorized = await getAdminRequestContext(request);
+  if (authorized) return authorized;
+
+  // Head Office has communication-only access. Do not grant this role access to
+  // unrelated administrative APIs through the general API authorization helper.
+  const token = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '').trim();
+  if (!token) return null;
+  try {
+    const auth = getAdminAuth();
+    const db = getAdminDb();
+    if (!auth || !db) return null;
+    const decoded = await auth.verifyIdToken(token);
+    const snapshot = await db.collection('users').doc(decoded.uid).get();
+    const profile = snapshot.data() as any;
+    if (!snapshot.exists || profile?.role !== 'head_office' || ['deleted', 'suspended'].includes(profile?.status)) return null;
+    return {
+      uid: decoded.uid,
+      profile,
+      isSuperAdmin: false,
+      isAdmin: false,
+      isExecutive: false,
+      isBranch: false,
+      authEmail: decoded.email?.toLowerCase() || null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(request: Request) {
   try {
-    const authContext = await getAdminRequestContext(request);
+    const authContext = await getCommunicationContext(request);
     if (!authContext) {
       return NextResponse.json({ success: false, error: 'Unauthorized: Authentication required' }, { status: 401 });
     }
@@ -57,6 +87,9 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const { action, requestId, data } = body;
+    if (authContext.profile.role === 'head_office' && action !== 'submit_request') {
+      return NextResponse.json({ success: false, error: 'Head Office may submit communication requests but cannot approve or close them.' }, { status: 403 });
+    }
 
     const db = getAdminDb();
     if (!db) {
@@ -67,7 +100,7 @@ export async function POST(request: Request) {
     const actorUid = authContext.uid;
     const actorName = authContext.profile.displayName || authContext.authEmail || 'Authorized Officer';
     const actorRole = authContext.profile.role || 'user';
-    const targetBranch = data?.branchId || (authContext.isBranch ? authContext.profile.branchId : 'main_branch');
+    const targetBranch = data?.branchId || (authContext.isBranch ? authContext.profile.branchId : authContext.profile.role === 'head_office' ? 'head_office' : 'main_branch');
 
     // =========================================================================
     // ACTION 1: SUBMIT NEW OFFICIAL WORKFLOW REQUEST
@@ -151,7 +184,7 @@ export async function POST(request: Request) {
       if (!requestId) return NextResponse.json({ success: false, error: 'Request ID is required' }, { status: 400 });
 
       // Check admin/executive authority
-      const isExecutive = authContext.profile.role === 'executive';
+      const isExecutive = authContext.profile.role === 'executive' || authContext.profile.role === 'assistant_director';
       const isAdmin = authContext.profile.role === 'admin' || authContext.profile.role === 'superadmin' || authContext.profile.role === 'super-admin';
 
       if (!isAdmin && !isExecutive) {
@@ -291,7 +324,7 @@ export async function POST(request: Request) {
     if (action === 'verify_completion_and_close') {
       if (!requestId) return NextResponse.json({ success: false, error: 'Request ID is required' }, { status: 400 });
 
-      const isAdmin = authContext.profile.role === 'admin' || authContext.profile.role === 'superadmin' || authContext.profile.role === 'super-admin' || authContext.profile.role === 'executive';
+      const isAdmin = authContext.profile.role === 'admin' || authContext.profile.role === 'superadmin' || authContext.profile.role === 'super-admin' || authContext.profile.role === 'executive' || authContext.profile.role === 'assistant_director';
       if (!isAdmin) {
         return NextResponse.json({ success: false, error: 'Unauthorized: Only Executive or Admin can verify completion.' }, { status: 403 });
       }
