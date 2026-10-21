@@ -157,10 +157,14 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         break;
       }
     }
+    // Fail closed: Branch and Staff must not enter a module until Admin has configured
+    // the branch ceiling. This protects direct URLs as well as sidebar visibility.
+    if (!effectiveBoundary) return true;
+
     const module = GRANULAR_SYSTEM_MODULES.find((item) => item.featureId === staffSlideForRoute);
     const boundaryKey = module?.id || staffSlideForRoute;
-    const moduleBoundary = effectiveBoundary?.[boundaryKey] || effectiveBoundary?.[staffSlideForRoute];
-    if (moduleBoundary && !Object.values(moduleBoundary).some((permission: any) => permission?.read === true)) {
+    const moduleBoundary = effectiveBoundary[boundaryKey] || effectiveBoundary[staffSlideForRoute];
+    if (!moduleBoundary || !Object.values(moduleBoundary).some((permission: any) => permission?.read === true)) {
       return true;
     }
 
