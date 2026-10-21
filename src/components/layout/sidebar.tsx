@@ -130,6 +130,9 @@ export function AppSidebar() {
   // Branch manager is an alias used by older/provisioned accounts; treat it exactly like Branch.
   const isBranch = effectiveRole === 'branch' || effectiveRole === 'branch_manager';
   const isExecutive = effectiveRole === 'executive';
+  const isAssistantDirector = currentUserProfile?.role === 'assistant_director';
+  const isHeadOffice = currentUserProfile?.role === 'head_office';
+  const executivePortalPath = isAssistantDirector ? '/dashboard/assistant-director' : '/dashboard/executive';
   const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 
   // Super Admin is governance-only — they never perform operational actions
@@ -350,6 +353,29 @@ export function AppSidebar() {
   }
   // END SUPER ADMIN SIDEBAR
 
+  if (isHeadOffice) {
+    const headOfficeItems = [
+      { href: '/dashboard/head-office', label: isPunjabi ? 'ਦਫ਼ਤਰੀ ਨੋਟ' : 'Office Notes', icon: FileText, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800' },
+      { href: '/dashboard/dispatch', label: isPunjabi ? 'ਸਾਰਾ ਸੰਚਾਰ' : 'All Communication', icon: Mail, color: 'bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800' },
+    ];
+    return (
+      <Sidebar className="hidden md:flex border-r-0">
+        <SidebarHeader className="p-6 md:p-8">
+          <Link href="/dashboard/head-office" className="block"><Logo className="w-full" /></Link>
+          <div className="px-2 pt-3 text-xs font-black uppercase tracking-widest text-violet-500">Head Office Portal</div>
+        </SidebarHeader>
+        <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-4 pt-2">
+          <SidebarGroup className="p-0">
+            <SidebarGroupLabel className="px-4 mb-2 text-[9px] font-black uppercase tracking-[0.3em]">Office Workflow</SidebarGroupLabel>
+            <SidebarMenu>{headOfficeItems.map(({ href, label, icon: Icon, color }) => (
+              <SidebarMenuItem key={href}><SidebarMenuButton asChild isActive={pathname === href} className="h-11 rounded-xl"><Link href={href}><span className={`mr-3 rounded-lg p-2 text-white ${color}`}><Icon className="h-4 w-4" /></span><span>{label}</span></Link></SidebarMenuButton></SidebarMenuItem>
+            ))}</SidebarMenu>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // EXECUTIVE: isolated approval and financial monitoring sidebar
   // Executive only sees approvals, salary audits, advances, budgets, POs (> ₹5,000), and consolidated reports
@@ -367,14 +393,14 @@ export function AppSidebar() {
         items: [
           {
             tab: 'dashboard',
-            href: '/dashboard/executive?tab=dashboard',
+            href: '${executivePortalPath}?tab=dashboard',
             label: isPunjabi ? 'ਡੈਸ਼ਬੋਰਡ' : 'Dashboard',
             icon: LayoutDashboard,
             color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900',
           },
           {
             tab: 'approvals',
-            href: '/dashboard/executive?tab=approvals',
+            href: '${executivePortalPath}?tab=approvals',
             label: isPunjabi ? 'ਬਕਾਇਆ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Pending Approvals',
             icon: ShieldCheck,
             color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800',
@@ -382,7 +408,7 @@ export function AppSidebar() {
           },
           {
             tab: 'salary-audit',
-            href: '/dashboard/executive?tab=salary-audit',
+            href: '${executivePortalPath}?tab=salary-audit',
             label: isPunjabi ? 'ਤਨਖਾਹ ਆਡਿਟ' : 'Salary Audit',
             icon: Wallet,
             color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800',
@@ -390,7 +416,7 @@ export function AppSidebar() {
           },
           {
             tab: 'advances',
-            href: '/dashboard/executive?tab=advances',
+            href: '${executivePortalPath}?tab=advances',
             label: isPunjabi ? 'ਪੇਸ਼ਗੀ ਪ੍ਰਬੰਧਨ' : 'Advances',
             icon: HandCoins,
             color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700',
@@ -398,14 +424,14 @@ export function AppSidebar() {
           },
           {
             tab: 'budgets',
-            href: '/dashboard/executive?tab=budgets',
+            href: '${executivePortalPath}?tab=budgets',
             label: isPunjabi ? 'ਬਜਟ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Budget Approvals',
             icon: PieChart,
             color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800',
           },
           {
             tab: 'purchase-orders',
-            href: '/dashboard/executive?tab=purchase-orders',
+            href: '${executivePortalPath}?tab=purchase-orders',
             label: isPunjabi ? 'ਖ਼ਰੀਦ ਆਰਡਰ (> ₹5,000)' : 'Purchase Orders',
             icon: ClipboardCheck,
             color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700',
@@ -442,7 +468,7 @@ export function AppSidebar() {
               </SidebarGroupLabel>
               <SidebarMenu className="gap-1 md:gap-1.5">
                 {group.items.map(({ tab, href, label, icon: Icon, color, notificationCount }: any) => {
-                  const isCurrent = pathname === '/dashboard/executive' && currentExecutiveTab === tab;
+                  const isCurrent = pathname === executivePortalPath && currentExecutiveTab === tab;
                   return (
                     <SidebarMenuItem key={tab}>
                       <Link href={href}>
@@ -477,7 +503,7 @@ export function AppSidebar() {
 
           <div className="mx-2 mt-4 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 group-data-[collapsible=icon]:hidden">
             <p className="text-[8px] font-black uppercase tracking-widest text-emerald-400 mb-1">
-              {isPunjabi ? 'ਕਾਰਜਕਾਰੀ ਸਕੱਤਰੇਤ ਪੋਰਟਲ' : 'Executive Secretariat'}
+              {isPunjabi ? 'ਕਾਰਜਕਾਰੀ ਸਕੱਤਰੇਤ ਪੋਰਟਲ' : 'Secretary Education'}
             </p>
             <p className="text-[10px] text-white/60 font-medium leading-snug">
               {isPunjabi
