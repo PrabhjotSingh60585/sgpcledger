@@ -25,7 +25,7 @@ import {
   Globe
 } from 'lucide-react';
 
-export type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin' | 'student' | 'executive' | 'assistant-director' | 'head-office';
+export type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin' | 'student' | 'executive' | 'assistant-director' | 'head-office' | 'principal';
 
 export const ROLE_PORTAL_DETAILS: Record<
   RolePortalType,
@@ -116,6 +116,17 @@ export const ROLE_PORTAL_DETAILS: Record<
     icon: Landmark,
     placeholder: 'headoffice@sgpc.org',
     scope: 'Office Notes & Communication',
+    bgAccent: 'from-violet-500/15 via-indigo-500/10 to-transparent',
+  },
+  principal: {
+    title: 'Principal Login',
+    portalName: 'Principal Portal',
+    badge: 'Institutional Review',
+    badgeColor: 'bg-violet-500 text-white font-black',
+    description: 'Review branch bills, salary, advances, purchase orders and financial reports before Auditor verification.',
+    icon: GraduationCap,
+    placeholder: 'principal@school.org',
+    scope: 'School Review & Approvals',
     bgAccent: 'from-violet-500/15 via-indigo-500/10 to-transparent',
   },
   student: {
