@@ -100,6 +100,7 @@ export async function POST(req: Request) {
     }
 
     const now = new Date().toISOString();
+    const auditRef = db.collection('audit_logs').doc();
     const result = await db.runTransaction(async (transaction) => {
       const latestSnapshot = await transaction.get(requestRef);
       if (!latestSnapshot.exists) throw new Error('REQUEST_NOT_FOUND');
@@ -124,7 +125,7 @@ export async function POST(req: Request) {
         update = { status: 'Rejected', history: nextHistory, updatedAt: now };
       } else if (action === 'Sent Back') {
         update = {
-          status: 'Pending',
+          status: 'Sent Back',
           currentStepIndex: Math.max(0, stepIndex - 1),
           history: nextHistory,
           updatedAt: now,
@@ -141,24 +142,22 @@ export async function POST(req: Request) {
       }
 
       transaction.update(requestRef, update);
+      transaction.set(auditRef, {
+        id: auditRef.id,
+        timestamp: now,
+        action: 'APPROVAL_DECISION',
+        userId: requester.uid,
+        performedBy: requester.uid,
+        performerEmail: requester.authEmail || requester.profile.email || '',
+        performerRole: 'admin',
+        adminId: requester.uid,
+        branchId: requestData.branchId,
+        resource: 'approval_requests',
+        resourceId: requestId,
+        success: true,
+        details: { decision: action, module: requestData.module, referenceId: requestData.referenceId, comments },
+      });
       return { status: update.status, currentStepIndex: update.currentStepIndex ?? stepIndex };
-    });
-
-    const auditRef = db.collection('audit_logs').doc();
-    await auditRef.set({
-      id: auditRef.id,
-      timestamp: now,
-      action: 'APPROVAL_DECISION',
-      userId: requester.uid,
-      performedBy: requester.uid,
-      performerEmail: requester.authEmail || requester.profile.email || '',
-      performerRole: 'admin',
-      adminId: requester.uid,
-      branchId: requestData.branchId,
-      resource: 'approval_requests',
-      resourceId: requestId,
-      success: true,
-      details: { decision: action, module: requestData.module, referenceId: requestData.referenceId, comments },
     });
 
     return NextResponse.json({ success: true, ...result });
