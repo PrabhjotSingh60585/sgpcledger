@@ -54,7 +54,8 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
 
   const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'super-admin' || currentUserRole === 'superadmin';
   const isBranch = currentUserRole === 'branch';
-  const can = (perm: string) => isAdmin || isBranch || hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
+  const isHeadOffice = currentUserProfile?.role === 'head_office';
+  const can = (perm: string) => isHeadOffice || isAdmin || isBranch || hasPermission(perm, currentUserRole, currentUserProfile?.assignedDuties);
 
   const canManageDispatch = can('canManageDispatch');
   const canManageReceipt = can('canManageReceipt');
