@@ -589,9 +589,10 @@ export function hasWorkflowPermission(
   action: WorkflowActionId,
   userRole: AppCanonicalRole | string
 ): boolean {
-  // Super Admin always has full bypass authority
+  // Super Admin is outside the operational approval workflow. Do not grant
+  // workflow actions merely because an account has root-system access.
   const rawRole = (userRole || '').trim().toLowerCase();
-  if (rawRole === 'superadmin' || rawRole === 'super-admin') return true;
+  if (rawRole === 'superadmin' || rawRole === 'super-admin') return false;
 
   // Map application roles to matrix canonical roles
   let cleanRole: AppCanonicalRole = 'staff';
@@ -619,10 +620,8 @@ export function hasWorkflowPermission(
 /**
  * Checks whether an approval path configured for a function permits a specific role to approve/finalize
  * Rule:
- * - Super Admin has unrestricted finalization signoff.
- * - Executive can perform review, approval, rejection, and return-for-correction on assigned requests.
- * - Executive CANNOT bypass mandatory Super Admin finalization when `requireSuperAdminFinalization` is true.
- * - Executive CANNOT bypass mandatory Admin audit stage when `requireAdminApproval` is enabled and explicitly assigned to admin.
+ * - Admin/Executive operate the approval workflow; Super Admin is excluded.
+ * - Executive cannot bypass a mandatory Admin audit stage when `requireAdminApproval` is enabled.
  */
 export function isActionAllowedByApprovalPath(
   rule: FunctionWorkflowRule | undefined,
@@ -630,7 +629,7 @@ export function isActionAllowedByApprovalPath(
   userRole: string
 ): boolean {
   const role = (userRole || '').trim().toLowerCase();
-  if (role === 'superadmin' || role === 'super-admin') return true;
+  if (role === 'superadmin' || role === 'super-admin') return false;
 
   if (!rule) return true;
 
@@ -642,11 +641,9 @@ export function isActionAllowedByApprovalPath(
   }
 
   if (action === 'finalize') {
-    // Super Admin finalization cannot be bypassed by Executive
-    if (rule.requireSuperAdminFinalization) {
-      return role === 'superadmin' || role === 'super-admin';
-    }
-    return role === 'admin' || role === 'executive' || role === 'superadmin' || role === 'super-admin';
+    // Final sanction belongs to the operational Admin/Executive hierarchy.
+    // Legacy requireSuperAdminFinalization flags no longer grant Super Admin workflow authority.
+    return role === 'admin' || role === 'executive';
   }
 
   return true;
