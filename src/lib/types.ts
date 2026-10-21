@@ -1414,6 +1414,9 @@ export type Student = {
   branchId: string;
   studentAccessCode?: string;
   portalUserId?: string;
+  /** Branch-verified family grouping; only verified groups are exposed to the parent portal. */
+  siblingGroupId?: string;
+  siblingGroupVerified?: boolean;
   portalPasswordSet?: boolean;
   stream?: string;
   rollNo?: string;
