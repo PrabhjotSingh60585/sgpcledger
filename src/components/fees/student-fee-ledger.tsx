@@ -2,6 +2,8 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useFirestore } from '@/firebase/provider';
+import { doc, getDoc } from 'firebase/firestore';
 import type { Student, StudentReceipt, ClassFee, BankDetail, FeeDiscount, AdvanceProof } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -88,6 +90,8 @@ function numberToWords(num: number): string {
 
 export function StudentFeeLedger({ student: initialStudent, onBack }: { student: Student | null; onBack: () => void }) {
   const { classFees, studentReceipts, currentUserProfile, students, feeStructures, bankDetails, addStudentReceipt, feeDiscounts, deleteStudentReceipt, currentUserRole, transportRoutes } = useData();
+  const db = useFirestore();
+  const [receiptPrefix, setReceiptPrefix] = React.useState('REC');
   const { toast } = useToast();
   
   const [currentStudent, setCurrentStudent] = React.useState<Student | null>(initialStudent);
@@ -129,8 +133,19 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
   [studentReceipts, currentStudent]);
 
   React.useEffect(() => {
+    if (!db) return;
+    let active = true;
+    getDoc(doc(db, 'system_settings', 'fee_receipt_template')).then(snapshot => {
+      if (!active || !snapshot.exists()) return;
+      const prefix = String(snapshot.data().receiptPrefix || 'REC').trim();
+      setReceiptPrefix(prefix || 'REC');
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [db]);
+
+  React.useEffect(() => {
     if (currentStudent && !manualReceiptNo) {
-        setManualReceiptNo(`REC${Date.now().toString().slice(-6)}`);
+        setManualReceiptNo(`${receiptPrefix}${Date.now().toString().slice(-6)}`);
     }
     if (currentStudent?.discountId && feeDiscounts?.some(d => d.id === currentStudent.discountId)) {
         setSelectedDiscountId(currentStudent.discountId);
@@ -139,7 +154,7 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
             setManualDiscountAmount(currentStudent.discountValue);
         }
     }
-  }, [currentStudent, manualReceiptNo, feeDiscounts]);
+  }, [currentStudent, manualReceiptNo, feeDiscounts, receiptPrefix]);
 
   const stopCamera = React.useCallback(() => {
     if (videoRef.current && videoRef.current.srcObject) {
@@ -300,7 +315,7 @@ export function StudentFeeLedger({ student: initialStudent, onBack }: { student:
 
         await addStudentReceipt(receiptData);
         toast({ title: 'Success', description: 'Receipt generated and instrument logged if applicable.' });
-        setManualReceiptNo(`REC${Date.now().toString().slice(-6)}`); setFeeHeads([]); setNarration(''); setReferenceNo(''); setReceiptProofs([]);
+        setManualReceiptNo(`${receiptPrefix}${Date.now().toString().slice(-6)}`); setFeeHeads([]); setNarration(''); setReferenceNo(''); setReceiptProofs([]);
     } catch (e: any) { toast({ variant: 'destructive', title: 'Error', description: e.message }); } finally { setIsProcessing(false); }
   };
 
