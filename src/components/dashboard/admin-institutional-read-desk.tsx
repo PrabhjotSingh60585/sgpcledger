@@ -86,7 +86,7 @@ export function AdminInstitutionalReadDesk() {
       id: item.id, branchId: item.branchId, title: item.purpose || 'Purchase order',
       detail: (item.items || []).slice(0, 2).map((part) => part.name).filter(Boolean).join(', ') || item.id,
       status: item.status, amount: Number(item.purchaseDetails?.totalBillAmount) || (item.items || []).reduce((sum, part) => sum + (Number(part.estimatedAmount) || 0), 0),
-      date: item.createdAt, href: '/dashboard/purchase-orders',
+      date: item.createdAt, href: '/dashboard/bill-management',
     }));
     (salaries || []).forEach((item: Salary) => result.push({
       id: item.id, branchId: item.branchId, title: item.employeeId || 'Salary record',
@@ -98,7 +98,7 @@ export function AdminInstitutionalReadDesk() {
       id: item.id, branchId: item.branchId, title: item.staffSnapshot?.name || item.employeeId || 'Leave request',
       detail: [item.staffSnapshot?.designation, item.employeeId].filter(Boolean).join(' · ') || 'Staff leave request',
       status: String((item as any).status || (item as any).approvalStatus || 'Submitted'),
-      date: String((item as any).createdAt || (item as any).startDate || ''), href: '/dashboard/leave',
+      date: String((item as any).createdAt || (item as any).startDate || ''), href: '/dashboard/leaves',
     }));
     return result.sort((a, b) => (Date.parse(b.date || '') || 0) - (Date.parse(a.date || '') || 0));
   }, [advances, expenses, purchaseOrders, salaries, leaveRequests]);
@@ -174,9 +174,9 @@ export function AdminInstitutionalReadDesk() {
           {[
             { value: 'all', rows: visibleRows },
             { value: 'finance', rows: visibleRows.filter((row) => row.href === '/dashboard/advances' || row.href === '/dashboard/expenses') },
-            { value: 'procurement', rows: visibleRows.filter((row) => row.href === '/dashboard/purchase-orders') },
+            { value: 'procurement', rows: visibleRows.filter((row) => row.href === '/dashboard/bill-management') },
             { value: 'payroll', rows: visibleRows.filter((row) => row.href === '/dashboard/salary') },
-            { value: 'leave', rows: visibleRows.filter((row) => row.href === '/dashboard/leave') },
+            { value: 'leave', rows: visibleRows.filter((row) => row.href === '/dashboard/leaves') },
           ].map(({ value, rows: tabRows }) => (
             <TabsContent key={value} value={value} className="mt-3">
               <div className="overflow-x-auto rounded-xl border">
