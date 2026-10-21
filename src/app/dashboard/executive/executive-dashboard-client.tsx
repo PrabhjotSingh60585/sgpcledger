@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { OfficeNotesPanel } from '@/components/office/office-notes-panel';
 import {
   Building2,
   Calendar,
@@ -729,7 +730,7 @@ export function ExecutiveDashboardClient() {
 
       {/* PRIMARY EXECUTIVE NAVIGATION TABS */}
       <Tabs value={activeMainTab} onValueChange={(v) => setActiveMainTab(v as any)} className="space-y-6">
-        <TabsList className="bg-slate-100 p-1.5 rounded-2xl h-12 w-full max-w-2xl grid grid-cols-3">
+        <TabsList className="bg-slate-100 p-1.5 rounded-2xl h-12 w-full max-w-4xl grid grid-cols-4">
           <TabsTrigger value="financials" className="rounded-xl font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
             <Scale className="h-4 w-4 mr-2" /> Consolidated Financials
           </TabsTrigger>
@@ -743,6 +744,9 @@ export function ExecutiveDashboardClient() {
                 {pendingApprovalsCount}
               </span>
             )}
+          </TabsTrigger>
+          <TabsTrigger value="office-notes" className="rounded-xl font-bold text-xs data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
+            <FileText className="h-4 w-4 mr-2" /> Office Notes
           </TabsTrigger>
         </TabsList>
 
@@ -1886,6 +1890,9 @@ export function ExecutiveDashboardClient() {
               </Table>
             </CardContent>
           </Card>
+        </TabsContent>
+        <TabsContent value="office-notes" className="space-y-6">
+          <OfficeNotesPanel />
         </TabsContent>
       </Tabs>
 
