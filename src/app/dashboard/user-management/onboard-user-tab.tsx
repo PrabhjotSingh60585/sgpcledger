@@ -126,7 +126,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
   }, [allowedTargetRole]);
 
   // Mode: 'staff' (from staff database) vs 'manual' (administrative/direct entry)
-  const [creationMode, setCreationMode] = React.useState<'staff' | 'manual'>('staff');
+  const [creationMode, setCreationMode] = React.useState<'staff' | 'manual'>(currentUserRole === 'admin' ? 'manual' : 'staff');
 
   // Staff Search and Filter state
   const [staffSearchQuery, setStaffSearchQuery] = React.useState('');
@@ -756,15 +756,17 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
                   Staff Onboarding & Access Provisioning
                 </div>
                 <CardTitle className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
-                  Onboard Staff to System
+                  {isAdmin ? 'Onboard Branch User' : 'Onboard Staff to System'}
                 </CardTitle>
                 <CardDescription className="text-xs sm:text-sm font-medium text-muted-foreground max-w-2xl">
-                  Select an employee from your staff database or enter account credentials to provision their ledger account and configure duty clearances.
+                  {isAdmin
+                    ? 'Create a Branch account only. Staff accounts are onboarded by the relevant Branch user.'
+                    : 'Select an employee from your staff database or enter account credentials to provision their ledger account and configure duty clearances.'}
                 </CardDescription>
               </div>
 
-              {/* Statistics Pill */}
-              <div className="flex items-center gap-3 bg-muted/40 p-2 rounded-2xl border shrink-0">
+              {/* Staff statistics are only relevant to Branch onboarding. */}
+              {!isAdmin && <div className="flex items-center gap-3 bg-muted/40 p-2 rounded-2xl border shrink-0">
                 <div className="text-center px-3 border-r">
                   <span className="text-[9px] font-black uppercase text-muted-foreground block">Total Staff</span>
                   <span className="text-base font-black text-foreground">{totalStaffCount}</span>
@@ -777,11 +779,11 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
                   <span className="text-[9px] font-black uppercase text-amber-600 block">Un-onboarded</span>
                   <span className="text-base font-black text-amber-600">{unonboardedStaffCount}</span>
                 </div>
-              </div>
+              </div>}
             </div>
 
-            {/* Mode Selection Toggle Buttons */}
-            <div className="flex items-center gap-2 pt-6">
+            {/* Branch creates staff from the staff roster; Admin creates Branch accounts manually. */}
+            {!isAdmin && <div className="flex items-center gap-2 pt-6">
               <Button
                 type="button"
                 variant={creationMode === 'staff' ? 'default' : 'outline'}
@@ -810,7 +812,7 @@ export function OnboardUserTab({ onSuccess, onNavigateTab }: OnboardUserTabProps
                 <UserPlus className="h-4 w-4" />
                 Manual Entry (Auditor / Administrative)
               </Button>
-            </div>
+            </div>}
           </CardHeader>
 
           {/* STAFF DATABASE PICKER (IF MODE = 'staff') */}
