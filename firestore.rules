@@ -883,7 +883,7 @@ service cloud.firestore {
       );
       allow create: if isSignedIn() &&
         currentProfile().data.get('role', '') in ['branch', 'branch_manager'] &&
-        request.resource.data.status == 'principal' &&
+        request.resource.data.status in ['branch', 'principal'] &&
         request.resource.data.branchId == currentProfile().data.get('branchId', '');
       allow update: if isSignedIn() && (
         (acrRole() in ['branch', 'branch_manager'] &&
