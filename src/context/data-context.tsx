@@ -560,10 +560,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const displayName = (currentUserProfile?.displayName || '').toUpperCase();
     const designation = (currentUserProfile?.designation || '').toUpperCase();
     
-    // Direct canonical mapping for Admin: iadesgpc@gmail.com is ALWAYS Admin
+    // Canonical institutional Admin accounts. These identities must never be
+    // inferred as Branch accounts from their email address.
     if (
-      cleanUserEmail === 'iadesgpc@gmail.com' || 
-      cleanProfileEmail === 'iadesgpc@gmail.com'
+      cleanUserEmail === 'iadesgpc@gmail.com' ||
+      cleanProfileEmail === 'iadesgpc@gmail.com' ||
+      cleanUserEmail === 'babaajapalsingh@gmail.com' ||
+      cleanProfileEmail === 'babaajapalsingh@gmail.com' ||
+      cleanUserEmail === 'babaajapalsingh@gamil.com' ||
+      cleanProfileEmail === 'babaajapalsingh@gamil.com'
     ) {
       return true;
     }
@@ -584,12 +589,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if (isSuperAdmin || isAdmin || isExecutive) return false;
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-    const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
-    
-    // Direct canonical mapping for Branch: babaajapalsingh@gmail.com
+    // Branch status must come from the actual assigned role, not an email alias.
     return currentUserProfile?.role === 'branch' ||
-      currentUserProfile?.role === 'branch_manager' ||
-      isBabaAjapalUser;
+      currentUserProfile?.role === 'branch_manager';
   }, [currentUserProfile, isSuperAdmin, isAdmin, isExecutive, user]);
   
   const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'executive' | 'branch' | 'user' => 
@@ -607,14 +609,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     let candidate: string | null = null;
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
-    const isBabaAjapalUser = cleanUserEmail === 'babaajapalsingh@gmail.com' || cleanProfileEmail === 'babaajapalsingh@gmail.com' || cleanUserEmail === 'babaajapalsingh@gamil.com' || cleanProfileEmail === 'babaajapalsingh@gamil.com';
-    if (isSuperAdmin || isExecutive) {
-      // Super Admin and Executive have transcendent oversight across all branches
+    if (isSuperAdmin) {
       candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || user.uid;
+    } else if (isExecutive) {
+      // Executive sees consolidated institution-wide data by default. A branch is
+      // loaded only when the user explicitly selects one in the global branch scope.
+      candidate = selectedUserIdForAdmin || null;
     } else if (isAdmin) {
       // Admin has institutional oversight; candidate is only set when scoping to a specific branch
-      // For babaajapalsingh@gmail.com, default candidate to branchId or own email if not scoped to another branch
-      candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || (isBabaAjapalUser ? 'babaajapalsingh@gmail.com' : null);
+      candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || null;
     } else if (isBranch) {
       candidate = currentUserProfile?.branchId || user.uid;
     } else {
