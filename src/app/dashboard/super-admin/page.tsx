@@ -45,7 +45,6 @@ import { Badge } from '@/components/ui/badge';
 
 import { ActivityLogStream } from '@/components/super-admin/activity-log-stream';
 import { FirebaseDatabaseManager } from '@/components/super-admin/firebase-database-manager';
-import { BranchOverlordManager } from '@/components/super-admin/branch-overlord-manager';
 import { GlobalBroadcastManager } from '@/components/super-admin/global-broadcast-manager';
 import { DeviceIpTracker } from '@/components/super-admin/device-ip-tracker';
 import { FYERollover } from '@/components/super-admin/fye-rollover';
@@ -185,20 +184,6 @@ const SLIDES_META: SlideMeta[] = [
     color: 'from-amber-400 via-amber-500 to-amber-700',
     badgeEn: 'Email Hub',
     badgePa: 'ਈਮੇਲ ਹੱਬ',
-  },
-  {
-    id: 'branches',
-    category: 'core',
-    categoryLabelEn: 'Core Governance',
-    categoryLabelPa: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ',
-    titleEn: 'Branches & Gurdwara Registry (Overlord)',
-    titlePa: 'ਸ਼ਾਖਾਵਾਂ ਅਤੇ ਗੁਰਦੁਆਰਾ ਰਜਿਸਟਰੀ',
-    descEn: 'Institution-wide branch master, location assignments, manager logins, and operational status.',
-    descPa: 'ਸੰਸਥਾਗਤ ਸ਼ਾਖਾ ਮਾਸਟਰ, ਸਥਾਨ ਨਿਰਧਾਰਨ, ਮੈਨੇਜਰ ਲੌਗਿਨ ਅਤੇ ਸੰਚਾਲਨ ਸਥਿਤੀ।',
-    icon: Building2,
-    color: 'from-emerald-400 via-teal-600 to-green-800',
-    badgeEn: 'Branch Overlord',
-    badgePa: 'ਸ਼ਾਖਾ ਕੰਟਰੋਲ',
   },
 
   // SECURITY & POLICIES
@@ -378,8 +363,8 @@ function SuperAdminPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedTab = searchParams?.get('tab');
-  const restrictedOperationalTabs = ['workflow_smtp_control', 'workflow_management', 'root_engine', 'role_matrix'];
-  const currentTabParam = requestedTab && !restrictedOperationalTabs.includes(requestedTab) ? requestedTab : 'branches';
+  const restrictedOperationalTabs = ['workflow_smtp_control', 'workflow_management', 'root_engine', 'role_matrix', 'branches'];
+  const currentTabParam = requestedTab && !restrictedOperationalTabs.includes(requestedTab) ? requestedTab : 'activity_trail';
   const [activeTab, setActiveTab] = useState(currentTabParam);
 
   const db = useFirestore();
@@ -623,13 +608,6 @@ function SuperAdminPageContent() {
         {activeTab === 'smtp_super_control' && (
           <div className="space-y-4">
             <SmtpSuperControl />
-          </div>
-        )}
-
-        {/* SLIDE 6: BRANCH OVERLORD */}
-        {activeTab === 'branches' && (
-          <div className="space-y-4">
-            <BranchOverlordManager />
           </div>
         )}
 
