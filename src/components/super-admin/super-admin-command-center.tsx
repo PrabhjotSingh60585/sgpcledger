@@ -331,13 +331,6 @@ export function SuperAdminCommandCenter() {
                     Run Schema Auto-Repair Diagnosis
                   </Button>
 
-                  <Button
-                    onClick={() => setActiveTab('workflow')}
-                    className="w-full justify-start bg-slate-950 hover:bg-slate-900 border border-slate-800 text-xs font-bold text-slate-200"
-                  >
-                    <Sliders className="h-4 w-4 mr-2 text-primary" />
-                    Update Approval Limit Multipliers
-                  </Button>
                 </CardContent>
               </Card>
             </div>
