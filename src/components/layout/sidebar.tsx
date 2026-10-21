@@ -755,19 +755,18 @@ export function AppSidebar() {
         }
       }
 
-      // No Admin boundary means no delegated module access. Fail closed until Admin grants it.
-      if (!effectiveBoundary) return null;
-
-      // Admin boundaries are keyed by granular module IDs (e.g. leaves, fees, finance),
-      // while sidebar slides use feature IDs (e.g. leave, fee, advance). Resolve the mapping
-      // before checking the Admin ceiling, so a granted/revoked permission is actually applied.
+      // Granular boundaries apply to mapped operational modules. Slide-only modules are
+      // governed by explicit Admin/Branch slide assignments below.
       const boundaryModule = GRANULAR_SYSTEM_MODULES.find((module) => module.featureId === featureId);
-      const boundaryKey = boundaryModule?.id || featureId;
-      const moduleBoundary = effectiveBoundary[boundaryKey] || effectiveBoundary[featureId];
-      if (moduleBoundary) {
-        const anyReadAllowed = Object.values(moduleBoundary).some((sub: any) => sub?.read === true);
-        if (!anyReadAllowed) return null;
+      if (boundaryModule) {
+        if (!effectiveBoundary) return null;
+        const moduleBoundary = effectiveBoundary[boundaryModule.id] || effectiveBoundary[featureId];
+        if (!moduleBoundary || !Object.values(moduleBoundary).some((sub: any) => sub?.read === true)) return null;
       }
+
+      // A Branch must have an explicit Admin grant for the slide; role defaults alone
+      // must never reveal every slide in the Branch portal.
+      if (isBranch && override !== true) return null;
     }
 
     if (override === true) {
