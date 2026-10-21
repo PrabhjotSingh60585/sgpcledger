@@ -502,11 +502,14 @@ export function UserManagementClient() {
 
       const isAdminAcc =
         !isSuper &&
-        (u.role === 'admin' || cleanUEmail === 'iadesgpc@gmail.com');
+        (
+          u.role === 'admin' ||
+          cleanUEmail === 'iadesgpc@gmail.com'
+        );
 
+      // Branch role comes from the assigned account role, not an email alias.
       const isBranchAcc =
-        !isSuper && !isAdminAcc &&
-        (u.role === 'branch' || cleanUEmail === 'babaajapalsingh@gmail.com' || cleanUEmail === 'babaajapalsingh@gamil.com');
+        !isSuper && !isAdminAcc && (u.role === 'branch' || u.role === 'branch_manager');
 
       const resolvedSystemRole: 'superadmin' | 'admin' | 'branch' | 'user' = isSuper
         ? 'superadmin'
@@ -559,10 +562,9 @@ export function UserManagementClient() {
       return true;
     });
 
-    // Enforce 4-role hierarchy:
-    // 1. Super Admin creates/manages Admin accounts (and inspects system)
-    // 2. Admin creates/manages Branch accounts
-    // 3. Branch creates/manages Staff accounts under that branch
+    // Operational hierarchy: Admin manages Branch accounts and permissions;
+    // Branch delegates only its allowed duties to Staff. Super Admin is outside
+    // this operational permission workflow.
     if (!isSuperAdmin) {
       list = list.filter(u =>
         u.systemRole !== 'superadmin' &&
