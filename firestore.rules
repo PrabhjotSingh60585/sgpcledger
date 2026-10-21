@@ -78,6 +78,19 @@ service cloud.firestore {
       return isActiveUser() && currentProfile().data.get('role', '') == 'student' && currentProfile().data.get('studentId', '') != '';
     }
 
+    function canStudentReadStudent(targetStudentId) {
+      return isStudent() && (
+        targetStudentId == currentProfile().data.get('studentId', '') ||
+        (
+          currentProfile().data.get('siblingGroupVerified', false) == true &&
+          currentProfile().data.get('siblingGroupId', '') != '' &&
+          exists(/databases/$(database)/documents/students/$(targetStudentId)) &&
+          get(/databases/$(database)/documents/students/$(targetStudentId)).data.get('siblingGroupVerified', false) == true &&
+          get(/databases/$(database)/documents/students/$(targetStudentId)).data.get('siblingGroupId', '') == currentProfile().data.get('siblingGroupId', '')
+        )
+      );
+    }
+
     function isAdminForBranch(branchId) {
       // Institutional Admin has read/management access across all registered branches.
       // Super Admin's separate system-level access is handled outside operational workflows.
@@ -292,7 +305,9 @@ service cloud.firestore {
           'inviteStatus',
           'twoFactorEnabled',
           'twoFactorMethod',
-          'twoFactorUpdatedAt'
+          'twoFactorUpdatedAt',
+          'siblingGroupId',
+          'siblingGroupVerified'
         ]) &&
         request.resource.data.get('uid', '') == resource.data.get('uid', '') &&
         request.resource.data.get('role', '') == resource.data.get('role', '') &&
@@ -577,13 +592,13 @@ service cloud.firestore {
     }
 
     match /students/{id} {
-      allow read, list: if isStudent() ? currentProfile().data.get('studentId', '') == id : canReadBranch(resource.data.branchId);
+      allow read, list: if isStudent() ? canStudentReadStudent(id) : canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
     }
 
     match /student_receipts/{id} {
-      allow read, list: if isStudent() ? resource.data.get('studentId', '') == currentProfile().data.get('studentId', '') : canReadBranch(resource.data.branchId);
+      allow read, list: if isStudent() ? canStudentReadStudent(resource.data.get('studentId', '')) : canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
     }
