@@ -684,7 +684,7 @@ export default function HomePage() {
                 Review branch submissions, bills, salary, advances, purchase orders, and financial reports before Auditor/Admin verification.
               </p>
             </div>
-            <Link href="/dashboard/principal" className="mt-8">
+            <Link href="/login/principal" className="mt-8">
               <Button className="w-full bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs uppercase tracking-wider h-11 rounded-xl gap-2 shadow-md">
                 Open Principal Portal <ArrowRight className="w-4 h-4" />
               </Button>
