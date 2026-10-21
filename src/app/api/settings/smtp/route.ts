@@ -13,6 +13,8 @@ import {
 import { firebaseConfig } from '@/firebase/config';
 import { getAdminDb } from '@/lib/firebase-admin';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     const creds = await getActiveSmtpCredentialsAsync();
