@@ -6,8 +6,8 @@ export interface ProvisionUserParams {
   name: string;
   email: string;
   temporaryPassword: string;
-  role?: 'admin' | 'branch' | 'user' | 'superadmin';
-  secondaryRole?: 'none' | 'admin' | 'branch' | 'user' | 'superadmin';
+  role?: 'admin' | 'branch' | 'user' | 'superadmin' | 'executive' | 'assistant_director' | 'head_office';
+  secondaryRole?: 'none' | 'admin' | 'branch' | 'user' | 'superadmin' | 'executive' | 'assistant_director' | 'head_office';
   designation?: string;
   branchId?: string;
   branchCode?: string;
@@ -90,7 +90,7 @@ export async function provisionUserAccount(params: ProvisionUserParams): Promise
 
   const cleanEmail = email.toLowerCase().trim();
   const cleanName = (name || cleanEmail.split('@')[0]).trim();
-  const targetRole: 'admin' | 'branch' | 'user' = role === 'admin' ? 'admin' : role === 'branch' ? 'branch' : 'user';
+  const targetRole: NonNullable<ProvisionUserParams['role']> = role || 'user';
   const effectivePortalUrl =
     portalUrl || (typeof window !== 'undefined' ? `${window.location.origin}/login` : 'https://sgpcledger.org/login');
 
