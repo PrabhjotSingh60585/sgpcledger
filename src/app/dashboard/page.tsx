@@ -146,7 +146,7 @@ export default function DashboardPage() {
         <div className="flex flex-col items-center gap-4 text-slate-900 dark:text-slate-100">
           <Loader2 className="h-10 w-10 animate-spin text-emerald-500 opacity-40" />
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
-            Routing to Executive Secretariat Hub...
+            Routing to Secretary Education Portal...
           </p>
         </div>
       </div>
