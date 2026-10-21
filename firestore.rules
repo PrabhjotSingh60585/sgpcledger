@@ -162,7 +162,8 @@ service cloud.firestore {
         settingId != 'super_admin_config';
       allow update: if settingId == 'super_admin_config'
         ? (isSuperAdmin() &&
-          request.resource.data.get('rolePermissions', {}) == resource.data.get('rolePermissions', {}))
+          request.resource.data.get('rolePermissions', {}) == resource.data.get('rolePermissions', {}) &&
+          request.resource.data.get('enabledFeatures', {}) == resource.data.get('enabledFeatures', {}))
         : (isSignedIn() &&
           settingId != 'user_permission_overrides' &&
           settingId != 'branch_permission_boundaries');
@@ -186,7 +187,7 @@ service cloud.firestore {
     }
 
     match /system_settings/branch_permission_boundaries {
-      allow read: if isSignedIn();
+      allow read: if isAdmin() || isBranch() || isExecutive();
       allow write: if false;
     }
 
