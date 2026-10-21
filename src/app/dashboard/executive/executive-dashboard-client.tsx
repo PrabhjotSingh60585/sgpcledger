@@ -108,7 +108,7 @@ export function ExecutiveDashboardClient() {
     if (currentUserProfile && !isExecutive && !isSuperAdmin) {
       toast({
         title: 'Access Restricted',
-        description: 'The Executive Secretariat portal is restricted to authorized Directorate personnel.',
+        description: 'The Secretary Education portal is restricted to authorized Secretary Education and Assistant Director accounts.',
         variant: 'destructive',
       });
       router.push('/dashboard');
@@ -123,7 +123,7 @@ export function ExecutiveDashboardClient() {
         userName: currentUserProfile?.displayName || currentUser.email || 'Executive Officer',
         userRole: currentUserProfile?.role || 'executive',
         action: 'EXECUTIVE_ACCESS',
-        details: { description: 'Accessed Centralized Executive Secretariat Financial & Administrative Portal' },
+        details: { description: 'Accessed Secretary Education Financial & Administrative Portal' },
       });
     }
   }, [currentUser, isExecutive, isSuperAdmin, currentUserProfile, db]);
@@ -604,7 +604,7 @@ export function ExecutiveDashboardClient() {
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl lg:text-3xl font-black uppercase tracking-tight text-slate-900">
-                  Executive Secretariat Portal
+                  {currentUserProfile?.role === 'assistant_director' ? 'Assistant Director Portal' : 'Secretary Education Portal'}
                 </h1>
                 <Badge className="bg-emerald-600 text-white font-bold text-xs uppercase px-2 py-0.5">
                   ਸਕੱਤਰੇਤ
@@ -1793,7 +1793,7 @@ export function ExecutiveDashboardClient() {
                     <TableHead className="text-xs font-bold">Date</TableHead>
                     <TableHead className="text-xs font-bold text-right">Amount</TableHead>
                     <TableHead className="text-xs font-bold text-center">Status</TableHead>
-                    <TableHead className="text-xs font-bold text-center">Executive Actions</TableHead>
+                    <TableHead className="text-xs font-bold text-center">Secretary Education Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1901,7 +1901,7 @@ export function ExecutiveDashboardClient() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="text-base font-black">
-              Executive Decision: {actionType}
+              Secretary Education Decision: {actionType}
             </DialogTitle>
             <DialogDescription className="text-xs">
               Reference: <span className="font-bold text-slate-900">{selectedApprovalRequest?.referenceTitle || selectedApprovalRequest?.id}</span>
