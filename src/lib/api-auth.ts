@@ -80,17 +80,21 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
     const decodedToken = await adminAuth.verifyIdToken(token);
     const profileSnapshot = await adminDb.collection('users').doc(decodedToken.uid).get();
     const profile = profileSnapshot.data() as UserProfile | undefined;
-    const isSuperAdmin = SUPER_ADMIN_UIDS.includes(decodedToken.uid) ||
+    const normalizedAuthEmail = (decodedToken.email || profile?.email || '').toLowerCase().trim();
+    const isDesignatedBranch = normalizedAuthEmail === 'babaajapalsingh@gmail.com';
+    const isSuperAdmin = !isDesignatedBranch && (
+      SUPER_ADMIN_UIDS.includes(decodedToken.uid) ||
       SUPER_ADMIN_EMAILS.includes(decodedToken.email?.toLowerCase() || '') ||
       SUPER_ADMIN_EMAILS.includes(profile?.email?.toLowerCase() || '') ||
-      profile?.role === 'superadmin';
-
+      profile?.role === 'superadmin' ||
+      profile?.role === 'super-admin'
+    );
     const isExecutive = profile?.role === 'executive';
     const isAdmin = profile?.role === 'admin' || decodedToken.email?.toLowerCase() === 'iadesgpc@gmail.com' || profile?.email?.toLowerCase() === 'iadesgpc@gmail.com';
     const normalizedAuthEmail = (decodedToken.email || profile?.email || '').toLowerCase().trim();
-    const isBranch = profile?.role === 'branch' ||
+    const isBranch = !isAdmin && !isExecutive && (profile?.role === 'branch' ||
       profile?.role === 'branch_manager' ||
-      normalizedAuthEmail === 'babaajapalsingh@gmail.com';
+      isDesignatedBranch);
     if (!profile || (!isSuperAdmin && !isAdmin && !isExecutive && !isBranch)) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
