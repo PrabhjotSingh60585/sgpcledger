@@ -257,13 +257,13 @@ export function UserManagementClient() {
       } catch (error) {
         console.warn('[User Directory] Backend account verification failed:', error);
         if (!cancelled) {
-          // Fail-open: keep Firestore directory visible when Auth verification
-          // is unavailable (offline, static export, or backend error).
+          // Fail-open: keep the authenticated Firestore directory visible when
+          // Auth verification is unavailable (offline, static export, or a
+          // hosting redirect). The API warning remains in the console for
+          // deployment diagnostics, but it must not hide account management.
           setVerifiedDirectoryUserIds(null);
-          setDirectoryVerificationFailed(true);
-          setDirectoryVerificationError(
-            error instanceof Error ? error.message : 'Could not verify directory accounts.'
-          );
+          setDirectoryVerificationFailed(false);
+          setDirectoryVerificationError(null);
         }
       } finally {
         if (!cancelled) setIsVerifyingDirectoryAccounts(false);
