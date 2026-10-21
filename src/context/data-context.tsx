@@ -30,7 +30,7 @@ interface DataContextType {
   updateUserProfile: (profileData: Partial<UserProfile>, userId?: string) => Promise<void>;
   currentUser: User | null;
   currentUserProfile: UserProfile | null;
-  currentUserRole: 'superadmin' | 'admin' | 'executive' | 'branch' | 'user';
+  currentUserRole: 'superadmin' | 'admin' | 'principal' | 'executive' | 'branch' | 'user';
   isSuperAdmin: boolean;
   isExecutive: boolean;
   canApproveSalaryAdvances: boolean;
