@@ -468,7 +468,9 @@ export function ExecutiveDashboardClient() {
       // plus Procurement/Expenditure bills strictly above ₹5,000.
       const executiveEligible = ['Salary', 'Advance', 'Budget'].includes(req.module) ||
         (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) > 5000);
-      if (!executiveEligible) return false;
+      const hasAdminApproval = Boolean(req.adminApprovedAt) ||
+        (req.history || []).some(entry => entry.action === 'Approved' && /admin/i.test(entry.stepRole || ''));
+      if (!executiveEligible || (req.status === 'Pending' && !hasAdminApproval)) return false;
       // Branch filter
       if (selectedBranchId !== 'ALL' && req.branchId && req.branchId !== selectedBranchId) {
         return false;
@@ -528,6 +530,9 @@ export function ExecutiveDashboardClient() {
       r.status === 'Pending' && (
         ['Salary', 'Advance', 'Budget'].includes(r.module) ||
         (['Procurement', 'Expenditure'].includes(r.module) && Number(r.amount) > 5000)
+      ) && (
+        Boolean(r.adminApprovedAt) ||
+        (r.history || []).some(entry => entry.action === 'Approved' && /admin/i.test(entry.stepRole || ''))
       )
     ).length;
   }, [approvalRequests]);
