@@ -98,12 +98,12 @@ export default function AdminLoginPage() {
       const offRes = await verifyOfflineCredentials(cleanEmail, password);
       if (offRes.success && offRes.profile) {
         if (offRes.profile.role !== 'admin') {
-          toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This is the Admin Login portal only.' });
+          toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This is the Auditor Portal only.' });
           setIsSubmitting(false);
           return;
         }
         clearLoginLockout(cleanEmail);
-        toast({ title: '⚡ Offline Admin Login', description: 'Admin access granted via cached credentials.' });
+        toast({ title: '⚡ Offline Auditor Portal', description: 'Auditor access granted via cached credentials.' });
         router.push('/dashboard');
         setIsSubmitting(false);
         return;
@@ -144,7 +144,7 @@ export default function AdminLoginPage() {
         rememberMe,
         trustDevice,
       });
-      toast({ title: 'Admin Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Admin clearance granted.` });
+      toast({ title: 'Auditor Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}. Auditor clearance granted.` });
       router.push('/dashboard');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
@@ -330,7 +330,7 @@ export default function AdminLoginPage() {
                       <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                       Verifying...
                     </span>
-                  ) : 'Sign In to Admin Portal'}
+                  ) : 'Sign In to Auditor Portal'}
                 </Button>
               </div>
 
