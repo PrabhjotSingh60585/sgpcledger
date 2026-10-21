@@ -1950,7 +1950,7 @@ export type ReadWriteEditPermissions = {
 export type GranularPermissionMap = Record<string, Record<string, ReadWriteEditPermissions>>;
 
 /**
- * Per-branch module permission boundaries configured by Admin.
+ * Per-branch module permission boundaries configured only by Admin.
  * Stored in Firestore at system_settings/branch_permission_boundaries.
  * Structure: { [branchId]: GranularPermissionMap }
  */
