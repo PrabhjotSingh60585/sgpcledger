@@ -38,21 +38,17 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isSignedIn() && (isSuperAdmin() || (
+      // Operational Admin is distinct from Super Admin and must have an active Admin profile.
+      return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
           currentProfile().data.get('role', '') == 'admin' ||
           (request.auth.token.email != null &&
-            (
-              request.auth.token.email.lower() == 'iadesgpc@gmail.com' ||
-              request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
-              request.auth.token.email.lower() == 'babaajapalsingh@gamil.com'
-            )
+            request.auth.token.email.lower() == 'iadesgpc@gmail.com'
           )
         ) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended'
-      ));
+        currentProfile().data.get('status', 'active') != 'suspended';
     }
 
     function isExecutive() {
@@ -61,15 +57,15 @@ service cloud.firestore {
     }
 
     function isBranch() {
-      return isSignedIn() && (isSuperAdmin() || (
+      // Branch authority must come from a real Branch profile; Super Admin does not inherit it.
+      return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
           currentProfile().data.get('role', '') == 'branch' ||
           currentProfile().data.get('role', '') == 'branch_manager'
         ) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
-        currentProfile().data.get('status', 'active') != 'suspended'
-      ));
+        currentProfile().data.get('status', 'active') != 'suspended';
     }
 
     function isActiveUser() {
@@ -83,10 +79,9 @@ service cloud.firestore {
     }
 
     function isAdminForBranch(branchId) {
-      return isSuperAdmin() || (
-        isAdmin() &&
-        currentProfile().data.get('governedBranchIds', []).hasAny([branchId])
-      );
+      // Institutional Admin has read/management access across all registered branches.
+      // Super Admin's separate system-level access is handled outside operational workflows.
+      return isAdmin() || isSuperAdmin();
     }
 
     function canAccessBranch(branchId) {
@@ -107,6 +102,11 @@ service cloud.firestore {
     // canAccessBranch so cross-branch visibility does not grant write authority.
     function canReadBranch(branchId) {
       return canAccessBranch(branchId) || isExecutive();
+    }
+
+    function canUseOperationalWorkflow(branchId) {
+      return isActiveUser() && !isSuperAdmin() &&
+        (isAdmin() || isExecutive() || isBranchOwnerForBranch(branchId));
     }
 
     function sameBranchIdentifier(left, right) {
@@ -139,34 +139,52 @@ service cloud.firestore {
       return canAccessBranch(branchId);
     }
 
-    // --- Broad Access ---
-    match /{document=**} {
-      allow read, write: if isSuperAdmin() && document != 'system_settings/user_permission_overrides';
+    // Super Admin may retain system-level data access, but cannot bypass operational
+    // workflow records or the Admin-owned permission settings through a wildcard grant.
+    match /{collection}/{document=**} {
+      allow read, write: if isSuperAdmin() &&
+        collection != 'workflow_definitions' &&
+        collection != 'approval_requests' &&
+        collection != 'system_settings';
     }
 
     // --- System Settings, SMTP Email Gateway & Institutional Config ---
-    // All Admin, SuperAdmin, and Branch roles are authorized to read and write SMTP and system configuration
+    // System settings are readable by authenticated clients. Admin owns permission
+    // governance; Super Admin cannot edit role/branch permission controls.
     match /system_settings/{settingId} {
-      allow read: if true;
-      allow write: if isSignedIn() && settingId != 'user_permission_overrides';
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() &&
+        settingId != 'user_permission_overrides' &&
+        settingId != 'branch_permission_boundaries' &&
+        settingId != 'super_admin_config';
+      allow update: if settingId == 'super_admin_config'
+        ? (isSuperAdmin() &&
+          request.resource.data.get('rolePermissions', {}) == resource.data.get('rolePermissions', {}))
+        : (isSignedIn() &&
+          settingId != 'user_permission_overrides' &&
+          settingId != 'branch_permission_boundaries');
+      allow delete: if isSuperAdmin() &&
+        settingId != 'user_permission_overrides' &&
+        settingId != 'branch_permission_boundaries' &&
+        settingId != 'super_admin_config';
 
       match /{allSubcollections=**} {
-        allow read: if true;
-        allow write: if isSignedIn();
+        allow read: if isSignedIn();
+        allow write: if isSignedIn() && settingId != 'user_permission_overrides' &&
+          settingId != 'branch_permission_boundaries' && settingId != 'super_admin_config';
       }
     }
 
-    // Staff slide visibility is written only by the role-checked server endpoint.
-    // Admin SDK writes bypass client rules; client writes must not bypass branch scope.
+    // Staff slide visibility and branch boundaries are Admin-owned. The authenticated
+    // /api/user-permissions route validates Admin role and writes with Admin SDK.
     match /system_settings/user_permission_overrides {
-      allow read: if true;
+      allow read: if isAdmin() || isBranch() || isExecutive();
       allow write: if false;
     }
 
-    // Branch permission boundaries are written only by Admin (or Super Admin) via server endpoint.
     match /system_settings/branch_permission_boundaries {
       allow read: if isSignedIn();
-      allow write: if false; // Only writable via Admin SDK in /api/user-permissions route
+      allow write: if false;
     }
 
     // --- OTPs and Multi-PC Email Gateway Fallback ---
@@ -366,25 +384,26 @@ service cloud.firestore {
     }
 
     match /workflow_definitions/{workflowId} {
-      allow read, list: if canReadBranch(resource.data.branchId);
-      allow create: if isBranchOwnerForBranch(request.resource.data.branchId);
-      allow update: if isBranchOwnerForBranch(resource.data.branchId) &&
+      allow read, list: if canUseOperationalWorkflow(resource.data.branchId);
+      allow create: if isAdmin() || isBranchOwnerForBranch(request.resource.data.branchId);
+      allow update: if (isAdmin() || isBranchOwnerForBranch(resource.data.branchId)) &&
         request.resource.data.branchId == resource.data.branchId;
-      allow delete: if isBranchOwnerForBranch(resource.data.branchId);
+      allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.branchId);
     }
 
     match /approval_requests/{requestId} {
-      allow read, list: if canReadBranch(resource.data.branchId);
-      allow create: if isActiveUser() &&
+      allow read, list: if canUseOperationalWorkflow(resource.data.branchId);
+      allow create: if isActiveUser() && !isSuperAdmin() &&
         request.resource.data.requestedBy == request.auth.uid &&
         canAccessBranch(request.resource.data.branchId);
       allow update: if (
+          isAdmin() ||
           isBranchOwnerForBranch(resource.data.branchId) ||
           (isExecutive() &&
             request.resource.data.branchId == resource.data.branchId &&
             request.resource.data.get('finalApprovedBy', '') == request.auth.uid)
         );
-      allow delete: if isBranchOwnerForBranch(resource.data.branchId);
+      allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.branchId);
     }
 
     // --- Institutional Registries (Read-Optimized for Stability) ---
