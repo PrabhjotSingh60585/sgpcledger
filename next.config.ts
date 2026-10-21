@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: false, // CRITICAL: Disables double-rendering in dev mode to prevent Firebase Firestore ID:ca9 HMR crashes
   output: process.env.VERCEL
     ? undefined
-    : (process.env.CAPACITOR_STATIC_EXPORT ? 'export' : 'standalone'),
+    : (process.env.CAPACITOR_STATIC_EXPORT === 'true' || process.env.CAPACITOR_STATIC_EXPORT === '1' ? 'export' : 'standalone'),
   compress: true,
   poweredByHeader: false,
   serverExternalPackages: ['nodemailer', 'firebase-admin', 'firebase-admin/app', 'firebase-admin/auth', 'firebase-admin/firestore', 'mysql2', 'node-zklib'],
