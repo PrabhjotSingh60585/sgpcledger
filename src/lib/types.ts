@@ -2824,11 +2824,28 @@ export interface TextbookUploadMetadata {
   verifiedBy?: string;
 }
 
+export type AcademicMaterialType = 'textbook' | 'notebook' | 'workbook';
+
+export interface AcademicUploadedMaterial {
+  id: string;
+  type: AcademicMaterialType;
+  title: string;
+  fileName: string;
+  fileSizeBytes?: number;
+  mimeType?: string;
+  contentPreview?: string;
+  chapterId?: string;
+  uploadedAt: string;
+  uploadedBy?: string;
+  status: 'uploaded' | 'processed' | 'needs_review';
+}
+
 export interface ChapterResourceBundle {
   id: string;
   chapterId: string;
   branchId?: string;
   textbookUpload?: TextbookUploadMetadata;
+  uploadedMaterials?: AcademicUploadedMaterial[];
   curatedVideos: {
     id: string;
     title: string;

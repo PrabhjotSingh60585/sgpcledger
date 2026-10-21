@@ -57,11 +57,14 @@ import {
 import {
   AcademicChapter,
   ChapterResourceBundle,
+  AcademicMaterialType,
+  AcademicUploadedMaterial,
   ConceptMasteryItem,
   MisconceptionItem,
   AdaptivePracticeQuestion,
   PersonalizedRevisionItem,
 } from '@/lib/types';
+import { useAuth } from '@/firebase/provider';
 
 // Helper: Extract valid embeddable YouTube video ID or fallback
 function getYouTubeEmbedUrl(rawUrl: string): string | null {
@@ -409,6 +412,8 @@ export function ELearningChapterHub() {
   const [newVideoDesc, setNewVideoDesc] = useState('');
 
   const [isUploadDialogOpen, setIsUploadDialogOpen] = useState(false);
+  const [uploadMaterialType, setUploadMaterialType] = useState<AcademicMaterialType>('textbook');
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadFileName, setUploadFileName] = useState('');
   const [uploadPageRange, setUploadPageRange] = useState('Pages 20-35');
   const [uploadRawText, setUploadRawText] = useState('');
@@ -424,6 +429,7 @@ export function ELearningChapterHub() {
   const [aiQuestion, setAiQuestion] = useState('');
   const [aiResponse, setAiResponse] = useState('');
   const [isAiLoading, setIsAiLoading] = useState(false);
+  const auth = useAuth();
 
   // Adaptive test state
   const [adaptiveUserAnswers, setAdaptiveUserAnswers] = useState<Record<string, string>>({});
@@ -516,18 +522,60 @@ export function ELearningChapterHub() {
   };
 
   const handleProcessTextbookUpload = async () => {
-    if (!uploadFileName.trim()) return;
+    if (!uploadFileName.trim() && !uploadFile) return;
     setIsExtracting(true);
     try {
+      const selectedFileName = uploadFile?.name || uploadFileName.trim();
+      const contentPreview = uploadFile && uploadFile.size <= 1000000 &&
+        (uploadFile.type.startsWith('text/') || /\.(txt|md|csv|json)$/i.test(uploadFile.name))
+        ? (await uploadFile.text()).slice(0, 12000)
+        : uploadRawText.slice(0, 12000);
+      const material: AcademicUploadedMaterial = {
+        id: `material-${Date.now()}`,
+        type: uploadMaterialType,
+        title: uploadFileName.trim() || selectedFileName,
+        fileName: selectedFileName,
+        fileSizeBytes: uploadFile?.size,
+        mimeType: uploadFile?.type,
+        contentPreview,
+        chapterId: activeChapter?.id,
+        uploadedAt: new Date().toISOString(),
+        uploadedBy: currentUserProfile?.name || currentUserProfile?.email || 'Authorized Educator',
+        status: contentPreview ? 'processed' : 'needs_review',
+      };
+      const nextMaterials = [material, ...(bundle.uploadedMaterials || [])];
+      const nextBundle = {
+        ...bundle,
+        uploadedMaterials: nextMaterials,
+      };
+
+      if (uploadMaterialType !== 'textbook') {
+        setBundle(nextBundle);
+        const token = await auth?.currentUser?.getIdToken();
+        if (token && activeChapter) {
+          await fetch('/api/academics/records', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({
+              module: 'chapter_bundles',
+              action: 'save',
+              recordId: bundle.id,
+              recordData: { chapterId: activeChapter.id, className: selectedClass, subjectName: selectedSubject, ...nextBundle },
+            }),
+          });
+        }
+        return;
+      }
+
       const res = await fetch('/api/academics/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           action: 'extract_chapter',
           payload: {
-            fileName: uploadFileName,
+            fileName: selectedFileName,
             pageRange: uploadPageRange,
-            rawText: uploadRawText,
+            rawText: contentPreview,
             className: selectedClass,
             subject: selectedSubject,
             chapterTitle: activeChapter?.title || 'Selected Chapter',
@@ -541,8 +589,9 @@ export function ELearningChapterHub() {
           const { summaryText, punjabiSummary, keyDefinitions, additionalFacts, learningOutcomes } = data.result;
           setBundle(prev => ({
             ...prev,
+            uploadedMaterials: nextMaterials,
             textbookUpload: {
-              fileName: uploadFileName,
+              fileName: selectedFileName,
               pageRange: uploadPageRange,
               extractedTextPreview: uploadRawText.slice(0, 300) || 'Text extracted.',
               confirmedByTeacher: true,
@@ -557,11 +606,37 @@ export function ELearningChapterHub() {
               learningOutcomes: learningOutcomes || prev.summary.learningOutcomes,
             }
           }));
+          const token = await auth?.currentUser?.getIdToken();
+          if (token && activeChapter) {
+            const savedBundle = {
+              ...nextBundle,
+              textbookUpload: {
+                fileName: selectedFileName,
+                pageRange: uploadPageRange,
+                extractedTextPreview: contentPreview.slice(0, 300) || 'Text extracted.',
+                confirmedByTeacher: true,
+                verifiedAt: new Date().toISOString(),
+                verifiedBy: currentUserProfile?.name || 'Authorized Educator',
+              },
+            };
+            await fetch('/api/academics/records', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+              body: JSON.stringify({
+                module: 'chapter_bundles',
+                action: 'save',
+                recordId: bundle.id,
+                recordData: { chapterId: activeChapter.id, className: selectedClass, subjectName: selectedSubject, ...savedBundle },
+              }),
+            });
+          }
         }
       }
     } finally {
       setIsExtracting(false);
       setIsUploadDialogOpen(false);
+      setUploadFile(null);
+      setUploadFileName('');
     }
   };
 
@@ -837,12 +912,30 @@ export function ELearningChapterHub() {
               {isTeacherOrAdmin && (
                 <>
                   <Button
-                    onClick={() => setIsUploadDialogOpen(true)}
+                    onClick={() => { setUploadMaterialType('textbook'); setIsUploadDialogOpen(true); }}
                     variant="outline"
                     className="h-9 rounded-xl border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs gap-1.5"
                   >
                     <UploadCloud className="h-4 w-4 text-indigo-600" />
                     <span>Upload Textbook</span>
+                  </Button>
+
+                  <Button
+                    onClick={() => { setUploadMaterialType('notebook'); setIsUploadDialogOpen(true); }}
+                    variant="outline"
+                    className="h-9 rounded-xl border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs gap-1.5"
+                  >
+                    <BookMarked className="h-4 w-4 text-emerald-600" />
+                    <span>Upload Notebook</span>
+                  </Button>
+
+                  <Button
+                    onClick={() => { setUploadMaterialType('workbook'); setIsUploadDialogOpen(true); }}
+                    variant="outline"
+                    className="h-9 rounded-xl border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold text-xs gap-1.5"
+                  >
+                    <FileText className="h-4 w-4 text-amber-600" />
+                    <span>Upload Workbook</span>
                   </Button>
 
                   <Button
@@ -1092,6 +1185,30 @@ export function ELearningChapterHub() {
               {/* SECTION 3: Notes & Concepts */}
               {activeSection === 'notes' && (
                 <div className="space-y-6">
+                  {(bundle.uploadedMaterials || []).length > 0 && (
+                    <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
+                      <div className="flex items-center justify-between">
+                        <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                          <UploadCloud className="h-5 w-5 text-indigo-600" />
+                          Uploaded Learning Materials
+                        </h3>
+                        <Badge variant="outline" className="text-[10px] font-bold">{bundle.uploadedMaterials?.length} files</Badge>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {bundle.uploadedMaterials?.map((material) => (
+                          <div key={material.id} className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-4">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-[10px] uppercase tracking-wider font-black text-indigo-600">{material.type}</span>
+                              <Badge className="text-[9px] bg-emerald-100 text-emerald-700">{material.status}</Badge>
+                            </div>
+                            <p className="mt-2 text-sm font-bold text-slate-900 dark:text-white truncate">{material.title}</p>
+                            <p className="text-[11px] text-slate-500 truncate">{material.fileName}</p>
+                            {material.contentPreview && <p className="mt-2 text-xs text-slate-600 dark:text-slate-300 line-clamp-2">{material.contentPreview}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    </Card>
+                  )}
                   <Card className="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 shadow-sm space-y-4">
                     <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                       <Layers className="h-5 w-5 text-indigo-600" />
@@ -1424,18 +1541,46 @@ export function ELearningChapterHub() {
           <DialogHeader>
             <DialogTitle className="text-base font-black flex items-center gap-2">
               <UploadCloud className="h-5 w-5 text-indigo-600" />
-              Upload Textbook Chapter Material
+              Upload {uploadMaterialType === 'textbook' ? 'Textbook' : uploadMaterialType === 'notebook' ? 'Notebook' : 'Workbook'} Material
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Upload chapter scans, PDFs, or syllabus text to extract verified learning outcomes and practice resources.
+              Add a PDF, document, spreadsheet, or text file. The material will be attached to this chapter for teachers and students.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 py-3 text-xs">
             <div>
+              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">Material Type</label>
+              <select
+                value={uploadMaterialType}
+                onChange={(e) => setUploadMaterialType(e.target.value as AcademicMaterialType)}
+                className="w-full h-10 px-3 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold outline-none"
+              >
+                <option value="textbook">Textbook / Chapter</option>
+                <option value="notebook">Notebook / Class Notes</option>
+                <option value="workbook">Workbook / Practice Book</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">Choose File</label>
+              <Input
+                type="file"
+                accept=".pdf,.doc,.docx,.txt,.md,.csv,.json,.xls,.xlsx,.ppt,.pptx,image/*"
+                onChange={(e) => {
+                  const nextFile = e.target.files?.[0] || null;
+                  setUploadFile(nextFile);
+                  if (nextFile && !uploadFileName) setUploadFileName(nextFile.name.replace(/\.[^.]+$/, ''));
+                }}
+                className="h-10 rounded-xl text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-indigo-700"
+              />
+              <p className="mt-1 text-[10px] text-slate-500">Text previews are extracted automatically for files up to 1 MB.</p>
+            </div>
+
+            <div>
               <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">File Name</label>
               <Input
-                placeholder="e.g. Chapter2_PSEB_History.pdf"
+                placeholder="e.g. Chapter 2 Notes"
                 value={uploadFileName}
                 onChange={(e) => setUploadFileName(e.target.value)}
                 className="h-10 rounded-xl text-xs"
@@ -1470,10 +1615,10 @@ export function ELearningChapterHub() {
             </Button>
             <Button
               onClick={handleProcessTextbookUpload}
-              disabled={isExtracting || !uploadFileName.trim()}
+              disabled={isExtracting || (!uploadFileName.trim() && !uploadFile)}
               className="rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
             >
-              {isExtracting ? 'Extracting via AI...' : 'Save & Extract Chapter'}
+              {isExtracting ? 'Processing material...' : uploadMaterialType === 'textbook' ? 'Save & Extract Chapter' : 'Save Material'}
             </Button>
           </DialogFooter>
         </DialogContent>
