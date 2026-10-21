@@ -870,6 +870,42 @@ service cloud.firestore {
       allow delete: if isSuperAdmin();
     }
 
+    // --- Annual Confidential Report (ACR) approval workflow ---
+    // Workflow: Branch -> Principal -> Assistant Director -> Secretary Education.
+    // Only Secretary Education can set the final approved state.
+    match /acrRecords/{recordId} {
+      function acrRole() { return currentProfile().data.get('role', ''); }
+      function isAcrSecretary() { return acrRole() in ['executive', 'secretary_education']; }
+      function isAcrReviewer() { return acrRole() in ['principal', 'assistant_director'] || isAcrSecretary(); }
+      allow read, list: if isSignedIn() && (
+        isSuperAdmin() || isAdmin() || isAcrReviewer() ||
+        (resource.data.get('branchId', '') != '' && canAccessBranch(resource.data.branchId))
+      );
+      allow create: if isSignedIn() &&
+        currentProfile().data.get('role', '') in ['branch', 'branch_manager'] &&
+        request.resource.data.status == 'principal' &&
+        request.resource.data.branchId == currentProfile().data.get('branchId', '');
+      allow update: if isSignedIn() && (
+        (acrRole() in ['branch', 'branch_manager'] &&
+          resource.data.status == 'branch' &&
+          request.resource.data.status in ['branch', 'principal'] &&
+          request.resource.data.branchId == resource.data.branchId) ||
+        (acrRole() == 'principal' &&
+          resource.data.status == 'principal' &&
+          request.resource.data.status in ['principal', 'assistant_director'] &&
+          request.resource.data.branchId == resource.data.branchId) ||
+        (acrRole() == 'assistant_director' &&
+          resource.data.status == 'assistant_director' &&
+          request.resource.data.status in ['assistant_director', 'secretary'] &&
+          request.resource.data.branchId == resource.data.branchId) ||
+        (isAcrSecretary() &&
+          resource.data.status == 'secretary' &&
+          request.resource.data.status in ['secretary', 'approved'] &&
+          request.resource.data.branchId == resource.data.branchId)
+      );
+      allow delete: if isSuperAdmin() || isAdmin();
+    }
+
     // --- Staff Feedback & Grievance Registry ---
     match /staff_grievances/{ticketId} {
       // Any signed-in user can submit feedback or grievances
