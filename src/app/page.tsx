@@ -698,11 +698,11 @@ export default function HomePage() {
                 <Users className="w-6 h-6" />
               </div>
               <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px]">
-                EMPLOYEE SELF-SERVICE
+                STAFF & TEACHER SELF-SERVICE
               </Badge>
-              <h3 className="text-2xl font-black text-white">Staff Operations</h3>
+              <h3 className="text-2xl font-black text-white">Staff Login</h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Front-desk counter collections, donation receipt generation, biometric attendance logs, leave requests, and salary slips.
+                A dedicated workspace for staff and teachers to access assigned duties and authorized modules, submit leave requests, review attendance and salary details, manage staff documents, and support academic activities according to branch permissions.
               </p>
             </div>
             <Link href="/login/staff" className="mt-8">
@@ -719,11 +719,11 @@ export default function HomePage() {
                 <GraduationCap className="w-6 h-6" />
               </div>
               <Badge className="bg-blue-500/20 text-blue-300 border-blue-500/40 text-[10px]">
-                STUDENT SELF-SERVICE
+                STUDENT LEARNING & SERVICES
               </Badge>
-              <h3 className="text-2xl font-black text-white">Student Portal</h3>
+              <h3 className="text-2xl font-black text-white">Student Login</h3>
               <p className="text-xs text-slate-300 leading-relaxed">
-                Log in with your registered phone number to pay fees online, view your academic timetable, access diaries, and track your dues.
+                A student learning hub to view timetables and school diaries, access chapter-wise learning resources and assignments, complete assessments, follow academic progress, and review fee details or payment status using the registered login.
               </p>
             </div>
             <Link href="/login/student" className="mt-8">
