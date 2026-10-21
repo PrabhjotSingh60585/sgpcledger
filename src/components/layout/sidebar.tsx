@@ -636,6 +636,12 @@ export function AppSidebar() {
       ]
     },
     {
+      label: isPunjabi ? 'ਕਾਰਗੁਜ਼ਾਰੀ ਅਤੇ ਸਮੀਖਿਆ' : 'PERFORMANCE & REVIEW',
+      items: [
+        { href: '/dashboard/acr', label: isPunjabi ? 'ਏ.ਸੀ.ਆਰ. ਕਾਰਗੁਜ਼ਾਰੀ ਮੁਲਾਂਕਣ' : 'ACR Performance', icon: FileText, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch', 'principal', 'executive'], featureId: 'acr_performance' },
+      ]
+    },
+    {
       label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਅਤੇ ਵਿਦਿਆਰਥੀ ਸੇਵਾਵਾਂ' : 'ACADEMICS & STUDENT SERVICES',
       items: [
         {
