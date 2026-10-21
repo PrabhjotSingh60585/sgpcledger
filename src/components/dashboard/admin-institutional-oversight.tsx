@@ -56,6 +56,7 @@ type AdminReadSummary = {
     payroll: number;
     allocatedBudget: number;
     feeCollections: number;
+    procurementValue: number;
     employees: number;
     payrollRecords: number;
     pendingPayroll: number;
