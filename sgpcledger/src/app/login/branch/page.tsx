@@ -173,7 +173,7 @@ export default function BranchLoginPage() {
   };
 
   const handle2FASuccess = () => {
-    const e = (twoFactorConfig?.email || email).trim().toLowerCase();
+    const e = String(twoFactorConfig?.email || '').trim().toLowerCase();
     if (typeof window !== 'undefined') sessionStorage.setItem(`sgpc_2fa_passed_${e}`, 'true');
     setIsTwoFactorPending(false);
     setIsTwoFactorOpen(false);
