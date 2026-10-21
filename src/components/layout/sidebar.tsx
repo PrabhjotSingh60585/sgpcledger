@@ -76,7 +76,7 @@ import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
 import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
-import { checkGranularPermission, getDefaultBranchBoundary } from '@/lib/granular-permissions';
+import { checkGranularPermission, getDefaultBranchBoundary, GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
@@ -755,12 +755,15 @@ export function AppSidebar() {
         }
       }
 
-      // If branch ceiling explicitly revoked read for this module, hide it
-      if (effectiveBoundary[featureId]) {
-        const anyReadAllowed = Object.values(effectiveBoundary[featureId]).some((sub) => sub.read === true);
-        if (!anyReadAllowed) {
-          return null;
-        }
+      // Admin boundaries are keyed by granular module IDs (e.g. leaves, fees, finance),
+      // while sidebar slides use feature IDs (e.g. leave, fee, advance). Resolve the mapping
+      // before checking the Admin ceiling, so a granted/revoked permission is actually applied.
+      const boundaryModule = GRANULAR_SYSTEM_MODULES.find((module) => module.featureId === featureId);
+      const boundaryKey = boundaryModule?.id || featureId;
+      const moduleBoundary = effectiveBoundary[boundaryKey] || effectiveBoundary[featureId];
+      if (moduleBoundary) {
+        const anyReadAllowed = Object.values(moduleBoundary).some((sub: any) => sub?.read === true);
+        if (!anyReadAllowed) return null;
       }
     }
 
