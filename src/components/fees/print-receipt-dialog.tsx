@@ -131,11 +131,16 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
             ? `<div style="text-align: center; margin-bottom: 10px;"><img src="${receiptSettings.logoUrl || 'https://ui-avatars.com/api/?name=SGPC&background=f97316&color=fff&rounded=true&size=64'}" alt="Institution Logo" style="height: 50px; max-width: 100px; object-fit: contain;" /></div>` 
             : '';
 
+        const watermarkHtml = receiptSettings.showWatermark
+            ? `<div style="position:absolute; inset:20%; display:flex; align-items:center; justify-content:center; opacity:0.05; pointer-events:none; z-index:0;"><img src="${receiptSettings.logoUrl || ''}" alt="" style="max-width:100%; max-height:100%; object-fit:contain;" /></div>`
+            : '';
+
         const getCopyHtml = (copyType: string) => `
             <div style="flex: 1; border: 1px solid #e2e8f0; padding: 20px; position: relative; min-width: 400px; box-sizing: border-box; background: white; border-radius: 8px;">
                 <div style="background: #334155; color: white; text-align: center; font-weight: bold; padding: 6px; margin-bottom: 15px; font-size: 10pt; border-radius: 4px;">
                     ${copyType}
                 </div>
+                ${watermarkHtml}
                 ${logoHtml}
                 <div style="text-align: center; margin-bottom: 20px;">
                     <h2 style="margin: 0; font-size: ${template === 'Detailed' ? '16pt' : '14pt'}; font-weight: 900; color: #0f172a;">${receiptSettings.customHeader || 'Institution Fee Receipt'}</h2>
@@ -178,7 +183,7 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
                 </table>
                 <div style="font-size: 9pt; margin-top: 10px;">
                     ${receiptSettings.showAmountInWords ? `<p style="margin: 3px 0;"><b>In Words:</b> ${numberToWords(receipt.amount)}</p>` : ''}
-                    ${receiptSettings.showArrears && Number((receipt as any).arrearsBalance || 0) > 0 ? `<p style="margin: 3px 0;"><b>Outstanding arrears:</b> ${currencyFormatter.format(Number((receipt as any).arrearsBalance))}</p>` : ''}
+                    ${receiptSettings.showArrears && Number(receipt.balanceAmount || 0) > 0 ? `<p style="margin: 3px 0;"><b>Outstanding arrears:</b> ${currencyFormatter.format(Number(receipt.balanceAmount))}</p>` : ''}
                     ${receipt.narration ? `<p style="margin: 3px 0;"><b>Notes:</b> ${receipt.narration}</p>` : ''}
                 </div>
                 <div style="margin-top: 40px; display: flex; justify-content: space-between; align-items: flex-end;">
