@@ -21,7 +21,8 @@ import { AdminMultiBranchApprovalsHub } from '@/components/dashboard/admin-multi
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Wallet, GraduationCap, BookOpen } from 'lucide-react';
+import { Wallet, GraduationCap, BookOpen, ShieldCheck } from 'lucide-react';
+import { AdminInstitutionalOversight } from '@/components/dashboard/admin-institutional-oversight';
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -164,6 +165,11 @@ export default function DashboardPage() {
             <TabsTrigger value="overview" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                 <LayoutGrid className="h-4 w-4" /> Overview
             </TabsTrigger>
+            {isAdmin && (
+                <TabsTrigger value="institutional" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
+                    <ShieldCheck className="h-4 w-4" /> Institutional Oversight
+                </TabsTrigger>
+            )}
             <TabsTrigger value="description" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                 <BookOpen className="h-4 w-4" /> Description &amp; Guide
             </TabsTrigger>
@@ -280,6 +286,12 @@ export default function DashboardPage() {
             </AccordionItem>
         </Accordion>
       </TabsContent>
+
+      {isAdmin && (
+          <TabsContent value="institutional" className="mt-0">
+              <AdminInstitutionalOversight />
+          </TabsContent>
+      )}
 
       <TabsContent value="description" className="mt-0">
           <SystemDescriptionHub />
