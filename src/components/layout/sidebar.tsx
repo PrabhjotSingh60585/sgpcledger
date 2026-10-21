@@ -586,21 +586,12 @@ export function AppSidebar() {
       items: [
         {
           href: '/dashboard/student-management',
-          label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਪ੍ਰਬੰਧਨ' : 'Student Management',
+          label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਜਮਾਤ ਪ੍ਰਬੰਧਨ' : 'Students & Classes',
           icon: Users,
           color: 'bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800',
           roles: ['admin', 'branch'],
           duty: 'canManageFees',
           featureId: 'student_management',
-        },
-        {
-          href: '/dashboard/class-management',
-          label: isPunjabi ? 'ਜਮਾਤ ਪ੍ਰਬੰਧਨ' : 'Class Management',
-          icon: GraduationCap,
-          color: 'bg-gradient-to-br from-indigo-500 via-purple-600 to-slate-900',
-          roles: ['admin', 'branch'],
-          duty: 'canManageFees',
-          featureId: 'class_management',
         },
         {
           href: '/dashboard/timetable',
