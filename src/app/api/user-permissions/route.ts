@@ -11,6 +11,10 @@ export async function POST(req: Request) {
   if (!requester) {
     return NextResponse.json({ success: false, error: 'Administrator authentication required.' }, { status: 401 });
   }
+  // Permission governance belongs to Admin -> Branch -> Staff. Super Admin is deliberately excluded.
+  if (requester.isSuperAdmin && !requester.isAdmin) {
+    return NextResponse.json({ success: false, error: 'Super Admin does not manage branch or staff permissions. Use the Admin portal.' }, { status: 403 });
+  }
 
   try {
     const body = await req.json();
@@ -18,7 +22,7 @@ export async function POST(req: Request) {
 
     // Handle Admin updating Branch Boundaries
     if (branchBoundaryUpdates && typeof branchBoundaryUpdates === 'object' && targetBranchId) {
-      if (!requester.isAdmin && !requester.isSuperAdmin) {
+      if (!requester.isAdmin) {
         return NextResponse.json({ success: false, error: 'Only Central Admin can configure Branch Permission Boundaries.' }, { status: 403 });
       }
 
