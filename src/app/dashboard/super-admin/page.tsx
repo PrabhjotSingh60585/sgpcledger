@@ -828,10 +828,10 @@ function SuperAdminPageContent() {
                 <div className="rounded-2xl border p-4 bg-card hover:border-primary/40 transition-all flex items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                      <Settings2 className="h-4 w-4 text-purple-600" /> Super Admin Policy Modification
+                      <Settings2 className="h-4 w-4 text-purple-600" /> Developer Policy Modification
                     </div>
                     <p className="text-[11px] text-muted-foreground">
-                      Require 2FA authorization before committing changes to Super Admin policies or SMTP settings.
+                      Require 2FA authorization before committing changes to Developer policies or SMTP settings.
                     </p>
                   </div>
                   <Switch
