@@ -610,8 +610,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       // loaded only when the user explicitly selects one in the global branch scope.
       candidate = selectedUserIdForAdmin || null;
     } else if (isAdmin) {
-      // Admin has institutional oversight; candidate is only set when scoping to a specific branch
-      candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || null;
+      // Admin has institution-wide scope by default; a branch scope is used only when explicitly selected.
+      candidate = selectedUserIdForAdmin || null;
     } else if (isBranch) {
       candidate = currentUserProfile?.branchId || user.uid;
     } else {
@@ -1100,7 +1100,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     return branchRootId ? collection(db, 'users', branchRootId, 'reconciliationItems') : null;
   }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
 
-  const targetBiometricDocId = branchRootId || selectedUserIdForAdmin || currentUserProfile?.branchId || user?.uid || null;
+  const targetBiometricDocId = (isAdmin && !selectedUserIdForAdmin) ? null : branchRootId || selectedUserIdForAdmin || currentUserProfile?.branchId || user?.uid || null;
   const { data: scopedBiometricDoc } = useDoc<BiometricData>(useMemoFirebase(() => (db && targetBiometricDocId) ? doc(db, 'biometricData', targetBiometricDocId) : null, [db, targetBiometricDocId]));
   const { data: allBiometricDocs } = useCollection<BiometricData>(useMemoFirebase(() => (db && isAdmin && !targetBiometricDocId) ? collection(db, 'biometricData') : null, [db, isAdmin, targetBiometricDocId]));
 
