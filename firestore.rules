@@ -73,7 +73,7 @@ service cloud.firestore {
 
     function isExecutive() {
       return isActiveUser() &&
-        currentProfile().data.get('role', '') == 'executive';
+        currentProfile().data.get('role', '') in ['executive', 'assistant_director'];
     }
 
     function isBranch() {
