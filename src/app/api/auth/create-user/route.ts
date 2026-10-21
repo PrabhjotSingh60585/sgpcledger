@@ -49,9 +49,9 @@ export async function POST(req: Request) {
 
     const cleanEmail = email.toLowerCase().trim();
     const cleanName = (name || cleanEmail.split('@')[0]).trim();
-    const allowedRoles = ['superadmin', 'admin', 'branch', 'user', 'executive', 'assistant_director', 'head_office'];
+    const allowedRoles = ['superadmin', 'admin', 'branch', 'user', 'principal', 'executive', 'assistant_director', 'head_office'];
     const targetRole = allowedRoles.includes(role) ? role : 'user';
-    const isGlobalRole = ['superadmin', 'admin', 'executive', 'assistant_director', 'head_office'].includes(targetRole);
+    const isGlobalRole = ['superadmin', 'admin', 'principal', 'executive', 'assistant_director', 'head_office'].includes(targetRole);
 
     // Strict onboarding hierarchy: Developer can provision portal authorities;
     // Auditor can onboard Branch accounts only; Branch can onboard Staff only.
