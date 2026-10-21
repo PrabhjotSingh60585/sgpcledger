@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
+import { getPresetById } from '@/lib/permission-presets';
 import { firebaseConfig } from '@/firebase/config';
 
 export const dynamic = 'force-dynamic';
@@ -435,9 +436,24 @@ export async function POST(req: Request) {
         onboardedAt: nowIso,
       });
 
-      // Inherit branch-assigned permissions configured on the Staff Dossier / Roster record
-      const inheritedAssignedDuties = latestEmp.assignedDuties || employeeData.assignedDuties || {};
-      const inheritedPresetId = latestEmp.assignedPresetId || employeeData.assignedPresetId || null;
+      // Every account created with a staff signup code starts with the predefined
+      // General Staff Member preset. Any explicit branch/admin duty assignments on
+      // the employee dossier override the preset (including explicit false values).
+      const generalStaffPreset = getPresetById('general_staff');
+      const generalStaffDuties = generalStaffPreset?.duties || {
+        canAccessDashboard: true,
+        canAccessHelp: true,
+        canAccessSettings: true,
+        canManageNotifications: true,
+        canViewLeaveHistory: true,
+        canManageBills: false,
+        canManageSalary: false,
+        canManageAdvances: false,
+        canManageStock: false,
+      };
+      const dossierAssignedDuties = latestEmp.assignedDuties || employeeData.assignedDuties || {};
+      const inheritedAssignedDuties = { ...generalStaffDuties, ...dossierAssignedDuties };
+      const inheritedPresetId = 'general_staff';
       const inheritedGranular = latestEmp.granularPermissions || employeeData.granularPermissions || null;
 
       // Create / update user document
