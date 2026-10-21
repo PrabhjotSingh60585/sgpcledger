@@ -64,13 +64,13 @@ export default function LoginLandingPage() {
             <Link href="/login/executive">
               <Button variant="outline" size="sm" className="h-9 px-3.5 rounded-xl border-emerald-500/40 bg-emerald-950/30 hover:bg-emerald-900/40 text-emerald-300 text-xs font-black uppercase tracking-wider">
                 <Landmark className="h-3.5 w-3.5 mr-1.5 text-emerald-400" />
-                Executive Login
+                Secretary Education
               </Button>
             </Link>
             <Link href="/login/super-admin">
               <Button variant="outline" size="sm" className="h-9 px-3.5 rounded-xl border-red-950/60 bg-red-950/20 hover:bg-red-950/40 text-red-400 text-xs font-black uppercase tracking-wider">
                 <ShieldAlert className="h-3.5 w-3.5 mr-1.5" />
-                Root Terminal
+                Developer Portal
               </Button>
             </Link>
           </div>
