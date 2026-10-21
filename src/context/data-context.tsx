@@ -1294,7 +1294,6 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       } else if (action === 'Sent Back') {
         await updateDoc(doc(db, 'approval_requests', requestId), {
           currentStepIndex: Math.max(0, req.currentStepIndex - 1),
-          status: 'Sent Back',
           history: newHistory,
           updatedAt: now
         });
