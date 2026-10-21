@@ -238,6 +238,7 @@ export async function GET(req: Request) {
 
       return {
         branchId: branchUid,
+        branchIdentifiers: Array.from(new Set([branchUid, clean(profile.branchId), clean(profile.branchCode), clean(profile.email)].filter(Boolean))),
         branchName: clean(profile.branchName || profile.displayName || profile.name || profile.branchCode) || branchUid,
         status: clean(profile.status) || 'active',
         counts: {
