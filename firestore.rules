@@ -442,22 +442,8 @@ service cloud.firestore {
       allow create: if isActiveUser() && !isSuperAdmin() &&
         request.resource.data.requestedBy == request.auth.uid &&
         canAccessBranch(request.resource.data.branchId) &&
-        (
-          (
-            request.resource.data.module in ['Procurement', 'Expenditure'] &&
-            request.resource.data.amount is number &&
-            request.resource.data.amount < 5000 &&
-            request.resource.data.approvalStage == 'complete' &&
-            request.resource.data.status == 'Approved'
-          ) ||
-          (
-            (!(request.resource.data.module in ['Procurement', 'Expenditure']) ||
-              !(request.resource.data.amount is number) ||
-              request.resource.data.amount >= 5000) &&
-            request.resource.data.approvalStage == 'principal' &&
-            request.resource.data.status == 'Pending'
-          )
-        );
+        request.resource.data.approvalStage == 'principal' &&
+        request.resource.data.status == 'Pending';
       // New staged requests are approved only by the actor assigned to the current stage.
       // Every bill under ₹5,000 is validated as complete at creation; all others start with Principal.
       allow update: if (
@@ -495,9 +481,18 @@ service cloud.firestore {
                 'adminApprovedByName', 'adminApprovedAt', 'history', 'updatedAt'
               ]) &&
               (
-                (request.resource.data.approvalStage == 'secretary_education' &&
-                  request.resource.data.status == 'Pending' &&
-                  request.resource.data.get('adminApprovedBy', '') == request.auth.uid) ||
+                (
+                  (request.resource.data.approvalStage == 'secretary_education' &&
+                    request.resource.data.status == 'Pending' &&
+                    request.resource.data.get('adminApprovedBy', '') == request.auth.uid) ||
+                  (request.resource.data.approvalStage == 'complete' &&
+                    request.resource.data.status == 'Approved' &&
+                    request.resource.data.module in ['Procurement', 'Expenditure'] &&
+                    request.resource.data.amount is number &&
+                    request.resource.data.amount <= 5000 &&
+                    request.resource.data.get('adminApprovedBy', '') == request.auth.uid &&
+                    request.resource.data.get('finalApprovedBy', '') == request.auth.uid)
+                ) ||
                 (request.resource.data.approvalStage == 'rejected' &&
                   request.resource.data.status == 'Rejected') ||
                 (request.resource.data.approvalStage == 'principal' &&
