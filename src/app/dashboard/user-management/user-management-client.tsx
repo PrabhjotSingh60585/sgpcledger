@@ -1454,9 +1454,11 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
         </Card>
       </TabsContent>
 
-      <TabsContent value="onboard" className="m-0 focus-visible:ring-0">
-        <OnboardUserTab onNavigateTab={(t) => setActiveTab(t)} onSuccess={() => {}} />
-      </TabsContent>
+      {(isAdmin || isBranch) && (
+        <TabsContent value="onboard" className="m-0 focus-visible:ring-0">
+          <OnboardUserTab onNavigateTab={(t) => setActiveTab(t)} onSuccess={() => {}} />
+        </TabsContent>
+      )}
 
       {(isAdmin || isBranch) && (
         <>
