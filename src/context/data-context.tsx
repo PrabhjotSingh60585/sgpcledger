@@ -587,8 +587,6 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   
   const isBranch = React.useMemo(() => {
     if (isSuperAdmin || isAdmin || isExecutive) return false;
-    const cleanUserEmail = (user?.email || '').toLowerCase().trim();
-    const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     // Branch status must come from the actual assigned role, not an email alias.
     return currentUserProfile?.role === 'branch' ||
       currentUserProfile?.role === 'branch_manager';
@@ -1005,33 +1003,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => {
-    const list = safeUsers.filter(u => {
-      if (u.role !== 'branch') return false;
+    return safeUsers.filter(u => {
+      const email = String(u.email || '').trim().toLowerCase();
+      // This canonical Admin identity must never appear in a Branch selector.
+      if (email === 'babaajapalsingh@gmail.com' || email === 'babaajapalsingh@gamil.com') return false;
+      if (u.role !== 'branch' && u.role !== 'branch_manager') return false;
       const status = String(u.status || 'active').toLowerCase().trim();
       return status !== 'suspended' && status !== 'deleted' && status !== 'inactive' && status !== 'frozen';
     });
-
-    // Ensure Baba Ajapal Singh Branch Desk is always listed for individual branch filtering
-    const hasBabaAjapal = list.some(u => 
-      u.uid === 'babaajapalsingh-branch-uid' || 
-      u.email === 'babaajapalsingh@gmail.com' ||
-      u.email === 'babaajapalsingh@gamil.com' ||
-      u.branchId === 'baba-ajapal-singh-01'
-    );
-    if (!hasBabaAjapal) {
-      list.unshift({
-        uid: 'babaajapalsingh-branch-uid',
-        id: 'babaajapalsingh-branch-uid',
-        email: 'babaajapalsingh@gmail.com',
-        displayName: 'Baba Ajapal Singh Khalsa Public School',
-        name: 'Baba Ajapal Singh Khalsa Public School',
-        role: 'branch',
-        status: 'active',
-        branchId: 'baba-ajapal-singh-01',
-      } as any);
-    }
-
-    return list;
   }, [safeUsers]);
   const sanitizeUpdate = React.useCallback((obj: any): any => {
     if (obj === null || typeof obj !== 'object') return obj;
