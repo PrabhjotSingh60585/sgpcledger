@@ -446,7 +446,7 @@ function SuperAdminPageContent() {
     await executeSecureAction(
       'superAdminPolicyChange',
       {
-        title: isPunjabi ? 'ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ ਪ੍ਰਵਾਨਗੀ' : 'Super Admin Policy Authorization',
+        title: isPunjabi ? 'ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ ਪ੍ਰਵਾਨਗੀ' : 'Developer Policy Authorization',
         description: isPunjabi
           ? 'ਦੋਹਰੀ ਸੁਰੱਖਿਆ ਨਿਯਮਾਵਲੀ ਅਤੇ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮਾਂ ਵਿੱਚ ਤਬਦੀਲੀ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ।'
           : 'Authorize changes to the Universal 2FA Policy Tree and governance rules.',
@@ -463,7 +463,7 @@ function SuperAdminPageContent() {
             title: isPunjabi ? 'ਸੰਰਚਨਾ ਸੁਰੱਖਿਅਤ ਕੀਤੀ ਗਈ' : 'Configuration saved',
             description: isPunjabi
               ? 'ਕੇਂਦਰੀ ਸੁਰੱਖਿਆ ਨਿਯਮ ਸਫਲਤਾਪੂਰਵਕ ਲਾਗੂ ਹੋ ਗਏ ਹਨ।'
-              : 'Super Admin Universal 2FA policies are now active across the institution.',
+              : 'Developer Universal 2FA policies are now active across the institution.',
           });
         } catch (error: any) {
           toast({
@@ -493,7 +493,7 @@ function SuperAdminPageContent() {
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[10px] font-black uppercase tracking-[0.25em] text-amber-400">
-                {isPunjabi ? 'ਕੇਂਦਰੀ ਸੁਪਰ ਐਡਮਿਨ ਸਲਾਈਡ ਕੰਟਰੋਲ' : 'Super Admin Slide Connection'}
+                {isPunjabi ? 'ਕੇਂਦਰੀ ਸੁਪਰ ਐਡਮਿਨ ਸਲਾਈਡ ਕੰਟਰੋਲ' : 'Developer Portal Slide Connection'}
               </span>
               <span className="text-white/30">•</span>
               <Badge variant="outline" className="text-[9px] font-black uppercase tracking-wider text-slate-300 border-white/20 bg-white/5 px-2 py-0.5">
@@ -824,7 +824,7 @@ function SuperAdminPageContent() {
                   />
                 </div>
 
-                {/* Branch 6: Super Admin Settings */}
+                {/* Branch 6: Developer Settings */}
                 <div className="rounded-2xl border p-4 bg-card hover:border-primary/40 transition-all flex items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -904,7 +904,7 @@ function SuperAdminPageContent() {
               <span>
                 {isPunjabi
                   ? 'ਤਬਦੀਲੀਆਂ ਸੁਰੱਖਿਅਤ ਕਰਨ ਲਈ ਹੇਠਾਂ ਦਿੱਤੇ ਬਟਨ ਨੂੰ ਦਬਾਓ।'
-                  : 'Changes to this slide require Super Admin authorization.'}
+                  : 'Changes to this slide require Developer authorization.'}
               </span>
             </div>
             <Button
@@ -929,7 +929,7 @@ function SuperAdminPageContent() {
       <Universal2FADialog
         open={test2FaOpen}
         onOpenChange={setTest2FaOpen}
-        actionTitle="Super Admin Security Verification Test"
+        actionTitle="Developer Security Verification Test"
         actionDescription="Testing live Google SMTP OTP & Authenticator TOTP verification pipeline."
         targetEmail={currentUserProfile?.email || 'babaajapalsingh@gmail.com'}
         totpSecret={currentUserProfile?.twoFactorSecret}
@@ -979,7 +979,7 @@ export default function SuperAdminPage() {
           <div className="flex flex-col items-center gap-4 text-slate-900 dark:text-slate-100">
             <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
-              Loading Super Admin Control Plane...
+              Loading Developer Portal...
             </p>
           </div>
         </div>
