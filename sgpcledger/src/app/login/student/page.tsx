@@ -78,15 +78,21 @@ export default function StudentLoginPage() {
 
     try {
       const code = email.trim().toUpperCase();
-      const response = await fetch('/api/auth/student-access', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+      const response = await fetch('/api/auth/student-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) throw new Error(result.error || 'Student access code could not be verified.');
+
       if (result.customToken) {
         await signInWithCustomToken(auth, result.customToken);
         toast({ title: 'Code Verified', description: 'Welcome. Create your student portal password on the next screen.' });
         router.push('/dashboard/student?setup=password');
         return;
       }
+
       if (!password) throw new Error('Enter your student portal password.');
       await signInWithEmailAndPassword(auth, result.email, password);
       handleRememberMeAndDeviceTrust({ portalKey: 'student', email: code, password, rememberMe, trustDevice });

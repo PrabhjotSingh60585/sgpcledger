@@ -108,7 +108,11 @@ export default function StudentParentPortalPage() {
     setIsSavingPortalPassword(true);
     try {
       const token = await user.getIdToken(true);
-      const response = await fetch('/api/auth/student-access', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action: 'set-password', password: portalPassword }) });
+      const response = await fetch('/api/auth/student-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'set-password', password: portalPassword }),
+      });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) throw new Error(result.error || 'Unable to save password.');
       setUserProfile((previous: any) => ({ ...previous, studentPasswordSet: true, mustSetStudentPassword: false }));

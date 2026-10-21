@@ -66,7 +66,7 @@ async function getResolvedSqlConfig(branchId?: string) {
     database: branchConfig.database || bMysql.database || process.env.BIOMETRIC_MYSQL_DATABASE || process.env.MYSQL_DATABASE || diskConfig.mysql?.database || 'Attendance_DB',
     port: Number(branchConfig.port || bMysql.port || process.env.BIOMETRIC_MYSQL_PORT || process.env.MYSQL_PORT) || diskConfig.mysql?.port || 3306,
     table: branchConfig.table || bMysql.table || process.env.BIOMETRIC_MYSQL_TABLE || process.env.MYSQL_TABLE || diskConfig.mysql?.table || 'AttendanceLogs',
-    apiKey: branchConfig.apiKey || process.env.BIOMETRIC_API_KEY || diskConfig.apiKey || 'SGPC_LOCAL_BIO_SECRET_2025',
+    apiKey: branchConfig.apiKey || process.env.BIOMETRIC_API_KEY || diskConfig.apiKey || '',
     machineIp: branchConfig.machineIp || bMachine.ip || process.env.BIOMETRIC_DEVICE_IP || diskConfig.machine?.ip || '192.168.1.201',
     machinePort: Number(branchConfig.machinePort || bMachine.port || process.env.BIOMETRIC_DEVICE_PORT) || diskConfig.machine?.port || 4370,
     columnMapping: branchConfig.columnMapping || diskConfig.columnMapping || {

@@ -10,11 +10,10 @@ export const firebaseConfig = {
 
 /**
  * Google OAuth 2.0 Configuration
- * Client ID is safe to expose; client secret must NEVER be in client-side code.
- * Configure OAuth credentials server-side only.
+ * Provided by the user for Gmail API integration.
  */
 export const googleAuthConfig = {
-  clientId: process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || "",
-  // clientSecret is intentionally NOT included - must be server-side only
-  projectId: process.env.NEXT_PUBLIC_GOOGLE_PROJECT_ID || "",
+  clientId: "136811491156-3d9ej3iaro5m4igaqsbnpd6tks0kk1qo.apps.googleusercontent.com",
+  clientSecret: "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",
+  projectId: "gen-lang-client-0715316988",
 };

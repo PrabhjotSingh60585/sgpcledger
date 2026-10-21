@@ -577,20 +577,79 @@ export default function InternalAuditMakerPage() {
             </CardHeader>
             <CardContent className="p-5 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-xl bg-slate-50 border space-y-2">
-                  <div className="font-bold text-slate-800 text-sm">General Information</div>
-                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Institution:</span><span className="font-bold">{auditData.institutionName}</span></div>
-                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Audit Cycle:</span><span className="font-bold">{auditData.reportPeriod}</span></div>
-                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Auditor:</span><span className="font-bold">{auditData.auditorName}</span></div>
-                  <div className="flex justify-between py-1"><span className="text-muted-foreground">Cashier:</span><span className="font-bold">{auditData.cashierName}</span></div>
+                <div className="p-4 rounded-xl bg-slate-50 border space-y-2.5">
+                  <div className="font-bold text-slate-800 text-sm">General Information (Editable)</div>
+                  <div className="flex items-center justify-between py-1 border-b gap-2">
+                    <span className="text-muted-foreground w-28 shrink-0">Institution:</span>
+                    <Input
+                      className="h-7 text-xs font-bold text-right bg-white rounded-lg"
+                      value={auditData.institutionName}
+                      onChange={(e) => setAuditData((prev) => ({ ...prev, institutionName: e.target.value }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between py-1 border-b gap-2">
+                    <span className="text-muted-foreground w-28 shrink-0">Audit Cycle:</span>
+                    <Input
+                      className="h-7 text-xs font-bold text-right bg-white rounded-lg"
+                      value={auditData.reportPeriod}
+                      onChange={(e) => setAuditData((prev) => ({ ...prev, reportPeriod: e.target.value }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between py-1 border-b gap-2">
+                    <span className="text-muted-foreground w-28 shrink-0">Auditor:</span>
+                    <Input
+                      className="h-7 text-xs font-bold text-right bg-white rounded-lg"
+                      value={auditData.auditorName}
+                      onChange={(e) => setAuditData((prev) => ({ ...prev, auditorName: e.target.value }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between py-1 gap-2">
+                    <span className="text-muted-foreground w-28 shrink-0">Cashier:</span>
+                    <Input
+                      className="h-7 text-xs font-bold text-right bg-white rounded-lg"
+                      value={auditData.cashierName}
+                      onChange={(e) => setAuditData((prev) => ({ ...prev, cashierName: e.target.value }))}
+                    />
+                  </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-slate-50 border space-y-2">
-                  <div className="font-bold text-slate-800 text-sm">Bank & Liquidity Position</div>
-                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Bank A/C Number:</span><span className="font-bold font-mono">{auditData.bankAccountNo}</span></div>
-                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Current Bank Balance:</span><span className="font-bold text-emerald-700">{currencyFormatter.format(auditData.bankBalance)}</span></div>
-                  <div className="flex justify-between py-1 border-b"><span className="text-muted-foreground">Total Fee Collections:</span><span className="font-bold">{currencyFormatter.format(auditData.totalFeeReceived)}</span></div>
-                  <div className="flex justify-between py-1"><span className="text-muted-foreground">Total Operating Expenses:</span><span className="font-bold">{currencyFormatter.format(auditData.totalExpenses)}</span></div>
+                <div className="p-4 rounded-xl bg-slate-50 border space-y-2.5">
+                  <div className="font-bold text-slate-800 text-sm">Bank & Liquidity Position (Editable)</div>
+                  <div className="flex items-center justify-between py-1 border-b gap-2">
+                    <span className="text-muted-foreground w-36 shrink-0">Bank A/C Number:</span>
+                    <Input
+                      className="h-7 text-xs font-bold text-right bg-white rounded-lg font-mono"
+                      value={auditData.bankAccountNo}
+                      onChange={(e) => setAuditData((prev) => ({ ...prev, bankAccountNo: e.target.value }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between py-1 border-b gap-2">
+                    <span className="text-muted-foreground w-36 shrink-0">Current Bank Balance:</span>
+                    <Input
+                      type="number"
+                      className="h-7 text-xs font-bold text-right bg-white rounded-lg text-emerald-700"
+                      value={auditData.bankBalance}
+                      onChange={(e) => setAuditData((prev) => ({ ...prev, bankBalance: Number(e.target.value) || 0 }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between py-1 border-b gap-2">
+                    <span className="text-muted-foreground w-36 shrink-0">Total Fee Collections:</span>
+                    <Input
+                      type="number"
+                      className="h-7 text-xs font-bold text-right bg-white rounded-lg"
+                      value={auditData.totalFeeReceived}
+                      onChange={(e) => setAuditData((prev) => ({ ...prev, totalFeeReceived: Number(e.target.value) || 0 }))}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between py-1 gap-2">
+                    <span className="text-muted-foreground w-36 shrink-0">Operating Expenses:</span>
+                    <Input
+                      type="number"
+                      className="h-7 text-xs font-bold text-right bg-white rounded-lg"
+                      value={auditData.totalExpenses}
+                      onChange={(e) => setAuditData((prev) => ({ ...prev, totalExpenses: Number(e.target.value) || 0 }))}
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -610,9 +669,52 @@ export default function InternalAuditMakerPage() {
                     <TableBody>
                       {auditData.grants.map((g, i) => (
                         <TableRow key={i}>
-                          <TableCell className="font-bold">{g.purpose}</TableCell>
-                          <TableCell className="text-right">{currencyFormatter.format(g.sanctioned)}</TableCell>
-                          <TableCell className="text-right">{currencyFormatter.format(g.utilized)}</TableCell>
+                          <TableCell className="font-bold">
+                            <Input
+                              className="h-7 text-xs font-bold bg-transparent border-none p-0 focus-visible:ring-1"
+                              value={g.purpose}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setAuditData((prev) => {
+                                  const updated = [...prev.grants];
+                                  updated[i] = { ...updated[i], purpose: val };
+                                  return { ...prev, grants: updated };
+                                });
+                              }}
+                            />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Input
+                              type="number"
+                              className="h-7 text-xs font-bold text-right bg-transparent border-none p-0 focus-visible:ring-1"
+                              value={g.sanctioned}
+                              onChange={(e) => {
+                                const val = Number(e.target.value) || 0;
+                                setAuditData((prev) => {
+                                  const updated = [...prev.grants];
+                                  const bal = Math.max(0, val - (updated[i].utilized || 0));
+                                  updated[i] = { ...updated[i], sanctioned: val, balance: bal };
+                                  return { ...prev, grants: updated };
+                                });
+                              }}
+                            />
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Input
+                              type="number"
+                              className="h-7 text-xs font-bold text-right bg-transparent border-none p-0 focus-visible:ring-1"
+                              value={g.utilized}
+                              onChange={(e) => {
+                                const val = Number(e.target.value) || 0;
+                                setAuditData((prev) => {
+                                  const updated = [...prev.grants];
+                                  const bal = Math.max(0, (updated[i].sanctioned || 0) - val);
+                                  updated[i] = { ...updated[i], utilized: val, balance: bal };
+                                  return { ...prev, grants: updated };
+                                });
+                              }}
+                            />
+                          </TableCell>
                           <TableCell className="text-right font-bold text-emerald-700">{currencyFormatter.format(g.balance)}</TableCell>
                         </TableRow>
                       ))}

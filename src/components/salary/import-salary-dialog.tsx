@@ -111,7 +111,7 @@ export function ImportSalaryDialog({
   className,
   buttonSize = 'default',
   buttonVariant = 'default',
-  defaultMode = 'standard',
+  defaultMode: initialMode = 'standard',
 }: ImportSalaryDialogProps) {
   const {
     employees,
@@ -187,7 +187,7 @@ export function ImportSalaryDialog({
   const [year, setYear] = React.useState<number>(today.getFullYear());
 
   // Historical Import Mode
-  const [isHistoricalMode, setIsHistoricalMode] = React.useState<boolean>(defaultMode === 'historical');
+  const [isHistoricalMode, setIsHistoricalMode] = React.useState<boolean>(initialMode === 'historical');
 
   // Configuration options
   const [autoCalculateMissing, setAutoCalculateMissing] = React.useState<boolean>(true);

@@ -43,7 +43,9 @@ export async function POST(request: Request) {
       const userRef = db.collection('users').doc(decoded.uid);
       const userSnap = await userRef.get();
       const profile = userSnap.exists ? userSnap.data() || {} : {};
-      if (profile.role !== 'student' || !profile.studentId) return NextResponse.json({ error: 'Student profile is not valid.' }, { status: 403 });
+      if (profile.role !== 'student' || !profile.studentId) {
+        return NextResponse.json({ error: 'Student profile is not valid.' }, { status: 403 });
+      }
 
       await adminAuth.updateUser(decoded.uid, { password: body.password });
       await userRef.set({ studentPasswordSet: true, mustSetStudentPassword: false, passwordUpdatedAt: new Date().toISOString() }, { merge: true });
@@ -57,7 +59,9 @@ export async function POST(request: Request) {
     if (!studentDoc) return NextResponse.json({ error: 'Student access code was not found.' }, { status: 404 });
 
     const student = studentDoc.data() || {};
-    if (String(student.status || 'Active').toLowerCase() !== 'active') return NextResponse.json({ error: 'This student access code is inactive.' }, { status: 403 });
+    if (String(student.status || 'Active').toLowerCase() !== 'active') {
+      return NextResponse.json({ error: 'This student access code is inactive.' }, { status: 403 });
+    }
 
     const email = authEmail(studentDoc.id);
     let authUser: any;
@@ -65,18 +69,41 @@ export async function POST(request: Request) {
       authUser = await adminAuth.getUserByEmail(email);
     } catch (error: any) {
       if (error?.code !== 'auth/user-not-found') throw error;
-      authUser = await adminAuth.createUser({ email, password: randomBytes(32).toString('hex'), displayName: student.name || student.admissionNo || 'Student' });
+      authUser = await adminAuth.createUser({
+        email,
+        password: randomBytes(32).toString('hex'),
+        displayName: student.name || student.admissionNo || 'Student',
+      });
     }
 
     const userRef = db.collection('users').doc(authUser.uid);
     const existingUserSnap = await userRef.get();
     const existingUser = existingUserSnap.exists ? existingUserSnap.data() || {} : {};
-    if (existingUser.role && existingUser.role !== 'student') return NextResponse.json({ error: 'This access code is linked to a non-student account.' }, { status: 403 });
+    if (existingUser.role && existingUser.role !== 'student') {
+      return NextResponse.json({ error: 'This access code is linked to a non-student account.' }, { status: 403 });
+    }
 
-    await userRef.set({ uid: authUser.uid, role: 'student', email, studentId: studentDoc.id, studentName: student.name || '', admissionNo: student.admissionNo || '', branchId: student.branchId || '', branchName: student.branchName || '', status: 'active', mustSetStudentPassword: existingUser.studentPasswordSet !== true, studentPasswordSet: existingUser.studentPasswordSet === true, accessCode: code, updatedAt: new Date().toISOString() }, { merge: true });
+    await userRef.set({
+      uid: authUser.uid,
+      role: 'student',
+      email,
+      studentId: studentDoc.id,
+      studentName: student.name || '',
+      admissionNo: student.admissionNo || '',
+      branchId: student.branchId || '',
+      branchName: student.branchName || '',
+      status: 'active',
+      mustSetStudentPassword: existingUser.studentPasswordSet !== true,
+      studentPasswordSet: existingUser.studentPasswordSet === true,
+      accessCode: code,
+      updatedAt: new Date().toISOString(),
+    }, { merge: true });
     await studentDoc.ref.set({ studentAccessCode: student.studentAccessCode || code, portalUserId: authUser.uid }, { merge: true });
 
-    if (existingUser.studentPasswordSet === true) return NextResponse.json({ success: true, email });
+    if (existingUser.studentPasswordSet === true) {
+      return NextResponse.json({ success: true, email });
+    }
+
     const customToken = await adminAuth.createCustomToken(authUser.uid, { role: 'student', studentId: studentDoc.id });
     return NextResponse.json({ success: true, customToken, needsPasswordSetup: true });
   } catch (error: any) {
