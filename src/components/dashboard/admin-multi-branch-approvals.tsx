@@ -453,7 +453,7 @@ export function AdminMultiBranchApprovalsHub() {
                 const currentStepDefinition = def?.steps[req.currentStepIndex];
                 const canAdminAct = Boolean(
                   def &&
-                  (/\\b(admin|administrator|central|finance|approver|directorate|executive|secretary)\\b/.test(String(currentRole).toLowerCase()) && !/\\b(not|non|without|except)\\s+(admin|administrator|central|finance|approver)\\b/.test(String(currentRole).toLowerCase()) ||
+                  (/\b(admin|administrator|central|finance|approver|directorate|executive|secretary)\b/.test(String(currentRole).toLowerCase()) && !/\b(not|non|without|except)\s+(admin|administrator|central|finance|approver)\b/.test(String(currentRole).toLowerCase()) ||
                     currentStepDefinition?.assignedUserId === currentUser?.uid)
                 );
                 const modStyle = moduleColors[req.module] || moduleColors.Advance;
