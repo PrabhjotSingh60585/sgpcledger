@@ -53,7 +53,7 @@ export function canManageUserProfile(requester: AdminRequestContext, target: Use
   if (requester.isAdmin) {
     if (target.adminId === requester.uid || target.createdBy === requester.uid) return true;
     // Admins can manage non-superadmin and non-executive accounts within their managed branch hierarchy
-    if (target.role !== 'superadmin' && target.role !== 'executive' && (target.role === 'branch' || target.role === 'branch_manager' || target.role === 'user' || target.role === 'staff')) {
+    if (target.role !== 'superadmin' && target.role !== 'super-admin' && target.role !== 'executive' && target.role !== 'assistant_director' && target.role !== 'head_office' && (target.role === 'branch' || target.role === 'branch_manager' || target.role === 'user' || target.role === 'staff')) {
       const requesterBranch = normalizeBranchIdentifier(requester.profile.branchId || requester.profile.branchCode);
       const targetBranch = normalizeBranchIdentifier(target.branchId || target.branchCode);
       if (requesterBranch && targetBranch && requesterBranch === targetBranch) return true;
@@ -89,7 +89,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
       profile?.role === 'superadmin' ||
       profile?.role === 'super-admin'
     );
-    const isExecutive = !isDesignatedBranch && profile?.role === 'executive';
+    const isExecutive = !isDesignatedBranch && (profile?.role === 'executive' || profile?.role === 'assistant_director');
     const isAdmin = !isDesignatedBranch && (
       profile?.role === 'admin' ||
       decodedToken.email?.toLowerCase() === 'iadesgpc@gmail.com' ||
