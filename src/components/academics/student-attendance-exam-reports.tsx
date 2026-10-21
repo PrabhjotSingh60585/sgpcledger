@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
+import { ExamResultsManager } from './exam-results-manager';
 import { CalendarCheck, ClipboardList, Download, FileSpreadsheet, GraduationCap, Loader2, Save, BarChart3 } from 'lucide-react';
 
 type AttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Excused';
@@ -274,10 +275,11 @@ export function StudentAttendanceExamReports() {
           <Card className="rounded-2xl"><CardHeader><CardTitle>Exam Calendar</CardTitle><CardDescription>{exams.length} scheduled exams in this branch.</CardDescription></CardHeader><CardContent className="overflow-x-auto">
             <table className="w-full text-sm"><thead className="bg-muted/60"><tr><th className="p-3 text-left">Date</th><th className="p-3 text-left">Exam</th><th className="p-3 text-left">Class</th><th className="p-3 text-left">Subject</th><th className="p-3 text-right">Marks</th><th className="p-3 text-left">Duration</th><th className="p-3 text-left">Room</th></tr></thead><tbody>{exams.map(exam => <tr key={exam.id} className="border-t"><td className="p-3">{exam.examDate}</td><td className="p-3 font-semibold">{exam.examName}<div className="text-xs text-muted-foreground">{exam.academicYear} · {exam.term}</div></td><td className="p-3">{exam.className || classFees.find((c: any) => c.id === exam.classId)?.name || '—'}</td><td className="p-3">{exam.subject}</td><td className="p-3 text-right">{exam.passingMarks}/{exam.maxMarks}</td><td className="p-3">{exam.durationMinutes} min</td><td className="p-3">{exam.room || '—'}</td></tr>)}</tbody></table>
           </CardContent></Card>
+          <ExamResultsManager />
         </TabsContent>
 
         <TabsContent value="reports" className="space-y-4">
-          <Card className="rounded-2xl"><CardHeader><CardTitle>Academic Report Maker</CardTitle><CardDescription>Export date-range attendance, exam schedules or the current student roster to Excel.</CardDescription></CardHeader><CardContent className="space-y-4">
+          <Card className="rounded-2xl"><CardHeader><CardTitle>Academic Report Maker</CardTitle><CardDescription>Export date-range attendance, exam schedules or the current student roster to Excel. Use Marks Entry above for exam marksheets.</CardDescription></CardHeader><CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div className="space-y-1"><Label>Report type</Label><Select value={reportType} onValueChange={setReportType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="attendance">Attendance report</SelectItem><SelectItem value="exams">Exam schedule</SelectItem><SelectItem value="students">Student roster</SelectItem></SelectContent></Select></div>
               <div className="space-y-1"><Label>From date</Label><Input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} /></div>
