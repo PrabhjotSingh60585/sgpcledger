@@ -1420,8 +1420,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         id,
         branchId: branchRootId,
         currentStepIndex: 0,
-        approvalStage: (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) < 5000) ? 'complete' : 'principal',
-        status: (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) < 5000) ? 'Approved' : 'Pending',
+        approvalStage: 'principal',
+        status: 'Pending',
         history: [{
           stepIndex: 0,
           stepRole: 'Requester',
@@ -1489,8 +1489,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       });
     } else if (stage === 'admin') {
       await updateDoc(doc(db, 'approval_requests', requestId), {
-        approvalStage: 'secretary_education', currentStepIndex: req.currentStepIndex + 1, status: 'Pending',
+        approvalStage: (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) <= 5000) ? 'complete' : 'secretary_education', currentStepIndex: req.currentStepIndex + 1, status: (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) <= 5000) ? 'Approved' : 'Pending',
         adminApprovedBy: user.uid, adminApprovedByName: actorName, adminApprovedAt: now,
+        ...( (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) <= 5000) ? { finalApprovedBy: user.uid, finalApprovedByName: actorName, finalApprovedAt: now } : {}),
         history: newHistory, updatedAt: now
       });
     } else {
