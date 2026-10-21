@@ -142,8 +142,19 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     const empId = currentUserProfile?.employeeId;
     const candidateIds = [uid, linkedEmpId, empId].filter(Boolean) as string[];
 
-    // First apply the Admin-defined branch ceiling to BOTH Branch and Staff.
-    // The boundary is keyed by granular module IDs, not always by sidebar feature IDs.
+    // Find the explicit slide assignment. A Branch requires an Admin grant; Staff
+    // requires a Branch grant (or a recognized assigned duty for legacy setups).
+    let override: boolean | undefined;
+    for (const id of candidateIds) {
+      if (userPermissionOverrides[id]?.[staffSlideForRoute] !== undefined) {
+        override = userPermissionOverrides[id][staffSlideForRoute];
+        break;
+      }
+    }
+    if (override === false) return true;
+
+    // Admin's granular boundary caps mapped operational modules for both Branch and Staff.
+    // Slide-only features use the explicit slide assignment above.
     const branchKeys = [
       currentUserProfile?.branchId,
       currentUserProfile?.branchCode,
@@ -157,31 +168,16 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         break;
       }
     }
-    // Fail closed: Branch and Staff must not enter a module until Admin has configured
-    // the branch ceiling. This protects direct URLs as well as sidebar visibility.
-    if (!effectiveBoundary) return true;
-
     const module = GRANULAR_SYSTEM_MODULES.find((item) => item.featureId === staffSlideForRoute);
-    const boundaryKey = module?.id || staffSlideForRoute;
-    const moduleBoundary = effectiveBoundary[boundaryKey] || effectiveBoundary[staffSlideForRoute];
-    if (!moduleBoundary || !Object.values(moduleBoundary).some((permission: any) => permission?.read === true)) {
-      return true;
-    }
-
-    // Branch access is controlled by the Admin boundary. Staff access is further limited
-    // by the branch's per-user slide assignment and explicit operational duties.
-    if (isBranchAccount) return false;
-    if (role !== 'user' && role !== 'staff') return false;
-    if (candidateIds.length === 0) return true;
-
-    let override: boolean | undefined = undefined;
-    for (const id of candidateIds) {
-      if (userPermissionOverrides[id]?.[staffSlideForRoute] !== undefined) {
-        override = userPermissionOverrides[id][staffSlideForRoute];
-        break;
+    if (module) {
+      if (!effectiveBoundary) return true;
+      const moduleBoundary = effectiveBoundary[module.id] || effectiveBoundary[staffSlideForRoute];
+      if (!moduleBoundary || !Object.values(moduleBoundary).some((permission: any) => permission?.read === true)) {
+        return true;
       }
     }
-    if (override === false) return true;
+
+    if (isBranchAccount) return override !== true;
     if (override === true) return false;
 
     const isPermitted = isFeatureAuthorized(
