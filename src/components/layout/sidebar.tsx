@@ -128,6 +128,7 @@ export function AppSidebar() {
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const isAdmin = effectiveRole === 'admin';
+  const isPrincipal = effectiveRole === 'principal';
   // Branch manager is an alias used by older/provisioned accounts; treat it exactly like Branch.
   const isBranch = effectiveRole === 'branch' || effectiveRole === 'branch_manager';
   const isExecutive = effectiveRole === 'executive';
@@ -381,6 +382,31 @@ export function AppSidebar() {
   // SECRETARY EDUCATION: approval and financial monitoring sidebar
   // Secretary Education and Assistant Director see approvals, salary audits, advances, budgets, POs (> ₹5,000), and consolidated reports
   // ---------------------------------------------------------------------------
+  if (isPrincipal) {
+    const principalActive = pathname === '/dashboard/principal';
+    return (
+      <Sidebar className="hidden md:flex border-r-0">
+        <SidebarHeader className="p-6"><Logo /></SidebarHeader>
+        <SidebarContent className="px-3">
+          <SidebarGroup>
+            <SidebarGroupLabel className="text-white/50 text-[10px] font-black tracking-[0.2em]">PRINCIPAL PORTAL</SidebarGroupLabel>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={principalActive} tooltip="Principal Portal" className={cn('h-11 rounded-2xl px-3', principalActive ? 'bg-white/15 text-white font-black' : 'text-white/70 hover:text-white')}>
+                  <Link href="/dashboard/principal">
+                    <Icon3D icon={GraduationCap} colorGradient="bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800" isActive={principalActive} />
+                    <span className="text-[11px] font-bold">Branch Approvals</span>
+                    <ChevronRight className="ml-auto h-3.5 w-3.5" />
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+        </SidebarContent>
+      </Sidebar>
+    );
+  }
+
   if (isExecutive) {
     let currentExecutiveTab = 'dashboard';
     try {
