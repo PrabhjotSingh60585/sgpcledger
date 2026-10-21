@@ -377,8 +377,8 @@ export function AppSidebar() {
   }
 
   // ---------------------------------------------------------------------------
-  // EXECUTIVE: isolated approval and financial monitoring sidebar
-  // Executive only sees approvals, salary audits, advances, budgets, POs (> ₹5,000), and consolidated reports
+  // SECRETARY EDUCATION: approval and financial monitoring sidebar
+  // Secretary Education and Assistant Director see approvals, salary audits, advances, budgets, POs (> ₹5,000), and consolidated reports
   // ---------------------------------------------------------------------------
   if (isExecutive) {
     let currentExecutiveTab = 'dashboard';
