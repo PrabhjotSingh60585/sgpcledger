@@ -986,14 +986,14 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode, currentUserRole, user]));
   const { data: dispatchLetters } = useCollection<DispatchLetter>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'dispatch_letters');
+    if (currentUserProfile?.role === 'head_office' || ((isAdmin || isExecutive) && !selectedUserIdForAdmin)) return collection(db, 'dispatch_letters');
     return branchRootId ? query(collection(db, 'dispatch_letters'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, currentUserProfile?.role]));
   const { data: receiptLetters } = useCollection<ReceiptLetter>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'receipt_letters');
+    if (currentUserProfile?.role === 'head_office' || ((isAdmin || isExecutive) && !selectedUserIdForAdmin)) return collection(db, 'receipt_letters');
     return branchRootId ? query(collection(db, 'receipt_letters'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, currentUserProfile?.role]));
   const { data: communications } = useCollection<OfficialCommunication>(useMemoFirebase(() => (db) ? collection(db, 'official_communications') : null, [db]));
   const { data: staffDocumentsData } = useCollection<StaffDocument>(useMemoFirebase(() => {
     if (!db || isProfileLoading || !currentUserProfile) return null;
@@ -2515,9 +2515,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const updateClassFee = React.useCallback(async (id: string, updates: Partial<ClassFee>) => { if (db) await updateDoc(doc(db, 'class_fees', id), updates); }, [db]);
   const deleteClassFee = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'class_fees', id)); }, [db]);
   
-  const addDispatchLetter = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'dispatch_letters', id), { ...d, id, branchId: branchRootId, createdBy: user.uid }); } }, [user, db, branchRootId]);
+  const addDispatchLetter = React.useCallback(async (d: any) => { const effectiveBranchId = branchRootId || (currentUserProfile?.role === 'head_office' ? 'head_office' : null); if (user && db && effectiveBranchId) { const id = uuidv4(); await setDoc(doc(db, 'dispatch_letters', id), { ...d, id, branchId: effectiveBranchId, createdBy: user.uid }); } }, [user, db, branchRootId, currentUserProfile?.role]);
   const deleteDispatchLetter = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'dispatch_letters', id)); }, [db]);
-  const addReceiptLetter = React.useCallback(async (d: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'receipt_letters', id), { ...d, id, branchId: branchRootId, uploadedBy: user.uid }); } }, [user, db, branchRootId]);
+  const addReceiptLetter = React.useCallback(async (d: any) => { const effectiveBranchId = branchRootId || (currentUserProfile?.role === 'head_office' ? 'head_office' : null); if (user && db && effectiveBranchId) { const id = uuidv4(); await setDoc(doc(db, 'receipt_letters', id), { ...d, id, branchId: effectiveBranchId, uploadedBy: user.uid }); } }, [user, db, branchRootId, currentUserProfile?.role]);
   const deleteReceiptLetter = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'receipt_letters', id)); }, [db]);
 
   const addCommunication = React.useCallback(async (data: Omit<OfficialCommunication, 'id' | 'createdAt' | 'createdBy' | 'replies'>) => {
