@@ -38,7 +38,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
-import { ApprovalRequest, WorkflowDefinition, UserProfile, Branch } from '@/lib/types';
+import { ApprovalRequest, WorkflowDefinition } from '@/lib/types';
 import Link from 'next/link';
 
 type ModuleFilter = 'All' | 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure';
@@ -49,11 +49,6 @@ export function AdminMultiBranchApprovalsHub() {
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
     currentUser,
-    salaries,
-    advances,
-    expenses,
-    purchaseOrders,
-    leaveRequests,
   } = useData();
 
   const { toast } = useToast();
