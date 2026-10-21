@@ -152,13 +152,13 @@ export default function PrincipalLoginPage() {
       }
       clearLoginLockout(cleanEmail);
       handleRememberMeAndDeviceTrust({
-        portalKey: 'branch',
+        portalKey: 'principal',
         email: cleanEmail,
         password,
         rememberMe,
         trustDevice,
       });
-      toast({ title: 'Branch Login Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}.` });
+      toast({ title: 'Principal Login Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}.` });
       router.push('/dashboard/principal');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
@@ -187,7 +187,7 @@ export default function PrincipalLoginPage() {
       <div className="flex min-h-screen w-full items-center justify-center bg-[#07172c]">
         <div className="flex flex-col items-center gap-4">
           <Logo />
-          <p className="text-amber-400 text-sm font-medium animate-pulse">Verifying branch credentials...</p>
+          <p className="text-amber-400 text-sm font-medium animate-pulse">Verifying Principal credentials...</p>
         </div>
       </div>
     );
