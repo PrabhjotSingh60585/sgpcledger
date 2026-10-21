@@ -37,7 +37,6 @@ import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 // Subcomponents
-import { RootWorkflowEngine } from '@/components/super-admin/root-workflow-engine';
 import { ActivityLogStream } from '@/components/super-admin/activity-log-stream';
 import { FirebaseDatabaseManager } from '@/components/super-admin/firebase-database-manager';
 import { BranchOverlordManager } from '@/components/super-admin/branch-overlord-manager';
@@ -302,22 +301,6 @@ export function SuperAdminCommandCenter() {
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div
-                    onClick={() => setActiveTab('workflow')}
-                    className="p-4 rounded-2xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 cursor-pointer transition-all hover:border-amber-500/50 group"
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <Sliders className="h-5 w-5 text-amber-400 group-hover:scale-110 transition-transform" />
-                      <Badge variant="outline" className="text-[9px] uppercase border-slate-700 text-slate-300">
-                        CONFIGURE
-                      </Badge>
-                    </div>
-                    <h4 className="text-sm font-black text-white">Dynamic Workflow Rules</h4>
-                    <p className="text-xs text-slate-400 mt-1">
-                      Configure 3-quote procurement minimums, loan multipliers, and salary cutoffs dynamically.
-                    </p>
-                  </div>
-
-                  <div
                     onClick={() => setActiveTab('branches')}
                     className="p-4 rounded-2xl bg-slate-950/80 hover:bg-slate-900 border border-slate-800 cursor-pointer transition-all hover:border-cyan-500/50 group"
                   >
@@ -506,11 +489,6 @@ export function SuperAdminCommandCenter() {
               </Card>
             </div>
           </div>
-        </TabsContent>
-
-        {/* Tab 2: Root Workflow Engine */}
-        <TabsContent value="workflow" className="space-y-6">
-          <RootWorkflowEngine />
         </TabsContent>
 
         {/* Tab 3: Branch Overlord & Quotas */}
