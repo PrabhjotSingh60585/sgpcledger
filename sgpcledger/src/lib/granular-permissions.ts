@@ -214,7 +214,7 @@ export function enforceBoundaryConstraints(
   requested: GranularPermissionMap,
   boundary: GranularPermissionMap | undefined
 ): GranularPermissionMap {
-  const effectiveBoundary = boundary || getDefaultBranchBoundary();
+  const effectiveBoundary = boundary || createDefaultGranularPermissions(false);
   const safe: GranularPermissionMap = {};
 
   GRANULAR_SYSTEM_MODULES.forEach((mod) => {
@@ -348,7 +348,7 @@ export function checkGranularPermission(params: {
   }
 
   // 4. Admin Branch Boundary Enforcement (Strict Ceiling)
-  const effectiveBoundary = branchBoundaries || getDefaultBranchBoundary();
+  const effectiveBoundary = branchBoundaries || createDefaultGranularPermissions(false);
   const branchMod = effectiveBoundary[moduleId];
   if (branchMod) {
     if (subModuleId && branchMod[subModuleId]) {

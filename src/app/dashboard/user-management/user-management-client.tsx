@@ -836,7 +836,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               isUpdating={isBulkUpdating2FA}
             />
           )}
-          {(isAdmin || isSuperAdmin || isBranch) && (
+          {(isAdmin || isBranch) && (
             <Button
               variant="outline"
               size="sm"
@@ -897,7 +897,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               </span>
             </div>
           )}
-          {(currentUserRole === 'admin' || isSuperAdmin) && (
+          {currentUserRole === 'admin' && (
             <BackendAccountManagerDialog />
           )}
           <MapExistingStaffAccountsDialog />

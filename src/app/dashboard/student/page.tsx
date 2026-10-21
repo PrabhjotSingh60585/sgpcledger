@@ -74,6 +74,7 @@ export default function StudentParentPortalPage() {
   const [portalPassword, setPortalPassword] = useState('');
   const [portalPasswordConfirm, setPortalPasswordConfirm] = useState('');
   const [isSavingPortalPassword, setIsSavingPortalPassword] = useState(false);
+  const [showPortalPasswordSetup, setShowPortalPasswordSetup] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [activeTab, setActiveTab] = useState<'receipts'>('receipts');
@@ -118,7 +119,7 @@ export default function StudentParentPortalPage() {
       setUserProfile((previous: any) => ({ ...previous, studentPasswordSet: true, mustSetStudentPassword: false }));
       setPortalPassword('');
       setPortalPasswordConfirm('');
-      toast({ title: 'Student Password Created', description: 'Use your branch access code and this password for future logins.' });
+      toast({ title: 'Dashboard Lock Enabled', description: 'Your password is separate from your student access code and protects future dashboard access.' });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Password not saved', description: error?.message || 'Please try again.' });
     } finally {
@@ -341,17 +342,18 @@ export default function StudentParentPortalPage() {
 
   return (
     <div className="space-y-6 md:space-y-8 animate-in fade-in duration-500 text-slate-900 dark:text-slate-100 max-w-7xl mx-auto p-4 sm:p-6 lg:p-8">
-      {needsPortalPassword && (
+      {needsPortalPassword && showPortalPasswordSetup && (
         <Card className="rounded-3xl border-blue-300 bg-blue-50 shadow-lg dark:border-blue-900 dark:bg-blue-950/40">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-blue-900 dark:text-blue-100"><ShieldCheck className="h-5 w-5" /> Create your student portal password</CardTitle>
-            <CardDescription className="text-blue-800/70 dark:text-blue-200/70">Your branch access code has been verified. Set a private password for future access.</CardDescription>
+            <CardTitle className="flex items-center gap-2 text-blue-900 dark:text-blue-100"><ShieldCheck className="h-5 w-5" /> Add a dashboard lock</CardTitle>
+            <CardDescription className="text-blue-800/70 dark:text-blue-200/70">This optional password is separate from your student access code and protects future dashboard access.</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSetPortalPassword} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <form onSubmit={handleSetPortalPassword} className="grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto]">
               <Input type="password" value={portalPassword} onChange={(event) => setPortalPassword(event.target.value)} placeholder="New password (8+ characters)" minLength={8} required />
               <Input type="password" value={portalPasswordConfirm} onChange={(event) => setPortalPasswordConfirm(event.target.value)} placeholder="Confirm password" minLength={8} required />
               <Button type="submit" disabled={isSavingPortalPassword}>{isSavingPortalPassword ? 'Saving…' : 'Create Password'}</Button>
+              <Button type="button" variant="outline" onClick={() => setShowPortalPasswordSetup(false)}>Skip for now</Button>
             </form>
           </CardContent>
         </Card>

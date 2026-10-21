@@ -96,7 +96,7 @@ export default function StaffLoginPage() {
 
   const handleVerifyCode = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    const clean = signupCode.trim().toUpperCase();
+    const clean = signupCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!clean || clean.length < 3) {
       setCodeLookupError('Please enter a valid signup code (at least 3 characters).');
       return;
@@ -178,13 +178,17 @@ export default function StaffLoginPage() {
             const allEmp = await getDocs(empColl);
             let matchedDoc = allEmp.docs.find(d => {
               const data = d.data();
-              const c = String(data?.signupCode || '').trim().toUpperCase();
-              const eid = String(data?.employeeId || '').trim().toUpperCase();
-              const sid = String(data?.staffId || '').trim().toUpperCase();
-              const bid = String(data?.biometricId || '').trim().toUpperCase();
-              const did = String(d.id || '').trim().toUpperCase();
+              const normalizeCode = (value: unknown) => String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+              const c = normalizeCode(data?.signupCode);
+              const eid = normalizeCode(data?.employeeId);
+              const sid = normalizeCode(data?.staffId);
+              const bid = normalizeCode(data?.biometricId);
+              const did = normalizeCode(d.id);
               return (
-                candidates.some(cand => cand.toUpperCase() === c || cand.toUpperCase() === eid || cand.toUpperCase() === sid || cand.toUpperCase() === bid || cand.toUpperCase() === did)
+                candidates.some(cand => {
+                  const normalizedCandidate = normalizeCode(cand);
+                  return normalizedCandidate === c || normalizedCandidate === eid || normalizedCandidate === sid || normalizedCandidate === bid || normalizedCandidate === did;
+                })
               );
             });
 
@@ -292,7 +296,7 @@ export default function StaffLoginPage() {
     const cleanEmail = email.trim().toLowerCase();
 
     if (isSignUp) {
-        const normalizedSignupCode = signupCode.trim().toUpperCase();
+        const normalizedSignupCode = signupCode.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
         if (!normalizedSignupCode) {
             toast({ variant: 'destructive', title: 'Staff Signup Code Required', description: 'Please enter your unique Staff Signup Code (e.g. BAS01, NAB02).' });
             setIsSubmitting(false);

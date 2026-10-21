@@ -18,7 +18,7 @@ export async function POST(req: Request) {
 
     // Handle Admin updating Branch Boundaries
     if (branchBoundaryUpdates && typeof branchBoundaryUpdates === 'object' && targetBranchId) {
-      if (!requester.isAdmin && !requester.isSuperAdmin) {
+      if (!requester.isAdmin) {
         return NextResponse.json({ success: false, error: 'Only Central Admin can configure Branch Permission Boundaries.' }, { status: 403 });
       }
 
@@ -26,11 +26,35 @@ export async function POST(req: Request) {
       if (!db) {
         return NextResponse.json({ success: false, error: 'Database connection unavailable.' }, { status: 500 });
       }
+      const directBranch = await db.collection('users').doc(targetBranchId).get();
+      let branchProfile: any = directBranch.exists ? directBranch.data() : null;
+      if (!branchProfile) {
+        const branchQueries = await Promise.all([
+          db.collection('users').where('branchId', '==', targetBranchId).limit(1).get(),
+          db.collection('users').where('branchCode', '==', targetBranchId).limit(1).get(),
+          db.collection('users').where('email', '==', targetBranchId).limit(1).get(),
+        ]);
+        const matchingBranch = branchQueries.find((query) => !query.empty)?.docs[0];
+        branchProfile = matchingBranch?.data() || null;
+      }
+      const branchRole = String(branchProfile?.role || '').toLowerCase();
+      if (!branchProfile || (branchRole !== 'branch' && branchRole !== 'branch_manager')) {
+        return NextResponse.json({ success: false, error: 'The selected account is not a registered Branch account.' }, { status: 404 });
+      }
       const boundariesDocRef = db.collection('system_settings').doc('branch_permission_boundaries');
       const snap = await boundariesDocRef.get();
       const current = snap.exists ? (snap.data() as Record<string, any>) : {};
 
-      current[targetBranchId] = branchBoundaryUpdates;
+      const boundaryKeys = new Set([
+        targetBranchId,
+        branchProfile.uid,
+        branchProfile.branchId,
+        branchProfile.branchCode,
+        branchProfile.email,
+      ].filter(Boolean));
+      boundaryKeys.forEach((key) => {
+        current[String(key)] = branchBoundaryUpdates;
+      });
       await boundariesDocRef.set(current, { merge: true });
 
       // Audit Log for Admin -> Branch boundary update
@@ -163,7 +187,7 @@ export async function POST(req: Request) {
     }
 
     // Staff cannot modify their own permissions or duties
-    if (requester.uid === userId && !requester.isSuperAdmin) {
+    if (requester.uid === userId) {
       return NextResponse.json({ success: false, error: 'Staff members cannot grant or modify their own permissions.' }, { status: 403 });
     }
 
@@ -177,8 +201,7 @@ export async function POST(req: Request) {
     ].filter((value): value is string => Boolean(value))));
 
     if (requester.isSuperAdmin) {
-      // Super Admin retains higher-level authority over all accounts except fellow superadmins
-      allowed = true;
+      return NextResponse.json({ success: false, error: 'Super Admin does not manage the operational Admin → Branch → Staff permission workflow.' }, { status: 403 });
     } else if (requester.isAdmin) {
       // Central admins administer branch staff and branch managers, but never peer admins
       allowed = !['admin', 'superadmin', 'super-admin'].includes(requestedTargetRole);

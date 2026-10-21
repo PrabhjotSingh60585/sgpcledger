@@ -278,7 +278,7 @@ export default function StudentLoginPage() {
               </div>
 
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Password</Label>
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Dashboard Lock Password (optional for first access)</Label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                     <Lock className="h-4 w-4 text-white/30" />
@@ -352,7 +352,7 @@ export default function StudentLoginPage() {
               </div>
             </form>
 
-            <p className="mt-6 border-t border-white/5 pt-5 text-center text-xs font-semibold text-white/40">Use the access code issued by your branch. First-time users create a password inside the portal.</p>
+            <p className="mt-6 border-t border-white/5 pt-5 text-center text-xs font-semibold text-white/40">Use the access code issued by your branch. The optional password only protects dashboard access and is not your student ID.</p>
           </div>
         </div>
 

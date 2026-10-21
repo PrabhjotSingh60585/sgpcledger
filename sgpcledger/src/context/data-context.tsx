@@ -2603,55 +2603,6 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         apiErrorMessage = networkOrFetchErr?.message || 'Network request failed.';
       }
 
-      // If API route failed or returned HTML error, execute resilient Client-Side Firestore Fallback
-      if (!apiSuccess && db) {
-        try {
-          const userDocRef = doc(db, 'users', userId);
-          const teamMemberDocRef = doc(db, 'teamMembers', userId);
-          const payload: Record<string, any> = {
-            assignedDuties: sanitizeUpdate(assignedDuties || {}),
-            assignedPresetId: assignedPresetId !== undefined ? assignedPresetId : null,
-            granularPermissions: sanitizeUpdate(granularPermissions || {}),
-            updatedAt: new Date().toISOString(),
-          };
-
-          await setDoc(userDocRef, payload, { merge: true });
-          await setDoc(teamMemberDocRef, payload, { merge: true });
-
-          // Also update linked employee record if available
-          const matchingEmployee = (employees || []).find(
-            (e) => e.userId === userId || e.id === userId || e.employeeId === userId
-          );
-          if (matchingEmployee) {
-            const empDocRef = doc(db, 'employees', matchingEmployee.id);
-            await setDoc(empDocRef, payload, { merge: true });
-          }
-
-          // Also update slide overrides under user_permission_overrides if slides were updated
-          if (slideUpdates && Object.keys(slideUpdates).length > 0) {
-            const slideOverridesRef = doc(db, 'system_settings', 'user_permission_overrides');
-            const sanitizedOverrides = sanitizeUpdate(slideUpdates);
-            const overrideBatch: Record<string, any> = {
-              [userId]: sanitizedOverrides,
-            };
-            if (matchingEmployee?.id && matchingEmployee.id !== userId) {
-              overrideBatch[matchingEmployee.id] = sanitizedOverrides;
-            }
-            if (matchingEmployee?.userId && matchingEmployee.userId !== userId) {
-              overrideBatch[matchingEmployee.userId] = sanitizedOverrides;
-            }
-            if (matchingEmployee?.employeeId && matchingEmployee.employeeId !== userId) {
-              overrideBatch[matchingEmployee.employeeId] = sanitizedOverrides;
-            }
-            await setDoc(slideOverridesRef, overrideBatch, { merge: true });
-          }
-
-          apiSuccess = true;
-        } catch (dbErr: any) {
-          throw new Error(`Failed to save permissions: ${dbErr?.message || apiErrorMessage}`);
-        }
-      }
-
       if (!apiSuccess) {
         throw new Error(apiErrorMessage || 'Could not save user duty permissions.');
       }

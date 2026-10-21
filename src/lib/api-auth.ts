@@ -36,7 +36,6 @@ export function isBranchOwnerOfUser(requester: AdminRequestContext, target: User
     requester.profile.branchId,
     requester.profile.branchCode,
     requester.profile.email,
-    '9J5wrijG9iYYXnFaEzzelHvexcU2',
   ].map(normalizeBranchIdentifier).filter(Boolean));
 
   return [

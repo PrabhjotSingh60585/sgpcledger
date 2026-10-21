@@ -918,7 +918,7 @@ export default function PermissionsTab() {
 
   const [search, setSearch] = React.useState('');
   const [selectedBranchFilter, setSelectedBranchFilter] = React.useState('all');
-  const isAdminOrSuper = currentUserRole === 'admin' || isSuperAdmin;
+  const isAdminOrSuper = currentUserRole === 'admin';
 
   const filteredUsers = React.useMemo(() => {
     if (!allUsers || !currentUser) return [];

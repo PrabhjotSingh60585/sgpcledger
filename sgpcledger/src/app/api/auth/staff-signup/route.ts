@@ -3,6 +3,7 @@ import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
 import { firebaseConfig } from '@/firebase/config';
 
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 // Simple in-memory rate limiting map for signup attempts: IP or signup code
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -21,9 +22,13 @@ function checkRateLimit(key: string, limit = 10, windowMs = 60000): boolean {
   return true;
 }
 
+function normalizeStaffCode(value: unknown): string {
+  return String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
 async function findEmployeeByCodeOrId(adminDb: any, cleanCode: string) {
-  const normUpper = cleanCode.trim().toUpperCase();
-  const normLower = cleanCode.trim().toLowerCase();
+  const normUpper = normalizeStaffCode(cleanCode);
+  const normLower = normUpper.toLowerCase();
 
   // Parse code prefix & sequence number (e.g. YORU03 -> prefix: YORU, sequence: 3)
   const match = normUpper.match(/^([A-Z0-9]+?)0*(\d+)$/);
@@ -78,18 +83,18 @@ async function findEmployeeByCodeOrId(adminDb: any, cleanCode: string) {
       // 6a. Exact string or candidate matches
       let matched = allSnap.docs.find((d: any) => {
         const data = d.data();
-        const sc = String(data?.signupCode || '').trim().toUpperCase();
-        const eid = String(data?.employeeId || '').trim().toUpperCase();
-        const sid = String(data?.staffId || '').trim().toUpperCase();
-        const bid = String(data?.biometricId || '').trim().toUpperCase();
-        const docId = String(d.id || '').trim().toUpperCase();
+        const sc = normalizeStaffCode(data?.signupCode);
+        const eid = normalizeStaffCode(data?.employeeId);
+        const sid = normalizeStaffCode(data?.staffId);
+        const bid = normalizeStaffCode(data?.biometricId);
+        const docId = normalizeStaffCode(d.id);
 
         return (
-          candidateCodes.includes(sc) ||
-          candidateCodes.includes(eid) ||
-          candidateCodes.includes(sid) ||
-          candidateCodes.includes(bid) ||
-          candidateCodes.includes(docId)
+          candidateCodes.some((candidate) => normalizeStaffCode(candidate) === sc) ||
+          candidateCodes.some((candidate) => normalizeStaffCode(candidate) === eid) ||
+          candidateCodes.some((candidate) => normalizeStaffCode(candidate) === sid) ||
+          candidateCodes.some((candidate) => normalizeStaffCode(candidate) === bid) ||
+          candidateCodes.some((candidate) => normalizeStaffCode(candidate) === docId)
         );
       });
       if (matched) return matched;
@@ -176,7 +181,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: 'Signup code is required.' }, { status: 400 });
     }
 
-    const cleanCode = rawCode.trim().toUpperCase();
+    const cleanCode = normalizeStaffCode(rawCode);
     const adminDb = getAdminDb();
     if (!adminDb) {
       return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
@@ -276,7 +281,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const cleanCode = signupCode.trim().toUpperCase();
+    const cleanCode = normalizeStaffCode(signupCode);
     const cleanEmail = email.trim().toLowerCase();
 
     if (!checkRateLimit(`signup-code:${cleanCode}`, 5, 60000)) {

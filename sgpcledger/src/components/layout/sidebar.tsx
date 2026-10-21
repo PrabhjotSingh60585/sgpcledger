@@ -743,13 +743,16 @@ export function AppSidebar() {
         currentUser?.email,
       ].filter(Boolean) as string[];
 
-      let effectiveBoundary = getDefaultBranchBoundary();
+      let effectiveBoundary: ReturnType<typeof getDefaultBranchBoundary> | null = null;
       for (const bCand of branchCand) {
         if (branchPermissionBoundaries[bCand]) {
           effectiveBoundary = branchPermissionBoundaries[bCand];
           break;
         }
       }
+
+      // Protected branch and staff navigation fails closed until Admin grants a boundary.
+      if (!effectiveBoundary) return null;
 
       // If branch ceiling explicitly revoked read for this module, hide it
       if (effectiveBoundary[featureId]) {

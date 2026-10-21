@@ -26,6 +26,7 @@ import { GlobalBroadcastBanner } from '@/components/layout/global-broadcast-bann
 import { ImmersiveModeProvider, useImmersiveMode } from '@/context/immersive-mode-context';
 import { LanguageProvider } from '@/context/language-context';
 import { isFeatureAuthorized } from '@/lib/permission-presets';
+import { checkGranularPermission } from '@/lib/granular-permissions';
 import { normalizePortalRole } from '@/lib/portal-access';
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
@@ -35,6 +36,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     currentUserRole,
     isExecutive,
     userPermissionOverrides,
+    branchPermissionBoundaries,
     isProfileLoading,
     isSuperAdmin,
   } = useData();
@@ -131,7 +133,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }, [pathname, searchParams]);
 
   const isStaffSlideHidden = React.useMemo(() => {
-    if (currentUserRole !== 'user') return false;
+    if (currentUserRole !== 'user' && currentUserRole !== 'branch') return false;
     if (!staffSlideForRoute) return false;
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
@@ -150,6 +152,37 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     }
 
     if (override === false) return true;
+
+    const moduleByFeature: Record<string, string> = {
+      salary: 'salary', leave: 'leaves', staff_dossiers: 'hr', procurement: 'procurement',
+      inventory: 'inventory', accounts: 'finance', advance: 'finance', fleet: 'fleet',
+      fee: 'fees', budgets: 'finance', grant: 'finance', communication: 'communications',
+      workflows: 'procurement', report: 'finance', timetable: 'academics', digital_diary: 'academics',
+      academic_planner: 'academics', e_learning: 'academics', batch_modules: 'academics',
+      student_ranking: 'academics', id_cards: 'academics', bus_pass: 'academics', certificates: 'academics',
+    };
+    const moduleId = moduleByFeature[staffSlideForRoute];
+    const branchCandidates = [
+      currentUserProfile?.branchId,
+      currentUserProfile?.branchCode,
+      currentUserProfile?.email,
+      currentUser?.email,
+    ].filter(Boolean) as string[];
+    const branchBoundary = branchCandidates
+      .map((candidate) => branchPermissionBoundaries[candidate])
+      .find(Boolean);
+
+    if (!branchBoundary) return true;
+    if (moduleId && !checkGranularPermission({
+      moduleId,
+      action: 'read',
+      userRole: currentUserRole,
+      userDesignation: currentUserProfile?.designation,
+      userGranularPermissions: currentUserProfile?.granularPermissions,
+      assignedDuties: currentUserProfile?.assignedDuties,
+      branchBoundaries: branchBoundary,
+    }) && override !== true) return true;
+
     if (override === true) return false;
 
     // 2. Operational duty authorization (fail-closed: must be explicitly authorized)
@@ -159,7 +192,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       currentUserProfile?.assignedDuties
     );
     return !isPermitted;
-  }, [currentUserRole, staffSlideForRoute, currentUser?.uid, currentUserProfile, userPermissionOverrides]);
+  }, [branchPermissionBoundaries, currentUserRole, staffSlideForRoute, currentUser?.uid, currentUser?.email, currentUserProfile, userPermissionOverrides]);
 
   useEffect(() => {
     if (!isProfileLoading && isStaffSlideHidden) {
