@@ -203,8 +203,8 @@ export const EXTENDED_FEATURES = [
   },
   {
     icon: ShieldAlert,
-    title: 'Multi-Branch & Super Admin Governance',
-    desc: 'Granular role isolation across branches (Super Admin, Branch Admin, Staff), branch switching, activity audit logs, and global SMTP controls.',
+    title: 'Multi-Branch & Developer Governance',
+    desc: 'Granular role isolation across branches (Developer, Auditor, Branch, Staff), branch switching, activity audit logs, and global SMTP controls.',
     isAdvanced: true,
   },
   {
