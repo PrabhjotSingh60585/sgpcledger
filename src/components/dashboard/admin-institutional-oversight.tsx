@@ -41,8 +41,22 @@ type AdminReadSummary = {
       bills: number;
       bankAccounts: number;
       parties: number;
+      employees: number;
+      payrollRecords: number;
+      pendingPayroll: number;
+      purchaseOrders: number;
+      openPurchaseOrders: number;
+      leaveRequests: number;
+      pendingLeave: number;
+      approvalRequests: number;
+      pendingApprovals: number;
+      budgets: number;
+      students: number;
+      feeReceipts: number;
+      profileUpdates: number;
+      staffDocuments: number;
     };
-    totals: { advances: number; expenses: number; unpaidExpenses: number };
+    totals: { advances: number; expenses: number; unpaidExpenses: number; payroll: number; allocatedBudget: number; feeCollections: number; procurementValue: number };
   }>;
   totals: {
     advances: number;
