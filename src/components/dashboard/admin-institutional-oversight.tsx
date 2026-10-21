@@ -151,26 +151,14 @@ export function AdminInstitutionalOversight() {
     }).sort((a, b) => (b.pendingApprovals + b.pendingLeave) - (a.pendingApprovals + a.pendingLeave));
   }, [ledgerSummary]);
 
-  const rows = React.useMemo(() => branchRows.map((branch) => ({
-    ...branch,
-    staff: employees.filter((record) => isForBranch(record, branch.identifiers)).length,
-    payroll: salaries.filter((record) => isForBranch(record, branch.identifiers)).length,
-    purchaseOrders: purchaseOrders.filter((record) => isForBranch(record, branch.identifiers)).length,
-    pendingLeave: leaveRequests.filter((record) => isForBranch(record, branch.identifiers) && record.status !== 'Approved' && record.status !== 'Rejected').length,
-    pendingApprovals: approvalRequests.filter((record) => isForBranch(record, branch.identifiers) && record.status === 'Pending').length,
-  })).sort((a, b) => (b.pendingApprovals + b.pendingLeave) - (a.pendingApprovals + a.pendingLeave)), [
-    branchRows, employees, salaries, purchaseOrders, leaveRequests, approvalRequests, isForBranch,
-  ]);
-
-  const pendingApprovals = approvalRequests.filter((request) => request.status === 'Pending');
-  const pendingPayroll = salaries.filter((salary) => ['draft', 'review', 'submitted', 'pending', 'returned_for_correction'].includes(String(salary.status).toLowerCase()));
-  const pendingLeave = leaveRequests.filter((request) => !['Approved', 'Rejected'].includes(request.status));
-  const openPurchaseOrders = purchaseOrders.filter((order) => !['Paid', 'Closed', 'Rejected by Admin', 'Rejected by Branch'].includes(order.status));
-  const payrollValue = salaries.reduce((total, salary) => total + Number(salary.netPayable ?? salary.netSalary ?? 0), 0);
-  const procurementValue = openPurchaseOrders.reduce((total, order) => {
-    const itemsValue = (order.items || []).reduce((sum, item) => sum + Number(item.estimatedAmount || 0), 0);
-    return total + Number(order.purchaseDetails?.totalBillAmount ?? itemsValue);
-  }, 0);
+  const rows = branchRows;
+  const pendingApprovalsCount = ledgerSummary?.totals.pendingApprovals || 0;
+  const pendingPayrollCount = ledgerSummary?.totals.pendingPayroll || 0;
+  const pendingLeaveCount = ledgerSummary?.totals.pendingLeave || 0;
+  const openPurchaseOrdersCount = ledgerSummary?.totals.openPurchaseOrders || 0;
+  const payrollRecordCount = ledgerSummary?.totals.payrollRecords || 0;
+  const payrollValue = ledgerSummary?.totals.payroll || 0;
+  const procurementValue = ledgerSummary?.totals.procurementValue || 0;
 
   const links = [
     { href: '/dashboard/workflows', label: 'Approval policies', icon: ClipboardCheck, detail: 'Workflow stages and approval routing' },
@@ -215,7 +203,7 @@ export function AdminInstitutionalOversight() {
             <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-black tabular-nums">{pendingApprovals.length}</div>
+            <div className="text-2xl font-black tabular-nums">{pendingApprovalsCount}</div>
             <p className="mt-1 text-xs text-muted-foreground">Workflow requests awaiting a decision</p>
           </CardContent>
         </Card>
@@ -225,7 +213,7 @@ export function AdminInstitutionalOversight() {
             <Wallet className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-black tabular-nums">{salaries.length}</div>
+            <div className="text-2xl font-black tabular-nums">{payrollRecordCount}</div>
             <p className="mt-1 text-xs text-muted-foreground">{money(payrollValue)} total net payable represented</p>
           </CardContent>
         </Card>
@@ -235,7 +223,7 @@ export function AdminInstitutionalOversight() {
             <FileText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-black tabular-nums">{openPurchaseOrders.length}</div>
+            <div className="text-2xl font-black tabular-nums">{openPurchaseOrdersCount}</div>
             <p className="mt-1 text-xs text-muted-foreground">{money(procurementValue)} estimated / recorded value</p>
           </CardContent>
         </Card>
@@ -353,15 +341,15 @@ export function AdminInstitutionalOversight() {
               <ArrowUpRight className="h-4 w-4 shrink-0" />
             </Link>
             <Link href="/dashboard/salary" className="flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50">
-              <span><span className="block font-semibold">Payroll status</span><span className="text-xs text-muted-foreground">{pendingPayroll.length} draft / review / submitted record(s)</span></span>
+              <span><span className="block font-semibold">Payroll status</span><span className="text-xs text-muted-foreground">{pendingPayrollCount} draft / review / submitted record(s)</span></span>
               <ArrowUpRight className="h-4 w-4 shrink-0" />
             </Link>
             <Link href="/dashboard/leaves" className="flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50">
-              <span><span className="block font-semibold">Leave decisions</span><span className="text-xs text-muted-foreground">{pendingLeave.length} request(s) not finalized</span></span>
+              <span><span className="block font-semibold">Leave decisions</span><span className="text-xs text-muted-foreground">{pendingLeaveCount} request(s) not finalized</span></span>
               <ArrowUpRight className="h-4 w-4 shrink-0" />
             </Link>
             <Link href="/dashboard/bill-management" className="flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50">
-              <span><span className="block font-semibold">Procurement review</span><span className="text-xs text-muted-foreground">{openPurchaseOrders.length} order(s) not closed</span></span>
+              <span><span className="block font-semibold">Procurement review</span><span className="text-xs text-muted-foreground">{openPurchaseOrdersCount} order(s) not closed</span></span>
               <ArrowUpRight className="h-4 w-4 shrink-0" />
             </Link>
           </CardContent>
