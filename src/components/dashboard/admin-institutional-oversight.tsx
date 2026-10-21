@@ -27,11 +27,36 @@ const money = (value: number) =>
 
 const normalized = (value?: string | null) => String(value || '').trim().toLowerCase();
 
+type AdminReadSummary = {
+  branchCount: number;
+  totals: {
+    advances: number;
+    expenses: number;
+    unpaidExpenses: number;
+    pendingAdvances: number;
+    openExpenses: number;
+    bills: number;
+    bankAccounts: number;
+    parties: number;
+  };
+  recentRecords: Array<{
+    id: string;
+    branchId: string;
+    branchName: string;
+    module: string;
+    date: string;
+    title: string;
+    amount: number;
+    status: string;
+  }>;
+};
+
 export function AdminInstitutionalOversight() {
   const {
     branches = [],
     safeNonAdminUsers = [],
     selectedUserIdForAdmin,
+    currentUser,
     salaries = [],
     employees = [],
     purchaseOrders = [],
@@ -39,6 +64,48 @@ export function AdminInstitutionalOversight() {
     approvalRequests = [],
     workflowDefinitions = [],
   } = useData();
+
+  const [ledgerSummary, setLedgerSummary] = React.useState<AdminReadSummary | null>(null);
+  const [ledgerLoading, setLedgerLoading] = React.useState(false);
+  const [ledgerError, setLedgerError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!currentUser) {
+      setLedgerSummary(null);
+      return;
+    }
+
+    const loadLedgerSummary = async () => {
+      setLedgerLoading(true);
+      setLedgerError(null);
+      try {
+        const token = await currentUser.getIdToken();
+        const queryString = selectedUserIdForAdmin
+          ? '?branchId=' + encodeURIComponent(selectedUserIdForAdmin)
+          : '';
+        const response = await fetch('/api/admin/institutional-read' + queryString, {
+          headers: { Authorization: 'Bearer ' + token },
+          cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.success) {
+          throw new Error(result?.error || 'Could not load authorized branch financial records.');
+        }
+        if (!cancelled) setLedgerSummary(result as AdminReadSummary);
+      } catch (error) {
+        if (!cancelled) {
+          setLedgerSummary(null);
+          setLedgerError(error instanceof Error ? error.message : 'Could not load branch financial records.');
+        }
+      } finally {
+        if (!cancelled) setLedgerLoading(false);
+      }
+    };
+
+    void loadLedgerSummary();
+    return () => { cancelled = true; };
+  }, [currentUser, selectedUserIdForAdmin]);
 
   const branchRows = React.useMemo(() => {
     const rows = new Map<string, {
@@ -181,6 +248,48 @@ export function AdminInstitutionalOversight() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5" /> Cross-branch financial ledger read access</CardTitle>
+          <CardDescription>
+            Advances, expenses, uploaded bills, bank-account register counts, and party register counts loaded through a server-verified Admin scope.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {ledgerLoading && <p className="text-sm text-muted-foreground">Loading authorized branch ledgers…</p>}
+          {ledgerError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{ledgerError}</p>}
+          {!ledgerLoading && !ledgerError && ledgerSummary && (
+            <>
+              <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Advances total</p><p className="mt-1 text-lg font-black tabular-nums">{money(ledgerSummary.totals.advances)}</p><p className="text-xs text-muted-foreground">{ledgerSummary.totals.pendingAdvances} pending / draft</p></div>
+                <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Expenses total</p><p className="mt-1 text-lg font-black tabular-nums">{money(ledgerSummary.totals.expenses)}</p><p className="text-xs text-muted-foreground">{ledgerSummary.totals.openExpenses} open / not finalized</p></div>
+                <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Unpaid / unapproved</p><p className="mt-1 text-lg font-black tabular-nums">{money(ledgerSummary.totals.unpaidExpenses)}</p><p className="text-xs text-muted-foreground">Requires ledger verification</p></div>
+                <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Supporting registers</p><p className="mt-1 text-lg font-black tabular-nums">{ledgerSummary.totals.bills + ledgerSummary.totals.bankAccounts + ledgerSummary.totals.parties}</p><p className="text-xs text-muted-foreground">{ledgerSummary.totals.bills} bills · {ledgerSummary.totals.bankAccounts} bank accounts · {ledgerSummary.totals.parties} parties</p></div>
+              </div>
+              <div className="overflow-x-auto rounded-xl border">
+                <table className="w-full min-w-[680px] text-sm">
+                  <thead className="bg-muted/50 text-left"><tr><th className="px-3 py-3 font-bold">Date</th><th className="px-3 py-3 font-bold">Branch</th><th className="px-3 py-3 font-bold">Register</th><th className="px-3 py-3 font-bold">Reference</th><th className="px-3 py-3 font-bold">Amount</th><th className="px-3 py-3 font-bold">Status</th></tr></thead>
+                  <tbody>
+                    {ledgerSummary.recentRecords.map((record) => (
+                      <tr key={record.branchId + '-' + record.module + '-' + record.id} className="border-t">
+                        <td className="whitespace-nowrap px-3 py-3">{record.date || '—'}</td>
+                        <td className="px-3 py-3">{record.branchName}</td>
+                        <td className="px-3 py-3">{record.module}</td>
+                        <td className="max-w-[260px] truncate px-3 py-3" title={record.title}>{record.title}</td>
+                        <td className="whitespace-nowrap px-3 py-3 tabular-nums">{record.amount ? money(record.amount) : '—'}</td>
+                        <td className="px-3 py-3"><Badge variant={['Approved', 'Paid', 'Passed'].includes(record.status) ? 'default' : 'secondary'}>{record.status}</Badge></td>
+                      </tr>
+                    ))}
+                    {ledgerSummary.recentRecords.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No recent advance, expense, or bill records were found in the authorized branch scope.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <p className="text-xs text-muted-foreground">Showing up to 20 recent ledger references. Bank-account details are intentionally not returned by this summary endpoint; only the authorized register count is shown.</p>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
         <Card className="min-w-0">
