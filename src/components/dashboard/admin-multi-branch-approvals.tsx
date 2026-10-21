@@ -78,6 +78,7 @@ export function AdminMultiBranchApprovalsHub() {
     branches: Array<{ branchId: string; branchIdentifiers?: string[]; branchName: string; status: string }>;
   } | null>(null);
   const [approvalReadError, setApprovalReadError] = React.useState<string | null>(null);
+  const [approvalRefreshKey, setApprovalRefreshKey] = React.useState(0);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -116,7 +117,7 @@ export function AdminMultiBranchApprovalsHub() {
     };
     void loadApprovals();
     return () => { cancelled = true; };
-  }, [currentUser, selectedUserIdForAdmin]);
+  }, [currentUser, selectedUserIdForAdmin, approvalRefreshKey]);
 
   const activeApprovalRequests = serverApprovalData?.approvalRequests || [];
   const activeWorkflowDefinitions = serverApprovalData?.workflowDefinitions || [];
@@ -221,6 +222,7 @@ export function AdminMultiBranchApprovalsHub() {
         description: `Request "${actionModal.request.referenceTitle}" has been processed.`,
       });
       setActionModal(prev => ({ ...prev, open: false, request: null }));
+      setApprovalRefreshKey((value) => value + 1);
     } catch (err: any) {
       toast({
         title: 'Action Failed',
