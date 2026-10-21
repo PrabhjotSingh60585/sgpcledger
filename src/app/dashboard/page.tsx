@@ -30,9 +30,10 @@ export default function DashboardPage() {
   const branchAccounts = React.useMemo(() => (safeNonAdminUsers || []).filter((account: any) => ['branch', 'branch_manager'].includes(String(account.role || '').toLowerCase())), [safeNonAdminUsers]);
   const isAdmin = currentUserRole === 'admin';
   const isExecutive = currentUserRole === 'executive';
+  const isPrincipal = currentUserRole === 'principal';
   const canScopeBranch = isAdmin || isExecutive;
   const isBranch = currentUserRole === 'branch';
-  const roleType = (isSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'branch' | 'user';
+  const roleType = (isSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'principal' | 'branch' | 'user';
 
   const canSeeSlide = (featureId: string) => {
       if (isSuperAdmin) return true;
@@ -122,6 +123,8 @@ export default function DashboardPage() {
   React.useEffect(() => {
     if (isActualSuperAdmin) {
       router.replace('/dashboard/super-admin');
+    } else if (currentUserRole === 'principal') {
+      router.replace('/dashboard/principal');
     } else if (currentUserRole === 'executive') {
       router.replace(currentUserProfile?.role === 'assistant_director' ? '/dashboard/assistant-director' : '/dashboard/executive');
     }
@@ -135,6 +138,17 @@ export default function DashboardPage() {
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
             Routing to Developer Portal...
           </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (isPrincipal) {
+    return (
+      <div className="flex h-[60svh] w-full items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <Loader2 className="h-10 w-10 animate-spin text-violet-500 opacity-40" />
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">Routing to Principal Portal…</p>
         </div>
       </div>
     );
