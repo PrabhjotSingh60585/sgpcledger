@@ -53,6 +53,23 @@ type AdminReadSummary = {
     bills: number;
     bankAccounts: number;
     parties: number;
+    payroll: number;
+    allocatedBudget: number;
+    feeCollections: number;
+    employees: number;
+    payrollRecords: number;
+    pendingPayroll: number;
+    purchaseOrders: number;
+    openPurchaseOrders: number;
+    leaveRequests: number;
+    pendingLeave: number;
+    approvalRequests: number;
+    pendingApprovals: number;
+    budgets: number;
+    students: number;
+    feeReceipts: number;
+    profileUpdates: number;
+    staffDocuments: number;
   };
   recentRecords: Array<{
     id: string;
@@ -251,7 +268,15 @@ export function AdminInstitutionalOversight() {
                 <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Advances total</p><p className="mt-1 text-lg font-black tabular-nums">{money(ledgerSummary.totals.advances)}</p><p className="text-xs text-muted-foreground">{ledgerSummary.totals.pendingAdvances} pending / draft</p></div>
                 <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Expenses total</p><p className="mt-1 text-lg font-black tabular-nums">{money(ledgerSummary.totals.expenses)}</p><p className="text-xs text-muted-foreground">{ledgerSummary.totals.openExpenses} open / not finalized</p></div>
                 <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Unpaid / unapproved</p><p className="mt-1 text-lg font-black tabular-nums">{money(ledgerSummary.totals.unpaidExpenses)}</p><p className="text-xs text-muted-foreground">Requires ledger verification</p></div>
-                <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Supporting registers</p><p className="mt-1 text-lg font-black tabular-nums">{ledgerSummary.totals.bills + ledgerSummary.totals.bankAccounts + ledgerSummary.totals.parties}</p><p className="text-xs text-muted-foreground">{ledgerSummary.totals.bills} bills · {ledgerSummary.totals.bankAccounts} bank accounts · {ledgerSummary.totals.parties} parties</p></div>
+                <div className="rounded-xl border p-3"><p className="text-xs text-muted-foreground">Fee collections</p><p className="mt-1 text-lg font-black tabular-nums">{money(ledgerSummary.totals.feeCollections)}</p><p className="text-xs text-muted-foreground">{ledgerSummary.totals.feeReceipts} receipts · {ledgerSummary.totals.students} students</p></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+                <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Budget allocated</p><p className="mt-1 font-bold tabular-nums">{money(ledgerSummary.totals.allocatedBudget)}</p><p className="text-xs text-muted-foreground">{ledgerSummary.totals.budgets} budget lines</p></div>
+                <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Payroll review</p><p className="mt-1 font-bold tabular-nums">{ledgerSummary.totals.pendingPayroll}</p><p className="text-xs text-muted-foreground">Pending payroll records</p></div>
+                <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Leave review</p><p className="mt-1 font-bold tabular-nums">{ledgerSummary.totals.pendingLeave}</p><p className="text-xs text-muted-foreground">Unfinalized requests</p></div>
+                <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Approval queue</p><p className="mt-1 font-bold tabular-nums">{ledgerSummary.totals.pendingApprovals}</p><p className="text-xs text-muted-foreground">Workflow requests</p></div>
+                <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">HR updates</p><p className="mt-1 font-bold tabular-nums">{ledgerSummary.totals.profileUpdates}</p><p className="text-xs text-muted-foreground">Profile update requests</p></div>
+                <div className="rounded-xl bg-muted/40 p-3"><p className="text-xs text-muted-foreground">Staff dossiers</p><p className="mt-1 font-bold tabular-nums">{ledgerSummary.totals.staffDocuments}</p><p className="text-xs text-muted-foreground">Document records</p></div>
               </div>
               <div className="overflow-x-auto rounded-xl border">
                 <table className="w-full min-w-[680px] text-sm">
