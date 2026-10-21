@@ -592,7 +592,17 @@ service cloud.firestore {
     }
 
     match /students/{id} {
-      allow read, list: if isStudent() ? canStudentReadStudent(id) : canReadBranch(resource.data.branchId);
+      allow read, list: if isStudent()
+        ? (
+            id == currentProfile().data.get('studentId', '') ||
+            (
+              currentProfile().data.get('siblingGroupVerified', false) == true &&
+              currentProfile().data.get('siblingGroupId', '') != '' &&
+              resource.data.get('siblingGroupVerified', false) == true &&
+              resource.data.get('siblingGroupId', '') == currentProfile().data.get('siblingGroupId', '')
+            )
+          )
+        : canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
     }
