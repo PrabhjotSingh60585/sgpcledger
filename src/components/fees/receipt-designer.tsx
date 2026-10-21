@@ -119,8 +119,36 @@ export function ReceiptDesigner() {
 
                             <div className="flex items-center justify-between">
                                 <div className="space-y-1">
+                                    <Label className="text-sm font-bold text-slate-700">Show Admission Number</Label>
+                                    <p className="text-xs text-slate-500">Print the official admission number.</p>
+                                </div>
+                                <Switch checked={settings.showAdmissionNo} onCheckedChange={(c) => setSettings({...settings, showAdmissionNo: c})} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-1">
+                                    <Label className="text-sm font-bold text-slate-700">Show Payment Mode</Label>
+                                    <p className="text-xs text-slate-500">Show cash, UPI, cheque or other mode.</p>
+                                </div>
+                                <Switch checked={settings.showPaymentMode} onCheckedChange={(c) => setSettings({...settings, showPaymentMode: c})} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-1">
+                                    <Label className="text-sm font-bold text-slate-700">Amount in Words</Label>
+                                    <p className="text-xs text-slate-500">Include the amount paid written in words.</p>
+                                </div>
+                                <Switch checked={settings.showAmountInWords} onCheckedChange={(c) => setSettings({...settings, showAmountInWords: c})} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-1">
+                                    <Label className="text-sm font-bold text-slate-700">Signature Lines</Label>
+                                    <p className="text-xs text-slate-500">Reserve space for cashier and parent signatures.</p>
+                                </div>
+                                <Switch checked={settings.showSignature} onCheckedChange={(c) => setSettings({...settings, showSignature: c})} />
+                            </div>
+                            <div className="flex items-center justify-between">
+                                <div className="space-y-1">
                                     <Label className="text-sm font-bold text-slate-700">Enable Watermark</Label>
-                                    <p className="text-xs text-slate-500">Show institution logo as a background watermark.</p>
+                                    <p className="text-xs text-slate-500">Show a light institutional watermark on the receipt.</p>
                                 </div>
                                 <Switch checked={settings.showWatermark} onCheckedChange={(c) => setSettings({...settings, showWatermark: c})} />
                             </div>
@@ -142,12 +170,39 @@ export function ReceiptDesigner() {
                             </div>
 
                             <div className="space-y-2">
+                                <Label className="text-xs font-bold text-slate-700">School Address</Label>
+                                <Input value={settings.schoolAddress} onChange={(e) => setSettings({...settings, schoolAddress: e.target.value})} className="rounded-xl bg-slate-50 border-slate-200" />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-2">
+                                    <Label className="text-xs font-bold text-slate-700">School Phone</Label>
+                                    <Input value={settings.schoolPhone} onChange={(e) => setSettings({...settings, schoolPhone: e.target.value})} className="rounded-xl bg-slate-50 border-slate-200" />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-xs font-bold text-slate-700">Receipt Prefix</Label>
+                                    <Input value={settings.receiptPrefix} onChange={(e) => setSettings({...settings, receiptPrefix: e.target.value})} className="rounded-xl bg-slate-50 border-slate-200" />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <Label className="text-xs font-bold text-slate-700">Logo Image URL (optional)</Label>
+                                <Input value={settings.logoUrl} onChange={(e) => setSettings({...settings, logoUrl: e.target.value})} placeholder="https://…" className="rounded-xl bg-slate-50 border-slate-200" />
+                            </div>
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="space-y-2">
+                                    <Label className="text-xs font-bold text-slate-700">Paper Size</Label>
+                                    <Select value={settings.paperSize} onValueChange={(value) => setSettings({...settings, paperSize: value})}>
+                                        <SelectTrigger className="rounded-xl bg-slate-50"><SelectValue /></SelectTrigger>
+                                        <SelectContent><SelectItem value="A4">A4</SelectItem><SelectItem value="A5 Landscape">A5 Landscape</SelectItem><SelectItem value="80mm">80mm Thermal</SelectItem></SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label className="text-xs font-bold text-slate-700">Print Copies (1–4)</Label>
+                                    <Input type="number" min="1" max="4" value={settings.copies} onChange={(e) => setSettings({...settings, copies: e.target.value})} className="rounded-xl bg-slate-50 border-slate-200" />
+                                </div>
+                            </div>
+                            <div className="space-y-2">
                                 <Label className="text-xs font-bold text-slate-700">Footer Note / Terms</Label>
-                                <Input 
-                                    value={settings.customFooter} 
-                                    onChange={(e) => setSettings({...settings, customFooter: e.target.value})} 
-                                    className="rounded-xl bg-slate-50 border-slate-200"
-                                />
+                                <Input value={settings.customFooter} onChange={(e) => setSettings({...settings, customFooter: e.target.value})} className="rounded-xl bg-slate-50 border-slate-200" />
                             </div>
                         </div>
 
@@ -156,8 +211,9 @@ export function ReceiptDesigner() {
                             onClick={handleSave}
                             disabled={isSaving}
                         >
-                            {isSaving ? 'Saving...' : saved ? <><CheckCircle2 className="mr-2 h-4 w-4 text-emerald-400" /> Saved Successfully</> : <><Save className="mr-2 h-4 w-4" /> Save Template Configuration</>}
+                            {isSaving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving...</> : saved ? <><CheckCircle2 className="mr-2 h-4 w-4 text-emerald-400" /> Saved Successfully</> : <><Save className="mr-2 h-4 w-4" /> Save Template Configuration</>}
                         </Button>
+                        {loadError && <p role="alert" className="text-xs font-semibold text-red-600">{loadError}</p>}
                     </CardContent>
                 </Card>
             </div>
@@ -175,7 +231,9 @@ export function ReceiptDesigner() {
                     <div className="p-8 space-y-6 relative z-10 h-full flex flex-col">
                         {/* Header */}
                         <div className="text-center space-y-2 border-b-2 border-slate-900 pb-4 shrink-0">
+                            {settings.logoUrl && <img src={settings.logoUrl} alt="Institution logo" className="mx-auto mb-2 max-h-14 max-w-24 object-contain" />}
                             <h2 className="font-black text-xl text-slate-900 uppercase tracking-tight">{settings.customHeader || 'Institution Name'}</h2>
+                            <p className="text-[10px] font-medium text-slate-500">{settings.schoolAddress} · {settings.schoolPhone}</p>
                             <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Official Fee Receipt</p>
                         </div>
 
