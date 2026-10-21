@@ -190,7 +190,7 @@ export default function HomePage() {
 
         {/* Hero Subtitle */}
         <p className="mt-6 text-base sm:text-xl text-slate-300 max-w-3xl font-medium leading-relaxed">
-          The sovereign digital governance platform for SGPC Central Treasury, historic Gurdwaras, colleges, schools, and administrative directorates. Unifying double-entry ledgerLink accounting, biometric payroll, student fee terminals, standard SGPC 46-head budget compliance, and verifiable DAK correspondence.
+          The unified digital governance and education platform for SGPC Central Treasury, historic Gurdwaras, colleges, schools, and administrative directorates. Bringing together double-entry accounting, biometric payroll, student fee management, AI-supported academic planning and e-learning, assignments and assessments, learning resources, standard SGPC 46-head budget compliance, and verifiable DAK correspondence.
         </p>
 
         {/* Hero Action CTAs */}
@@ -514,7 +514,7 @@ export default function HomePage() {
               Integrated <span className="text-amber-400">ERP Modules</span>
             </h2>
             <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
-              Every critical dimension of Gurdwara administration, educational operations, treasury accounting, and official archives built into a cohesive, high-performance ecosystem.
+              One connected ecosystem for Gurdwara administration, school management, AI-supported teaching and learning, chapter-wise resources, assignments and assessments, student services, treasury accounting, payroll, budgets, and official archives.
             </p>
           </div>
 
