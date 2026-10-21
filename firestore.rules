@@ -43,12 +43,21 @@ service cloud.firestore {
         (
           currentProfile().data.get('role', '') == 'admin' ||
           (request.auth.token.email != null &&
-            request.auth.token.email.lower() == 'iadesgpc@gmail.com'
+            (
+              request.auth.token.email.lower() == 'iadesgpc@gmail.com' ||
+              request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
+              request.auth.token.email.lower() == 'babaajapalsingh@gamil.com'
+            )
           )
         ) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended'
       ));
+    }
+
+    function isExecutive() {
+      return isActiveUser() &&
+        currentProfile().data.get('role', '') == 'executive';
     }
 
     function isBranch() {
@@ -92,6 +101,12 @@ service cloud.firestore {
           )
         )
       );
+    }
+
+    // Executive has institution-wide read access. Keep this separate from
+    // canAccessBranch so cross-branch visibility does not grant write authority.
+    function canReadBranch(branchId) {
+      return canAccessBranch(branchId) || isExecutive();
     }
 
     function sameBranchIdentifier(left, right) {
@@ -351,7 +366,7 @@ service cloud.firestore {
     }
 
     match /workflow_definitions/{workflowId} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow create: if isBranchOwnerForBranch(request.resource.data.branchId);
       allow update: if isBranchOwnerForBranch(resource.data.branchId) &&
         request.resource.data.branchId == resource.data.branchId;
@@ -359,12 +374,16 @@ service cloud.firestore {
     }
 
     match /approval_requests/{requestId} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow create: if isActiveUser() &&
         request.resource.data.requestedBy == request.auth.uid &&
         canAccessBranch(request.resource.data.branchId);
-      allow update: if isBranchOwnerForBranch(resource.data.branchId) &&
-        request.resource.data.branchId == resource.data.branchId;
+      allow update: if (
+          isBranchOwnerForBranch(resource.data.branchId) ||
+          (isExecutive() &&
+            request.resource.data.branchId == resource.data.branchId &&
+            request.resource.data.get('finalApprovedBy', '') == request.auth.uid)
+        );
       allow delete: if isBranchOwnerForBranch(resource.data.branchId);
     }
 
@@ -378,25 +397,25 @@ service cloud.firestore {
     }
 
     match /leave_requests/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
       allow create, update: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /staff_documents/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
       allow create, update: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /purchase_orders/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
       allow create, update: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /employees/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
       allow create, update: if belongsToBranch(request.resource.data.branchId);
     }
@@ -512,19 +531,19 @@ service cloud.firestore {
     }
 
     match /attendance_logs/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if false;
       allow create, update: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /api_keys/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if false;
       allow create, update: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /salaries/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
       allow create: if belongsToBranch(request.resource.data.branchId) && 
         request.resource.data.status != 'approved';
@@ -536,25 +555,25 @@ service cloud.firestore {
     }
 
     match /dispatch_letters/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
     }
 
     match /receipt_letters/{id} {
-      allow read, list: if canAccessBranch(resource.data.branchId);
+      allow read, list: if canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
     }
 
     match /students/{id} {
-      allow read, list: if isStudent() ? currentProfile().data.get('studentId', '') == id : canAccessBranch(resource.data.branchId);
+      allow read, list: if isStudent() ? currentProfile().data.get('studentId', '') == id : canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
     }
 
     match /student_receipts/{id} {
-      allow read, list: if isStudent() ? resource.data.get('studentId', '') == currentProfile().data.get('studentId', '') : canAccessBranch(resource.data.branchId);
+      allow read, list: if isStudent() ? resource.data.get('studentId', '') == currentProfile().data.get('studentId', '') : canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
       allow delete: if belongsToBranch(resource.data.branchId);
     }
@@ -562,37 +581,37 @@ service cloud.firestore {
     // --- Institutional Configuration (Global Read, Admin Write) ---
 
     match /salary_structures/{id} {
-      allow read: if canAccessBranch(resource.data.branchId);
+      allow read: if canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /employee_groups/{id} {
-      allow read: if canAccessBranch(resource.data.branchId);
+      allow read: if canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /shifts/{id} {
-      allow read: if canAccessBranch(resource.data.branchId);
+      allow read: if canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /roles/{id} {
-      allow read: if canAccessBranch(resource.data.branchId);
+      allow read: if canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /class_fees/{id} {
-      allow read: if canAccessBranch(resource.data.branchId);
+      allow read: if canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /fee_structures/{id} {
-      allow read: if canAccessBranch(resource.data.branchId);
+      allow read: if canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
     }
 
     match /fee_discounts/{id} {
-      allow read: if canAccessBranch(resource.data.branchId);
+      allow read: if canReadBranch(resource.data.branchId);
       allow write: if belongsToBranch(request.resource.data.branchId);
     }
 
