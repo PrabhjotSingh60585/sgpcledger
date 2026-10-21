@@ -118,12 +118,12 @@ export default function DashboardPage() {
   const cleanEmail = (currentUserProfile?.email || '').toLowerCase().trim();
   const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
 
-  // 1. Super Admin: immediately redirect to Super Admin Control Plane slides
+  // 1. Super Admin: immediately redirect to Developer Portal slides
   React.useEffect(() => {
     if (isActualSuperAdmin) {
       router.replace('/dashboard/super-admin');
     } else if (currentUserRole === 'executive') {
-      router.replace('/dashboard/executive');
+      router.replace(currentUserProfile?.role === 'assistant_director' ? '/dashboard/assistant-director' : '/dashboard/executive');
     }
   }, [isActualSuperAdmin, currentUserRole, router]);
 
@@ -133,7 +133,7 @@ export default function DashboardPage() {
         <div className="flex flex-col items-center gap-4 text-slate-900 dark:text-slate-100">
           <Loader2 className="h-10 w-10 animate-spin text-primary opacity-30" />
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground animate-pulse">
-            Routing to Super Admin Control Plane...
+            Routing to Developer Portal...
           </p>
         </div>
       </div>
