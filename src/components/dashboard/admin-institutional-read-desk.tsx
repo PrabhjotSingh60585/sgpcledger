@@ -48,7 +48,6 @@ function statusTone(status: string): 'default' | 'secondary' | 'destructive' | '
 export function AdminInstitutionalReadDesk() {
   const {
     branches, safeNonAdminUsers, advances, expenses, salaries, purchaseOrders, leaveRequests,
-    selectedUserIdForAdmin, setSelectedUserIdForAdmin,
   } = useData();
   const [query, setQuery] = React.useState('');
   const [branchFilter, setBranchFilter] = React.useState('all');
@@ -107,13 +106,15 @@ export function AdminInstitutionalReadDesk() {
   const visibleRows = React.useMemo(() => {
     const q = normalize(query);
     return rows.filter((row) => {
-      const matchesBranch = branchFilter === 'all' || row.branchId === branchFilter ||
-        branchNames.get(row.branchId || '') === branchFilter;
+      const selectedRegistryBranch = (branches || []).find((branch: any) => branch.id === branchFilter);
+      const selectedBranchUser = branchUsers.find((branch: any) => branch.uid === branchFilter);
+      const selectedAliases = [selectedRegistryBranch?.id, selectedRegistryBranch?.branchId, selectedRegistryBranch?.branchCode, selectedBranchUser?.uid, selectedBranchUser?.branchId, selectedBranchUser?.branchCode].filter(Boolean);
+      const matchesBranch = branchFilter === 'all' || selectedAliases.includes(row.branchId || '');
       const matchesQuery = !q || [row.title, row.detail, row.status, row.id, row.branchId, branchNames.get(row.branchId || '')]
         .some((value) => normalize(value).includes(q));
       return matchesBranch && matchesQuery;
     }).slice(0, 100);
-  }, [rows, query, branchFilter, branchNames]);
+  }, [rows, query, branchFilter, branchNames, branches, branchUsers]);
 
   const pendingCount = rows.filter((row) => {
     const status = normalize(row.status);
@@ -160,7 +161,7 @@ export function AdminInstitutionalReadDesk() {
               {branchUsers.filter((branch: any) => !(branches || []).some((item: any) => [item.id, item.branchId, item.branchCode].includes(branch.uid))).map((branch: any) => <SelectItem key={branch.uid} value={branch.uid}>{branch.displayName || branch.branchName || branch.email || branch.uid}</SelectItem>)}
             </SelectContent>
           </Select>
-          <Button variant="ghost" onClick={() => { setQuery(''); setBranchFilter('all'); setSelectedUserIdForAdmin(null); }}>Clear filters</Button>
+          <Button variant="ghost" onClick={() => { setQuery(''); setBranchFilter('all'); }}>Clear filters</Button>
         </div>
         <Tabs defaultValue="all" className="w-full">
           <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
