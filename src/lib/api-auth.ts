@@ -89,12 +89,15 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
       profile?.role === 'superadmin' ||
       profile?.role === 'super-admin'
     );
-    const isExecutive = profile?.role === 'executive';
-    const isAdmin = profile?.role === 'admin' || decodedToken.email?.toLowerCase() === 'iadesgpc@gmail.com' || profile?.email?.toLowerCase() === 'iadesgpc@gmail.com';
-    const normalizedAuthEmail = (decodedToken.email || profile?.email || '').toLowerCase().trim();
-    const isBranch = !isAdmin && !isExecutive && (profile?.role === 'branch' ||
-      profile?.role === 'branch_manager' ||
-      isDesignatedBranch);
+    const isExecutive = !isDesignatedBranch && profile?.role === 'executive';
+    const isAdmin = !isDesignatedBranch && (
+      profile?.role === 'admin' ||
+      decodedToken.email?.toLowerCase() === 'iadesgpc@gmail.com' ||
+      profile?.email?.toLowerCase() === 'iadesgpc@gmail.com'
+    );
+    const isBranch = isDesignatedBranch || (!isAdmin && !isExecutive && (
+      profile?.role === 'branch' || profile?.role === 'branch_manager'
+    ));
     if (!profile || (!isSuperAdmin && !isAdmin && !isExecutive && !isBranch)) return null;
     if (profile.status === 'suspended' || profile.status === 'deleted') return null;
 
