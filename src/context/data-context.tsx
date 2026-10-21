@@ -1269,6 +1269,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const executiveFinalRequired =
         ['Salary', 'Advance', 'Budget'].includes(req.module) ||
         (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) > 5000);
+      const hasAdminApproval = Boolean(req.adminApprovedAt) ||
+        (req.history || []).some(entry => entry.action === 'Approved' && /admin/i.test(entry.stepRole || ''));
+      if (action === 'Approved' && executiveActor && executiveFinalRequired && !hasAdminApproval) {
+        throw new Error('Admin approval is required before Executive final sanction.');
+      }
       const now = new Date().toISOString();
       const newHistory = [...(req.history || []), {
         stepIndex: req.currentStepIndex,
@@ -1297,7 +1302,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         const nextStep = req.currentStepIndex + 1;
         const totalSteps = def?.steps.length || 1;
         const requiresExecutiveHandoff = executiveFinalRequired && !executiveActor;
-        const isFinal = executiveActor || (!executiveFinalRequired && nextStep >= totalSteps);
+        const isFinal = (executiveActor && executiveFinalRequired) || (!executiveFinalRequired && nextStep >= totalSteps);
         await updateDoc(doc(db, 'approval_requests', requestId), {
           currentStepIndex: nextStep,
           status: requiresExecutiveHandoff ? 'Pending' : (isFinal ? 'Approved' : 'Pending'),
