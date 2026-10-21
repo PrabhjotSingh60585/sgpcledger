@@ -137,9 +137,13 @@ export function Header() {
         }
     };
 
-    const handleLogout = () => {
+    const handleLogout = async () => {
         clearActiveOfflineSession();
-        auth?.signOut();
+        try {
+            await auth?.signOut();
+        } finally {
+            router.replace('/login');
+        }
     };
 
     const handleUserSelect = (value: string) => {
@@ -282,6 +286,18 @@ export function Header() {
 
                 {/* 7. NOTIFICATION CENTER */}
                 <NotificationCenter />
+
+                {/* Always-visible logout action in the top bar */}
+                <Button
+                    variant="outline"
+                    onClick={handleLogout}
+                    className="h-10 rounded-2xl border-red-500/25 bg-red-500/5 px-3 text-red-600 hover:bg-red-500/10 hover:border-red-500/40 gap-2"
+                    title="Log out of SGPC Ledger"
+                    aria-label="Log out"
+                >
+                    <LogOut className="h-4 w-4" />
+                    <span className="hidden sm:inline text-xs font-black uppercase tracking-wide">Logout</span>
+                </Button>
 
                 {/* 8. REDESIGNED USER AVATAR & MAIN MENU ON UPPER CORNER */}
                 <DropdownMenu>
