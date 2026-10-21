@@ -1055,6 +1055,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'students');
     if (!branchRootId) return null;
     if (currentUserProfile?.role === 'student' && currentUserProfile.studentId) {
+      if (currentUserProfile.siblingGroupVerified === true && currentUserProfile.siblingGroupId) {
+        return query(
+          collection(db, 'students'),
+          where('siblingGroupId', '==', currentUserProfile.siblingGroupId),
+          where('siblingGroupVerified', '==', true)
+        );
+      }
       return query(collection(db, 'students'), where(documentId(), '==', currentUserProfile.studentId));
     }
     return query(collection(db, 'students'), where('branchId', '==', branchRootId));
@@ -1077,8 +1084,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: studentReceipts } = useCollection<StudentReceipt>(useMemoFirebase(() => {
     if (!db) return null;
     if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'student_receipts');
+    if (currentUserProfile?.role === 'student' && currentUserProfile.studentId) {
+      const permittedStudentIds = Array.from(new Set([
+        currentUserProfile.studentId,
+        ...(students || []).map((student) => student.id),
+      ])).slice(0, 10);
+      return query(collection(db, 'student_receipts'), where('studentId', 'in', permittedStudentIds));
+    }
     return branchRootId ? query(collection(db, 'student_receipts'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, currentUserProfile?.role, currentUserProfile?.studentId, students]));
   const { data: bankStatementUploads } = useCollection<BankStatementUpload>(useMemoFirebase(() => {
     if (!db) return null;
     if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'bankStatementUploads');
