@@ -24,7 +24,9 @@ import {
   Layers,
   Sparkles,
   CheckCircle2,
-  Filter
+  Filter,
+  KeyRound,
+  Loader2,
 } from 'lucide-react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
@@ -35,9 +37,10 @@ import { StudentFeeLedger } from '@/components/fees/student-fee-ledger';
 import { StudentPaymentQrDialog } from '@/components/fees/student-payment-qr-dialog';
 import { BulkOperationsDialog } from '@/components/fees/bulk-operations-dialog';
 import type { Student } from '@/lib/types';
+import { generateStudentAccessCode } from '@/lib/student-access-code';
 
 export function StudentManagementHub() {
-  const { students, classFees, currentUserRole, currentUser, currentUserProfile, employees, allUsers } = useData();
+  const { students, classFees, currentUserRole, currentUser, currentUserProfile, employees, allUsers, updateStudentsBatch } = useData();
 
   const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission'>('matrix');
   const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
@@ -45,6 +48,7 @@ export function StudentManagementHub() {
   const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
   const [selectedStudentType, setSelectedStudentType] = React.useState<string>('all');
   const [openAction, setOpenAction] = React.useState<'admission' | 'bulk-admission' | null>(null);
+  const [isGeneratingAccessCodes, setIsGeneratingAccessCodes] = React.useState(false);
 
   const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
   const isBranch = currentUserRole === 'branch';
@@ -124,6 +128,7 @@ export function StudentManagementHub() {
         'Academic Year': student.academicYear || '',
         'Phone': student.phoneNumber || '',
         'Van Contact': student.privateVanMobile || '',
+        'Student Portal Access Code': student.studentAccessCode || '',
       };
     });
 
@@ -131,6 +136,27 @@ export function StudentManagementHub() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Student Roster');
     XLSX.writeFile(wb, `Student_Roster_${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const handleGenerateMissingAccessCodes = async () => {
+    const missingStudents = (students || []).filter((student) => !student.studentAccessCode);
+    if (missingStudents.length === 0) {
+      toast({ title: 'Access Codes Ready', description: 'All registered students already have portal access codes.' });
+      return;
+    }
+    setIsGeneratingAccessCodes(true);
+    try {
+      const updates = missingStudents.map((student) => ({
+        id: student.id,
+        data: { studentAccessCode: generateStudentAccessCode(currentUserProfile?.branchId, student.admissionNo) },
+      }));
+      await updateStudentsBatch(updates);
+      toast({ title: 'Student Access Codes Generated', description: `Generated secure portal codes for ${updates.length} existing student${updates.length === 1 ? '' : 's'}. Export the roster to share them.` });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Code Generation Failed', description: error?.message || 'Could not generate student portal codes.' });
+    } finally {
+      setIsGeneratingAccessCodes(false);
+    }
   };
 
   if (selectedStudentId) {
@@ -352,6 +378,16 @@ export function StudentManagementHub() {
               >
                 <Download className="h-3.5 w-3.5 text-sky-600" /> Export Excel
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleGenerateMissingAccessCodes}
+                disabled={isGeneratingAccessCodes}
+                className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+              >
+                {isGeneratingAccessCodes ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
+                {isGeneratingAccessCodes ? 'Generating...' : 'Generate Missing Codes'}
+              </Button>
             </CardHeader>
 
             <CardContent className="p-0">
@@ -362,7 +398,7 @@ export function StudentManagementHub() {
                     <TableHead className="text-[10px] font-black uppercase tracking-wider">Student Profile</TableHead>
                     <TableHead className="text-[10px] font-black uppercase tracking-wider">Class Context</TableHead>
                     <TableHead className="text-[10px] font-black uppercase tracking-wider text-center">Admission</TableHead>
-                    <TableHead className="text-[10px] font-black uppercase tracking-wider">Guardian Phone</TableHead>
+                    <TableHead className="text-[10px] font-black uppercase tracking-wider">Portal Code</TableHead>
                     <TableHead className="text-right pr-6 text-[10px] font-black uppercase tracking-wider">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -415,10 +451,11 @@ export function StudentManagementHub() {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            <div className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                              <PhoneCall className="h-3 w-3 text-slate-400" />
-                              {student.phoneNumber || '—'}
+                            <div className="text-[10px] font-mono font-black text-indigo-700 bg-indigo-50 border border-indigo-100 rounded-lg px-2 py-1 inline-flex items-center gap-1.5">
+                              <KeyRound className="h-3 w-3" />
+                              {student.studentAccessCode || 'Missing — generate'}
                             </div>
+                            <div className="text-[9px] text-slate-500 mt-0.5">PHONE: {student.phoneNumber || '—'}</div>
                             {student.privateVanMobile && (
                               <div className="text-[9px] font-black uppercase text-blue-600 mt-0.5">
                                 VAN: {student.privateVanMobile}
