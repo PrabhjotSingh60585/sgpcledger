@@ -46,12 +46,8 @@ type ModuleFilter = 'All' | 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Ex
 
 export function AdminMultiBranchApprovalsHub() {
   const {
-    approvalRequests,
-    workflowDefinitions,
     processApprovalAction,
     deleteApprovalRequest,
-    branches,
-    safeNonAdminUsers,
     selectedUserIdForAdmin,
     setSelectedUserIdForAdmin,
     currentUser,
@@ -85,23 +81,64 @@ export function AdminMultiBranchApprovalsHub() {
   });
 
   const [isProcessing, setIsProcessing] = React.useState(false);
+  const [serverApprovalData, setServerApprovalData] = React.useState<{
+    approvalRequests: ApprovalRequest[];
+    workflowDefinitions: WorkflowDefinition[];
+    branches: Array<{ branchId: string; branchName: string; status: string }>;
+  } | null>(null);
+  const [approvalReadError, setApprovalReadError] = React.useState<string | null>(null);
 
-  // Helper map for branch names
+  React.useEffect(() => {
+    let cancelled = false;
+    if (!currentUser) {
+      setServerApprovalData(null);
+      return;
+    }
+    const loadApprovals = async () => {
+      try {
+        const token = await currentUser.getIdToken();
+        const queryString = selectedUserIdForAdmin
+          ? '?branchId=' + encodeURIComponent(selectedUserIdForAdmin)
+          : '';
+        const response = await fetch('/api/admin/institutional-read' + queryString, {
+          headers: { Authorization: 'Bearer ' + token },
+          cache: 'no-store',
+        });
+        const result = await response.json();
+        if (!response.ok || !result?.success) {
+          throw new Error(result?.error || 'Unable to load the authorized approval queue.');
+        }
+        if (!cancelled) {
+          setServerApprovalData({
+            approvalRequests: Array.isArray(result.approvalRequests) ? result.approvalRequests : [],
+            workflowDefinitions: Array.isArray(result.workflowDefinitions) ? result.workflowDefinitions : [],
+            branches: Array.isArray(result.branches) ? result.branches : [],
+          });
+          setApprovalReadError(null);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setServerApprovalData(null);
+          setApprovalReadError(error instanceof Error ? error.message : 'Unable to load the authorized approval queue.');
+        }
+      }
+    };
+    void loadApprovals();
+    return () => { cancelled = true; };
+  }, [currentUser, selectedUserIdForAdmin]);
+
+  const activeApprovalRequests = serverApprovalData?.approvalRequests || [];
+  const activeWorkflowDefinitions = serverApprovalData?.workflowDefinitions || [];
+  const authorizedBranches = serverApprovalData?.branches || [];
+
+  // Branch labels come only from the server-verified Admin scope.
   const branchNameMap = React.useMemo(() => {
     const map = new Map<string, string>();
-    (branches || []).forEach(b => {
-      const name = b.branchName || b.id;
-      map.set(b.id, name);
-      if (b.branchId) map.set(b.branchId, name);
-    });
-    (safeNonAdminUsers || []).forEach(u => {
-      const name = u.displayName || u.email || u.uid;
-      map.set(u.uid, name);
-      if (u.branchId) map.set(u.branchId, name);
-      if (u.branchCode) map.set(u.branchCode, name);
+    authorizedBranches.forEach((branch) => {
+      map.set(branch.branchId, branch.branchName || branch.branchId);
     });
     return map;
-  }, [branches, safeNonAdminUsers]);
+  }, [authorizedBranches]);
 
   const getBranchLabel = React.useCallback((branchId?: string) => {
     if (!branchId) return 'Institutional Central';
@@ -109,7 +146,7 @@ export function AdminMultiBranchApprovalsHub() {
   }, [branchNameMap]);
 
   // Filter pending and all requests
-  const allRequests = approvalRequests || [];
+  const allRequests = activeApprovalRequests;
   const pendingRequests = React.useMemo(() => {
     return allRequests.filter(r => r.status === 'Pending');
   }, [allRequests]);
@@ -210,6 +247,13 @@ export function AdminMultiBranchApprovalsHub() {
 
   return (
     <div className="space-y-6">
+      {approvalReadError && (
+        <Card className="border-destructive/40 bg-destructive/5">
+          <CardContent className="p-4 text-sm text-destructive" role="alert">
+            Approval data could not be loaded for this Admin account: {approvalReadError}
+          </CardContent>
+        </Card>
+      )}
       {/* Executive Hero Banner & KPI Ribbon */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 md:p-8 shadow-2xl border border-white/10">
         <div className="absolute top-0 right-0 p-8 opacity-10 pointer-events-none">
@@ -365,7 +409,7 @@ export function AdminMultiBranchApprovalsHub() {
                 </SelectTrigger>
                 <SelectContent className="rounded-xl shadow-xl">
                   <SelectItem value="all" className="font-bold">All Branches ({distinctBranchesWithPending})</SelectItem>
-                  {safeNonAdminUsers.map(b => (
+                  {authorizedBranches.map(b => (
                     <SelectItem key={b.uid} value={b.uid}>
                       {b.displayName || b.name || b.email}
                     </SelectItem>
@@ -400,7 +444,7 @@ export function AdminMultiBranchApprovalsHub() {
           ) : (
             <div className="space-y-3">
               {filteredPending.map((req) => {
-                const def = workflowDefinitions?.find(w => w.module === req.module && w.branchId === req.branchId && w.isActive);
+                const def = activeWorkflowDefinitions.find(w => w.module === req.module && w.branchId === req.branchId && w.isActive);
                 const totalSteps = def?.steps.length || 3;
                 const currentStep = req.currentStepIndex + 1;
                 const currentRole = def?.steps[req.currentStepIndex]?.role || 'Reviewing Authority';
@@ -533,22 +577,22 @@ export function AdminMultiBranchApprovalsHub() {
             </CardHeader>
             <CardContent className="p-0">
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
-                {safeNonAdminUsers.map((branch) => {
-                  const branchReqs = pendingRequests.filter(r => r.branchId === branch.uid || r.branchId === branch.branchCode);
+                {authorizedBranches.map((branch) => {
+                  const branchReqs = pendingRequests.filter(r => r.branchId === branch.branchId);
                   const branchPendingValue = branchReqs.reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
 
                   return (
                     <div
-                      key={branch.uid}
+                      key={branch.branchId}
                       className="p-4 rounded-2xl border bg-slate-50/60 dark:bg-slate-800/40 space-y-3 hover:border-indigo-300 dark:hover:border-indigo-700 transition-all"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <h5 className="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-                            {branch.displayName || branch.name || branch.email}
+                            {branch.branchName || branch.branchId}
                           </h5>
                           <span className="text-[10px] text-muted-foreground font-mono">
-                            ID: {branch.branchCode || branch.uid.slice(0, 10)}
+                            ID: {branch.branchId}
                           </span>
                         </div>
                         <Badge
