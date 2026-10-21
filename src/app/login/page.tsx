@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils';
 import { ROLE_PORTAL_DETAILS, INSTITUTION_CATEGORIES, EXTENDED_FEATURES, type RolePortalType } from '@/components/auth/login-constants';
 
 export default function LoginLandingPage() {
-  const visibleRoles: RolePortalType[] = ['executive', 'assistant-director', 'head-office', 'admin', 'branch', 'staff', 'student']; // Auditor and Developer use their dedicated portals
+  const visibleRoles: RolePortalType[] = ['assistant-director', 'head-office', 'admin', 'branch', 'staff', 'student']; // Secretary Education is provided through the renamed portal; Auditor and Developer use dedicated portals
 
   return (
     <main className="min-h-screen bg-[#020813] selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden flex flex-col justify-between relative">
@@ -53,7 +53,7 @@ export default function LoginLandingPage() {
       <header className="sticky top-0 z-40 w-full bg-[#020813]/85 backdrop-blur-xl border-b border-white/5">
         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 h-20 flex items-center justify-between gap-4">
           <Link href="/" className="shrink-0 transition-transform hover:scale-[1.02]">
-            <Logo size="md" subtitleText="ESTD. 1920 · SRI AMRITSAR SAHIB" />
+            <Logo size="md" subtitleText="SINCE 2025" />
           </Link>
           <div className="flex items-center gap-3">
             <Link href="/">
