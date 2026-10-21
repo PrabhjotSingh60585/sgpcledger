@@ -102,7 +102,7 @@ const inviteFormSchema = z.object({
     message: 'Password must be at least 12 characters with uppercase, lowercase, numbers, and symbols.',
   }),
   designationId: z.string().min(1, 'Please select an institutional designation.'),
-  targetRole: z.enum(['superadmin', 'admin', 'branch', 'user', 'executive', 'assistant_director', 'head_office']).default('user'),
+  targetRole: z.enum(['superadmin', 'admin', 'branch', 'user', 'principal', 'executive', 'assistant_director', 'head_office']).default('user'),
   targetBranchId: z.string().optional(),
   productionId: z.string().optional(),
 });
@@ -213,7 +213,7 @@ export function AddUserDialog() {
       return;
     }
 
-    const profileRole: 'superadmin' | 'admin' | 'branch' | 'user' | 'executive' | 'assistant_director' | 'head_office' = (isAdmin || isSuperAdmin) ? (data.targetRole as any) : 'user';
+    const profileRole: 'superadmin' | 'admin' | 'branch' | 'user' | 'principal' | 'executive' | 'assistant_director' | 'head_office' = (isAdmin || isSuperAdmin) ? (data.targetRole as any) : 'user';
 
     if (isAdmin && profileRole !== 'branch') {
       toast({ variant: 'destructive', title: 'Branch Onboarding Only', description: 'Auditor accounts may onboard Branch accounts only. Branch users onboard Staff.' });
@@ -247,7 +247,7 @@ export function AddUserDialog() {
       
       // Separate branchId and adminId: Admin UID must NEVER become a branchId
       const targetBranchId =
-        ['superadmin', 'admin', 'executive', 'assistant_director', 'head_office'].includes(profileRole)
+        ['superadmin', 'admin', 'principal', 'executive', 'assistant_director', 'head_office'].includes(profileRole)
           ? ''
           : profileRole === 'branch'
             ? ''
