@@ -54,10 +54,13 @@ interface ImportSalaryDialogProps {
   className?: string;
   buttonSize?: 'default' | 'sm' | 'lg';
   buttonVariant?: 'default' | 'outline' | 'secondary' | 'ghost';
+  defaultMode?: 'standard' | 'historical';
 }
 
 interface ParsedSalaryRow {
   rowIndex: number;
+  rowMonth?: number;
+  rowYear?: number;
   srNo?: number;
   employeeId?: string;
   name: string;
@@ -108,6 +111,7 @@ export function ImportSalaryDialog({
   className,
   buttonSize = 'default',
   buttonVariant = 'default',
+  defaultMode = 'standard',
 }: ImportSalaryDialogProps) {
   const {
     employees,
@@ -181,6 +185,9 @@ export function ImportSalaryDialog({
   const today = new Date();
   const [month, setMonth] = React.useState<number>(today.getMonth() + 1);
   const [year, setYear] = React.useState<number>(today.getFullYear());
+
+  // Historical Import Mode
+  const [isHistoricalMode, setIsHistoricalMode] = React.useState<boolean>(defaultMode === 'historical');
 
   // Configuration options
   const [autoCalculateMissing, setAutoCalculateMissing] = React.useState<boolean>(true);
@@ -370,6 +377,29 @@ export function ImportSalaryDialog({
         // Extract raw fields
         const srNoRaw = cleanRow.sr || cleanRow['sr.'] || cleanRow['srno'] || cleanRow['sr.no.'] || cleanRow.serialno;
         const srNo = srNoRaw ? Number(srNoRaw) : undefined;
+
+        // Month & Year extraction (supports historical multi-month sheets)
+        let rowMonthVal: number | undefined = undefined;
+        let rowYearVal: number | undefined = undefined;
+
+        const rawMonth = cleanRow.month || cleanRow.salarymonth || cleanRow.paymonth || cleanRow.salmonth;
+        if (rawMonth !== undefined && rawMonth !== '') {
+          if (!isNaN(Number(rawMonth))) {
+            const numM = Number(rawMonth);
+            if (numM >= 1 && numM <= 12) rowMonthVal = numM;
+          } else {
+            const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+            const strM = String(rawMonth).toLowerCase().trim().slice(0, 3);
+            const foundIdx = monthNames.indexOf(strM);
+            if (foundIdx !== -1) rowMonthVal = foundIdx + 1;
+          }
+        }
+
+        const rawYear = cleanRow.year || cleanRow.salaryyear || cleanRow.payyear || cleanRow.salyear;
+        if (rawYear !== undefined && rawYear !== '' && !isNaN(Number(rawYear))) {
+          const numY = Number(rawYear);
+          if (numY >= 1990 && numY <= 2040) rowYearVal = numY;
+        }
         const nameRaw =
           cleanRow.staffname ||
           cleanRow.employeename ||
@@ -551,6 +581,8 @@ export function ImportSalaryDialog({
 
         rows.push({
           rowIndex: idx + 2,
+          rowMonth: rowMonthVal,
+          rowYear: rowYearVal,
           srNo: srNo || (matchedEmp?.srNo ? Number(matchedEmp.srNo) : undefined),
           employeeId: matchedEmp?.id,
           name: empName,
@@ -1545,9 +1577,13 @@ export function ImportSalaryDialog({
             });
           }
 
-          // Check if salary record already exists for this employee for this month/year
+          // Target month & year (supports per-row month/year from Excel for multi-period historical sheets)
+          const targetMonth = row.rowMonth || month;
+          const targetYear = row.rowYear || year;
+
+          // Check if salary record already exists for this employee for this target month/year
           const existingSalary = (salaries || []).find(
-            (s) => s.employeeId === targetEmpId && s.month === month && s.year === year
+            (s) => s.employeeId === targetEmpId && s.month === targetMonth && s.year === targetYear
           );
 
           const docId = overwriteExisting && existingSalary ? existingSalary.id : uuidv4();
@@ -1557,8 +1593,8 @@ export function ImportSalaryDialog({
             id: docId,
             employeeId: targetEmpId,
             branchId,
-            month,
-            year,
+            month: targetMonth,
+            year: targetYear,
             totalDays: row.totalDays,
             cl: row.cl,
             ml: row.ml,
@@ -1582,10 +1618,14 @@ export function ImportSalaryDialog({
             recovery: row.recovery,
             otherDeductions: row.otherDeductions,
             netSalary: row.netSalary,
-            status: 'draft',
+            status: isHistoricalMode ? 'approved' : 'draft',
+            approvalStatus: isHistoricalMode ? 'Approved — Historical Import' : undefined,
+            isHistoricalImport: isHistoricalMode,
+            importedAt: new Date().toISOString(),
+            importedBy: currentUser?.email || currentUser?.uid || 'Unknown',
             createdBy: currentUser.uid,
-            description: row.description || 'Imported via Excel',
-            isLocked: false,
+            description: row.description || (isHistoricalMode ? 'Approved — Historical Import (No Accounting Effect)' : 'Imported via Excel'),
+            isLocked: isHistoricalMode ? true : false,
             earnings: earningsList,
             deductions: deductionsList,
             salaryAdjustment:
@@ -1611,8 +1651,10 @@ export function ImportSalaryDialog({
       }
 
       toast({
-        title: 'Salary Drafts Imported Successfully',
-        description: `Saved ${totalCreated + totalUpdated} draft records (${totalCreated} created, ${totalUpdated} updated) for ${format(new Date(year, month - 1), 'MMMM yyyy')}.`,
+        title: isHistoricalMode ? 'Historical Salary Records Imported' : 'Salary Drafts Imported Successfully',
+        description: isHistoricalMode
+          ? `Saved ${totalCreated + totalUpdated} historical salary record(s) marked as Approved — Historical Import without generating bank or accounting transactions.`
+          : `Saved ${totalCreated + totalUpdated} draft records (${totalCreated} created, ${totalUpdated} updated) for ${format(new Date(year, month - 1), 'MMMM yyyy')}.`,
       });
 
       // Invoke callback to align month/year filters in parent views
@@ -1711,25 +1753,34 @@ export function ImportSalaryDialog({
             <div className="space-y-1">
               <div className="flex items-center gap-2 text-sky-400 font-black uppercase tracking-[0.2em] text-[9px]">
                 <FileSpreadsheet className="h-3.5 w-3.5" />
-                Automatic Draft Engine
+                {isHistoricalMode ? 'Historical Records Archive Engine' : 'Automatic Draft Engine'}
               </div>
-              <DialogTitle className="text-2xl md:text-3xl font-black tracking-tight text-white">
-                Upload Excel Salary
+              <DialogTitle className="text-2xl md:text-3xl font-black tracking-tight text-white flex items-center gap-3">
+                <span>{isHistoricalMode ? 'Import Previous Salary Records' : 'Upload Excel Salary'}</span>
+                {isHistoricalMode && (
+                  <Badge className="bg-amber-400/20 text-amber-300 border-amber-400/30 font-black text-[10px] uppercase">
+                    Approved — Historical Import
+                  </Badge>
+                )}
               </DialogTitle>
               <DialogDescription className="text-slate-300 font-medium text-xs md:text-sm">
-                Import monthly payroll sheets or pre-load staff records directly into interactive salary drafts.
+                {isHistoricalMode
+                  ? 'Import past multi-month or multi-year salary records for staff service books and dossier history without generating payment vouchers or accounting entries.'
+                  : 'Import monthly payroll sheets or pre-load staff records directly into interactive salary drafts.'}
               </DialogDescription>
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleDownloadSample}
-              className="h-10 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs gap-2 shrink-0 backdrop-blur-sm self-start sm:self-auto"
-            >
-              <Download className="h-3.5 w-3.5 text-sky-400" />
-              Download Formula Excel ({filteredStaff.length} Staff)
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadSample}
+                className="h-10 rounded-2xl bg-white/10 hover:bg-white/20 border-white/20 text-white font-bold text-xs gap-2 shrink-0 backdrop-blur-sm self-start sm:self-auto"
+              >
+                <Download className="h-3.5 w-3.5 text-sky-400" />
+                Download Template ({filteredStaff.length} Staff)
+              </Button>
+            </div>
           </div>
         </DialogHeader>
 
@@ -1947,7 +1998,23 @@ export function ImportSalaryDialog({
                 Automation & Validation Settings
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="flex items-start space-x-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 shadow-sm">
+                  <Switch
+                    id="historical-mode-toggle"
+                    checked={isHistoricalMode}
+                    onCheckedChange={setIsHistoricalMode}
+                    className="mt-0.5"
+                  />
+                  <div className="space-y-0.5">
+                    <Label htmlFor="historical-mode-toggle" className="text-xs font-black cursor-pointer text-amber-950 dark:text-amber-200">
+                      Historical Salary Records Mode
+                    </Label>
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300/80 leading-relaxed">
+                      Marks imported rows as <b>Approved — Historical Import</b>. Does NOT generate payment vouchers or bank disbursements.
+                    </p>
+                  </div>
+                </div>
                 <div className="flex items-start space-x-3 p-4 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
                   <Switch
                     id="auto-calc-toggle"
@@ -2252,12 +2319,14 @@ export function ImportSalaryDialog({
                   {isImporting ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Converting to Drafts...
+                      {isHistoricalMode ? 'Importing Historical Salaries...' : 'Converting to Drafts...'}
                     </>
                   ) : (
                     <>
                       <CheckCircle2 className="h-4 w-4" />
-                      Confirm & Create {previewTotals.selectedCount} Drafts
+                      {isHistoricalMode
+                        ? `Save & Approve ${previewTotals.selectedCount} Historical Records`
+                        : `Confirm & Create ${previewTotals.selectedCount} Drafts`}
                     </>
                   )}
                 </Button>

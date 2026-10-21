@@ -111,6 +111,7 @@ export function ImportSalaryDialog({
   className,
   buttonSize = 'default',
   buttonVariant = 'default',
+  defaultMode = 'standard',
 }: ImportSalaryDialogProps) {
   const {
     employees,
