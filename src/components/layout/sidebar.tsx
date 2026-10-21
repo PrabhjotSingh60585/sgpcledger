@@ -76,7 +76,7 @@ import { useData } from '@/context/data-context';
 import { useLanguage } from '@/context/language-context';
 import { cn } from '@/lib/utils';
 import { hasPermission, isFeatureAuthorized } from '@/lib/permission-presets';
-import { checkGranularPermission, getDefaultBranchBoundary, GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
+import { checkGranularPermission, GRANULAR_SYSTEM_MODULES } from '@/lib/granular-permissions';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { ClearCacheDialog } from '@/components/system/clear-cache-dialog';
