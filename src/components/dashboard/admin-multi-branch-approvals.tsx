@@ -41,7 +41,7 @@ import { cn } from '@/lib/utils';
 import { ApprovalRequest, WorkflowDefinition } from '@/lib/types';
 import Link from 'next/link';
 
-type ModuleFilter = 'All' | 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure';
+type ModuleFilter = 'All' | 'Advance' | 'Procurement' | 'Leave' | 'Salary' | 'Expenditure' | 'Budget' | 'Grant' | 'Other';
 
 export function AdminMultiBranchApprovalsHub() {
   const {
@@ -193,6 +193,9 @@ export function AdminMultiBranchApprovalsHub() {
       Expenditure: 0,
       Salary: 0,
       Leave: 0,
+      Budget: 0,
+      Grant: 0,
+      Other: 0,
     };
     pendingRequests.forEach(r => {
       if (counts[r.module] !== undefined) {
@@ -378,7 +381,7 @@ export function AdminMultiBranchApprovalsHub() {
           {/* Module Filter Chips & Search Bar */}
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 bg-white dark:bg-slate-900 p-4 rounded-2xl border shadow-sm">
             <div className="flex items-center gap-1.5 flex-wrap">
-              {(['All', 'Advance', 'Procurement', 'Expenditure', 'Salary', 'Leave'] as ModuleFilter[]).map((mod) => {
+              {(['All', 'Advance', 'Procurement', 'Expenditure', 'Salary', 'Leave', 'Budget', 'Grant', 'Other'] as ModuleFilter[]).map((mod) => {
                 const count = mod === 'All' ? pendingRequests.length : moduleBreakdown[mod] || 0;
                 const isSelected = selectedModule === mod;
                 return (
@@ -407,8 +410,8 @@ export function AdminMultiBranchApprovalsHub() {
                 <SelectContent className="rounded-xl shadow-xl">
                   <SelectItem value="all" className="font-bold">All Branches ({distinctBranchesWithPending})</SelectItem>
                   {authorizedBranches.map(b => (
-                    <SelectItem key={b.uid} value={b.uid}>
-                      {b.displayName || b.name || b.email}
+                    <SelectItem key={b.branchId} value={b.branchId}>
+                      {b.branchName || b.branchId}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -441,7 +444,9 @@ export function AdminMultiBranchApprovalsHub() {
           ) : (
             <div className="space-y-3">
               {filteredPending.map((req) => {
-                const def = activeWorkflowDefinitions.find(w => w.module === req.module && w.branchId === req.branchId && w.isActive);
+                const requestBranch = authorizedBranches.find((branch) => branch.branchId === req.branchId || branch.branchIdentifiers?.includes(req.branchId));
+                const requestBranchIdentifiers = requestBranch?.branchIdentifiers || [req.branchId];
+                const def = activeWorkflowDefinitions.find(w => w.module === req.module && requestBranchIdentifiers.includes(w.branchId) && w.isActive);
                 const totalSteps = def?.steps.length || 3;
                 const currentStep = req.currentStepIndex + 1;
                 const currentRole = def?.steps[req.currentStepIndex]?.role || 'Reviewing Authority';
