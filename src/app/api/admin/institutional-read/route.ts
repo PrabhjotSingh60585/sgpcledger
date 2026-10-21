@@ -89,11 +89,55 @@ export async function GET(req: Request) {
         readSubcollection('parties'),
       ]);
 
+      const branchIdentifiers = Array.from(new Set([
+        branchUid,
+        clean(profile.branchId),
+        clean(profile.branchCode),
+      ].filter(Boolean))).slice(0, 30);
+      const readTopLevel = async (name: string) => {
+        if (!branchIdentifiers.length) return [];
+        const snapshot = await db.collection(name)
+          .where('branchId', 'in', branchIdentifiers)
+          .limit(1000)
+          .get();
+        return snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() } as Record<string, any>));
+      };
+      const [
+        employeeRecords,
+        salaryRecords,
+        purchaseOrderRecords,
+        leaveRecords,
+        approvalRecords,
+        budgetRecords,
+        studentRecords,
+        receiptRecords,
+        profileUpdateRecords,
+        staffDocumentRecords,
+      ] = await Promise.all([
+        readTopLevel('employees'),
+        readTopLevel('salaries'),
+        readTopLevel('purchase_orders'),
+        readTopLevel('leave_requests'),
+        readTopLevel('approval_requests'),
+        readTopLevel('fiscal_budgets'),
+        readTopLevel('students'),
+        readTopLevel('student_receipts'),
+        readTopLevel('staff_profile_update_requests'),
+        readTopLevel('staff_documents'),
+      ]);
+
       const pendingAdvances = advances.filter((record) => ['Pending', 'Draft', 'IN_SUMMARY', 'Returned for Correction'].includes(String(record.status || '')));
       const openExpenses = expenses.filter((record) => !['Approved', 'Rejected'].includes(String(record.status || '')));
       const unpaidExpenses = expenses.filter((record) => record.paymentMode === 'To be Paid' || record.status !== 'Approved');
       const advanceAmount = advances.reduce((sum, record) => sum + Number(record.amount || 0), 0);
       const expenseAmount = expenses.reduce((sum, record) => sum + Number(record.amount || 0), 0);
+      const payrollAmount = salaryRecords.reduce((sum, record) => sum + Number(record.netPayable ?? record.netSalary ?? 0), 0);
+      const allocatedBudget = budgetRecords.reduce((sum, record) => sum + Number(record.revisedAmount ?? record.allocatedAmount ?? 0), 0);
+      const feeCollections = receiptRecords.reduce((sum, record) => sum + Number(record.amountPaid ?? record.amount ?? 0), 0);
+      const pendingPayrollCount = salaryRecords.filter((record) => ['draft', 'review', 'submitted', 'pending', 'returned_for_correction'].includes(String(record.status || '').toLowerCase())).length;
+      const pendingLeaveCount = leaveRecords.filter((record) => !['Approved', 'Rejected'].includes(String(record.status || ''))).length;
+      const pendingApprovalCount = approvalRecords.filter((record) => record.status === 'Pending').length;
+      const openPurchaseOrderCount = purchaseOrderRecords.filter((record) => !['Paid', 'Closed', 'Rejected by Admin', 'Rejected by Branch'].includes(String(record.status || ''))).length;
 
       const recentRecords = [
         ...advances.map((record) => ({
@@ -140,11 +184,28 @@ export async function GET(req: Request) {
           bills: bills.length,
           bankAccounts: bankDetails.length,
           parties: parties.length,
+          employees: employeeRecords.length,
+          payrollRecords: salaryRecords.length,
+          pendingPayroll: pendingPayrollCount,
+          purchaseOrders: purchaseOrderRecords.length,
+          openPurchaseOrders: openPurchaseOrderCount,
+          leaveRequests: leaveRecords.length,
+          pendingLeave: pendingLeaveCount,
+          approvalRequests: approvalRecords.length,
+          pendingApprovals: pendingApprovalCount,
+          budgets: budgetRecords.length,
+          students: studentRecords.length,
+          feeReceipts: receiptRecords.length,
+          profileUpdates: profileUpdateRecords.length,
+          staffDocuments: staffDocumentRecords.length,
         },
         totals: {
           advances: advanceAmount,
           expenses: expenseAmount,
           unpaidExpenses: unpaidExpenses.reduce((sum, record) => sum + Number(record.amount || 0), 0),
+          payroll: payrollAmount,
+          allocatedBudget,
+          feeCollections,
         },
         recentRecords,
       };
@@ -164,12 +225,35 @@ export async function GET(req: Request) {
         advances: totals.advances + branch.totals.advances,
         expenses: totals.expenses + branch.totals.expenses,
         unpaidExpenses: totals.unpaidExpenses + branch.totals.unpaidExpenses,
+        payroll: totals.payroll + branch.totals.payroll,
+        allocatedBudget: totals.allocatedBudget + branch.totals.allocatedBudget,
+        feeCollections: totals.feeCollections + branch.totals.feeCollections,
         pendingAdvances: totals.pendingAdvances + branch.counts.pendingAdvances,
         openExpenses: totals.openExpenses + branch.counts.openExpenses,
         bills: totals.bills + branch.counts.bills,
         bankAccounts: totals.bankAccounts + branch.counts.bankAccounts,
         parties: totals.parties + branch.counts.parties,
-      }), { advances: 0, expenses: 0, unpaidExpenses: 0, pendingAdvances: 0, openExpenses: 0, bills: 0, bankAccounts: 0, parties: 0 }),
+        employees: totals.employees + branch.counts.employees,
+        payrollRecords: totals.payrollRecords + branch.counts.payrollRecords,
+        pendingPayroll: totals.pendingPayroll + branch.counts.pendingPayroll,
+        purchaseOrders: totals.purchaseOrders + branch.counts.purchaseOrders,
+        openPurchaseOrders: totals.openPurchaseOrders + branch.counts.openPurchaseOrders,
+        leaveRequests: totals.leaveRequests + branch.counts.leaveRequests,
+        pendingLeave: totals.pendingLeave + branch.counts.pendingLeave,
+        approvalRequests: totals.approvalRequests + branch.counts.approvalRequests,
+        pendingApprovals: totals.pendingApprovals + branch.counts.pendingApprovals,
+        budgets: totals.budgets + branch.counts.budgets,
+        students: totals.students + branch.counts.students,
+        feeReceipts: totals.feeReceipts + branch.counts.feeReceipts,
+        profileUpdates: totals.profileUpdates + branch.counts.profileUpdates,
+        staffDocuments: totals.staffDocuments + branch.counts.staffDocuments,
+      }), {
+        advances: 0, expenses: 0, unpaidExpenses: 0, payroll: 0, allocatedBudget: 0, feeCollections: 0,
+        pendingAdvances: 0, openExpenses: 0, bills: 0, bankAccounts: 0, parties: 0,
+        employees: 0, payrollRecords: 0, pendingPayroll: 0, purchaseOrders: 0, openPurchaseOrders: 0,
+        leaveRequests: 0, pendingLeave: 0, approvalRequests: 0, pendingApprovals: 0, budgets: 0,
+        students: 0, feeReceipts: 0, profileUpdates: 0, staffDocuments: 0,
+      }),
       recentRecords: allRecentRecords,
     });
   } catch (error) {
