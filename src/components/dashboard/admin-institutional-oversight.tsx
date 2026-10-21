@@ -87,11 +87,6 @@ export function AdminInstitutionalOversight() {
   const {
     selectedUserIdForAdmin,
     currentUser,
-    salaries = [],
-    employees = [],
-    purchaseOrders = [],
-    leaveRequests = [],
-    approvalRequests = [],
   } = useData();
 
   const [ledgerSummary, setLedgerSummary] = React.useState<AdminReadSummary | null>(null);
@@ -136,12 +131,6 @@ export function AdminInstitutionalOversight() {
     return () => { cancelled = true; };
   }, [currentUser, selectedUserIdForAdmin]);
 
-  const isForBranch = React.useCallback((record: { branchId?: string; userId?: string }, ids: Set<string>) => {
-    const recordBranch = normalized(record.branchId);
-    const recordUser = normalized(record.userId);
-    return Boolean((recordBranch && ids.has(recordBranch)) || (recordUser && ids.has(recordUser)));
-  }, []);
-
   const branchRows = React.useMemo(() => {
     return (ledgerSummary?.branches || []).map((branch) => {
       const identifiers = new Set([normalized(branch.branchId)]);
@@ -153,14 +142,14 @@ export function AdminInstitutionalOversight() {
         advances: branch.counts.advances,
         expenses: branch.counts.expenses,
         bills: branch.counts.bills,
-        staff: employees.filter((record) => isForBranch(record, identifiers)).length,
-        payroll: salaries.filter((record) => isForBranch(record, identifiers)).length,
-        purchaseOrders: purchaseOrders.filter((record) => isForBranch(record, identifiers)).length,
-        pendingLeave: leaveRequests.filter((record) => isForBranch(record, identifiers) && record.status !== 'Approved' && record.status !== 'Rejected').length,
-        pendingApprovals: approvalRequests.filter((record) => isForBranch(record, identifiers) && record.status === 'Pending').length,
+        staff: branch.counts.employees,
+        payroll: branch.counts.payrollRecords,
+        purchaseOrders: branch.counts.purchaseOrders,
+        pendingLeave: branch.counts.pendingLeave,
+        pendingApprovals: branch.counts.pendingApprovals,
       };
     }).sort((a, b) => (b.pendingApprovals + b.pendingLeave) - (a.pendingApprovals + a.pendingLeave));
-  }, [ledgerSummary, employees, salaries, purchaseOrders, leaveRequests, approvalRequests, isForBranch]);
+  }, [ledgerSummary]);
 
   const rows = React.useMemo(() => branchRows.map((branch) => ({
     ...branch,
