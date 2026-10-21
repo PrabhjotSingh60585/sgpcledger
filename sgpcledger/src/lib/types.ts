@@ -1414,6 +1414,9 @@ export type Student = {
   branchId: string;
   studentAccessCode?: string;
   portalUserId?: string;
+  /** Branch-verified family grouping; only verified groups are exposed to the parent portal. */
+  siblingGroupId?: string;
+  siblingGroupVerified?: boolean;
   portalPasswordSet?: boolean;
   stream?: string;
   rollNo?: string;
@@ -1896,6 +1899,14 @@ export type ApprovalRequest = {
   grantName?: string;
   grantSanctionRef?: string;
   availableGrantBalance?: number;
+  /** Admin has reviewed the record; final Executive sanction may still be pending. */
+  adminApprovedBy?: string;
+  adminApprovedByName?: string;
+  adminApprovedAt?: string;
+  /** Executive final sanction for salary, advances, budgets, and bills over ₹5,000. */
+  finalApprovedBy?: string;
+  finalApprovedByName?: string;
+  finalApprovedAt?: string;
   history: {
     stepIndex: number;
     stepRole: string;
@@ -1914,7 +1925,7 @@ export type ApprovalRequest = {
  * Stored in Firestore at system_settings/user_permission_overrides.
  * Structure: { [userId]: { [featureId]: boolean } }
  * Takes priority over global rolePermissions matrix.
- * Only Super Admin can write to this document.
+ * Admin-owned permission updates are written through the authenticated Admin SDK endpoint; Super Admin is excluded.
  */
 export type UserPermissionOverrides = Record<string, Record<string, boolean>>;
 
@@ -1942,7 +1953,7 @@ export type ReadWriteEditPermissions = {
 export type GranularPermissionMap = Record<string, Record<string, ReadWriteEditPermissions>>;
 
 /**
- * Per-branch module permission boundaries configured by Admin.
+ * Per-branch module permission boundaries configured only by Admin.
  * Stored in Firestore at system_settings/branch_permission_boundaries.
  * Structure: { [branchId]: GranularPermissionMap }
  */
