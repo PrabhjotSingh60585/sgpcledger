@@ -194,47 +194,32 @@ export function FeedbackGrievanceClient() {
         branchName,
       };
 
-      let successTicketNo = '';
-
-      // 1. Try server API with authorization token (bypasses Firestore client security limits)
-      try {
-        const idToken = await currentUser?.getIdToken();
-        if (idToken) {
-          const res = await fetch('/api/feedback', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${idToken}`,
-            },
-            body: JSON.stringify(ticketPayload),
-          });
-          const data = await res.json();
-          if (res.ok && data?.success) {
-            successTicketNo = data.ticketNo;
-          }
-        }
-      } catch (apiErr) {
-        console.warn('API feedback dispatch fallback to client Firestore:', apiErr);
+      // Submit through the authenticated server route. This route uses Firebase Admin
+      // credentials and avoids a second client-side write that can fail under Firestore rules.
+      const idToken = await currentUser?.getIdToken();
+      if (!idToken) {
+        throw new Error('Your sign-in session is not ready. Please sign in again and retry.');
       }
 
-      // 2. Client-side fallback if server API route wasn't used or succeeded
-      if (!successTicketNo) {
-        const ticketNumber = `GRV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-        const rawTicketPayload = {
-          ...ticketPayload,
-          ticketNo: ticketNumber,
-          status: 'Open',
-          staffUid: userUid || 'staff-user',
-          createdAt: new Date().toISOString(),
-        };
+      const res = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify(ticketPayload),
+      });
 
-        const newTicketPayload = Object.fromEntries(
-          Object.entries(rawTicketPayload).filter(([_, v]) => v !== undefined)
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        throw new Error(
+          data?.error ||
+          (res.status === 401 ? 'Your session expired. Please sign in again.' :
+           res.status === 503 ? 'Ticket service is temporarily unavailable. Please contact the administrator.' :
+           'The server could not register your ticket. Please retry.')
         );
-
-        await addDoc(collection(firestore, 'staff_grievances'), newTicketPayload);
-        successTicketNo = ticketNumber;
       }
+      const successTicketNo = String(data.ticketNo || 'Ticket registered');
 
       toast({
         title: 'Grievance / Feedback Registered',
