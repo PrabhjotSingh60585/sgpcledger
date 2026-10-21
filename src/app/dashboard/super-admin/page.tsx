@@ -794,7 +794,7 @@ function SuperAdminPageContent() {
                 <div className="rounded-2xl border p-4 bg-card hover:border-primary/40 transition-all flex items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-200">
-                      <ShieldCheck className="h-4 w-4 text-amber-600" /> Branch Executive Override of Leaves
+                      <ShieldCheck className="h-4 w-4 text-amber-600" /> Branch Secretary Override of Leaves
                     </div>
                     <p className="text-[11px] text-muted-foreground">
                       Require 2FA authorization when a Branch Manager overrides HR duties on Stage 1 leaves.
