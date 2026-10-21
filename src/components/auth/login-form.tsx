@@ -935,7 +935,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                     <ShieldCheck className="h-7 w-7" />
                   </div>
                   <Badge className="bg-indigo-600 text-white font-black text-[10px] uppercase px-3 py-1 rounded-full border-none">
-                    Admin Clearance
+                    Auditor Clearance
                   </Badge>
                 </div>
                 <div>
@@ -943,13 +943,13 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                     Auditor Portal
                   </h3>
                   <p className="text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed mt-1.5">
-                    Central access for Head Office Administrators, Audit Controllers, and Global User Governance across all institutions.
+                    Central audit and administration access with the existing Auditor permissions across SGPC institutions.
                   </p>
                 </div>
               </div>
 
               <div className="pt-6 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 mt-4">
-                <span className="text-[11px] font-bold text-slate-500">Head Office & Auditors</span>
+                <span className="text-[11px] font-bold text-slate-500">Central Audit & Administration</span>
                 <Button
                   size="sm"
                   className="h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-wider bg-[#081b33] hover:bg-indigo-950 text-white group-hover:gap-2 transition-all shadow-md"
@@ -1015,7 +1015,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                     Developer
                   </h3>
                   <p className="text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed mt-1.5">
-                    Direct root access for Supreme Architects, Branch Provisioning, 2FA Master Policy Tree, Database Overlord & Global Overrides.
+                    Developer access for platform configuration, security policy and system governance.
                   </p>
                 </div>
               </div>
