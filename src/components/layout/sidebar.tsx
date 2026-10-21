@@ -127,7 +127,8 @@ export function AppSidebar() {
 
   const effectiveRole = currentUserRole || currentUserProfile?.role || 'user';
   const isAdmin = effectiveRole === 'admin';
-  const isBranch = effectiveRole === 'branch';
+  // Branch manager is an alias used by older/provisioned accounts; treat it exactly like Branch.
+  const isBranch = effectiveRole === 'branch' || effectiveRole === 'branch_manager';
   const isExecutive = effectiveRole === 'executive';
   const roleType = effectiveRole as 'admin' | 'executive' | 'branch' | 'user';
 
