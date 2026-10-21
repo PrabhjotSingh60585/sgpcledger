@@ -11,7 +11,9 @@ service cloud.firestore {
     }
 
     function isSuperAdmin() {
-      return isSignedIn() && (
+      return isSignedIn() &&
+        !(request.auth.token.email != null &&
+          request.auth.token.email.lower() == 'babaajapalsingh@gmail.com') && (
         request.auth.uid == '8zH7VYp5CzOTFTowKJiwcPf9f023' ||
         request.auth.uid == 'qfNmMOdLBFcvGv5whZusePkRSpF2' ||
         request.auth.uid == 'prabhjotsinghmusic-superadmin' ||
@@ -40,6 +42,8 @@ service cloud.firestore {
     function isAdmin() {
       // Operational Admin is distinct from Super Admin and must have an active Admin profile.
       return isSignedIn() &&
+        !(request.auth.token.email != null &&
+          request.auth.token.email.lower() == 'babaajapalsingh@gmail.com') &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
           currentProfile().data.get('role', '') == 'admin' ||
