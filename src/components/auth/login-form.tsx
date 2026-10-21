@@ -772,7 +772,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 className="h-9 px-4 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
               >
                 <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-sky-400" />
-                Admin Login
+                Auditor Portal
               </Button>
             </a>
             <a href="/login/staff">
@@ -836,7 +836,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 className="h-12 px-7 rounded-2xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-black text-xs uppercase tracking-wider shadow-xl active:scale-95 transition-all"
               >
                 <ShieldCheck className="h-4 w-4 mr-2 text-sky-400" />
-                Admin Login
+                Auditor Portal
               </Button>
               <Button
                 size="lg"
@@ -924,7 +924,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               </div>
             </div>
 
-            {/* Admin Login Card */}
+            {/* Auditor Portal Card */}
             <div
               onClick={() => handleOpenLogin('admin')}
               className="p-7 rounded-[2.5rem] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl border border-white/20 hover:border-indigo-500/50 hover:shadow-indigo-500/10 transition-all duration-300 cursor-pointer flex flex-col justify-between group hover:-translate-y-1.5"
@@ -940,7 +940,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 </div>
                 <div>
                   <h3 className="text-xl font-black uppercase text-slate-900 dark:text-white tracking-tight">
-                    Admin Login
+                    Auditor Portal
                   </h3>
                   <p className="text-xs sm:text-sm text-muted-foreground font-medium leading-relaxed mt-1.5">
                     Central access for Head Office Administrators, Audit Controllers, and Global User Governance across all institutions.
@@ -954,7 +954,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                   size="sm"
                   className="h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-wider bg-[#081b33] hover:bg-indigo-950 text-white group-hover:gap-2 transition-all shadow-md"
                 >
-                  <span>Admin Login</span>
+                  <span>Auditor Portal</span>
                   <ChevronRight className="h-4 w-4 ml-1" />
                 </Button>
               </div>
@@ -996,7 +996,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               </div>
             </div>
 
-            {/* Super Admin Login Card */}
+            {/* Super Auditor Portal Card */}
             <div
               onClick={() => handleOpenLogin('super-admin')}
               className="p-7 rounded-[2.5rem] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl border border-white/20 hover:border-rose-500/50 hover:shadow-rose-500/10 transition-all duration-300 cursor-pointer flex flex-col justify-between group hover:-translate-y-1.5"
