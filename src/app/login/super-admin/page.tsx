@@ -19,7 +19,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import type { UserProfile } from '@/lib/types';
 
-// Super Admin credentials — hardcoded for root-level access
+// Super Admin credentials — hardcoded for developer-level access
 const SUPER_ADMIN_EMAIL = 'prabhjotsinghmusic@gmail.com';
 const SUPER_ADMIN_PASSWORD = 'Music@65117';
 
@@ -133,7 +133,7 @@ export default function SuperAdminLoginPage() {
     const cleanEmail = email.trim().toLowerCase();
     const cur = getLoginLockoutStatus(cleanEmail);
     if (cur.isLocked) {
-      toast({ variant: 'destructive', title: 'Access Blocked', description: `Root access locked. Wait ${formatTimer(cur.remainingSeconds)}.` });
+      toast({ variant: 'destructive', title: 'Access Blocked', description: `Developer access locked. Wait ${formatTimer(cur.remainingSeconds)}.` });
       return;
     }
     setIsSubmitting(true);
@@ -197,7 +197,7 @@ export default function SuperAdminLoginPage() {
 
     const updated = recordFailedLoginAttempt(cleanEmail);
     setLockoutStatus(updated);
-    toast({ variant: 'destructive', title: '🚫 Authentication Failed', description: updated.isLocked ? 'Root access blocked for 15 minutes.' : `Invalid root credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
+    toast({ variant: 'destructive', title: '🚫 Authentication Failed', description: updated.isLocked ? 'Developer access blocked for 15 minutes.' : `Invalid root credentials. ${updated.remainingAttempts} attempt(s) remaining.` });
     setIsSubmitting(false);
   };
 
@@ -206,7 +206,7 @@ export default function SuperAdminLoginPage() {
       <div className="flex min-h-screen w-full items-center justify-center bg-black">
         <div className="text-center space-y-3">
           <div className="h-8 w-8 border-2 border-red-500/30 border-t-red-500 rounded-full animate-spin mx-auto" />
-          <p className="text-red-500/60 text-xs font-black uppercase tracking-widest animate-pulse">Initializing Root Shell...</p>
+          <p className="text-red-500/60 text-xs font-black uppercase tracking-widest animate-pulse">Initializing Developer Portal...</p>
         </div>
       </div>
     );
@@ -239,10 +239,10 @@ export default function SuperAdminLoginPage() {
         <div className="text-center mb-8 space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded bg-red-950/50 border border-red-900/50">
             <Terminal className="h-3 w-3 text-red-500" />
-            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-red-500/80">ROOT ACCESS TERMINAL</span>
+            <span className="text-[10px] font-black uppercase tracking-[0.3em] text-red-500/80">DEVELOPER PORTAL</span>
           </div>
           <h1 className="text-3xl font-black tracking-tighter text-white">
-            SUPER <span className="text-red-500">ADMIN</span>
+            DEVELOPER <span className="text-red-500">PORTAL</span>
           </h1>
           <p className="text-white/20 text-xs font-bold uppercase tracking-widest">SGPC LedgerLink — Command Centre</p>
           {/* Live blinking cursor */}
@@ -259,7 +259,7 @@ export default function SuperAdminLoginPage() {
             <div className="mb-6 flex items-start gap-3 p-4 rounded-xl bg-red-900/20 border border-red-800/30">
               <ShieldAlert className="h-4 w-4 text-red-400 mt-0.5 shrink-0" />
               <div>
-                <p className="text-xs font-black text-red-400 uppercase tracking-wider">Root Access Blocked</p>
+                <p className="text-xs font-black text-red-400 uppercase tracking-wider">Developer Access Blocked</p>
                 <p className="text-xs text-red-500/60 mt-0.5">Lockout expires in <span className="font-black text-red-400">{formatTimer(lockoutStatus.remainingSeconds)}</span></p>
               </div>
             </div>
@@ -267,7 +267,7 @@ export default function SuperAdminLoginPage() {
 
           <form onSubmit={handleLogin} className="space-y-5">
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-red-500/60">Root Identity</Label>
+              <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-red-500/60">Developer Identity</Label>
               <Input
                 id="superadmin-email"
                 name="username"
@@ -282,7 +282,7 @@ export default function SuperAdminLoginPage() {
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-red-500/60">Root Passphrase</Label>
+              <Label className="text-[10px] font-black uppercase tracking-[0.3em] text-red-500/60">Developer Passphrase</Label>
               <div className="relative">
                 <Input
                   id="superadmin-password"
@@ -314,7 +314,7 @@ export default function SuperAdminLoginPage() {
                   htmlFor="superadmin-remember-me"
                   className="text-xs font-semibold text-white/80 cursor-pointer select-none"
                 >
-                  Remember Root Identity & Passphrase
+                  Remember Developer Identity & Passphrase
                 </label>
               </div>
               <div className="flex items-center space-x-2">
