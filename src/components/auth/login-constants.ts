@@ -25,7 +25,7 @@ import {
   Globe
 } from 'lucide-react';
 
-export type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin' | 'student' | 'executive';
+export type RolePortalType = 'branch' | 'admin' | 'staff' | 'super-admin' | 'student' | 'executive' | 'assistant-director' | 'head-office';
 
 export const ROLE_PORTAL_DETAILS: Record<
   RolePortalType,
@@ -42,11 +42,11 @@ export const ROLE_PORTAL_DETAILS: Record<
   }
 > = {
   executive: {
-    title: 'Executive Login',
-    portalName: 'Executive Portal',
-    badge: 'Secretariat Clearance',
+    title: 'Secretary Education Login',
+    portalName: 'Secretary Education Portal',
+    badge: 'Secretary Education Clearance',
     badgeColor: 'bg-emerald-500 text-slate-950 font-black',
-    description: 'Executive portal for the Secretary & Directorate. Monitor cross-institution consolidated financials and authorize administrative sanctions.',
+    description: 'Secretary Education portal for consolidated oversight, institutional reports and final approvals.',
     icon: Landmark,
     placeholder: 'secretary@sgpc.org',
     scope: 'Consolidated Oversight & Sanctions',
@@ -64,14 +64,14 @@ export const ROLE_PORTAL_DETAILS: Record<
     bgAccent: 'from-amber-500/10 via-amber-500/5 to-transparent',
   },
   admin: {
-    title: 'Admin Login',
-    portalName: 'Admin Login',
-    badge: 'Admin Clearance',
+    title: 'Auditor Login',
+    portalName: 'Auditor Portal',
+    badge: 'Auditor Clearance',
     badgeColor: 'bg-indigo-600 text-white font-black',
-    description: 'Central login for Head Office Administrators, Audit Controllers, and Global User Governance across all SGPC institutions.',
+    description: 'Central audit and administration portal with the existing Auditor permissions across SGPC institutions.',
     icon: ShieldCheck,
     placeholder: 'admin@sgpcledger.org',
-    scope: 'Full System Administration',
+    scope: 'Audit & Central Administration',
     bgAccent: 'from-indigo-600/10 via-indigo-600/5 to-transparent',
   },
   staff: {
@@ -95,6 +95,28 @@ export const ROLE_PORTAL_DETAILS: Record<
     placeholder: 'prabhjotsinghmusic@gmail.com',
     scope: 'Root Governance & Overlord Terminal',
     bgAccent: 'from-rose-600/20 via-amber-500/10 to-transparent',
+  },
+  'assistant-director': {
+    title: 'Assistant Director Login',
+    portalName: 'Assistant Director Portal',
+    badge: 'Assistant Director Clearance',
+    badgeColor: 'bg-cyan-500 text-slate-950 font-black',
+    description: 'Assistant Director portal with Secretary Education permissions for now; access rules can be refined after confirmation.',
+    icon: Landmark,
+    placeholder: 'assistant.director@sgpc.org',
+    scope: 'Institutional Oversight & Approvals',
+    bgAccent: 'from-cyan-500/15 via-teal-500/10 to-transparent',
+  },
+  'head-office': {
+    title: 'Head Office Login',
+    portalName: 'Head Office Portal',
+    badge: 'Office Communication',
+    badgeColor: 'bg-violet-500 text-white font-black',
+    description: 'Prepare office notes, manage institutional communication and submit notes to Secretary Education for approval.',
+    icon: Landmark,
+    placeholder: 'headoffice@sgpc.org',
+    scope: 'Office Notes & Communication',
+    bgAccent: 'from-violet-500/15 via-indigo-500/10 to-transparent',
   },
   student: {
     title: 'Student Login',
