@@ -29,6 +29,21 @@ const normalized = (value?: string | null) => String(value || '').trim().toLower
 
 type AdminReadSummary = {
   branchCount: number;
+  branches: Array<{
+    branchId: string;
+    branchName: string;
+    status: string;
+    counts: {
+      advances: number;
+      pendingAdvances: number;
+      expenses: number;
+      openExpenses: number;
+      bills: number;
+      bankAccounts: number;
+      parties: number;
+    };
+    totals: { advances: number; expenses: number; unpaidExpenses: number };
+  }>;
   totals: {
     advances: number;
     expenses: number;
@@ -53,8 +68,6 @@ type AdminReadSummary = {
 
 export function AdminInstitutionalOversight() {
   const {
-    branches = [],
-    safeNonAdminUsers = [],
     selectedUserIdForAdmin,
     currentUser,
     salaries = [],
@@ -108,50 +121,24 @@ export function AdminInstitutionalOversight() {
   }, [currentUser, selectedUserIdForAdmin]);
 
   const branchRows = React.useMemo(() => {
-    const rows = new Map<string, {
-      key: string;
-      label: string;
-      identifiers: Set<string>;
-      status?: string;
-    }>();
-
-    branches.forEach((branch) => {
-      const key = branch.id || branch.branchId || branch.branchCode || branch.branchName;
-      if (!key) return;
-      const identifiers = new Set(
-        [branch.id, branch.branchId, branch.branchCode]
-          .filter(Boolean)
-          .map((value) => normalized(value))
-      );
-      rows.set(key, {
-        key,
-        label: branch.branchName || branch.name || branch.branchCode || key,
+    return (ledgerSummary?.branches || []).map((branch) => {
+      const identifiers = new Set([normalized(branch.branchId)]);
+      return {
+        key: branch.branchId,
+        label: branch.branchName || branch.branchId,
         identifiers,
         status: branch.status,
-      });
-    });
-
-    safeNonAdminUsers
-      .filter((user) => user.role === 'branch' || user.role === 'branch_manager')
-      .forEach((user) => {
-        const key = user.uid || user.branchId || user.branchCode;
-        if (!key) return;
-        const identifiers = new Set(
-          [user.uid, user.branchId, user.branchCode]
-            .filter(Boolean)
-            .map((value) => normalized(value))
-        );
-        const existing = rows.get(key);
-        rows.set(key, {
-          key,
-          label: user.branchName || user.displayName || user.name || user.branchCode || key,
-          identifiers: new Set([...(existing?.identifiers || []), ...identifiers]),
-          status: existing?.status || (user.status === 'suspended' ? 'suspended' : 'active'),
-        });
-      });
-
-    return Array.from(rows.values());
-  }, [branches, safeNonAdminUsers]);
+        advances: branch.counts.advances,
+        expenses: branch.counts.expenses,
+        bills: branch.counts.bills,
+        staff: employees.filter((record) => isForBranch(record, identifiers)).length,
+        payroll: salaries.filter((record) => isForBranch(record, identifiers)).length,
+        purchaseOrders: purchaseOrders.filter((record) => isForBranch(record, identifiers)).length,
+        pendingLeave: leaveRequests.filter((record) => isForBranch(record, identifiers) && record.status !== 'Approved' && record.status !== 'Rejected').length,
+        pendingApprovals: approvalRequests.filter((record) => isForBranch(record, identifiers) && record.status === 'Pending').length,
+      };
+    }).sort((a, b) => (b.pendingApprovals + b.pendingLeave) - (a.pendingApprovals + a.pendingLeave));
+  }, [ledgerSummary, employees, salaries, purchaseOrders, leaveRequests, approvalRequests, isForBranch]);
 
   const isForBranch = React.useCallback((record: { branchId?: string; userId?: string }, ids: Set<string>) => {
     const recordBranch = normalized(record.branchId);
@@ -305,6 +292,9 @@ export function AdminInstitutionalOversight() {
                     <th className="px-3 py-3 font-bold">Branch</th>
                     <th className="px-3 py-3 font-bold">Staff</th>
                     <th className="px-3 py-3 font-bold">Payroll</th>
+                    <th className="px-3 py-3 font-bold">Advances</th>
+                    <th className="px-3 py-3 font-bold">Expenses</th>
+                    <th className="px-3 py-3 font-bold">Bills</th>
                     <th className="px-3 py-3 font-bold">Open leave</th>
                     <th className="px-3 py-3 font-bold">Approvals</th>
                     <th className="px-3 py-3 font-bold">Status</th>
@@ -319,13 +309,16 @@ export function AdminInstitutionalOversight() {
                       </td>
                       <td className="px-3 py-3 tabular-nums">{branch.staff}</td>
                       <td className="px-3 py-3 tabular-nums">{branch.payroll}</td>
+                      <td className="px-3 py-3 tabular-nums">{branch.advances}</td>
+                      <td className="px-3 py-3 tabular-nums">{branch.expenses}</td>
+                      <td className="px-3 py-3 tabular-nums">{branch.bills}</td>
                       <td className="px-3 py-3 tabular-nums">{branch.pendingLeave}</td>
                       <td className="px-3 py-3 tabular-nums">{branch.pendingApprovals}</td>
                       <td className="px-3 py-3"><Badge variant={branch.status === 'active' ? 'default' : 'secondary'}>{branch.status || 'registered'}</Badge></td>
                     </tr>
                   ))}
                   {rows.length === 0 && (
-                    <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">No branch directory records are available to this session.</td></tr>
+                    <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">{ledgerLoading ? 'Loading authorized branch directory…' : 'No branch records are available in this Admin account’s authorized scope.'}</td></tr>
                   )}
                 </tbody>
               </table>
