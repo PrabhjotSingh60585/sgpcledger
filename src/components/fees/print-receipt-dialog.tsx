@@ -193,7 +193,11 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
             </div>
         `;
 
-        const copyLabels = copies === 1 ? ["STUDENT'S COPY"] : ["SCHOOL'S COPY", "STUDENT'S COPY"];
+        const copyLabels = copies === 1
+            ? ["STUDENT'S COPY"]
+            : Array.from({ length: Math.max(2, Math.min(4, copies)) }, (_, index) =>
+                index === 0 ? "SCHOOL'S COPY" : index === 1 ? "STUDENT'S COPY" : `OFFICE COPY ${index - 1}`
+              );
         const flexDirection = pageSize === 'A4' ? 'column' : (pageSize === 'A5 Landscape' ? 'row' : 'column');
         
         let pageStyle = '';
