@@ -393,14 +393,14 @@ export function AppSidebar() {
         items: [
           {
             tab: 'dashboard',
-            href: '${executivePortalPath}?tab=dashboard',
+            href: `${executivePortalPath}?tab=dashboard`,
             label: isPunjabi ? 'ਡੈਸ਼ਬੋਰਡ' : 'Dashboard',
             icon: LayoutDashboard,
             color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-slate-900',
           },
           {
             tab: 'approvals',
-            href: '${executivePortalPath}?tab=approvals',
+            href: `${executivePortalPath}?tab=approvals`,
             label: isPunjabi ? 'ਬਕਾਇਆ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Pending Approvals',
             icon: ShieldCheck,
             color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800',
@@ -408,7 +408,7 @@ export function AppSidebar() {
           },
           {
             tab: 'salary-audit',
-            href: '${executivePortalPath}?tab=salary-audit',
+            href: `${executivePortalPath}?tab=salary-audit`,
             label: isPunjabi ? 'ਤਨਖਾਹ ਆਡਿਟ' : 'Salary Audit',
             icon: Wallet,
             color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800',
@@ -416,7 +416,7 @@ export function AppSidebar() {
           },
           {
             tab: 'advances',
-            href: '${executivePortalPath}?tab=advances',
+            href: `${executivePortalPath}?tab=advances`,
             label: isPunjabi ? 'ਪੇਸ਼ਗੀ ਪ੍ਰਬੰਧਨ' : 'Advances',
             icon: HandCoins,
             color: 'bg-gradient-to-br from-teal-400 via-emerald-500 to-green-700',
@@ -424,14 +424,14 @@ export function AppSidebar() {
           },
           {
             tab: 'budgets',
-            href: '${executivePortalPath}?tab=budgets',
+            href: `${executivePortalPath}?tab=budgets`,
             label: isPunjabi ? 'ਬਜਟ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Budget Approvals',
             icon: PieChart,
             color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800',
           },
           {
             tab: 'purchase-orders',
-            href: '${executivePortalPath}?tab=purchase-orders',
+            href: `${executivePortalPath}?tab=purchase-orders`,
             label: isPunjabi ? 'ਖ਼ਰੀਦ ਆਰਡਰ (> ₹5,000)' : 'Purchase Orders',
             icon: ClipboardCheck,
             color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700',
