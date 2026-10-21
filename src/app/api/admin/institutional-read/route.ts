@@ -139,6 +139,9 @@ export async function GET(req: Request) {
       const pendingLeaveCount = leaveRecords.filter((record) => !['Approved', 'Rejected'].includes(String(record.status || ''))).length;
       const pendingApprovalCount = approvalRecords.filter((record) => record.status === 'Pending').length;
       const openPurchaseOrderCount = purchaseOrderRecords.filter((record) => !['Paid', 'Closed', 'Rejected by Admin', 'Rejected by Branch'].includes(String(record.status || ''))).length;
+      const openPurchaseOrderValue = purchaseOrderRecords
+        .filter((record) => !['Paid', 'Closed', 'Rejected by Admin', 'Rejected by Branch'].includes(String(record.status || '')))
+        .reduce((sum, record) => sum + Number(record.purchaseDetails?.totalBillAmount ?? (record.items || []).reduce((itemSum: number, item: any) => itemSum + Number(item.estimatedAmount || 0), 0)), 0);
 
       const recentRecords = [
         ...advances.map((record) => ({
@@ -267,6 +270,7 @@ export async function GET(req: Request) {
           payroll: payrollAmount,
           allocatedBudget,
           feeCollections,
+          procurementValue: openPurchaseOrderValue,
         },
         recentRecords,
         approvalRequests: approvalRecords.map((record) => ({
@@ -299,6 +303,7 @@ export async function GET(req: Request) {
         payroll: totals.payroll + branch.totals.payroll,
         allocatedBudget: totals.allocatedBudget + branch.totals.allocatedBudget,
         feeCollections: totals.feeCollections + branch.totals.feeCollections,
+        procurementValue: totals.procurementValue + branch.totals.procurementValue,
         pendingAdvances: totals.pendingAdvances + branch.counts.pendingAdvances,
         openExpenses: totals.openExpenses + branch.counts.openExpenses,
         bills: totals.bills + branch.counts.bills,
@@ -319,7 +324,7 @@ export async function GET(req: Request) {
         profileUpdates: totals.profileUpdates + branch.counts.profileUpdates,
         staffDocuments: totals.staffDocuments + branch.counts.staffDocuments,
       }), {
-        advances: 0, expenses: 0, unpaidExpenses: 0, payroll: 0, allocatedBudget: 0, feeCollections: 0,
+        advances: 0, expenses: 0, unpaidExpenses: 0, payroll: 0, allocatedBudget: 0, feeCollections: 0, procurementValue: 0,
         pendingAdvances: 0, openExpenses: 0, bills: 0, bankAccounts: 0, parties: 0,
         employees: 0, payrollRecords: 0, pendingPayroll: 0, purchaseOrders: 0, openPurchaseOrders: 0,
         leaveRequests: 0, pendingLeave: 0, approvalRequests: 0, pendingApprovals: 0, budgets: 0,
