@@ -34,14 +34,10 @@ service cloud.firestore {
     // Standard profile lookup for institution management
     function isAdmin() {
       let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
-      return isSuperAdmin() || (
-        isSignedIn() && exists(profilePath) && (
-          get(profilePath).data.get('role', '') == 'admin' ||
-          (request.auth.token.email != null && (
-            request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
-            request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com'
-          ))
-        )
+      return isSignedIn() && exists(profilePath) && (
+        get(profilePath).data.get('role', '') == 'admin' ||
+        (request.auth.token.email != null &&
+          request.auth.token.email.lower() == 'prabhjotsinghmusic@gmail.com')
       );
     }
 
