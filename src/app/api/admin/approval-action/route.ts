@@ -7,6 +7,28 @@ export const dynamic = 'force-dynamic';
 type Decision = 'Approved' | 'Rejected' | 'Sent Back';
 const isBranchRole = (role: unknown) => ['branch', 'branch_manager'].includes(String(role || '').toLowerCase());
 
+async function resolveBranchIdentifiers(db: FirebaseFirestore.Firestore, branchId: string) {
+  const identifiers = new Set<string>([branchId]);
+  const users = db.collection('users');
+  const direct = await users.doc(branchId).get();
+  if (direct.exists) {
+    const profile = direct.data() || {};
+    [direct.id, profile.uid, profile.branchId, profile.branchCode, profile.email]
+      .forEach((value) => { if (typeof value === 'string' && value.trim()) identifiers.add(value.trim()); });
+  }
+  const matches = await Promise.all([
+    users.where('branchId', '==', branchId).limit(10).get(),
+    users.where('branchCode', '==', branchId).limit(10).get(),
+    users.where('email', '==', branchId).limit(10).get(),
+  ]);
+  matches.forEach((snapshot) => snapshot.docs.forEach((doc) => {
+    const profile = doc.data();
+    [doc.id, profile.uid, profile.branchId, profile.branchCode, profile.email]
+      .forEach((value) => { if (typeof value === 'string' && value.trim()) identifiers.add(value.trim()); });
+  }));
+  return Array.from(identifiers);
+}
+
 async function adminCanAccessBranch(db: FirebaseFirestore.Firestore, requester: Awaited<ReturnType<typeof getAdminRequestContext>>, branchId: string) {
   if (!requester?.isAdmin || requester.isSuperAdmin) return false;
   const governed = (requester.profile.governedBranchIds || []).map((value: string) => String(value));
@@ -76,13 +98,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Only pending requests can be decided.' }, { status: 409 });
     }
 
+    const branchIdentifiers = await resolveBranchIdentifiers(db, String(requestData.branchId));
     const workflowSnapshot = await db.collection('workflow_definitions')
-      .where('branchId', '==', requestData.branchId)
       .where('module', '==', requestData.module)
       .where('isActive', '==', true)
-      .limit(1)
       .get();
-    const workflow = workflowSnapshot.empty ? null : workflowSnapshot.docs[0].data();
+    const workflowDoc = workflowSnapshot.docs.find((doc) =>
+      branchIdentifiers.includes(String(doc.data().branchId || ''))
+    );
+    const workflow = workflowDoc?.data() || null;
     if (!workflow || !Array.isArray(workflow.steps) || workflow.steps.length === 0) {
       return NextResponse.json({ success: false, error: 'No active approval policy is configured for this branch and module. Configure the workflow before deciding this request.' }, { status: 409 });
     }
