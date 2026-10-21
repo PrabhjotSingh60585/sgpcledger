@@ -58,6 +58,8 @@ export function StudentAttendanceExamReports() {
 
   React.useEffect(() => {
     if (!db || !branchId) return;
+    setAttendance({});
+    setNotes({});
     const attendanceQuery = query(collection(db, 'student_attendance'), where('branchId', '==', branchId));
     const examsQuery = query(collection(db, 'academic_exams'), where('branchId', '==', branchId));
     const stopAttendance = onSnapshot(attendanceQuery, snapshot => {
