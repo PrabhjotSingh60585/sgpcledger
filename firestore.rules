@@ -39,6 +39,22 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    function isHeadOffice() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        currentProfile().data.get('role', '') == 'head_office' &&
+        currentProfile().data.get('status', 'active') != 'deleted' &&
+        currentProfile().data.get('status', 'active') != 'suspended';
+    }
+
+    function isSecretaryEducation() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        currentProfile().data.get('role', '') in ['executive', 'assistant_director'] &&
+        currentProfile().data.get('status', 'active') != 'deleted' &&
+        currentProfile().data.get('status', 'active') != 'suspended';
+    }
+
     function isAdmin() {
       // Operational Admin is distinct from Super Admin and must have an active Admin profile.
       return isSignedIn() &&
@@ -603,15 +619,31 @@ service cloud.firestore {
     }
 
     match /dispatch_letters/{id} {
-      allow read, list: if canReadBranch(resource.data.branchId);
-      allow write: if belongsToBranch(request.resource.data.branchId);
-      allow delete: if belongsToBranch(resource.data.branchId);
+      allow read, list: if isHeadOffice() || canReadBranch(resource.data.branchId);
+      allow write: if isHeadOffice() || belongsToBranch(request.resource.data.branchId);
+      allow delete: if isHeadOffice() || belongsToBranch(resource.data.branchId);
     }
 
     match /receipt_letters/{id} {
-      allow read, list: if canReadBranch(resource.data.branchId);
-      allow write: if belongsToBranch(request.resource.data.branchId);
-      allow delete: if belongsToBranch(resource.data.branchId);
+      allow read, list: if isHeadOffice() || canReadBranch(resource.data.branchId);
+      allow write: if isHeadOffice() || belongsToBranch(request.resource.data.branchId);
+      allow delete: if isHeadOffice() || belongsToBranch(resource.data.branchId);
+    }
+
+    match /office_notes/{noteId} {
+      allow read, list: if isSecretaryEducation() ||
+        (isHeadOffice() && resource.data.get('createdBy', '') == request.auth.uid);
+      allow create: if isHeadOffice() &&
+        request.resource.data.get('createdBy', '') == request.auth.uid &&
+        request.resource.data.get('status', '') in ['draft', 'pending_approval'];
+      allow update: if isSecretaryEducation() ||
+        (isHeadOffice() &&
+          resource.data.get('createdBy', '') == request.auth.uid &&
+          resource.data.get('status', '') in ['draft', 'rejected'] &&
+          request.resource.data.get('createdBy', '') == request.auth.uid);
+      allow delete: if isHeadOffice() &&
+        resource.data.get('createdBy', '') == request.auth.uid &&
+        resource.data.get('status', '') == 'draft';
     }
 
     match /students/{id} {
