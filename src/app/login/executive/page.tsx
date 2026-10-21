@@ -64,7 +64,7 @@ export default function ExecutiveLoginPage() {
               toast({
                 variant: 'destructive',
                 title: 'Wrong Portal',
-                description: 'This portal is reserved strictly for Executive Secretariat accounts. Please use the appropriate login portal.'
+                description: 'This portal is reserved strictly for Secretary Education accounts. Please use the appropriate login portal.'
               });
             }
           }
@@ -103,12 +103,12 @@ export default function ExecutiveLoginPage() {
       const offRes = await verifyOfflineCredentials(cleanEmail, password);
       if (offRes.success && offRes.profile) {
         if (offRes.profile.role !== 'executive') {
-          toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This portal is reserved for Executive accounts.' });
+          toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This portal is reserved for Secretary Education accounts.' });
           setIsSubmitting(false);
           return;
         }
         clearLoginLockout(cleanEmail);
-        toast({ title: '⚡ Offline Executive Login', description: 'Executive session granted via local secure storage.' });
+        toast({ title: '⚡ Offline Secretary Education Login', description: 'Secretary Education session granted via local secure storage.' });
         router.push('/dashboard/executive');
         setIsSubmitting(false);
         return;
@@ -131,7 +131,7 @@ export default function ExecutiveLoginPage() {
         toast({
           variant: 'destructive',
           title: '🚫 Unauthorized Portal Access',
-          description: `This account does not have Executive clearance (current role: "${profile?.role || 'unassigned'}"). Access restricted.`
+          description: `This account does not have Secretary Education clearance (current role: "${profile?.role || 'unassigned'}"). Access restricted.`
         });
         setIsSubmitting(false);
         return;
@@ -153,7 +153,7 @@ export default function ExecutiveLoginPage() {
           uid: cred.user.uid,
           email: cleanEmail,
           role: 'executive',
-          displayName: profile.displayName || profile.name || 'Executive Officer',
+          displayName: profile.displayName || profile.name || 'Secretary Education Officer',
           branchId: profile.branchId
         });
       } catch (_) {}
@@ -175,8 +175,8 @@ export default function ExecutiveLoginPage() {
         trustDevice,
       });
       toast({
-        title: 'Executive Login Authorized 🏛️',
-        description: `Welcome, ${profile.displayName || cleanEmail}. Consolidated Secretariat clearance active.`
+        title: 'Secretary Education Login Authorized 🏛️',
+        description: `Welcome, ${profile.displayName || cleanEmail}. Secretary Education portal access active.`
       });
       router.push('/dashboard/executive');
     } catch (err: any) {
@@ -186,7 +186,7 @@ export default function ExecutiveLoginPage() {
         if (offRes.success && offRes.profile && (offRes.profile.role === 'executive' || offRes.profile.role === 'superadmin')) {
           clearLoginLockout(cleanEmail);
           toast({
-            title: 'Executive Login Authorized 🏛️',
+            title: 'Secretary Education Login Authorized 🏛️',
             description: `Welcome, ${offRes.profile.displayName || cleanEmail}. Secretariat clearance verified.`
           });
           router.push('/dashboard/executive');
@@ -301,7 +301,7 @@ export default function ExecutiveLoginPage() {
                   <ShieldCheck className="h-3 w-3" />
                   <span>Secretary & Directorate Desk</span>
                 </div>
-                <h1 className="text-3xl font-black text-white tracking-tight">Executive Login</h1>
+                <h1 className="text-3xl font-black text-white tracking-tight">Secretary Education Login</h1>
                 <p className="text-white/50 text-xs font-semibold leading-relaxed">
                   Consolidated Institutional Monitoring · Administrative Sanctions
                 </p>
@@ -328,7 +328,7 @@ export default function ExecutiveLoginPage() {
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
                 <Label className="text-[10px] font-black uppercase tracking-[2px] text-emerald-400/80">
-                  Username or Executive Email
+                  Username or Secretary Education Email
                 </Label>
                 <Input
                   id="executive-email"
@@ -422,7 +422,7 @@ export default function ExecutiveLoginPage() {
                       Authenticating...
                     </span>
                   ) : (
-                    'Enter Executive Portal'
+                    'Enter Secretary Education Portal'
                   )}
                 </Button>
               </div>
