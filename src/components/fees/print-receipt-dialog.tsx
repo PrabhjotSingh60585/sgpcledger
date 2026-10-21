@@ -151,7 +151,7 @@ export function PrintReceiptDialog({ open, onOpenChange, receipt, student, stude
                     <div>
                         <p style="margin: 3px 0;"><b>Rec No:</b> ${receipt.receiptNo}</p>
                         <p style="margin: 3px 0;"><b>Student:</b> ${student.name}</p>
-                        ${receiptSettings.showGuardian ? `<p style="margin: 3px 0;"><b>Father/Guardian:</b> ${student.fatherName || student.guardianName || '—'}</p>` : ''}
+                        ${receiptSettings.showGuardian ? `<p style="margin: 3px 0;"><b>Father/Guardian:</b> ${student.fatherName || '—'}</p>` : ''}
                         <p style="margin: 3px 0;"><b>Class:</b> ${studentClass?.name || 'N/A'}</p>
                         ${receiptSettings.showContactInfo ? `<p style="margin: 3px 0;"><b>Contact:</b> ${student.phoneNumber || '—'}</p>` : ''}
                     </div>
