@@ -1261,10 +1261,18 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const req = approvalRequests?.find(r => r.id === requestId);
       if (!req) return;
       const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
+      const actorRole = String(currentUserRole || currentUserProfile?.role || '').toLowerCase();
+      const executiveActor = isExecutive || actorRole === 'executive';
+      // SGPC policy: Executive gives final sanction for salary, advances, budgets,
+      // and procurement/expenditure requests above ₹5,000. Admin approval is an
+      // intermediate approval for those items and must leave them pending for Executive.
+      const executiveFinalRequired =
+        ['Salary', 'Advance', 'Budget'].includes(req.module) ||
+        (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) > 5000);
       const now = new Date().toISOString();
-      const newHistory = [...req.history, {
+      const newHistory = [...(req.history || []), {
         stepIndex: req.currentStepIndex,
-        stepRole: def?.steps[req.currentStepIndex]?.role || 'Approver',
+        stepRole: executiveActor ? 'Executive' : (actorRole === 'admin' ? 'Admin' : (def?.steps[req.currentStepIndex]?.role || currentUserRole || 'Approver')),
         action,
         actionBy: user.uid,
         actionByName: currentUserProfile?.displayName || user.email || 'Authorizer',
@@ -1281,22 +1289,26 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       } else if (action === 'Sent Back') {
         await updateDoc(doc(db, 'approval_requests', requestId), {
           currentStepIndex: Math.max(0, req.currentStepIndex - 1),
+          status: 'Sent Back',
           history: newHistory,
           updatedAt: now
         });
       } else {
         const nextStep = req.currentStepIndex + 1;
         const totalSteps = def?.steps.length || 1;
-        const isFinal = nextStep >= totalSteps;
+        const requiresExecutiveHandoff = executiveFinalRequired && !executiveActor;
+        const isFinal = executiveActor || (!executiveFinalRequired && nextStep >= totalSteps);
         await updateDoc(doc(db, 'approval_requests', requestId), {
           currentStepIndex: nextStep,
-          status: isFinal ? 'Approved' : 'Pending',
+          status: requiresExecutiveHandoff ? 'Pending' : (isFinal ? 'Approved' : 'Pending'),
+          ...(executiveActor ? { finalApprovedBy: user.uid, finalApprovedByName: currentUserProfile?.displayName || user.email || 'Executive', finalApprovedAt: now } : {}),
+          ...(!executiveActor && actorRole === 'admin' && executiveFinalRequired ? { adminApprovedBy: user.uid, adminApprovedByName: currentUserProfile?.displayName || user.email || 'Admin', adminApprovedAt: now } : {}),
           history: newHistory,
           updatedAt: now
         });
       }
     }
-  }, [db, user, currentUserProfile, approvalRequests, workflowDefinitions]);
+  }, [db, user, currentUserProfile, currentUserRole, isExecutive, approvalRequests, workflowDefinitions]);
 
   const deleteApprovalRequest = React.useCallback(async (id: string) => {
     if (db) await deleteDoc(doc(db, 'approval_requests', id));
