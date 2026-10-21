@@ -142,7 +142,8 @@ service cloud.firestore {
 
     function canUseOperationalWorkflow(branchId) {
       return isActiveUser() && !isSuperAdmin() &&
-        (isAdmin() || isExecutive() || isBranchOwnerForBranch(branchId));
+        (isAdmin() || isExecutive() || isBranchOwnerForBranch(branchId) ||
+          (currentProfile().data.get('role', '') == 'principal' && canAccessBranch(branchId)));
     }
 
     function sameBranchIdentifier(left, right) {
