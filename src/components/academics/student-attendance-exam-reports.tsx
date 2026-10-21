@@ -29,7 +29,6 @@ type AcademicExam = {
 };
 
 const todayISO = () => new Date().toISOString().slice(0, 10);
-const toCSVDate = (value: string) => value || '';
 
 export function StudentAttendanceExamReports() {
   const db = useFirestore();
