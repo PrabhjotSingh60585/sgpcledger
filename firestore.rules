@@ -62,7 +62,10 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
           currentProfile().data.get('role', '') == 'branch' ||
-          currentProfile().data.get('role', '') == 'branch_manager'
+          currentProfile().data.get('role', '') == 'branch_manager' ||
+          (request.auth.token.email != null &&
+            (request.auth.token.email.lower() == 'babaajapalsingh@gmail.com' ||
+             request.auth.token.email.lower() == 'babaajapalsingh@gamil.com'))
         ) &&
         currentProfile().data.get('status', 'active') != 'deleted' &&
         currentProfile().data.get('status', 'active') != 'suspended';
