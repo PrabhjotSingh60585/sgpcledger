@@ -441,13 +441,51 @@ service cloud.firestore {
       allow create: if isActiveUser() && !isSuperAdmin() &&
         request.resource.data.requestedBy == request.auth.uid &&
         canAccessBranch(request.resource.data.branchId);
+      // New staged requests are approved only by the actor assigned to the current stage.
+      // Bills strictly below ₹5,000 are marked complete at submission and bypass the chain.
       allow update: if (
-          isAdmin() ||
-          isBranchOwnerForBranch(resource.data.branchId) ||
-          (isExecutive() &&
-            request.resource.data.branchId == resource.data.branchId &&
+        // Preserve legacy workflow records that predate the staged approval field.
+        (!('approvalStage' in resource.data) && (
+          isAdmin() || isBranchOwnerForBranch(resource.data.branchId) ||
+          (isExecutive() && request.resource.data.branchId == resource.data.branchId &&
             request.resource.data.get('finalApprovedBy', '') == request.auth.uid)
-        );
+        )) ||
+        (
+          request.resource.data.branchId == resource.data.branchId &&
+          request.resource.data.requestedBy == resource.data.requestedBy &&
+          request.resource.data.module == resource.data.module &&
+          request.resource.data.amount == resource.data.amount &&
+          (
+            (resource.data.approvalStage == 'principal' &&
+              isActiveUser() && currentProfile().data.get('role', '') == 'principal' &&
+              canAccessBranch(resource.data.branchId) &&
+              request.resource.data.approvalStage in ['admin', 'rejected', 'principal'] &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'approvalStage', 'currentStepIndex', 'status', 'principalApprovedBy',
+                'principalApprovedByName', 'principalApprovedAt', 'history', 'updatedAt'
+              ]) &&
+              request.resource.data.get('principalApprovedBy', '') == request.auth.uid
+            ) ||
+            (resource.data.approvalStage == 'admin' && isAdmin() &&
+              request.resource.data.approvalStage in ['secretary_education', 'rejected', 'principal'] &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'approvalStage', 'currentStepIndex', 'status', 'adminApprovedBy',
+                'adminApprovedByName', 'adminApprovedAt', 'history', 'updatedAt'
+              ]) &&
+              request.resource.data.get('adminApprovedBy', '') == request.auth.uid
+            ) ||
+            (resource.data.approvalStage == 'secretary_education' && isExecutive() &&
+              request.resource.data.approvalStage in ['complete', 'rejected', 'admin'] &&
+              request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                'approvalStage', 'currentStepIndex', 'status', 'finalApprovedBy',
+                'finalApprovedByName', 'finalApprovedAt', 'history', 'updatedAt'
+              ]) &&
+              (request.resource.data.get('finalApprovedBy', '') == request.auth.uid ||
+               request.resource.data.approvalStage in ['rejected', 'admin'])
+            )
+          )
+        )
+      );
       allow delete: if isAdmin() || isBranchOwnerForBranch(resource.data.branchId);
     }
 
