@@ -4,6 +4,7 @@ import { getAdminRequestContext, isBranchOwnerOfUser } from '@/lib/api-auth';
 import type { UserProfile } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
   try {
