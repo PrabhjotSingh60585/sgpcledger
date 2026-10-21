@@ -90,8 +90,11 @@ export function StudentAttendanceExamReports() {
       setExams(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as AcademicExam))
         .sort((a, b) => a.examDate.localeCompare(b.examDate)));
     }, error => setStatusMessage(error.message || 'Unable to load exam schedule.'));
-    return () => { stopAttendance(); stopExams(); };
-  }, [db, branchId, attendanceDate]);
+    const stopResults = onSnapshot(resultsQuery, snapshot => {
+      setExamResults(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as any)));
+    }, error => setStatusMessage(error.message || 'Unable to load exam results.'));
+    return () => { stopAttendance(); stopExams(); stopResults(); };
+  }, [db, branchId, attendanceDate, isInstitutionAdmin, selectedUserIdForAdmin]);
 
   const setAllStatus = (status: AttendanceStatus) => {
     setAttendance(previous => {
