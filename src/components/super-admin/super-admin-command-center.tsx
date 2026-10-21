@@ -2,7 +2,6 @@
 
 import React, { useState, useMemo } from 'react';
 import { useData } from '@/context/data-context';
-import { useFirestore } from '@/firebase/provider';
 import { useToast } from '@/hooks/use-toast';
 import {
   ShieldAlert,
@@ -40,7 +39,6 @@ import { FirebaseDatabaseManager } from '@/components/super-admin/firebase-datab
 import { GlobalBroadcastManager } from '@/components/super-admin/global-broadcast-manager';
 
 export function SuperAdminCommandCenter() {
-  const db = useFirestore();
   const { toast } = useToast();
   const {
     currentUser,
@@ -172,7 +170,7 @@ export function SuperAdminCommandCenter() {
                 <CardHeader>
                   <CardTitle className="text-base font-black uppercase tracking-wider flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-emerald-400" />
-                    Supreme Administrative Authority Matrix
+                    System Diagnostics & Read-Only Oversight
                   </CardTitle>
                   <CardDescription className="text-xs text-slate-400">
                     Direct access to core system switches and cross-branch operations.
