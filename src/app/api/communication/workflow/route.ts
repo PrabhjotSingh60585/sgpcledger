@@ -10,7 +10,7 @@ async function getCommunicationContext(request: Request): Promise<AdminRequestCo
 
   // Head Office has communication-only access. Do not grant this role access to
   // unrelated administrative APIs through the general API authorization helper.
-  const token = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '').trim();
+  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
   if (!token) return null;
   try {
     const auth = getAdminAuth();
