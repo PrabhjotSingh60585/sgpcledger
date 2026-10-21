@@ -53,7 +53,6 @@ import { SecurityGeoFence } from '@/components/super-admin/security-geo-fence';
 import { CustomReportBuilder } from '@/components/super-admin/custom-report-builder';
 import { DisasterRecovery } from '@/components/super-admin/disaster-recovery';
 import { SmtpSuperControl } from '@/components/super-admin/smtp-super-control';
-import { WorkflowSmtpControl } from '@/components/super-admin/workflow-smtp-control';
 import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-service-dashboard';
 import { SeedDemoBranchButton } from '@/components/super-admin/seed-demo-branch-button';
 
@@ -186,20 +185,6 @@ const SLIDES_META: SlideMeta[] = [
     color: 'from-amber-400 via-amber-500 to-amber-700',
     badgeEn: 'Email Hub',
     badgePa: 'ਈਮੇਲ ਹੱਬ',
-  },
-  {
-    id: 'workflow_smtp_control',
-    category: 'core',
-    categoryLabelEn: 'Core Governance',
-    categoryLabelPa: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ',
-    titleEn: 'Workflow Alerts & Notification Triggers',
-    titlePa: 'ਕਾਰਜ ਸੂਚਨਾਵਾਂ ਅਤੇ ਈਮੇਲ ਟ੍ਰਿਗਰ',
-    descEn: 'Configurable real-time email dispatches for approvals, financial transactions, and alerts.',
-    descPa: 'ਪ੍ਰਵਾਨਗੀਆਂ, ਵਿੱਤੀ ਲੈਣ-ਦੇਣ ਅਤੇ ਚੇਤਾਵਨੀਆਂ ਲਈ ਰੀਅਲ-ਟਾਈਮ ਈਮੇਲ ਸੂਚਨਾਵਾਂ।',
-    icon: MessageSquare,
-    color: 'from-violet-500 via-purple-600 to-indigo-800',
-    badgeEn: 'Event Dispatch',
-    badgePa: 'ਸੂਚਨਾ ਟ੍ਰਿਗਰ',
   },
   {
     id: 'branches',
@@ -392,7 +377,9 @@ const SLIDES_META: SlideMeta[] = [
 function SuperAdminPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const currentTabParam = searchParams?.get('tab') || 'branches';
+  const requestedTab = searchParams?.get('tab');
+  const restrictedOperationalTabs = ['workflow_smtp_control', 'workflow_management', 'root_engine', 'role_matrix'];
+  const currentTabParam = requestedTab && !restrictedOperationalTabs.includes(requestedTab) ? requestedTab : 'branches';
   const [activeTab, setActiveTab] = useState(currentTabParam);
 
   const db = useFirestore();
@@ -507,7 +494,7 @@ function SuperAdminPageContent() {
   };
 
   const SlideIcon = currentSlide.icon;
-  const isSecurityOrConfigSlide = ['auth', 'features', 'security', 'role_matrix'].includes(activeTab);
+  const isSecurityOrConfigSlide = ['auth', 'features', 'security'].includes(activeTab);
 
   return (
     <div className="space-y-6 max-w-[1700px] mx-auto pb-16">
@@ -636,13 +623,6 @@ function SuperAdminPageContent() {
         {activeTab === 'smtp_super_control' && (
           <div className="space-y-4">
             <SmtpSuperControl />
-          </div>
-        )}
-
-        {/* SLIDE 3: WORKFLOW EVENT SMTP CONTROL */}
-        {activeTab === 'workflow_smtp_control' && (
-          <div className="space-y-4">
-            <WorkflowSmtpControl />
           </div>
         )}
 
