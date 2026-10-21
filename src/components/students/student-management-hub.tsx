@@ -27,6 +27,8 @@ import {
   Filter,
   KeyRound,
   Loader2,
+  UsersRound,
+  Link2,
 } from 'lucide-react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
@@ -49,6 +51,9 @@ export function StudentManagementHub() {
   const [selectedStudentType, setSelectedStudentType] = React.useState<string>('all');
   const [openAction, setOpenAction] = React.useState<'admission' | 'bulk-admission' | null>(null);
   const [isGeneratingAccessCodes, setIsGeneratingAccessCodes] = React.useState(false);
+  const [siblingStudentA, setSiblingStudentA] = React.useState('');
+  const [siblingStudentB, setSiblingStudentB] = React.useState('');
+  const [siblingSaveState, setSiblingSaveState] = React.useState('');
 
   const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
   const isBranch = currentUserRole === 'branch';
@@ -294,6 +299,64 @@ export function StudentManagementHub() {
           </div>
         </Card>
       </div>
+
+      {/* Branch-managed verified sibling linking */}
+      {(isAdmin || isBranch) && (
+        <Card className="rounded-3xl border-indigo-200 bg-indigo-50/70 shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base font-black text-indigo-950">
+              <UsersRound className="h-5 w-5" /> Verified Sibling / Family Linking
+            </CardTitle>
+            <CardDescription className="text-indigo-900/70">
+              Select two students from this branch and link them to one parent portal. Only branch/admin staff can create this link.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-[1fr_1fr_auto]">
+            <Select value={siblingStudentA} onValueChange={setSiblingStudentA}>
+              <SelectTrigger className="h-11 rounded-xl bg-white"><SelectValue placeholder="Select first student" /></SelectTrigger>
+              <SelectContent className="rounded-xl">
+                {filteredStudents.map((student) => (
+                  <SelectItem key={student.id} value={student.id}>{student.name} · {student.admissionNo}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={siblingStudentB} onValueChange={setSiblingStudentB}>
+              <SelectTrigger className="h-11 rounded-xl bg-white"><SelectValue placeholder="Select sibling student" /></SelectTrigger>
+              <SelectContent className="rounded-xl">
+                {filteredStudents.filter((student) => student.id !== siblingStudentA).map((student) => (
+                  <SelectItem key={student.id} value={student.id}>{student.name} · {student.admissionNo}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              className="h-11 rounded-xl font-bold"
+              disabled={!siblingStudentA || !siblingStudentB || siblingStudentA === siblingStudentB}
+              onClick={async () => {
+                const first = (students || []).find((student) => student.id === siblingStudentA);
+                const second = (students || []).find((student) => student.id === siblingStudentB);
+                if (!first || !second || first.branchId !== second.branchId) {
+                  setSiblingSaveState('Choose two students belonging to the same branch.');
+                  return;
+                }
+                try {
+                  setSiblingSaveState('Saving verified sibling link…');
+                  const groupId = first.siblingGroupId || second.siblingGroupId || `family-${first.branchId}-${[first.id, second.id].sort().join('-')}`;
+                  await updateStudentsBatch([
+                    { id: first.id, data: { siblingGroupId: groupId, siblingGroupVerified: true } },
+                    { id: second.id, data: { siblingGroupId: groupId, siblingGroupVerified: true } },
+                  ]);
+                  setSiblingSaveState(`Verified sibling link saved for ${first.name} and ${second.name}.`);
+                } catch (error: any) {
+                  setSiblingSaveState(error?.message || 'Could not save sibling link.');
+                }
+              }}
+            >
+              <Link2 className="h-4 w-4 mr-2" /> Mark as Siblings
+            </Button>
+            {siblingSaveState && <p className="text-xs font-semibold text-indigo-900 md:col-span-3" role="status">{siblingSaveState}</p>}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Tabs Layout */}
       <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as any)} className="w-full space-y-6">
