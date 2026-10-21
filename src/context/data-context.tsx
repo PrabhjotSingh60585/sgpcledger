@@ -591,6 +591,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
            designation.includes('INTERNAL AUDITOR');
   }, [currentUserProfile, isSuperAdmin, user]);
 
+  const isPrincipal = React.useMemo(() => currentUserProfile?.role === 'principal', [currentUserProfile]);
+
   const isExecutive = React.useMemo(() => {
     if (isSuperAdmin || isAdmin) return false;
     return currentUserProfile?.role === 'executive' || currentUserProfile?.role === 'assistant_director';
@@ -607,9 +609,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       cleanProfileEmail === 'babaajapalsingh@gmail.com';
   }, [currentUserProfile, isSuperAdmin, isAdmin, isExecutive, user]);
   
-  const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'executive' | 'branch' | 'user' => 
-    isSuperAdmin ? 'superadmin' : isAdmin ? 'admin' : isExecutive ? 'executive' : isBranch ? 'branch' : 'user', 
-    [isSuperAdmin, isAdmin, isExecutive, isBranch]
+  const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'principal' | 'executive' | 'branch' | 'user' => 
+    isSuperAdmin ? 'superadmin' : isAdmin ? 'admin' : isPrincipal ? 'principal' : isExecutive ? 'executive' : isBranch ? 'branch' : 'user', 
+    [isSuperAdmin, isAdmin, isPrincipal, isExecutive, isBranch]
   );
 
   const canApproveSalaryAdvances = React.useMemo(() => {
@@ -1418,7 +1420,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         id,
         branchId: branchRootId,
         currentStepIndex: 0,
-        status: 'Pending',
+        approvalStage: (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) < 5000) ? 'complete' : 'principal',
+        status: (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) < 5000) ? 'Approved' : 'Pending',
         history: [{
           stepIndex: 0,
           stepRole: 'Requester',
@@ -1435,62 +1438,69 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, sanitizeUpdate]);
 
   const processApprovalAction = React.useCallback(async (requestId: string, action: 'Approved' | 'Rejected' | 'Sent Back', comments?: string) => {
-    if (db && user) {
-      const req = approvalRequests?.find(r => r.id === requestId);
-      if (!req) return;
-      const def = workflowDefinitions?.find(w => w.module === req.module && w.isActive);
-      const actorRole = String(currentUserRole || currentUserProfile?.role || '').toLowerCase();
-      const executiveActor = isExecutive || actorRole === 'executive';
-      // SGPC policy: Executive gives final sanction for salary, advances, budgets,
-      // and procurement/expenditure requests above ₹5,000. Admin approval is an
-      // intermediate approval for those items and must leave them pending for Executive.
-      const executiveFinalRequired =
-        ['Salary', 'Advance', 'Budget'].includes(req.module) ||
-        (['Procurement', 'Expenditure'].includes(req.module) && Number(req.amount) > 5000);
-      const hasAdminApproval = Boolean(req.adminApprovedAt) ||
-        (req.history || []).some(entry => entry.action === 'Approved' && /admin/i.test(entry.stepRole || ''));
-      if (action === 'Approved' && executiveActor && executiveFinalRequired && !hasAdminApproval) {
-        throw new Error('Admin approval is required before Executive final sanction.');
-      }
-      const now = new Date().toISOString();
-      const newHistory = [...(req.history || []), {
-        stepIndex: req.currentStepIndex,
-        stepRole: executiveActor ? 'Executive' : (actorRole === 'admin' ? 'Admin' : (def?.steps[req.currentStepIndex]?.role || currentUserRole || 'Approver')),
-        action,
-        actionBy: user.uid,
-        actionByName: currentUserProfile?.displayName || user.email || 'Authorizer',
-        timestamp: now,
-        comments: comments || ''
-      }];
-
-      if (action === 'Rejected') {
-        await updateDoc(doc(db, 'approval_requests', requestId), {
-          status: 'Rejected',
-          history: newHistory,
-          updatedAt: now
-        });
-      } else if (action === 'Sent Back') {
-        await updateDoc(doc(db, 'approval_requests', requestId), {
-          currentStepIndex: Math.max(0, req.currentStepIndex - 1),
-          history: newHistory,
-          updatedAt: now
-        });
-      } else {
-        const nextStep = req.currentStepIndex + 1;
-        const totalSteps = def?.steps.length || 1;
-        const requiresExecutiveHandoff = executiveFinalRequired && !executiveActor;
-        const isFinal = (executiveActor && executiveFinalRequired) || (!executiveFinalRequired && nextStep >= totalSteps);
-        await updateDoc(doc(db, 'approval_requests', requestId), {
-          currentStepIndex: nextStep,
-          status: requiresExecutiveHandoff ? 'Pending' : (isFinal ? 'Approved' : 'Pending'),
-          ...(executiveActor ? { finalApprovedBy: user.uid, finalApprovedByName: currentUserProfile?.displayName || user.email || 'Executive', finalApprovedAt: now } : {}),
-          ...(!executiveActor && actorRole === 'admin' && executiveFinalRequired ? { adminApprovedBy: user.uid, adminApprovedByName: currentUserProfile?.displayName || user.email || 'Admin', adminApprovedAt: now } : {}),
-          history: newHistory,
-          updatedAt: now
-        });
-      }
+    if (!db || !user) return;
+    const req = approvalRequests?.find(r => r.id === requestId);
+    if (!req) throw new Error('Approval request not found or not accessible.');
+    const actorRole = String(currentUserProfile?.role || currentUserRole || '').toLowerCase();
+    const stage = req.approvalStage || 'principal';
+    const isPrincipalActor = actorRole === 'principal';
+    const isAdminActor = actorRole === 'admin' || isAdmin;
+    const isSecretaryActor = isExecutive || actorRole === 'executive' || actorRole === 'assistant_director';
+    const allowed =
+      (stage === 'principal' && isPrincipalActor) ||
+      (stage === 'admin' && isAdminActor) ||
+      (stage === 'secretary_education' && isSecretaryActor);
+    if (action !== 'Sent Back' && !allowed) {
+      throw new Error('This request is not awaiting your approval stage.');
     }
-  }, [db, user, currentUserProfile, currentUserRole, isExecutive, approvalRequests, workflowDefinitions]);
+    if (action === 'Sent Back' && !allowed) {
+      throw new Error('Only the current approval-stage owner can return this request.');
+    }
+    const now = new Date().toISOString();
+    const actorName = currentUserProfile?.displayName || currentUserProfile?.name || user.email || 'Authorizer';
+    const stageLabel = stage === 'principal' ? 'Principal' : stage === 'admin' ? 'Auditor/Admin' : 'Secretary Education';
+    const newHistory = [...(req.history || []), {
+      stepIndex: req.currentStepIndex,
+      stepRole: stageLabel,
+      action,
+      actionBy: user.uid,
+      actionByName: actorName,
+      timestamp: now,
+      comments: comments || ''
+    }];
+    if (action === 'Rejected') {
+      await updateDoc(doc(db, 'approval_requests', requestId), {
+        status: 'Rejected', approvalStage: 'rejected', history: newHistory, updatedAt: now
+      });
+      return;
+    }
+    if (action === 'Sent Back') {
+      const previousStage = stage === 'secretary_education' ? 'admin' : stage === 'admin' ? 'principal' : 'principal';
+      await updateDoc(doc(db, 'approval_requests', requestId), {
+        status: 'Sent Back', approvalStage: previousStage, history: newHistory, updatedAt: now
+      });
+      return;
+    }
+    if (stage === 'principal') {
+      await updateDoc(doc(db, 'approval_requests', requestId), {
+        approvalStage: 'admin', currentStepIndex: req.currentStepIndex + 1, status: 'Pending',
+        principalApprovedBy: user.uid, principalApprovedByName: actorName, principalApprovedAt: now,
+        history: newHistory, updatedAt: now
+      });
+    } else if (stage === 'admin') {
+      await updateDoc(doc(db, 'approval_requests', requestId), {
+        approvalStage: 'secretary_education', currentStepIndex: req.currentStepIndex + 1, status: 'Pending',
+        adminApprovedBy: user.uid, adminApprovedByName: actorName, adminApprovedAt: now,
+        history: newHistory, updatedAt: now
+      });
+    } else {
+      await updateDoc(doc(db, 'approval_requests', requestId), {
+        approvalStage: 'complete', currentStepIndex: req.currentStepIndex + 1, status: 'Approved',
+        finalApprovedBy: user.uid, finalApprovedByName: actorName, finalApprovedAt: now,
+        history: newHistory, updatedAt: now
+      });
+    }
+  }, [db, user, currentUserProfile, currentUserRole, isAdmin, isExecutive, approvalRequests]);
 
   const deleteApprovalRequest = React.useCallback(async (id: string) => {
     if (db) await deleteDoc(doc(db, 'approval_requests', id));
