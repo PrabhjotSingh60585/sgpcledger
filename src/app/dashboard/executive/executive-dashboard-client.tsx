@@ -135,7 +135,7 @@ export function ExecutiveDashboardClient() {
   const [selectedBranchId, setSelectedBranchId] = useState<string>('ALL');
   const [selectedFy, setSelectedFy] = useState<string>(() => getFiscalYear());
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
-  const [activeMainTab, setActiveMainTab] = useState<'financials' | 'academics' | 'approvals'>('financials');
+  const [activeMainTab, setActiveMainTab] = useState<'financials' | 'academics' | 'approvals' | 'office-notes'>('financials');
   const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'fees' | 'trial-balance' | 'balance-sheet' | 'income-exp' | 'cash-bank' | 'budget' | 'institutions'>('overview');
 
   // Sync tabParam from URL query to corresponding mainTab and subTab
