@@ -199,8 +199,6 @@ export function ExecutiveDashboardClient() {
     }));
 
     (safeNonAdminUsers || []).forEach(u => {
-      const email = String(u.email || '').trim().toLowerCase();
-      if (email === 'babaajapalsingh@gmail.com' || email === 'babaajapalsingh@gamil.com') return;
       const branchId = u.branchId || u.uid;
       if (branchId && !list.some(b => b.id === branchId || b.id === u.uid)) {
         list.push({
