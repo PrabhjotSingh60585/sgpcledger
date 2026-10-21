@@ -435,16 +435,7 @@ export default function AssistantDirectorLoginPage() {
                 >
                   Forgot Password?
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('secretaryeducationsgpc@gmail.com');
-                    setPassword('Secretary@123');
-                  }}
-                  className="text-[11px] text-emerald-400/80 hover:text-emerald-300 font-bold tracking-wider transition-colors"
-                >
-                  Fill Secretary Demo Credentials
-                </button>
+
               </div>
             </form>
 
