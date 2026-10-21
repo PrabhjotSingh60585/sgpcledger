@@ -1200,11 +1200,16 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const safeUsers = React.useMemo(() => allUsers.filter(u => !isSuperAdminUser(u)), [allUsers, isSuperAdminUser]);
   const safeNonAdminUsers = React.useMemo(() => {
     return safeUsers.filter(u => {
+      // Include branch-role accounts and the designated branch account, without
+      // referencing an undeclared outer `email` variable.
+      const normalizedEmail = String(u.email || '').toLowerCase().trim();
+      const isDesignatedBranchAccount =
+        normalizedEmail === 'babaajapalsingh@gmail.com' ||
+        normalizedEmail === 'babaajapalsingh@gamil.com';
       if (
         u.role !== 'branch' &&
         u.role !== 'branch_manager' &&
-        email !== 'babaajapalsingh@gmail.com' &&
-        email !== 'babaajapalsingh@gamil.com'
+        !isDesignatedBranchAccount
       ) return false;
       const status = String(u.status || 'active').toLowerCase().trim();
       return status !== 'suspended' && status !== 'deleted' && status !== 'inactive' && status !== 'frozen';

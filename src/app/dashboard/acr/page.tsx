@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { FileText, RefreshCw, Send, CheckCircle2, Languages, Save } from 'lucide-react';
+import { FileText, RefreshCw, Send, CheckCircle2, Languages, Save, Paperclip, ShieldCheck } from 'lucide-react';
 
 type Stage = 'branch' | 'principal' | 'assistant_director' | 'secretary' | 'approved';
 type ACRRecord = { id: string; branchId?: string; employeeName?: string; schoolName?: string; year?: string; subject?: string; designation?: string; status?: Stage; form?: Record<string, any>; history?: any[]; submittedBy?: string; updatedAt?: any };
@@ -37,7 +37,7 @@ const criteria = [
   ['Working knowledge of English and ability to explain concepts', 'ਅੰਗਰੇਜ਼ੀ ਦੀ ਜਾਣਕਾਰੀ ਅਤੇ ਵਿਸ਼ਿਆਂ ਨੂੰ ਸਮਝਾਉਣ ਦੀ ਸਮਰੱਥਾ'],
   ['Conducting class tests and maintaining complete records', 'ਕਲਾਸ ਟੈਸਟ ਲੈਣਾ ਅਤੇ ਰਿਕਾਰਡ ਪੂਰਾ ਰੱਖਣਾ'],
 ];
-const blankForm = () => ({ employeeName: '', schoolName: '', year: new Date().getFullYear().toString(), subject: '', designation: '', employmentType: 'Regular', academicNotes: '', specialAchievements: '', extraResponsibilities: '', remarks: '', scores: Array(20).fill(''), principalRemarks: '', assistantDirectorRemarks: '', secretaryRemarks: '' });
+const blankForm = () => ({ employeeName: '', schoolName: '', year: new Date().getFullYear().toString(), subject: '', designation: '', employmentType: 'Regular', academicNotes: '', specialAchievements: '', extraResponsibilities: '', remarks: '', scores: Array(20).fill(''), principalRemarks: '', assistantDirectorRemarks: '', secretaryRemarks: '', evidence: [] as { name: string; url: string; note: string }[] });
 
 export default function ACRPerformancePage() {
   const db = useFirestore();
@@ -72,10 +72,10 @@ export default function ACRPerformancePage() {
   }, [db, currentUser, toast]);
   React.useEffect(() => { void loadRecords(); }, [loadRecords]);
   const total = (form.scores || []).reduce((sum: number, value: string) => sum + Math.max(0, Math.min(5, Number(value) || 0)), 0);
-  const editable = !selectedId || (records.find(r => r.id === selectedId)?.status === stage && records.find(r => r.id === selectedId)?.status !== 'approved');
+  const selectedRecord = records.find(r => r.id === selectedId);\n  const editable = !selectedId || (selectedRecord?.status === stage && selectedRecord?.status !== 'approved') || (isSecretary && selectedRecord?.status === 'secretary');
   const update = (key: string, value: any) => setForm((old: any) => ({ ...old, [key]: value }));
   const openRecord = (record: ACRRecord) => { setSelectedId(record.id); setForm({ ...blankForm(), ...(record.form || {}), employeeName: record.employeeName || record.form?.employeeName || '', schoolName: record.schoolName || record.form?.schoolName || '', year: record.year || record.form?.year || '' }); };
-  const save = async (submit: boolean, finalApprove = false) => {
+  const save = async (submit: boolean, finalApprove = false, assistantApprove = false) => {
     if (!db || !currentUser || !currentUserProfile) return;
     if (!form.employeeName.trim() || !form.schoolName.trim() || !form.year.trim()) {
       toast({ title: punjabi ? 'ਲੋੜੀਂਦੀ ਜਾਣਕਾਰੀ ਭਰੋ' : 'Required fields missing', description: punjabi ? 'ਕਰਮਚਾਰੀ, ਸਕੂਲ ਅਤੇ ਸਾਲ ਭਰੋ।' : 'Enter employee, school and report year.', variant: 'destructive' }); return;
@@ -89,14 +89,14 @@ export default function ACRPerformancePage() {
     }
     setBusy(true);
     try {
-      const nextStage: Stage = finalApprove ? 'approved' : submit ? (stage === 'branch' ? 'principal' : stage === 'principal' ? 'assistant_director' : stage === 'assistant_director' ? 'secretary' : 'secretary') : stage;
-      const historyEntry = { action: finalApprove ? 'Final approval' : submit ? 'Submitted' : 'Draft saved', stage, by: currentUser.uid, name: currentUserProfile.displayName || currentUser.email || '', at: new Date().toISOString() };
+      const nextStage: Stage = finalApprove ? 'approved' : assistantApprove ? 'secretary' : submit ? (stage === 'branch' ? 'principal' : stage === 'principal' ? 'assistant_director' : stage) : stage;
+      const historyEntry = { action: finalApprove ? 'Final approval' : assistantApprove ? 'Assistant Director approved and forwarded to Secretary Education' : submit ? 'Submitted' : 'Draft saved', stage, by: currentUser.uid, name: currentUserProfile.displayName || currentUser.email || '', at: new Date().toISOString() };
       const payload = { employeeName: form.employeeName, schoolName: form.schoolName, year: form.year, subject: form.subject, designation: form.designation, branchId: currentBranchId || currentUserProfile.branchId || '', form, status: nextStage, currentStage: nextStage, updatedBy: currentUser.uid, updatedAt: serverTimestamp(), history: [...(existing?.history || []), historyEntry], ...(existing ? {} : { createdBy: currentUser.uid, createdAt: serverTimestamp() }) };
       if (selectedId) await updateDoc(doc(db, 'acrRecords', selectedId), payload);
       else { const created = await addDoc(collection(db, 'acrRecords'), payload); setSelectedId(created.id); }
-      toast({ title: finalApprove ? (punjabi ? 'ਏ.ਸੀ.ਆਰ. ਮਨਜ਼ੂਰ ਹੋ ਗਈ' : 'ACR finally approved') : submit ? (punjabi ? 'ਅਗਲੇ ਪੱਧਰ ਨੂੰ ਭੇਜ ਦਿੱਤਾ' : 'ACR forwarded') : (punjabi ? 'ਡਰਾਫਟ ਸੰਭਾਲਿਆ ਗਿਆ' : 'Draft saved') });
+      toast({ title: finalApprove ? (punjabi ? 'ਏ.ਸੀ.ਆਰ. ਮਨਜ਼ੂਰ ਹੋ ਗਈ' : 'ACR finally approved') : assistantApprove ? (punjabi ? 'ਸਕੱਤਰ ਸਿੱਖਿਆ ਨੂੰ ਭੇਜ ਦਿੱਤਾ' : 'Assistant Director approved and forwarded to Secretary Education') : submit ? (punjabi ? 'ਅਗਲੇ ਪੱਧਰ ਨੂੰ ਭੇਜ ਦਿੱਤਾ' : 'ACR forwarded') : (punjabi ? 'ਡਰਾਫਟ ਸੰਭਾਲਿਆ ਗਿਆ' : 'Draft saved') });
       await loadRecords();
-      if (submit || finalApprove) { setSelectedId(''); setForm(blankForm()); }
+      if (submit || finalApprove || assistantApprove) { setSelectedId(''); setForm(blankForm()); }
     } catch (e) {
       toast({ title: punjabi ? 'ਕਾਰਵਾਈ ਅਸਫਲ' : 'Action failed', description: e instanceof Error ? e.message : 'Check Firestore permissions for ACR workflow.', variant: 'destructive' });
     } finally { setBusy(false); }
@@ -121,6 +121,10 @@ export default function ACRPerformancePage() {
       <label className="block space-y-1 text-sm">{punjabi ? 'ਵਿਸ਼ੇਸ਼ ਪ੍ਰਾਪਤੀਆਂ' : 'Special achievements in the subject'}<Textarea disabled={!editable} value={form.specialAchievements} onChange={e => update('specialAchievements', e.target.value)} rows={3} /></label>
       <label className="block space-y-1 text-sm">{labels.responsibilities}<Textarea disabled={!editable} value={form.extraResponsibilities} onChange={e => update('extraResponsibilities', e.target.value)} rows={3} /></label>
     </CardContent></Card>
+    <Card><CardHeader><CardTitle><Paperclip className="mr-2 inline h-5 w-5" />{punjabi ? 'ਸਬੂਤੀ ਦਸਤਾਵੇਜ਼' : 'Supporting evidence documents'}</CardTitle><CardDescription>{punjabi ? 'ਨਤੀਜੇ, ਸਰਟੀਫਿਕੇਟ, ਹਾਜ਼ਰੀ, ਪ੍ਰਾਪਤੀਆਂ ਜਾਂ ਹੋਰ ਸਹਾਇਕ ਦਸਤਾਵੇਜ਼ਾਂ ਦੇ ਲਿੰਕ ਜੋੜੋ।' : 'Attach evidence by adding a document name and a secure file URL, such as result sheets, certificates, attendance records or achievement proofs.'}</CardDescription></CardHeader><CardContent className="space-y-3">
+      {(form.evidence || []).map((item: any, index: number) => <div key={index} className="grid gap-2 rounded-lg border p-3 md:grid-cols-[1fr_1fr_1fr_auto]"><Input disabled={!editable} placeholder={punjabi ? 'ਦਸਤਾਵੇਜ਼ ਦਾ ਨਾਮ' : 'Document name'} value={item.name} onChange={e => { const evidence=[...(form.evidence||[])]; evidence[index]={...evidence[index],name:e.target.value}; update('evidence',evidence); }} /><Input disabled={!editable} placeholder={punjabi ? 'ਫਾਈਲ URL' : 'Secure file URL'} value={item.url} onChange={e => { const evidence=[...(form.evidence||[])]; evidence[index]={...evidence[index],url:e.target.value}; update('evidence',evidence); }} /><Input disabled={!editable} placeholder={punjabi ? 'ਵੇਰਵਾ' : 'Evidence note'} value={item.note} onChange={e => { const evidence=[...(form.evidence||[])]; evidence[index]={...evidence[index],note:e.target.value}; update('evidence',evidence); }} /><Button type="button" variant="outline" disabled={!editable} onClick={() => update('evidence',(form.evidence||[]).filter((_:any,i:number)=>i!==index))}>×</Button></div>)}<Button type="button" variant="outline" disabled={!editable} onClick={() => update('evidence',[...(form.evidence||[]),{name:'',url:'',note:''}])}><Paperclip className="mr-2 h-4 w-4" />{punjabi ? 'ਸਬੂਤੀ ਦਸਤਾਵੇਜ਼ ਜੋੜੋ' : 'Add evidence document'}</Button>
+      {(form.evidence||[]).filter((item:any)=>item.url).map((item:any,index:number)=><p key={index} className="text-sm"><a className="text-primary underline" href={item.url} target="_blank" rel="noreferrer">{item.name || item.url}</a>{item.note ? ' — '+item.note : ''}</p>)}
+    </CardContent></Card>
     <Card><CardHeader><CardTitle>{punjabi ? 'ਭਾਗ III — ਸੰਖਿਆਤਮਕ ਮੁਲਾਂਕਣ' : 'Part III — Numerical assessment'}</CardTitle><CardDescription>{labels.score} · {labels.total}: <strong>{total}/100</strong>. The uploaded proforma also includes academic result and other contribution marks reviewed as part of the overall assessment.</CardDescription></CardHeader><CardContent className="space-y-4">
       {criteria.map((criterion, index) => <div key={index} className="grid gap-2 border-b pb-3 md:grid-cols-[1fr_100px] md:items-center"><label className="text-sm">{index + 1}. {criterion[punjabi ? 1 : 0]}</label><Input type="number" min="0" max="5" step="1" disabled={!editable} value={form.scores[index]} onChange={e => { const scores = [...form.scores]; scores[index] = e.target.value; update('scores', scores); }} /></div>)}
       <label className="block space-y-1 text-sm">{labels.remarks}<Textarea disabled={!editable} value={form.remarks} onChange={e => update('remarks', e.target.value)} rows={3} /></label>
@@ -130,7 +134,7 @@ export default function ACRPerformancePage() {
       {stage === 'assistant_director' && <Textarea value={form.assistantDirectorRemarks} onChange={e => update('assistantDirectorRemarks', e.target.value)} placeholder={punjabi ? 'ਸਹਾਇਕ ਡਾਇਰੈਕਟਰ ਦੀਆਂ ਟਿੱਪਣੀਆਂ' : 'Assistant Director review notes'} disabled={!editable} />}
       {isSecretary && <Textarea value={form.secretaryRemarks} onChange={e => update('secretaryRemarks', e.target.value)} placeholder={punjabi ? 'ਸਕੱਤਰ ਸਿੱਖਿਆ ਦੀਆਂ ਟਿੱਪਣੀਆਂ' : 'Secretary Education final remarks'} disabled={!editable} />}
     </CardContent></Card>}
-    <div className="flex flex-wrap gap-2"><Button disabled={busy || !editable} variant="outline" onClick={() => void save(false)}><Save className="mr-2 h-4 w-4" />{labels.save}</Button><Button disabled={busy || !editable} onClick={() => void save(true)}><Send className="mr-2 h-4 w-4" />{labels.submit}</Button>{isSecretary && <Button disabled={busy || !editable} className="bg-emerald-600 hover:bg-emerald-700" onClick={() => void save(false, true)}><CheckCircle2 className="mr-2 h-4 w-4" />{labels.approve}</Button>}{selectedId && <Button variant="ghost" onClick={() => { setSelectedId(''); setForm(blankForm()); }}>New ACR</Button>}</div>
+    <div className="flex flex-wrap gap-2"><Button disabled={busy || !editable} variant="outline" onClick={() => void save(false)}><Save className="mr-2 h-4 w-4" />{labels.save}</Button><Button disabled={busy || !editable} onClick={() => void save(true)}><Send className="mr-2 h-4 w-4" />{labels.submit}</Button>{stage === 'assistant_director' && <Button disabled={busy || !editable} className="bg-blue-600 hover:bg-blue-700" onClick={() => void save(false, false, true)}><ShieldCheck className="mr-2 h-4 w-4" />{punjabi ? 'ਮਨਜ਼ੂਰ ਕਰਕੇ ਸਕੱਤਰ ਨੂੰ ਭੇਜੋ' : 'Approve & forward to Secretary'}</Button>}{isSecretary && <Button disabled={busy || !editable} className="bg-emerald-600 hover:bg-emerald-700" onClick={() => void save(false, true)}><CheckCircle2 className="mr-2 h-4 w-4" />{labels.approve}</Button>}{selectedId && <Button variant="ghost" onClick={() => { setSelectedId(''); setForm(blankForm()); }}>New ACR</Button>}</div>
     <Card><CardHeader><CardTitle>{labels.list}</CardTitle></CardHeader><CardContent className="space-y-3">{records.length === 0 ? <p className="text-sm text-muted-foreground">{labels.empty}</p> : records.map(record => <div key={record.id} className="flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold">{record.employeeName || '—'} · {record.schoolName || '—'}</p><p className="text-sm text-muted-foreground">{record.year} · {record.subject || '—'}</p><Badge variant={record.status === 'approved' ? 'default' : 'secondary'}>{record.status === 'approved' ? 'Finally approved' : 'Awaiting ' + (record.status || 'branch').replace('_', ' ')}</Badge></div><Button variant="outline" onClick={() => openRecord(record)}>{labels.view}</Button></div>)}</CardContent></Card>
   </main>;
 }

@@ -817,9 +817,10 @@ export function AppSidebar() {
         if (moduleBoundary && !Object.values(moduleBoundary).some((sub: any) => sub?.read === true)) return null;
       }
 
-      // A Branch must have an explicit Admin grant for the slide; role defaults alone
-      // must never reveal every slide in the Branch portal.
-      if (isBranch && override !== true) return null;
+      // Branch accounts inherit the operational slide defaults when no per-slide
+      // override exists. Explicit Admin/Branch revocations (override === false)
+      // are handled above, and saved Admin branch boundaries can still revoke Read.
+      // This keeps newly created Branch IDs functional without erasing legacy grants.
     }
 
     if (override === true) {
