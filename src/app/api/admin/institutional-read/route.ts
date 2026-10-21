@@ -38,7 +38,7 @@ export async function GET(req: Request) {
       const isOwned = data.adminId === requester.uid || data.createdBy === requester.uid;
       const isGoverned = identifiers.some((identifier) => governed.has(identifier));
       if (!isOwned && !isGoverned) return;
-      profiles.set(id, { ...data, uid: data.uid || id });
+      profiles.set(id, { ...data, uid: id });
     };
 
     adminOwned.docs.forEach((doc) => considerProfile(doc.id, doc.data() as BranchProfile));
