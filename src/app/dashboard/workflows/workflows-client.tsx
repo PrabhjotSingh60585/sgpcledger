@@ -41,7 +41,6 @@ import 'jspdf-autotable';
 import { generateSecurePdf } from '@/lib/secure-export';
 import { useToast } from '@/hooks/use-toast';
 import { WorkflowDefinition, ApprovalRequest } from '@/lib/types';
-import { WorkflowRoleManagement } from '@/components/super-admin/workflow-role-management';
 
 export function WorkflowsClient() {
   const {
@@ -371,9 +370,9 @@ export function WorkflowsClient() {
     }
   };
 
-  // Strict Admin and Super Admin Clearance Gate
+  // Operational workflow configuration belongs to Admin; Super Admin is excluded.
   const userRole = (currentUserProfile?.role || '').toLowerCase();
-  const isAdmin = ['admin', 'superadmin', 'super-admin'].includes(userRole);
+  const isAdmin = userRole === 'admin';
 
   if (!isAdmin) {
     return (
@@ -387,12 +386,12 @@ export function WorkflowsClient() {
               Administrative Clearance Required
             </CardTitle>
             <CardDescription className="text-sm mt-2 text-muted-foreground">
-              Multi-Tier Approval Workflow Engine and Governance Control is restricted strictly to Central Administration and Super Admin authorities.
+              Multi-Tier Approval Workflow Engine and Governance Control is restricted to the Institutional Admin.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-2 text-center">
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Your institutional profile (<strong>{currentUserProfile?.role || 'Staff / Branch'}</strong>) does not have authorization to configure sequential approval policies, define sanction tiers, or process executive verdicts.
+              Your institutional profile (<strong>{currentUserProfile?.role || 'Staff / Branch'}</strong>) does not have authorization to configure sequential approval policies or define sanction tiers. Super Admin accounts are outside this operational workflow.
             </p>
             <div className="pt-2">
               <Button asChild className="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs uppercase tracking-wider h-10 px-6 shadow-md">
@@ -751,9 +750,6 @@ export function WorkflowsClient() {
           </TabsTrigger>
           <TabsTrigger value="policies" className="gap-2">
             <Layers className="w-4 h-4" /> Approval Policies
-          </TabsTrigger>
-          <TabsTrigger value="matrix" className="gap-2 text-purple-700 dark:text-purple-300 font-black">
-            <Workflow className="w-4 h-4 text-purple-600" /> Central Workflow & Role Governance
           </TabsTrigger>
           <TabsTrigger value="history" className="gap-2">
             <History className="w-4 h-4" /> Audit Roster
@@ -1143,9 +1139,6 @@ export function WorkflowsClient() {
               </Table>
             </CardContent>
           </Card>
-        </TabsContent>
-        <TabsContent value="matrix" className="space-y-4">
-          <WorkflowRoleManagement />
         </TabsContent>
       </Tabs>
     </div>
