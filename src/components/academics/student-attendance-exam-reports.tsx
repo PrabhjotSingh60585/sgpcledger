@@ -165,6 +165,32 @@ export function StudentAttendanceExamReports() {
         Status: record.status, Note: record.note || '',
       }));
       sheetName = 'Attendance Report';
+    } else if (reportType === 'absentees') {
+      rows = rangeRecords.filter(record => record.status === 'Absent').map(record => ({
+        Date: record.date, 'Admission No': record.admissionNo || '',
+        Student: record.studentName || students.find((s: any) => s.id === record.studentId)?.name || '',
+        Class: record.className || classFees.find((c: any) => c.id === record.classId)?.name || '',
+        Status: record.status, Note: record.note || '',
+      }));
+      sheetName = 'Absentee List';
+    } else if (reportType === 'attendance_summary') {
+      const studentIds = Array.from(new Set(rangeRecords.map(record => record.studentId)));
+      rows = studentIds.map(studentId => {
+        const studentRecords = rangeRecords.filter(record => record.studentId === studentId);
+        const student = students.find((item: any) => item.id === studentId);
+        const present = studentRecords.filter(record => record.status === 'Present').length;
+        const absent = studentRecords.filter(record => record.status === 'Absent').length;
+        const late = studentRecords.filter(record => record.status === 'Late').length;
+        const excused = studentRecords.filter(record => record.status === 'Excused').length;
+        return {
+          'Admission No': studentRecords[0]?.admissionNo || student?.admissionNo || '',
+          Student: studentRecords[0]?.studentName || student?.name || '',
+          Class: studentRecords[0]?.className || classFees.find((item: any) => item.id === studentRecords[0]?.classId)?.name || '',
+          'Days Recorded': studentRecords.length, Present: present, Absent: absent, Late: late, Excused: excused,
+          'Attendance %': studentRecords.length ? Math.round(present / studentRecords.length * 10000) / 100 : 0,
+        };
+      });
+      sheetName = 'Attendance Summary';
     } else if (reportType === 'exams') {
       rows = rangeExams.map(exam => ({
         'Exam Name': exam.examName, 'Academic Year': exam.academicYear, Term: exam.term,
@@ -281,7 +307,7 @@ export function StudentAttendanceExamReports() {
         <TabsContent value="reports" className="space-y-4">
           <Card className="rounded-2xl"><CardHeader><CardTitle>Academic Report Maker</CardTitle><CardDescription>Export date-range attendance, exam schedules or the current student roster to Excel. Use Marks Entry above for exam marksheets.</CardDescription></CardHeader><CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-              <div className="space-y-1"><Label>Report type</Label><Select value={reportType} onValueChange={setReportType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="attendance">Attendance report</SelectItem><SelectItem value="exams">Exam schedule</SelectItem><SelectItem value="students">Student roster</SelectItem></SelectContent></Select></div>
+              <div className="space-y-1"><Label>Report type</Label><Select value={reportType} onValueChange={setReportType}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="attendance">Daily attendance register</SelectItem><SelectItem value="attendance_summary">Student attendance summary</SelectItem><SelectItem value="absentees">Absentee list</SelectItem><SelectItem value="exams">Exam schedule</SelectItem><SelectItem value="students">Student roster</SelectItem></SelectContent></Select></div>
               <div className="space-y-1"><Label>From date</Label><Input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} /></div>
               <div className="space-y-1"><Label>To date</Label><Input type="date" value={toDate} onChange={e => setToDate(e.target.value)} /></div>
               <div className="flex items-end"><Button className="w-full" onClick={exportReport}><Download className="mr-2 h-4 w-4" />Generate Excel report</Button></div>
