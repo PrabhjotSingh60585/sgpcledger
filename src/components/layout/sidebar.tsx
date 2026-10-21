@@ -472,17 +472,18 @@ export function AppSidebar() {
                   const isCurrent = pathname === executivePortalPath && currentExecutiveTab === tab;
                   return (
                     <SidebarMenuItem key={tab}>
-                      <Link href={href}>
-                        <SidebarMenuButton
-                          isActive={isCurrent}
-                          tooltip={label}
-                          className={cn(
-                            'relative h-11 px-3 rounded-2xl transition-all duration-300 group',
-                            isCurrent
-                              ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
-                              : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
-                          )}
-                        >
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isCurrent}
+                        tooltip={label}
+                        className={cn(
+                          'relative h-11 px-3 rounded-2xl transition-all duration-300 group',
+                          isCurrent
+                            ? 'bg-white/15 text-white shadow-xl scale-[1.02] border border-white/20 font-black'
+                            : 'hover:bg-white/10 text-white/70 hover:text-white font-medium',
+                        )}
+                      >
+                        <Link href={href} aria-current={isCurrent ? 'page' : undefined}>
                           <Icon3D icon={Icon} colorGradient={color} isActive={isCurrent} />
                           <div className="flex flex-col min-w-0 flex-1">
                             <span className="text-[11px] font-bold tracking-wide whitespace-nowrap leading-none truncate">{label}</span>
@@ -493,8 +494,8 @@ export function AppSidebar() {
                             </span>
                           )}
                           {isCurrent && <ChevronRight className="h-3.5 w-3.5 text-amber-300 ml-1 shrink-0" />}
-                        </SidebarMenuButton>
-                      </Link>
+                        </Link>
+                      </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
                 })}
