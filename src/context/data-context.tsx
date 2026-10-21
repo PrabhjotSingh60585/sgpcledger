@@ -570,8 +570,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
 
     if (isSuperAdmin) return false;
-    
-    return currentUserProfile?.role === 'admin' || 
+
+    // Explicit Branch role always wins over display-name/designation heuristics.
+    if (currentUserProfile?.role === 'branch' || currentUserProfile?.role === 'branch_manager') {
+      return false;
+    }
+
+    return currentUserProfile?.role === 'admin' ||
            displayName.includes('INTERNAL AUDITOR') ||
            designation.includes('INTERNAL AUDITOR');
   }, [currentUserProfile, isSuperAdmin, user]);
