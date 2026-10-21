@@ -1,7 +1,6 @@
 'use client';
 
-import * as React from 'react';
-import { GraduationCap, Users, CalendarCheck, ClipboardList, FileSpreadsheet } from 'lucide-react';
+import { GraduationCap, Users, CalendarCheck } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StudentManagementHub } from '@/components/students/student-management-hub';
 import { ClassManagementHub } from '@/components/classes/class-management-hub';
