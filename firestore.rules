@@ -440,11 +440,26 @@ service cloud.firestore {
       allow read, list: if canUseOperationalWorkflow(resource.data.branchId);
       allow create: if isActiveUser() && !isSuperAdmin() &&
         request.resource.data.requestedBy == request.auth.uid &&
-        canAccessBranch(request.resource.data.branchId);
+        canAccessBranch(request.resource.data.branchId) &&
+        (
+          (
+            request.resource.data.module in ['Procurement', 'Expenditure'] &&
+            request.resource.data.amount is number &&
+            request.resource.data.amount < 5000 &&
+            request.resource.data.approvalStage == 'complete' &&
+            request.resource.data.status == 'Approved'
+          ) ||
+          (
+            (!(request.resource.data.module in ['Procurement', 'Expenditure']) ||
+              !(request.resource.data.amount is number) ||
+              request.resource.data.amount >= 5000) &&
+            request.resource.data.approvalStage == 'principal' &&
+            request.resource.data.status == 'Pending'
+          )
+        );
       // New staged requests are approved only by the actor assigned to the current stage.
-      // Bills strictly below ₹5,000 are marked complete at submission and bypass the chain.
+      // Every bill under ₹5,000 is validated as complete at creation; all others start with Principal.
       allow update: if (
-        // Preserve legacy workflow records that predate the staged approval field.
         (!('approvalStage' in resource.data) && (
           isAdmin() || isBranchOwnerForBranch(resource.data.branchId) ||
           (isExecutive() && request.resource.data.branchId == resource.data.branchId &&
@@ -459,29 +474,49 @@ service cloud.firestore {
             (resource.data.approvalStage == 'principal' &&
               isActiveUser() && currentProfile().data.get('role', '') == 'principal' &&
               canAccessBranch(resource.data.branchId) &&
-              request.resource.data.approvalStage in ['admin', 'rejected', 'principal'] &&
               request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'approvalStage', 'currentStepIndex', 'status', 'principalApprovedBy',
                 'principalApprovedByName', 'principalApprovedAt', 'history', 'updatedAt'
               ]) &&
-              request.resource.data.get('principalApprovedBy', '') == request.auth.uid
+              (
+                (request.resource.data.approvalStage == 'admin' &&
+                  request.resource.data.status == 'Pending' &&
+                  request.resource.data.get('principalApprovedBy', '') == request.auth.uid) ||
+                (request.resource.data.approvalStage == 'rejected' &&
+                  request.resource.data.status == 'Rejected') ||
+                (request.resource.data.approvalStage == 'principal' &&
+                  request.resource.data.status == 'Sent Back')
+              )
             ) ||
             (resource.data.approvalStage == 'admin' && isAdmin() &&
-              request.resource.data.approvalStage in ['secretary_education', 'rejected', 'principal'] &&
               request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'approvalStage', 'currentStepIndex', 'status', 'adminApprovedBy',
                 'adminApprovedByName', 'adminApprovedAt', 'history', 'updatedAt'
               ]) &&
-              request.resource.data.get('adminApprovedBy', '') == request.auth.uid
+              (
+                (request.resource.data.approvalStage == 'secretary_education' &&
+                  request.resource.data.status == 'Pending' &&
+                  request.resource.data.get('adminApprovedBy', '') == request.auth.uid) ||
+                (request.resource.data.approvalStage == 'rejected' &&
+                  request.resource.data.status == 'Rejected') ||
+                (request.resource.data.approvalStage == 'principal' &&
+                  request.resource.data.status == 'Sent Back')
+              )
             ) ||
             (resource.data.approvalStage == 'secretary_education' && isExecutive() &&
-              request.resource.data.approvalStage in ['complete', 'rejected', 'admin'] &&
               request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'approvalStage', 'currentStepIndex', 'status', 'finalApprovedBy',
                 'finalApprovedByName', 'finalApprovedAt', 'history', 'updatedAt'
               ]) &&
-              (request.resource.data.get('finalApprovedBy', '') == request.auth.uid ||
-               request.resource.data.approvalStage in ['rejected', 'admin'])
+              (
+                (request.resource.data.approvalStage == 'complete' &&
+                  request.resource.data.status == 'Approved' &&
+                  request.resource.data.get('finalApprovedBy', '') == request.auth.uid) ||
+                (request.resource.data.approvalStage == 'rejected' &&
+                  request.resource.data.status == 'Rejected') ||
+                (request.resource.data.approvalStage == 'admin' &&
+                  request.resource.data.status == 'Sent Back')
+              )
             )
           )
         )
