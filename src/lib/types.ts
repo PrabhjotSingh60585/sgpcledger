@@ -1896,6 +1896,14 @@ export type ApprovalRequest = {
   grantName?: string;
   grantSanctionRef?: string;
   availableGrantBalance?: number;
+  /** Admin has reviewed the record; final Executive sanction may still be pending. */
+  adminApprovedBy?: string;
+  adminApprovedByName?: string;
+  adminApprovedAt?: string;
+  /** Executive final sanction for salary, advances, budgets, and bills over ₹5,000. */
+  finalApprovedBy?: string;
+  finalApprovedByName?: string;
+  finalApprovedAt?: string;
   history: {
     stepIndex: number;
     stepRole: string;
