@@ -747,13 +747,16 @@ export function AppSidebar() {
         currentUser?.email,
       ].filter(Boolean) as string[];
 
-      let effectiveBoundary = getDefaultBranchBoundary();
+      let effectiveBoundary: any = null;
       for (const bCand of branchCand) {
         if (branchPermissionBoundaries[bCand]) {
           effectiveBoundary = branchPermissionBoundaries[bCand];
           break;
         }
       }
+
+      // No Admin boundary means no delegated module access. Fail closed until Admin grants it.
+      if (!effectiveBoundary) return null;
 
       // Admin boundaries are keyed by granular module IDs (e.g. leaves, fees, finance),
       // while sidebar slides use feature IDs (e.g. leave, fee, advance). Resolve the mapping
