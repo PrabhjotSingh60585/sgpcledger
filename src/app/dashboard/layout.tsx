@@ -57,7 +57,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         ? 'executive'
         : currentUserRole === 'admin'
           ? 'admin'
-          : currentUserRole === 'branch'
+          : (currentUserRole === 'branch' || currentUserRole === 'branch_manager' || profileRole === 'branch' || profileRole === 'branch_manager')
             ? 'branch'
             : profileRole === 'student'
               ? 'student'
@@ -135,7 +135,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   const isStaffSlideHidden = React.useMemo(() => {
     if (!staffSlideForRoute || isProfileLoading || isSuperAdmin || currentUserRole === 'admin' || isExecutive) return false;
 
-    const role = String(currentUserRole || currentUserProfile?.role || '').toLowerCase();
+    const role = String(currentUserProfile?.role || currentUserRole || '').toLowerCase();
     const isBranchAccount = role === 'branch' || role === 'branch_manager';
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
