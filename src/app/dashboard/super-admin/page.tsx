@@ -43,8 +43,6 @@ import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 
-import { WorkflowRoleManagement } from '@/components/super-admin/workflow-role-management';
-import { RootWorkflowEngine } from '@/components/super-admin/root-workflow-engine';
 import { ActivityLogStream } from '@/components/super-admin/activity-log-stream';
 import { FirebaseDatabaseManager } from '@/components/super-admin/firebase-database-manager';
 import { BranchOverlordManager } from '@/components/super-admin/branch-overlord-manager';
@@ -204,34 +202,6 @@ const SLIDES_META: SlideMeta[] = [
     badgePa: 'ਸੂਚਨਾ ਟ੍ਰਿਗਰ',
   },
   {
-    id: 'workflow_management',
-    category: 'core',
-    categoryLabelEn: 'Core Governance',
-    categoryLabelPa: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ',
-    titleEn: 'Multi-Branch Approvals & Financial Hierarchies',
-    titlePa: 'ਸ਼ਾਖਾ ਪ੍ਰਵਾਨਗੀਆਂ ਅਤੇ ਵਿੱਤੀ ਲੜੀ',
-    descEn: 'Configure multilevel institutional approval pipelines for bills, leaves, and budgets.',
-    descPa: 'ਬਿੱਲਾਂ, ਛੁੱਟੀਆਂ ਅਤੇ ਬਜਟਾਂ ਲਈ ਬਹੁ-ਪੱਧਰੀ ਸੰਸਥਾਗਤ ਪ੍ਰਵਾਨਗੀ ਲੜੀ ਸੈੱਟ ਕਰੋ।',
-    icon: ShieldCheck,
-    color: 'from-blue-500 via-indigo-600 to-blue-800',
-    badgeEn: 'Hierarchy Engine',
-    badgePa: 'ਪ੍ਰਵਾਨਗੀ ਇੰਜਣ',
-  },
-  {
-    id: 'root_engine',
-    category: 'core',
-    categoryLabelEn: 'Core Governance',
-    categoryLabelPa: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ',
-    titleEn: 'Root Workflow Engine & Automation Rules',
-    titlePa: 'ਰੂਟ ਇੰਜਣ ਅਤੇ ਸਵੈ-ਚਾਲਨ ਨਿਯਮ',
-    descEn: 'Direct orchestration of system state transitions, automated escalation, and fallback handlers.',
-    descPa: 'ਸਿਸਟਮ ਸਟੇਟ ਤਬਦੀਲੀਆਂ, ਆਟੋਮੈਟਿਕ ਏਸਕੇਲੇਸ਼ਨ ਅਤੇ ਫਾਲਬੈਕ ਹੈਂਡਲਰਜ਼ ਦਾ ਸਿੱਧਾ ਪ੍ਰਬੰਧਨ।',
-    icon: Cpu,
-    color: 'from-fuchsia-500 via-purple-600 to-pink-700',
-    badgeEn: 'Root Level',
-    badgePa: 'ਰੂਟ ਪੱਧਰ',
-  },
-  {
     id: 'branches',
     category: 'core',
     categoryLabelEn: 'Core Governance',
@@ -244,20 +214,6 @@ const SLIDES_META: SlideMeta[] = [
     color: 'from-emerald-400 via-teal-600 to-green-800',
     badgeEn: 'Branch Overlord',
     badgePa: 'ਸ਼ਾਖਾ ਕੰਟਰੋਲ',
-  },
-  {
-    id: 'role_matrix',
-    category: 'core',
-    categoryLabelEn: 'Core Governance',
-    categoryLabelPa: 'ਮੁੱਖ ਪ੍ਰਬੰਧਕੀ ਨਿਯਮ',
-    titleEn: 'Global Role Slide Permissions Matrix',
-    titlePa: 'ਗਲੋਬਲ ਰੋਲ ਸਲਾਈਡ ਅਧਿਕਾਰ ਮੈਟ੍ਰਿਕਸ',
-    descEn: 'Control slide visibility and operational authorization for Institutional Admins and Branch Managers.',
-    descPa: 'ਸੰਸਥਾਗਤ ਪ੍ਰਬੰਧਕਾਂ ਅਤੇ ਸ਼ਾਖਾ ਪ੍ਰਬੰਧਕਾਂ ਲਈ ਸਲਾਈਡ ਦ੍ਰਿਸ਼ਟੀ ਅਤੇ ਕਾਰਜਸ਼ੀਲ ਅਧਿਕਾਰ ਨਿਰਧਾਰਤ ਕਰੋ।',
-    icon: Users,
-    color: 'from-orange-400 via-rose-500 to-red-700',
-    badgeEn: 'Access Matrix',
-    badgePa: 'ਅਧਿਕਾਰ ਮੈਟ੍ਰਿਕਸ',
   },
 
   // SECURITY & POLICIES
@@ -436,7 +392,7 @@ const SLIDES_META: SlideMeta[] = [
 function SuperAdminPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const currentTabParam = searchParams?.get('tab') || 'workflow_management';
+  const currentTabParam = searchParams?.get('tab') || 'branches';
   const [activeTab, setActiveTab] = useState(currentTabParam);
 
   const db = useFirestore();
@@ -690,20 +646,6 @@ function SuperAdminPageContent() {
           </div>
         )}
 
-        {/* SLIDE 4: CENTRAL WORKFLOW & ROLE MANAGEMENT (Approvals) */}
-        {activeTab === 'workflow_management' && (
-          <div className="space-y-4">
-            <WorkflowRoleManagement />
-          </div>
-        )}
-
-        {/* SLIDE 5: ROOT WORKFLOW ENGINE */}
-        {activeTab === 'root_engine' && (
-          <div className="space-y-4">
-            <RootWorkflowEngine />
-          </div>
-        )}
-
         {/* SLIDE 6: BRANCH OVERLORD */}
         {activeTab === 'branches' && (
           <div className="space-y-4">
@@ -764,87 +706,6 @@ function SuperAdminPageContent() {
         {activeTab === 'disaster_recovery' && (
           <div className="space-y-4">
             <DisasterRecovery />
-          </div>
-        )}
-
-        {/* SLIDE 15: ROLE MATRIX */}
-        {activeTab === 'role_matrix' && (
-          <div className="space-y-5 overflow-x-auto">
-            <Heading icon={ShieldCheck} title="Role Slide Permissions (Global Master)" />
-            <p className="text-xs text-muted-foreground mb-4">
-              Configure global slide visibility for Institutional Admin and Branch Manager roles. Branch managers control visibility for staff in their own branch.
-            </p>
-            <div className="border rounded-2xl overflow-hidden bg-white dark:bg-slate-950">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-muted/50 border-b">
-                  <tr>
-                    <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-muted-foreground">Slide / Module</th>
-                    <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-center text-indigo-600">Institutional Admin</th>
-                    <th className="px-4 py-3 font-black uppercase text-xs tracking-wider text-center text-teal-600">Branch Manager</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
-                  {[
-                    { id: 'salary', label: 'Salary Desk & Audit' },
-                    { id: 'advance', label: 'Advance Hub & Audit' },
-                    { id: 'leave', label: 'Leave Hub' },
-                    { id: 'procurement', label: 'Procurement Hub' },
-                    { id: 'inventory', label: 'Inventory Management' },
-                    { id: 'grant', label: 'Grant Portfolio' },
-                    { id: 'brs', label: 'BRS Terminal' },
-                    { id: 'cheque', label: 'Instrument Registry' },
-                    { id: 'bank', label: 'Bank Registry' },
-                    { id: 'report', label: 'Audit Reports' },
-                    { id: 'budgets', label: 'Budget Builder' },
-                    { id: 'fee', label: 'Fee Management' },
-                    { id: 'communication', label: 'Communication Hub' },
-                    { id: 'staff_dossiers', label: 'Staff Data' },
-                    { id: 'user_permissions', label: 'User Permissions' },
-                    { id: 'beneficiaries', label: 'Beneficiaries (Parties)' },
-                    { id: 'configuration', label: 'Configuration (Settings)' },
-                    { id: 'knowledge_base', label: 'Knowledge Base (Help)' },
-                  ].map((slide) => (
-                    <tr key={slide.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-4 py-3 font-bold text-slate-800 dark:text-slate-200">{slide.label}</td>
-                      <td className="px-4 py-3 text-center">
-                        <input
-                          type="checkbox"
-                          className="h-5 w-5 accent-indigo-600 rounded border-slate-300 cursor-pointer"
-                          checked={
-                            config.rolePermissions?.admin?.[slide.id] !== false &&
-                            (slide.id !== 'budgets' || config.rolePermissions?.admin?.['budget'] !== false)
-                          }
-                          onChange={(e) => {
-                            const newAdminPerms = { ...(config.rolePermissions?.admin || {}) };
-                            newAdminPerms[slide.id] = e.target.checked;
-                            if (slide.id === 'budgets') newAdminPerms['budget'] = e.target.checked;
-                            if (slide.id === 'fee') newAdminPerms['feeManagement'] = e.target.checked;
-                            updateConfig('rolePermissions', { ...config.rolePermissions, admin: newAdminPerms });
-                          }}
-                        />
-                      </td>
-                      <td className="px-4 py-3 text-center">
-                        <input
-                          type="checkbox"
-                          className="h-5 w-5 accent-teal-600 rounded border-slate-300 cursor-pointer"
-                          checked={
-                            config.rolePermissions?.branch?.[slide.id] !== false &&
-                            (slide.id !== 'budgets' || config.rolePermissions?.branch?.['budget'] !== false)
-                          }
-                          onChange={(e) => {
-                            const newBranchPerms = { ...(config.rolePermissions?.branch || {}) };
-                            newBranchPerms[slide.id] = e.target.checked;
-                            if (slide.id === 'budgets') newBranchPerms['budget'] = e.target.checked;
-                            if (slide.id === 'fee') newBranchPerms['feeManagement'] = e.target.checked;
-                            updateConfig('rolePermissions', { ...config.rolePermissions, branch: newBranchPerms });
-                          }}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
           </div>
         )}
 
