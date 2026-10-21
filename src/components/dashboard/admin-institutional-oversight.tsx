@@ -101,6 +101,7 @@ type AdminReadSummary = {
 export function AdminInstitutionalOversight() {
   const {
     selectedUserIdForAdmin,
+    setSelectedUserIdForAdmin,
     currentUser,
   } = useData();
 
@@ -317,6 +318,7 @@ export function AdminInstitutionalOversight() {
                     <th className="px-3 py-3 font-bold">Open leave</th>
                     <th className="px-3 py-3 font-bold">Approvals</th>
                     <th className="px-3 py-3 font-bold">Status</th>
+                    <th className="px-3 py-3 font-bold">Open</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -334,10 +336,15 @@ export function AdminInstitutionalOversight() {
                       <td className="px-3 py-3 tabular-nums">{branch.pendingLeave}</td>
                       <td className="px-3 py-3 tabular-nums">{branch.pendingApprovals}</td>
                       <td className="px-3 py-3"><Badge variant={branch.status === 'active' ? 'default' : 'secondary'}>{branch.status || 'registered'}</Badge></td>
+                      <td className="px-3 py-3">
+                        <Button size="sm" variant="outline" className="h-8 rounded-lg text-xs" onClick={() => setSelectedUserIdForAdmin(branch.key)}>
+                          Open branch <ArrowUpRight className="ml-1 h-3 w-3" />
+                        </Button>
+                      </td>
                     </tr>
                   ))}
                   {rows.length === 0 && (
-                    <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">{ledgerLoading ? 'Loading authorized branch directory…' : 'No branch records are available in this Admin account’s authorized scope.'}</td></tr>
+                    <tr><td colSpan={10} className="px-4 py-8 text-center text-muted-foreground">{ledgerLoading ? 'Loading authorized branch directory…' : 'No branch records are available in this Admin account’s authorized scope.'}</td></tr>
                   )}
                 </tbody>
               </table>
