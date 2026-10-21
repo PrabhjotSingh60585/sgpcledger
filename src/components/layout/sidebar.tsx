@@ -736,7 +736,7 @@ export function AppSidebar() {
     }
 
     // Check Admin Branch Boundary Ceiling: If Admin revoked read access on the branch ceiling, hide module immediately
-    if (featureId && !isAdmin && !isSuperAdmin) {
+    if (featureId && !isAdmin && !isSuperAdmin && !isExecutive) {
       const branchCand = [
         // Admin boundaries may be keyed by the branch account UID, branchId, or branchCode.
         currentUser?.uid,
