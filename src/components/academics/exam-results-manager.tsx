@@ -18,8 +18,9 @@ type Result = { id: string; examId: string; branchId: string; studentId: string;
 
 export function ExamResultsManager() {
   const db = useFirestore();
-  const { students = [], classFees = [], currentUser, currentUserProfile } = useData();
-  const branchId = currentUserProfile?.branchId || currentUserProfile?.uid || currentUser?.uid || '';
+  const { students = [], classFees = [], currentUser, currentUserProfile, currentUserRole, selectedUserIdForAdmin } = useData();
+  const isInstitutionAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin';
+  const branchId = selectedUserIdForAdmin || currentUserProfile?.branchId || currentUserProfile?.uid || currentUser?.uid || '';
   const [exams, setExams] = React.useState<Exam[]>([]);
   const [results, setResults] = React.useState<Result[]>([]);
   const [selectedExamId, setSelectedExamId] = React.useState('');
@@ -30,14 +31,20 @@ export function ExamResultsManager() {
 
   React.useEffect(() => {
     if (!db || !branchId) return;
-    const stopExams = onSnapshot(query(collection(db, 'academic_exams'), where('branchId', '==', branchId)), snapshot => {
+    const examsQuery = isInstitutionAdmin && !selectedUserIdForAdmin
+      ? collection(db, 'academic_exams')
+      : query(collection(db, 'academic_exams'), where('branchId', '==', branchId));
+    const resultsQuery = isInstitutionAdmin && !selectedUserIdForAdmin
+      ? collection(db, 'academic_exam_results')
+      : query(collection(db, 'academic_exam_results'), where('branchId', '==', branchId));
+    const stopExams = onSnapshot(examsQuery, snapshot => {
       setExams(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as Exam)).sort((a, b) => a.examDate.localeCompare(b.examDate)));
     }, error => setMessage(error.message));
-    const stopResults = onSnapshot(query(collection(db, 'academic_exam_results'), where('branchId', '==', branchId)), snapshot => {
+    const stopResults = onSnapshot(resultsQuery, snapshot => {
       setResults(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as Result)));
     }, error => setMessage(error.message));
     return () => { stopExams(); stopResults(); };
-  }, [db, branchId]);
+  }, [db, branchId, isInstitutionAdmin, selectedUserIdForAdmin]);
 
   const selectedExam = exams.find(exam => exam.id === selectedExamId) || null;
   const classStudents = React.useMemo(() => selectedExam
@@ -68,7 +75,7 @@ export function ExamResultsManager() {
       entries.forEach(({ student, score }) => {
         const id = selectedExam.id + '_' + student.id;
         batch.set(doc(db, 'academic_exam_results', id), {
-          id, branchId, examId: selectedExam.id, examName: selectedExam.examName,
+          id, branchId: selectedExam.branchId || branchId, examId: selectedExam.id, examName: selectedExam.examName,
           subject: selectedExam.subject, examDate: selectedExam.examDate,
           academicYear: selectedExam.academicYear || '', term: selectedExam.term || '',
           studentId: student.id, studentName: student.name || '', admissionNo: student.admissionNo || '',
