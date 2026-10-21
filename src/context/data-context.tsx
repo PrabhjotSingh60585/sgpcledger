@@ -6,7 +6,7 @@ import { defaultTwoFactorPolicyTree } from '@/lib/types';
 import { Universal2FADialog } from '@/components/auth/universal-2fa-dialog';
 import type { User } from 'firebase/auth';
 import { useFirestore, useMemoFirebase } from '@/firebase/provider';
-import { collection, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId } from 'firebase/firestore';
+import { collection, collectionGroup, doc, getDoc, getDocs, updateDoc, writeBatch, deleteDoc, query, where, setDoc, addDoc, runTransaction, orderBy, limit, onSnapshot, documentId } from 'firebase/firestore';
 import { useDoc } from '@/firebase/firestore/use-doc';
 import { useCollection } from '@/firebase/firestore/use-collection';
 import { useToast } from '@/hooks/use-toast';
@@ -759,11 +759,31 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [legacyBranchTeamMembers, primaryTeamMembers]);
   const { data: roles } = useCollection<Role>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'roles'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
   const { data: contractTypes } = useCollection<ContractTypeRecord>(useMemoFirebase(() => (db && branchRootId) ? query(collection(db, 'contract_types'), where('branchId', '==', branchRootId)) : null, [db, branchRootId])); 
-  const { data: parties, isLoading: isPartiesLoading } = useCollection<Party>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'parties') : null, [db, branchRootId]));
-  const { data: advances, isLoading: isAdvancesLoading } = useCollection<Advance>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'advances') : null, [db, branchRootId]));
-  const { data: expenses, isLoading: isExpensesLoading } = useCollection<Expense>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'expenses') : null, [db, branchRootId]));
-  const { data: bills } = useCollection<Bill>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bills') : null, [db, branchRootId]));
-  const { data: bankDetails, isLoading: isBankDetailsLoading } = useCollection<BankDetail>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bank_details') : null, [db, branchRootId]));
+  const { data: parties, isLoading: isPartiesLoading } = useCollection<Party>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isExecutive && !selectedUserIdForAdmin) return collectionGroup(db, 'parties');
+    return branchRootId ? collection(db, 'users', branchRootId, 'parties') : null;
+  }, [db, branchRootId, isExecutive, selectedUserIdForAdmin]));
+  const { data: advances, isLoading: isAdvancesLoading } = useCollection<Advance>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isExecutive && !selectedUserIdForAdmin) return collectionGroup(db, 'advances');
+    return branchRootId ? collection(db, 'users', branchRootId, 'advances') : null;
+  }, [db, branchRootId, isExecutive, selectedUserIdForAdmin]));
+  const { data: expenses, isLoading: isExpensesLoading } = useCollection<Expense>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isExecutive && !selectedUserIdForAdmin) return collectionGroup(db, 'expenses');
+    return branchRootId ? collection(db, 'users', branchRootId, 'expenses') : null;
+  }, [db, branchRootId, isExecutive, selectedUserIdForAdmin]));
+  const { data: bills } = useCollection<Bill>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isExecutive && !selectedUserIdForAdmin) return collectionGroup(db, 'bills');
+    return branchRootId ? collection(db, 'users', branchRootId, 'bills') : null;
+  }, [db, branchRootId, isExecutive, selectedUserIdForAdmin]));
+  const { data: bankDetails, isLoading: isBankDetailsLoading } = useCollection<BankDetail>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isExecutive && !selectedUserIdForAdmin) return collectionGroup(db, 'bank_details');
+    return branchRootId ? collection(db, 'users', branchRootId, 'bank_details') : null;
+  }, [db, branchRootId, isExecutive, selectedUserIdForAdmin]));
   const { data: employeesData, isLoading: isEmployeesLoading } = useCollection<Employee>(useMemoFirebase(() => {
     if (!db) return null;
     if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'employees');
@@ -952,7 +972,11 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     return branchRootId ? query(collection(db, 'student_receipts'), where('branchId', '==', branchRootId)) : null;
   }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
   const { data: bankStatementUploads } = useCollection<BankStatementUpload>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bankStatementUploads') : null, [db, branchRootId]));
-  const { data: bankStatementTransactions } = useCollection<BankStatementTransaction>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'bankStatementTransactions') : null, [db, branchRootId]));
+  const { data: bankStatementTransactions } = useCollection<BankStatementTransaction>(useMemoFirebase(() => {
+    if (!db) return null;
+    if (isExecutive && !selectedUserIdForAdmin) return collectionGroup(db, 'bankStatementTransactions');
+    return branchRootId ? collection(db, 'users', branchRootId, 'bankStatementTransactions') : null;
+  }, [db, branchRootId, isExecutive, selectedUserIdForAdmin]));
   const { data: cashBookEntries } = useCollection<CashBookEntry>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'cashBookEntries') : null, [db, branchRootId]));
   const { data: reconciliationEntries } = useCollection<ReconciliationEntry>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'reconciliationEntries') : null, [db, branchRootId]));
   const { data: reconciliationItems } = useCollection<ReconciliationItem>(useMemoFirebase(() => (db && branchRootId) ? collection(db, 'users', branchRootId, 'reconciliationItems') : null, [db, branchRootId]));
