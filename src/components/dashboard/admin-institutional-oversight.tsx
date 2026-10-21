@@ -337,7 +337,7 @@ export function AdminInstitutionalOversight() {
           </CardHeader>
           <CardContent className="space-y-3">
             <Link href="/dashboard/workflows" className="flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50">
-              <span><span className="block font-semibold">Approval queue</span><span className="text-xs text-muted-foreground">{pendingApprovals.length} pending request(s)</span></span>
+              <span><span className="block font-semibold">Approval queue</span><span className="text-xs text-muted-foreground">{pendingApprovalsCount} pending request(s)</span></span>
               <ArrowUpRight className="h-4 w-4 shrink-0" />
             </Link>
             <Link href="/dashboard/salary" className="flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors hover:bg-muted/50">
