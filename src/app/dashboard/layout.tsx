@@ -115,6 +115,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
     const routeFeatures: Record<string, string> = {
       '/dashboard/salary': 'salary',
+      '/dashboard/reports/salary-audit': 'salary',
+      '/dashboard/bills-approval': 'procurement',
       '/dashboard/leaves': 'leave',
       '/dashboard/staff-documents': 'staff_dossiers',
       '/dashboard/profile': 'staff_dossiers',
@@ -149,7 +151,21 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
   }, [pathname, searchParams]);
 
   const isStaffSlideHidden = React.useMemo(() => {
-    if (!staffSlideForRoute || isProfileLoading || isSuperAdmin || currentUserRole === 'admin' || isExecutive) return false;
+    if (!staffSlideForRoute || isProfileLoading || isSuperAdmin || isExecutive) return false;
+
+    const cleanEmail = String(currentUser?.email || currentUserProfile?.email || '').trim().toLowerCase();
+    const isAuditorAdmin = currentUserRole === 'admin' && (
+      cleanEmail === 'iadesgpc@gmail.com' ||
+      String(currentUserProfile?.displayName || '').toUpperCase().includes('INTERNAL AUDITOR') ||
+      String(currentUserProfile?.designation || '').toUpperCase().includes('INTERNAL AUDITOR')
+    );
+    if (isAuditorAdmin) {
+      // Allow the Admin to retain the User & Access controller, but deny direct
+      // URL access to operational slides, including Salary Audit, Advance Audit,
+      // Bills Approval, and other read-only slide routes.
+      return staffSlideForRoute !== 'user_permissions';
+    }
+    if (currentUserRole === 'admin') return false;
 
     const role = String(currentUserProfile?.role || currentUserRole || '').toLowerCase();
     const isBranchAccount = role === 'branch' || role === 'branch_manager';
