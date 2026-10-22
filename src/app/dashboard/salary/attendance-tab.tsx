@@ -233,6 +233,8 @@ function BiometricUploadCard() {
   const today = new Date();
   const [month, setMonth] = React.useState<number>(today.getMonth() + 1);
   const [year, setYear] = React.useState<number>(today.getFullYear());
+  const auditStartDate = `${year}-${String(month).padStart(2, '0')}-01`;
+  const auditEndDate = `${year}-${String(month).padStart(2, '0')}-${String(new Date(year, month, 0).getDate()).padStart(2, '0')}`;
 
   React.useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -1825,30 +1827,14 @@ function BiometricUploadCard() {
       </CardHeader>
 
       <CardContent className="p-6 md:p-12 space-y-8">
-        {/* Period & Condition Controls */}
+        {/* Audit Date Range & Condition Controls */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-5 rounded-3xl bg-slate-50 border border-slate-200">
-          <div className="space-y-1.5">
-            <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Target Month</Label>
-            <Select value={String(month)} onValueChange={v => setMonth(Number(v))}>
-              <SelectTrigger className="h-10 rounded-xl bg-white font-bold text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent className="rounded-xl font-bold">
-                {Array.from({ length: 12 }, (_, i) => i + 1).map(m => (
-                  <SelectItem key={m} value={String(m)}>{format(new Date(2024, m - 1, 1), 'MMMM')}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Target Year</Label>
-            <Select value={String(year)} onValueChange={v => setYear(Number(v))}>
-              <SelectTrigger className="h-10 rounded-xl bg-white font-bold text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent className="rounded-xl font-bold">
-                {[2024, 2025, 2026, 2027].map(y => (
-                  <SelectItem key={y} value={String(y)}>{y}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="space-y-1.5 md:col-span-2">
+            <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Audit Date Range</Label>
+            <div className="h-10 rounded-xl bg-white border px-3 flex items-center font-black text-xs text-slate-800">
+              {format(new Date(auditStartDate), 'dd-MM-yyyy')} to {format(new Date(auditEndDate), 'dd-MM-yyyy')}
+            </div>
+            <span className="text-[10px] text-muted-foreground">Attendance audit runs for this complete date range.</span>
           </div>
 
           <div className="space-y-1.5">

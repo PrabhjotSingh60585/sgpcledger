@@ -35,7 +35,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { Salary, Employee, SalaryStructure, EarningComponent, DeductionComponent, Increment, ContractType } from '@/lib/types';
-import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, RefreshCw, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar, FileSpreadsheet } from 'lucide-react';
+import { Loader2, AlertCircle, Trash2, PlusCircle, Calculator, Save, ShieldCheck, X, RefreshCw, TrendingUp, Bus, ChevronLeft, ChevronRight, Lock, Calendar, FileSpreadsheet, Download } from 'lucide-react';
 import { format } from 'date-fns';
 import { useData } from '@/context/data-context';
 import { checkEmployeeIncrementEligibility } from '@/lib/salary-increment-policy';
@@ -183,8 +183,13 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
   const selectedEmployee = React.useMemo(() => employees?.find(e => e.id === selectedEmployeeId), [employees, selectedEmployeeId]);
   
   const employeeStructure = React.useMemo(() => {
-    return salaryStructures?.find(s => s.id === selectedEmployee?.salaryStructureId);
-  }, [salaryStructures, selectedEmployee?.salaryStructureId]);
+    if (!selectedEmployee) return undefined;
+    const payrollDate = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
+    const assignment = [...(selectedEmployee.salaryStructureAssignments || [])]
+      .sort((a, b) => b.fromDate.localeCompare(a.fromDate))
+      .find(a => payrollDate >= a.fromDate && (!a.toDate || payrollDate <= a.toDate));
+    return salaryStructures?.find(s => s.id === (assignment?.salaryStructureId || selectedEmployee.salaryStructureId));
+  }, [salaryStructures, selectedEmployee, selectedMonth, selectedYear]);
 
   const incrementEligibility = React.useMemo(() => {
     return checkEmployeeIncrementEligibility(selectedEmployee, employeeStructure);
@@ -423,7 +428,9 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     const employee = employees?.find(e => e.id === employeeId);
     if (employee) {
         setValue('employeeId', employeeId); setValue('basicSalary', employee.amount);
-        const structure = salaryStructures.find(s => s.id === employee.salaryStructureId);
+        const payrollDate = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
+        const assignment = [...(employee.salaryStructureAssignments || [])].sort((a, b) => b.fromDate.localeCompare(a.fromDate)).find(a => payrollDate >= a.fromDate && (!a.toDate || payrollDate <= a.toDate));
+        const structure = salaryStructures.find(s => s.id === (assignment?.salaryStructureId || employee.salaryStructureId));
         const eligibility = checkEmployeeIncrementEligibility(employee, structure);
         
         if (!eligibility.isEligible) {
@@ -669,6 +676,27 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     } else if (selectedEmployee) handleEmployeeChange(selectedEmployee.id);
     setIsManualEdit(checked);
   };
+
+  const downloadSalarySlip = React.useCallback(() => {
+    if (!selectedEmployee) return;
+    const rows = [
+      ['Employee', selectedEmployee.name],
+      ['Designation', selectedEmployee.designation || ''],
+      ['Period', `${selectedMonth}/${selectedYear}`],
+      ['Payable days', String(calculatedTotals.payableDays)],
+      ['Gross salary', currencyFormatter.format(calculatedTotals.totalEarnings)],
+      ...calculatedTotals.calculatedEarnings.map(item => [item.name, currencyFormatter.format(item.value)]),
+      ...calculatedTotals.calculatedDeductions.map(item => [`Deduction - ${item.name}`, `-${currencyFormatter.format(item.value)}`]),
+      ['Net salary', currencyFormatter.format(calculatedTotals.netSalary)],
+    ];
+    const html = `<html><head><title>Salary Slip - ${selectedEmployee.name}</title><style>body{font-family:Arial;padding:32px;color:#172033}h1{color:#b91c1c}table{border-collapse:collapse;width:100%;max-width:680px}td{border-bottom:1px solid #ddd;padding:10px}td:last-child{text-align:right;font-weight:700}</style></head><body><h1>Salary Slip</h1><p>${selectedEmployee.name} · ${selectedMonth}/${selectedYear}</p><table>${rows.map(([label, value]) => `<tr><td>${label}</td><td>${value}</td></tr>`).join('')}</table></body></html>`;
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `salary-slip-${selectedEmployee.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-${selectedYear}-${String(selectedMonth).padStart(2, '0')}.html`;
+    link.click();
+    URL.revokeObjectURL(url);
+  }, [selectedEmployee, selectedMonth, selectedYear, calculatedTotals]);
 
   React.useEffect(() => {
     if (salaryToEditId) {
@@ -1278,6 +1306,9 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                     </div>
                 </CardContent>
                 <CardFooter className="p-4 md:p-8 bg-muted/20 border-t flex flex-col gap-4">
+                    <Button type="button" variant="outline" onClick={downloadSalarySlip} disabled={!selectedEmployee} className="w-full h-10 rounded-xl font-black border-primary/30 text-primary">
+                        <Download className="mr-2 h-4 w-4" /> Download Salary Slip
+                    </Button>
                     <div className="flex gap-3 w-full">
                         {isAdmin ? (
                             <Button type="button" onClick={() => saveSalary('approved')} disabled={isProcessing || !selectedEmployee} className="flex-1 h-10 md:h-12 rounded-xl md:rounded-2xl font-black text-sm md:text-base shadow-xl active:scale-95 transition-all bg-primary text-white">

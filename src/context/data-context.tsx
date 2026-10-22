@@ -217,7 +217,7 @@ interface DataContextType {
   deleteSalaryStructure: (id: string) => Promise<void>;
   lockAllSalaryStructures: () => Promise<void>;
   unlockAllSalaryStructures: () => Promise<void>;
-  applyStructureToEmployees: (structureId: string | null, employeeIds: string[], effectiveDate?: string) => Promise<void>;
+  applyStructureToEmployees: (structureId: string | null, employeeIds: string[], effectiveDate?: string, endDate?: string, advanced?: boolean) => Promise<void>;
   applyGroupToEmployees: (groupId: string | null, employeeIds: string[]) => Promise<void>;
   addEmployeeGroup: (name: string, srNo?: number, calculationSource?: Employee['calculationSource']) => Promise<void>;
   updateEmployeeGroup: (id: string, updates: Partial<Omit<EmployeeGroup, 'id' | 'userId' | 'branchId'>>) => Promise<void>;
@@ -2081,17 +2081,29 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const deleteSalaryStructure = React.useCallback(async (id: string) => { if (db) await deleteDoc(doc(db, 'salary_structures', id)); }, [db]);
   const lockAllSalaryStructures = React.useCallback(async () => { if (db && salaryStructures) { const batch = writeBatch(db); salaryStructures.forEach(s => batch.update(doc(db, 'salary_structures', s.id), { isLocked: true })); await batch.commit(); } }, [db, salaryStructures]);
   const unlockAllSalaryStructures = React.useCallback(async () => { if (db && salaryStructures) { const batch = writeBatch(db); salaryStructures.forEach(s => batch.update(doc(db, 'salary_structures', s.id), { isLocked: false })); await batch.commit(); } }, [db, salaryStructures]);
-  const applyStructureToEmployees = React.useCallback(async (sid: string | null, eids: string[], effectiveDate?: string) => {
+  const applyStructureToEmployees = React.useCallback(async (sid: string | null, eids: string[], effectiveDate?: string, endDate?: string, advanced = false) => {
     if (db) {
       const batch = writeBatch(db);
       const effDate = effectiveDate || new Date().toISOString().split('T')[0];
-      eids.forEach(id => batch.update(doc(db, 'employees', id), {
-        salaryStructureId: sid,
-        salaryStructureEffectiveDate: sid ? effDate : null
-      }));
+      eids.forEach(id => {
+        const employee = (employees || []).find(item => item.id === id);
+        const existingAssignments = employee?.salaryStructureAssignments || [];
+        const updates: Record<string, any> = sid && advanced
+          ? {
+              salaryStructureAssignments: [
+                ...existingAssignments.filter(item => item.fromDate !== effDate),
+                { id: uuidv4(), salaryStructureId: sid, fromDate: effDate, ...(endDate ? { toDate: endDate } : {}) },
+              ],
+            }
+          : {
+              salaryStructureId: sid,
+              salaryStructureEffectiveDate: sid ? effDate : null,
+            };
+        batch.update(doc(db, 'employees', id), updates);
+      });
       await batch.commit();
     }
-  }, [db]);
+  }, [db, employees]);
 
   const addEmployeeGroup = React.useCallback(async (n: string, sr?: number, cs?: any) => { if (user && db && branchRootId) { const id = uuidv4(); await setDoc(doc(db, 'employee_groups', id), { id, name: n, srNo: sr, calculationSource: cs, userId: user.uid, branchId: branchRootId }); } }, [user, db, branchRootId]);
   const updateEmployeeGroup = React.useCallback(async (id: string, u: any) => { if (db) await updateDoc(doc(db, 'employee_groups', id), u); }, [db]);

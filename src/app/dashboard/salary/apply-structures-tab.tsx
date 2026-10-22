@@ -25,12 +25,15 @@ import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
 
 export default function ApplyStructuresTab() {
   const { salaryStructures, employees, applyStructureToEmployees, isLoading, employeeGroups } = useData();
   const { toast } = useToast();
   const [selectedStructureId, setSelectedStructureId] = React.useState('');
   const [effectiveDate, setEffectiveDate] = React.useState<string>(new Date().toISOString().split('T')[0]);
+  const [endDate, setEndDate] = React.useState<string>('');
+  const [advancedDateRange, setAdvancedDateRange] = React.useState(false);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = React.useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [groupFilter, setGroupFilter] = React.useState('all');
@@ -58,7 +61,10 @@ export default function ApplyStructuresTab() {
     setIsSubmitting(true);
     try {
       const structureIdToApply = selectedStructureId === 'unassign' ? null : selectedStructureId;
-      await applyStructureToEmployees(structureIdToApply, selectedEmployeeIds, effectiveDate);
+      if (advancedDateRange && endDate && endDate < effectiveDate) {
+        throw new Error('End date cannot be before the start date.');
+      }
+      await applyStructureToEmployees(structureIdToApply, selectedEmployeeIds, effectiveDate, advancedDateRange ? endDate || undefined : undefined, advancedDateRange);
       toast({
         title: 'Structure Applied',
         description: `Successfully applied structure with effective date: ${effectiveDate}`,
@@ -120,7 +126,17 @@ export default function ApplyStructuresTab() {
               className="h-10 font-bold"
             />
           </div>
-          <Button onClick={handleApply} disabled={isSubmitting || !selectedStructureId || selectedEmployeeIds.length === 0}>
+          {advancedDateRange && (
+            <div className="grid gap-2 w-full sm:w-48">
+              <Label htmlFor="end-date">Apply To Date (optional)</Label>
+              <Input id="end-date" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-10 font-bold" />
+            </div>
+          )}
+          <div className="flex items-center gap-2 pb-2">
+            <Switch id="advanced-date-range" checked={advancedDateRange} onCheckedChange={setAdvancedDateRange} />
+            <Label htmlFor="advanced-date-range" className="text-xs font-bold">Advanced date range</Label>
+          </div>
+          <Button onClick={handleApply} disabled={isSubmitting || !selectedStructureId || selectedEmployeeIds.length === 0 || (advancedDateRange && !effectiveDate)}>
             {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
             Apply to {selectedEmployeeIds.length} Employee(s)
           </Button>
@@ -157,7 +173,7 @@ export default function ApplyStructuresTab() {
                 <TableHead>Employee Name</TableHead>
                 <TableHead>Designation</TableHead>
                 <TableHead>Current Structure</TableHead>
-                <TableHead>Effective Date</TableHead>
+                <TableHead>Effective Date / Range</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -187,7 +203,9 @@ export default function ApplyStructuresTab() {
                       <TableCell>{employee.designation}</TableCell>
                       <TableCell className='text-muted-foreground font-medium'>{currentStructureName}</TableCell>
                       <TableCell className='text-xs font-bold text-emerald-700 dark:text-emerald-400'>
-                        {employee.salaryStructureEffectiveDate || 'Immediate'}
+                        {employee.salaryStructureAssignments?.length
+                          ? employee.salaryStructureAssignments.map(a => `${a.fromDate}${a.toDate ? ` to ${a.toDate}` : ' onward'}`).join(', ')
+                          : employee.salaryStructureEffectiveDate || 'Immediate'}
                       </TableCell>
                     </TableRow>
                   );

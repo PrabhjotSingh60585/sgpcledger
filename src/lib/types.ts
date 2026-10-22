@@ -598,6 +598,7 @@ export type Employee = {
   designation: string;
   salaryStructureId?: string;
   salaryStructureEffectiveDate?: string;
+  salaryStructureAssignments?: SalaryStructureAssignment[];
   appointmentDate?: string;
   dateOfBirth?: string;
   endOfContractDate?: string;
@@ -745,6 +746,13 @@ export type Employee = {
   assignedDuties?: { [key: string]: boolean };
   assignedPresetId?: string;
   granularPermissions?: GranularPermissionMap;
+};
+
+export type SalaryStructureAssignment = {
+  id: string;
+  salaryStructureId: string;
+  fromDate: string;
+  toDate?: string;
 };
 
 export type Salary = {
