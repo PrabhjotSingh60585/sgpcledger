@@ -236,50 +236,6 @@ export default function SalaryAuditTab() {
               </CardDescription>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setStatutoryOpen(true)}
-                className="rounded-2xl border-white/20 bg-gradient-to-r from-purple-600 via-indigo-600 to-slate-900 hover:from-purple-700 hover:to-indigo-700 text-white font-black text-xs gap-1.5 h-10 px-4 shadow-md"
-              >
-                <Landmark className="h-4 w-4 text-amber-300" /> Pay ESI, EPF & TDS
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportExcel}
-                className="rounded-2xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-bold text-xs gap-1.5 h-10 px-4"
-              >
-                <Download className="h-4 w-4" /> Export Audit (.xlsx)
-              </Button>
-              <ExportStaffExcelDialog
-                month={month}
-                year={year}
-                trigger={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="rounded-2xl border-emerald-400/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 font-black text-xs gap-1.5 h-10 px-4"
-                  >
-                    <FileSpreadsheet className="h-4 w-4" /> EPF Split Export
-                  </Button>
-                }
-              />
-              <PendingSalaryDialog
-                trigger={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="rounded-2xl border-amber-400/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 font-black text-xs gap-1.5 h-10 px-4"
-                  >
-                    <FileSpreadsheet className="h-4 w-4" /> Make Pending Salary File
-                  </Button>
-                }
-              />
-            </div>
           </div>
         </CardHeader>
 
