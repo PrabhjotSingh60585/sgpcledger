@@ -193,7 +193,7 @@ export function StudentManagementHub() {
       const response = await fetch('/api/auth/student-access', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ action: 'issue-passcodes', studentIds: studentIds.slice(offset, offset + 200) }),
+        body: JSON.stringify({ action: 'issue-passcodes', studentIds: studentIds.slice(offset, offset + 150) }),
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.success) throw new Error(result.error || 'Could not issue portal credentials.');
