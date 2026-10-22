@@ -219,6 +219,10 @@ export function AddUserDialog() {
       toast({ variant: 'destructive', title: 'Restricted Onboarding', description: 'Admin accounts may onboard Head Office, Branch and Principal accounts. Branch users onboard Staff and manage Student portal credentials.' });
       return;
     }
+    if (isSuperAdmin && !['superadmin', 'admin', 'executive', 'assistant_director'].includes(profileRole)) {
+      toast({ variant: 'destructive', title: 'Restricted Onboarding', description: 'Developer can provision Admin and Secretary Education / Assistant Director accounts. Admin manages Head Office, Branch and Principal.' });
+      return;
+    }
 
     // Enforce target branch selection when an Auditor creates a staff user
     if (isAdmin && profileRole === 'user' && !data.targetBranchId) {
@@ -801,18 +805,10 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                                   >
                                     <div className="flex items-center gap-1.5 text-xs font-black">
                                       <ShieldCheck className="h-3.5 w-3.5" />
-                                      <span>Auditor Portal</span>
+                                      <span>Admin Portal</span>
                                     </div>
-                                    <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Auditor permissions</p>
+                                    <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Head Office, Branch and Principal governance</p>
                                   </button>
-                                  {isAdmin && <button
-                                    type="button"
-                                    onClick={() => { form.setValue('targetRole', 'principal'); form.setValue('targetBranchId', ''); }}
-                                    className={`p-2.5 rounded-2xl border text-left transition-all ${form.watch('targetRole') === 'principal' ? 'bg-primary/10 border-primary text-primary font-bold ring-2 ring-primary/20' : 'bg-muted/40 hover:bg-muted/60 text-muted-foreground'}`}
-                                  >
-                                    <div className="flex items-center gap-1.5 text-xs font-black"><Landmark className="h-3.5 w-3.5" /><span>Principal Portal</span></div>
-                                    <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Create Principal ID and password</p>
-                                  </button>}
                                   <button
                                     type="button"
                                     onClick={() => { form.setValue('targetRole', 'executive'); form.setValue('targetBranchId', ''); }}
@@ -828,14 +824,6 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                                   >
                                     <div className="flex items-center gap-1.5 text-xs font-black"><Landmark className="h-3.5 w-3.5" /><span>Assistant Director</span></div>
                                     <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Same current rights as Secretary</p>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => { form.setValue('targetRole', 'head_office'); form.setValue('targetBranchId', ''); }}
-                                    className={`p-2.5 rounded-2xl border text-left transition-all ${form.watch('targetRole') === 'head_office' ? 'bg-primary/10 border-primary text-primary font-bold ring-2 ring-primary/20' : 'bg-muted/40 hover:bg-muted/60 text-muted-foreground'}`}
-                                  >
-                                    <div className="flex items-center gap-1.5 text-xs font-black"><Mail className="h-3.5 w-3.5" /><span>Head Office</span></div>
-                                    <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Communication & office notes</p>
                                   </button>
                                 </>
                               )}
@@ -859,24 +847,26 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                                   <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Create Head Office account</p>
                                 </button>
                               )}
-                              <button
-                              type="button"
-                              onClick={() => {
-                                form.setValue('targetRole', 'branch');
-                                form.setValue('targetBranchId', '');
-                              }}
-                              className={`p-2.5 rounded-2xl border text-left transition-all ${
-                                form.watch('targetRole') === 'branch'
-                                  ? 'bg-primary/10 border-primary text-primary font-bold ring-2 ring-primary/20'
-                                  : 'bg-muted/40 hover:bg-muted/60 text-muted-foreground'
-                              }`}
-                            >
-                              <div className="flex items-center gap-1.5 text-xs font-black">
-                                <Building2 className="h-3.5 w-3.5" />
-                                <span>New Branch ID</span>
-                              </div>
-                              <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Create independent branch desk</p>
-                            </button>
+                              {isAdmin && (
+                                <button
+                                type="button"
+                                onClick={() => {
+                                  form.setValue('targetRole', 'branch');
+                                  form.setValue('targetBranchId', '');
+                                }}
+                                className={`p-2.5 rounded-2xl border text-left transition-all ${
+                                  form.watch('targetRole') === 'branch'
+                                    ? 'bg-primary/10 border-primary text-primary font-bold ring-2 ring-primary/20'
+                                    : 'bg-muted/40 hover:bg-muted/60 text-muted-foreground'
+                                }`}
+                              >
+                                <div className="flex items-center gap-1.5 text-xs font-black">
+                                  <Building2 className="h-3.5 w-3.5" />
+                                  <span>New Branch ID</span>
+                                </div>
+                                <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Create independent branch desk</p>
+                              </button>
+                              )}
 
                             {isSuperAdmin && <button
                               type="button"
