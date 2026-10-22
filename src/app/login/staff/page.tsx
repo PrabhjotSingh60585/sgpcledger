@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useUser, useAuth, firestore } from '@/firebase';
 import { doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
@@ -308,9 +308,12 @@ export default function StaffLoginPage() {
             let staffProfileData: any = null;
             let apiMessage = '';
 
-            // Step 1: Call server API route
+            // Step 1: The server is the single source of truth for signup-code redemption.
+            // Do not create a client-side account if the API fails: that bypasses atomic
+            // code redemption and leaves orphaned accounts that never appear in Branch Users.
+            let res: Response;
             try {
-              const res = await fetch('/api/auth/staff-signup', {
+              res = await fetch('/api/auth/staff-signup', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -320,42 +323,24 @@ export default function StaffLoginPage() {
                   name: (name || verifiedStaffInfo?.officialName || '').trim() || undefined,
                 }),
               });
-
-              let data: any = null;
-              try {
-                const text = await res.text();
-                data = JSON.parse(text);
-              } catch (_) {
-                data = null;
-              }
-
-              if (res.ok && data?.success) {
-                apiMessage = data.message || 'Staff registration successful.';
-                staffProfileData = data.staff || null;
-              } else if (data?.error && (data.error.includes('already exists') || data.error.includes('already been redeemed'))) {
-                throw new Error(data.error);
-              }
-            } catch (apiErr: any) {
-              if (apiErr?.message?.includes('already exists') || apiErr?.message?.includes('already been redeemed')) {
-                throw apiErr;
-              }
-              console.warn('[Staff Signup API Notice, falling back to client auth]:', apiErr?.message);
+            } catch {
+              throw new Error('Staff registration service could not be reached. Please try again; no client-side account was created.');
             }
 
-            // Step 2: Establish Firebase Auth session
-            let cred: any = null;
+            const data: any = await res.json().catch(() => null);
+            if (!res.ok || !data?.success) {
+              throw new Error(data?.error || `Staff registration failed (HTTP ${res.status}). Please retry or contact your Branch Manager.`);
+            }
+            apiMessage = data.message || 'Staff registration successful.';
+            staffProfileData = data.staff || null;
+
+            // Step 2: API has already created the Auth account and atomically linked the
+            // staff dossier. Only sign in here; never create a second account as fallback.
+            let cred: any;
             try {
               cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-            } catch (signInErr: any) {
-              try {
-                cred = await createUserWithEmailAndPassword(auth, cleanEmail, password);
-              } catch (createErr: any) {
-                if (createErr?.code === 'auth/email-already-in-use') {
-                  cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
-                } else {
-                  throw createErr;
-                }
-              }
+            } catch {
+              throw new Error('The signup code was processed, but automatic sign-in failed. Please sign in with the same email and password instead of registering again.');
             }
 
             if (!cred?.user?.uid) {
