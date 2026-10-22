@@ -282,13 +282,13 @@ export default function PrincipalLoginPage() {
             {/* Form */}
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Branch Email</Label>
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Principal Email</Label>
                 <Input
-                  id="branch-email"
+                  id="principal-email"
                   name="username"
                   type="email"
                   autoComplete="username"
-                  placeholder="branch@sgpc.org"
+                  placeholder="principal@sgpc.org"
                   value={email}
                   onChange={e => { setEmail(e.target.value); refreshLockout(e.target.value); }}
                   required
@@ -301,7 +301,7 @@ export default function PrincipalLoginPage() {
                 <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Password</Label>
                 <div className="relative">
                   <Input
-                    id="branch-password"
+                    id="principal-password"
                     name="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
@@ -323,13 +323,13 @@ export default function PrincipalLoginPage() {
               <div className="flex flex-col gap-2.5 pt-1">
                 <div className="flex items-center space-x-2">
                   <Checkbox
-                    id="branch-remember-me"
+                    id="principal-remember-me"
                     checked={rememberMe}
                     onCheckedChange={(checked) => setRememberMe(!!checked)}
                     className="border-amber-500/40 data-[state=checked]:bg-amber-500 data-[state=checked]:text-slate-950"
                   />
                   <label
-                    htmlFor="branch-remember-me"
+                    htmlFor="principal-remember-me"
                     className="text-xs font-semibold text-white/80 cursor-pointer select-none"
                   >
                     Remember Email & Password on this device
@@ -337,13 +337,13 @@ export default function PrincipalLoginPage() {
                 </div>
                 <div className="flex items-center space-x-2">
                   <Checkbox
-                    id="branch-trust-device"
+                    id="principal-trust-device"
                     checked={trustDevice}
                     onCheckedChange={(checked) => setTrustDevice(!!checked)}
                     className="border-amber-500/40 data-[state=checked]:bg-amber-500 data-[state=checked]:text-slate-950"
                   />
                   <label
-                    htmlFor="branch-trust-device"
+                    htmlFor="principal-trust-device"
                     className="text-xs font-semibold text-amber-300/90 cursor-pointer select-none flex items-center gap-1.5"
                   >
                     <span>🛡️ Trust this device</span>
@@ -354,7 +354,7 @@ export default function PrincipalLoginPage() {
 
               <div className="pt-2">
                 <Button
-                  id="branch-login-btn"
+                  id="principal-login-btn"
                   type="submit"
                   disabled={isSubmitting || lockoutStatus.isLocked || !email || !password}
                   className="w-full h-12 rounded-xl font-black text-sm uppercase tracking-wider text-slate-950 transition-all active:scale-[0.98]"
@@ -377,31 +377,37 @@ export default function PrincipalLoginPage() {
               </div>
             </form>
 
-            {/* Divider + other portals */}
+            {/* Expanded portal directory */}
             <div className="mt-7 pt-6 space-y-3" style={{ borderTop: '1px solid rgba(217,119,6,0.12)' }}>
-              <p className="text-center text-[9px] font-black uppercase tracking-[3px] text-white/20">Other Portals</p>
-              <div className="grid grid-cols-2 gap-2">
-                <Link href="/login/admin"
-                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
-                  style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)', color: 'rgba(165,180,252,0.6)' }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(165,180,252,1)'; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(165,180,252,0.6)'; }}>
-                  Admin Portal
-                </Link>
-                <Link href="/login/staff"
-                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
-                  style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.15)', color: 'rgba(110,231,183,0.6)' }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(110,231,183,1)'; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(110,231,183,0.6)'; }}>
-                  Staff Portal
-                </Link>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[9px] font-black uppercase tracking-[3px] text-white/35">Other login options</p>
+                <Link href="/login" className="text-[10px] font-bold text-amber-300/70 hover:text-amber-300">All portals ↗</Link>
               </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                {[
+                  { label: 'Admin / Auditor', href: '/login/admin', color: 'rgba(99,102,241,0.12)', border: 'rgba(99,102,241,0.25)', text: '#c7d2fe' },
+                  { label: 'Branch', href: '/login/branch', color: 'rgba(245,158,11,0.10)', border: 'rgba(245,158,11,0.24)', text: '#fcd34d' },
+                  { label: 'Staff', href: '/login/staff', color: 'rgba(16,185,129,0.10)', border: 'rgba(16,185,129,0.24)', text: '#6ee7b7' },
+                  { label: 'Student / Parent', href: '/login/student', color: 'rgba(59,130,246,0.10)', border: 'rgba(59,130,246,0.24)', text: '#93c5fd' },
+                  { label: 'Secretary Education', href: '/login/executive', color: 'rgba(20,184,166,0.10)', border: 'rgba(20,184,166,0.24)', text: '#5eead4' },
+                  { label: 'Assistant Director', href: '/login/assistant-director', color: 'rgba(6,182,212,0.10)', border: 'rgba(6,182,212,0.24)', text: '#67e8f9' },
+                  { label: 'Head Office', href: '/login/head-office', color: 'rgba(139,92,246,0.10)', border: 'rgba(139,92,246,0.24)', text: '#c4b5fd' },
+                  { label: 'Public Website', href: '/', color: 'rgba(255,255,255,0.04)', border: 'rgba(255,255,255,0.12)', text: '#cbd5e1' },
+                ].map((portal) => (
+                  <Link key={portal.href} href={portal.href}
+                    className="flex min-h-10 items-center justify-center rounded-xl px-2 py-2 text-center text-[9px] sm:text-[10px] font-black uppercase tracking-wide transition-colors hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 motion-reduce:transition-none"
+                    style={{ background: portal.color, border: `1px solid ${portal.border}`, color: portal.text }}>
+                    {portal.label}
+                  </Link>
+                ))}
+              </div>
+            </div>
             </div>
           </div>
         </div>
 
         <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
-          SGPC LedgerLink ERP · Branch Operations
+          SGPC LedgerLink ERP · Principal Review & Approvals
         </p>
       </div>
 
