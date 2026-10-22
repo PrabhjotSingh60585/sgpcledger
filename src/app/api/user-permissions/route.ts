@@ -195,8 +195,8 @@ export async function POST(req: Request) {
     if (['branch', 'branch_manager', 'principal'].includes(requestedTargetRole) && !requester.isAdmin) {
       return NextResponse.json({ success: false, error: 'Only Admin can control Branch and Principal portal permissions.' }, { status: 403 });
     }
-    if (['user', 'staff', 'student'].includes(requestedTargetRole) && !requester.isBranch) {
-      return NextResponse.json({ success: false, error: 'Only the assigned Branch can control Staff and Student portal permissions.' }, { status: 403 });
+    if (['user', 'staff'].includes(requestedTargetRole) && !requester.isBranch) {
+      return NextResponse.json({ success: false, error: 'Only the assigned Branch can control Staff portal permissions. Student portal credentials are managed in Students Management.' }, { status: 403 });
     }
 
     // Staff cannot modify their own permissions or duties
@@ -246,7 +246,7 @@ export async function POST(req: Request) {
       );
 
       const isTeamMember = Boolean(memberSnapshot) || isLegacyBranchMember;
-      const isPrivilegedTarget = ['admin', 'branch', 'branch_manager', 'principal', 'head_office', 'executive', 'secretary_education', 'assistant_director', 'superadmin', 'super-admin']
+      const isPrivilegedTarget = ['admin', 'branch', 'branch_manager', 'principal', 'head_office', 'executive', 'secretary_education', 'assistant_director', 'student', 'superadmin', 'super-admin']
         .includes(requestedTargetRole);
 
       if (!isPrivilegedTarget) {
