@@ -130,6 +130,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       '/dashboard/workflows': 'workflows',
       '/dashboard/surveys': 'surveys',
       '/dashboard/reports': 'report',
+      '/dashboard/reports/pending-salaries': 'pending_salary',
       '/dashboard/user-management': 'user_permissions',
       '/dashboard/feedback': 'feedback',
       '/dashboard/timetable': 'timetable',
