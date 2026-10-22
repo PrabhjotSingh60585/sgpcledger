@@ -1121,13 +1121,13 @@ export function LeaveHubClient() {
                                 )}
                             </TabsTrigger>
                         )}
-                        <TabsTrigger 
+                        {!isBranch && <TabsTrigger
                             value="my-requests" 
                             className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
                         >
                             <Clock className="h-3.5 w-3.5" />
                             <span>{isStaffSelfService ? 'My Applications' : 'My Requests'} ({myRequests.length})</span>
-                        </TabsTrigger>
+                        </TabsTrigger>}
                         <TabsTrigger 
                             value="staff-balances" 
                             className="flex-1 min-w-[130px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
@@ -1234,7 +1234,7 @@ export function LeaveHubClient() {
                     )}
 
                     {/* My Requests Tab */}
-                    <TabsContent value="my-requests" className="m-0 focus-visible:ring-0">
+                    {!isBranch && <TabsContent value="my-requests" className="m-0 focus-visible:ring-0">
                         <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white">
                             <CardHeader className="bg-muted/30 border-b py-6 px-10">
                                 <CardTitle className="text-xl font-black text-slate-900 flex items-center gap-2">
@@ -1262,7 +1262,7 @@ export function LeaveHubClient() {
                                 />
                             </CardContent>
                         </Card>
-                    </TabsContent>
+                    </TabsContent>}
 
                     {/* Audit History Tab */}
                     <TabsContent value="history" className="m-0 focus-visible:ring-0">

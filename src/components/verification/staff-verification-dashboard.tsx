@@ -435,7 +435,7 @@ export function StaffVerificationDashboard() {
               <CardTitle className="text-lg font-black text-slate-900">
                 Staff Verification Roster ({filteredEmployees.length} Records)
               </CardTitle>
-              <CardDescription className="text-xs">
+              <CardDescription className="text-sm">
                 Inspect verification stages, assign Staff IDs, dispatch portal invites, and complete HR/Branch reviews.
               </CardDescription>
             </div>
@@ -448,13 +448,13 @@ export function StaffVerificationDashboard() {
                   placeholder="Search name, Staff ID, designation..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-8 pl-8 text-xs w-[200px] rounded-xl bg-white"
+                  className="h-10 pl-8 text-sm w-[260px] rounded-xl bg-white"
                 />
               </div>
 
               {/* Status Filter */}
               <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[150px] h-8 text-xs font-bold rounded-xl bg-white">
+                <SelectTrigger className="w-[170px] h-10 text-sm font-bold rounded-xl bg-white">
                   <SelectValue placeholder="All Stages" />
                 </SelectTrigger>
                 <SelectContent>
@@ -474,25 +474,26 @@ export function StaffVerificationDashboard() {
           </div>
         </CardHeader>
 
-        <CardContent className="p-0">
-          <Table>
+        <CardContent className="p-0 overflow-x-auto">
+          <Table className="min-w-[1200px]">
             <TableHeader className="bg-slate-100/70">
               <TableRow>
-                <TableHead className="w-12 text-center font-bold text-xs">Sr.</TableHead>
-                <TableHead className="font-bold text-xs">Staff Name</TableHead>
-                <TableHead className="font-bold text-xs">Signup Code</TableHead>
-                <TableHead className="font-bold text-xs">Staff ID</TableHead>
-                <TableHead className="font-bold text-xs">Branch / Institution</TableHead>
-                <TableHead className="font-bold text-xs">Designation</TableHead>
-                <TableHead className="font-bold text-xs">Stage</TableHead>
-                <TableHead className="font-bold text-xs">Status</TableHead>
-                <TableHead className="text-center font-bold text-xs">Actions</TableHead>
+                <TableHead className="w-12 text-center font-bold text-sm">Sr.</TableHead>
+                <TableHead className="font-bold text-sm">Staff Name</TableHead>
+                <TableHead className="font-bold text-sm">Signup Email</TableHead>
+                <TableHead className="font-bold text-sm">Signup Code</TableHead>
+                <TableHead className="font-bold text-sm">Staff ID</TableHead>
+                <TableHead className="font-bold text-sm">Branch / Institution</TableHead>
+                <TableHead className="font-bold text-sm">Designation</TableHead>
+                <TableHead className="font-bold text-sm">Stage</TableHead>
+                <TableHead className="font-bold text-sm">Status</TableHead>
+                <TableHead className="text-center font-bold text-sm">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredEmployees.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="h-32 text-center text-slate-400 font-bold">
+                  <TableCell colSpan={9} className="h-32 text-center text-slate-400 font-bold">
                     No matching staff records found.
                   </TableCell>
                 </TableRow>
@@ -504,6 +505,15 @@ export function StaffVerificationDashboard() {
                     </TableCell>
                     <TableCell className="font-black text-slate-900 text-xs">
                       {emp.name}
+                    </TableCell>
+                    <TableCell className="text-slate-700 text-sm">
+                      {(emp as any).userEmail || emp.officialEmail || emp.personalEmail || emp.email || safeNonAdminUsers.find((user) => user.employeeId === emp.id || user.uid === (emp as any).userId)?.email ? (
+                        <span className="font-semibold whitespace-nowrap">
+                          {(emp as any).userEmail || emp.officialEmail || emp.personalEmail || emp.email || safeNonAdminUsers.find((user) => user.employeeId === emp.id || user.uid === (emp as any).userId)?.email}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400 italic">Not registered</span>
+                      )}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
                       {emp.signupCode ? (
