@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import { useToast } from '@/hooks/use-toast';
-import { GraduationCap, RefreshCw, ShieldCheck, Clock, FileText, CheckCircle2, XCircle, CornerUpLeft } from 'lucide-react';
+import { GraduationCap, RefreshCw, ShieldCheck, Clock, FileText, CheckCircle2, XCircle, CornerUpLeft, Wallet, Users, ShoppingCart, ReceiptText, ArrowUpRight, ClipboardList } from 'lucide-react';
 import type { ApprovalRequest } from '@/lib/types';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
@@ -30,9 +30,21 @@ export default function PrincipalPortalPage() {
     }
   }, [currentUserProfile, isPrincipal, router, toast]);
 
-  const pending = React.useMemo(() => (approvalRequests as ApprovalRequest[])
-    .filter((request) => request.status === 'Pending' && (request.approvalStage || 'principal') === 'principal')
+  const allRequests = React.useMemo(() => (approvalRequests as ApprovalRequest[])
+    .slice()
     .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))), [approvalRequests]);
+
+  const pending = React.useMemo(() => allRequests
+    .filter((request) => request.status === 'Pending' && (request.approvalStage || 'principal') === 'principal'), [allRequests]);
+
+  const awaitingOtherStages = React.useMemo(() => allRequests.filter((request) =>
+    request.status === 'Pending' && (request.approvalStage || 'principal') !== 'principal'), [allRequests]);
+  const completedReviews = React.useMemo(() => allRequests.filter((request) => request.status !== 'Pending'), [allRequests]);
+  const moduleCounts = React.useMemo(() => {
+    const counts = new Map<string, number>();
+    pending.forEach((request) => counts.set(request.module || 'Other', (counts.get(request.module || 'Other') || 0) + 1));
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [pending]);
 
   const act = async (request: ApprovalRequest, action: 'Approved' | 'Rejected' | 'Sent Back') => {
     setBusyId(request.id);
@@ -65,22 +77,57 @@ export default function PrincipalPortalPage() {
         <Button variant="outline" onClick={() => router.refresh()}><RefreshCw className="mr-2 h-4 w-4" />Refresh</Button>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card><CardHeader className="pb-2"><CardDescription>Awaiting Principal</CardDescription><CardTitle className="text-3xl">{pending.length}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground"><Clock className="mr-1 inline h-3.5 w-3.5" />Pending first-stage review</CardContent></Card>
-        <Card><CardHeader className="pb-2"><CardDescription>Approval Sequence</CardDescription><CardTitle className="text-base">Principal → Auditor/Admin</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Secretary Education gives the final approval.</CardContent></Card>
-        <Card><CardHeader className="pb-2"><CardDescription>Bill Threshold</CardDescription><CardTitle className="text-2xl">₹5,000</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Bills below ₹5,000 bypass the approval chain.</CardContent></Card>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><Clock className="h-4 w-4" />Awaiting Principal</CardDescription><CardTitle className="text-3xl tabular-nums">{pending.length}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Needs your review now</CardContent></Card>
+        <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" />With Auditor/Admin</CardDescription><CardTitle className="text-3xl tabular-nums">{awaitingOtherStages.length}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Already forwarded for verification</CardContent></Card>
+        <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4" />Reviewed Submissions</CardDescription><CardTitle className="text-3xl tabular-nums">{completedReviews.length}</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Requests no longer pending</CardContent></Card>
+        <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><ReceiptText className="h-4 w-4" />Bill Approval Rule</CardDescription><CardTitle className="text-2xl">₹5,000</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Above ₹5,000 requires Secretary Education approval; ₹5,000 or less completes after Auditor/Admin.</CardContent></Card>
       </div>
 
-      <Tabs defaultValue="approvals" className="space-y-5">
-        <TabsList className="grid w-full max-w-md grid-cols-2">
-          <TabsTrigger value="approvals"><ShieldCheck className="mr-2 h-4 w-4" />Branch Approvals</TabsTrigger>
+      <Tabs defaultValue="overview" className="space-y-5">
+        <TabsList className="grid h-auto w-full grid-cols-3 sm:max-w-2xl">
+          <TabsTrigger value="overview"><ClipboardList className="mr-2 h-4 w-4" />Overview</TabsTrigger>
+          <TabsTrigger value="approvals"><ShieldCheck className="mr-2 h-4 w-4" />Approval Inbox <span className="ml-1 rounded-full bg-primary/10 px-1.5 text-xs">{pending.length}</span></TabsTrigger>
           <TabsTrigger value="records"><FileText className="mr-2 h-4 w-4" />Branch Records</TabsTrigger>
         </TabsList>
+        <TabsContent value="overview" className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+            <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-600" />Principal Review Desk</CardTitle><CardDescription>One place to monitor submissions and open the right review queue.</CardDescription></CardHeader>
+              <CardContent className="grid gap-3 sm:grid-cols-2">
+                {[
+                  { title: 'Bills & Expenses', detail: 'Review bill and expense submissions', icon: ReceiptText, action: () => router.push('/dashboard/bills-approval') },
+                  { title: 'Salary & Payroll', detail: 'Review payroll records and salary audit', icon: Users, action: () => router.push('/dashboard/reports/salary-audit') },
+                  { title: 'Advances', detail: 'Review staff advances and recoveries', icon: Wallet, action: () => router.push('/dashboard/advances') },
+                  { title: 'Purchases', detail: 'Review purchase and procurement records', icon: ShoppingCart, action: () => router.push('/dashboard/bill-management') },
+                ].map(({ title, detail, icon: Icon, action }) => (
+                  <button key={title} type="button" onClick={action} className="group flex items-center gap-3 rounded-xl border p-3 text-left transition-colors hover:border-violet-400/60 hover:bg-violet-500/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600"><Icon className="h-5 w-5" /></span>
+                    <span className="min-w-0 flex-1"><span className="block font-semibold">{title}</span><span className="block text-xs text-muted-foreground">{detail}</span></span>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                  </button>
+                ))}
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader><CardTitle>Pending by Module</CardTitle><CardDescription>Work currently waiting for Principal review.</CardDescription></CardHeader>
+              <CardContent className="space-y-3">
+                {moduleCounts.length ? moduleCounts.slice(0, 6).map(([module, count]) => (
+                  <div key={module} className="space-y-1.5"><div className="flex items-center justify-between gap-3 text-sm"><span className="truncate font-medium">{module}</span><span className="tabular-nums text-muted-foreground">{count}</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-violet-500 transition-[width] duration-300" style={{ width: `${Math.min(100, (count / Math.max(1, pending.length)) * 100)}%` }} /></div></div>
+                )) : <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground"><CheckCircle2 className="mx-auto mb-2 h-6 w-6 text-emerald-600" />No items are waiting for your review.</div>}
+                <Button variant="outline" className="w-full" onClick={() => router.push('/dashboard/principal?view=approvals')}>Open Approval Inbox <ArrowUpRight className="ml-2 h-4 w-4" /></Button>
+              </CardContent>
+            </Card>
+          </div>
+          <Card><CardHeader><CardTitle>Recent Submissions</CardTitle><CardDescription>Latest requests across your loaded institutional review data.</CardDescription></CardHeader><CardContent>
+            {allRequests.length ? <div className="space-y-2">{allRequests.slice(0, 5).map((request) => <div key={request.id} className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between"><div className="min-w-0"><p className="truncate font-medium">{request.referenceTitle || request.module || 'Branch submission'}</p><p className="mt-0.5 text-xs text-muted-foreground">{request.module} · {request.referenceId || request.id}</p></div><div className="flex shrink-0 items-center gap-2"><Badge variant={request.status === 'Pending' ? 'secondary' : request.status === 'Rejected' ? 'destructive' : 'outline'}>{request.status}</Badge><span className="text-sm font-semibold tabular-nums">{money.format(Number(request.amount) || 0)}</span></div></div>)}</div> : <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">No submissions are available yet.</p>}
+          </CardContent></Card>
+        </TabsContent>
         <TabsContent value="approvals" className="space-y-4">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-600" />Pending Branch Submissions</CardTitle>
-          <CardDescription>Review bills, salary, advances, purchase orders, budgets, and financial submissions. Decisions are validated by Firestore Security Rules.</CardDescription>
+          <CardDescription>Review and route eligible branch submissions. Bills above ₹5,000 require Secretary Education approval after Auditor/Admin; bills at or below ₹5,000 complete after Auditor/Admin. Decisions remain subject to server-side and Firestore authorization.</CardDescription>
         </CardHeader>
         <CardContent>
           {pending.length === 0 ? (
