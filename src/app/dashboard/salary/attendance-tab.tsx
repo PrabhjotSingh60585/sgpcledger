@@ -395,6 +395,10 @@ function BiometricUploadCard() {
         totalPayableDays: totalPay,
       }
     });
+
+    // Persist this employee's recalculated payable days and draft salary immediately.
+    const changedSummary = updatedSummaries.find((summary) => summary.employee.id === empId);
+    if (changedSummary) void handleUpdateSingleStaff(changedSummary);
   };
 
   const handleUpdateAuditBreakDays = (empId: string, val: number) => {
@@ -415,6 +419,10 @@ function BiometricUploadCard() {
       };
     });
     setParseResult({ ...parseResult, summaries: updatedSummaries });
+
+    // Break-day edits also recalculate and persist payable days and salary immediately.
+    const changedSummary = updatedSummaries.find((summary) => summary.employee.id === empId);
+    if (changedSummary) void handleUpdateSingleStaff(changedSummary);
   };
 
   // Reconstruct biometric punch records from audit day matrix
@@ -614,10 +622,10 @@ function BiometricUploadCard() {
       await saveBiometricData(updatedRecords);
 
       if (parseResult) {
-        setParseResult({
-          ...parseResult,
+        setParseResult((current) => current ? {
+          ...current,
           records: updatedRecords,
-        });
+        } : current);
       }
 
       // 2. Compute and save Draft Salary to Firestore `salaries`
