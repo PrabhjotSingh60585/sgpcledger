@@ -53,7 +53,7 @@ function passcodeMatches(passcode: string, salt: string, expectedHash: string) {
 
 function makeAccessCode(student: any) {
   const branch = String(student.branchId || 'BRANCH').replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase() || 'BRANCH';
-  const random = randomBytes(5).toString('hex').slice(0, 8).toUpperCase();
+  const random = randomBytes(5).toString('hex').toUpperCase();
   return `STU-${branch}-${random}`;
 }
 
@@ -115,6 +115,14 @@ export async function POST(request: Request) {
           .filter(Boolean).map((value: unknown) => String(value).trim().toLowerCase());
         if (!studentBranchKeys.some((key: string) => branchKeys.has(key))) {
           return NextResponse.json({ error: 'You can issue credentials only for students in your assigned branch. No credentials were changed.' }, { status: 403 });
+        }
+        if (String(student.status || 'Active').toLowerCase() === 'active') {
+          const resolvedClassName = await resolveClassName(db, student);
+          if (!String(student.name || '').trim() || !String(student.fatherName || '').trim() || !String(resolvedClassName || '').trim()) {
+            return NextResponse.json({
+              error: `Complete the student name, father's name and class for admission ${String(student.admissionNo || item.id)} before issuing credentials. No credentials were changed.`,
+            }, { status: 400 });
+          }
         }
       }
 
