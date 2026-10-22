@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import { useToast } from '@/hooks/use-toast';
 import { GraduationCap, RefreshCw, ShieldCheck, Clock, FileText, CheckCircle2, XCircle, CornerUpLeft } from 'lucide-react';
 import type { ApprovalRequest } from '@/lib/types';
@@ -69,6 +71,12 @@ export default function PrincipalPortalPage() {
         <Card><CardHeader className="pb-2"><CardDescription>Bill Threshold</CardDescription><CardTitle className="text-2xl">₹5,000</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Bills below ₹5,000 bypass the approval chain.</CardContent></Card>
       </div>
 
+      <Tabs defaultValue="approvals" className="space-y-5">
+        <TabsList className="grid w-full max-w-md grid-cols-2">
+          <TabsTrigger value="approvals"><ShieldCheck className="mr-2 h-4 w-4" />Branch Approvals</TabsTrigger>
+          <TabsTrigger value="records"><FileText className="mr-2 h-4 w-4" />Branch Records</TabsTrigger>
+        </TabsList>
+        <TabsContent value="approvals" className="space-y-4">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-600" />Pending Branch Submissions</CardTitle>
@@ -109,6 +117,11 @@ export default function PrincipalPortalPage() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+        <TabsContent value="records">
+          <AdminInstitutionalReadDesk scope="branch" />
+        </TabsContent>
+      </Tabs>
     </main>
   );
 }
