@@ -217,6 +217,11 @@ export function AppSidebar() {
   // Developer does NOT operate any ERP module directly. All controls live
   // exclusively on /dashboard/super-admin (Command Centre).
   const cleanEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
+  const isAuditorAdmin = isAdmin && (
+    cleanEmail === 'iadesgpc@gmail.com' ||
+    String(currentUserProfile?.displayName || '').toUpperCase().includes('INTERNAL AUDITOR') ||
+    String(currentUserProfile?.designation || '').toUpperCase().includes('INTERNAL AUDITOR')
+  );
   const isActualSuperAdmin = isSuperAdmin && cleanEmail !== 'iadesgpc@gmail.com';
 
   if (isActualSuperAdmin) {
@@ -790,6 +795,10 @@ export function AppSidebar() {
       'student_ranking', 'id_cards', 'communication', 'feedback',
     ]);
     if (isAdmin && featureId && adminOperationalFeatures.has(featureId)) return null;
+    // The Auditor Admin portal has no read access to operational slides. Keep
+    // Users & Access available so Admin can still govern Branch/Principal accounts.
+    if (isAuditorAdmin && featureId && featureId !== 'user_permissions') return null;
+    if (isAuditorAdmin && ['/dashboard/bills-approval', '/dashboard/reports/salary-audit'].includes(href)) return null;
     if (cleanEmail === 'babaajapalsingh@gmail.com' && (href === '/dashboard/user-management' || featureId === 'user_permissions')) return null;
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
