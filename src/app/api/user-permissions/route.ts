@@ -195,7 +195,7 @@ export async function POST(req: Request) {
     if (['branch', 'branch_manager', 'principal'].includes(requestedTargetRole) && !requester.isAdmin) {
       return NextResponse.json({ success: false, error: 'Only Admin can control Branch and Principal portal permissions.' }, { status: 403 });
     }
-    if (['user', 'staff'].includes(requestedTargetRole) && !requester.isBranch) {
+    if (['user', 'staff', 'student'].includes(requestedTargetRole) && !requester.isBranch) {
       return NextResponse.json({ success: false, error: 'Only the assigned Branch can control Staff portal permissions. Student portal credentials are managed in Students Management.' }, { status: 403 });
     }
 
@@ -246,18 +246,27 @@ export async function POST(req: Request) {
       );
 
       const isTeamMember = Boolean(memberSnapshot) || isLegacyBranchMember;
-      const isPrivilegedTarget = ['admin', 'branch', 'branch_manager', 'principal', 'head_office', 'executive', 'secretary_education', 'assistant_director', 'student', 'superadmin', 'super-admin']
+      const isPrivilegedTarget = ['admin', 'branch', 'branch_manager', 'principal', 'head_office', 'executive', 'secretary_education', 'assistant_director', 'superadmin', 'super-admin']
         .includes(requestedTargetRole);
 
       if (!isPrivilegedTarget) {
         if (!target) {
           // Legacy branch team records can exist without a top-level user profile.
           allowed = isTeamMember;
-        } else if (
-          target.role === 'user' ||
-          target.role === 'staff' ||
-          isTeamMember
-        ) {
+        } else if (target.role === 'student') {
+          // Student portal accounts are linked to the student record at first successful login.
+          // Match the persisted branch identifiers before allowing a Branch to change access.
+          const linkedStudentId = String((target as any).studentId || '');
+          const linkedStudentSnap = linkedStudentId
+            ? await db.collection('students').doc(linkedStudentId).get()
+            : null;
+          const linkedStudent = linkedStudentSnap?.exists ? linkedStudentSnap.data() || {} : {};
+          const studentBranchValues = [
+            target.branchId, target.branchCode,
+            linkedStudent.branchId, linkedStudent.branchCode, linkedStudent.branchUid,
+          ].filter(Boolean).map((value: unknown) => String(value).toLowerCase());
+          allowed = studentBranchValues.some((value: string) => normalizedRoots.has(value));
+        } else if (target.role === 'user' || target.role === 'staff' || isTeamMember) {
           const empBelongsToBranch = matchingEmpDoc?.exists &&
             [matchingEmpDoc.data()?.branchId, matchingEmpDoc.data()?.branchCode]
               .filter(Boolean)
@@ -319,7 +328,7 @@ export async function POST(req: Request) {
       // 3. Remove Academic permissions if target user is non-teaching staff
       const targetDesig = target?.designation || (target as any)?.role || '';
       const { isTeachingStaff } = await import('@/lib/permission-presets');
-      if (!isTeachingStaff(targetDesig)) {
+      if (requestedTargetRole !== 'student' && !isTeachingStaff(targetDesig)) {
         if (sanitizedGranular.academics) {
           Object.keys(sanitizedGranular.academics).forEach((subKey) => {
             sanitizedGranular.academics[subKey] = { read: false, write: false, edit: false, submit: false, approve: false, print: false };
