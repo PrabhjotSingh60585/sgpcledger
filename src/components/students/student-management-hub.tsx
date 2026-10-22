@@ -189,7 +189,7 @@ export function StudentManagementHub() {
     if (!currentUser) throw new Error('Please sign in again before issuing portal credentials.');
     const token = await currentUser.getIdToken();
     const allRecords: StudentPortalCredential[] = [];
-    for (let offset = 0; offset < studentIds.length; offset += 200) {
+    for (let offset = 0; offset < studentIds.length; offset += 150) {
       const response = await fetch('/api/auth/student-access', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
