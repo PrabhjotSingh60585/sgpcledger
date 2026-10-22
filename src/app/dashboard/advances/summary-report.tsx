@@ -1437,12 +1437,12 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
         <div className="space-y-6 text-slate-900 w-full overflow-hidden">
              {!isEmbedded && (
                 <Card className='no-print rounded-[3rem] border-none shadow-2xl text-slate-900'>
-                    <CardHeader className="bg-primary/5 border-b p-8 flex flex-row items-center justify-between text-slate-900">
-                        <div className="flex items-center gap-3">
+                    <CardHeader className="bg-primary/5 border-b px-6 py-6 md:px-8 md:py-7 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-5 text-slate-900">
+                        <div className="flex items-center gap-3 min-w-0">
                             <CalendarDays className="h-8 w-8 text-primary" />
                             <div><CardTitle className="text-2xl font-black tracking-tight">Audit Workspace</CardTitle><CardDescription className="text-sm font-medium">Reconcile institutional balances and generate verified statements.</CardDescription></div>
                         </div>
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-start xl:justify-end gap-2 w-full xl:w-auto">
                              {processedReportData.draftsInPeriod.length > 0 && (
                                 <AlertDialog>
                                     <AlertDialogTrigger asChild>
@@ -1478,23 +1478,6 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                                 bankDetails={bankDetails} 
                                 onExpenseAdded={() => setRefreshKey(k => k + 1)} 
                              />
-                             <UploadPreviousAdvancesDialog
-                                parties={allBranchParties}
-                                onUploaded={() => setRefreshKey(k => k + 1)}
-                             />
-                             <UploadPreviousExpensesDialog
-                                parties={allBranchParties}
-                                bankDetails={bankDetails}
-                                onUploaded={() => setRefreshKey(k => k + 1)}
-                             />
-                             <GoogleSheetOverrideDialog
-                                rawReportData={reportData}
-                                currentOverrides={overrides}
-                                onApplyOverrides={(newOverrides) => {
-                                    setOverrides(newOverrides);
-                                    toast({ title: "Google Sheet Overrides Applied", description: "All data synced from external sheet." });
-                                }}
-                             />
                              <OverrideAllDetailsDialog 
                                 rawReportData={reportData} 
                                 currentOverrides={overrides} 
@@ -1504,10 +1487,9 @@ export default function MonthlySummaryReport({ userId, targetDate, isEmbedded = 
                                 }}
                                 onResetOverrides={handleResetAllOverrides}
                              />
-                             <Button variant="outline" className="rounded-xl font-bold h-11 px-6 border-sky-300 text-sky-700 hover:bg-sky-50 shadow-sm" onClick={() => window.print()} title="Print Audit Summary Report"><Printer className="mr-2 h-4 w-4 text-sky-600" /> Print Report</Button>
-                             <Button variant="outline" className="rounded-xl font-bold h-11 px-6 border-primary/20 text-primary hover:bg-primary/5" onClick={() => setRefreshKey(k => k + 1)}><RotateCw className="mr-2 h-4 w-4" /> Recalculate</Button>
-                             <Button variant="outline" className="rounded-xl font-bold h-11 px-6 border-green-200 text-green-600 hover:bg-green-50 shadow-sm" onClick={handleExportExcel}><FileSpreadsheet className="mr-2 h-4 w-4" /> Export XLSX</Button>
-                             <Button className="rounded-xl font-black h-11 px-10 shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleDownloadPdf}><FileText className="mr-2 h-4 w-4" /> Generate Ledger PDF</Button>
+                             <Button variant="outline" className="rounded-xl font-bold h-10 px-4 border-primary/20 text-primary hover:bg-primary/5" onClick={() => setRefreshKey(k => k + 1)}><RotateCw className="mr-2 h-4 w-4" /> Recalculate</Button>
+                             <Button variant="outline" className="rounded-xl font-bold h-10 px-4 border-green-200 text-green-600 hover:bg-green-50 shadow-sm" onClick={handleExportExcel}><FileSpreadsheet className="mr-2 h-4 w-4" /> Export XLSX</Button>
+                             <Button className="rounded-xl font-black h-10 px-5 shadow-xl bg-primary text-white active:scale-95 transition-all" onClick={handleDownloadPdf}><FileText className="mr-2 h-4 w-4" /> Generate Ledger PDF</Button>
                         </div>
                     </CardHeader>
                     <CardContent className="p-8 space-y-6 text-slate-900">
