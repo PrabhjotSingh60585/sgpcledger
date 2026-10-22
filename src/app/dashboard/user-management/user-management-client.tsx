@@ -530,8 +530,11 @@ export function UserManagementClient() {
         ));
 
       const isPrincipalAcc = !isSuper && !isAdminAcc && u.role === 'principal';
+      const isHeadOfficeAcc = !isSuper && !isAdminAcc && !isBranchAcc && !isPrincipalAcc && u.role === 'head_office';
+      const isExecutiveAcc = !isSuper && ['executive', 'secretary_education', 'assistant_director'].includes(String(u.role || '').toLowerCase());
+      const isStudentAcc = !isSuper && String(u.role || '').toLowerCase() === 'student';
 
-      const resolvedSystemRole: 'superadmin' | 'admin' | 'branch' | 'principal' | 'user' = isSuper
+      const resolvedSystemRole: 'superadmin' | 'admin' | 'branch' | 'principal' | 'head_office' | 'executive' | 'assistant_director' | 'secretary_education' | 'student' | 'user' = isSuper
         ? 'superadmin'
         : isAdminAcc
         ? 'admin'
@@ -539,15 +542,21 @@ export function UserManagementClient() {
         ? 'branch'
         : isPrincipalAcc
         ? 'principal'
+        : isHeadOfficeAcc
+        ? 'head_office'
+        : isExecutiveAcc
+        ? String(u.role).toLowerCase() as 'executive' | 'assistant_director' | 'secretary_education'
+        : isStudentAcc
+        ? 'student'
         : 'user';
 
       const displayRoleTitle = isSuper
         ? 'Developer (Root Authority)'
-        : u.role === 'executive'
+        : ['executive', 'secretary_education'].includes(String(u.role || '').toLowerCase())
         ? 'Secretary Education'
         : u.role === 'assistant_director'
         ? 'Assistant Director'
-        : u.role === 'head_office'
+        : isHeadOfficeAcc
         ? 'Head Office'
         : isAdminAcc
         ? 'Auditor'
@@ -555,6 +564,8 @@ export function UserManagementClient() {
         ? 'Branch Desk Manager'
         : isPrincipalAcc
         ? 'Principal'
+        : isStudentAcc
+        ? 'Student / Parent Portal'
         : u.designation || u.staffCategory || 'Staff Member';
 
       return {
