@@ -489,6 +489,19 @@ export function UserManagementClient() {
       });
     });
 
+    if (isAdmin && !Array.from(directoryUsers.values()).some((user) => String(user.email || '').trim().toLowerCase() === 'babaajapalsingh@gmail.com')) {
+      directoryUsers.set('babaajapalsingh-branch-uid', {
+        uid: 'babaajapalsingh-branch-uid',
+        displayName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        email: 'babaajapalsingh@gmail.com',
+        role: 'branch',
+        designation: 'Branch Desk Manager',
+        branchName: 'Baba Ajapal Singh Khalsa Public School, Nabha',
+        branchId: 'babaajapalsingh@gmail.com',
+        status: 'active',
+      });
+    }
+
     let list = Array.from(directoryUsers.values()).map(u => {
       const cleanUEmail = (u.email || '').toLowerCase().trim();
       const isDesignatedBranch = cleanUEmail === 'babaajapalsingh@gmail.com';

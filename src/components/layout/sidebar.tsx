@@ -771,6 +771,7 @@ export function AppSidebar() {
   ];
 
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
+    if (cleanEmail === 'babaajapalsingh@gmail.com' && (href === '/dashboard/user-management' || featureId === 'user_permissions')) return null;
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
     const empId = currentUserProfile?.employeeId;

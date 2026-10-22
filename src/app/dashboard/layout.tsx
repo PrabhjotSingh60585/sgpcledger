@@ -152,6 +152,8 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
     const role = String(currentUserProfile?.role || currentUserRole || '').toLowerCase();
     const isBranchAccount = role === 'branch' || role === 'branch_manager';
+    const isRestrictedBabaBranch = String(currentUser?.email || currentUserProfile?.email || '').trim().toLowerCase() === 'babaajapalsingh@gmail.com';
+    if (isRestrictedBabaBranch && staffSlideForRoute === 'user_permissions') return true;
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
     const empId = currentUserProfile?.employeeId;
