@@ -36,17 +36,17 @@ export default function LoginLandingPage() {
       {/* Dynamic Professional Live Background - Amber Theme */}
       <div className="fixed inset-0 z-0 flex items-center justify-center pointer-events-none overflow-hidden">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,#1e1105_0%,#020813_80%)] opacity-80" />
-        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-orange-600/15 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '8s' }} />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-amber-600/15 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '10s' }} />
-        <div className="absolute top-[40%] right-[20%] w-[40%] h-[40%] bg-rose-600/10 blur-[120px] rounded-full mix-blend-screen animate-pulse" style={{ animationDuration: '12s' }} />
+        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-orange-600/15 blur-[72px] rounded-full mix-blend-screen motion-safe:animate-pulse motion-reduce:animate-none" style={{ animationDuration: '8s' }} />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-amber-600/15 blur-[72px] rounded-full mix-blend-screen motion-safe:animate-pulse motion-reduce:animate-none" style={{ animationDuration: '10s' }} />
+        <div className="absolute top-[40%] right-[20%] w-[40%] h-[40%] bg-rose-600/10 blur-[72px] rounded-full mix-blend-screen motion-safe:animate-pulse motion-reduce:animate-none" style={{ animationDuration: '12s' }} />
         
         {/* Animated Grid lines */}
         <div className="absolute inset-0 bg-[linear-gradient(to_right,#ffffff03_1px,transparent_1px),linear-gradient(to_bottom,#ffffff03_1px,transparent_1px)] bg-[size:64px_64px] pointer-events-none opacity-50" />
 
         {/* Floating Abstract Icons for "Live Background" Feel */}
-        <Landmark className="absolute top-[15%] right-[15%] w-32 h-32 text-orange-500/5 -rotate-12 animate-[bounce_10s_ease-in-out_infinite]" />
-        <Layers className="absolute bottom-[20%] left-[10%] w-40 h-40 text-amber-500/5 rotate-12 animate-[bounce_12s_ease-in-out_infinite]" />
-        <ShieldCheck className="absolute top-[40%] left-[5%] w-24 h-24 text-rose-500/5 -rotate-6 animate-[bounce_8s_ease-in-out_infinite]" />
+        <Landmark className="absolute top-[15%] right-[15%] w-32 h-32 text-orange-500/5 -rotate-12 motion-safe:animate-[bounce_10s_ease-in-out_infinite] motion-reduce:animate-none" />
+        <Layers className="absolute bottom-[20%] left-[10%] w-40 h-40 text-amber-500/5 rotate-12 motion-safe:animate-[bounce_12s_ease-in-out_infinite] motion-reduce:animate-none" />
+        <ShieldCheck className="absolute top-[40%] left-[5%] w-24 h-24 text-rose-500/5 -rotate-6 motion-safe:animate-[bounce_8s_ease-in-out_infinite] motion-reduce:animate-none" />
       </div>
 
       {/* Top Institutional Header Navbar */}
@@ -114,11 +114,11 @@ export default function LoginLandingPage() {
               const Icon = portal.icon;
               return (
                 <Link key={roleKey} href={`/login/${roleKey}`}>
-                  <div className="h-full p-7 rounded-[2.5rem] bg-white/5 backdrop-blur-md text-white shadow-2xl border border-white/10 hover:bg-white/10 hover:border-sky-500/50 hover:shadow-sky-500/10 transition-all duration-300 cursor-pointer flex flex-col justify-between group hover:-translate-y-1.5 relative overflow-hidden">
+                  <div className="h-full p-7 rounded-[2.5rem] bg-white/5 backdrop-blur-md text-white shadow-2xl border border-white/10 hover:bg-white/10 hover:border-sky-500/50 hover:shadow-sky-500/10 transition-all duration-200 motion-reduce:transition-none cursor-pointer flex flex-col justify-between group hover:-translate-y-1.5 motion-reduce:hover:translate-y-0 relative overflow-hidden">
                     <div className="absolute inset-0 bg-gradient-to-br opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none -z-10" style={{ backgroundImage: `linear-gradient(to bottom right, var(--tw-gradient-stops))` }} />
                     <div className="space-y-4 relative z-10">
                       <div className="flex items-center justify-between">
-                        <div className={cn("h-14 w-14 rounded-2xl flex items-center justify-center group-hover:scale-110 transition-transform", portal.bgAccent)}>
+                        <div className={cn("h-14 w-14 rounded-2xl flex items-center justify-center group-hover:scale-105 transition-transform duration-200 motion-reduce:transition-none", portal.bgAccent)}>
                           <Icon className="h-7 w-7 text-white" />
                         </div>
                         <Badge className={cn("font-black text-[10px] uppercase px-3 py-1 rounded-full border-none", portal.badgeColor)}>
@@ -174,9 +174,9 @@ export default function LoginLandingPage() {
             {EXTENDED_FEATURES.map((feat, idx) => {
               const Icon = feat.icon;
               return (
-                <div key={idx} className="group relative p-6 rounded-3xl bg-slate-800/50 border border-white/5 hover:bg-slate-800/90 hover:border-orange-500/30 transition-all duration-300 flex flex-col h-full shadow-lg hover:shadow-orange-500/5 hover:-translate-y-1">
+                <div key={idx} className="group relative p-6 rounded-3xl bg-slate-800/50 border border-white/5 hover:bg-slate-800/90 hover:border-orange-500/30 transition-all duration-200 motion-reduce:transition-none flex flex-col h-full shadow-lg hover:shadow-orange-500/5 hover:-translate-y-1 motion-reduce:hover:translate-y-0">
                   <div className="flex items-center justify-between mb-4">
-                    <div className="h-12 w-12 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-center group-hover:scale-110 transition-transform shadow-inner group-hover:border-orange-500/40">
+                    <div className="h-12 w-12 rounded-xl bg-slate-950 border border-white/10 flex items-center justify-center group-hover:scale-105 transition-transform duration-200 motion-reduce:transition-none shadow-inner group-hover:border-orange-500/40">
                       <Icon className="h-5 w-5 text-orange-400" />
                     </div>
                     {feat.isAdvanced ? (
