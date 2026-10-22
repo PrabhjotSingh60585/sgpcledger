@@ -70,7 +70,7 @@ export function DeviceIpTracker() {
     toast({
       title: enforce ? 'Hardware Device Restriction ENFORCED 🔒' : 'Device Restriction Relaxed 🔓',
       description: enforce
-        ? 'Only authorized Device IDs & MAC addresses in this registry will be allowed to log into SGPC LedgerLink.'
+        ? 'Only authorized Device IDs & MAC addresses in this registry will be allowed to log into SGPC Ledger.'
         : 'All devices can log into the platform with valid credentials.',
     });
   };
