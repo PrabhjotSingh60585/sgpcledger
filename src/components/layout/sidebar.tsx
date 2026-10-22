@@ -819,7 +819,7 @@ export function AppSidebar() {
       // Granular boundaries apply to mapped operational modules. Slide-only modules are
       // governed by explicit Admin/Branch slide assignments below.
       const boundaryModule = GRANULAR_SYSTEM_MODULES.find((module) => module.featureId === featureId);
-      if (boundaryModule && effectiveBoundary) {
+      if (boundaryModule && effectiveBoundary && !isBranch) {
         // Missing saved boundary means the Admin has not customized a ceiling yet.
         // Do not treat that absence as an explicit deny; explicit slide grants below
         // still control Branch visibility, and a saved boundary can revoke Read.

@@ -186,7 +186,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       }
     }
     const module = GRANULAR_SYSTEM_MODULES.find((item) => item.featureId === staffSlideForRoute);
-    if (module && effectiveBoundary) {
+    if (module && effectiveBoundary && !isBranchAccount) {
       const moduleBoundary = effectiveBoundary[module.id] || effectiveBoundary[staffSlideForRoute];
       if (!moduleBoundary || !Object.values(moduleBoundary).some((permission: any) => permission?.read === true)) {
         return true;
