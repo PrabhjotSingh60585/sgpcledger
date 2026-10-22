@@ -3,6 +3,7 @@ import { openai, isOpenAIConfigured, DEFAULT_OPENAI_MODEL } from "@/lib/openai";
 import { collection, query, where, getDocs, setDoc, doc } from "firebase/firestore";
 import { firestore } from "@/firebase/firebase";
 import { v4 as uuidv4 } from 'uuid';
+import { generateLocalAiReply } from '@/lib/local-ai';
 
 // In-memory rate limiting map: per IP/user, max 30 requests per minute
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -182,6 +183,27 @@ export async function POST(req: Request) {
                 });
             } catch (openAiErr) {
                 console.warn("OpenAI API call failed, activating local fallback:", openAiErr);
+            }
+        }
+
+        if (!isOpenAIConfigured) {
+            const localMessages = openAiMessages
+                .filter(message => typeof message.content === 'string')
+                .map(message => ({
+                    role: message.role as 'system' | 'user' | 'assistant',
+                    content: message.content as string,
+                }));
+            const localReply = await generateLocalAiReply(localMessages);
+            if (localReply) {
+                const readable = new ReadableStream({
+                    start(controller) {
+                        controller.enqueue(encoder.encode(localReply));
+                        controller.close();
+                    },
+                });
+                return new Response(readable, {
+                    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                });
             }
         }
 
