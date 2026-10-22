@@ -540,7 +540,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
   const handleOpenMailDialog = (letter: DispatchLetter) => {
     setMailLetter(letter);
     setMailSubject(`Official Correspondence: ${letter.subject}`);
-    setMailBody(`Dear Sir/Madam,\n\nPlease find attached the official correspondence Ref. No. ${letter.dispatchNo} dated ${format(new Date(letter.date), 'dd/MM/yyyy')} regarding "${letter.subject}".\n\nRegards,\nLedgerLink Admin`);
+    setMailBody(`Dear Sir/Madam,\n\nPlease find attached the official correspondence Ref. No. ${letter.dispatchNo} dated ${format(new Date(letter.date), 'dd/MM/yyyy')} regarding "${letter.subject}".\n\nRegards,\nSGPC Ledger Admin`);
     setMailTo('');
     setMailDialogOpen(true);
   };
