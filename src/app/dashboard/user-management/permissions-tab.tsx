@@ -408,9 +408,10 @@ export function UserPermissionsSheet({
   }, [branchPermissionBoundaries, user.branchId, user.branchCode, currentUserProfile]);
 
   // Is target user a teaching staff member?
+  const isStudentPortal = String(user.role || '').toLowerCase() === 'student';
   const isTeacher = React.useMemo(() => {
-    return isTeachingStaff(user.designation || user.role);
-  }, [user.designation, user.role]);
+    return isStudentPortal || isTeachingStaff(user.designation || user.role);
+  }, [isStudentPortal, user.designation, user.role]);
 
   // Sync state when sheet opens
   React.useEffect(() => {
@@ -622,7 +623,7 @@ export function UserPermissionsSheet({
                   )}
                 </div>
                 <p className="text-[10px] text-muted-foreground uppercase font-black tracking-widest">
-                  {user.designation || 'Staff Member'} • Read/Write/Edit Matrix Active
+                  {isStudentPortal ? 'Student Portal Account' : (user.designation || 'Staff Member')} • Read/Write/Edit Matrix Active
                 </p>
               </div>
             </div>
@@ -673,7 +674,7 @@ export function UserPermissionsSheet({
             </div>
           </div>
 
-          <div className="pt-4 flex items-center justify-between gap-3">
+          {!isStudentPortal && <div className="pt-4 flex items-center justify-between gap-3">
             <div className="w-full">
               <Label className="text-[10px] uppercase font-black tracking-wider text-muted-foreground block mb-1">
                 Quick Apply Preset
@@ -692,20 +693,26 @@ export function UserPermissionsSheet({
                 </SelectContent>
               </Select>
             </div>
-          </div>
+          </div>}
 
-          <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="pt-4">
-            <TabsList className="grid grid-cols-2 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
-              <TabsTrigger value="granular" className="rounded-lg text-xs font-black gap-1.5 data-[state=checked]:bg-white data-[state=checked]:shadow-sm">
-                <Sliders className="h-3.5 w-3.5 text-primary" />
-                <span>Read / Write / Edit Matrix</span>
-              </TabsTrigger>
-              <TabsTrigger value="duties" className="rounded-lg text-xs font-black gap-1.5 data-[state=checked]:bg-white data-[state=checked]:shadow-sm">
-                <ClipboardList className="h-3.5 w-3.5 text-primary" />
-                <span>Operational Duties ({summary.activeCount})</span>
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          {isStudentPortal ? (
+            <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-3 text-xs font-semibold text-blue-900">
+              Student Portal Access — Branch may configure the student's available academic and dashboard modules. Parent passcodes are issued separately in Students Management.
+            </div>
+          ) : (
+            <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="pt-4">
+              <TabsList className="grid grid-cols-2 rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
+                <TabsTrigger value="granular" className="rounded-lg text-xs font-black gap-1.5 data-[state=checked]:bg-white data-[state=checked]:shadow-sm">
+                  <Sliders className="h-3.5 w-3.5 text-primary" />
+                  <span>Read / Write / Edit Matrix</span>
+                </TabsTrigger>
+                <TabsTrigger value="duties" className="rounded-lg text-xs font-black gap-1.5 data-[state=checked]:bg-white data-[state=checked]:shadow-sm">
+                  <ClipboardList className="h-3.5 w-3.5 text-primary" />
+                  <span>Operational Duties ({summary.activeCount})</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )}
         </SheetHeader>
 
         <ScrollArea className="flex-1 p-6">
@@ -980,7 +987,7 @@ export default function PermissionsTab() {
         u.role === 'branch_manager' || u.role === 'principal'
       );
     } else if (isBranchController) {
-      list = list.filter((u) => ['user', 'staff'].includes(String(u.role || '').toLowerCase()));
+      list = list.filter((u) => ['user', 'staff', 'student'].includes(String(u.role || '').toLowerCase()));
     }
 
     // Branch role strictly controls ONLY its own branch users!
@@ -1015,7 +1022,7 @@ export default function PermissionsTab() {
       const branchCode = currentUserProfile?.branchCode?.trim().toUpperCase();
       list = list.filter(
         (u) =>
-          ['user', 'staff'].includes(String(u.role || '').toLowerCase()) &&
+          ['user', 'staff', 'student'].includes(String(u.role || '').toLowerCase()) &&
           (teamMemberOnlyIds.has(u.uid) ||
             matchesBranchContext(u.branchId) ||
             matchesBranchContext(u.branchCode) ||
