@@ -736,7 +736,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     return query(
       collection(db, 'users'),
       where('branchCode', '==', branchCode),
-      where('role', 'in', ['user', 'staff'])
+      where('role', 'in', ['user', 'staff', 'student'])
     );
   }, [db, isBranch, currentUserProfile?.branchCode]);
   const { data: branchCodeUsersData } = useCollection<UserProfile>(branchCodeUsersCollection);
