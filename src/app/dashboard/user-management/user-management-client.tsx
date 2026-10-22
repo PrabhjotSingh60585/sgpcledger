@@ -962,7 +962,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               <Users className="h-3.5 w-3.5" />
               <span>User Directory</span>
             </TabsTrigger>
-            {(isAdmin || isBranch) && (
+            {(isAdmin || isBranch || isSuperAdmin) && (
               <TabsTrigger
                 value="permissions"
                 className="flex-1 min-w-[125px] flex items-center justify-center gap-2 h-9 px-3 rounded-xl text-xs font-black transition-all data-[state=active]:bg-white dark:data-[state=active]:bg-slate-900 data-[state=active]:text-primary data-[state=active]:shadow-sm"
