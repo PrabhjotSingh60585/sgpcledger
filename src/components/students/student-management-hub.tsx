@@ -98,7 +98,7 @@ export function StudentManagementHub() {
   const [siblingSaveState, setSiblingSaveState] = React.useState('');
 
   const isAdmin = currentUserRole === 'admin' || (currentUserRole as string) === 'superadmin';
-  const isBranch = currentUserRole === 'branch';
+  const isBranch = currentUserRole === 'branch' || (currentUserRole as string) === 'branch_manager';
 
   const userUid = currentUser?.uid;
   const targetEmpId = currentUserProfile?.linkedEmployeeDocId || currentUserProfile?.employeeId;
