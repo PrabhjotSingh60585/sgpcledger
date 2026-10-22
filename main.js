@@ -1740,8 +1740,8 @@ function createWindow() {
   loadEnvironmentVariables();
   setupBiometricStorage();
 
-  const isDev = process.env.NODE_ENV === 'development';
-  const port = process.env.PORT ? parseInt(process.env.PORT, 10) : isDev ? 3000 : 34567;
+  const isDev = !app.isPackaged && process.env.NODE_ENV === 'development';
+  const port = isDev ? (process.env.PORT ? parseInt(process.env.PORT, 10) : 3000) : 34567;
   process.env.PORT = String(port);
 
   // 1. Create main window with elegant dark background matching the web theme
