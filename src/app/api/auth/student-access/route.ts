@@ -1,9 +1,18 @@
 import { NextResponse } from 'next/server';
-import { randomBytes } from 'node:crypto';
+import {
+  randomBytes,
+  randomInt,
+  scryptSync,
+  timingSafeEqual,
+} from 'node:crypto';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 
 function cleanCode(value: unknown) {
   return String(value || '').trim().toUpperCase();
+}
+
+function cleanIdentity(value: unknown) {
+  return String(value || '').normalize('NFKC').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('en-US');
 }
 
 function authEmail(studentId: string) {
@@ -11,20 +20,70 @@ function authEmail(studentId: string) {
 }
 
 async function findStudent(db: any, code: string) {
-  for (const field of ['studentAccessCode', 'portalAccessCode', 'accessCode', 'admissionNo']) {
+  // Never treat a publicly guessable admission number as an access credential.
+  for (const field of ['studentAccessCode', 'portalAccessCode', 'accessCode']) {
     const snap = await db.collection('students').where(field, '==', code).limit(1).get();
     if (!snap.empty) return snap.docs[0];
   }
   const all = await db.collection('students').limit(5000).get();
-  return all.docs.find((doc: any) => {
-    const data = doc.data() || {};
-    return [data.studentAccessCode, data.portalAccessCode, data.accessCode, data.admissionNo]
+  return all.docs.find((studentDoc: any) => {
+    const data = studentDoc.data() || {};
+    return [data.studentAccessCode, data.portalAccessCode, data.accessCode]
       .some((value) => cleanCode(value) === code);
   }) || null;
 }
 
-function validPassword(password: unknown) {
-  return typeof password === 'string' && password.length >= 8 && password.length <= 128;
+function makeParentPasscode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({ length: 8 }, () => alphabet[randomInt(0, alphabet.length)]).join('');
+}
+
+function hashPasscode(passcode: string, salt = randomBytes(16).toString('hex')) {
+  return {
+    salt,
+    hash: scryptSync(passcode, salt, 64).toString('hex'),
+  };
+}
+
+function passcodeMatches(passcode: string, salt: string, expectedHash: string) {
+  const actual = scryptSync(passcode, salt, 64);
+  const expected = Buffer.from(expectedHash, 'hex');
+  return expected.length === actual.length && timingSafeEqual(actual, expected);
+}
+
+function makeAccessCode(student: any) {
+  const branch = String(student.branchId || 'BRANCH').replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase() || 'BRANCH';
+  const random = randomBytes(5).toString('hex').slice(0, 8).toUpperCase();
+  return `STU-${branch}-${random}`;
+}
+
+async function resolveClassName(db: any, student: any) {
+  if (student.className || student.currentClass) return String(student.className || student.currentClass);
+  if (student.classId) {
+    const snap = await db.collection('class_fees').doc(String(student.classId)).get();
+    if (snap.exists) {
+      const data = snap.data() || {};
+      return String(data.name || data.className || student.classId);
+    }
+  }
+  return String(student.classId || '');
+}
+
+function identityMatches(input: unknown, expected: unknown) {
+  return cleanIdentity(input) !== '' && cleanIdentity(input) === cleanIdentity(expected);
+}
+
+async function authenticateStaff(request: Request, db: any, adminAuth: any) {
+  const token = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '');
+  if (!token) return { error: 'Authentication required.', status: 401 };
+  const decoded = await adminAuth.verifyIdToken(token);
+  const profileSnap = await db.collection('users').doc(decoded.uid).get();
+  const profile = profileSnap.exists ? profileSnap.data() || {} : {};
+  if (!['admin', 'superadmin', 'super-admin', 'branch', 'branch_manager'].includes(String(profile.role || '')) ||
+      ['deleted', 'suspended'].includes(String(profile.status || 'active'))) {
+    return { error: 'Only authorized Admin or Branch staff can issue parent portal credentials.', status: 403 };
+  }
+  return { decoded, profile };
 }
 
 export async function POST(request: Request) {
@@ -32,13 +91,181 @@ export async function POST(request: Request) {
     const body = await request.json().catch(() => ({}));
     const db = getAdminDb();
     const adminAuth = getAdminAuth();
-    if (!db || !adminAuth) return NextResponse.json({ error: 'Student access service is unavailable.' }, { status: 503 });
+    if (!db || !adminAuth) {
+      return NextResponse.json({ error: 'Student access service is unavailable.' }, { status: 503 });
+    }
 
+    // Staff-only action: create access codes and one-time-display parent passcodes.
+    if (body.action === 'issue-passcodes') {
+      const staff = await authenticateStaff(request, db, adminAuth);
+      if ('error' in staff) return NextResponse.json({ error: staff.error }, { status: staff.status });
+      const studentIds = Array.isArray(body.studentIds)
+        ? [...new Set(body.studentIds.filter((id: unknown) => typeof id === 'string' && id.length > 0))].slice(0, 300)
+        : [];
+      if (!studentIds.length) return NextResponse.json({ error: 'Select at least one student.' }, { status: 400 });
+
+      const records = [];
+      for (const studentId of studentIds) {
+        const studentRef = db.collection('students').doc(studentId);
+        const studentSnap = await studentRef.get();
+        if (!studentSnap.exists) continue;
+        const student = studentSnap.data() || {};
+        const role = String(staff.profile.role || '');
+        if (!['admin', 'superadmin', 'super-admin'].includes(role)) {
+          const allowedBranchIds = [
+            staff.profile.branchId,
+            staff.profile.branchCode,
+            staff.decoded.uid,
+          ].filter(Boolean).map((value: unknown) => String(value).toLowerCase());
+          if (!allowedBranchIds.includes(String(student.branchId || '').toLowerCase())) {
+            return NextResponse.json({ error: 'You can issue credentials only for students in your assigned branch.' }, { status: 403 });
+          }
+        }
+        if (String(student.status || 'Active').toLowerCase() !== 'active') continue;
+
+        const accessCode = cleanCode(student.studentAccessCode) || makeAccessCode(student);
+        const parentPasscode = makeParentPasscode();
+        const hashed = hashPasscode(parentPasscode);
+        await db.collection('student_portal_secrets').doc(studentId).set({
+          studentId,
+          branchId: student.branchId || '',
+          passcodeSalt: hashed.salt,
+          passcodeHash: hashed.hash,
+          updatedAt: new Date().toISOString(),
+        });
+        await studentRef.set({
+          studentAccessCode: accessCode,
+          parentPasscodeSet: true,
+          portalCredentialsUpdatedAt: new Date().toISOString(),
+        }, { merge: true });
+        records.push({
+          studentId,
+          studentName: String(student.name || ''),
+          fatherName: String(student.fatherName || ''),
+          className: await resolveClassName(db, student),
+          section: String(student.section || ''),
+          admissionNo: String(student.admissionNo || ''),
+          branchName: String(student.branchName || staff.profile.branchName || ''),
+          accessCode,
+          parentPasscode,
+        });
+      }
+      return NextResponse.json({ success: true, records });
+    }
+
+    // Step 2: validate identity details after the parent has entered the access code.
+    if (body.action === 'verify-details') {
+      const code = cleanCode(body.code);
+      if (code.length < 8 || code.length > 80) {
+        return NextResponse.json({ error: 'Enter a valid access code and check the details.' }, { status: 400 });
+      }
+      const studentDoc = await findStudent(db, code);
+      if (!studentDoc) {
+        return NextResponse.json({ error: 'The access code or student details could not be verified.' }, { status: 400 });
+      }
+      const student = studentDoc.data() || {};
+      if (String(student.status || 'Active').toLowerCase() !== 'active') {
+        return NextResponse.json({ error: 'The access code or student details could not be verified.' }, { status: 400 });
+      }
+      const className = await resolveClassName(db, student);
+      const classMatches = identityMatches(body.className, className) ||
+        identityMatches(body.className, student.classId) ||
+        identityMatches(body.className, student.currentClass);
+      const verified = identityMatches(body.studentName, student.name) &&
+        identityMatches(body.fatherName, student.fatherName) &&
+        classMatches;
+      if (!verified) {
+        return NextResponse.json({ error: 'The access code or student details could not be verified. Check the details or contact your school.' }, { status: 400 });
+      }
+
+      const challengeId = randomBytes(24).toString('hex');
+      const now = Date.now();
+      await db.collection('student_portal_challenges').doc(challengeId).set({
+        studentId: studentDoc.id,
+        createdAtMs: now,
+        expiresAtMs: now + 5 * 60 * 1000,
+        attempts: 0,
+        verified: true,
+      });
+      return NextResponse.json({ success: true, challengeId, expiresInSeconds: 300 });
+    }
+
+    // Step 3: verify the separate parent passcode and only then create a session.
+    if (body.action === 'verify-passcode') {
+      const challengeId = String(body.challengeId || '');
+      const passcode = String(body.passcode || '').trim().toUpperCase();
+      if (!/^[A-HJ-NP-Z2-9]{8}$/.test(passcode) || !/^[a-f0-9]{48}$/.test(challengeId)) {
+        return NextResponse.json({ error: 'Enter the 8-character parent passcode.' }, { status: 400 });
+      }
+      const challengeRef = db.collection('student_portal_challenges').doc(challengeId);
+      const challengeSnap = await challengeRef.get();
+      if (!challengeSnap.exists) return NextResponse.json({ error: 'Verification expired. Start again.' }, { status: 400 });
+      const challenge = challengeSnap.data() || {};
+      if (challenge.verified !== true || Number(challenge.expiresAtMs || 0) < Date.now()) {
+        await challengeRef.delete().catch(() => undefined);
+        return NextResponse.json({ error: 'Verification expired. Start again.' }, { status: 400 });
+      }
+      if (Number(challenge.attempts || 0) >= 5) {
+        await challengeRef.delete().catch(() => undefined);
+        return NextResponse.json({ error: 'Too many attempts. Start verification again.' }, { status: 429 });
+      }
+
+      const secretSnap = await db.collection('student_portal_secrets').doc(String(challenge.studentId)).get();
+      const secret = secretSnap.exists ? secretSnap.data() || {} : {};
+      const valid = Boolean(secret.passcodeHash && secret.passcodeSalt) &&
+        passcodeMatches(passcode, String(secret.passcodeSalt || ''), String(secret.passcodeHash || ''));
+      if (!valid) {
+        await challengeRef.set({ attempts: Number(challenge.attempts || 0) + 1 }, { merge: true });
+        return NextResponse.json({ error: 'Parent passcode is incorrect.' }, { status: 401 });
+      }
+
+      const studentId = String(challenge.studentId);
+      const studentRef = db.collection('students').doc(studentId);
+      const studentSnap = await studentRef.get();
+      if (!studentSnap.exists || String(studentSnap.data()?.status || 'Active').toLowerCase() !== 'active') {
+        await challengeRef.delete().catch(() => undefined);
+        return NextResponse.json({ error: 'This student account is inactive.' }, { status: 403 });
+      }
+      const student = studentSnap.data() || {};
+      const email = authEmail(studentId);
+      let authUser: any;
+      try {
+        authUser = await adminAuth.getUserByEmail(email);
+      } catch (error: any) {
+        if (error?.code !== 'auth/user-not-found') throw error;
+        authUser = await adminAuth.createUser({
+          email,
+          password: randomBytes(32).toString('hex'),
+          displayName: student.name || student.admissionNo || 'Student',
+        });
+      }
+      const userRef = db.collection('users').doc(authUser.uid);
+      await userRef.set({
+        uid: authUser.uid,
+        role: 'student',
+        email,
+        studentId,
+        studentName: student.name || '',
+        admissionNo: student.admissionNo || '',
+        branchId: student.branchId || '',
+        branchName: student.branchName || '',
+        status: 'active',
+        // Parent passcode is the portal credential; do not force a separate password setup.
+        studentPasswordSet: true,
+        mustSetStudentPassword: false,
+        parentPasscodeVerifiedAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }, { merge: true });
+      await studentRef.set({ portalUserId: authUser.uid }, { merge: true });
+      const customToken = await adminAuth.createCustomToken(authUser.uid, { role: 'student', studentId });
+      await challengeRef.delete().catch(() => undefined);
+      return NextResponse.json({ success: true, customToken });
+    }
+
+    // Kept for authenticated sessions that use the optional dashboard password workflow.
     if (body.action === 'set-password') {
-      const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+      const token = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '');
       if (!token) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
-      if (!validPassword(body.password)) return NextResponse.json({ error: 'Password must be 8 to 128 characters.' }, { status: 400 });
-
       const decoded = await adminAuth.verifyIdToken(token);
       const userRef = db.collection('users').doc(decoded.uid);
       const userSnap = await userRef.get();
@@ -46,69 +273,19 @@ export async function POST(request: Request) {
       if (profile.role !== 'student' || !profile.studentId) {
         return NextResponse.json({ error: 'Student profile is not valid.' }, { status: 403 });
       }
-
-      await adminAuth.updateUser(decoded.uid, { password: body.password });
+      const password = body.password;
+      if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+        return NextResponse.json({ error: 'Password must be 8 to 128 characters.' }, { status: 400 });
+      }
+      await adminAuth.updateUser(decoded.uid, { password });
       await userRef.set({ studentPasswordSet: true, mustSetStudentPassword: false, passwordUpdatedAt: new Date().toISOString() }, { merge: true });
       await db.collection('students').doc(profile.studentId).set({ portalPasswordSet: true, portalUserId: decoded.uid }, { merge: true });
       return NextResponse.json({ success: true });
     }
 
-    const code = cleanCode(body.code);
-    if (code.length < 4) return NextResponse.json({ error: 'Enter the student access code issued by your branch.' }, { status: 400 });
-    const studentDoc = await findStudent(db, code);
-    if (!studentDoc) return NextResponse.json({ error: 'Student access code was not found.' }, { status: 404 });
-
-    const student = studentDoc.data() || {};
-    if (String(student.status || 'Active').toLowerCase() !== 'active') {
-      return NextResponse.json({ error: 'This student access code is inactive.' }, { status: 403 });
-    }
-
-    const email = authEmail(studentDoc.id);
-    let authUser: any;
-    try {
-      authUser = await adminAuth.getUserByEmail(email);
-    } catch (error: any) {
-      if (error?.code !== 'auth/user-not-found') throw error;
-      authUser = await adminAuth.createUser({
-        email,
-        password: randomBytes(32).toString('hex'),
-        displayName: student.name || student.admissionNo || 'Student',
-      });
-    }
-
-    const userRef = db.collection('users').doc(authUser.uid);
-    const existingUserSnap = await userRef.get();
-    const existingUser = existingUserSnap.exists ? existingUserSnap.data() || {} : {};
-    if (existingUser.role && existingUser.role !== 'student') {
-      return NextResponse.json({ error: 'This access code is linked to a non-student account.' }, { status: 403 });
-    }
-
-    await userRef.set({
-      uid: authUser.uid,
-      role: 'student',
-      email,
-      studentId: studentDoc.id,
-      studentName: student.name || '',
-      admissionNo: student.admissionNo || '',
-      branchId: student.branchId || '',
-      branchName: student.branchName || '',
-      status: 'active',
-      mustSetStudentPassword: existingUser.studentPasswordSet !== true,
-      studentPasswordSet: existingUser.studentPasswordSet === true,
-      accessCode: code,
-      updatedAt: new Date().toISOString(),
-    }, { merge: true });
-    await studentDoc.ref.set({ studentAccessCode: student.studentAccessCode || code, portalUserId: authUser.uid }, { merge: true });
-
-    if (existingUser.studentPasswordSet === true) {
-      return NextResponse.json({ success: true, email });
-    }
-
-    const customToken = await adminAuth.createCustomToken(authUser.uid, { role: 'student', studentId: studentDoc.id });
-    return NextResponse.json({ success: true, customToken, needsPasswordSetup: true });
+    return NextResponse.json({ error: 'Unsupported student access action.' }, { status: 400 });
   } catch (error: any) {
     console.error('[student-access]', error);
-    return NextResponse.json({ error: error?.message || 'Unable to verify student access code.' }, { status: 500 });
+    return NextResponse.json({ error: 'Unable to complete student portal verification. Please try again.' }, { status: 500 });
   }
 }
-
