@@ -38,7 +38,8 @@ import { Badge } from '@/components/ui/badge';
 import * as XLSX from 'xlsx';
 import Image from 'next/image';
 import { v4 as uuidv4 } from 'uuid';
-import type { AdvanceProof, BankStatementTransaction, CashBookEntry } from '@/lib/types';
+import type { AdvanceProof, BankStatementTransaction, CashBookEntry, JournalVoucher, DayBookEntry } from '@/lib/types';
+import { getStoredJournalVouchers, getStoredDayBook, saveStoredJournalVouchers, saveStoredDayBook } from '@/lib/accounts-store';
 import { useFirestore } from '@/firebase';
 import { hasPermission } from '@/lib/permission-presets';
 import { cn } from '@/lib/utils';
@@ -51,6 +52,17 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
   minimumFractionDigits: 0,
   maximumFractionDigits: 0,
 });
+
+function classifyBankNarration(description: string, isDeposit: boolean) {
+  const text = description.toLowerCase();
+  if (/salary|payroll|wages|epf|esi/.test(text)) return isDeposit ? 'Salary Recoveries & Receipts' : 'Salary & Wages';
+  if (/fee|tuition|admission|student/.test(text)) return isDeposit ? 'Tuition & College Admission Fees' : 'Student Refunds & Concessions';
+  if (/langar|grocery|ration|kitchen|food/.test(text)) return 'Langar & Kitchen Supplies';
+  if (/electric|power|bijli|water|utility/.test(text)) return 'Utilities & Power Expenses';
+  if (/vendor|purchase|stationery|supply|supplier/.test(text)) return isDeposit ? 'Vendor Refunds & Recoveries' : 'Institutional Purchases & Supplies';
+  if (/donation|offering|golak|bheta/.test(text)) return 'Golak & Gurdwara Offerings';
+  return isDeposit ? 'General Institutional Receipts' : 'General Institutional Expenses';
+}
 
 function EditCashBookDialog({ entry }: { entry: CashBookEntry }) {
     const { updateCashBookEntry } = useData();
@@ -346,6 +358,65 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 fileReference: uploadedFileUrl || '', periodStartDate: new Date(startDate).toISOString(), periodEndDate: new Date(endDate).toISOString(), startingBalance: 0, endingBalance: transactions.reduce((sum, t) => sum + t.amount, 0),
                 status: 'Processed'
             }, transactions);
+
+            const existingCashRefs = new Set((cashBookEntries || []).map(entry => entry.internalReference).filter(Boolean));
+            const journalVouchers = getStoredJournalVouchers();
+            const dayBookEntries = getStoredDayBook();
+            const bankName = bankDetails.find(bank => bank.id === selectedBankId)?.bankName || 'Imported Bank Account';
+            const preparedBy = currentUserProfile?.displayName || 'AI Accounts Import';
+            const newJournalVouchers: JournalVoucher[] = [];
+            const newDayBookEntries: DayBookEntry[] = [];
+
+            for (const transaction of transactions) {
+                const reference = transaction.bankReferenceNumber;
+                const automationReference = `AI-BANK:${reference}`;
+                if (existingCashRefs.has(automationReference)) continue;
+                const isDeposit = transaction.amount >= 0;
+                const amount = Math.abs(transaction.amount);
+                const accountHead = classifyBankNarration(transaction.description, isDeposit);
+                const voucherNumber = `AI-${transaction.transactionDate.slice(0, 10).replace(/-/g, '')}-${reference.slice(-6)}`;
+                const bankEntry = {
+                    id: uuidv4(),
+                    accountId: selectedBankId,
+                    accountName: bankName,
+                    accountCode: selectedBankId,
+                    debit: isDeposit ? amount : 0,
+                    credit: isDeposit ? 0 : amount,
+                    particulars: transaction.description,
+                };
+                const counterpartEntry = {
+                    id: uuidv4(),
+                    accountId: `ai-${accountHead.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                    accountName: accountHead,
+                    accountCode: 'AI-AUTO',
+                    debit: isDeposit ? 0 : amount,
+                    credit: isDeposit ? amount : 0,
+                    particulars: transaction.description,
+                };
+                newJournalVouchers.push({
+                    id: uuidv4(), voucherNumber, date: transaction.transactionDate.slice(0, 10),
+                    referenceNumber: reference, narration: `[AI Accounts] ${transaction.description}`,
+                    entries: [bankEntry, counterpartEntry], totalDebit: amount, totalCredit: amount,
+                    status: 'Draft', preparedBy, branchId: currentBranchId || undefined, createdAt: new Date().toISOString(),
+                });
+                newDayBookEntries.push({
+                    id: uuidv4(), date: transaction.transactionDate.slice(0, 10), time: new Date().toISOString().slice(11, 19),
+                    voucherNumber, voucherNo: voucherNumber, voucherType: isDeposit ? 'Receipt' : 'Payment', type: isDeposit ? 'Receipt' : 'Payment',
+                    debitAccount: isDeposit ? bankName : accountHead, creditAccount: isDeposit ? accountHead : bankName,
+                    accountHead, particulars: `[AI Accounts] ${transaction.description}`, paymentMode: 'Bank', chequeOrRefNo: reference,
+                    amount, sourceType: 'manual', sourceId: transaction.bankReferenceNumber, branchId: currentBranchId || undefined,
+                });
+                await addCashBookEntry({
+                    entryDate: transaction.transactionDate,
+                    description: `[AI Accounts] ${transaction.description}`,
+                    amount: transaction.amount,
+                    entryType: isDeposit ? 'Receipt' : 'Payment',
+                    internalReference: automationReference,
+                    reconciliationItemIds: [], proofs: [],
+                });
+            }
+            saveStoredJournalVouchers([...journalVouchers, ...newJournalVouchers]);
+            saveStoredDayBook([...dayBookEntries, ...newDayBookEntries]);
         } else {
             for (const t of stagedTransactions) {
                 await addCashBookEntry({
@@ -355,7 +426,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                 });
             }
         }
-        toast({ title: 'Saved', description: 'Records committed to ledger.' });
+        toast({ title: 'Saved & Accounted', description: stagingTarget === 'bank' ? 'Bank transactions, AI-classified vouchers, day book, and cash book records were created.' : 'Records committed to the ledger.' });
         setStagedTransactions([]); setUploadedFileUrl(null);
     } catch (error) { toast({ variant: 'destructive', title: 'Save Failed' }); } finally { setIsSaving(false); }
   };
@@ -592,7 +663,7 @@ Please suggest potential matched pairs, explain why they match, and point out an
                             <CardTitle className="text-xl font-black">
                                 {stagingTarget === 'bank' ? 'Bank Import Review' : 'Office Ledger Import'}
                             </CardTitle>
-                            <CardDescription className="text-sm font-medium">Verify imported data before committing to the registry.</CardDescription>
+                            <CardDescription className="text-sm font-medium">Verify imported data before committing. Bank imports automatically create AI-classified draft vouchers, day-book entries, and matching cash-book records.</CardDescription>
                         </div>
                         {!isAdmin && canManageBRS && (
                             <Button size="sm" className="rounded-xl font-black text-[10px] uppercase shadow-lg" onClick={addStagedRow}><Plus className="h-4 w-4 mr-2"/> Add Row</Button>
