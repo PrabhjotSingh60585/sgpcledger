@@ -1946,7 +1946,6 @@ export function ImportSalaryDialog({
                       <Input
                         id="history-start-period"
                         type="month"
-                        inputType="month"
                         value={historyStartPeriod}
                         onChange={(e) => setHistoryStartPeriod(e.target.value)}
                         className="h-10 rounded-xl bg-white dark:bg-slate-800 font-bold"
