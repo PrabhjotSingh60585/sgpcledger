@@ -34,7 +34,8 @@ import {
   Info,
   Trash2,
   BookOpen,
-  Award
+  Award,
+  Download
 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
