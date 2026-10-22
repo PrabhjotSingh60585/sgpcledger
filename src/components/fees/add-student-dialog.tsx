@@ -38,6 +38,7 @@ import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
+import { generateStudentAccessCode } from '@/lib/student-access-code';
 import { firebaseConfig } from '@/firebase/config';
 
 const studentFormSchema = z.object({
@@ -189,7 +190,7 @@ export function AddStudentDialog({
     try {
       const selectedR = transportRoutes?.find(r => r.id === data.transportRoute || r.routeName === data.transportRoute);
       const isEnrolled = data.transportRoute !== 'None' && Boolean(data.transportRoute);
-      const studentAccessCode = `STU-${String(currentUserProfile?.branchCode || currentUserProfile?.branchId || 'BRANCH').replace(/[^a-z0-9]/gi, '').slice(-6).toUpperCase()}-${String(data.admissionNo).replace(/[^a-z0-9]/gi, '').slice(-8).toUpperCase()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      const studentAccessCode = generateStudentAccessCode(currentUserProfile?.branchCode || currentUserProfile?.branchId, data.admissionNo);
       await addStudent({
         ...data,
         studentAccessCode,
