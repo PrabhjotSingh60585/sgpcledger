@@ -2,7 +2,7 @@ import { Metadata } from 'next';
 import { PermissionEditorClient } from './permission-editor-client';
 
 export const metadata: Metadata = {
-  title: 'Full-Screen Staff Permission Management | SGPC LedgerLink',
+  title: 'Full-Screen Staff Permission Management | SGPC Ledger',
   description: 'Configure granular Slide, Read, Write, and Edit permissions for staff personnel with branch scoping and boundary enforcement.',
 };
 
