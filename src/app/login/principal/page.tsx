@@ -223,16 +223,7 @@ export default function PrincipalLoginPage() {
       <div className="relative z-10 w-full max-w-[440px]">
         {/* Top Header: Official SGPC Logo + Portal Navigation */}
         <div className="flex items-center justify-between mb-6">
-          <Link href="/" className="transition-transform hover:scale-[1.02]">
-            <Logo size="sm" className="shadow-lg" />
-          </Link>
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-amber-400 text-xs font-bold uppercase tracking-wider transition-all group"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            <span>Portals</span>
-          </Link>
+          <Logo size="sm" className="shadow-lg" />
         </div>
 
         {/* Card */}
@@ -377,31 +368,6 @@ export default function PrincipalLoginPage() {
               </div>
             </form>
 
-            {/* Expanded portal directory */}
-            <div className="mt-7 pt-6 space-y-3" style={{ borderTop: '1px solid rgba(217,119,6,0.12)' }}>
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[9px] font-black uppercase tracking-[3px] text-white/35">Other login options</p>
-                <Link href="/login" className="text-[10px] font-bold text-amber-300/70 hover:text-amber-300">All portals ↗</Link>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {[
-                  { label: 'Admin / Auditor', href: '/login/admin', color: 'rgba(99,102,241,0.12)', border: 'rgba(99,102,241,0.25)', text: '#c7d2fe' },
-                  { label: 'Branch', href: '/login/branch', color: 'rgba(245,158,11,0.10)', border: 'rgba(245,158,11,0.24)', text: '#fcd34d' },
-                  { label: 'Staff', href: '/login/staff', color: 'rgba(16,185,129,0.10)', border: 'rgba(16,185,129,0.24)', text: '#6ee7b7' },
-                  { label: 'Student / Parent', href: '/login/student', color: 'rgba(59,130,246,0.10)', border: 'rgba(59,130,246,0.24)', text: '#93c5fd' },
-                  { label: 'Secretary Education', href: '/login/executive', color: 'rgba(20,184,166,0.10)', border: 'rgba(20,184,166,0.24)', text: '#5eead4' },
-                  { label: 'Assistant Director', href: '/login/assistant-director', color: 'rgba(6,182,212,0.10)', border: 'rgba(6,182,212,0.24)', text: '#67e8f9' },
-                  { label: 'Head Office', href: '/login/head-office', color: 'rgba(139,92,246,0.10)', border: 'rgba(139,92,246,0.24)', text: '#c4b5fd' },
-                  { label: 'Public Website', href: '/', color: 'rgba(255,255,255,0.04)', border: 'rgba(255,255,255,0.12)', text: '#cbd5e1' },
-                ].map((portal) => (
-                  <Link key={portal.href} href={portal.href}
-                    className="flex min-h-10 items-center justify-center rounded-xl px-2 py-2 text-center text-[9px] sm:text-[10px] font-black uppercase tracking-wide transition-colors hover:brightness-125 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 motion-reduce:transition-none"
-                    style={{ background: portal.color, border: `1px solid ${portal.border}`, color: portal.text }}>
-                    {portal.label}
-                  </Link>
-                ))}
-              </div>
-            </div>
             </div>
           </div>
         </div>
