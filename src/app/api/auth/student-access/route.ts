@@ -113,7 +113,6 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'One or more selected students could not be found. No credentials were changed.' }, { status: 404 });
       }
 
-      const activeStudents = [];
       for (const item of selectedStudents) {
         const student = item.data;
         const studentBranchKeys = [student.branchId, student.branchCode, student.branchUid]
@@ -121,16 +120,23 @@ export async function POST(request: Request) {
         if (!studentBranchKeys.some((key: string) => branchKeys.has(key))) {
           return NextResponse.json({ error: 'You can issue credentials only for students in your assigned branch. No credentials were changed.' }, { status: 403 });
         }
-        if (String(student.status || 'Active').toLowerCase() !== 'active') continue;
-        const resolvedClassName = await resolveClassName(db, student);
-        if (!String(student.name || '').trim() || !String(student.fatherName || '').trim() || !String(resolvedClassName || '').trim()) {
-          return NextResponse.json({
-            error: `Complete the student name, father's name and class for admission ${String(student.admissionNo || item.id)} before issuing credentials. No credentials were changed.`,
-          }, { status: 400 });
-        }
-        activeStudents.push({ ...item, resolvedClassName });
       }
 
+      const activeCandidates = selectedStudents.filter((item: any) => String(item.data.status || 'Active').toLowerCase() === 'active');
+      const activeStudents = await Promise.all(activeCandidates.map(async (item: any) => ({
+        ...item,
+        resolvedClassName: await resolveClassName(db, item.data),
+      })));
+      const incompleteStudent = activeStudents.find((item: any) =>
+        !String(item.data.name || '').trim() ||
+        !String(item.data.fatherName || '').trim() ||
+        !String(item.resolvedClassName || '').trim()
+      );
+      if (incompleteStudent) {
+        return NextResponse.json({
+          error: `Complete the student name, father's name and class for admission ${String(incompleteStudent.data.admissionNo || incompleteStudent.id)} before issuing credentials. No credentials were changed.`,
+        }, { status: 400 });
+      }
       if (!activeStudents.length) {
         return NextResponse.json({ error: 'No active students were eligible for portal credentials.' }, { status: 400 });
       }
