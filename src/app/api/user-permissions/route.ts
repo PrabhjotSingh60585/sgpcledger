@@ -186,7 +186,7 @@ export async function POST(req: Request) {
     if (['superadmin', 'super-admin'].includes(requestedTargetRole)) {
       return NextResponse.json({ success: false, error: 'Super Admin accounts cannot be modified through portal permissions.' }, { status: 403 });
     }
-    if (['executive', 'assistant_director'].includes(requestedTargetRole) && !requester.isSuperAdmin) {
+    if (['executive', 'secretary_education', 'assistant_director'].includes(requestedTargetRole) && !requester.isSuperAdmin) {
       return NextResponse.json({ success: false, error: 'Only Developer / Super Admin can control Secretary Education and Assistant Director portal permissions.' }, { status: 403 });
     }
     if (requestedTargetRole === 'head_office' && !requester.isAdmin) {
@@ -214,7 +214,7 @@ export async function POST(req: Request) {
     ].filter((value): value is string => Boolean(value))));
 
     if (requester.isSuperAdmin) {
-      allowed = ['executive', 'assistant_director'].includes(requestedTargetRole);
+      allowed = ['executive', 'secretary_education', 'assistant_director'].includes(requestedTargetRole);
     } else if (requester.isAdmin) {
       allowed = ['head_office', 'branch', 'branch_manager', 'principal'].includes(requestedTargetRole);
     } else if (requester.isBranch) {
@@ -246,7 +246,7 @@ export async function POST(req: Request) {
       );
 
       const isTeamMember = Boolean(memberSnapshot) || isLegacyBranchMember;
-      const isPrivilegedTarget = ['admin', 'branch', 'branch_manager', 'principal', 'head_office', 'executive', 'assistant_director', 'superadmin', 'super-admin']
+      const isPrivilegedTarget = ['admin', 'branch', 'branch_manager', 'principal', 'head_office', 'executive', 'secretary_education', 'assistant_director', 'superadmin', 'super-admin']
         .includes(requestedTargetRole);
 
       if (!isPrivilegedTarget) {
