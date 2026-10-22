@@ -74,7 +74,7 @@ export default function ACRPerformancePage() {
   React.useEffect(() => { void loadRecords(); }, [loadRecords]);
   const total = (form.scores || []).reduce((sum: number, value: string) => sum + Math.max(0, Math.min(5, Number(value) || 0)), 0);
   const selectedRecord = records.find(r => r.id === selectedId);
-  const editable = !selectedId || (selectedRecord?.status === stage && selectedRecord?.status !== 'approved') || (isSecretary && selectedRecord?.status === 'secretary');
+  const editable = !selectedId || (selectedRecord?.status === stage && String(selectedRecord?.status || '') !== 'approved') || (isSecretary && selectedRecord?.status === 'secretary');
   const update = (key: string, value: any) => setForm((old: any) => ({ ...old, [key]: value }));
   const selectEmployee = React.useCallback((employeeId: string) => {
     const employee = (employees || []).find(item => item.id === employeeId);
