@@ -1881,12 +1881,12 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       const batch = writeBatch(db);
       const branchObj = branches?.find(b => b.id === branchRootId || b.branchId === branchRootId);
       const branchPrefix = extractBranchPrefix(branchRootId, branchObj);
-      const usedCodes = new Set<string>();
+      const usedCodes = new Set<string>((employees || []).map(employee => String(employee.signupCode || '').trim().toUpperCase()).filter(Boolean));
 
       es.forEach(e => {
         const id = uuidv4();
-        let signupCode = e.signupCode;
-        if (!signupCode || typeof signupCode !== 'string' || !signupCode.trim()) {
+        let signupCode = typeof e.signupCode === 'string' ? e.signupCode.trim().toUpperCase() : '';
+        if (!signupCode || usedCodes.has(signupCode)) {
           signupCode = getNextSignupCodeForBranch(branchPrefix, employees || [], usedCodes);
         }
         usedCodes.add(signupCode.toUpperCase());

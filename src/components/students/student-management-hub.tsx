@@ -2,6 +2,7 @@
 
 import * as React from 'react';
 import { useData } from '@/context/data-context';
+import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -44,9 +45,10 @@ import type { Student } from '@/lib/types';
 import { generateStudentAccessCode } from '@/lib/student-access-code';
 
 export function StudentManagementHub() {
-  const { students, classFees, currentUserRole, currentUser, currentUserProfile, employees, allUsers, updateStudentsBatch } = useData();
+  const { students, classFees, currentUserRole, currentUser, currentUserProfile, currentBranchId, employees, allUsers, updateStudentsBatch } = useData();
+  const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission'>('matrix');
+  const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission' | 'access-codes'>('matrix');
   const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
   const [searchQuery, setSearchQuery] = React.useState('');
   const [selectedClassId, setSelectedClassId] = React.useState<string>('all');
@@ -155,12 +157,28 @@ export function StudentManagementHub() {
     try {
       const updates = missingStudents.map((student) => ({
         id: student.id,
-        data: { studentAccessCode: generateStudentAccessCode(currentUserProfile?.branchId, student.admissionNo) },
+        data: { studentAccessCode: generateStudentAccessCode(currentBranchId || currentUserProfile?.branchId, student.admissionNo) },
       }));
       await updateStudentsBatch(updates);
       toast({ title: 'Student Access Codes Generated', description: `Generated secure portal codes for ${updates.length} existing student${updates.length === 1 ? '' : 's'}. Export the roster to share them.` });
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Code Generation Failed', description: error?.message || 'Could not generate student portal codes.' });
+    } finally {
+      setIsGeneratingAccessCodes(false);
+    }
+  };
+
+  const handleGenerateStudentAccessCode = async (student: Student) => {
+    if (student.studentAccessCode) return;
+    setIsGeneratingAccessCodes(true);
+    try {
+      await updateStudentsBatch([{
+        id: student.id,
+        data: { studentAccessCode: generateStudentAccessCode(currentBranchId || currentUserProfile?.branchId, student.admissionNo) },
+      }]);
+      toast({ title: 'Access Code Created', description: `Portal access code created for ${student.name}.` });
+    } catch (error: any) {
+      toast({ variant: 'destructive', title: 'Code Generation Failed', description: error?.message || 'Could not create the student access code.' });
     } finally {
       setIsGeneratingAccessCodes(false);
     }
@@ -387,6 +405,9 @@ export function StudentManagementHub() {
             <TabsTrigger value="bulk-admission" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
               Bulk Upload (Excel)
             </TabsTrigger>
+            <TabsTrigger value="access-codes" className="px-5 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider data-[state=active]:bg-sky-600 data-[state=active]:text-white">
+              Student Access Codes
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -564,6 +585,36 @@ export function StudentManagementHub() {
                       </TableCell>
                     </TableRow>
                   )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="access-codes" className="m-0 focus-visible:ring-0 space-y-5">
+          <Card className="rounded-3xl border-slate-200/80 bg-white shadow-sm overflow-hidden">
+            <CardHeader className="bg-indigo-50/70 border-b border-indigo-100 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-base font-black text-indigo-950">Student Portal Access Codes</CardTitle>
+                <CardDescription className="text-xs text-indigo-900/70">Create and share one access code per student. Students use it on the Student Portal login screen.</CardDescription>
+              </div>
+              <Button onClick={handleGenerateMissingAccessCodes} disabled={isGeneratingAccessCodes || !students?.length} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 font-black text-xs uppercase">
+                {isGeneratingAccessCodes ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+                Generate Missing Codes
+              </Button>
+            </CardHeader>
+            <CardContent className="p-0 overflow-x-auto">
+              <Table>
+                <TableHeader className="bg-slate-50"><TableRow><TableHead>Admission No.</TableHead><TableHead>Student</TableHead><TableHead>Class</TableHead><TableHead>Portal Access Code</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
+                <TableBody>
+                  {(students || []).map(student => <TableRow key={student.id}>
+                    <TableCell className="font-mono text-xs">{student.admissionNo || '—'}</TableCell>
+                    <TableCell className="font-bold">{student.name}</TableCell>
+                    <TableCell>{classFees?.find(item => item.id === student.classId)?.name || '—'}</TableCell>
+                    <TableCell className="font-mono font-black text-indigo-700">{student.studentAccessCode || 'Not created'}</TableCell>
+                    <TableCell className="text-right"><Button size="sm" variant="outline" disabled={Boolean(student.studentAccessCode) || isGeneratingAccessCodes} onClick={() => void handleGenerateStudentAccessCode(student)}><KeyRound className="mr-1.5 h-3.5 w-3.5" />{student.studentAccessCode ? 'Ready' : 'Create Code'}</Button></TableCell>
+                  </TableRow>)}
+                  {!students?.length && <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No students found in this branch.</TableCell></TableRow>}
                 </TableBody>
               </Table>
             </CardContent>
