@@ -218,7 +218,6 @@ export function AppSidebar() {
   // exclusively on /dashboard/super-admin (Command Centre).
   const cleanEmail = (currentUser?.email || currentUserProfile?.email || '').toLowerCase().trim();
   const isAuditorAdmin = isAdmin && (
-    cleanEmail === 'iadesgpc@gmail.com' ||
     String(currentUserProfile?.displayName || '').toUpperCase().includes('INTERNAL AUDITOR') ||
     String(currentUserProfile?.designation || '').toUpperCase().includes('INTERNAL AUDITOR')
   );
@@ -785,18 +784,9 @@ export function AppSidebar() {
   ];
 
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
-    // Admin is a central oversight portal, not a second operational Branch portal.
-    // Operational modules remain available to Branch IDs and are reviewed centrally
-    // through the dashboard approval queue and read-only institutional data desk.
-    const adminOperationalFeatures = new Set([
-      'salary', 'leave', 'staff_dossiers', 'procurement', 'inventory', 'accounts', 'bank',
-      'advance', 'fleet', 'fee', 'budgets', 'grant', 'acr_performance', 'student_management',
-      'student_attendance', 'timetable', 'digital_diary', 'academic_planner', 'e_learning',
-      'student_ranking', 'id_cards', 'communication', 'feedback',
-    ]);
-    if (isAdmin && featureId && adminOperationalFeatures.has(featureId)) return null;
-    // The Auditor Admin portal has no read access to operational slides. Keep
-    // Users & Access available so Admin can still govern Branch/Principal accounts.
+    // Regular Admin needs access to audit and approval slides (Salary Audit,
+    // Advance Audit, Bills Approval, and workflows). Restrict operational slides
+    // only for an explicitly identified Internal Auditor account.
     if (isAuditorAdmin && featureId && featureId !== 'user_permissions') return null;
     if (isAuditorAdmin && ['/dashboard/bills-approval', '/dashboard/reports/salary-audit'].includes(href)) return null;
     if (cleanEmail === 'babaajapalsingh@gmail.com' && (href === '/dashboard/user-management' || featureId === 'user_permissions')) return null;
