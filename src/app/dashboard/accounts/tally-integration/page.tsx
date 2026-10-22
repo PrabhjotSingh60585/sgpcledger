@@ -225,7 +225,7 @@ export default function TallyIntegrationPage() {
       bodyData = `${jvXmlList}\n${dayBookXmlList}`;
     }
 
-    return `<!-- SGPC Institutional LedgerLink - Tally Export Gateway -->
+    return `<!-- SGPC Institutional SGPC Ledger - Tally Export Gateway -->
 <ENVELOPE>
     <HEADER>
         <TALLYREQUEST>Import Data</TALLYREQUEST>
