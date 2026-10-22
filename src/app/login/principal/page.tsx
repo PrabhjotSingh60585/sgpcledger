@@ -381,7 +381,7 @@ export default function PrincipalLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
-          SGPC LedgerLink ERP · Principal Review & Approvals
+          SGPC Ledger ERP · Principal Review & Approvals
         </p>
       </div>
 
