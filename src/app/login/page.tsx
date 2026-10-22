@@ -52,7 +52,9 @@ export default function LoginLandingPage() {
       {/* Top Institutional Header Navbar */}
       <header className="sticky top-0 z-40 w-full bg-[#020813]/85 backdrop-blur-xl border-b border-white/5">
         <div className="w-full max-w-[2560px] 3xl:max-w-[3440px] mx-auto px-4 sm:px-8 lg:px-12 xl:px-16 2xl:px-24 h-20 flex items-center justify-between gap-4">
-          <Logo size="md" subtitleText="SINCE 2025" />
+          <Link href="/" className="shrink-0 transition-transform hover:scale-[1.02]">
+            <Logo size="md" subtitleText="SINCE 2025" />
+          </Link>
           <div className="flex items-center gap-3">
             <Link href="/">
               <Button variant="ghost" size="sm" className="h-9 px-4 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-white/5">
