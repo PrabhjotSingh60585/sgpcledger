@@ -188,6 +188,11 @@ export function ImportSalaryDialog({
 
   // Historical Import Mode
   const [isHistoricalMode, setIsHistoricalMode] = React.useState<boolean>(initialMode === 'historical');
+  // Historical import period filter (YYYY-MM, inclusive).
+  const currentPeriod = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+  const [historyStartPeriod, setHistoryStartPeriod] = React.useState<string>('1990-01');
+  const [historyEndPeriod, setHistoryEndPeriod] = React.useState<string>(currentPeriod);
+
 
   // Configuration options
   const [autoCalculateMissing, setAutoCalculateMissing] = React.useState<boolean>(true);
@@ -1395,7 +1400,21 @@ export function ImportSalaryDialog({
     }
 
     const branchId = branchRootId || currentUserProfile?.branchId || currentUser.uid;
-    const rowsToImport = parsedRows.filter((_, idx) => selectedRowIndices.has(idx));
+    if (isHistoricalMode && historyStartPeriod > historyEndPeriod) {
+      toast({
+        variant: 'destructive',
+        title: 'Invalid Date Range',
+        description: 'The start month must be before or equal to the end month.',
+      });
+      return;
+    }
+
+    const rowsToImport = parsedRows.filter((row, idx) => {
+      if (!selectedRowIndices.has(idx)) return false;
+      if (!isHistoricalMode) return true;
+      const rowPeriod = `${row.rowYear || year}-${String(row.rowMonth || month).padStart(2, '0')}`;
+      return rowPeriod >= historyStartPeriod && rowPeriod <= historyEndPeriod;
+    });
 
     if (rowsToImport.length === 0) {
       toast({
@@ -1674,10 +1693,15 @@ export function ImportSalaryDialog({
     }
   };
 
-  // Selected records for import
+  // Selected records for import, respecting the historical date range.
   const selectedRows = React.useMemo(() => {
-    return parsedRows.filter((_, idx) => selectedRowIndices.has(idx));
-  }, [parsedRows, selectedRowIndices]);
+    return parsedRows.filter((row, idx) => {
+      if (!selectedRowIndices.has(idx)) return false;
+      if (!isHistoricalMode) return true;
+      const rowPeriod = `${row.rowYear || year}-${String(row.rowMonth || month).padStart(2, '0')}`;
+      return rowPeriod >= historyStartPeriod && rowPeriod <= historyEndPeriod;
+    });
+  }, [parsedRows, selectedRowIndices, isHistoricalMode, historyStartPeriod, historyEndPeriod, month, year]);
 
   // Preview totals calculations based on selected rows
   const previewTotals = React.useMemo(() => {
@@ -1912,6 +1936,41 @@ export function ImportSalaryDialog({
                     </SelectContent>
                   </Select>
                 </div>
+
+                {isHistoricalMode && (
+                  <div className="sm:col-span-2 lg:col-span-3 grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-amber-300/50 bg-amber-50/60 dark:bg-amber-950/20 p-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="history-start-period" className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
+                        Previous Records — From Month
+                      </Label>
+                      <Input
+                        id="history-start-period"
+                        type="month"
+                        inputType="month"
+                        value={historyStartPeriod}
+                        onChange={(e) => setHistoryStartPeriod(e.target.value)}
+                        className="h-10 rounded-xl bg-white dark:bg-slate-800 font-bold"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="history-end-period" className="text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
+                        Previous Records — To Month
+                      </Label>
+                      <Input
+                        id="history-end-period"
+                        type="month"
+                        inputType="month"
+                        value={historyEndPeriod}
+                        onChange={(e) => setHistoryEndPeriod(e.target.value)}
+                        min={historyStartPeriod}
+                        className="h-10 rounded-xl bg-white dark:bg-slate-800 font-bold"
+                      />
+                    </div>
+                    <p className="sm:col-span-2 text-[11px] text-amber-800 dark:text-amber-200">
+                      Only salary rows within this inclusive month range will be imported. Rows with Month/Year columns use their own period; rows without them use the selected target month and year.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Direct Actions: Pre-Load vs Download */}
