@@ -137,12 +137,16 @@ service cloud.firestore {
     // Executive has institution-wide read access. Keep this separate from
     // canAccessBranch so cross-branch visibility does not grant write authority.
     function canReadBranch(branchId) {
-      return canAccessBranch(branchId) || isExecutive();
+      // Admin, Secretary Education and Head Office can review institution-wide records.
+      // Head Office receives read access only; branch write authority is not implied.
+      return canAccessBranch(branchId) || isExecutive() || isHeadOffice();
     }
 
     function canUseOperationalWorkflow(branchId) {
+      // Head Office may inspect institution-wide workflow records. Mutations remain
+      // controlled by the stage-specific approval checks below.
       return isActiveUser() && !isSuperAdmin() &&
-        (isAdmin() || isExecutive() || isBranchOwnerForBranch(branchId) ||
+        (isAdmin() || isExecutive() || isHeadOffice() || isBranchOwnerForBranch(branchId) ||
           (currentProfile().data.get('role', '') == 'principal' && canAccessBranch(branchId)));
     }
 
@@ -448,7 +452,7 @@ service cloud.firestore {
       // Every bill under ₹5,000 is validated as complete at creation; all others start with Principal.
       allow update: if (
         (!('approvalStage' in resource.data) && (
-          isAdmin() || isBranchOwnerForBranch(resource.data.branchId) ||
+          isAdmin() || isHeadOffice() || isBranchOwnerForBranch(resource.data.branchId) ||
           (isExecutive() && request.resource.data.branchId == resource.data.branchId &&
             request.resource.data.get('finalApprovedBy', '') == request.auth.uid)
         )) ||
@@ -475,7 +479,7 @@ service cloud.firestore {
                   request.resource.data.status == 'Sent Back')
               )
             ) ||
-            (resource.data.approvalStage == 'admin' && isAdmin() &&
+            (resource.data.approvalStage == 'admin' && (isAdmin() || isHeadOffice()) &&
               request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                 'approvalStage', 'currentStepIndex', 'status', 'adminApprovedBy',
                 'adminApprovedByName', 'adminApprovedAt', 'history', 'updatedAt'
