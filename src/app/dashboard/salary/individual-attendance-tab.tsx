@@ -81,7 +81,8 @@ const calculateSalaryForEmployee = (
     globalStructure: SalaryStructure | undefined,
     attendance: { totalDays: number; lwp: number; cl: number; ml: number; breakDays: number },
     allStructures: SalaryStructure[],
-    isRoundingOn: boolean = true
+    isRoundingOn: boolean = true,
+    payrollDate: string = new Date().toISOString().split('T')[0]
   ): Partial<Salary> => {
     const totalDays = Math.max(0, Number(attendance.totalDays || 0));
     const lwp = Math.max(0, Number(attendance.lwp || 0));
@@ -168,8 +169,20 @@ const calculateSalaryForEmployee = (
     let appliedEarningsSum = 0;
     const calculatedEarnings: EarningComponent[] = [];
 
+    const resolveCeiling = (component: EarningComponent | DeductionComponent) => {
+        const activeRule = (component.ceilingRules || []).find(rule =>
+            (!rule.fromDate || payrollDate >= rule.fromDate) && (!rule.toDate || payrollDate <= rule.toDate)
+        );
+        return {
+            cap: Number(activeRule?.ceilingCap ?? component.ceilingCap) || 0,
+            rate: Number(activeRule?.percentage ?? component.value) || 0,
+        };
+    };
+
     (globalStructure.earnings || []).forEach((earning) => {
-      let earningAmount = earning.calculationType === 'Percentage' ? baseAmount * (earning.value / 100) : earning.value;
+      const { cap, rate } = resolveCeiling(earning);
+      const earningBase = cap > 0 ? Math.min(baseAmount, cap) : baseAmount;
+      let earningAmount = earning.calculationType === 'Percentage' ? earningBase * (rate / 100) : rate;
       const proratedAmount = roundValue(prorate(earningAmount, earning.isAttendanceBased));
       if (!['employer epf', 'employer esi', 'basic salary'].includes(earning.name.toLowerCase())) {
         appliedEarningsSum += proratedAmount;
@@ -180,17 +193,19 @@ const calculateSalaryForEmployee = (
     let employerEpf = 0;
     const employerEpfEarning = (globalStructure.earnings || []).find(e => e.name.toLowerCase() === 'employer epf');
     if (employerEpfEarning) {
-        const epfBase = Math.min(calculatedBasic, 15000);
-        let epfAmount = calculatedBasic > 0 ? (calculatedBasic >= 15000 ? 1800 : epfBase * ((Number(employerEpfEarning.value) || 12) / 100)) : 0;
+        const { cap, rate } = resolveCeiling(employerEpfEarning);
+        const epfBase = cap > 0 ? Math.min(calculatedBasic, cap) : calculatedBasic;
+        let epfAmount = calculatedBasic > 0 ? epfBase * ((rate || 12) / 100) : 0;
         employerEpf = roundValue(epfAmount);
         calculatedEarnings.push({ ...employerEpfEarning, name: 'Employer EPF', value: employerEpf, calculationType: 'Fixed' });
     }
   
     let employerEsi = 0;
     const employerEsiEarning = (globalStructure.earnings || []).find(e => e.name.toLowerCase() === 'employer esi');
-    if (employerEsiEarning && calculatedBasic <= 21000) {
-        const esiRate = (Number(employerEsiEarning.value) || 4) / 100;
-        let esiAmount = employerEsiEarning.calculationType === 'Percentage' ? (calculatedBasic * esiRate) : Number(employerEsiEarning.value);
+    if (employerEsiEarning) {
+        const { cap, rate } = resolveCeiling(employerEsiEarning);
+        const esiRate = (rate || 4) / 100;
+        let esiAmount = cap > 0 && calculatedBasic > cap ? 0 : employerEsiEarning.calculationType === 'Percentage' ? (calculatedBasic * esiRate) : rate;
         employerEsi = roundValue(esiAmount);
         calculatedEarnings.push({ ...employerEsiEarning, name: 'Employer ESI', value: employerEsi, calculationType: 'Fixed' });
     }
@@ -203,17 +218,19 @@ const calculateSalaryForEmployee = (
     (globalStructure.deductions || []).forEach((deduction) => {
       let deductionAmount = 0;
       const nameLower = deduction.name.toLowerCase();
+      const { cap, rate } = resolveCeiling(deduction);
       if (nameLower === 'epf') {
-            deductionAmount = employerEpf > 0 ? roundValue(employerEpf * 2) : (calculatedBasic > 0 ? (calculatedBasic >= 15000 ? 3600 : roundValue(Math.min(calculatedBasic, 15000) * 0.24)) : 0);
+            const epfBase = cap > 0 ? Math.min(calculatedBasic, cap) : calculatedBasic;
+            deductionAmount = calculatedBasic > 0 ? roundValue(epfBase * ((rate || 24) / 100)) : 0;
             epfD = deductionAmount;
       }
       else if (nameLower === 'esi') {
-          if (calculatedBasic <= 21000) {
-            deductionAmount = roundValue(calculatedBasic * 0.04);
-          }
+          const esiBase = cap > 0 ? Math.min(calculatedBasic, cap) : calculatedBasic;
+          deductionAmount = cap > 0 && calculatedBasic > cap ? 0 : roundValue(esiBase * ((rate || 0.75) / 100));
       }
       else {
-        const val = deduction.calculationType === 'Percentage' ? calculatedBasic * (Number(deduction.value) / 100) : Number(deduction.value);
+        const deductionBase = cap > 0 ? Math.min(calculatedBasic, cap) : calculatedBasic;
+        const val = deduction.calculationType === 'Percentage' ? deductionBase * (rate / 100) : rate;
         deductionAmount = roundValue(prorate(val, deduction.isAttendanceBased));
       }
       if (deductionAmount > 0) {
@@ -669,8 +686,12 @@ export default function IndividualAttendanceTab() {
         const employee = (employees || []).find(e => e.id === rowData.employeeId);
         if (!employee) return;
         
-        const structure = salaryStructures.find(s => s.id === employee.salaryStructureId);
-        const calculated = calculateSalaryForEmployee(employee, structure, { totalDays: totalDaysInMonth, cl: rowData.cl, ml: rowData.ml, lwp: rowData.lwp, breakDays: rowData.breakDays }, salaryStructures);
+        const payrollDate = `${year}-${String(month).padStart(2, '0')}-01`;
+        const assignment = [...(employee.salaryStructureAssignments || [])]
+            .sort((a, b) => b.fromDate.localeCompare(a.fromDate))
+            .find(item => payrollDate >= item.fromDate && (!item.toDate || payrollDate <= item.toDate));
+        const structure = salaryStructures.find(s => s.id === (assignment?.salaryStructureId || employee.salaryStructureId));
+        const calculated = calculateSalaryForEmployee(employee, structure, { totalDays: totalDaysInMonth, cl: rowData.cl, ml: rowData.ml, lwp: rowData.lwp, breakDays: rowData.breakDays }, salaryStructures, true, payrollDate);
         
         const updateData: Partial<Salary> = { 
             cl: rowData.cl, 

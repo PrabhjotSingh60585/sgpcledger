@@ -809,7 +809,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 text-slate-900">
                             <CardTitle className="text-lg md:text-xl font-black text-slate-900">Audit Configuration</CardTitle>
                             <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                                <GoogleSheetSalarySyncDialog
+                                {false && <GoogleSheetSalarySyncDialog
                                     onSyncSuccess={(m, y) => {
                                         setValue('month', m);
                                         setValue('year', y);
@@ -827,7 +827,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                             <span>Google Sheet Sync</span>
                                         </Button>
                                     }
-                                />
+                                />}
                                 <ImportSalaryDialog
                                     buttonSize="sm"
                                     buttonVariant="outline"
