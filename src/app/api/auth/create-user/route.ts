@@ -53,16 +53,17 @@ export async function POST(req: Request) {
     const targetRole = allowedRoles.includes(role) ? role : 'user';
     const isGlobalRole = ['superadmin', 'admin', 'principal', 'executive', 'assistant_director', 'head_office'].includes(targetRole);
 
-    // Strict onboarding hierarchy: Developer can provision portal authorities;
-    // Auditor can onboard Branch and Principal accounts; Branch can onboard Staff only.
+    // Portal onboarding follows the same controller hierarchy as permissions:
+    // Developer provisions system authorities and Secretary Education / Assistant Director;
+    // Admin provisions Head Office, Branch and Principal; Branch provisions Staff.
     if (requester.isSuperAdmin) {
-      // Developer has authority to provision system and institutional portal roles.
-    } else if (requester.isAdmin && !['branch', 'principal'].includes(targetRole)) {
-      return NextResponse.json({ success: false, error: 'Auditor accounts can onboard Branch and Principal accounts only.' }, { status: 403 });
+      // Developer has authority to provision portal accounts.
+    } else if (requester.isAdmin && !['head_office', 'branch', 'principal'].includes(targetRole)) {
+      return NextResponse.json({ success: false, error: 'Admin can onboard Head Office, Branch and Principal accounts only.' }, { status: 403 });
     } else if (requester.isBranch && targetRole !== 'user') {
-      return NextResponse.json({ success: false, error: 'Branch accounts can onboard Staff users only.' }, { status: 403 });
+      return NextResponse.json({ success: false, error: 'Branch accounts can onboard Staff users only. Student portal credentials are issued from Students Management.' }, { status: 403 });
     } else if (!requester.isAdmin && !requester.isBranch) {
-      return NextResponse.json({ success: false, error: 'Only Developer, Auditor, or Branch accounts can onboard users.' }, { status: 403 });
+      return NextResponse.json({ success: false, error: 'Only Developer, Admin, or Branch accounts can onboard users.' }, { status: 403 });
     }
 
     const effectiveAdminId = requester.isSuperAdmin
