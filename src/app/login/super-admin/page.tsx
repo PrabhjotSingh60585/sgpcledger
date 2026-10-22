@@ -223,16 +223,7 @@ export default function SuperAdminLoginPage() {
       <div className="relative z-10 w-full max-w-md">
         {/* Top bar with SGPC Logo */}
         <div className="flex items-center justify-between mb-8">
-          <Link href="/" className="transition-transform hover:scale-[1.02]">
-            <Logo size="sm" variant="badge" className="border-red-900/40 bg-red-950/30" />
-          </Link>
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-950/40 hover:bg-red-950/70 border border-red-900/40 text-red-400 text-xs font-bold uppercase tracking-wider transition-all group"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            <span>Portals</span>
-          </Link>
+          <Logo size="sm" variant="badge" className="border-red-900/40 bg-red-950/30" />
         </div>
 
         {/* Header */}
