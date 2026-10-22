@@ -223,7 +223,16 @@ export default function BranchLoginPage() {
       <div className="relative z-10 w-full max-w-[440px]">
         {/* Top Header: Official SGPC Logo + Portal Navigation */}
         <div className="flex items-center justify-between mb-6">
-          <Logo size="sm" className="shadow-lg" />
+          <Link href="/" className="transition-transform hover:scale-[1.02]">
+            <Logo size="sm" className="shadow-lg" />
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-amber-400 text-xs font-bold uppercase tracking-wider transition-all group"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
+            <span>Portals</span>
+          </Link>
         </div>
 
         {/* Card */}
@@ -368,7 +377,26 @@ export default function BranchLoginPage() {
               </div>
             </form>
 
-
+            {/* Divider + other portals */}
+            <div className="mt-7 pt-6 space-y-3" style={{ borderTop: '1px solid rgba(217,119,6,0.12)' }}>
+              <p className="text-center text-[9px] font-black uppercase tracking-[3px] text-white/20">Other Portals</p>
+              <div className="grid grid-cols-2 gap-2">
+                <Link href="/login/admin"
+                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
+                  style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)', color: 'rgba(165,180,252,0.6)' }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(165,180,252,1)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(165,180,252,0.6)'; }}>
+                  Admin Portal
+                </Link>
+                <Link href="/login/staff"
+                  className="flex items-center justify-center gap-1.5 h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
+                  style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.15)', color: 'rgba(110,231,183,0.6)' }}
+                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(110,231,183,1)'; }}
+                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(110,231,183,0.6)'; }}>
+                  Staff Portal
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
 
