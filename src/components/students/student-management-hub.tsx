@@ -537,7 +537,7 @@ export function StudentManagementHub() {
                 className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
               >
                 {isGeneratingAccessCodes ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <KeyRound className="h-3.5 w-3.5" />}
-                {isGeneratingAccessCodes ? 'Generating...' : 'Generate Missing Codes'}
+                {isGeneratingAccessCodes ? 'Generating...' : 'Generate Missing + PDF'}
               </Button>
             </CardHeader>
 
