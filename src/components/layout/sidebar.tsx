@@ -358,8 +358,10 @@ export function AppSidebar() {
 
   if (isHeadOffice) {
     const headOfficeItems = [
-      { href: '/dashboard/head-office', label: isPunjabi ? 'ਦਫ਼ਤਰੀ ਨੋਟ' : 'Office Notes', icon: FileText, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800' },
-      { href: '/dashboard/dispatch', label: isPunjabi ? 'ਸਾਰਾ ਸੰਚਾਰ' : 'All Communication', icon: Mail, color: 'bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800' },
+      { href: '/dashboard/head-office?tab=approvals', tab: 'approvals', label: isPunjabi ? 'ਸ਼ਾਖਾ ਪ੍ਰਵਾਨਗੀਆਂ' : 'Branch Approvals', icon: ShieldCheck, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800' },
+      { href: '/dashboard/head-office?tab=records', tab: 'records', label: isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ' : 'Branch Records', icon: ClipboardList, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800' },
+      { href: '/dashboard/head-office?tab=notes', tab: 'notes', label: isPunjabi ? 'ਦਫ਼ਤਰੀ ਨੋਟ' : 'Office Notes', icon: FileText, color: 'bg-gradient-to-br from-violet-500 via-indigo-600 to-blue-800' },
+      { href: '/dashboard/head-office?tab=communication', tab: 'communication', label: isPunjabi ? 'ਸਾਰਾ ਸੰਚਾਰ' : 'All Communication', icon: Mail, color: 'bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-800' },
     ];
     return (
       <Sidebar className="hidden md:flex border-r-0">
@@ -370,8 +372,8 @@ export function AppSidebar() {
         <SidebarContent className="no-scrollbar px-3 md:px-4 space-y-4 pt-2">
           <SidebarGroup className="p-0">
             <SidebarGroupLabel className="px-4 mb-2 text-[9px] font-black uppercase tracking-[0.3em]">Office Workflow</SidebarGroupLabel>
-            <SidebarMenu>{headOfficeItems.map(({ href, label, icon: Icon, color }) => (
-              <SidebarMenuItem key={href}><SidebarMenuButton asChild isActive={pathname === href} className="h-11 rounded-xl"><Link href={href}><span className={`mr-3 rounded-lg p-2 text-white ${color}`}><Icon className="h-4 w-4" /></span><span>{label}</span></Link></SidebarMenuButton></SidebarMenuItem>
+            <SidebarMenu>{headOfficeItems.map(({ href, tab, label, icon: Icon, color }) => (
+              <SidebarMenuItem key={tab}><SidebarMenuButton asChild isActive={pathname === '/dashboard/head-office' && (searchParams?.get('tab') || 'approvals') === tab} className="h-11 rounded-xl"><Link href={href}><span className={`mr-3 rounded-lg p-2 text-white ${color}`}><Icon className="h-4 w-4" /></span><span>{label}</span></Link></SidebarMenuButton></SidebarMenuItem>
             ))}</SidebarMenu>
           </SidebarGroup>
         </SidebarContent>
