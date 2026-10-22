@@ -258,7 +258,7 @@ export default function StudentLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/20 font-bold uppercase tracking-[3px] mt-6">
-          SGPC Ledger ERP · Student Dashboard
+          SGPC LedgerLink ERP · Student Dashboard
         </p>
       </div>
     </div>
