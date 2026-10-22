@@ -155,14 +155,13 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
     const cleanEmail = String(currentUser?.email || currentUserProfile?.email || '').trim().toLowerCase();
     const isAuditorAdmin = currentUserRole === 'admin' && (
-      cleanEmail === 'iadesgpc@gmail.com' ||
       String(currentUserProfile?.displayName || '').toUpperCase().includes('INTERNAL AUDITOR') ||
       String(currentUserProfile?.designation || '').toUpperCase().includes('INTERNAL AUDITOR')
     );
     if (isAuditorAdmin) {
-      // Allow the Admin to retain the User & Access controller, but deny direct
-      // URL access to operational slides, including Salary Audit, Advance Audit,
-      // Bills Approval, and other read-only slide routes.
+      // Internal Auditor accounts are restricted to User & Access unless
+      // specifically granted another slide. Regular Admin accounts retain audit
+      // and approval routes, including Salary Audit and Bills Approval.
       return staffSlideForRoute !== 'user_permissions';
     }
     if (currentUserRole === 'admin') return false;
