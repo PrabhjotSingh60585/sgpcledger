@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useData } from '@/context/data-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Edit, PlusCircle, Trash2, User, Calculator, Filter, X, Bus, ShieldCheck, Search, Loader2, Upload, TrendingUp, History, Briefcase, BriefcaseBusiness, ChevronRight, CalendarDays, Sparkles, FileSpreadsheet, Award, Layers, Sliders, BellRing, Mail, Wallet, SlidersHorizontal, Columns, Phone, CreditCard, Calendar, CheckSquare } from 'lucide-react';
+import { Edit, PlusCircle, Trash2, User, Calculator, Filter, X, Bus, ShieldCheck, Search, Loader2, Upload, History, Briefcase, BriefcaseBusiness, ChevronRight, CalendarDays, Sparkles, FileSpreadsheet, Award, Layers, Sliders, Mail, Wallet, SlidersHorizontal, Columns, Phone, CreditCard, Calendar, CheckSquare } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -16,7 +16,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useUser } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
-import { checkAndSend89DayRemindersAction } from '@/app/actions';
 import { z } from 'zod';
 import { useForm, useFieldArray, UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -1080,7 +1079,6 @@ export default function EmployeesTab() {
   const [searchQuery, setSearchQuery] = React.useState("");
   const [selected89DayEmp, setSelected89DayEmp] = React.useState<Employee | null>(null);
   const [is89DaySchedulerOpen, setIs89DaySchedulerOpen] = React.useState(false);
-  const [isChecking89Day, setIsChecking89Day] = React.useState(false);
 
   // Column visibility controls for showing more staff data
   const [visibleColumns, setVisibleColumns] = React.useState<Record<string, boolean>>({
@@ -1096,34 +1094,6 @@ export default function EmployeesTab() {
 
   const toggleColumn = (key: string) => {
     setVisibleColumns(prev => ({ ...prev, [key]: !prev[key] }));
-  };
-
-  const { toast } = useToast();
-  const { currentUserProfile } = useData();
-
-  const handleCheck89DayReminders = async () => {
-    setIsChecking89Day(true);
-    try {
-      const res = await checkAndSend89DayRemindersAction({
-        employees: (employees || []) as any,
-        branchName: currentUserProfile?.branchId || 'Institutional Branch',
-      });
-      if (res.remindersSent > 0) {
-        toast({
-          title: '89-Day Gmail Reminders Dispatched',
-          description: `Delivered ${res.remindersSent} automated Gmail break/joining alerts to 89-day contractual staff.`,
-        });
-      } else {
-        toast({
-          title: '89-Day Contract Audit Complete',
-          description: `Audited ${res.totalChecked} 89-day staff members. All tenures active & compliant (no immediate break/joining action within 7 days).`,
-        });
-      }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Audit Error', description: err.message });
-    } finally {
-      setIsChecking89Day(false);
-    }
   };
 
   const nextSrNo = React.useMemo(() => { if (!employees || employees.length === 0) return 1; return Math.max(...employees.map(e => e.srNo || 0)) + 1; }, [employees]);
@@ -1156,30 +1126,6 @@ export default function EmployeesTab() {
     return list.sort((a,b) => (a.srNo || 9999) - (b.srNo || 9999));
   }, [employees, groupFilter, contractTypeFilter, statusFilter, searchQuery]);
 
-  const handleAIPayrollAudit = () => {
-    const staffSummary = (employees || []).map(e => ({
-      name: e.name,
-      designation: e.designation,
-      contractType: e.contractType,
-      amount: e.amount,
-      payScaleName: e.payScaleName,
-      grade: e.grade,
-      incrementsCount: e.increments?.length || 0,
-      calculationSource: e.calculationSource,
-      biometricId: e.biometricId,
-      status: e.status
-    }));
-
-    const promptText = `I need you to perform a payroll audit on our branch's active staff list. Please review the following staff registry records for errors or compliance issues (such as missing biometric IDs, unconfigured calculation sources, missing base rates, unassigned pay scales/grades, or unusual designations).
-
-### Active Staff Registry:
-${JSON.stringify(staffSummary, null, 2)}
-
-Identify any staff members with missing or invalid records and generate a structured audit report summarizing recommendations for correction.`;
-
-    window.dispatchEvent(new CustomEvent('open-ai-chat', { detail: { query: promptText } }));
-  };
-
   return (
     <Card className="rounded-[3rem] border-none shadow-xl overflow-hidden bg-white/50 backdrop-blur-sm text-slate-900">
       <CardHeader className="bg-primary/5 border-b py-8 px-10 flex flex-col gap-6 text-slate-900">
@@ -1189,30 +1135,6 @@ Identify any staff members with missing or invalid records and generate a struct
             <CardDescription className="text-xs text-muted-foreground mt-1">Manage personnel records, career increments, pay scales, and audit trails.</CardDescription>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Button 
-              variant="outline" 
-              onClick={handleCheck89DayReminders}
-              disabled={isChecking89Day}
-              className="rounded-2xl border-amber-300 bg-amber-50/80 hover:bg-amber-100 text-amber-900 font-black uppercase text-[10px] tracking-wider h-11 px-4 shadow-sm flex items-center gap-2"
-            >
-              {isChecking89Day ? <Loader2 className="h-4 w-4 animate-spin text-amber-600" /> : <BellRing className="h-4 w-4 text-amber-600" />}
-              89-Day Auto Alerts
-            </Button>
-            <Link href="/dashboard/reports/increments">
-              <Button 
-                variant="outline" 
-                className="rounded-2xl border-amber-300 bg-amber-50/80 hover:bg-amber-100 text-amber-800 font-black uppercase text-[10px] tracking-wider h-11 px-5 shadow-sm flex items-center gap-2"
-              >
-                <TrendingUp className="h-4 w-4 text-amber-600" /> Increment Audit Journal
-              </Button>
-            </Link>
-            <Button 
-              variant="outline" 
-              onClick={handleAIPayrollAudit} 
-              className="rounded-2xl border-primary/20 bg-white text-primary hover:bg-primary/5 font-black uppercase text-[10px] tracking-wider h-11 px-6 shadow-md flex items-center gap-2"
-            >
-              <Sparkles className="h-4 w-4 animate-pulse text-primary" /> Run AI Payroll Audit
-            </Button>
           </div>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-4">
