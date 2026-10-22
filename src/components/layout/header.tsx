@@ -331,7 +331,7 @@ export function Header() {
                         </DropdownMenuLabel>
 
                         {/* Quick Navigation Links */}
-                        <div className="px-1 py-1">
+                        {false && <div className="px-1 py-1">
                             <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground px-3 py-1">
                               {isSuperAdmin ? 'Governance Slides' : 'Quick Navigation'}
                             </p>
@@ -459,7 +459,7 @@ export function Header() {
                                   </DropdownMenuItem>
                                 </>
                             )}
-                        </div>
+                        </div>}
 
                         <DropdownMenuSeparator className="my-1.5" />
 
