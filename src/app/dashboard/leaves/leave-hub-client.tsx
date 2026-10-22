@@ -823,7 +823,7 @@ export function LeaveHubClient() {
                         <Download className="h-3.5 w-3.5" />
                         PDF Report
                     </Button>
-                    <RequestLeaveDialog />
+                    {!isBranch && <RequestLeaveDialog />}
                 </div>
             </div>
 
