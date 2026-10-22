@@ -560,7 +560,7 @@ export function ELearningChapterHub() {
               module: 'chapter_bundles',
               action: 'save',
               recordId: bundle.id,
-              recordData: { chapterId: activeChapter.id, className: selectedClass, subjectName: selectedSubject, ...nextBundle },
+              recordData: { ...nextBundle, chapterId: activeChapter.id, className: selectedClass, subjectName: selectedSubject },
             }),
           });
         }
@@ -626,7 +626,7 @@ export function ELearningChapterHub() {
                 module: 'chapter_bundles',
                 action: 'save',
                 recordId: bundle.id,
-                recordData: { chapterId: activeChapter.id, className: selectedClass, subjectName: selectedSubject, ...savedBundle },
+                recordData: { ...savedBundle, chapterId: activeChapter.id, className: selectedClass, subjectName: selectedSubject },
               }),
             });
           }
