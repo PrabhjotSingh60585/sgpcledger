@@ -33,12 +33,32 @@ import {
 import { getStoredJournalVouchers, getStoredDayBook, getStoredAccounts } from '@/lib/accounts-store';
 import { useData } from '@/context/data-context';
 
+const escapeXml = (value: unknown) => String(value ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&apos;');
+
+const getFinancialYear = (date: Date) => {
+  const year = date.getFullYear();
+  return date.getMonth() >= 3 ? `${year}-${String(year + 1).slice(-2)}` : `${year - 1}-${String(year).slice(-2)}`;
+};
+
+const getFinancialYearDates = (financialYear: string) => {
+  const startYear = Number(financialYear.slice(0, 4));
+  return {
+    start: `${startYear}-04-01`,
+    end: `${startYear + 1}-03-31`,
+  };
+};
+
 export default function TallyIntegrationPage() {
   const toISODate = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   
   const { toast } = useToast();
-  const { currentUserProfile } = useData();
+  const { currentUserProfile, parties, employees, bankDetails } = useData();
 
   // Mode: XML File Export vs Direct Live Sync
   const [selectedFormat, setSelectedFormat] = useState<'TallyPrime' | 'TallyERP9'>('TallyPrime');
@@ -53,6 +73,14 @@ export default function TallyIntegrationPage() {
     const now = new Date();
     return toISODate(new Date(now.getFullYear(), now.getMonth() + 1, 0));
   });
+  const [financialYear, setFinancialYear] = useState(() => getFinancialYear(new Date()));
+  const financialYearOptions = useMemo(() => {
+    const currentStartYear = Number(getFinancialYear(new Date()).slice(0, 4));
+    return Array.from({ length: 5 }, (_, index) => {
+      const startYear = currentStartYear - 2 + index;
+      return `${startYear}-${String(startYear + 1).slice(-2)}`;
+    });
+  }, []);
 
   // Direct Live Tally Connection Settings
   const [tallyHost, setTallyHost] = useState('127.0.0.1');
@@ -87,25 +115,44 @@ export default function TallyIntegrationPage() {
 
   // Generate Tally Masters Ledger XML
   const mastersXml = useMemo(() => {
-    const ledgerList = accounts.map(acc => {
+    const ledgers = new Map<string, { name: string; parent: string; openingBalance?: number; balanceType?: 'Dr' | 'Cr'; details?: string }>();
+    const addLedger = (name: string | undefined, parent: string, details?: string, openingBalance?: number, balanceType?: 'Dr' | 'Cr') => {
+      const cleanName = String(name || '').trim();
+      if (!cleanName || ledgers.has(cleanName.toLowerCase())) return;
+      ledgers.set(cleanName.toLowerCase(), { name: cleanName, parent, details, openingBalance, balanceType });
+    };
+
+    accounts.forEach(acc => {
       const parentGroup = acc.category === 'Asset' ? 'Current Assets' 
         : acc.category === 'Liability' ? 'Current Liabilities'
-        : acc.category === 'Income' ? 'Direct Incomes' : 'Direct Expenses';
-      
-      return `
+        : acc.category === 'Income' ? 'Direct Incomes' : acc.category === 'Equity' ? 'Capital Account' : 'Direct Expenses';
+      addLedger(acc.name, parentGroup, acc.description, acc.openingBalance, acc.balanceType);
+    });
+    parties.forEach(party => {
+      const parent = party.nature === 'Income' ? 'Direct Incomes' : party.nature === 'Expense' ? 'Direct Expenses' : 'Sundry Creditors';
+      addLedger(party.name, parent, [party.type, party.email, party.phoneNumber, party.gstin, party.pan].filter(Boolean).join(' | '));
+    });
+    employees.forEach(employee => {
+      addLedger(employee.name, 'Staff Payables', [employee.designation, employee.employeeId || employee.empCode, employee.branchCode].filter(Boolean).join(' | '));
+    });
+    bankDetails.forEach(bank => {
+      const suffix = bank.accountNumber ? ` (${bank.accountNumber.slice(-4)})` : '';
+      addLedger(`${bank.bankName}${suffix}`, 'Bank Accounts', [bank.accountHolderName, bank.ifscCode].filter(Boolean).join(' | '), bank.openingBalance, 'Dr');
+    });
+
+    return Array.from(ledgers.values()).map(ledger => `
         <TALLYMESSAGE xmlns:UDF="TallyUDF">
-            <LEDGER NAME="${acc.name}" ACTION="Create">
-                <NAME>${acc.name}</NAME>
-                <PARENT>${parentGroup}</PARENT>
-                <OPENINGBALANCE>${acc.openingBalance ? (acc.balanceType === 'Dr' ? `-${acc.openingBalance}` : acc.openingBalance) : '0'}</OPENINGBALANCE>
+            <LEDGER NAME="${escapeXml(ledger.name)}" ACTION="Create">
+                <NAME>${escapeXml(ledger.name)}</NAME>
+                <PARENT>${escapeXml(ledger.parent)}</PARENT>
+                <OPENINGBALANCE>${ledger.openingBalance ? (ledger.balanceType === 'Dr' ? `-${ledger.openingBalance}` : ledger.openingBalance) : '0'}</OPENINGBALANCE>
+                ${ledger.details ? `<LANGUAGENAME.LIST><NAME.LIST TYPE="String"><NAME>${escapeXml(ledger.details)}</NAME></NAME.LIST></LANGUAGENAME.LIST>` : ''}
                 <ISBILLWISEON>No</ISBILLWISEON>
                 <ISCOSTCENTRESON>No</ISCOSTCENTRESON>
             </LEDGER>
-        </TALLYMESSAGE>`;
-    }).join('\n');
+        </TALLYMESSAGE>`).join('\n');
 
-    return ledgerList;
-  }, [accounts]);
+  }, [accounts, parties, employees, bankDetails]);
 
   // Generate Comprehensive Tally XML Payload
   const tallyXml = useMemo(() => {
@@ -188,7 +235,7 @@ export default function TallyIntegrationPage() {
             <REQUESTDESC>
                 <REPORTNAME>${selectedScope === 'MASTERS' ? 'All Masters' : 'Vouchers'}</REPORTNAME>
                 <STATICVARIABLES>
-                    <SVCURRENTCOMPANY>${currentUserProfile?.branchName || 'SGPC Institutional Unit'}</SVCURRENTCOMPANY>
+                    <SVCURRENTCOMPANY>${escapeXml(currentUserProfile?.branchName || 'SGPC Institutional Unit')}</SVCURRENTCOMPANY>
                 </STATICVARIABLES>
             </REQUESTDESC>
             <REQUESTDATA>
@@ -197,7 +244,7 @@ ${bodyData}
         </IMPORTDATA>
     </BODY>
 </ENVELOPE>`;
-  }, [filteredJvs, filteredDayBook, selectedScope, mastersXml, currentUserProfile]);
+  }, [filteredJvs, filteredDayBook, selectedScope, mastersXml, currentUserProfile, financialYear, startDate, endDate]);
 
   // Test Direct Connection to TallyPrime
   const handleTestTallyPing = async () => {
@@ -361,7 +408,7 @@ ${bodyData}
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `SGPC_Tally_Import_${startDate}_to_${endDate}.xml`;
+    link.download = `SGPC_Tally_${selectedScope}_${financialYear}_${startDate}_to_${endDate}.xml`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -556,7 +603,7 @@ ${bodyData}
                       <SelectItem value="ALL">All Journal Vouchers & Day Book</SelectItem>
                       <SelectItem value="JV">Journal Vouchers Only</SelectItem>
                       <SelectItem value="DAYBOOK">Day Book (Cash/Bank) Only</SelectItem>
-                      <SelectItem value="MASTERS">Chart of Accounts (Master Ledgers)</SelectItem>
+                      <SelectItem value="MASTERS">All Master Data (One Import)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -664,9 +711,30 @@ ${bodyData}
                       <SelectItem value="ALL">All Journal Vouchers & Day Book Entries</SelectItem>
                       <SelectItem value="JV">Journal Vouchers Only</SelectItem>
                       <SelectItem value="DAYBOOK">Day Book (Cash/Bank) Only</SelectItem>
-                      <SelectItem value="MASTERS">Chart of Accounts (Master Ledgers)</SelectItem>
+                      <SelectItem value="MASTERS">All Master Data (One Import)</SelectItem>
                     </SelectContent>
                   </Select>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider text-slate-600">Financial Year</Label>
+                  <Select
+                    value={financialYear}
+                    onValueChange={value => {
+                      setFinancialYear(value);
+                      const dates = getFinancialYearDates(value);
+                      setStartDate(dates.start);
+                      setEndDate(dates.end);
+                    }}
+                  >
+                    <SelectTrigger className="h-10 rounded-xl font-bold text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {financialYearOptions.map(year => <SelectItem key={year} value={year}>{year}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-[10px] text-muted-foreground">Masters import all active records; dates filter vouchers and day book data.</p>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
@@ -694,7 +762,7 @@ ${bodyData}
                 <div className="p-3.5 rounded-xl bg-slate-50 border space-y-1.5 text-xs font-bold text-slate-800">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Ready Vouchers:</span>
-                    <span className="font-mono">{filteredJvs.length + filteredDayBook.length} Records</span>
+                    <span className="font-mono">{selectedScope === 'MASTERS' ? accounts.length + parties.length + employees.length + bankDetails.length : filteredJvs.length + filteredDayBook.length} Records</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tally XML Schema:</span>

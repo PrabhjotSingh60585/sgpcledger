@@ -16,6 +16,8 @@ interface TallyDispatchResult {
   hostUsed: string;
 }
 
+const tallyAgent = new http.Agent({ keepAlive: true, maxSockets: 4 });
+
 function dispatchToTally(
   host: string,
   port: number,
@@ -32,9 +34,11 @@ function dispatchToTally(
         path: '/',
         method: 'POST',
         family: 4, // Force IPv4 to prevent Windows ::1 IPv6 socket resets
+        agent: tallyAgent,
         headers: {
           'Content-Type': 'text/xml;charset=utf-8',
           'Content-Length': postData.length,
+          Connection: 'keep-alive',
         },
         timeout: timeoutMs,
       },
@@ -75,13 +79,15 @@ async function executeWithFallback(
   xmlPayload: string,
   timeoutMs: number = 8000
 ): Promise<TallyDispatchResult> {
-  // Candidate hosts to try sequentially in case loopback or local binding differs
-  const candidates = Array.from(new Set([
-    primaryHost,
-    '127.0.0.1',
-    'localhost',
-    '192.168.1.37',
-  ].filter(Boolean)));
+  const normalizedHost = primaryHost
+    .replace(/^https?:\/\//i, '')
+    .split('/')[0]
+    .split(':')[0]
+    .trim() || '127.0.0.1';
+  const localAliases = ['127.0.0.1', 'localhost'];
+  const candidates = Array.from(new Set(
+    localAliases.includes(normalizedHost) ? [normalizedHost, ...localAliases] : [normalizedHost]
+  ));
 
   let lastError: any = null;
 
@@ -130,7 +136,7 @@ export async function POST(req: NextRequest) {
           hostUsed: result.hostUsed,
           rawResponse: result.text.substring(0, 500),
           message: `Connected to TallyPrime XML Server via ${result.hostUsed}:${parsedPort}`,
-        });
+        }, { headers: { 'Cache-Control': 'no-store' } });
       } catch (connErr: any) {
         return NextResponse.json({
           connected: false,
@@ -158,7 +164,7 @@ export async function POST(req: NextRequest) {
         targetUrl: `http://${pushResult.hostUsed}:${parsedPort}`,
         hostUsed: pushResult.hostUsed,
         rawResponse: responseText,
-      });
+      }, { headers: { 'Cache-Control': 'no-store' } });
     } catch (pushErr: any) {
       return NextResponse.json({
         success: false,
