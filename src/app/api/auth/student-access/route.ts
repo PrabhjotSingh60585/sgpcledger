@@ -105,20 +105,24 @@ export async function POST(request: Request) {
         : [];
       if (!studentIds.length) return NextResponse.json({ error: 'Select at least one student.' }, { status: 400 });
 
-      const records = [];
-      for (const studentId of studentIds) {
-        const studentRef = db.collection('students').doc(studentId);
-        const studentSnap = await studentRef.get();
-        if (!studentSnap.exists) continue;
-        const student = studentSnap.data() || {};
-        const allowedBranchIds = [
-          staff.profile.branchId,
-          staff.profile.branchCode,
-          staff.decoded.uid,
-        ].filter(Boolean).map((value: unknown) => String(value).trim().toLowerCase());
-        if (!allowedBranchIds.includes(String(student.branchId || '').trim().toLowerCase())) {
-          return NextResponse.json({ error: 'You can issue credentials only for students in your assigned branch.' }, { status: 403 });
+      const branchKeys = new Set([staff.profile.branchId, staff.profile.branchCode, staff.profile.uid, staff.profile.email, staff.decoded.uid]
+        .filter(Boolean).map((value: unknown) => String(value).trim().toLowerCase()));
+      const snapshots = await Promise.all(studentIds.map((studentId: string) => db.collection('students').doc(studentId).get()));
+      const selectedStudents = snapshots.filter((snap: any) => snap.exists).map((snap: any) => ({ id: snap.id, ref: snap.ref, data: snap.data() || {} }));
+      for (const item of selectedStudents) {
+        const student = item.data;
+        const studentBranchKeys = [student.branchId, student.branchCode, student.branchUid]
+          .filter(Boolean).map((value: unknown) => String(value).trim().toLowerCase());
+        if (!studentBranchKeys.some((key: string) => branchKeys.has(key))) {
+          return NextResponse.json({ error: 'You can issue credentials only for students in your assigned branch. No credentials were changed.' }, { status: 403 });
         }
+      }
+
+      const records = [];
+      for (const item of selectedStudents) {
+        const studentId = item.id;
+        const studentRef = item.ref;
+        const student = item.data;
         if (String(student.status || 'Active').toLowerCase() !== 'active') continue;
 
         const accessCode = cleanCode(student.studentAccessCode) || makeAccessCode(student);
