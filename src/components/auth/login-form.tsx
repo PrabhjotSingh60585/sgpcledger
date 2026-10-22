@@ -233,7 +233,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       <div className="flex min-h-screen w-full items-center justify-center bg-[#07172c]">
         <div className="flex flex-col items-center gap-4">
           <Logo />
-          <p className="text-amber-400 font-medium text-sm animate-pulse">Initializing SGPC LedgerLink ERP...</p>
+          <p className="text-amber-400 font-medium text-sm animate-pulse">Initializing SGPC Ledger ERP...</p>
         </div>
       </div>
     );
@@ -817,7 +817,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg xl:text-xl text-slate-200 font-medium leading-relaxed max-w-3xl">
-              SGPC LedgerLink ERP provides an audit-compliant double-entry accounting platform for institutional ledgers, instant donation receipts, and cryptographic multi-factor security across all SGPC branches.
+              SGPC Ledger ERP provides an audit-compliant double-entry accounting platform for institutional ledgers, instant donation receipts, and cryptographic multi-factor security across all SGPC branches.
             </p>
 
             <div className="flex flex-wrap items-center gap-3.5 pt-2">
@@ -1077,7 +1077,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               </div>
 
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed font-medium">
-                SGPC LedgerLink ERP supports consistent digital record management and real-time financial transparency for historic Gurdwaras, colleges, hospitals, and administrative branches working under <strong>SGPC Sri Amritsar Sahib</strong>. It provides dedicated, role-authorized access to treasury controllers, branch managers, and operational staff through their respective secure portals.
+                SGPC Ledger ERP supports consistent digital record management and real-time financial transparency for historic Gurdwaras, colleges, hospitals, and administrative branches working under <strong>SGPC Sri Amritsar Sahib</strong>. It provides dedicated, role-authorized access to treasury controllers, branch managers, and operational staff through their respective secure portals.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
@@ -1196,7 +1196,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                 </div>
 
                 <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-medium pt-2">
-                  Lead Software Developer responsible for the end-to-end architecture, biometric 2FA security, double-entry financial ledgers, and automated Gmail receipt systems for SGPC LedgerLink ERP.
+                  Lead Software Developer responsible for the end-to-end architecture, biometric 2FA security, double-entry financial ledgers, and automated Gmail receipt systems for SGPC Ledger ERP.
                 </p>
 
                 {/* Contact Action Matrix */}
@@ -1254,14 +1254,14 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               {/* Direct Buttons */}
               <div className="flex flex-wrap items-center gap-3 pt-4 border-t border-white/10">
                 <a
-                  href="mailto:prabhjotsinghmusic2@gmail.com?subject=SGPC%20LedgerLink%20ERP%20Support%20Inquiry"
+                  href="mailto:prabhjotsinghmusic2@gmail.com?subject=SGPC%20SGPC Ledger%20ERP%20Support%20Inquiry"
                   className="inline-flex items-center h-10 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95"
                 >
                   <Mail className="h-3.5 w-3.5 mr-2" />
                   Email Developer
                 </a>
                 <a
-                  href="https://wa.me/916239760585?text=Hello%20Prabhjot,%20I%20am%20reaching%20out%20regarding%20SGPC%20LedgerLink%20ERP."
+                  href="https://wa.me/916239760585?text=Hello%20Prabhjot,%20I%20am%20reaching%20out%20regarding%20SGPC%20SGPC Ledger%20ERP."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-md active:scale-95"
@@ -1349,7 +1349,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               <span>•</span>
               <span>SGPC Sri Amritsar Sahib</span>
               <span>•</span>
-              <span>© {new Date().getFullYear()} SGPC LedgerLink</span>
+              <span>© {new Date().getFullYear()} SGPC Ledger</span>
             </div>
           </div>
 
