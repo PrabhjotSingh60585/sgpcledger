@@ -919,16 +919,16 @@ export default function PermissionsTab() {
   const [search, setSearch] = React.useState('');
   const [selectedBranchFilter, setSelectedBranchFilter] = React.useState('all');
   const isAdminController = currentUserRole === 'admin';
-  const isDeveloperController = Boolean(isSuperAdmin) || currentUserRole === 'superadmin' || currentUserRole === 'super-admin';
-  const controllerRole = currentUserProfile?.role || currentUserRole;
-  const isDeveloperController = Boolean(isSuperAdmin) || ['superadmin', 'super-admin'].includes(String(controllerRole));
+  const isDeveloperController = Boolean(isSuperAdmin) || currentUserRole === 'superadmin' || currentUserRole === 'super-admin' ||
+    currentUserProfile?.role === 'superadmin' || currentUserProfile?.role === 'super-admin';
+  const isBranchController = currentUserRole === 'branch' || currentUserProfile?.role === 'branch_manager';
 
   const filteredUsers = React.useMemo(() => {
     if (!allUsers || !currentUser) return [];
     const usersById = new Map(allUsers.map((user) => [user.uid, user]));
     const teamMemberOnlyIds = new Set<string>();
 
-    if (currentUserRole === 'branch') {
+    if (isBranchController) {
       (teamMembers || []).forEach((member) => {
         const existing = usersById.get(member.id);
         if (existing) {
@@ -979,12 +979,12 @@ export default function PermissionsTab() {
         u.role === 'head_office' || u.role === 'branch' ||
         u.role === 'branch_manager' || u.role === 'principal'
       );
-    } else if (currentUserRole === 'branch') {
+    } else if (isBranchController) {
       list = list.filter((u) => u.role === 'user' || u.role === 'staff' || u.role === 'student' || u.role === 'branch_staff');
     }
 
     // Branch role strictly controls ONLY its own branch users!
-    if (currentUserRole === 'branch') {
+    if (isBranchController) {
       const branchValues = new Set<string>();
       [
         currentUserProfile?.branchId,
@@ -1015,7 +1015,7 @@ export default function PermissionsTab() {
       const branchCode = currentUserProfile?.branchCode?.trim().toUpperCase();
       list = list.filter(
         (u) =>
-          ['user', 'staff'].includes(String(u.role || '').toLowerCase()) &&
+          ['user', 'staff', 'student', 'branch_staff'].includes(String(u.role || '').toLowerCase()) &&
           (teamMemberOnlyIds.has(u.uid) ||
             matchesBranchContext(u.branchId) ||
             matchesBranchContext(u.branchCode) ||
@@ -1056,7 +1056,7 @@ export default function PermissionsTab() {
     currentUserProfile,
     isAdminController,
     isDeveloperController,
-    isDeveloperController,
+    isBranchController,
     selectedBranchFilter,
   ]);
 
