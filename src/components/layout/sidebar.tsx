@@ -603,18 +603,14 @@ export function AppSidebar() {
         { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Leave Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
         { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਡਾਟਾ' : 'Staff Data', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
-      ]
-    },
-    {
-      label: isPunjabi ? 'ਖ਼ਰੀਦ ਅਤੇ ਸਟੋਰ' : 'PROCUREMENT & STORE',
-      items: [
-        { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ' : 'Purchases', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
-        { href: '/dashboard/inventory', label: isPunjabi ? 'ਸਟਾਕ' : 'Inventory', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
+        { href: '/dashboard/acr', label: isPunjabi ? 'ਏ.ਸੀ.ਆਰ. ਕਾਰਗੁਜ਼ਾਰੀ ਮੁਲਾਂਕਣ' : 'ACR Performance', icon: FileText, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch', 'principal', 'executive'], featureId: 'acr_performance' },
       ]
     },
     {
       label: isPunjabi ? 'ਵਿੱਤ, ਲੇਖਾ ਅਤੇ ਬੈਂਕਿੰਗ' : 'FINANCE, ACCOUNTS & BANKING',
       items: [
+        { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ' : 'Purchases', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
+        { href: '/dashboard/inventory', label: isPunjabi ? 'ਸਟਾਕ' : 'Inventory', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
         {
           href: '/dashboard/accounts',
           label: isPunjabi ? 'ਖਾਤਾ-ਬਹੀ ਤੇ ਰੋਜ਼ਨਾਮਚਾ' : 'General Ledger & Accounts',
@@ -647,12 +643,6 @@ export function AppSidebar() {
         { href: '/dashboard/fee-management', label: isPunjabi ? 'ਫੀਸ ਕਾਊਂਟਰ ਤੇ ਉਗਰਾਹੀ' : (isAdmin ? 'Fee Audit Hub' : 'Fee Collections'), icon: Receipt, color: 'bg-gradient-to-br from-rose-400 via-pink-500 to-rose-700', duty: 'canManageFees', featureId: 'fee' },
         { href: '/dashboard/budgets', label: isPunjabi ? 'ਬਜਟ ਪ੍ਰੋਫਾਰਮਾ ਤੇ ਮਨਜ਼ੂਰੀ' : (isAdmin ? 'Budget Sanctions' : 'Budget Proforma'), icon: PieChart, color: 'bg-gradient-to-br from-violet-400 via-purple-600 to-indigo-800', duty: 'canManageBudgets', featureId: 'budgets' },
         { href: '/dashboard/grant', label: isPunjabi ? 'ਗ੍ਰਾਂਟਾਂ ਤੇ ਵਿੱਤੀ ਵੰਡ' : (isAdmin ? 'Grant Sanctions' : 'Grant Allocations'), icon: Award, color: 'bg-gradient-to-br from-yellow-400 via-amber-500 to-yellow-700', duty: 'canManageGrants', featureId: 'grant' },
-      ]
-    },
-    {
-      label: isPunjabi ? 'ਕਾਰਗੁਜ਼ਾਰੀ ਅਤੇ ਸਮੀਖਿਆ' : 'PERFORMANCE & REVIEW',
-      items: [
-        { href: '/dashboard/acr', label: isPunjabi ? 'ਏ.ਸੀ.ਆਰ. ਕਾਰਗੁਜ਼ਾਰੀ ਮੁਲਾਂਕਣ' : 'ACR Performance', icon: FileText, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch', 'principal', 'executive'], featureId: 'acr_performance' },
       ]
     },
     {
@@ -778,7 +768,6 @@ export function AppSidebar() {
       label: isPunjabi ? 'ਸੁਰੱਖਿਆ ਅਤੇ ਸਹਾਇਤਾ ਡੈਸਕ' : 'SECURITY & HELP DESK',
       items: [
         { href: '/dashboard/settings', label: isPunjabi ? 'ਸੈਟਿੰਗਾਂ' : 'Settings', icon: Settings2, color: 'bg-gradient-to-br from-slate-400 via-zinc-600 to-stone-800', duty: 'canAccessSettings', featureId: 'configuration' },
-        { href: '/dashboard/help', label: isPunjabi ? 'ਸਹਾਇਤਾ ਡੈਸਕ ਅਤੇ ਨਿਯਮਾਵਲੀ' : 'Help Desk & Manual', icon: HelpCircle, color: 'bg-gradient-to-br from-sky-400 via-indigo-600 to-blue-800' },
       ]
     }
   ];
@@ -810,7 +799,13 @@ export function AppSidebar() {
 
     // Check if slide visibility is turned off via Keyboard Command Center switch
     const matchingShortcut = (keyboardShortcuts || []).find((sc: any) => sc.path === href || (href.split('?')[0] && sc.path === href.split('?')[0]));
-    if (matchingShortcut && matchingShortcut.disabled) {
+    // A Branch with an explicit Staff Users / User Permissions grant must retain
+    // access to the delegation screen even if an unrelated shortcut toggle is off.
+    if (
+      matchingShortcut &&
+      matchingShortcut.disabled &&
+      !(featureId === 'user_permissions' && isBranch && override === true)
+    ) {
       return null;
     }
 
