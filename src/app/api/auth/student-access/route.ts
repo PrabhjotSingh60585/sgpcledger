@@ -101,7 +101,7 @@ export async function POST(request: Request) {
       const staff = await authenticateStaff(request, db, adminAuth);
       if ('error' in staff) return NextResponse.json({ error: staff.error }, { status: staff.status });
       const studentIds = Array.isArray(body.studentIds)
-        ? [...new Set(body.studentIds.filter((id: unknown) => typeof id === 'string' && id.length > 0))].slice(0, 300)
+        ? [...new Set(body.studentIds.filter((id: unknown) => typeof id === 'string' && id.length > 0))].slice(0, 200)
         : [];
       if (!studentIds.length) return NextResponse.json({ error: 'Select at least one student.' }, { status: 400 });
 
@@ -109,6 +109,11 @@ export async function POST(request: Request) {
         .filter(Boolean).map((value: unknown) => String(value).trim().toLowerCase()));
       const snapshots = await Promise.all(studentIds.map((studentId: string) => db.collection('students').doc(studentId).get()));
       const selectedStudents = snapshots.filter((snap: any) => snap.exists).map((snap: any) => ({ id: snap.id, ref: snap.ref, data: snap.data() || {} }));
+      if (selectedStudents.length !== studentIds.length) {
+        return NextResponse.json({ error: 'One or more selected students could not be found. No credentials were changed.' }, { status: 404 });
+      }
+
+      const activeStudents = [];
       for (const item of selectedStudents) {
         const student = item.data;
         const studentBranchKeys = [student.branchId, student.branchCode, student.branchUid]
@@ -116,27 +121,30 @@ export async function POST(request: Request) {
         if (!studentBranchKeys.some((key: string) => branchKeys.has(key))) {
           return NextResponse.json({ error: 'You can issue credentials only for students in your assigned branch. No credentials were changed.' }, { status: 403 });
         }
-        if (String(student.status || 'Active').toLowerCase() === 'active') {
-          const resolvedClassName = await resolveClassName(db, student);
-          if (!String(student.name || '').trim() || !String(student.fatherName || '').trim() || !String(resolvedClassName || '').trim()) {
-            return NextResponse.json({
-              error: `Complete the student name, father's name and class for admission ${String(student.admissionNo || item.id)} before issuing credentials. No credentials were changed.`,
-            }, { status: 400 });
-          }
+        if (String(student.status || 'Active').toLowerCase() !== 'active') continue;
+        const resolvedClassName = await resolveClassName(db, student);
+        if (!String(student.name || '').trim() || !String(student.fatherName || '').trim() || !String(resolvedClassName || '').trim()) {
+          return NextResponse.json({
+            error: `Complete the student name, father's name and class for admission ${String(student.admissionNo || item.id)} before issuing credentials. No credentials were changed.`,
+          }, { status: 400 });
         }
+        activeStudents.push({ ...item, resolvedClassName });
       }
 
+      if (!activeStudents.length) {
+        return NextResponse.json({ error: 'No active students were eligible for portal credentials.' }, { status: 400 });
+      }
+
+      const batch = db.batch();
       const records = [];
-      for (const item of selectedStudents) {
+      for (const item of activeStudents) {
         const studentId = item.id;
         const studentRef = item.ref;
         const student = item.data;
-        if (String(student.status || 'Active').toLowerCase() !== 'active') continue;
-
         const accessCode = cleanCode(student.studentAccessCode) || makeAccessCode(student);
         const parentPasscode = makeParentPasscode();
         const hashed = hashPasscode(parentPasscode);
-        await db.collection('student_portal_secrets').doc(studentId).set({
+        batch.set(db.collection('student_portal_secrets').doc(studentId), {
           studentId,
           branchId: student.branchId || '',
           passcodeSalt: hashed.salt,
@@ -145,7 +153,7 @@ export async function POST(request: Request) {
           lockedUntilMs: 0,
           updatedAt: new Date().toISOString(),
         });
-        await studentRef.set({
+        batch.set(studentRef, {
           studentAccessCode: accessCode,
           parentPasscodeSet: true,
           portalCredentialsUpdatedAt: new Date().toISOString(),
@@ -154,7 +162,7 @@ export async function POST(request: Request) {
           studentId,
           studentName: String(student.name || ''),
           fatherName: String(student.fatherName || ''),
-          className: await resolveClassName(db, student),
+          className: item.resolvedClassName,
           section: String(student.section || ''),
           admissionNo: String(student.admissionNo || ''),
           branchName: String(student.branchName || staff.profile.branchName || ''),
@@ -162,6 +170,7 @@ export async function POST(request: Request) {
           parentPasscode,
         });
       }
+      await batch.commit();
       return NextResponse.json({ success: true, records });
     }
 
