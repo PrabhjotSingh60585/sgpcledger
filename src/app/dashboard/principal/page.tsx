@@ -21,6 +21,7 @@ export default function PrincipalPortalPage() {
   const { currentUser, currentUserProfile, approvalRequests = [], processApprovalAction } = useData();
   const [comments, setComments] = React.useState<Record<string, string>>({});
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const [activeTab, setActiveTab] = React.useState('overview');
 
   const isPrincipal = currentUserProfile?.role === 'principal';
   React.useEffect(() => {
@@ -84,7 +85,7 @@ export default function PrincipalPortalPage() {
         <Card className="transition-shadow hover:shadow-md"><CardHeader className="pb-2"><CardDescription className="flex items-center gap-2"><ReceiptText className="h-4 w-4" />Bill Approval Rule</CardDescription><CardTitle className="text-2xl">₹5,000</CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">Above ₹5,000 requires Secretary Education approval; ₹5,000 or less completes after Auditor/Admin.</CardContent></Card>
       </div>
 
-      <Tabs defaultValue="overview" className="space-y-5">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
         <TabsList className="grid h-auto w-full grid-cols-3 sm:max-w-2xl">
           <TabsTrigger value="overview"><ClipboardList className="mr-2 h-4 w-4" />Overview</TabsTrigger>
           <TabsTrigger value="approvals"><ShieldCheck className="mr-2 h-4 w-4" />Approval Inbox <span className="ml-1 rounded-full bg-primary/10 px-1.5 text-xs">{pending.length}</span></TabsTrigger>
@@ -96,10 +97,10 @@ export default function PrincipalPortalPage() {
               <CardHeader><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-600" />Principal Review Desk</CardTitle><CardDescription>One place to monitor submissions and open the right review queue.</CardDescription></CardHeader>
               <CardContent className="grid gap-3 sm:grid-cols-2">
                 {[
-                  { title: 'Bills & Expenses', detail: 'Review bill and expense submissions', icon: ReceiptText, action: () => router.push('/dashboard/bills-approval') },
-                  { title: 'Salary & Payroll', detail: 'Review payroll records and salary audit', icon: Users, action: () => router.push('/dashboard/reports/salary-audit') },
-                  { title: 'Advances', detail: 'Review staff advances and recoveries', icon: Wallet, action: () => router.push('/dashboard/advances') },
-                  { title: 'Purchases', detail: 'Review purchase and procurement records', icon: ShoppingCart, action: () => router.push('/dashboard/bill-management') },
+                  { title: 'Bills & Expenses', detail: 'Open submissions awaiting your decision', icon: ReceiptText, action: () => setActiveTab('approvals') },
+                  { title: 'Salary & Payroll', detail: 'Review branch payroll records', icon: Users, action: () => setActiveTab('records') },
+                  { title: 'Advances', detail: 'Review advance records and recoveries', icon: Wallet, action: () => setActiveTab('records') },
+                  { title: 'Purchases', detail: 'Review procurement records', icon: ShoppingCart, action: () => setActiveTab('records') },
                 ].map(({ title, detail, icon: Icon, action }) => (
                   <button key={title} type="button" onClick={action} className="group flex items-center gap-3 rounded-xl border p-3 text-left transition-colors hover:border-violet-400/60 hover:bg-violet-500/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/10 text-violet-600"><Icon className="h-5 w-5" /></span>
@@ -115,7 +116,7 @@ export default function PrincipalPortalPage() {
                 {moduleCounts.length ? moduleCounts.slice(0, 6).map(([module, count]) => (
                   <div key={module} className="space-y-1.5"><div className="flex items-center justify-between gap-3 text-sm"><span className="truncate font-medium">{module}</span><span className="tabular-nums text-muted-foreground">{count}</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-violet-500 transition-[width] duration-300" style={{ width: `${Math.min(100, (count / Math.max(1, pending.length)) * 100)}%` }} /></div></div>
                 )) : <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground"><CheckCircle2 className="mx-auto mb-2 h-6 w-6 text-emerald-600" />No items are waiting for your review.</div>}
-                <Button variant="outline" className="w-full" onClick={() => router.push('/dashboard/principal?view=approvals')}>Open Approval Inbox <ArrowUpRight className="ml-2 h-4 w-4" /></Button>
+                <Button variant="outline" className="w-full" onClick={() => setActiveTab('approvals')}>Open Approval Inbox <ArrowUpRight className="ml-2 h-4 w-4" /></Button>
               </CardContent>
             </Card>
           </div>
