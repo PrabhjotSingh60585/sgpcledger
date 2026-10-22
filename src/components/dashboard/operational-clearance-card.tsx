@@ -195,7 +195,7 @@ export function OperationalClearanceCard() {
                 </div>
 
                 <div>
-                  <p className="text-xs font-black text-foreground truncate">{cat.label.split(' ')[0]}</p>
+                  <p className="text-xs font-black text-foreground truncate">{String(cat.label || cat.id || 'Module').split(' ')[0]}</p>
                   <p className="text-[10px] text-muted-foreground truncate">
                     {hasAccess ? 'Authorized' : 'Restricted'}
                   </p>
@@ -242,7 +242,7 @@ export function OperationalClearanceCard() {
                   <div key={cat.id} className="p-4 rounded-2xl bg-muted/20 border space-y-3">
                     <div className="flex items-center gap-2.5 text-primary">
                       <IconComp className="h-4 w-4" />
-                      <span className="text-xs font-black uppercase tracking-wider">{cat.label}</span>
+                      <span className="text-xs font-black uppercase tracking-wider">{cat.label || cat.id || 'Module'}</span>
                     </div>
 
                     <div className="space-y-1.5">
