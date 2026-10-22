@@ -397,7 +397,7 @@ export function checkGranularPermission(params: {
       communications: ['canManageDispatch', 'canManageReceipt', 'canSyncGmail'],
       hr: ['canManageStaffProfiles', 'canRequestStaffProfileUpdates', 'canVerifyStaffDocuments', 'canVerifyStaffData'],
       fleet: ['canManageFleet'],
-      academics: ['canManageTimetable', 'canManageDigitalDiary', 'canIssueIdCards', 'canIssueBusPasses', 'canIssueCertificates'],
+      academics: ['canManageTimetable', 'canManageDigitalDiary', 'canManageStudentAttendance', 'canIssueIdCards', 'canIssueBusPasses', 'canIssueCertificates'],
     };
 
     const relevantDuties = moduleDutyMap[moduleId] || [];
@@ -421,6 +421,7 @@ export function checkGranularPermission(params: {
           'canManageFleet',
           'canManageTimetable',
           'canManageDigitalDiary',
+          'canManageStudentAttendance',
         ];
         return relevantDuties.some((duty) => writeDuties.includes(duty) && assignedDuties[duty] === true);
       }

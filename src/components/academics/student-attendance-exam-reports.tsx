@@ -20,11 +20,11 @@ import { CalendarCheck, ClipboardList, Download, FileSpreadsheet, GraduationCap,
 type AttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Excused';
 type StudentAttendanceRecord = {
   id: string; branchId: string; studentId: string; classId: string; date: string;
-  status: AttendanceStatus; note?: string; markedBy?: string;
+  status: AttendanceStatus; note?: string; markedBy?: string; studentName?: string; admissionNo?: string; className?: string;
 };
 type AcademicExam = {
   id: string; branchId: string; examName: string; academicYear: string; term: string;
-  classId: string; subject: string; examDate: string; maxMarks: number; passingMarks: number;
+  classId: string; className?: string; subject: string; examDate: string; maxMarks: number; passingMarks: number;
   durationMinutes: number; room?: string; instructions?: string; status: string;
 };
 

@@ -109,6 +109,10 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       return 'bank';
     }
 
+    if (pathname === '/dashboard/student-management') {
+      return searchParams.get('tab') === 'attendance' ? 'student_attendance' : 'student_management';
+    }
+
     const routeFeatures: Record<string, string> = {
       '/dashboard/salary': 'salary',
       '/dashboard/leaves': 'leave',
@@ -137,6 +141,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       '/dashboard/id-cards': 'id_cards',
       '/dashboard/bus-pass': 'bus_pass',
       '/dashboard/certificates': 'certificates',
+      '/dashboard/student-management': 'student_management',
     };
 
     return routeFeatures[pathname] || null;

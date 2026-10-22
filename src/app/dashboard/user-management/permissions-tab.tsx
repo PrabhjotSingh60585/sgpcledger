@@ -966,6 +966,10 @@ export default function PermissionsTab() {
         u.uid !== 'prabhjotsinghmusic-superadmin'
     );
 
+    if (currentUserRole === 'admin') {
+      list = list.filter((u) => u.role === 'branch' || u.role === 'branch_manager' || u.role === 'principal');
+    }
+
     // Branch role strictly controls ONLY its own branch users!
     if (currentUserRole === 'branch') {
       const branchValues = new Set<string>();

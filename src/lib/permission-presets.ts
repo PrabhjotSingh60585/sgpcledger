@@ -99,6 +99,7 @@ export const STAFF_SLIDE_FEATURES = [
   { id: 'id_cards', label: 'ID Cards & Passes' },
   { id: 'bus_pass', label: 'Bus Pass Generator' },
   { id: 'certificates', label: 'Institutional Certificates' },
+  { id: 'student_attendance', label: 'Student Attendance Management' },
 ] as const;
 
 export const DUTY_CATEGORIES: DutyCategory[] = [
@@ -255,6 +256,7 @@ export const DUTY_CATEGORIES: DutyCategory[] = [
     items: [
       { id: 'canManageTimetable', label: 'Timetable & Class Schedules', description: 'Configure master class schedules, teacher substitution, room allocations and lecture tracking' },
       { id: 'canManageDigitalDiary', label: 'Digital Diary & Homework', description: 'Record daily classroom homework, syllabus logs and student study tasks' },
+      { id: 'canManageStudentAttendance', label: 'Student Attendance Management', description: 'Mark daily student attendance, manage attendance records, and export attendance reports' },
       { id: 'canIssueIdCards', label: 'ID Card Studio & Passes', description: 'Design, generate and print institutional student & staff ID cards' },
       { id: 'canIssueBusPasses', label: 'Bus Pass Generator', description: 'Issue, renew and print student & faculty transport bus passes' },
       { id: 'canIssueCertificates', label: 'Institutional Certificates', description: 'Generate official Bonafide, Character, Transfer (TC) and Service certificates' },
@@ -450,6 +452,7 @@ export const PREDEFINED_PERMISSION_PRESETS: PredefinedPreset[] = [
       canViewLeaveHistory: true,
       canManageTimetable: true,
       canManageDigitalDiary: true,
+      canManageStudentAttendance: true,
       canIssueIdCards: false,
       canIssueBusPasses: false,
       canIssueCertificates: false,
@@ -652,6 +655,7 @@ export const DUTY_TO_FEATURE_MAP: Record<string, string> = {
   // Academics & School Services
   canManageTimetable: 'timetable',
   canManageDigitalDiary: 'digital_diary',
+  canManageStudentAttendance: 'student_attendance',
   canIssueIdCards: 'id_cards',
   canIssueBusPasses: 'bus_pass',
   canIssueCertificates: 'certificates',

@@ -28,6 +28,7 @@ import {
   Settings2,
   FileCheck2,
   CalendarDays,
+  CalendarCheck,
   Target,
   Warehouse,
   ShieldCheck,
@@ -652,6 +653,14 @@ export function AppSidebar() {
           roles: ['admin', 'branch'],
           duty: 'canManageFees',
           featureId: 'student_management',
+        },
+        {
+          href: '/dashboard/student-management?tab=attendance',
+          label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਹਾਜ਼ਰੀ ਪ੍ਰਬੰਧਨ' : 'Student Attendance',
+          icon: CalendarCheck,
+          color: 'bg-gradient-to-br from-rose-400 via-pink-600 to-red-800',
+          duty: 'canManageStudentAttendance',
+          featureId: 'student_attendance',
         },
         {
           href: '/dashboard/timetable',

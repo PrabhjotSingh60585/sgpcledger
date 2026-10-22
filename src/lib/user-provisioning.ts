@@ -1,12 +1,13 @@
 'use client';
 
 import { sendEmailInvitationAction } from '@/app/actions';
+import { getAuth } from 'firebase/auth';
 
 export interface ProvisionUserParams {
   name: string;
   email: string;
   temporaryPassword: string;
-  role?: 'admin' | 'branch' | 'user' | 'superadmin' | 'executive' | 'assistant_director' | 'head_office';
+  role?: 'admin' | 'branch' | 'user' | 'principal' | 'superadmin' | 'executive' | 'assistant_director' | 'head_office';
   secondaryRole?: 'none' | 'admin' | 'branch' | 'user' | 'superadmin' | 'executive' | 'assistant_director' | 'head_office';
   designation?: string;
   branchId?: string;

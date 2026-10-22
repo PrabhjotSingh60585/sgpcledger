@@ -215,8 +215,8 @@ export function AddUserDialog() {
 
     const profileRole: 'superadmin' | 'admin' | 'branch' | 'user' | 'principal' | 'executive' | 'assistant_director' | 'head_office' = (isAdmin || isSuperAdmin) ? (data.targetRole as any) : 'user';
 
-    if (isAdmin && profileRole !== 'branch') {
-      toast({ variant: 'destructive', title: 'Branch Onboarding Only', description: 'Auditor accounts may onboard Branch accounts only. Branch users onboard Staff.' });
+    if (isAdmin && !['branch', 'principal'].includes(profileRole)) {
+      toast({ variant: 'destructive', title: 'Restricted Onboarding', description: 'Auditor accounts may onboard Branch and Principal accounts only. Branch users onboard Staff.' });
       return;
     }
 
@@ -236,6 +236,7 @@ export function AddUserDialog() {
       const selectedDesignation =
         (roles || []).find((r) => r.id === data.designationId)?.name ||
         (profileRole === 'branch' ? 'Branch Manager' :
+          profileRole === 'principal' ? 'Principal' :
           profileRole === 'executive' ? 'Secretary Education' :
           profileRole === 'assistant_director' ? 'Assistant Director' :
           profileRole === 'head_office' ? 'Head Office Officer' :
@@ -252,7 +253,7 @@ export function AddUserDialog() {
           : profileRole === 'branch'
             ? ''
             : isAdmin
-              ? (data.targetBranchId || '')
+            ? (data.targetBranchId || '')
               : (currentUserProfile?.branchId || currentUser.uid);
 
       // Branch account creating staff must inherit supervising Admin's ID, never branch UID as adminId
@@ -294,7 +295,7 @@ export function AddUserDialog() {
       if (createdUid) {
         const finalBranch = profileRole === 'branch'
           ? (result.user?.branchId || createdUid)
-          : ['superadmin', 'admin', 'executive', 'assistant_director', 'head_office'].includes(profileRole)
+            : ['superadmin', 'admin', 'principal', 'executive', 'assistant_director', 'head_office'].includes(profileRole)
             ? ''
             : (result.user?.branchId || targetBranchId || 'main_branch');
 
@@ -837,6 +838,16 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                                     <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Communication & office notes</p>
                                   </button>
                                 </>
+                              )}
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => { form.setValue('targetRole', 'principal'); form.setValue('targetBranchId', ''); }}
+                                  className={`p-2.5 rounded-2xl border text-left transition-all ${form.watch('targetRole') === 'principal' ? 'bg-primary/10 border-primary text-primary font-bold ring-2 ring-primary/20' : 'bg-muted/40 hover:bg-muted/60 text-muted-foreground'}`}
+                                >
+                                  <div className="flex items-center gap-1.5 text-xs font-black"><Landmark className="h-3.5 w-3.5" /><span>Principal Portal</span></div>
+                                  <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Create Principal ID and password</p>
+                                </button>
                               )}
                               <button
                               type="button"

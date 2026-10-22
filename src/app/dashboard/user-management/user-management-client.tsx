@@ -516,12 +516,16 @@ export function UserManagementClient() {
           u.role === 'branch_manager'
         ));
 
-      const resolvedSystemRole: 'superadmin' | 'admin' | 'branch' | 'user' = isSuper
+      const isPrincipalAcc = !isSuper && !isAdminAcc && u.role === 'principal';
+
+      const resolvedSystemRole: 'superadmin' | 'admin' | 'branch' | 'principal' | 'user' = isSuper
         ? 'superadmin'
         : isAdminAcc
         ? 'admin'
         : isBranchAcc
         ? 'branch'
+        : isPrincipalAcc
+        ? 'principal'
         : 'user';
 
       const displayRoleTitle = isSuper
@@ -536,6 +540,8 @@ export function UserManagementClient() {
         ? 'Auditor'
         : isBranchAcc
         ? 'Branch Desk Manager'
+        : isPrincipalAcc
+        ? 'Principal'
         : u.designation || u.staffCategory || 'Staff Member';
 
       return {
@@ -629,8 +635,7 @@ export function UserManagementClient() {
         )
       );
     } else if (isAdmin && !isSuperAdmin) {
-      // Admin user manages Branch accounts and branch desks
-      list = list.filter(u => u.systemRole !== 'superadmin');
+      list = list.filter(u => u.systemRole === 'branch' || u.systemRole === 'principal');
     }
 
     if (searchQuery) {

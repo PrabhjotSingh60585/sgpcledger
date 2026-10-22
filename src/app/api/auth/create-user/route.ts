@@ -54,11 +54,11 @@ export async function POST(req: Request) {
     const isGlobalRole = ['superadmin', 'admin', 'principal', 'executive', 'assistant_director', 'head_office'].includes(targetRole);
 
     // Strict onboarding hierarchy: Developer can provision portal authorities;
-    // Auditor can onboard Branch accounts only; Branch can onboard Staff only.
+    // Auditor can onboard Branch and Principal accounts; Branch can onboard Staff only.
     if (requester.isSuperAdmin) {
       // Developer has authority to provision system and institutional portal roles.
-    } else if (requester.isAdmin && targetRole !== 'branch') {
-      return NextResponse.json({ success: false, error: 'Auditor accounts can onboard Branch accounts only.' }, { status: 403 });
+    } else if (requester.isAdmin && !['branch', 'principal'].includes(targetRole)) {
+      return NextResponse.json({ success: false, error: 'Auditor accounts can onboard Branch and Principal accounts only.' }, { status: 403 });
     } else if (requester.isBranch && targetRole !== 'user') {
       return NextResponse.json({ success: false, error: 'Branch accounts can onboard Staff users only.' }, { status: 403 });
     } else if (!requester.isAdmin && !requester.isBranch) {
