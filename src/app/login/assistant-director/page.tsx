@@ -251,7 +251,9 @@ export default function AssistantDirectorLoginPage() {
       <div className="relative z-10 w-full max-w-[450px]">
         {/* Top Header: Official SGPC Logo + Portal Navigation */}
         <div className="flex items-center justify-between mb-6">
-          <Logo size="sm" className="shadow-lg" />
+          <Link href="/" className="transition-transform hover:scale-[1.02]">
+            <Logo size="sm" className="shadow-lg" />
+          </Link>
         </div>
 
         {/* Card */}
