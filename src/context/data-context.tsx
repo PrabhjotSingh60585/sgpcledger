@@ -593,13 +593,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const isPrincipal = React.useMemo(() => currentUserProfile?.role === 'principal', [currentUserProfile]);
 
+  const isHeadOffice = React.useMemo(() => currentUserProfile?.role === 'head_office', [currentUserProfile]);
+
   const isExecutive = React.useMemo(() => {
     if (isSuperAdmin || isAdmin) return false;
     return currentUserProfile?.role === 'executive' || currentUserProfile?.role === 'assistant_director';
   }, [currentUserProfile, isSuperAdmin, isAdmin]);
   
   const isBranch = React.useMemo(() => {
-    if (isSuperAdmin || isAdmin || isExecutive) return false;
+    if (isSuperAdmin || isAdmin || isExecutive || isHeadOffice) return false;
     // Baba Ajapal Singh's account is an explicitly designated Branch account.
     const cleanUserEmail = (user?.email || '').toLowerCase().trim();
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
@@ -607,7 +609,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       currentUserProfile?.role === 'branch_manager' ||
       cleanUserEmail === 'babaajapalsingh@gmail.com' ||
       cleanProfileEmail === 'babaajapalsingh@gmail.com';
-  }, [currentUserProfile, isSuperAdmin, isAdmin, isExecutive, user]);
+  }, [currentUserProfile, isSuperAdmin, isAdmin, isExecutive, isHeadOffice, user]);
   
   const currentUserRole = React.useMemo((): 'superadmin' | 'admin' | 'principal' | 'executive' | 'branch' | 'user' => 
     isSuperAdmin ? 'superadmin' : isAdmin ? 'admin' : isPrincipal ? 'principal' : isExecutive ? 'executive' : isBranch ? 'branch' : 'user', 
@@ -626,8 +628,8 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     const cleanProfileEmail = (currentUserProfile?.email || '').toLowerCase().trim();
     if (isSuperAdmin) {
       candidate = selectedUserIdForAdmin || currentUserProfile?.branchId || user.uid;
-    } else if (isExecutive) {
-      // Executive sees consolidated institution-wide data by default. A branch is
+    } else if (isExecutive || isHeadOffice) {
+      // Secretary Education, Assistant Director and Head Office see consolidated institution-wide data by default. A branch is
       // loaded only when the user explicitly selects one in the global branch scope.
       candidate = selectedUserIdForAdmin || null;
     } else if (isAdmin) {
@@ -662,7 +664,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
     }
 
     return candidate;
-  }, [isAdmin, isBranch, isExecutive, selectedUserIdForAdmin, currentUserProfile, user]);
+  }, [isAdmin, isBranch, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile, user]);
 
   // Auto-heal active session if UID or branchId was erroneously set to an email address
   React.useEffect(() => {
@@ -741,9 +743,9 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   const { data: branches } = useCollection<Branch>(useMemoFirebase(() => db ? collection(db, 'branches') : null, [db]));
   const { data: primaryTeamMembers } = useCollection<TeamMember>(useMemoFirebase(() => {
     if (!db || !user || !currentUserProfile) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'team_members');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'team_members');
     return branchRootId ? collection(db, 'users', branchRootId, 'team_members') : null;
-  }, [user, db, branchRootId, currentUserProfile, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [user, db, branchRootId, currentUserProfile, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   React.useEffect(() => {
     let cancelled = false;
     if (!user || currentUserRole !== 'branch') {
@@ -779,42 +781,42 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [legacyBranchTeamMembers, primaryTeamMembers]);
   const { data: roles } = useCollection<Role>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'roles');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'roles');
     return branchRootId ? query(collection(db, 'roles'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin])); 
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin])); 
   const { data: contractTypes } = useCollection<ContractTypeRecord>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'contract_types');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'contract_types');
     return branchRootId ? query(collection(db, 'contract_types'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin])); 
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin])); 
   const { data: parties, isLoading: isPartiesLoading } = useCollection<Party>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'parties');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'parties');
     return branchRootId ? collection(db, 'users', branchRootId, 'parties') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: advances, isLoading: isAdvancesLoading } = useCollection<Advance>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'advances');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'advances');
     return branchRootId ? collection(db, 'users', branchRootId, 'advances') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: expenses, isLoading: isExpensesLoading } = useCollection<Expense>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'expenses');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'expenses');
     return branchRootId ? collection(db, 'users', branchRootId, 'expenses') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: bills } = useCollection<Bill>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'bills');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'bills');
     return branchRootId ? collection(db, 'users', branchRootId, 'bills') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: bankDetails, isLoading: isBankDetailsLoading } = useCollection<BankDetail>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'bank_details');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'bank_details');
     return branchRootId ? collection(db, 'users', branchRootId, 'bank_details') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: employeesData, isLoading: isEmployeesLoading } = useCollection<Employee>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'employees');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'employees');
     if (branchRootId) {
       const branch = branches?.find(
         (candidate) =>
@@ -851,7 +853,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       return query(collection(db, 'employees'), where('branchId', '==', branchRootId));
     }
     return null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode, currentUserProfile?.branchId, currentUserProfile?.email, currentUserProfile?.uid, currentUserRole, user]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode, currentUserProfile?.branchId, currentUserProfile?.email, currentUserProfile?.uid, currentUserRole, user]));
   const linkedStaffEmployeeId = React.useMemo(() => {
     const linked = (currentUserProfile?.linkedEmployeeDocId || '').trim();
     if (linked) return linked;
@@ -873,87 +875,87 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   
   const { data: salariesData, isLoading: isSalariesLoading } = useCollection<Salary>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'salaries');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'salaries');
     if (currentUserRole === 'user' && user && linkedStaffEmployeeId) {
       return query(collection(db, 'salaries'), where('employeeId', '==', linkedStaffEmployeeId));
     }
     if (!branchRootId) return null;
     return query(collection(db, 'salaries'), where('branchId', '==', branchRootId));
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, currentUserRole, user, linkedStaffEmployeeId]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserRole, user, linkedStaffEmployeeId]));
   const salaries = React.useMemo(() => salariesData, [salariesData]);
 
   const { data: salaryStructures } = useCollection<SalaryStructure>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'salary_structures');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'salary_structures');
     return branchRootId ? query(collection(db, 'salary_structures'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: employeeGroups } = useCollection<EmployeeGroup>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'employee_groups');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'employee_groups');
     return branchRootId ? query(collection(db, 'employee_groups'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: shifts } = useCollection<Shift>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'shifts');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'shifts');
     return branchRootId ? query(collection(db, 'shifts'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: stockItems } = useCollection<StockItem>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'stock_items');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'stock_items');
     return branchRootId ? collection(db, 'users', branchRootId, 'stock_items') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: stockCategories } = useCollection<StockCategory>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'stock_categories');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'stock_categories');
     return branchRootId ? collection(db, 'users', branchRootId, 'stock_categories') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: stockLedgerEntries } = useCollection<StockLedgerEntry>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'stock_ledger');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'stock_ledger');
     return branchRootId ? collection(db, 'users', branchRootId, 'stock_ledger') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: stores } = useCollection<Store>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'stores');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'stores');
     return branchRootId ? collection(db, 'users', branchRootId, 'stores') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin])); 
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin])); 
   const { data: storeItems } = useCollection<StoreItem>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'store_items');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'store_items');
     return branchRootId ? collection(db, 'users', branchRootId, 'store_items') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: storeLedgerEntries } = useCollection<StoreLedgerEntry>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'store_ledger');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'store_ledger');
     return branchRootId ? collection(db, 'users', branchRootId, 'store_ledger') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: fixedAssets } = useCollection<FixedAsset>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'fixed_assets');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'fixed_assets');
     return branchRootId ? collection(db, 'users', branchRootId, 'fixed_assets') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: stationerySets } = useCollection<StationerySet>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'stationery_sets');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'stationery_sets');
     return branchRootId ? collection(db, 'users', branchRootId, 'stationery_sets') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: purchaseOrders } = useCollection<PurchaseOrder>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'purchase_orders');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'purchase_orders');
     if (branchRootId) return query(collection(db, 'purchase_orders'), where('branchId', '==', branchRootId));
     return null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: purchasePermissions } = useCollection<PurchasePermission>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'purchase_permissions');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'purchase_permissions');
     return branchRootId ? collection(db, 'users', branchRootId, 'purchase_permissions') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: notifications } = useCollection<Notification>(useMemoFirebase(() => (user && db && currentUserProfile) ? query(collection(db, 'users', user.uid, 'notifications'), orderBy('createdAt', 'desc')) : null, [user, db, currentUserProfile]));
   const { data: cheques } = useCollection<Cheque>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'cheques');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'cheques');
     return branchRootId ? collection(db, 'users', branchRootId, 'cheques') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: leaveRequests } = useCollection<LeaveRequest>(useMemoFirebase(() => {
     if (!db) return null;
     const canReviewLeaves = currentUserProfile?.role === 'hr' ||
@@ -961,13 +963,13 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
       currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true ||
       currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
-    if ((isAdmin || isExecutive || canReviewLeaves) && !selectedUserIdForAdmin) return collection(db, 'leave_requests');
+    if ((isAdmin || isExecutive || isHeadOffice || canReviewLeaves) && !selectedUserIdForAdmin) return collection(db, 'leave_requests');
     if (branchRootId) return query(collection(db, 'leave_requests'), where('branchId', '==', branchRootId));
     return null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, currentUserProfile]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile]));
   const { data: staffProfileUpdateRequests } = useCollection<StaffProfileUpdateRequest>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'staff_profile_update_requests');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'staff_profile_update_requests');
     if (currentUserRole === 'user' && user) {
       return query(
         collection(db, 'staff_profile_update_requests'),
@@ -990,90 +992,90 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
         : query(collection(db, 'staff_profile_update_requests'), where('branchId', '==', branchRootId));
     }
     return null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode, currentUserRole, user]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, branches, currentUserProfile?.branchCode, currentUserRole, user]));
   const { data: dispatchLetters } = useCollection<DispatchLetter>(useMemoFirebase(() => {
     if (!db) return null;
-    if (currentUserProfile?.role === 'head_office' || ((isAdmin || isExecutive) && !selectedUserIdForAdmin)) return collection(db, 'dispatch_letters');
+    if (currentUserProfile?.role === 'head_office' || ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin)) return collection(db, 'dispatch_letters');
     return branchRootId ? query(collection(db, 'dispatch_letters'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, currentUserProfile?.role]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile?.role]));
   const { data: receiptLetters } = useCollection<ReceiptLetter>(useMemoFirebase(() => {
     if (!db) return null;
-    if (currentUserProfile?.role === 'head_office' || ((isAdmin || isExecutive) && !selectedUserIdForAdmin)) return collection(db, 'receipt_letters');
+    if (currentUserProfile?.role === 'head_office' || ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin)) return collection(db, 'receipt_letters');
     return branchRootId ? query(collection(db, 'receipt_letters'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, currentUserProfile?.role]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile?.role]));
   const { data: communications } = useCollection<OfficialCommunication>(useMemoFirebase(() => (db) ? collection(db, 'official_communications') : null, [db]));
   const { data: staffDocumentsData } = useCollection<StaffDocument>(useMemoFirebase(() => {
     if (!db || isProfileLoading || !currentUserProfile) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'staff_documents');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'staff_documents');
     if (currentUserRole === 'user' && user && linkedStaffEmployeeId) {
       return query(collection(db, 'staff_documents'), where('employeeId', '==', linkedStaffEmployeeId));
     }
     if (branchRootId) return query(collection(db, 'staff_documents'), where('branchId', '==', branchRootId));
     return null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, isProfileLoading, currentUserProfile, currentUserRole, user, linkedStaffEmployeeId]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, isProfileLoading, currentUserProfile, currentUserRole, user, linkedStaffEmployeeId]));
   const staffDocuments = React.useMemo(() => staffDocumentsData, [staffDocumentsData]);
 
   const { data: donations } = useCollection<Donation>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'donations');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'donations');
     return branchRootId ? query(collection(db, 'donations'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: golakCounts } = useCollection<GolakCount>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'golak_counts');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'golak_counts');
     return branchRootId ? query(collection(db, 'golak_counts'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: rooms } = useCollection<Room>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'sarai_rooms');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'sarai_rooms');
     return branchRootId ? query(collection(db, 'sarai_rooms'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: guests } = useCollection<Guest>(useMemoFirebase(() => db ? collection(db, 'sarai_guests') : null, [db]));
   const { data: bookings } = useCollection<Booking>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'sarai_bookings');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'sarai_bookings');
     return branchRootId ? query(collection(db, 'sarai_bookings'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: vehicles } = useCollection<Vehicle>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'fleet_vehicles');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'fleet_vehicles');
     return branchRootId ? query(collection(db, 'fleet_vehicles'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: fuelLogs } = useCollection<FuelLog>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'fleet_fuel_logs');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'fleet_fuel_logs');
     return branchRootId ? query(collection(db, 'fleet_fuel_logs'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: vehicleMaintenances } = useCollection<VehicleMaintenance>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'fleet_maintenance');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'fleet_maintenance');
     return branchRootId ? query(collection(db, 'fleet_maintenance'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: transportRoutes } = useCollection<TransportRoute>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'transport_routes');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'transport_routes');
     return branchRootId ? query(collection(db, 'transport_routes'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: fiscalBudgets } = useCollection<FiscalBudget>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'fiscal_budgets');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'fiscal_budgets');
     return branchRootId ? query(collection(db, 'fiscal_budgets'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: workflowDefinitions } = useCollection<WorkflowDefinition>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'workflow_definitions');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'workflow_definitions');
     if (branchRootId) return query(collection(db, 'workflow_definitions'), where('branchId', '==', branchRootId));
     return null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: approvalRequests } = useCollection<ApprovalRequest>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'approval_requests');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'approval_requests');
     if (branchRootId) return query(collection(db, 'approval_requests'), where('branchId', '==', branchRootId));
     return null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: students } = useCollection<Student>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'students');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'students');
     if (!branchRootId) return null;
     if (currentUserProfile?.role === 'student' && currentUserProfile.studentId) {
       if (currentUserProfile.siblingGroupVerified === true && currentUserProfile.siblingGroupId) {
@@ -1086,25 +1088,25 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       return query(collection(db, 'students'), where(documentId(), '==', currentUserProfile.studentId));
     }
     return query(collection(db, 'students'), where('branchId', '==', branchRootId));
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, currentUserProfile?.role, currentUserProfile?.studentId]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile?.role, currentUserProfile?.studentId]));
   const { data: classFees } = useCollection<ClassFee>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'class_fees');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'class_fees');
     return branchRootId ? query(collection(db, 'class_fees'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: feeStructures } = useCollection<FeeStructure>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'fee_structures');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'fee_structures');
     return branchRootId ? query(collection(db, 'fee_structures'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: feeDiscounts } = useCollection<FeeDiscount>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'fee_discounts');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'fee_discounts');
     return branchRootId ? query(collection(db, 'fee_discounts'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: studentReceipts } = useCollection<StudentReceipt>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'student_receipts');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collection(db, 'student_receipts');
     if (currentUserProfile?.role === 'student' && currentUserProfile.studentId) {
       const permittedStudentIds = Array.from(new Set([
         currentUserProfile.studentId,
@@ -1113,32 +1115,32 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
       return query(collection(db, 'student_receipts'), where('studentId', 'in', permittedStudentIds));
     }
     return branchRootId ? query(collection(db, 'student_receipts'), where('branchId', '==', branchRootId)) : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, currentUserProfile?.role, currentUserProfile?.studentId, students]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin, currentUserProfile?.role, currentUserProfile?.studentId, students]));
   const { data: bankStatementUploads } = useCollection<BankStatementUpload>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'bankStatementUploads');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'bankStatementUploads');
     return branchRootId ? collection(db, 'users', branchRootId, 'bankStatementUploads') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: bankStatementTransactions } = useCollection<BankStatementTransaction>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'bankStatementTransactions');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'bankStatementTransactions');
     return branchRootId ? collection(db, 'users', branchRootId, 'bankStatementTransactions') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: cashBookEntries } = useCollection<CashBookEntry>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'cashBookEntries');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'cashBookEntries');
     return branchRootId ? collection(db, 'users', branchRootId, 'cashBookEntries') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: reconciliationEntries } = useCollection<ReconciliationEntry>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'reconciliationEntries');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'reconciliationEntries');
     return branchRootId ? collection(db, 'users', branchRootId, 'reconciliationEntries') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
   const { data: reconciliationItems } = useCollection<ReconciliationItem>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collectionGroup(db, 'reconciliationItems');
+    if ((isAdmin || isExecutive || isHeadOffice) && !selectedUserIdForAdmin) return collectionGroup(db, 'reconciliationItems');
     return branchRootId ? collection(db, 'users', branchRootId, 'reconciliationItems') : null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, isHeadOffice, selectedUserIdForAdmin]));
 
   const targetBiometricDocId = (isAdmin && !selectedUserIdForAdmin) ? null : branchRootId || selectedUserIdForAdmin || currentUserProfile?.branchId || user?.uid || null;
   const { data: scopedBiometricDoc } = useDoc<BiometricData>(useMemoFirebase(() => (db && targetBiometricDocId) ? doc(db, 'biometricData', targetBiometricDocId) : null, [db, targetBiometricDocId]));
