@@ -597,7 +597,7 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
 
   const isExecutive = React.useMemo(() => {
     if (isSuperAdmin || isAdmin) return false;
-    return currentUserProfile?.role === 'executive' || currentUserProfile?.role === 'assistant_director';
+    return currentUserProfile?.role === 'executive' || currentUserProfile?.role === 'secretary_education' || currentUserProfile?.role === 'assistant_director';
   }, [currentUserProfile, isSuperAdmin, isAdmin]);
   
   const isBranch = React.useMemo(() => {
