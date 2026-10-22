@@ -131,6 +131,8 @@ export async function POST(request: Request) {
           branchId: student.branchId || '',
           passcodeSalt: hashed.salt,
           passcodeHash: hashed.hash,
+          failedAttempts: 0,
+          lockedUntilMs: 0,
           updatedAt: new Date().toISOString(),
         });
         await studentRef.set({
@@ -210,14 +212,27 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: 'Too many attempts. Start verification again.' }, { status: 429 });
       }
 
-      const secretSnap = await db.collection('student_portal_secrets').doc(String(challenge.studentId)).get();
+      const secretRef = db.collection('student_portal_secrets').doc(String(challenge.studentId));
+      const secretSnap = await secretRef.get();
       const secret = secretSnap.exists ? secretSnap.data() || {} : {};
+      if (Number(secret.lockedUntilMs || 0) > Date.now()) {
+        await challengeRef.delete().catch(() => undefined);
+        return NextResponse.json({ error: 'Too many incorrect passcodes. Contact your school or wait 15 minutes before trying again.' }, { status: 429 });
+      }
       const valid = Boolean(secret.passcodeHash && secret.passcodeSalt) &&
         passcodeMatches(passcode, String(secret.passcodeSalt || ''), String(secret.passcodeHash || ''));
       if (!valid) {
+        const failedAttempts = Number(secret.failedAttempts || 0) + 1;
+        await secretRef.set({
+          failedAttempts,
+          lockedUntilMs: failedAttempts >= 5 ? Date.now() + 15 * 60 * 1000 : 0,
+        }, { merge: true });
         await challengeRef.set({ attempts: Number(challenge.attempts || 0) + 1 }, { merge: true });
-        return NextResponse.json({ error: 'Parent passcode is incorrect.' }, { status: 401 });
+        return NextResponse.json({ error: failedAttempts >= 5
+          ? 'Too many incorrect passcodes. Contact your school or wait 15 minutes before trying again.'
+          : 'Parent passcode is incorrect.' }, { status: failedAttempts >= 5 ? 429 : 401 });
       }
+      await secretRef.set({ failedAttempts: 0, lockedUntilMs: 0 }, { merge: true });
 
       const studentId = String(challenge.studentId);
       const studentRef = db.collection('students').doc(studentId);
