@@ -106,20 +106,31 @@ export default function StaffLoginPage() {
     setCodeLookupError(null);
 
     try {
+      const res = await fetch(`/api/auth/staff-signup?code=${encodeURIComponent(clean)}`, {
+        method: 'GET',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+      });
+
+      const contentType = res.headers.get('content-type') || '';
       let data: any = null;
-      try {
-        const res = await fetch(`/api/auth/staff-signup?code=${encodeURIComponent(clean)}`);
-        const text = await res.text();
-        try {
-          data = JSON.parse(text);
-        } catch (_) {
-          data = null;
-        }
-      } catch (_) {
-        data = null;
+      if (contentType.includes('application/json')) {
+        data = await res.json().catch(() => null);
+      } else {
+        const responseText = await res.text().catch(() => '');
+        console.error('[Staff Signup Verification] Expected JSON from API.', {
+          status: res.status,
+          contentType,
+          responsePreview: responseText.slice(0, 160),
+        });
+        throw new Error(
+          res.status >= 500
+            ? 'The staff verification service is temporarily unavailable. Please try again shortly.'
+            : 'The verification endpoint returned an unexpected response. Please refresh and try again.'
+        );
       }
 
-      if (data && data.success) {
+      if (res.ok && data?.success) {
         setVerifiedStaffInfo({
           officialName: data.officialName || data.name,
           designation: data.designation,
@@ -128,12 +139,8 @@ export default function StaffLoginPage() {
           email: data.email,
           staffId: data.staffId || data.code,
         });
-        if (data.officialName || data.name) {
-          setName(data.officialName || data.name);
-        }
-        if (data.email) {
-          setEmail(data.email);
-        }
+        if (data.officialName || data.name) setName(data.officialName || data.name);
+        if (data.email) setEmail(data.email);
         setIsCodeVerified(true);
         setCodeLookupError(null);
         toast({
@@ -143,125 +150,15 @@ export default function StaffLoginPage() {
         return;
       }
 
-      // If code was already redeemed by an active account, notify user
-      if (data && data.isRedeemed) {
-        setVerifiedStaffInfo(null);
-        setIsCodeVerified(false);
-        setCodeLookupError(data.error);
-        return;
-      }
-
-      // Client-side Firestore fallback check if API was unreachable or didn't match
-      if (firestore) {
-        try {
-          const matchCode = clean.match(/^([A-Z0-9]+?)0*(\d+)$/);
-          const prefixPart = matchCode ? matchCode[1] : '';
-          const seqNum = matchCode ? parseInt(matchCode[2], 10) : null;
-          const unpadded = matchCode ? `${prefixPart}${matchCode[2]}` : clean;
-          const padded2 = matchCode && seqNum !== null ? `${prefixPart}${String(seqNum).padStart(2, '0')}` : clean;
-          const padded3 = matchCode && seqNum !== null ? `${prefixPart}${String(seqNum).padStart(3, '0')}` : clean;
-          const candidates = Array.from(new Set([clean, clean.toLowerCase(), unpadded, padded2, padded3]));
-
-          const empColl = collection(firestore, 'employees');
-          let empSnap: any = { empty: true, docs: [] };
-
-          for (const cand of candidates) {
-            let snap = await getDocs(query(empColl, where('signupCode', '==', cand)));
-            if (!snap.empty) { empSnap = snap; break; }
-            snap = await getDocs(query(empColl, where('employeeId', '==', cand)));
-            if (!snap.empty) { empSnap = snap; break; }
-            snap = await getDocs(query(empColl, where('staffId', '==', cand)));
-            if (!snap.empty) { empSnap = snap; break; }
-          }
-
-          if (empSnap.empty) {
-            const allEmp = await getDocs(empColl);
-            let matchedDoc = allEmp.docs.find(d => {
-              const data = d.data();
-              const normalizeCode = (value: unknown) => String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-              const c = normalizeCode(data?.signupCode);
-              const eid = normalizeCode(data?.employeeId);
-              const sid = normalizeCode(data?.staffId);
-              const bid = normalizeCode(data?.biometricId);
-              const did = normalizeCode(d.id);
-              return (
-                candidates.some(cand => {
-                  const normalizedCandidate = normalizeCode(cand);
-                  return normalizedCandidate === c || normalizedCandidate === eid || normalizedCandidate === sid || normalizedCandidate === bid || normalizedCandidate === did;
-                })
-              );
-            });
-
-            if (!matchedDoc && prefixPart && seqNum !== null) {
-              const branchEmployees = allEmp.docs.filter(d => {
-                const data = d.data();
-                const bId = String(data?.branchId || '').trim().toUpperCase();
-                const bName = String(data?.branchName || '').trim().toUpperCase();
-                const sc = String(data?.signupCode || '').trim().toUpperCase();
-                if (prefixPart === 'YORU' || prefixPart === 'BAS') {
-                  return (
-                    bId.includes('YORU') ||
-                    bId.includes('BABA') ||
-                    bName.includes('NABHA') ||
-                    bName.includes('AJAPAL') ||
-                    sc.startsWith('YORU') ||
-                    sc.startsWith('BAS')
-                  );
-                }
-                return bId.startsWith(prefixPart) || sc.startsWith(prefixPart);
-              });
-
-              matchedDoc = branchEmployees.find((d, idx) => {
-                const data = d.data();
-                const sr = Number(data?.srNo || data?.serialNo || data?.order);
-                if (sr === seqNum) return true;
-                if (idx + 1 === seqNum) return true;
-                return false;
-              });
-            }
-
-            if (matchedDoc) {
-              empSnap = { empty: false, docs: [matchedDoc] } as any;
-            }
-          }
-
-          if (!empSnap.empty) {
-            const empData = empSnap.docs[0].data();
-            if (empData.status && String(empData.status).toLowerCase() === 'inactive') {
-              setVerifiedStaffInfo(null);
-              setIsCodeVerified(false);
-              setCodeLookupError('This staff record is currently inactive.');
-              return;
-            }
-            const offName = empData.name || '';
-            setVerifiedStaffInfo({
-              officialName: offName,
-              designation: empData.designation || 'Staff Member',
-              branchId: empData.branchId,
-              branchName: empData.branchName || empData.branchId || '',
-              email: empData.userEmail || empData.personalEmail || empData.officialEmail || empData.email || '',
-              staffId: empData.employeeId || empData.staffId || clean,
-            });
-            if (offName) setName(offName);
-            if (empData.userEmail || empData.personalEmail || empData.email) {
-              setEmail(empData.userEmail || empData.personalEmail || empData.email);
-            }
-            setIsCodeVerified(true);
-            setCodeLookupError(null);
-            toast({
-              title: 'Code Verified Successfully',
-              description: `Welcome, ${offName || 'Staff Member'}! Please create your credentials to complete registration.`,
-            });
-            return;
-          }
-        } catch (fsErr) {
-          console.warn('[Client Firestore Code Verification Notice]:', fsErr);
-        }
-      }
-
       setVerifiedStaffInfo(null);
       setIsCodeVerified(false);
-      setCodeLookupError(data?.error || `Signup code "${clean}" not found in staff registry.`);
+      setCodeLookupError(
+        data?.error ||
+        (res.status === 404
+          ? `Signup code "${clean}" not found in staff registry.`
+          : `Verification failed (HTTP ${res.status}). Please try again.`)
+      );
+      return;
     } catch (err: any) {
       setVerifiedStaffInfo(null);
       setIsCodeVerified(false);
