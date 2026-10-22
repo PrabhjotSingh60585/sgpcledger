@@ -196,7 +196,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: 'Only Admin can control Branch and Principal portal permissions.' }, { status: 403 });
     }
     if (['user', 'staff', 'student'].includes(requestedTargetRole) && !requester.isBranch) {
-      return NextResponse.json({ success: false, error: 'Only the assigned Branch can control Staff portal permissions. Student portal credentials are managed in Students Management.' }, { status: 403 });
+      return NextResponse.json({ success: false, error: 'Only the assigned Branch can control Staff and Student portal permissions.' }, { status: 403 });
     }
 
     // Staff cannot modify their own permissions or duties
