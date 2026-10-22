@@ -973,7 +973,7 @@ export default function PermissionsTab() {
     // Developer/Super Admin controls Secretary Education and Assistant Director;
     // Admin controls Head Office, Branch and Principal; Branch controls Staff and Student accounts.
     if (isDeveloperController) {
-      list = list.filter((u) => u.role === 'executive' || u.role === 'assistant_director');
+      list = list.filter((u) => ['executive', 'secretary_education', 'assistant_director'].includes(String(u.role || '').toLowerCase()));
     } else if (currentUserRole === 'admin') {
       list = list.filter((u) =>
         u.role === 'head_office' || u.role === 'branch' ||
