@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
 import { doc, updateDoc } from 'firebase/firestore';
 import { firestore } from '@/firebase';
 import { AddStudentDialog } from '@/components/fees/add-student-dialog';
@@ -42,8 +43,44 @@ import { StudentFeeLedger } from '@/components/fees/student-fee-ledger';
 import { StudentPaymentQrDialog } from '@/components/fees/student-payment-qr-dialog';
 import { BulkOperationsDialog } from '@/components/fees/bulk-operations-dialog';
 import type { Student } from '@/lib/types';
-import { generateStudentAccessCode } from '@/lib/student-access-code';
 
+type StudentPortalCredential = {
+  studentId: string; studentName: string; fatherName: string; className: string;
+  section: string; admissionNo: string; branchName: string; accessCode: string; parentPasscode: string;
+};
+
+function downloadStudentCredentialsPdf(records: StudentPortalCredential[]) {
+  if (!records.length) return;
+  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const cardX = 12, cardWidth = pageWidth - 24, cardHeight = 124;
+  records.forEach((record, index) => {
+    if (index > 0 && index % 2 === 0) pdf.addPage();
+    const y = 14 + (index % 2) * 137;
+    pdf.setDrawColor(190, 205, 225); pdf.setFillColor(250, 252, 255);
+    pdf.roundedRect(cardX, y, cardWidth, cardHeight, 4, 4, 'FD');
+    pdf.setFillColor(24, 63, 110); pdf.roundedRect(cardX, y, cardWidth, 19, 4, 4, 'F'); pdf.rect(cardX, y + 13, cardWidth, 6, 'F');
+    pdf.setTextColor(255, 255, 255); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(13);
+    pdf.text('SGPC LEDGER - PARENT PORTAL', cardX + 7, y + 8);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8); pdf.text(record.branchName || 'School / Branch', cardX + 7, y + 14);
+    pdf.setTextColor(25, 35, 50); pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11); pdf.text('Student details for verification', cardX + 7, y + 29);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(10);
+    [
+      `Student: ${record.studentName || '-'}`,
+      `Father's name: ${record.fatherName || '-'}`,
+      `Class / Section: ${record.className || '-'} ${record.section ? `/ ${record.section}` : ''}`,
+      `Admission No.: ${record.admissionNo || '-'}`,
+    ].forEach((line, lineIndex) => pdf.text(line, cardX + 7, y + 38 + lineIndex * 7));
+    pdf.setDrawColor(215, 225, 238); pdf.line(cardX + 7, y + 68, cardX + cardWidth - 7, y + 68);
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(75, 90, 110); pdf.text('STUDENT ACCESS CODE', cardX + 7, y + 78);
+    pdf.setFont('courier', 'bold'); pdf.setFontSize(13); pdf.setTextColor(24, 63, 110); pdf.text(record.accessCode, cardX + 7, y + 87);
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(9); pdf.setTextColor(75, 90, 110); pdf.text('PARENT PASSCODE (KEEP PRIVATE)', cardX + 7, y + 99);
+    pdf.setFont('courier', 'bold'); pdf.setFontSize(15); pdf.setTextColor(170, 55, 35); pdf.text(record.parentPasscode, cardX + 7, y + 109);
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(7); pdf.setTextColor(85, 95, 110);
+    pdf.text('Enter access code, verify student details, then enter this passcode at the Student / Parent Portal.', cardX + 7, y + 118, { maxWidth: cardWidth - 14 });
+  });
+  pdf.save(`SGPC_Parent_Portal_Credentials_${new Date().toISOString().slice(0, 10)}.pdf`);
+}
 export function StudentManagementHub() {
   const { students, classFees, currentUserRole, currentUser, currentUserProfile, currentBranchId, employees, allUsers, updateStudentsBatch } = useData();
   const { toast } = useToast();
@@ -55,6 +92,7 @@ export function StudentManagementHub() {
   const [selectedStudentType, setSelectedStudentType] = React.useState<string>('all');
   const [openAction, setOpenAction] = React.useState<'admission' | 'bulk-admission' | null>(null);
   const [isGeneratingAccessCodes, setIsGeneratingAccessCodes] = React.useState(false);
+  const [issuedCredentials, setIssuedCredentials] = React.useState<StudentPortalCredential[]>([]);
   const [siblingStudentA, setSiblingStudentA] = React.useState('');
   const [siblingStudentB, setSiblingStudentB] = React.useState('');
   const [siblingSaveState, setSiblingSaveState] = React.useState('');
@@ -147,41 +185,52 @@ export function StudentManagementHub() {
     XLSX.writeFile(wb, `Student_Roster_${new Date().toISOString().split('T')[0]}.xlsx`);
   };
 
+  const issueStudentCredentials = async (studentIds: string[]) => {
+    if (!currentUser) throw new Error('Please sign in again before issuing portal credentials.');
+    const token = await currentUser.getIdToken();
+    const allRecords: StudentPortalCredential[] = [];
+    for (let offset = 0; offset < studentIds.length; offset += 200) {
+      const response = await fetch('/api/auth/student-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ action: 'issue-passcodes', studentIds: studentIds.slice(offset, offset + 200) }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success) throw new Error(result.error || 'Could not issue portal credentials.');
+      allRecords.push(...(result.records || []));
+    }
+    if (!allRecords.length) throw new Error('No active students were eligible for portal credentials.');
+    setIssuedCredentials(allRecords);
+    downloadStudentCredentialsPdf(allRecords);
+    return allRecords;
+  };
+
   const handleGenerateMissingAccessCodes = async () => {
-    const missingStudents = (students || []).filter((student) => !student.studentAccessCode);
+    const missingStudents = (students || []).filter((student) =>
+      String(student.status || 'Active').toLowerCase() === 'active' &&
+      (!student.studentAccessCode || !student.parentPasscodeSet)
+    );
     if (missingStudents.length === 0) {
-      toast({ title: 'Access Codes Ready', description: 'All registered students already have portal access codes.' });
+      toast({ title: 'Credentials Already Issued', description: 'All active students already have access codes and parent passcodes. Use an individual row action to reissue a passcode and download a fresh PDF.' });
       return;
     }
     setIsGeneratingAccessCodes(true);
     try {
-      const updates = missingStudents.map((student) => ({
-        id: student.id,
-        data: { studentAccessCode: generateStudentAccessCode(currentBranchId || currentUserProfile?.branchId, student.admissionNo) },
-      }));
-      await updateStudentsBatch(updates);
-      toast({ title: 'Student Access Codes Generated', description: `Generated secure portal codes for ${updates.length} existing student${updates.length === 1 ? '' : 's'}. Export the roster to share them.` });
+      const records = await issueStudentCredentials(missingStudents.map(student => student.id));
+      toast({ title: 'Credentials PDF Downloaded', description: `Issued credentials for ${records.length} student(s). Keep the PDF private and share each student's details only with their parent/guardian.` });
     } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Code Generation Failed', description: error?.message || 'Could not generate student portal codes.' });
-    } finally {
-      setIsGeneratingAccessCodes(false);
-    }
+      toast({ variant: 'destructive', title: 'Credential Generation Failed', description: error?.message || 'Could not issue student portal credentials.' });
+    } finally { setIsGeneratingAccessCodes(false); }
   };
 
   const handleGenerateStudentAccessCode = async (student: Student) => {
-    if (student.studentAccessCode) return;
     setIsGeneratingAccessCodes(true);
     try {
-      await updateStudentsBatch([{
-        id: student.id,
-        data: { studentAccessCode: generateStudentAccessCode(currentBranchId || currentUserProfile?.branchId, student.admissionNo) },
-      }]);
-      toast({ title: 'Access Code Created', description: `Portal access code created for ${student.name}.` });
+      const records = await issueStudentCredentials([student.id]);
+      toast({ title: 'Student PDF Downloaded', description: `Access code and parent passcode generated for ${records[0]?.studentName || student.name}.` });
     } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Code Generation Failed', description: error?.message || 'Could not create the student access code.' });
-    } finally {
-      setIsGeneratingAccessCodes(false);
-    }
+      toast({ variant: 'destructive', title: 'Credential Generation Failed', description: error?.message || 'Could not issue student portal credentials.' });
+    } finally { setIsGeneratingAccessCodes(false); }
   };
 
   if (selectedStudentId) {
