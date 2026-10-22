@@ -182,7 +182,7 @@ export function AdminInstitutionalReadDesk() {
               <div className="overflow-x-auto rounded-xl border">
                 <table className="w-full min-w-[760px] text-sm">
                   <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-                    <tr><th className="px-3 py-3 font-semibold">Record / Purpose</th><th className="px-3 py-3 font-semibold">Branch</th><th className="px-3 py-3 font-semibold">Date</th><th className="px-3 py-3 font-semibold">Amount</th><th className="px-3 py-3 font-semibold">Status</th><th className="px-3 py-3 text-right font-semibold">Read details</th></tr>
+                    <tr><th className="px-3 py-3 font-semibold">Record / Purpose</th><th className="px-3 py-3 font-semibold">Branch</th><th className="px-3 py-3 font-semibold">Date</th><th className="px-3 py-3 font-semibold">Amount</th><th className="px-3 py-3 font-semibold">Status</th><th className="px-3 py-3 text-right font-semibold">Access</th></tr>
                   </thead>
                   <tbody className="divide-y">
                     {tabRows.map((row) => (
@@ -192,7 +192,7 @@ export function AdminInstitutionalReadDesk() {
                         <td className="whitespace-nowrap px-3 py-3 text-xs text-muted-foreground">{dateLabel(row.date)}</td>
                         <td className="whitespace-nowrap px-3 py-3 font-medium tabular-nums">{row.amount === undefined ? '—' : money(row.amount)}</td>
                         <td className="px-3 py-3"><Badge variant={statusTone(row.status)}>{row.status}</Badge></td>
-                        <td className="px-3 py-3 text-right"><Button asChild size="sm" variant="ghost"><Link href={row.href} aria-label={`Open ${row.title}`}>Open <ArrowUpRight className="ml-1 h-3 w-3" /></Link></Button></td>
+                        <td className="px-3 py-3 text-right"><span className="text-xs font-medium text-muted-foreground">Read-only summary</span></td>
                       </tr>
                     ))}
                     {tabRows.length === 0 && <tr><td colSpan={6} className="px-4 py-10 text-center text-sm text-muted-foreground"><FileText className="mx-auto mb-2 h-5 w-5" />No records match the current filters.</td></tr>}
