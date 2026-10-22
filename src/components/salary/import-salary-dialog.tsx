@@ -243,6 +243,57 @@ export function ImportSalaryDialog({
     });
   };
 
+  // Inline attendance corrections recalculate payable days and salary before import.
+  const handleAttendanceEdit = (rowIndex: number, field: 'breakDays' | 'lwp', value: number) => {
+    const safeValue = Math.max(0, Number.isFinite(value) ? value : 0);
+    setParsedRows((previous) => previous.map((row) => {
+      if (row.rowIndex !== rowIndex) return row;
+
+      const breakDays = field === 'breakDays' ? safeValue : Math.max(0, Number(row.breakDays) || 0);
+      const lwp = field === 'lwp' ? safeValue : Math.max(0, Number(row.lwp) || 0);
+      const totalDays = Math.max(0, Number(row.totalDays) || 0);
+      const payableDays = Math.max(0, Math.min(totalDays, totalDays - breakDays - lwp));
+      const effectiveBase = (Number(row.baseAmount) || 0) + (Number(row.increment) || 0);
+      const proratedBasic = row.calculationSource === 'Daily Wage'
+        ? Math.round(effectiveBase * payableDays)
+        : totalDays > 0 ? Math.round((effectiveBase / totalDays) * payableDays) : 0;
+
+      let employerEpf = Number(row.employerEpf) || 0;
+      let epfDeduction = Number(row.epfDeduction) || 0;
+      let employerEsi = Number(row.employerEsi) || 0;
+      let esiDeduction = Number(row.esiDeduction) || 0;
+      if (autoCalculateMissing && row.calculationSource !== 'Monthly Rent') {
+        if (employerEpf === 0 && epfDeduction === 0 && proratedBasic > 0) {
+          employerEpf = proratedBasic >= 15000 ? 1800 : Math.round(Math.min(proratedBasic, 15000) * 0.12);
+          epfDeduction = employerEpf;
+        }
+        if (employerEsi === 0 && esiDeduction === 0 && proratedBasic > 0 && proratedBasic <= 21000) {
+          employerEsi = Math.round(proratedBasic * 0.0075);
+          esiDeduction = employerEsi;
+        }
+      }
+
+      const grossSalary = Math.round(proratedBasic + employerEpf + employerEsi + row.hra + row.da + row.medicalAllowance + row.otherAllowances);
+      const totalDeductions = Math.round(epfDeduction + esiDeduction + row.tdsDeduction + row.professionalTax + row.recovery + row.otherDeductions);
+      const netSalary = Math.round(grossSalary - totalDeductions);
+
+      return {
+        ...row,
+        breakDays,
+        lwp,
+        payableDays,
+        proratedBasic,
+        employerEpf,
+        epfDeduction,
+        employerEsi,
+        esiDeduction,
+        grossSalary,
+        totalDeductions,
+        netSalary,
+      };
+    }));
+  };
+
   const handleSelectMatchedOnly = () => {
     const matchedOnly = new Set<number>();
     parsedRows.forEach((r, idx) => {
@@ -2288,22 +2339,36 @@ export function ImportSalaryDialog({
                           </div>
                         </TableCell>
                         <TableCell className="font-medium text-muted-foreground">{row.designation}</TableCell>
-                        <TableCell className="text-center font-bold">
-                          <div>{row.payableDays} / {row.totalDays}</div>
-                          {(row.breakDays > 0 || row.lwp > 0) && (
-                            <div className="text-[10px] text-muted-foreground font-semibold flex items-center justify-center gap-1.5 mt-0.5">
-                              {row.breakDays > 0 && (
-                                <span className="text-amber-600 dark:text-amber-400 font-bold">
-                                  Break: {row.breakDays}d
-                                </span>
-                              )}
-                              {row.lwp > 0 && (
-                                <span className="text-rose-600 dark:text-rose-400 font-bold">
-                                  LWP: {row.lwp}d
-                                </span>
-                              )}
-                            </div>
-                          )}
+                        <TableCell className="text-center font-bold min-w-[150px]" onClick={(e) => e.stopPropagation()}>
+                          <div className="text-sm font-black">{row.payableDays} / {row.totalDays} payable</div>
+                          <div className="mt-1.5 flex items-center justify-center gap-2">
+                            <label className="flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                              Break
+                              <input
+                                type="number"
+                                min={0}
+                                max={row.totalDays}
+                                step="0.5"
+                                aria-label={`Break days for ${row.name}`}
+                                value={row.breakDays}
+                                onChange={(e) => handleAttendanceEdit(row.rowIndex, 'breakDays', Number(e.target.value))}
+                                className="w-14 h-7 rounded-md border border-amber-300 bg-white px-1 text-center text-xs text-slate-900"
+                              />
+                            </label>
+                            <label className="flex items-center gap-1 text-[10px] font-bold text-rose-700 dark:text-rose-300">
+                              LWP
+                              <input
+                                type="number"
+                                min={0}
+                                max={row.totalDays}
+                                step="0.5"
+                                aria-label={`Leave without pay days for ${row.name}`}
+                                value={row.lwp}
+                                onChange={(e) => handleAttendanceEdit(row.rowIndex, 'lwp', Number(e.target.value))}
+                                className="w-14 h-7 rounded-md border border-rose-300 bg-white px-1 text-center text-xs text-slate-900"
+                              />
+                            </label>
+                          </div>
                         </TableCell>
                         <TableCell className="text-right font-bold">
                           {currencyFormatter.format(row.proratedBasic)}
