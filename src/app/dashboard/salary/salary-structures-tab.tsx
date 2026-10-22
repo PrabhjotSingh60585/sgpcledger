@@ -29,7 +29,7 @@ import {
     FormMessage,
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { ALL_CONTRACT_TYPES, type SalaryStructure, type EarningComponent, type DeductionComponent, type ContractType } from '@/lib/types';
+import { ALL_CONTRACT_TYPES, type SalaryStructure, type EarningComponent, type DeductionComponent, type ContractType, type SalaryCeilingRule } from '@/lib/types';
 import { getUnifiedContractTypes } from '@/lib/designations-and-contracts';
 import { DEFAULT_ELIGIBLE_INCREMENT_CONTRACT_TYPES } from '@/lib/salary-increment-policy';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -61,6 +61,7 @@ const earningComponentSchema = z.object({
     isAttendanceBased: z.boolean(),
     hasCeiling: z.boolean().optional().default(false),
     ceilingCap: z.coerce.number().min(0).default(0),
+    ceilingRules: z.array(z.object({ id: z.string(), fromDate: z.string().optional(), toDate: z.string().optional(), percentage: z.coerce.number().min(0).max(100).optional(), ceilingCap: z.coerce.number().min(0) })).default([]),
 });
 
 const deductionComponentSchema = z.object({
@@ -72,6 +73,7 @@ const deductionComponentSchema = z.object({
     isAttendanceBased: z.boolean(),
     hasCeiling: z.boolean().optional().default(false),
     ceilingCap: z.coerce.number().min(0).default(0),
+    ceilingRules: z.array(z.object({ id: z.string(), fromDate: z.string().optional(), toDate: z.string().optional(), percentage: z.coerce.number().min(0).max(100).optional(), ceilingCap: z.coerce.number().min(0) })).default([]),
 });
 
 const contractIncrementRuleSchema = z.object({
@@ -143,6 +145,49 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
     const paymentMode = form.watch('paymentMode');
     const enableIncrements = form.watch('enableContractTypeIncrements') ?? true;
     const eligibleContractTypes = (form.watch('eligibleContractTypesForIncrement') || []) as ContractType[];
+
+    const renderCeilingRules = (componentType: 'earnings' | 'deductions', index: number) => {
+        const path = `${componentType}.${index}.ceilingRules` as any;
+        const rules = (form.watch(path) || []) as SalaryCeilingRule[];
+        const setRules = (nextRules: SalaryCeilingRule[]) => form.setValue(path, nextRules as any, { shouldDirty: true });
+
+        return (
+            <div className="col-span-2 md:col-span-5 rounded-xl border border-dashed border-primary/30 bg-primary/5 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                    <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
+                        <Checkbox
+                            checked={rules.length > 0}
+                            onCheckedChange={(checked) => setRules(checked ? [{ id: uuidv4(), fromDate: '', toDate: '', percentage: undefined, ceilingCap: 0 }] : [])}
+                        />
+                        Advanced date-range ceiling rules
+                    </label>
+                    <span className="text-[9px] text-muted-foreground">Multiple caps per component</span>
+                </div>
+                {rules.map((rule, ruleIndex) => (
+                    <div key={rule.id} className="grid grid-cols-2 md:grid-cols-5 gap-2 items-end">
+                        <div>
+                            <Label className="text-[9px]">From</Label>
+                            <Input type="date" className="h-8 text-xs" value={rule.fromDate || ''} onChange={(e) => { const next = [...rules]; next[ruleIndex] = { ...rule, fromDate: e.target.value }; setRules(next); }} />
+                        </div>
+                        <div>
+                            <Label className="text-[9px]">To</Label>
+                            <Input type="date" className="h-8 text-xs" value={rule.toDate || ''} onChange={(e) => { const next = [...rules]; next[ruleIndex] = { ...rule, toDate: e.target.value }; setRules(next); }} />
+                        </div>
+                        <div>
+                            <Label className="text-[9px]">Rate % (optional)</Label>
+                            <Input type="number" min="0" max="100" step="0.01" className="h-8 text-xs" value={rule.percentage ?? ''} onChange={(e) => { const next = [...rules]; next[ruleIndex] = { ...rule, percentage: e.target.value === '' ? undefined : Number(e.target.value) }; setRules(next); }} />
+                        </div>
+                        <div>
+                            <Label className="text-[9px]">Cap (₹)</Label>
+                            <Input type="number" min="0" className="h-8 text-xs" value={rule.ceilingCap} onChange={(e) => { const next = [...rules]; next[ruleIndex] = { ...rule, ceilingCap: Math.max(0, Number(e.target.value) || 0) }; setRules(next); }} />
+                        </div>
+                        <Button type="button" variant="ghost" size="sm" className="h-8 text-destructive" onClick={() => setRules(rules.filter((_, i) => i !== ruleIndex))}>Remove</Button>
+                    </div>
+                ))}
+                {rules.length > 0 && <Button type="button" variant="outline" size="sm" className="h-8 text-xs" onClick={() => setRules([...rules, { id: uuidv4(), fromDate: '', toDate: '', percentage: undefined, ceilingCap: 0 }])}>Add Date Range</Button>}
+            </div>
+        );
+    };
 
     return (
         <Form {...form}>
@@ -310,7 +355,7 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                     <CardHeader>
                         <div className='flex items-center justify-between'>
                             <CardTitle className='text-base'>Earnings Components</CardTitle>
-                            <Button type="button" size="sm" variant="outline" onClick={() => appendEarning({ id: uuidv4(), name: '', isCustom: true, calculationType: 'Fixed', value: 0, isAttendanceBased: false, ceilingCap: 0, hasCeiling: false })}>Add Custom</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => appendEarning({ id: uuidv4(), name: '', isCustom: true, calculationType: 'Fixed', value: 0, isAttendanceBased: false, ceilingCap: 0, hasCeiling: false, ceilingRules: [] })}>Add Custom</Button>
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -342,8 +387,9 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
-                                    )} />
-                                    <FormField control={form.control} name={`earnings.${index}.isAttendanceBased`} render={({ field }) => (
+                                     )} />
+                                     {renderCeilingRules('earnings', index)}
+                                     <FormField control={form.control} name={`earnings.${index}.isAttendanceBased`} render={({ field }) => (
                                         <FormItem className="flex items-center space-x-2 pb-2">
                                             <FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl>
                                             <div className='flex items-center gap-1'>
@@ -367,7 +413,7 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                     <CardHeader>
                         <div className='flex items-center justify-between'>
                             <CardTitle className='text-base'>Deductions Components</CardTitle>
-                            <Button type="button" size="sm" variant="outline" onClick={() => appendDeduction({ id: uuidv4(), name: '', isCustom: true, calculationType: 'Fixed', value: 0, isAttendanceBased: false, ceilingCap: 0, hasCeiling: false })}>Add Custom</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => appendDeduction({ id: uuidv4(), name: '', isCustom: true, calculationType: 'Fixed', value: 0, isAttendanceBased: false, ceilingCap: 0, hasCeiling: false, ceilingRules: [] })}>Add Custom</Button>
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-4">
@@ -399,8 +445,9 @@ function StructureForm({ initialValues, onSubmit, onCancel, submitText }: { init
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
-                                    )} />
-                                    <FormField control={form.control} name={`deductions.${index}.isAttendanceBased`} render={({ field }) => (
+                                     )} />
+                                     {renderCeilingRules('deductions', index)}
+                                     <FormField control={form.control} name={`deductions.${index}.isAttendanceBased`} render={({ field }) => (
                                         <FormItem className="flex items-center space-x-2 pb-2">
                                             <FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl>
                                             <div className='flex items-center gap-1'>

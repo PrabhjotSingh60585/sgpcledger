@@ -65,6 +65,8 @@ const earningComponentSchema = z.object({
   value: z.coerce.number().default(0),
   isAttendanceBased: z.boolean().default(false),
   isApplicable: z.boolean().default(true),
+  ceilingCap: z.coerce.number().optional(),
+  ceilingRules: z.array(z.object({ fromDate: z.string().optional(), toDate: z.string().optional(), percentage: z.coerce.number().optional(), ceilingCap: z.coerce.number() })).optional(),
 });
 
 const deductionComponentSchema = z.object({
@@ -75,6 +77,8 @@ const deductionComponentSchema = z.object({
   value: z.coerce.number().default(0),
   isAttendanceBased: z.boolean().default(false),
   isApplicable: z.boolean().default(true),
+  ceilingCap: z.coerce.number().optional(),
+  ceilingRules: z.array(z.object({ fromDate: z.string().optional(), toDate: z.string().optional(), percentage: z.coerce.number().optional(), ceilingCap: z.coerce.number() })).optional(),
 });
 
 const fleetAuditItemSchema = z.object({
@@ -304,13 +308,25 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     }
 
     let proratedBasic = selectedEmployee.calculationSource === 'Daily Wage' ? roundValue(effectiveBaseAmount * payableDays) : roundValue(prorate(effectiveBaseAmount, true));
+    const payrollDate = `${watchedValues.year}-${String(watchedValues.month).padStart(2, '0')}-01`;
+    const resolveCeiling = (component: any) => {
+        const activeRule = (component.ceilingRules || []).find((rule: any) =>
+            (!rule.fromDate || payrollDate >= rule.fromDate) && (!rule.toDate || payrollDate <= rule.toDate)
+        );
+        return {
+            cap: Number(activeRule?.ceilingCap ?? component.ceilingCap) || 0,
+            rate: Number(activeRule?.percentage ?? component.value) || 0,
+        };
+    };
     let calculatedEarnings: {name: string, value: number}[] = [];
     let appliedEarningsSum = 0;
 
     (watchedValues.earnings || []).forEach(e => {
         if (!e.isApplicable) return;
-        const rawValue = Number(e.value) || 0;
-        const amount = roundValue(prorate(e.calculationType === 'Percentage' ? (effectiveBaseAmount * rawValue / 100) : rawValue, e.isAttendanceBased));
+        const { cap, rate } = resolveCeiling(e);
+        const rawValue = rate;
+        const baseForCalc = cap > 0 ? Math.min(effectiveBaseAmount, cap) : effectiveBaseAmount;
+        const amount = roundValue(prorate(e.calculationType === 'Percentage' ? (baseForCalc * rawValue / 100) : rawValue, e.isAttendanceBased));
         
         const nameLower = e.name.toLowerCase();
         if (!['employer epf', 'employer esi', 'basic salary'].includes(nameLower)) {
@@ -324,9 +340,8 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     let employerEpf = 0;
     const employerEpfEarning = (watchedValues.earnings || []).find(e => e.name?.toLowerCase() === 'employer epf');
     if (employerEpfEarning?.isApplicable) {
-        const rawCap = Number((employerEpfEarning as any)?.ceilingCap);
-        const epfCeiling = !isNaN(rawCap) && rawCap > 0 ? rawCap : 0; // 0 = no cap
-        const epfRate = Number(employerEpfEarning.value) || 12;
+        const { cap: epfCeiling, rate: configuredEpfRate } = resolveCeiling(employerEpfEarning);
+        const epfRate = configuredEpfRate || 12;
         if (epfCeiling > 0) {
             const epfBase = Math.min(proratedBasic, epfCeiling);
             employerEpf = proratedBasic > 0 ? roundValue(epfBase * (epfRate / 100)) : 0;
@@ -340,9 +355,8 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
     let employerEsi = 0;
     const employerEsiEarning = (watchedValues.earnings || []).find(e => e.name?.toLowerCase() === 'employer esi');
     if (employerEsiEarning?.isApplicable) {
-        const rawCap = Number((employerEsiEarning as any)?.ceilingCap);
-        const esiCeiling = !isNaN(rawCap) && rawCap > 0 ? rawCap : 0; // 0 = no cap
-        const esiRate = Number(employerEsiEarning.value) || 4;
+        const { cap: esiCeiling, rate: configuredEsiRate } = resolveCeiling(employerEsiEarning);
+        const esiRate = configuredEsiRate || 4;
         if (esiCeiling > 0) {
             // If ceiling is configured, wages above ceiling are exempt from ESI
             if (proratedBasic <= esiCeiling) {
@@ -365,9 +379,8 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
         if (!d.isApplicable) return;
         let amount = 0;
         const nameLower = d.name?.toLowerCase() || '';
-        const dVal = Number(d.value) || 0;
-        const rawCap = Number((d as any)?.ceilingCap);
-        const cap = !isNaN(rawCap) && rawCap > 0 ? rawCap : 0; // 0 = no cap
+        const { cap, rate } = resolveCeiling(d);
+        const dVal = rate;
 
         if (nameLower === 'epf') {
             const epfRate = dVal || 24;

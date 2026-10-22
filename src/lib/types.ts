@@ -433,6 +433,14 @@ export type BankDetail = {
 
 export type Transaction = (Advance & { type: 'advance' }) | (Expense & { type: 'expense' });
 
+export type SalaryCeilingRule = {
+  id: string;
+  fromDate?: string;
+  toDate?: string;
+  percentage?: number;
+  ceilingCap: number;
+};
+
 export type EarningComponent = {
   id: string;
   name: string;
@@ -443,6 +451,7 @@ export type EarningComponent = {
   isApplicable?: boolean;
   hasCeiling?: boolean;
   ceilingCap?: number;
+  ceilingRules?: SalaryCeilingRule[];
 };
 
 export type DeductionComponent = {
@@ -455,6 +464,7 @@ export type DeductionComponent = {
   isApplicable?: boolean;
   hasCeiling?: boolean;
   ceilingCap?: number;
+  ceilingRules?: SalaryCeilingRule[];
 };
 
 export type ContractType = string;

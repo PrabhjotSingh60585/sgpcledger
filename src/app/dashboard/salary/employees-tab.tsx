@@ -1071,7 +1071,7 @@ export function EditEmployeeDialog({ employee }: { employee: Employee }) {
 }
 
 export default function EmployeesTab() {
-  const { employees, isLoading, employeeGroups, getGroupName, salaryStructures, shifts, currentUserRole, parties, deleteEmployee, roles, allUsers, branches, linkEmployeeToUser } = useData();
+  const { employees, isLoading, employeeGroups, getGroupName, salaryStructures, shifts, currentUserRole, currentUserProfile, parties, deleteEmployee, roles, allUsers, branches, linkEmployeeToUser } = useData();
   const isAdmin = currentUserRole === "admin";
   const [groupFilter, setGroupFilter] = React.useState("all");
   const [contractTypeFilter, setContractTypeFilter] = React.useState("all");
