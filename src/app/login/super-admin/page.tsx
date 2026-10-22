@@ -226,13 +226,6 @@ export default function SuperAdminLoginPage() {
           <Link href="/" className="transition-transform hover:scale-[1.02]">
             <Logo size="sm" variant="badge" className="border-red-900/40 bg-red-950/30" />
           </Link>
-          <Link
-            href="/login"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-950/40 hover:bg-red-950/70 border border-red-900/40 text-red-400 text-xs font-bold uppercase tracking-wider transition-all group"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
-            <span>Portals</span>
-          </Link>
         </div>
 
         {/* Header */}
@@ -244,7 +237,7 @@ export default function SuperAdminLoginPage() {
           <h1 className="text-3xl font-black tracking-tighter text-white">
             DEVELOPER <span className="text-red-500">PORTAL</span>
           </h1>
-          <p className="text-white/20 text-xs font-bold uppercase tracking-widest">SGPC LedgerLink — Command Centre</p>
+          <p className="text-white/20 text-xs font-bold uppercase tracking-widest">SGPC SGPC Ledger — Command Centre</p>
           {/* Live blinking cursor */}
           <div className="flex items-center justify-center gap-2">
             <div className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
@@ -361,7 +354,7 @@ export default function SuperAdminLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/8 font-black uppercase tracking-[0.4em] mt-6">
-          SGPC LedgerLink · Root Command Shell · v2.0
+          SGPC SGPC Ledger · Root Command Shell · v2.0
         </p>
       </div>
 
