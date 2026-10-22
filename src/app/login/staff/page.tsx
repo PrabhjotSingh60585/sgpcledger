@@ -5,7 +5,7 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useUser, useAuth, firestore } from '@/firebase';
 import { doc, getDoc, setDoc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Users, Eye, EyeOff, Lock, UserPlus, CheckCircle2, AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { Users, Eye, EyeOff, Lock, UserPlus, CheckCircle2, AlertCircle, Loader2, Sparkles, ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -565,16 +565,24 @@ export default function StaffLoginPage() {
         <div className="absolute top-0 right-[28%] w-px h-full bg-gradient-to-b from-transparent via-teal-400/8 to-transparent" />
       </div>
 
-      <div className="relative z-10 w-full max-w-[440px]">
+      <div className="relative z-10 w-full max-w-[440px] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-6 motion-safe:duration-700 motion-reduce:animate-none">
         {/* Top Header: Official SGPC Logo + Portal Navigation */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between gap-3 mb-6">
           <Link href="/" className="transition-transform hover:scale-[1.02]">
             <Logo size="sm" className="shadow-lg" />
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-200 shadow-sm transition-all duration-200 hover:-translate-x-0.5 hover:border-emerald-400/50 hover:bg-emerald-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 motion-reduce:transform-none"
+            aria-label="Back to all login portals"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            All Portals
           </Link>
         </div>
 
         {/* Card */}
-        <div className="relative rounded-[28px] overflow-hidden shadow-2xl"
+        <div className="relative rounded-[28px] overflow-hidden shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-500 motion-reduce:animate-none"
           style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(24px)', border: '1px solid rgba(16,185,129,0.22)', boxShadow: '0 0 60px rgba(16,185,129,0.09), 0 32px 64px rgba(0,0,0,0.55)' }}>
 
           {/* Top accent bar */}
