@@ -658,16 +658,8 @@ export function AppSidebar() {
           featureId: 'student_management',
         },
         {
-          href: '/dashboard/student-management?tab=attendance',
-          label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਹਾਜ਼ਰੀ ਪ੍ਰਬੰਧਨ' : 'Student Attendance',
-          icon: CalendarCheck,
-          color: 'bg-gradient-to-br from-rose-400 via-pink-600 to-red-800',
-          duty: 'canManageStudentAttendance',
-          featureId: 'student_attendance',
-        },
-        {
           href: '/dashboard/timetable',
-          label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ' : 'Timetable',
+          label: isPunjabi ? 'ਟਾਈਮ ਟੇਬਲ ਅਤੇ ਡਾਇਰੀ' : 'Timetable & Digital Diary',
           icon: CalendarDays,
           color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-cyan-700',
           roles: ['admin', 'branch'],
@@ -679,6 +671,7 @@ export function AppSidebar() {
             { href: '/dashboard/timetable?tab=lectures', label: isPunjabi ? 'ਲੈਕਚਰ ਟ੍ਰੈਕਿੰਗ' : 'Lecture Tracking', icon: Clock },
             { href: '/dashboard/timetable?tab=class', label: isPunjabi ? 'ਜਮਾਤ ਵਾਰ ਟਾਈਮ ਟੇਬਲ' : 'Class Time Table', icon: CalendarDays },
             { href: '/dashboard/timetable?tab=teacher', label: isPunjabi ? 'ਅਧਿਆਪਕ ਟਾਈਮ ਟੇਬਲ' : 'Teacher Time Table', icon: Users },
+            { href: '/dashboard/timetable?tab=diary', label: isPunjabi ? 'ਡਿਜੀਟਲ ਡਾਇਰੀ' : 'Digital Diary & Homework', icon: BookOpen },
           ]
         },
         {
@@ -692,7 +685,7 @@ export function AppSidebar() {
         },
         {
           href: '/dashboard/academic-planner',
-          label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ' : 'Academic Planner',
+          label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਲਰਨਿੰਗ ਹੱਬ' : 'Academic Learning Hub',
           icon: Target,
           color: 'bg-gradient-to-br from-blue-500 via-indigo-600 to-cyan-800',
           roles: ['admin', 'branch'],
@@ -702,20 +695,10 @@ export function AppSidebar() {
             { href: '/dashboard/academic-planner?tab=plans', label: isPunjabi ? 'ਪਾਠ ਯੋਜਨਾਵਾਂ' : 'Lesson Plans', icon: CalendarDays },
             { href: '/dashboard/academic-planner?tab=substitute', label: isPunjabi ? 'ਤਬਦੀਲ ਅਧਿਆਪਕ ਹੈਂਡਓਵਰ' : 'Substitute Handover', icon: Sparkles },
             { href: '/dashboard/academic-planner?tab=reports', label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਰਿਪੋਰਟਾਂ' : 'Completion Reports', icon: ClipboardList },
-          ]
-        },
-        {
-          href: '/dashboard/e-learning',
-          label: isPunjabi ? 'ਈ-ਲਰਨਿੰਗ ਹੱਬ' : 'E-Learning & Books',
-          icon: Sparkles,
-          color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-900',
-          roles: ['admin', 'branch'],
-          featureId: 'e_learning',
-          subItems: [
-            { href: '/dashboard/e-learning?tab=chapters', label: isPunjabi ? 'ਅਧਿਆਇ ਸਿੱਖਿਆ' : 'Chapter Lessons', icon: BookOpen },
-            { href: '/dashboard/e-learning?tab=videos', label: isPunjabi ? 'ਸਿੱਖਿਆ ਵੀਡੀਓਜ਼' : 'Curated Videos', icon: Zap },
-            { href: '/dashboard/e-learning?tab=worksheets', label: isPunjabi ? 'ਵਰਕਸ਼ੀਟਾਂ ਅਤੇ ਨੋਟਸ' : 'Worksheets & Notes', icon: FileSpreadsheet },
-            { href: '/dashboard/e-learning?tab=quizzes', label: isPunjabi ? 'ਕਵਿਜ਼ ਅਤੇ ਦੁਹਰਾਈ' : 'Quizzes & Revision', icon: Target },
+            { href: '/dashboard/academic-planner?tab=chapters', label: isPunjabi ? 'ਅਧਿਆਇ ਸਿੱਖਿਆ' : 'Chapter Lessons', icon: BookOpen },
+            { href: '/dashboard/academic-planner?tab=videos', label: isPunjabi ? 'ਸਿੱਖਿਆ ਵੀਡੀਓਜ਼' : 'Curated Videos', icon: Zap },
+            { href: '/dashboard/academic-planner?tab=worksheets', label: isPunjabi ? 'ਵਰਕਸ਼ੀਟਾਂ ਅਤੇ ਨੋਟਸ' : 'Worksheets & Notes', icon: FileSpreadsheet },
+            { href: '/dashboard/academic-planner?tab=quizzes', label: isPunjabi ? 'ਕਵਿਜ਼ ਅਤੇ ਦੁਹਰਾਈ' : 'Quizzes & Revision', icon: Target },
           ]
         },
         {
