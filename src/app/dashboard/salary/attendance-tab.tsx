@@ -398,7 +398,11 @@ function BiometricUploadCard() {
 
     // Persist this employee's recalculated payable days and draft salary immediately.
     const changedSummary = updatedSummaries.find((summary) => summary.employee.id === empId);
-    if (changedSummary) void handleUpdateSingleStaff(changedSummary);
+    const existingPayroll = (salaries || []).find((salary) => salary.employeeId === empId && salary.month === month && salary.year === year);
+    const protectedStatuses = ['approved', 'paid', 'finalized'];
+    if (changedSummary && !existingPayroll?.isLocked && !protectedStatuses.includes(String(existingPayroll?.status || '').toLowerCase())) {
+      void handleUpdateSingleStaff(changedSummary);
+    }
   };
 
   const handleUpdateAuditBreakDays = (empId: string, val: number) => {
@@ -422,7 +426,11 @@ function BiometricUploadCard() {
 
     // Break-day edits also recalculate and persist payable days and salary immediately.
     const changedSummary = updatedSummaries.find((summary) => summary.employee.id === empId);
-    if (changedSummary) void handleUpdateSingleStaff(changedSummary);
+    const existingPayroll = (salaries || []).find((salary) => salary.employeeId === empId && salary.month === month && salary.year === year);
+    const protectedStatuses = ['approved', 'paid', 'finalized'];
+    if (changedSummary && !existingPayroll?.isLocked && !protectedStatuses.includes(String(existingPayroll?.status || '').toLowerCase())) {
+      void handleUpdateSingleStaff(changedSummary);
+    }
   };
 
   // Reconstruct biometric punch records from audit day matrix
