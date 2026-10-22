@@ -918,7 +918,8 @@ export default function PermissionsTab() {
 
   const [search, setSearch] = React.useState('');
   const [selectedBranchFilter, setSelectedBranchFilter] = React.useState('all');
-  const isAdminOrSuper = currentUserRole === 'admin';
+  const isAdminController = currentUserRole === 'admin';
+  const isDeveloperController = Boolean(isSuperAdmin) || currentUserRole === 'superadmin' || currentUserRole === 'super-admin';
   const controllerRole = currentUserProfile?.role || currentUserRole;
   const isDeveloperController = Boolean(isSuperAdmin) || ['superadmin', 'super-admin'].includes(String(controllerRole));
 
@@ -1014,7 +1015,7 @@ export default function PermissionsTab() {
       const branchCode = currentUserProfile?.branchCode?.trim().toUpperCase();
       list = list.filter(
         (u) =>
-          u.role !== 'admin' &&
+          ['user', 'staff'].includes(String(u.role || '').toLowerCase()) &&
           (teamMemberOnlyIds.has(u.uid) ||
             matchesBranchContext(u.branchId) ||
             matchesBranchContext(u.branchCode) ||
@@ -1026,7 +1027,7 @@ export default function PermissionsTab() {
             String(u.branchId || '').trim().toLowerCase() ===
               String(currentUser?.email || '').trim().toLowerCase())
       );
-    } else if (isAdminOrSuper && selectedBranchFilter !== 'all') {
+    } else if (isAdminController && selectedBranchFilter !== 'all') {
       list = list.filter(
         (u) =>
           u.branchId === selectedBranchFilter ||
@@ -1053,7 +1054,8 @@ export default function PermissionsTab() {
     search,
     currentUserRole,
     currentUserProfile,
-    isAdminOrSuper,
+    isAdminController,
+    isDeveloperController,
     isDeveloperController,
     selectedBranchFilter,
   ]);
@@ -1086,7 +1088,7 @@ export default function PermissionsTab() {
             </div>
 
             {/* Dedicated Branch Boundary Manager Header Action */}
-            {isAdminOrSuper && (
+            {isAdminController && (
               <div className="flex items-center gap-2">
                 <Select value={selectedBranchFilter} onValueChange={setSelectedBranchFilter}>
                   <SelectTrigger className="h-10 w-48 rounded-xl font-bold text-xs bg-white shadow-sm border-primary/20">
@@ -1115,8 +1117,20 @@ export default function PermissionsTab() {
             )}
           </div>
 
+          {isDeveloperController && (
+            <div className="mt-6 rounded-3xl border border-violet-200 bg-violet-50/70 p-5 dark:border-violet-800 dark:bg-violet-950/20">
+              <div className="flex items-start gap-3">
+                <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-violet-700 dark:text-violet-300" />
+                <div>
+                  <h3 className="text-sm font-black uppercase tracking-wide text-violet-950 dark:text-violet-100">Developer Portal Governance</h3>
+                  <p className="mt-1 text-xs leading-relaxed text-violet-900/80 dark:text-violet-200/80">This portal can manage Secretary Education and Assistant Director access only. Admin controls Head Office, Branch and Principal; Branch controls its own Staff and Student portal workflows.</p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Admin Branch Governance Management Panel */}
-          {isAdminOrSuper && (
+          {isAdminController && (
             <div className="mt-6 p-6 rounded-3xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/60 shadow-sm">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-amber-200/60 dark:border-amber-800/40">
                 <div className="flex items-center gap-3">
@@ -1125,10 +1139,10 @@ export default function PermissionsTab() {
                   </div>
                   <div>
                     <h3 className="text-base font-black tracking-tight text-amber-950 dark:text-amber-100 uppercase">
-                      Admin Branch Permission Governance & Boundaries
+                      Branch Permission Governance & Boundaries
                     </h3>
                     <p className="text-xs text-amber-800/80 dark:text-amber-300 font-medium">
-                      Select any Branch to define the maximum authorized permission boundary. Branches cannot delegate rights beyond this ceiling.
+                      Admin defines the maximum permissions each Branch can use or delegate. Developer-level portal control is separate from this operational workflow.
                     </p>
                   </div>
                 </div>
