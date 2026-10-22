@@ -155,6 +155,8 @@ export type UserProfile = {
   assignedPresetId?: string;
   signupCode?: string;
   studentId?: string;
+  siblingGroupVerified?: boolean;
+  siblingGroupId?: string;
   studentAccessCode?: string;
   studentPasswordSet?: boolean;
   mustSetStudentPassword?: boolean;
