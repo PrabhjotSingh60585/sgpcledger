@@ -381,7 +381,7 @@ export async function POST(req: Request) {
       const updated = {
         ...currentConfig,
         branchId: branchId || currentConfig.branchId,
-        apiKey: apiKey || currentConfig.apiKey || 'SGPC_LOCAL_BIO_SECRET_2025',
+        apiKey: apiKey || currentConfig.apiKey || process.env.BIOMETRIC_API_KEY || '',
         machine: {
           ip: machineIp || currentConfig.machine?.ip || '192.168.1.201',
           port: Number(machinePort) || currentConfig.machine?.port || 4370,
