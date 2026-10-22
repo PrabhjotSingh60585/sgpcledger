@@ -20,7 +20,6 @@ export async function GET(req: Request) {
       requester.profile.branchId,
       requester.profile.branchCode,
       requester.profile.email,
-      '9J5wrijG9iYYXnFaEzzelHvexcU2',
     ].filter((value): value is string => Boolean(value))));
     const snapshots = await Promise.all(
       branchRoots.map((branchRoot) =>
