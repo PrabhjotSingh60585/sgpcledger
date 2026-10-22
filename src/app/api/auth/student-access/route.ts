@@ -12,7 +12,7 @@ function cleanCode(value: unknown) {
 }
 
 function cleanIdentity(value: unknown) {
-  return String(value || '').normalize('NFKC').trim().replace(/\\s+/g, ' ').toLocaleLowerCase('en-US');
+  return String(value || '').normalize('NFKC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
 }
 
 function authEmail(studentId: string) {
@@ -79,7 +79,7 @@ async function authenticateStaff(request: Request, db: any, adminAuth: any) {
   const decoded = await adminAuth.verifyIdToken(token);
   const profileSnap = await db.collection('users').doc(decoded.uid).get();
   const profile = profileSnap.exists ? profileSnap.data() || {} : {};
-  if (!['admin', 'superadmin', 'super-admin', 'branch', 'branch_manager'].includes(String(profile.role || '')) ||
+  if (!['admin', 'branch', 'branch_manager'].includes(String(profile.role || '')) ||
       ['deleted', 'suspended'].includes(String(profile.status || 'active'))) {
     return { error: 'Only authorized Admin or Branch staff can issue parent portal credentials.', status: 403 };
   }
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
         if (!studentSnap.exists) continue;
         const student = studentSnap.data() || {};
         const role = String(staff.profile.role || '');
-        if (!['admin', 'superadmin', 'super-admin'].includes(role)) {
+        if (role !== 'admin') {
           const allowedBranchIds = [
             staff.profile.branchId,
             staff.profile.branchCode,
