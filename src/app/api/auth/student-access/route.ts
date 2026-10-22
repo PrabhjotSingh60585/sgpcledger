@@ -74,14 +74,15 @@ function identityMatches(input: unknown, expected: unknown) {
 }
 
 async function authenticateStaff(request: Request, db: any, adminAuth: any) {
-  const token = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '');
+  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) return { error: 'Authentication required.', status: 401 };
   const decoded = await adminAuth.verifyIdToken(token);
   const profileSnap = await db.collection('users').doc(decoded.uid).get();
   const profile = profileSnap.exists ? profileSnap.data() || {} : {};
+  // Student portal credentials are a Branch-owned workflow. Only the assigned Branch issues them.
   if (!['branch', 'branch_manager'].includes(String(profile.role || '')) ||
       ['deleted', 'suspended'].includes(String(profile.status || 'active'))) {
-    return { error: 'Only the assigned Branch can issue student and parent portal credentials.', status: 403 };
+    return { error: 'Only the assigned Branch can issue parent portal credentials.', status: 403 };
   }
   return { decoded, profile };
 }
@@ -276,7 +277,7 @@ export async function POST(request: Request) {
 
     // Kept for authenticated sessions that use the optional dashboard password workflow.
     if (body.action === 'set-password') {
-      const token = request.headers.get('authorization')?.replace(/^Bearer\\s+/i, '');
+  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
       if (!token) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
       const decoded = await adminAuth.verifyIdToken(token);
       const userRef = db.collection('users').doc(decoded.uid);
