@@ -5,7 +5,7 @@ import { signInWithEmailAndPassword } from 'firebase/auth';
 import { useUser, useAuth, firestore } from '@/firebase';
 import { doc, getDoc, query, collection, where, getDocs } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Building2, Eye, EyeOff, Lock, ArrowLeft, Landmark } from 'lucide-react';
+import { Building2, Eye, EyeOff, Lock, Landmark } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
