@@ -187,7 +187,19 @@ service cloud.firestore {
         collection != 'workflow_definitions' &&
         collection != 'approval_requests' &&
         collection != 'system_settings' &&
-        collection != 'users';
+        collection != 'users' &&
+        collection != 'student_portal_secrets' &&
+        collection != 'student_portal_challenges';
+    }
+
+    // Parent passcode hashes and short-lived login challenges are server-only.
+    // The Admin SDK in /api/auth/student-access bypasses these client rules.
+    match /student_portal_secrets/{studentId} {
+      allow read, write: if false;
+    }
+
+    match /student_portal_challenges/{challengeId} {
+      allow read, write: if false;
     }
 
     // --- System Settings, SMTP Email Gateway & Institutional Config ---
