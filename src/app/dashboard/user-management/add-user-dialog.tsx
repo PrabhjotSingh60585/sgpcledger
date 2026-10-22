@@ -215,7 +215,7 @@ export function AddUserDialog() {
 
     const profileRole: 'superadmin' | 'admin' | 'branch' | 'user' | 'principal' | 'executive' | 'assistant_director' | 'head_office' = (isAdmin || isSuperAdmin) ? (data.targetRole as any) : 'user';
 
-    if (isAdmin && !['branch', 'principal'].includes(profileRole)) {
+    if (isAdmin && !['head_office', 'branch', 'principal'].includes(profileRole)) {
       toast({ variant: 'destructive', title: 'Restricted Onboarding', description: 'Auditor accounts may onboard Branch and Principal accounts only. Branch users onboard Staff.' });
       return;
     }
@@ -847,6 +847,16 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                                 >
                                   <div className="flex items-center gap-1.5 text-xs font-black"><Landmark className="h-3.5 w-3.5" /><span>Principal Portal</span></div>
                                   <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Create Principal ID and password</p>
+                                </button>
+                              )}
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => { form.setValue('targetRole', 'head_office'); form.setValue('targetBranchId', ''); }}
+                                  className={`p-2.5 rounded-2xl border text-left transition-all ${form.watch('targetRole') === 'head_office' ? 'bg-primary/10 border-primary text-primary font-bold ring-2 ring-primary/20' : 'bg-muted/40 hover:bg-muted/60 text-muted-foreground'}`}
+                                >
+                                  <div className="flex items-center gap-1.5 text-xs font-black"><Mail className="h-3.5 w-3.5" /><span>Head Office Portal</span></div>
+                                  <p className="text-[9px] opacity-80 mt-0.5 leading-tight">Create Head Office account</p>
                                 </button>
                               )}
                               <button
