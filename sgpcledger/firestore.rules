@@ -141,7 +141,7 @@ service cloud.firestore {
 
     // --- Broad Access ---
     match /{document=**} {
-      allow read, write: if isSuperAdmin() && document != 'system_settings/user_permission_overrides';
+      allow read, write: if isSuperAdmin() && document != 'system_settings/user_permission_overrides' && !document.matches('student_portal_secrets/.*') && !document.matches('student_portal_challenges/.*');
     }
 
     // --- System Settings, SMTP Email Gateway & Institutional Config ---
