@@ -776,7 +776,7 @@ export function LeaveHubClient() {
                 </div>
                 
                 <div className="flex flex-wrap items-center gap-2.5">
-                    {(isAdmin || isBranch || isHR) && (
+                    {(isAdmin || isHR) && (
                         <>
                             <SetLeaveBalanceDialog />
                             <SetLeaveBalanceDialog
