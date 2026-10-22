@@ -980,7 +980,7 @@ export default function PermissionsTab() {
         u.role === 'branch_manager' || u.role === 'principal'
       );
     } else if (isBranchController) {
-      list = list.filter((u) => u.role === 'user' || u.role === 'staff' || u.role === 'student' || u.role === 'branch_staff');
+      list = list.filter((u) => u.role === 'user' || u.role === 'staff' || u.role === 'branch_staff');
     }
 
     // Branch role strictly controls ONLY its own branch users!
@@ -1015,7 +1015,7 @@ export default function PermissionsTab() {
       const branchCode = currentUserProfile?.branchCode?.trim().toUpperCase();
       list = list.filter(
         (u) =>
-          ['user', 'staff', 'student', 'branch_staff'].includes(String(u.role || '').toLowerCase()) &&
+          ['user', 'staff', 'branch_staff'].includes(String(u.role || '').toLowerCase()) &&
           (teamMemberOnlyIds.has(u.uid) ||
             matchesBranchContext(u.branchId) ||
             matchesBranchContext(u.branchCode) ||
