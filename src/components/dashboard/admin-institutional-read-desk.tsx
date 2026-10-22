@@ -45,12 +45,13 @@ function statusTone(status: string): 'default' | 'secondary' | 'destructive' | '
   return 'outline';
 }
 
-export function AdminInstitutionalReadDesk() {
+export function AdminInstitutionalReadDesk({ scope = 'institution' }: { scope?: 'institution' | 'branch' }) {
   const {
     branches, safeNonAdminUsers, advances, expenses, salaries, purchaseOrders, leaveRequests,
   } = useData();
   const [query, setQuery] = React.useState('');
   const [branchFilter, setBranchFilter] = React.useState('all');
+  const isBranchScope = scope === 'branch';
 
   const branchUsers = React.useMemo(() => (safeNonAdminUsers || []).filter((user: any) => {
     const role = normalize(user.role);
@@ -132,9 +133,9 @@ export function AdminInstitutionalReadDesk() {
       <CardHeader className="gap-3 bg-muted/20">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 text-primary"><ShieldCheck className="h-4 w-4" /><span className="text-xs font-bold uppercase tracking-wider">Central Admin · Read & Review</span></div>
-            <CardTitle className="text-xl">Institutional Data Access Desk</CardTitle>
-            <CardDescription>Consolidated read access to finance, payroll, procurement and leave records across branches. Use the approval inbox above to sanction or return submitted requests.</CardDescription>
+            <div className="flex items-center gap-2 text-primary"><ShieldCheck className="h-4 w-4" /><span className="text-xs font-bold uppercase tracking-wider">{isBranchScope ? 'Principal · Assigned Branch' : 'Institutional Oversight · Read & Review'}</span></div>
+            <CardTitle className="text-xl">{isBranchScope ? 'Assigned Branch Records' : 'Institutional Data Access Desk'}</CardTitle>
+            <CardDescription>{isBranchScope ? 'Read-only view of finance, payroll, procurement and leave records loaded for your assigned branch. Approval actions remain in the Principal review inbox.' : 'Consolidated read access to finance, payroll, procurement and leave records across branches. Use the approval inbox to sanction or return submitted requests.'}</CardDescription>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild size="sm" variant="outline"><Link href="/dashboard/reports">Open Reports <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></Button>
@@ -151,16 +152,16 @@ export function AdminInstitutionalReadDesk() {
         </div>
       </CardHeader>
       <CardContent className="space-y-4 p-4 md:p-6">
-        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_240px_auto]">
+        <div className={isBranchScope ? "grid gap-3 md:grid-cols-[minmax(0,1fr)_auto]" : "grid gap-3 md:grid-cols-[minmax(0,1fr)_240px_auto]"}>
           <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search title, record ID, status or branch…" className="pl-9" /></div>
-          <Select value={branchFilter} onValueChange={setBranchFilter}>
+          {!isBranchScope && <Select value={branchFilter} onValueChange={setBranchFilter}>
             <SelectTrigger aria-label="Filter records by branch"><SelectValue placeholder="All branches" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All branches</SelectItem>
               {(branches || []).map((branch: any) => <SelectItem key={branch.id} value={branch.id}>{branch.branchName || branch.name || branch.id}</SelectItem>)}
               {branchUsers.filter((branch: any) => !(branches || []).some((item: any) => [item.id, item.branchId, item.branchCode].includes(branch.uid))).map((branch: any) => <SelectItem key={branch.uid} value={branch.uid}>{branch.displayName || branch.branchName || branch.email || branch.uid}</SelectItem>)}
             </SelectContent>
-          </Select>
+          </Select>}
           <Button variant="ghost" onClick={() => { setQuery(''); setBranchFilter('all'); }}>Clear filters</Button>
         </div>
         <Tabs defaultValue="all" className="w-full">
