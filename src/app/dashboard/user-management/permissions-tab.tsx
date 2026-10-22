@@ -416,6 +416,7 @@ export function UserPermissionsSheet({
   // Sync state when sheet opens
   React.useEffect(() => {
     if (!open) return;
+    if (isStudentPortal) setActiveTab('granular');
     setLocalDuties(user.assignedDuties || {});
     setLocalPresetId(user.assignedPresetId || '');
     const userOverrides = userPermissionOverrides[user.uid] || {};
@@ -423,7 +424,7 @@ export function UserPermissionsSheet({
 
     const baseGranular = user.granularPermissions || createDefaultGranularPermissions(false);
     setLocalGranular(enforceBoundaryConstraints(baseGranular, branchBoundary));
-  }, [user, userPermissionOverrides, branchBoundary, open]);
+  }, [user, userPermissionOverrides, branchBoundary, open, isStudentPortal]);
 
   const summary = React.useMemo(() => getDutySummary(localDuties), [localDuties]);
   const matchedPreset = React.useMemo(() => {
@@ -643,7 +644,7 @@ export function UserPermissionsSheet({
                   {user.displayName || user.email}
                 </SheetTitle>
                 <SheetDescription className="text-xs font-semibold text-muted-foreground">
-                  {user.designation || 'Staff'} • Branch: {user.branchId || 'Self'}
+                  {isStudentPortal ? 'Student Portal' : (user.designation || 'Staff')} • Branch: {user.branchId || 'Self'}
                 </SheetDescription>
               </div>
             </div>
