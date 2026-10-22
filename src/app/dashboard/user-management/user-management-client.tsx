@@ -634,7 +634,7 @@ export function UserManagementClient() {
       const branchTeamMemberIds = new Set((teamMembers || []).map((member) => member.id));
 
       list = list.filter(u =>
-        u.systemRole === 'user' &&
+        (u.systemRole === 'user' || u.systemRole === 'student') &&
         (
           branchTeamMemberIds.has(u.id) ||
           matchesBranchContext(u.branchId) ||
@@ -648,7 +648,7 @@ export function UserManagementClient() {
         )
       );
     } else if (isAdmin && !isSuperAdmin) {
-      list = list.filter(u => u.systemRole === 'branch' || u.systemRole === 'principal');
+      list = list.filter(u => u.systemRole === 'head_office' || u.systemRole === 'branch' || u.systemRole === 'principal');
     }
 
     if (searchQuery) {
