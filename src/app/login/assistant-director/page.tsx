@@ -254,6 +254,13 @@ export default function AssistantDirectorLoginPage() {
           <Link href="/" className="transition-transform hover:scale-[1.02]">
             <Logo size="sm" className="shadow-lg" />
           </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-emerald-400 text-xs font-bold uppercase tracking-wider transition-all group"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
+            <span>Portals</span>
+          </Link>
         </div>
 
         {/* Card */}
@@ -447,7 +454,7 @@ export default function AssistantDirectorLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/20 font-bold uppercase tracking-[3px] mt-6">
-          SGPC Ledger ERP · Official Secretariat Portal · Estd. 1920
+          SGPC LedgerLink ERP · Official Secretariat Portal · Estd. 1920
         </p>
       </div>
 
