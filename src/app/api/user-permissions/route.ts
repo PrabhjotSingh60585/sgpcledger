@@ -11,10 +11,10 @@ export async function POST(req: Request) {
   if (!requester) {
     return NextResponse.json({ success: false, error: 'Administrator authentication required.' }, { status: 401 });
   }
-  // Permission governance belongs to Admin -> Branch -> Staff. Super Admin is deliberately excluded.
-  if (requester.isSuperAdmin) {
-    return NextResponse.json({ success: false, error: 'Super Admin does not manage branch or staff permissions. Use the Admin portal.' }, { status: 403 });
-  }
+  // Portal permission governance is scoped by controller:
+  // Developer -> Secretary Education / Assistant Director;
+  // Admin -> Head Office / Branch / Principal;
+  // Branch -> Staff / Students. No controller may edit outside its tier.
 
   try {
     const body = await req.json();
@@ -183,11 +183,20 @@ export async function POST(req: Request) {
 
     const requestedTargetRole = String(target?.role || '').toLowerCase();
 
-    // Prevent any modification of Super Admin or Executive accounts by non-superadmins
-    if (requestedTargetRole === 'superadmin' || requestedTargetRole === 'super-admin' || requestedTargetRole === 'executive') {
-      if (!requester.isSuperAdmin) {
-        return NextResponse.json({ success: false, error: 'Protected Executive and Super-Admin accounts cannot be modified.' }, { status: 403 });
-      }
+    if (['superadmin', 'super-admin'].includes(requestedTargetRole)) {
+      return NextResponse.json({ success: false, error: 'Super Admin accounts cannot be modified through portal permissions.' }, { status: 403 });
+    }
+    if (['executive', 'assistant_director'].includes(requestedTargetRole) && !requester.isSuperAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Developer / Super Admin can control Secretary Education and Assistant Director portal permissions.' }, { status: 403 });
+    }
+    if (requestedTargetRole === 'head_office' && !requester.isAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Admin can control Head Office portal permissions.' }, { status: 403 });
+    }
+    if (['branch', 'branch_manager', 'principal'].includes(requestedTargetRole) && !requester.isAdmin) {
+      return NextResponse.json({ success: false, error: 'Only Admin can control Branch and Principal portal permissions.' }, { status: 403 });
+    }
+    if (['user', 'staff', 'student'].includes(requestedTargetRole) && !requester.isBranch) {
+      return NextResponse.json({ success: false, error: 'Only the assigned Branch can control Staff and Student portal permissions.' }, { status: 403 });
     }
 
     // Staff cannot modify their own permissions or duties
@@ -205,10 +214,9 @@ export async function POST(req: Request) {
     ].filter((value): value is string => Boolean(value))));
 
     if (requester.isSuperAdmin) {
-      return NextResponse.json({ success: false, error: 'Super Admin does not manage the operational Admin → Branch → Staff permission workflow.' }, { status: 403 });
+      allowed = ['executive', 'assistant_director'].includes(requestedTargetRole);
     } else if (requester.isAdmin) {
-      // Central admins administer branch staff and branch managers, but never peer admins
-      allowed = !['admin', 'superadmin', 'super-admin'].includes(requestedTargetRole);
+      allowed = ['head_office', 'branch', 'branch_manager', 'principal'].includes(requestedTargetRole);
     } else if (requester.isBranch) {
       // Branch team records live in two places: the per-branch subcollection and
       // the legacy top-level teamMembers collection (written by create-user and
@@ -238,7 +246,7 @@ export async function POST(req: Request) {
       );
 
       const isTeamMember = Boolean(memberSnapshot) || isLegacyBranchMember;
-      const isPrivilegedTarget = ['admin', 'branch', 'branch_manager', 'superadmin', 'super-admin']
+      const isPrivilegedTarget = ['admin', 'branch', 'branch_manager', 'principal', 'head_office', 'executive', 'assistant_director', 'superadmin', 'super-admin']
         .includes(requestedTargetRole);
 
       if (!isPrivilegedTarget) {
