@@ -159,9 +159,45 @@ export async function POST(request: Request) {
           lockedUntilMs: 0,
           updatedAt: new Date().toISOString(),
         });
+        // Provision the Student portal profile at credential issue time so the Branch can
+        // configure that student's portal permissions before the parent signs in for the first time.
+        const email = authEmail(studentId);
+        let authUser: any;
+        try {
+          authUser = await adminAuth.getUserByEmail(email);
+        } catch (error: any) {
+          if (error?.code !== 'auth/user-not-found') throw error;
+          authUser = await adminAuth.createUser({
+            email,
+            password: randomBytes(32).toString('hex'),
+            displayName: String(student.name || student.admissionNo || 'Student'),
+          });
+        }
+        const profileRef = db.collection('users').doc(authUser.uid);
+        const existingProfileSnap = await profileRef.get();
+        const existingProfile = existingProfileSnap.exists ? existingProfileSnap.data() || {} : {};
+        if (existingProfile.role && existingProfile.role !== 'student') {
+          throw new Error('A portal identity conflict was detected. Contact the system administrator before issuing credentials.');
+        }
+        batch.set(profileRef, {
+          uid: authUser.uid,
+          role: 'student',
+          email,
+          studentId,
+          studentName: String(student.name || ''),
+          admissionNo: String(student.admissionNo || ''),
+          branchId: student.branchId || '',
+          branchCode: student.branchCode || staff.profile.branchCode || '',
+          branchName: student.branchName || staff.profile.branchName || '',
+          status: 'active',
+          studentPasswordSet: true,
+          mustSetStudentPassword: false,
+          updatedAt: new Date().toISOString(),
+        }, { merge: true });
         batch.set(studentRef, {
           studentAccessCode: accessCode,
           parentPasscodeSet: true,
+          portalUserId: authUser.uid,
           portalCredentialsUpdatedAt: new Date().toISOString(),
         }, { merge: true });
         records.push({
