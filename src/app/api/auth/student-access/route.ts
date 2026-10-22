@@ -101,7 +101,7 @@ export async function POST(request: Request) {
       const staff = await authenticateStaff(request, db, adminAuth);
       if ('error' in staff) return NextResponse.json({ error: staff.error }, { status: staff.status });
       const studentIds = Array.isArray(body.studentIds)
-        ? [...new Set<string>(body.studentIds.filter((id: unknown): id is string => typeof id === 'string' && id.length > 0))].slice(0, 200)
+        ? [...new Set<string>(body.studentIds.filter((id: unknown): id is string => typeof id === 'string' && id.length > 0))].slice(0, 150)
         : [];
       if (!studentIds.length) return NextResponse.json({ error: 'Select at least one student.' }, { status: 400 });
 
