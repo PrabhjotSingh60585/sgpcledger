@@ -184,12 +184,12 @@ export default function DashboardPage() {
             <TabsTrigger value="description" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                 <BookOpen className="h-4 w-4" /> Description &amp; Guide
             </TabsTrigger>
-            {(isAdmin || isBranch) && canSeeSlide('budget') && (
+            {isBranch && canSeeSlide('budget') && (
                 <TabsTrigger value="budgets" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                     <Wallet className="h-4 w-4" /> Budget Builder
                 </TabsTrigger>
             )}
-            {(isAdmin || isBranch) && canSeeSlide('fee') && (
+            {isBranch && canSeeSlide('fee') && (
                 <TabsTrigger value="fees" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                     <GraduationCap className="h-4 w-4" /> Fee Management
                 </TabsTrigger>
@@ -260,7 +260,7 @@ export default function DashboardPage() {
       </div>
 
       {/* Operational Duties & Permissions Clearance Card */}
-      <OperationalClearanceCard />
+      {isBranch && <OperationalClearanceCard />}
 
       {/* Admin Multi-Branch Approval Command Hub */}
       {isAdmin && <AdminMultiBranchApprovalsHub />}
@@ -304,13 +304,13 @@ export default function DashboardPage() {
           <SystemDescriptionHub />
       </TabsContent>
 
-      {(isAdmin || isBranch) && canSeeSlide('budget') && (
+      {isBranch && canSeeSlide('budget') && (
           <TabsContent value="budgets" className="mt-0">
               <BudgetsHub />
           </TabsContent>
       )}
 
-      {(isAdmin || isBranch) && canSeeSlide('fee') && (
+      {isBranch && canSeeSlide('fee') && (
           <TabsContent value="fees" className="mt-0">
               <FeesHub />
           </TabsContent>
