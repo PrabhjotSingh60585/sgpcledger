@@ -437,7 +437,7 @@ export default function StaffLoginPage() {
 
             toast({
               title: 'Staff Registration Successful ✅',
-              description: apiMessage || `Welcome to SGPC LedgerLink, ${officialDisplayName}.`,
+              description: apiMessage || `Welcome to SGPC Ledger, ${officialDisplayName}.`,
             });
             router.push('/dashboard');
         } catch (err: any) {
@@ -1002,7 +1002,7 @@ export default function StaffLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
-          SGPC LedgerLink ERP · Staff Operations
+          SGPC Ledger ERP · Staff Operations
         </p>
       </div>
 
