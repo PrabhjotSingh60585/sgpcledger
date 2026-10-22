@@ -956,10 +956,15 @@ export function DataProvider({ children, user }: { children: React.ReactNode; us
   }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
   const { data: leaveRequests } = useCollection<LeaveRequest>(useMemoFirebase(() => {
     if (!db) return null;
-    if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'leave_requests');
+    const canReviewLeaves = currentUserProfile?.role === 'hr' ||
+      currentUserProfile?.role === 'payroll_officer' ||
+      currentUserProfile?.assignedDuties?.['canManageLeaves'] === true ||
+      currentUserProfile?.assignedDuties?.['canApproveLeaves'] === true ||
+      currentUserProfile?.assignedDuties?.['canVerifyStaffData'] === true;
+    if ((isAdmin || isExecutive || canReviewLeaves) && !selectedUserIdForAdmin) return collection(db, 'leave_requests');
     if (branchRootId) return query(collection(db, 'leave_requests'), where('branchId', '==', branchRootId));
     return null;
-  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin]));
+  }, [db, branchRootId, isAdmin, isExecutive, selectedUserIdForAdmin, currentUserProfile]));
   const { data: staffProfileUpdateRequests } = useCollection<StaffProfileUpdateRequest>(useMemoFirebase(() => {
     if (!db) return null;
     if ((isAdmin || isExecutive) && !selectedUserIdForAdmin) return collection(db, 'staff_profile_update_requests');

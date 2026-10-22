@@ -223,6 +223,14 @@ export function LeaveHubClient() {
         filteredRequests.filter(r => r.status === 'HR_Verified' || r.stage === 'Branch_Review'), 
     [filteredRequests]);
 
+    // Branch administration must see new HR-stage requests as notifications too,
+    // so it can use the executive override when HR is unavailable.
+    const branchDeskPending = React.useMemo(() => {
+        const byId = new Map<string, LeaveRequest>();
+        [...stage1Pending, ...stage2Pending].forEach(request => byId.set(request.id, request));
+        return Array.from(byId.values());
+    }, [stage1Pending, stage2Pending]);
+
     // My Requests (submitted by me or for my employee profile)
     const myRequests = React.useMemo(() => 
         filteredRequests.filter(r => 
@@ -1200,16 +1208,17 @@ export function LeaveHubClient() {
                                         </CardDescription>
                                     </div>
                                     <div className="text-xs font-black text-blue-800 uppercase tracking-widest bg-blue-100 px-3 py-1.5 rounded-xl">
-                                        {stage2Pending.length} HR-Verified Applications
+                                        {branchDeskPending.length} Pending Branch Actions
                                     </div>
                                 </CardHeader>
                                 <CardContent className="p-0">
                                     <MultiTierLeaveTable 
-                                        data={stage2Pending} 
+                                        data={branchDeskPending}
                                         employees={employees} 
                                         stageMode="admin"
                                         onHRVerify={handleHRVerification}
                                         onFinalApprove={handleFinalApproval}
+                                        onBranchOverride={handleBranchOverride}
                                         onReject={handleRejection}
                                         deleteRequest={deleteLeaveRequest} 
                                         getUserName={getUserName}
@@ -1217,6 +1226,7 @@ export function LeaveHubClient() {
                                         onToggleSelect={toggleSelectRequest}
                                         onToggleSelectAll={toggleSelectAll}
                                         canApprove={canApprove}
+                                        isBranchAdmin={isAdmin || isBranch}
                                     />
                                 </CardContent>
                             </Card>
@@ -1871,9 +1881,9 @@ function MultiTierLeaveTable({
                             <TableCell className="text-right pr-10">
                                 <div className="flex items-center justify-end gap-2">
                                     {/* Stage 1 Actions */}
-                                    {(stageMode === 'hr' || (canApprove && (r.status === 'Pending' || r.stage === 'HR_Review'))) && (
+                                    {(stageMode === 'hr' || (isBranchAdmin && (r.status === 'Pending' || r.stage === 'HR_Review'))) && (
                                         <>
-                                            <HRVerifyDialog leave={r} emp={emp} onVerify={onHRVerify} />
+                                            {stageMode === 'hr' && <HRVerifyDialog leave={r} emp={emp} onVerify={onHRVerify} />}
                                             {isBranchAdmin && onBranchOverride && (
                                                 <BranchOverrideDialog leave={r} emp={emp} onOverride={onBranchOverride} />
                                             )}
