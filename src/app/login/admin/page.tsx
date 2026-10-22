@@ -342,26 +342,6 @@ export default function AdminLoginPage() {
               </div>
             </form>
 
-            {/* Divider + other portals */}
-            <div className="mt-7 pt-6 space-y-3" style={{ borderTop: '1px solid rgba(99,102,241,0.12)' }}>
-              <p className="text-center text-[9px] font-black uppercase tracking-[3px] text-white/20">Other Portals</p>
-              <div className="grid grid-cols-2 gap-2">
-                <Link href="/login/branch"
-                  className="flex items-center justify-center h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
-                  style={{ background: 'rgba(217,119,6,0.08)', border: '1px solid rgba(217,119,6,0.15)', color: 'rgba(251,191,36,0.6)' }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217,119,6,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(251,191,36,1)'; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217,119,6,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(251,191,36,0.6)'; }}>
-                  Branch Portal
-                </Link>
-                <Link href="/login/staff"
-                  className="flex items-center justify-center h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
-                  style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.15)', color: 'rgba(110,231,183,0.6)' }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(110,231,183,1)'; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(16,185,129,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(110,231,183,0.6)'; }}>
-                  Staff Portal
-                </Link>
-              </div>
-            </div>
           </div>
         </div>
 
