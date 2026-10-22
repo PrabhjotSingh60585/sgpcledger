@@ -756,44 +756,6 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               Contact & Developer
             </a>
           </nav>
-
-          <div className="flex items-center gap-2.5">
-            <a href="/login/branch">
-              <Button
-                className="h-9 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
-              >
-                <Building2 className="h-3.5 w-3.5 mr-1.5" />
-                Branch Login
-              </Button>
-            </a>
-            <a href="/login/admin">
-              <Button
-                variant="outline"
-                className="h-9 px-4 rounded-xl border-white/20 bg-white/10 hover:bg-white/20 text-white font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 mr-1.5 text-sky-400" />
-                Auditor Portal
-              </Button>
-            </a>
-            <a href="/login/staff">
-              <Button
-                variant="outline"
-                className="h-9 px-4 rounded-xl border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
-              >
-                <Users className="h-3.5 w-3.5 mr-1.5 text-emerald-400" />
-                Staff Login
-              </Button>
-            </a>
-            <a href="/login/super-admin">
-              <Button
-                variant="outline"
-                className="h-9 px-4 rounded-xl border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 font-black text-xs uppercase tracking-wider shadow-sm active:scale-95 transition-all"
-              >
-                <ShieldAlert className="h-3.5 w-3.5 mr-1.5 text-rose-400" />
-                Developer
-              </Button>
-            </a>
-          </div>
         </div>
       </header>
 
