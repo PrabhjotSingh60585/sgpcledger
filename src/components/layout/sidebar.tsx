@@ -771,6 +771,16 @@ export function AppSidebar() {
   ];
 
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
+    // Admin is a central oversight portal, not a second operational Branch portal.
+    // Operational modules remain available to Branch IDs and are reviewed centrally
+    // through the dashboard approval queue and read-only institutional data desk.
+    const adminOperationalFeatures = new Set([
+      'salary', 'leave', 'staff_dossiers', 'procurement', 'inventory', 'accounts', 'bank',
+      'advance', 'fleet', 'fee', 'budgets', 'grant', 'acr_performance', 'student_management',
+      'student_attendance', 'timetable', 'digital_diary', 'academic_planner', 'e_learning',
+      'student_ranking', 'id_cards', 'communication', 'feedback',
+    ]);
+    if (isAdmin && featureId && adminOperationalFeatures.has(featureId)) return null;
     if (cleanEmail === 'babaajapalsingh@gmail.com' && (href === '/dashboard/user-management' || featureId === 'user_permissions')) return null;
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
