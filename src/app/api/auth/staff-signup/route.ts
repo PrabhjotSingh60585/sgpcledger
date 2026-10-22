@@ -229,7 +229,11 @@ export async function GET(req: Request) {
       phone: data.phoneNumber || data.phone || data.mobileNumber || '',
     });
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message || 'Verification failed.' }, { status: 500 });
+    console.error('[Staff Signup Verification API Error]:', err);
+    return NextResponse.json(
+      { success: false, error: 'Staff verification service failed. Please retry shortly.' },
+      { status: 500 },
+      );
   }
 }
 
