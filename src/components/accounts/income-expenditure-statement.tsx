@@ -252,7 +252,7 @@ export function IncomeExpenditureStatement() {
 
       // Sheet 1: Summary & Category Statement
       const summaryRows = [
-        ['SGPC LEDGERLINK ERP - PROFIT & LOSS / INCOME & EXPENDITURE STATEMENT'],
+        ['SGPC LEDGER - PROFIT & LOSS / INCOME & EXPENDITURE STATEMENT'],
         ['Financial Year', selectedFiscalYear],
         ['Period', statement.periodLabel],
         ['Institution / Branch', selectedBranchId === 'ALL' ? 'All Branches (Institutional Consolidated)' : selectedBranchId],
@@ -329,7 +329,7 @@ export function IncomeExpenditureStatement() {
     try {
       const doc = new jsPDF('p', 'pt', 'a4');
       doc.setFontSize(16);
-      doc.text('SGPC LEDGERLINK ERP', 40, 40);
+      doc.text('SGPC LEDGER', 40, 40);
       doc.setFontSize(12);
       doc.text(`Profit & Loss / Income & Expenditure Statement - ${selectedFiscalYear}`, 40, 58);
       doc.setFontSize(9);
