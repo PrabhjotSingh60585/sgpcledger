@@ -89,7 +89,7 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
       profile?.role === 'superadmin' ||
       profile?.role === 'super-admin'
     );
-    const isExecutive = !isDesignatedBranch && (profile?.role === 'executive' || profile?.role === 'assistant_director');
+    const isExecutive = !isDesignatedBranch && (profile?.role === 'executive' || profile?.role === 'secretary_education' || profile?.role === 'assistant_director');
     const isAdmin = !isDesignatedBranch && (
       profile?.role === 'admin' ||
       decodedToken.email?.toLowerCase() === 'iadesgpc@gmail.com' ||
