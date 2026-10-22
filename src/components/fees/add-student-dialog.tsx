@@ -212,6 +212,7 @@ export function AddStudentDialog({
 
       // Optional: Provision Portal User Login
       if (false && data.createPortalAccount && data.loginPassword) {
+        const loginPassword = String(data.loginPassword || '');
         let authEmail = '';
         if (data.loginIdentifierType === 'phone') {
           const rawPhone = (data.phoneNumber || '').replace(/\D/g, '');
@@ -220,13 +221,13 @@ export function AddStudentDialog({
           authEmail = (data.customLoginEmail || data.email || '').trim().toLowerCase();
         }
 
-        if (authEmail && data.loginPassword.length >= 6) {
+        if (authEmail && loginPassword.length >= 6) {
           const tempAppName = `student-provision-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
           let tempApp: any = null;
           try {
             tempApp = initializeApp(firebaseConfig, tempAppName);
             const tempAuth = getAuth(tempApp);
-            const cred = await createUserWithEmailAndPassword(tempAuth, authEmail, data.loginPassword);
+            const cred = await createUserWithEmailAndPassword(tempAuth, authEmail, loginPassword);
             if (data.name) {
               try {
                 await updateProfile(cred.user, { displayName: data.name });
