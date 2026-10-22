@@ -1431,6 +1431,7 @@ export type Student = {
   status: 'Active' | 'Inactive';
   branchId: string;
   studentAccessCode?: string;
+  parentPasscodeSet?: boolean;
   portalUserId?: string;
   /** Branch-verified family grouping; only verified groups are exposed to the parent portal. */
   siblingGroupId?: string;
