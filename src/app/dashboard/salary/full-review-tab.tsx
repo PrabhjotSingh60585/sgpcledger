@@ -1065,97 +1065,45 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 text-slate-900 gap-4">
                     <div>
                         <CardTitle className="text-2xl font-black tracking-tight text-slate-900">Institutional Review & Audit Console</CardTitle>
-                        <p className="text-xs font-semibold text-muted-foreground mt-1">Review drafts, authorize pending payroll, inspect hold records, and export official QR-verified registers.</p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2.5 text-slate-900">
-                        {approvedSalaries.length > 0 && (
-                            <>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  onClick={() => handleExportApproved('pdf-qr')}
-                                  disabled={isExportingQr}
-                                  className="h-11 rounded-2xl font-black text-xs gap-2 border-emerald-600 bg-emerald-600 hover:bg-emerald-700 text-white shadow-md active:scale-95 transition-all"
-                                >
-                                  {isExportingQr ? <Loader2 className="h-4 w-4 animate-spin text-white" /> : <QrCode className="h-4 w-4 text-emerald-100" />}
-                                  Download Approved (with QR Code)
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleExportApproved('excel')}
-                                  className="h-11 rounded-2xl font-bold text-xs gap-1.5 border-emerald-600/30 text-emerald-800 bg-white hover:bg-emerald-50 shadow-xs active:scale-95 transition-all"
-                                >
-                                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                                  Export Approved (.xlsx)
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => handleExportApproved('pdf')}
-                                  className="h-11 rounded-2xl font-bold text-xs gap-1.5 border-rose-600/30 text-rose-800 bg-white hover:bg-rose-50 shadow-xs active:scale-95 transition-all"
-                                >
-                                  <FileText className="h-4 w-4 text-rose-600" />
-                                  Export Approved (PDF)
-                                </Button>
-                            </>
-                        )}
-                        {draftSalaries.length > 0 && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={handleSubmitAllDrafts}
-                              className="h-11 rounded-2xl font-bold text-xs gap-1.5 border-amber-300 text-amber-800 bg-amber-50 hover:bg-amber-100 shadow-xs"
-                            >
-                              <Send className="h-4 w-4 text-amber-600" />
-                              Submit All Drafts ({draftSalaries.length})
-                            </Button>
-                        )}
-                        {isAdmin && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-primary text-white" onClick={handleApproveAll}><ShieldCheck className="h-4 w-4 text-amber-400" /> Batch Approve All</Button>}
-                        {isBranch && submittedSalaries.length > 0 && <Button className="rounded-xl font-black text-[10px] uppercase shadow-lg gap-2 h-11 px-6 bg-blue-600 text-white" onClick={handleNotifyAdmin}><ShieldCheck className="h-4 w-4 text-amber-400" /> Forward to Admin</Button>}
-                        {selectedGroup && <GroupEvidenceHub group={selectedGroup} />}
-                        <PendingSalaryDialog />
+                        <p className="text-sm font-semibold text-muted-foreground mt-1">Review drafts, authorize pending payroll, inspect hold records, and export official QR-verified registers.</p>
                     </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-6 pt-4 text-slate-900">
                     <div className="grid gap-2 lg:col-span-2 text-slate-900">
                         <div className="flex items-center justify-between ml-1">
-                            <Label className="text-[10px] font-black uppercase text-muted-foreground">Period Range</Label>
+                            <Label className="text-xs font-black uppercase text-muted-foreground">Period Range</Label>
                             <button
                               type="button"
                               onClick={() => setAllMonths(!allMonths)}
-                              className={cn("text-[9px] font-black uppercase px-2 py-0.5 rounded-md transition-colors", allMonths ? "bg-primary text-white" : "bg-slate-200 text-slate-700 hover:bg-slate-300")}
+                              className={cn("text-xs font-black uppercase px-2 py-0.5 rounded-md transition-colors", allMonths ? "bg-primary text-white" : "bg-slate-200 text-slate-700 hover:bg-slate-300")}
                             >
                               {allMonths ? "All Months (Active)" : "View All Months"}
                             </button>
                         </div>
                         <div className="flex gap-2 text-slate-900">
                             <Select value={String(startMonth)} onValueChange={v => { setStartMonth(Number(v)); setAllMonths(false); }}>
-                                <SelectTrigger disabled={allMonths} className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-slate-900"><SelectValue /></SelectTrigger>
+                                <SelectTrigger disabled={allMonths} className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-base text-slate-900"><SelectValue /></SelectTrigger>
                                 <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
                                     {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold">{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
                                 </SelectContent>
                             </Select>
                             <Select value={String(endMonth)} onValueChange={v => { setEndMonth(Number(v)); setAllMonths(false); }}>
-                                <SelectTrigger disabled={allMonths} className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-slate-900"><SelectValue /></SelectTrigger>
+                                <SelectTrigger disabled={allMonths} className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold flex-1 text-base text-slate-900"><SelectValue /></SelectTrigger>
                                 <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
                                     {Array.from({length:12}, (_,i)=>i+1).map(m=>(<SelectItem key={m} value={String(m)} className="font-bold" disabled={m < startMonth}>{format(new Date(2000,m-1,1), 'MMMM')}</SelectItem>))}
                                 </SelectContent>
                             </Select>
                             <Select value={String(year)} onValueChange={v => setYear(Number(v))}>
-                                <SelectTrigger className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold w-24 text-slate-900"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold w-24 text-base text-slate-900"><SelectValue /></SelectTrigger>
                                 <SelectContent className="rounded-2xl shadow-2xl text-slate-900">{[2024, 2025, 2026, 2027].map(y=><SelectItem key={y} value={String(y)} className="font-bold">{y}</SelectItem>)}</SelectContent>
                             </Select>
                         </div>
                     </div>
                     <div className="grid gap-2 text-slate-900">
-                        <Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Staff Precision</Label>
+                        <Label className="text-xs font-black uppercase text-muted-foreground ml-1">Staff</Label>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="outline" className="h-11 rounded-2xl bg-white border-none font-bold shadow-inner justify-between px-4 text-slate-900">
+                                <Button variant="outline" className="h-11 rounded-2xl bg-white border-none font-bold text-base shadow-inner justify-between px-4 text-slate-900">
                                     {selectedEmployeeIds.length === 0 ? "All Staff" : `${selectedEmployeeIds.length} Selected`}
                                     <ChevronRight className="h-4 w-4 opacity-50 ml-2" />
                                 </Button>
@@ -1182,8 +1130,8 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
-                    <div className="grid gap-2 text-slate-900"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Department</Label><Select onValueChange={setGroupFilter} value={groupFilter}><SelectTrigger className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold text-slate-900"><SelectValue placeholder="All" /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl text-slate-900"><SelectItem value="all" className="font-bold">EMPLOYER SHARE (All)</SelectItem><SelectItem value="unassigned" className="font-bold">Unassigned Staff</SelectItem>{sortedGroups.map(g=>(<SelectItem key={g.id} value={g.id} className="font-bold">{g.name}</SelectItem>))}</SelectContent></Select></div>
-                    <div className="grid gap-2 text-slate-900"><Label className="text-[10px] font-black uppercase text-muted-foreground ml-1">Search</Label><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Name or SR..." value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} className="h-11 pl-10 rounded-2xl bg-white border-none shadow-inner font-bold text-slate-900" /></div></div>
+                    <div className="grid gap-2 text-slate-900"><Label className="text-xs font-black uppercase text-muted-foreground ml-1">Department</Label><Select onValueChange={setGroupFilter} value={groupFilter}><SelectTrigger className="h-11 rounded-2xl bg-white border-none shadow-inner font-bold text-base text-slate-900"><SelectValue placeholder="All Departments" /></SelectTrigger><SelectContent className="rounded-2xl shadow-2xl text-slate-900"><SelectItem value="all" className="font-bold">All Departments</SelectItem><SelectItem value="unassigned" className="font-bold">Unassigned Staff</SelectItem>{sortedGroups.map(g=>(<SelectItem key={g.id} value={g.id} className="font-bold">{g.name}</SelectItem>))}</SelectContent></Select></div>
+                    <div className="grid gap-2 text-slate-900"><Label className="text-xs font-black uppercase text-muted-foreground ml-1">Search</Label><div className="relative"><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" /><Input placeholder="Name or SR..." value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} className="h-11 pl-10 rounded-2xl bg-white border-none shadow-inner font-bold text-base text-slate-900" /></div></div>
                 </div>
             </CardHeader>
             <CardContent className="p-0 text-slate-900">
@@ -1219,28 +1167,10 @@ export default function FullReviewTab({ selectedUser, onEdit, onRowClick, select
                         ))}
                     </div>
 
-                    <div className="flex items-center gap-2 pt-1 border-t border-slate-200/60">
-                      <span className="text-[10px] font-black uppercase text-slate-500 tracking-wider">Implementation Tracker:</span>
-                      {(['All', 'Pending', 'In Progress', 'Completed', 'Blocked', 'Needs Review'] as const).map(imp => (
-                        <button
-                          key={imp}
-                          type="button"
-                          onClick={() => setImplementationFilter(imp)}
-                          className={cn(
-                            "px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all",
-                            implementationFilter === imp
-                              ? "bg-primary text-white shadow-xs"
-                              : "bg-white text-slate-600 hover:bg-slate-100 border border-slate-200"
-                          )}
-                        >
-                          {imp}
-                        </button>
-                      ))}
-                    </div>
                 </div>
 
                 {/* ─── Compact Sticky Filter Bar (applies to all tabs) ─── */}
-                <div className="flex flex-wrap items-center gap-3 px-8 py-3 bg-slate-50/80 border-b text-slate-900 backdrop-blur-sm">
+                <div className="hidden">
                     {/* Date Range */}
                     <div className="flex items-center gap-1.5">
                         <span className="text-[9px] font-black uppercase text-slate-400 tracking-widest">Period:</span>
