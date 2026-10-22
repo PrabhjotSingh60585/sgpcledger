@@ -5,7 +5,7 @@ import { useUser, useAuth, firestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { Eye, EyeOff, Lock, ShieldAlert, Terminal, Zap, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, Lock, ShieldAlert, Terminal, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
