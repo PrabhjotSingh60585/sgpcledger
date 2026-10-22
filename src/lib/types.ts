@@ -141,7 +141,7 @@ export type UserProfile = {
   photoURL?: string;
   signatureURL?: string;
   subheader?: string;
-  role?: 'superadmin' | 'super-admin' | 'admin' | 'principal' | 'executive' | 'assistant_director' | 'head_office' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff' | 'student';
+  role?: 'superadmin' | 'super-admin' | 'admin' | 'principal' | 'executive' | 'secretary_education' | 'assistant_director' | 'head_office' | 'branch' | 'branch_manager' | 'user' | 'hr' | 'payroll_officer' | 'staff' | 'student';
   secondaryRole?: 'none' | 'superadmin' | 'admin' | 'executive' | 'assistant_director' | 'head_office' | 'branch' | 'user';
   designation?: string;
   staffCategory?: string;
