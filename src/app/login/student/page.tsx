@@ -1,52 +1,32 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { signInWithEmailAndPassword, signInWithCustomToken } from 'firebase/auth';
+import { signInWithCustomToken } from 'firebase/auth';
 import { useAuth, useUser, firestore } from '@/firebase';
 import { doc, getDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { GraduationCap, Mail, Lock, ShieldCheck, ArrowLeft, UserPlus, Building2, BookOpen, Users } from 'lucide-react';
+import { GraduationCap, Lock, ShieldCheck, ArrowLeft, BookOpen, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons/logo';
 import { useToast } from '@/hooks/use-toast';
-import { Checkbox } from '@/components/ui/checkbox';
-import { loadRememberedCredentials, handleRememberMeAndDeviceTrust } from '@/lib/remember-device-auth';
 import Link from 'next/link';
 
 export default function StudentLoginPage() {
-  const [isLogin] = useState(true);
-  
-  // Form fields
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [rememberMe, setRememberMe] = useState(true);
-  const [trustDevice, setTrustDevice] = useState(true);
-  
-  // Sign up extra fields
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [accessCode, setAccessCode] = useState('');
   const [studentName, setStudentName] = useState('');
-  const [branchCode, setBranchCode] = useState('');
-  const [classId, setClassId] = useState('');
-  const [section, setSection] = useState('');
-
+  const [className, setClassName] = useState('');
+  const [fatherName, setFatherName] = useState('');
+  const [parentPasscode, setParentPasscode] = useState('');
+  const [challengeId, setChallengeId] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const router = useRouter();
   const { user, loading } = useUser();
   const { toast } = useToast();
   const auth = useAuth();
-
-  useEffect(() => {
-    const remembered = loadRememberedCredentials('student');
-    if (remembered.email) {
-      setEmail(remembered.email);
-      if (remembered.password) {
-        setPassword(remembered.password);
-      }
-      setTrustDevice(remembered.trustDevice);
-    }
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -73,41 +53,71 @@ export default function StudentLoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!auth) return;
+    if (!auth || isSubmitting) return;
+    if (step === 1) {
+      if (accessCode.trim().length < 8) {
+        toast({ variant: 'destructive', title: 'Access code required', description: 'Enter the complete access code printed on the school-issued credential sheet.' });
+        return;
+      }
+      setStep(2);
+      return;
+    }
+
     setIsSubmitting(true);
-
     try {
-      const code = email.trim().toUpperCase();
-      const response = await fetch('/api/auth/student-access', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code }),
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || !result.success) throw new Error(result.error || 'Student access code could not be verified.');
-
-      if (result.customToken) {
-        await signInWithCustomToken(auth, result.customToken);
-        toast({ title: 'Code Verified', description: 'Welcome. Create your student portal password on the next screen.' });
-        router.push('/dashboard/student?setup=password');
+      if (step === 2) {
+        const response = await fetch('/api/auth/student-access', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'verify-details',
+            code: accessCode.trim().toUpperCase(),
+            studentName,
+            className,
+            fatherName,
+          }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || !result.success || !result.challengeId) {
+          throw new Error(result.error || 'Student details could not be verified.');
+        }
+        setChallengeId(result.challengeId);
+        setStep(3);
+        toast({ title: 'Student Details Verified', description: 'Now enter the separate parent passcode from the school-issued PDF.' });
         return;
       }
 
-      if (!password) throw new Error('Enter your student portal password.');
-      await signInWithEmailAndPassword(auth, result.email, password);
-      handleRememberMeAndDeviceTrust({ portalKey: 'student', email: code, password, rememberMe, trustDevice });
-      toast({ title: 'Login Successful', description: 'Welcome to the Student Portal.' });
+      const response = await fetch('/api/auth/student-access', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'verify-passcode', challengeId, passcode: parentPasscode }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.success || !result.customToken) {
+        throw new Error(result.error || 'Parent passcode could not be verified.');
+      }
+      await signInWithCustomToken(auth, result.customToken);
+      toast({ title: 'Verification Successful', description: 'Welcome to the Student / Parent Dashboard.' });
       router.push('/dashboard/student');
     } catch (err: any) {
-      console.error(err);
-      toast({ 
-        variant: 'destructive', 
-        title: 'Student Access Failed',
-        description: err.message || 'Please check your details and try again.' 
+      toast({
+        variant: 'destructive',
+        title: 'Verification Failed',
+        description: err.message || 'Check your details and try again.',
       });
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const goBack = () => {
+    if (step === 3) {
+      setChallengeId('');
+      setParentPasscode('');
+      setStep(2);
+      return;
+    }
+    if (step === 2) setStep(1);
   };
 
   if (loading) {
@@ -170,189 +180,80 @@ export default function StudentLoginPage() {
                   <GraduationCap className="h-3 w-3" />
                   <span>Student Portal</span>
                 </div>
-                <h1 className="text-3xl font-black text-white tracking-tight">Student Login</h1>
+                <h1 className="text-3xl font-black text-white tracking-tight">Student / Parent Login</h1>
                 <p className="text-white/40 text-xs font-semibold leading-relaxed">
-                  Fee Payments · Timetable · Diary · Quizzes
+                  Verify student details · Parent passcode · Secure dashboard
                 </p>
               </div>
             </div>
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
-              
-              {false && (
-                <div className="space-y-4 mb-4">
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Student Full Name</Label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                        <Users className="h-4 w-4 text-white/30" />
-                      </div>
-                      <Input
-                        type="text"
-                        placeholder="e.g. Navjot Singh"
-                        value={studentName}
-                        onChange={e => setStudentName(e.target.value)}
-                        required
-                        disabled={isSubmitting}
-                        className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20 font-medium"
-                        style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
-                      />
-                    </div>
-                  </div>
+              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-[2px] text-blue-300/80">
+                <span>{step === 1 ? 'Step 1 of 3 · Access Code' : step === 2 ? 'Step 2 of 3 · Student Verification' : 'Step 3 of 3 · Parent Passcode'}</span>
+                {step > 1 && <button type="button" onClick={goBack} className="text-blue-300 hover:text-white inline-flex items-center gap-1"><ArrowLeft className="h-3 w-3" /> Back</button>}
+              </div>
 
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Branch Code</Label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                          <Building2 className="h-4 w-4 text-white/30" />
-                        </div>
-                        <Input
-                          type="text"
-                          placeholder="Code"
-                          value={branchCode}
-                          onChange={e => setBranchCode(e.target.value)}
-                          required
-                          disabled={isSubmitting}
-                          className="h-12 pl-10 rounded-xl text-white placeholder:text-white/20 font-medium uppercase"
-                          style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Class</Label>
-                      <div className="relative">
-                        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                          <BookOpen className="h-4 w-4 text-white/30" />
-                        </div>
-                        <Input
-                          type="text"
-                          placeholder="10th"
-                          value={classId}
-                          onChange={e => setClassId(e.target.value)}
-                          required
-                          disabled={isSubmitting}
-                          className="h-12 pl-10 rounded-xl text-white placeholder:text-white/20 font-medium"
-                          style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
-                        />
-                      </div>
-                    </div>
+              {step === 1 && (
+                <div className="space-y-2">
+                  <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Student Access Code</Label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none"><BookOpen className="h-4 w-4 text-white/30" /></div>
+                    <Input autoFocus type="text" autoComplete="off" placeholder="e.g. STU-BRANCH-XXXXXXXX" value={accessCode} onChange={e => setAccessCode(e.target.value.toUpperCase())} required disabled={isSubmitting} className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20 font-mono uppercase" style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }} />
                   </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Section</Label>
-                    <Input
-                      type="text"
-                      placeholder="e.g. A"
-                      value={section}
-                      onChange={e => setSection(e.target.value)}
-                      required
-                      disabled={isSubmitting}
-                      className="h-12 rounded-xl text-white placeholder:text-white/20 font-medium uppercase"
-                      style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
-                    />
-                  </div>
+                  <p className="text-xs text-white/45">Enter the access code issued by your school. Your details will be verified before the parent passcode step.</p>
                 </div>
               )}
 
-              <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Student Access Code</Label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Mail className="h-4 w-4 text-white/30" />
+              {step === 2 && (
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Student Full Name</Label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none"><Users className="h-4 w-4 text-white/30" /></div>
+                      <Input autoFocus value={studentName} onChange={e => setStudentName(e.target.value)} placeholder="Enter name as registered with school" required disabled={isSubmitting} className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20" style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }} />
+                    </div>
                   </div>
-                  <Input
-                    name="username"
-                    type="text"
-                    autoComplete="username"
-                    placeholder="Code issued by your branch"
-                    value={email}
-                    onChange={e => setEmail(e.target.value)}
-                    required
-                    disabled={isSubmitting}
-                    className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20 font-medium"
-                    style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Dashboard Lock Password (optional for first access)</Label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Lock className="h-4 w-4 text-white/30" />
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Class</Label>
+                    <Input value={className} onChange={e => setClassName(e.target.value)} placeholder="Enter current class (e.g. Class 5)" required disabled={isSubmitting} className="h-12 rounded-xl text-white placeholder:text-white/20" style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }} />
                   </div>
-                  <Input
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    required={false}
-                    disabled={isSubmitting}
-                    className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20 font-medium tracking-widest"
-                    style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }}
-                  />
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Father's Name</Label>
+                    <Input value={fatherName} onChange={e => setFatherName(e.target.value)} placeholder="Enter father's name as registered" required disabled={isSubmitting} className="h-12 rounded-xl text-white placeholder:text-white/20" style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }} />
+                  </div>
+                  <p className="text-xs text-white/45">All three details must match the school record before you can enter the parent passcode.</p>
                 </div>
-              </div>
+              )}
 
-              <div className="flex flex-col gap-2.5 pt-1">
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="student-remember-me"
-                    checked={rememberMe}
-                    onCheckedChange={(checked) => setRememberMe(!!checked)}
-                    className="border-blue-500/40 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white"
-                  />
-                  <label
-                    htmlFor="student-remember-me"
-                    className="text-xs font-semibold text-white/80 cursor-pointer select-none"
-                  >
-                    Remember Email & Password on this device
-                  </label>
+              {step === 3 && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3 rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3">
+                    <ShieldCheck className="h-5 w-5 text-emerald-300" />
+                    <p className="text-xs text-emerald-100">Student details verified. Enter the separate 8-character parent passcode from the PDF.</p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-[10px] font-black uppercase tracking-[2px] text-blue-400/70">Parent Passcode</Label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none"><Lock className="h-4 w-4 text-white/30" /></div>
+                      <Input autoFocus type="text" inputMode="text" autoComplete="one-time-code" maxLength={8} placeholder="8-character passcode" value={parentPasscode} onChange={e => setParentPasscode(e.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, ''))} required disabled={isSubmitting} className="h-12 pl-11 rounded-xl text-white placeholder:text-white/20 font-mono tracking-[0.3em] uppercase text-center" style={{ background: 'rgba(59,130,246,0.05)', border: '1px solid rgba(59,130,246,0.2)' }} />
+                    </div>
+                  </div>
+                  <p className="text-xs text-white/45">For your protection, the parent passcode is checked securely and is limited to five attempts per verification.</p>
                 </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox
-                    id="student-trust-device"
-                    checked={trustDevice}
-                    onCheckedChange={(checked) => setTrustDevice(!!checked)}
-                    className="border-blue-500/40 data-[state=checked]:bg-blue-600 data-[state=checked]:text-white"
-                  />
-                  <label
-                    htmlFor="student-trust-device"
-                    className="text-xs font-semibold text-blue-300/90 cursor-pointer select-none flex items-center gap-1.5"
-                  >
-                    <span>🛡️ Trust this device</span>
-                    <span className="text-[10px] text-white/40 font-normal">(90-day fast access)</span>
-                  </label>
-                </div>
-              </div>
+              )}
 
               <div className="pt-2">
-                <Button
-                  type="submit"
-                  disabled={isSubmitting || !email}
-                  className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]"
-                  style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 50%, #2563eb 100%)', boxShadow: '0 8px 32px rgba(59,130,246,0.25)' }}
-                >
+                <Button type="submit" disabled={isSubmitting || (step === 1 && accessCode.trim().length < 8) || (step === 3 && parentPasscode.length !== 8)} className="w-full h-12 rounded-xl text-white font-black text-sm uppercase tracking-wider transition-all active:scale-[0.98]" style={{ background: 'linear-gradient(135deg, #1d4ed8 0%, #3b82f6 50%, #2563eb 100%)', boxShadow: '0 8px 32px rgba(59,130,246,0.25)' }}>
                   {isSubmitting ? (
-                    <span className="flex items-center gap-2">
-                      <span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Verifying code...
-                    </span>
+                    <span className="flex items-center gap-2"><span className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />Verifying...</span>
                   ) : (
-                    <span className="flex items-center gap-2">
-                      <ShieldCheck className="h-4 w-4" />
-                      Secure Login
-                    </span>
+                    <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4" />{step === 1 ? 'Continue' : step === 2 ? 'Verify Student Details' : 'Verify Passcode & Continue'}</span>
                   )}
                 </Button>
               </div>
             </form>
-
-            <p className="mt-6 border-t border-white/5 pt-5 text-center text-xs font-semibold text-white/40">Use the access code issued by your branch. The optional password only protects dashboard access and is not your student ID.</p>
+            <p className="mt-6 border-t border-white/5 pt-5 text-center text-xs font-semibold text-white/40">Keep the access code and parent passcode private. If credentials are lost, contact your school branch to reissue them.</p>
           </div>
         </div>
 
