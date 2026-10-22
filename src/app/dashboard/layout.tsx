@@ -57,7 +57,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         ? 'executive'
         : currentUserRole === 'admin'
           ? 'admin'
-          : (currentUserRole === 'branch' || currentUserRole === 'branch_manager' || profileRole === 'branch' || profileRole === 'branch_manager')
+          : (currentUserRole === 'branch' || String(currentUserRole) === 'branch_manager' || profileRole === 'branch' || String(profileRole) === 'branch_manager')
             ? 'branch'
             : profileRole === 'student'
               ? 'student'
