@@ -216,7 +216,7 @@ export function AddUserDialog() {
     const profileRole: 'superadmin' | 'admin' | 'branch' | 'user' | 'principal' | 'executive' | 'assistant_director' | 'head_office' = (isAdmin || isSuperAdmin) ? (data.targetRole as any) : 'user';
 
     if (isAdmin && !['head_office', 'branch', 'principal'].includes(profileRole)) {
-      toast({ variant: 'destructive', title: 'Restricted Onboarding', description: 'Auditor accounts may onboard Branch and Principal accounts only. Branch users onboard Staff.' });
+      toast({ variant: 'destructive', title: 'Restricted Onboarding', description: 'Admin accounts may onboard Head Office, Branch and Principal accounts. Branch users onboard Staff and manage Student portal credentials.' });
       return;
     }
 
