@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { ExamResultsManager } from './exam-results-manager';
-import { CalendarCheck, ClipboardList, Download, FileSpreadsheet, GraduationCap, Loader2, Save, BarChart3 } from 'lucide-react';
+import { CalendarCheck, ClipboardList, Download, FileSpreadsheet, GraduationCap, Loader2, Save, BarChart3, Search, Check, X, Clock, RotateCcw } from 'lucide-react';
 
 type AttendanceStatus = 'Present' | 'Absent' | 'Late' | 'Excused';
 type StudentAttendanceRecord = {
@@ -46,6 +46,7 @@ export function StudentAttendanceExamReports() {
     ].filter((value): value is string => Boolean(value))));
   }, [branchId, branches, currentUserProfile?.branchCode, currentUserProfile?.branchId]);
   const [classId, setClassId] = React.useState('all');
+  const [studentSearch, setStudentSearch] = React.useState('');
   const [attendanceDate, setAttendanceDate] = React.useState(todayISO());
   const [attendance, setAttendance] = React.useState<Record<string, AttendanceStatus>>({});
   const [notes, setNotes] = React.useState<Record<string, string>>({});
@@ -63,9 +64,14 @@ export function StudentAttendanceExamReports() {
     room: '', instructions: '',
   });
 
-  const visibleStudents = React.useMemo(() => (students || [])
-    .filter((s: any) => classId === 'all' || s.classId === classId)
-    .slice().sort((a: any, b: any) => (a.name || '').localeCompare(b.name || '')), [students, classId]);
+  const visibleStudents = React.useMemo(() => {
+    const needle = studentSearch.trim().toLocaleLowerCase();
+    return (students || [])
+      .filter((s: any) => classId === 'all' || s.classId === classId)
+      .filter((s: any) => !needle || [s.name, s.admissionNo, s.section, s.fatherName]
+        .some(value => String(value || '').toLocaleLowerCase().includes(needle)))
+      .slice().sort((a: any, b: any) => (a.name || '').localeCompare(b.name || ''));
+  }, [students, classId, studentSearch]);
 
   React.useEffect(() => {
     if (!db || !branchId) return;
@@ -276,25 +282,44 @@ export function StudentAttendanceExamReports() {
           <Card className="rounded-2xl">
             <CardHeader><CardTitle>Daily Student Attendance</CardTitle><CardDescription>Mark each student present, absent, late or excused; records are stored by date and student.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr_2fr] gap-3 rounded-2xl border bg-muted/20 p-3">
                 <div className="space-y-1"><Label>Attendance date</Label><Input type="date" value={attendanceDate} onChange={e => setAttendanceDate(e.target.value)} /></div>
                 <div className="space-y-1"><Label>Class / section</Label><Select value={classId} onValueChange={setClassId}><SelectTrigger><SelectValue placeholder="Choose class" /></SelectTrigger><SelectContent><SelectItem value="all">All classes</SelectItem>{classFees.map((c: any) => <SelectItem key={c.id} value={c.id}>{c.name}{c.section ? ` — ${c.section}` : ''}</SelectItem>)}</SelectContent></Select></div>
-                <div className="flex items-end gap-2"><Button type="button" variant="outline" onClick={() => setAllStatus('Present')}>Mark all present</Button><Button type="button" variant="outline" onClick={() => setAllStatus('Absent')}>Mark all absent</Button></div>
+                <div className="space-y-1"><Label>Find student</Label><div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={studentSearch} onChange={e => setStudentSearch(e.target.value)} placeholder="Search name or admission number…" /></div></div>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs">
-                {(['Present', 'Absent', 'Late', 'Excused'] as AttendanceStatus[]).map(status => <Badge key={status} variant="outline">{status}: {visibleStudents.filter((s: any) => (attendance[s.id] || 'Present') === status).length}</Badge>)}
+              <div className="flex flex-col gap-3 rounded-2xl border p-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {(['Present', 'Absent', 'Late', 'Excused'] as AttendanceStatus[]).map(status => <Badge key={status} variant="outline" className="px-2.5 py-1">{status}: {visibleStudents.filter((s: any) => (attendance[s.id] || 'Present') === status).length}</Badge>)}
+                  <Badge variant="secondary" className="px-2.5 py-1">Showing {visibleStudents.length}</Badge>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => setAllStatus('Present')}><Check className="mr-1.5 h-4 w-4 text-emerald-600" />All present</Button>
+                  <Button type="button" size="sm" variant="outline" onClick={() => setAllStatus('Absent')}><X className="mr-1.5 h-4 w-4 text-rose-600" />All absent</Button>
+                </div>
               </div>
-              <div className="overflow-x-auto rounded-xl border">
-                <table className="w-full text-sm"><thead className="bg-muted/60"><tr><th className="p-3 text-left">Adm. No.</th><th className="p-3 text-left">Student</th><th className="p-3 text-left">Class</th><th className="p-3 text-left">Status</th><th className="p-3 text-left">Note</th></tr></thead>
-                  <tbody>{visibleStudents.map((student: any) => <tr key={student.id} className="border-t">
-                    <td className="p-3 font-mono text-xs">{student.admissionNo || '—'}</td><td className="p-3 font-semibold">{student.name}</td><td className="p-3">{classFees.find((c: any) => c.id === student.classId)?.name || '—'} {student.section || ''}</td>
-                    <td className="p-3 min-w-36"><Select value={attendance[student.id] || 'Present'} onValueChange={(value: AttendanceStatus) => setAttendance(previous => ({ ...previous, [student.id]: value }))}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{(['Present', 'Absent', 'Late', 'Excused'] as AttendanceStatus[]).map(status => <SelectItem key={status} value={status}>{status}</SelectItem>)}</SelectContent></Select></td>
-                    <td className="p-3 min-w-48"><Input value={notes[student.id] || ''} onChange={e => setNotes(previous => ({ ...previous, [student.id]: e.target.value }))} placeholder="Optional note" /></td>
-                  </tr>)}</tbody>
-                </table>
-                {!visibleStudents.length && <p className="p-6 text-center text-muted-foreground">No students in this class.</p>}
+              <div className="space-y-2">
+                {visibleStudents.map((student: any) => {
+                  const status = attendance[student.id] || 'Present';
+                  const statusStyles: Record<AttendanceStatus, string> = {
+                    Present: 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-200',
+                    Absent: 'border-rose-200 bg-rose-50 text-rose-800 dark:bg-rose-950/30 dark:text-rose-200',
+                    Late: 'border-amber-200 bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-200',
+                    Excused: 'border-sky-200 bg-sky-50 text-sky-800 dark:bg-sky-950/30 dark:text-sky-200',
+                  };
+                  return <div key={student.id} className="grid grid-cols-1 gap-3 rounded-xl border bg-card p-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{student.name}</span><Badge variant="outline" className="font-mono text-[10px]">{student.admissionNo || 'No admission no.'}</Badge></div>
+                      <p className="mt-1 text-xs text-muted-foreground">{classFees.find((c: any) => c.id === student.classId)?.name || '—'} {student.section || ''}</p>
+                      <Input className="mt-2 h-8 max-w-lg" value={notes[student.id] || ''} onChange={e => setNotes(previous => ({ ...previous, [student.id]: e.target.value }))} placeholder="Optional note (e.g. late arrival)" />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={`Attendance for ${student.name}`}>
+                      {(['Present', 'Absent', 'Late', 'Excused'] as AttendanceStatus[]).map(option => <Button key={option} type="button" size="sm" variant={status === option ? 'default' : 'outline'} className={`h-9 min-w-[76px] ${status === option ? statusStyles[option] : ''}`} aria-pressed={status === option} onClick={() => setAttendance(previous => ({ ...previous, [student.id]: option }))}>{option === 'Present' ? <Check className="mr-1 h-3.5 w-3.5" /> : option === 'Absent' ? <X className="mr-1 h-3.5 w-3.5" /> : option === 'Late' ? <Clock className="mr-1 h-3.5 w-3.5" /> : <RotateCcw className="mr-1 h-3.5 w-3.5" />}{option}</Button>)}
+                    </div>
+                  </div>;
+                })}
+                {!visibleStudents.length && <div className="rounded-2xl border border-dashed p-10 text-center"><GraduationCap className="mx-auto h-8 w-8 text-muted-foreground" /><p className="mt-2 font-semibold">No students found</p><p className="text-sm text-muted-foreground">Try another class or search term.</p></div>}
               </div>
-              <div className="flex justify-end"><Button onClick={saveAttendance} disabled={savingAttendance || !visibleStudents.length}>{savingAttendance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save attendance</Button></div>
+              <div className="sticky bottom-2 flex justify-end rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur"><Button onClick={saveAttendance} disabled={savingAttendance || !visibleStudents.length}>{savingAttendance ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}Save attendance for {visibleStudents.length} students</Button></div>
             </CardContent>
           </Card>
         </TabsContent>
