@@ -487,11 +487,12 @@ export async function POST(req: Request) {
 
       // Also write directly to the branch's team_members subcollection (users/{branchId}/team_members/{finalUid})
       // This guarantees the user appears in the Branch user list queried by data-context & /api/auth/branch-team-members
+      // Write membership only to the branch roots recorded on the employee dossier.
+      // A hard-coded branch UID here leaked staff membership across unrelated branches.
       const branchRootsToWrite = Array.from(new Set([
         branchId,
         employeeData.branchId,
-        '9J5wrijG9iYYXnFaEzzelHvexcU2',
-      ].filter(Boolean)));
+      ].filter((value): value is string => typeof value === 'string' && Boolean(value.trim()))));
 
       for (const bRoot of branchRootsToWrite) {
         const branchSubMemberRef = adminDb.collection('users').doc(bRoot).collection('team_members').doc(finalUid);
