@@ -744,7 +744,7 @@ export default function HomePage() {
             <div className="space-y-4 md:col-span-2">
               <Logo size="md" subtitleText="SINCE 2025" />
               <p className="text-slate-400 text-xs leading-relaxed max-w-md mt-4">
-                Shiromani Gurdwara Parbandhak Committee (SGPC) LedgerLink ERP is the official statutory financial and administrative system deployed across Gurdwaras, colleges, schools, hospitals, and charitable trusts.
+                Shiromani Gurdwara Parbandhak Committee (SGPC) SGPC Ledger ERP is the official statutory financial and administrative system deployed across Gurdwaras, colleges, schools, hospitals, and charitable trusts.
               </p>
               <div className="flex items-center gap-3 pt-2 text-[11px] text-amber-300/80">
                 <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" />
@@ -785,7 +785,7 @@ export default function HomePage() {
               <span>•</span>
               <span>SGPC Act 1925 Compliance</span>
               <span>•</span>
-              <span className="text-amber-400/80">LedgerLink ERP v2.6</span>
+              <span className="text-amber-400/80">SGPC Ledger ERP v2.6</span>
             </div>
           </div>
 
