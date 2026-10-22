@@ -52,12 +52,14 @@ export default function DashboardPage() {
     const allDates: Date[] = [];
     if (advances && advances.length > 0) {
         advances.forEach(a => {
+            if (!a?.date) return;
             const d = parseISO(a.date);
             if (isValid(d)) allDates.push(d);
         });
     }
     if (expenses && expenses.length > 0) {
         expenses.forEach(e => {
+            if (!e?.date) return;
             const d = parseISO(e.date);
             if (isValid(d)) allDates.push(d);
         });
