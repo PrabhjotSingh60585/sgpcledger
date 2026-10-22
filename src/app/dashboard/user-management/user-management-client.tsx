@@ -999,9 +999,12 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
                   </SelectTrigger>
                   <SelectContent className="rounded-xl shadow-xl text-foreground">
                     <SelectItem value="all" className="font-bold">All Accounts</SelectItem>
-                    {isAdmin && <SelectItem value="admin" className="font-bold">Administrators</SelectItem>}
+                    {isSuperAdmin && <SelectItem value="executive" className="font-bold">Secretary Education</SelectItem>}
+                    {isSuperAdmin && <SelectItem value="assistant_director" className="font-bold">Assistant Director</SelectItem>}
+                    {isAdmin && <SelectItem value="head_office" className="font-bold">Head Office</SelectItem>}
                     {isAdmin && <SelectItem value="branch" className="font-bold">Branch Hubs</SelectItem>}
-                    <SelectItem value="user" className="font-bold">Staff Members</SelectItem>
+                    {isAdmin && <SelectItem value="principal" className="font-bold">Principal Portals</SelectItem>}
+                    {isBranch && <SelectItem value="user" className="font-bold">Staff Members</SelectItem>}
                   </SelectContent>
                 </Select>
               </div>
