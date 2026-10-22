@@ -52,15 +52,13 @@ export default function DashboardPage() {
     const allDates: Date[] = [];
     if (advances && advances.length > 0) {
         advances.forEach(a => {
-            if (!a?.date) return;
-            const d = parseISO(a.date);
+            const d = parseISO(typeof a?.date === 'string' ? a.date : '');
             if (isValid(d)) allDates.push(d);
         });
     }
     if (expenses && expenses.length > 0) {
         expenses.forEach(e => {
-            if (!e?.date) return;
-            const d = parseISO(e.date);
+            const d = parseISO(typeof e?.date === 'string' ? e.date : '');
             if (isValid(d)) allDates.push(d);
         });
     }
