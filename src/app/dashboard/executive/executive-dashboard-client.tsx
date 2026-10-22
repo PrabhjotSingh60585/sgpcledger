@@ -35,6 +35,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { OfficeNotesPanel } from '@/components/office/office-notes-panel';
+import { AdminInstitutionalReadDesk } from '@/components/dashboard/admin-institutional-read-desk';
 import {
   Building2,
   Calendar,
@@ -135,7 +136,7 @@ export function ExecutiveDashboardClient() {
   const [selectedBranchId, setSelectedBranchId] = useState<string>('ALL');
   const [selectedFy, setSelectedFy] = useState<string>(() => getFiscalYear());
   const [selectedPeriod, setSelectedPeriod] = useState<string>('all');
-  const [activeMainTab, setActiveMainTab] = useState<'financials' | 'academics' | 'approvals' | 'office-notes'>('financials');
+  const [activeMainTab, setActiveMainTab] = useState<'financials' | 'academics' | 'approvals' | 'office-notes' | 'records'>('financials');
   const [financialSubTab, setFinancialSubTab] = useState<'overview' | 'fees' | 'trial-balance' | 'balance-sheet' | 'income-exp' | 'cash-bank' | 'budget' | 'institutions'>('overview');
 
   // Sync tabParam from URL query to corresponding mainTab and subTab
@@ -160,6 +161,8 @@ export function ExecutiveDashboardClient() {
     } else if (tabParam === 'all-reports') {
       setActiveMainTab('financials');
       setFinancialSubTab('overview');
+    } else if (tabParam === 'records') {
+      setActiveMainTab('records');
     } else if (tabParam === 'dashboard') {
       setActiveMainTab('financials');
       setFinancialSubTab('overview');
@@ -747,6 +750,9 @@ export function ExecutiveDashboardClient() {
           </TabsTrigger>
           <TabsTrigger value="office-notes" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
             <FileText className="h-4 w-4 mr-2" /> Office Notes
+          </TabsTrigger>
+          <TabsTrigger value="records" className="rounded-xl font-bold text-xs whitespace-nowrap flex-none min-h-10 data-[state=active]:bg-white data-[state=active]:text-emerald-700 data-[state=active]:shadow-sm">
+            <Building2 className="h-4 w-4 mr-2" /> Branch Records
           </TabsTrigger>
         </TabsList>
 
@@ -1893,6 +1899,9 @@ export function ExecutiveDashboardClient() {
         </TabsContent>
         <TabsContent value="office-notes" className="space-y-6">
           <OfficeNotesPanel />
+        </TabsContent>
+        <TabsContent value="records" className="space-y-6">
+          <AdminInstitutionalReadDesk scope="institution" />
         </TabsContent>
       </Tabs>
 
