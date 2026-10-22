@@ -119,6 +119,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
   const { toast } = useToast();
   const { employees, salaries, isLoading: employeesLoading, salaryStructures, employeeGroups, updateSalaryStatus, currentUserProfile, currentUserRole, biometricData, holidays, addEmployeeIncrement, leaveRequests } = useData();
   const [isProcessing, setIsProcessing] = React.useState(false);
+  const [isEmployeeLocked, setIsEmployeeLocked] = React.useState(false);
   const [isManualEdit, setIsManualEdit] = React.useState(false);
   const [isRoundingOn, setIsRoundingOn] = React.useState(true);
   const [boxSize, setBoxSize] = React.useState<'compact' | 'standard' | 'spacious' | 'large'>('standard');
@@ -796,7 +797,17 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
       
       toast({ title: 'Success', description: `Salary record ${status === 'approved' ? 'approved' : 'saved'}. Staff registry updated with new base.` });
       
-      cycleEmployee('next');
+      if (isEmployeeLocked) {
+        // Keep the same employee selected and advance the payroll period.
+        if (selectedMonth === 12) {
+          setValue('month', 1);
+          setValue('year', selectedYear + 1);
+        } else {
+          setValue('month', selectedMonth + 1);
+        }
+      } else {
+        cycleEmployee('next');
+      }
     } catch (e: any) { toast({ variant: 'destructive', title: 'Error', description: e.message }); } finally { setIsProcessing(false); }
   }
 
@@ -861,7 +872,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                 <Select value={String(selectedYear)} onValueChange={(v) => setValue('year', parseInt(v))}>
                                     <SelectTrigger className="h-9 flex-1 sm:w-24 rounded-xl bg-white border-none font-bold text-xs shadow-sm text-slate-900"><SelectValue /></SelectTrigger>
                                     <SelectContent className="rounded-2xl shadow-2xl text-slate-900">
-                                        {[2024, 2025, 2026].map(y => <SelectItem key={y} value={String(y)} className="font-bold">{y}</SelectItem>)}
+                                        {Array.from({ length: Math.max(6, selectedYear - 2024 + 2) }, (_, i) => 2024 + i).map(y => <SelectItem key={y} value={String(y)} className="font-bold">{y}</SelectItem>)}
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -881,10 +892,17 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                         </div>
                         <FormField control={form.control} name="employeeId" render={({ field }) => (
                             <FormItem className="text-slate-900">
-                                <FormLabel className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground ml-1">Staff Member*</FormLabel>
+                                <div className="flex items-center justify-between gap-3 mb-1">
+                                    <FormLabel className="text-[8px] md:text-[10px] font-black uppercase text-muted-foreground ml-1">Staff Member*</FormLabel>
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                        <Lock className={cn("h-3 w-3", isEmployeeLocked ? "text-amber-600" : "text-muted-foreground")} />
+                                        <Label htmlFor="lock-salary-employee" className="text-[9px] font-black uppercase tracking-wide cursor-pointer">Lock Employee</Label>
+                                        <Switch id="lock-salary-employee" checked={isEmployeeLocked} onCheckedChange={setIsEmployeeLocked} disabled={!field.value} className="scale-75 origin-right" />
+                                    </div>
+                                </div>
                                 <div className="flex gap-2">
-                                    <Button type="button" variant="outline" size="icon" className="h-10 w-10 md:h-11 md:w-11 rounded-xl md:rounded-2xl border-none bg-muted/50 shadow-inner shrink-0" onClick={() => cycleEmployee('prev')}><ChevronLeft className="h-5 w-5" /></Button>
-                                    <Select onValueChange={handleEmployeeChange} value={field.value}>
+                                    <Button type="button" variant="outline" size="icon" className="h-10 w-10 md:h-11 md:w-11 rounded-xl md:rounded-2xl border-none bg-muted/50 shadow-inner shrink-0" onClick={() => cycleEmployee('prev')} disabled={isEmployeeLocked}><ChevronLeft className="h-5 w-5" /></Button>
+                                    <Select onValueChange={handleEmployeeChange} value={field.value} disabled={isEmployeeLocked}>
                                         <FormControl>
                                             <SelectTrigger className="h-10 md:h-11 rounded-xl md:rounded-2xl bg-muted/50 border-none font-bold shadow-inner text-slate-900 flex-1">
                                                 <SelectValue placeholder="Select staff" />
@@ -896,7 +914,7 @@ export default function SalaryTab({ salaryToEditId, setSalaryToEditId }: { salar
                                             ))}
                                         </SelectContent>
                                     </Select>
-                                    <Button type="button" variant="outline" size="icon" className="h-10 w-10 md:h-11 md:w-11 rounded-xl md:rounded-2xl border-none bg-muted/50 shadow-inner shrink-0" onClick={() => cycleEmployee('next')}><ChevronRight className="h-5 w-5" /></Button>
+                                    <Button type="button" variant="outline" size="icon" className="h-10 w-10 md:h-11 md:w-11 rounded-xl md:rounded-2xl border-none bg-muted/50 shadow-inner shrink-0" onClick={() => cycleEmployee('next')} disabled={isEmployeeLocked}><ChevronRight className="h-5 w-5" /></Button>
                                 </div>
                                 <FormMessage />
                             </FormItem>
