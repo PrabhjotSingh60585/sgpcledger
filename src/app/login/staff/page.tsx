@@ -437,7 +437,7 @@ export default function StaffLoginPage() {
 
             toast({
               title: 'Staff Registration Successful ✅',
-              description: apiMessage || `Welcome to SGPC LedgerLink, ${officialDisplayName}.`,
+              description: apiMessage || `Welcome to SGPC Ledger, ${officialDisplayName}.`,
             });
             router.push('/dashboard');
         } catch (err: any) {
@@ -998,31 +998,11 @@ export default function StaffLoginPage() {
               </form>
             )}
 
-            {/* Divider + other portals */}
-            <div className="mt-7 pt-6 space-y-3" style={{ borderTop: '1px solid rgba(16,185,129,0.12)' }}>
-              <p className="text-center text-[9px] font-black uppercase tracking-[3px] text-white/20">Other Portals</p>
-              <div className="grid grid-cols-2 gap-2">
-                <Link href="/login/branch"
-                  className="flex items-center justify-center h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
-                  style={{ background: 'rgba(217,119,6,0.08)', border: '1px solid rgba(217,119,6,0.15)', color: 'rgba(251,191,36,0.6)' }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217,119,6,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(251,191,36,1)'; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(217,119,6,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(251,191,36,0.6)'; }}>
-                  Branch Portal
-                </Link>
-                <Link href="/login/admin"
-                  className="flex items-center justify-center h-9 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all"
-                  style={{ background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.15)', color: 'rgba(165,180,252,0.6)' }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.15)'; (e.currentTarget as HTMLElement).style.color = 'rgba(165,180,252,1)'; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'rgba(99,102,241,0.08)'; (e.currentTarget as HTMLElement).style.color = 'rgba(165,180,252,0.6)'; }}>
-                  Admin Portal
-                </Link>
-              </div>
-            </div>
           </div>
         </div>
 
         <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
-          SGPC LedgerLink ERP · Staff Operations
+          SGPC Ledger ERP · Staff Operations
         </p>
       </div>
 
