@@ -209,7 +209,7 @@ export const EXTENDED_FEATURES = [
   {
     icon: ShieldCheck,
     title: '2FA OTP & 15-Min Lockout Defense',
-    desc: 'Institutional Gmail OTP verification, 5-minute inactivity session defense, and automated 15-minute brute-force lockout after 5 failed attempts.',
+    desc: 'Institutional Gmail OTP verification, 15-minute inactivity session defense, and automated 15-minute brute-force lockout after 5 failed attempts.',
     isAdvanced: true,
   },
   {

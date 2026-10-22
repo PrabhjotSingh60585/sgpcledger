@@ -41,7 +41,7 @@ export default function PrincipalLoginPage() {
   const auth = useAuth();
 
   useEffect(() => {
-    const remembered = loadRememberedCredentials('branch');
+    const remembered = loadRememberedCredentials('principal');
     if (remembered.email) {
       setEmail(remembered.email);
       if (remembered.password) {

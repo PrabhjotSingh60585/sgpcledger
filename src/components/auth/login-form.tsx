@@ -99,7 +99,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
       const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -1429,7 +1429,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                   <span>Session Expired (5-Min Inactivity)</span>
                 </div>
                 <p className="text-[10px] text-amber-100 font-medium leading-relaxed">
-                  You were automatically logged out after <strong>5 minutes of inactivity</strong> to protect institutional records. Please sign in again to continue.
+                You were automatically logged out after <strong>15 minutes of inactivity</strong> to protect institutional records. Please sign in again to continue.
                 </p>
               </div>
             )}
