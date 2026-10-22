@@ -843,7 +843,7 @@ export function AppSidebar() {
         : false;
 
       const hasSpecificDutyAccess = duty ? can(duty) : false;
-      const hasAnyDutyAccess = isFeaturePermitted || hasSpecificDutyAccess || (isBranch && roles?.includes('branch'));
+      const hasAnyDutyAccess = isFeaturePermitted || hasSpecificDutyAccess || isBranch;
 
       // 3. Role restriction check:
       // If the user has explicit duty clearance or preset clearance for this slide, bypass the generic role restriction
@@ -853,7 +853,7 @@ export function AppSidebar() {
 
       // 4. Operational duty check:
       // If a specific duty is configured, check it, but if the whole feature is authorized by other duties in its category, permit access
-      if (duty && !hasSpecificDutyAccess && !isFeaturePermitted) {
+      if (duty && !hasSpecificDutyAccess && !isFeaturePermitted && !isBranch) {
         return null;
       }
 

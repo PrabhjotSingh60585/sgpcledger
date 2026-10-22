@@ -193,9 +193,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       }
     }
 
-    if (staffSlideForRoute === 'user_permissions' && isBranchAccount) return false;
-
-    if (isBranchAccount) return override !== true;
+    if (isBranchAccount) return false;
     if (override === true) return false;
 
     const isPermitted = isFeatureAuthorized(
