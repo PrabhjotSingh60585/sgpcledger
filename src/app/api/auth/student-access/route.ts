@@ -79,9 +79,9 @@ async function authenticateStaff(request: Request, db: any, adminAuth: any) {
   const decoded = await adminAuth.verifyIdToken(token);
   const profileSnap = await db.collection('users').doc(decoded.uid).get();
   const profile = profileSnap.exists ? profileSnap.data() || {} : {};
-  if (!['admin', 'branch', 'branch_manager'].includes(String(profile.role || '')) ||
+  if (!['branch', 'branch_manager'].includes(String(profile.role || '')) ||
       ['deleted', 'suspended'].includes(String(profile.status || 'active'))) {
-    return { error: 'Only authorized Admin or Branch staff can issue parent portal credentials.', status: 403 };
+    return { error: 'Only the assigned Branch can issue student and parent portal credentials.', status: 403 };
   }
   return { decoded, profile };
 }
@@ -110,16 +110,13 @@ export async function POST(request: Request) {
         const studentSnap = await studentRef.get();
         if (!studentSnap.exists) continue;
         const student = studentSnap.data() || {};
-        const role = String(staff.profile.role || '');
-        if (role !== 'admin') {
-          const allowedBranchIds = [
-            staff.profile.branchId,
-            staff.profile.branchCode,
-            staff.decoded.uid,
-          ].filter(Boolean).map((value: unknown) => String(value).toLowerCase());
-          if (!allowedBranchIds.includes(String(student.branchId || '').toLowerCase())) {
-            return NextResponse.json({ error: 'You can issue credentials only for students in your assigned branch.' }, { status: 403 });
-          }
+        const allowedBranchIds = [
+          staff.profile.branchId,
+          staff.profile.branchCode,
+          staff.decoded.uid,
+        ].filter(Boolean).map((value: unknown) => String(value).trim().toLowerCase());
+        if (!allowedBranchIds.includes(String(student.branchId || '').trim().toLowerCase())) {
+          return NextResponse.json({ error: 'You can issue credentials only for students in your assigned branch.' }, { status: 403 });
         }
         if (String(student.status || 'Active').toLowerCase() !== 'active') continue;
 
