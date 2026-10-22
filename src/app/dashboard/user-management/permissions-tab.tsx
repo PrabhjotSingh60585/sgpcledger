@@ -919,6 +919,8 @@ export default function PermissionsTab() {
   const [search, setSearch] = React.useState('');
   const [selectedBranchFilter, setSelectedBranchFilter] = React.useState('all');
   const isAdminOrSuper = currentUserRole === 'admin';
+  const controllerRole = currentUserProfile?.role || currentUserRole;
+  const isDeveloperController = Boolean(isSuperAdmin) || ['superadmin', 'super-admin'].includes(String(controllerRole));
 
   const filteredUsers = React.useMemo(() => {
     if (!allUsers || !currentUser) return [];
@@ -966,8 +968,18 @@ export default function PermissionsTab() {
         u.uid !== 'prabhjotsinghmusic-superadmin'
     );
 
-    if (currentUserRole === 'admin') {
-      list = list.filter((u) => u.role === 'branch' || u.role === 'branch_manager' || u.role === 'principal');
+    // Portal governance follows the controller hierarchy:
+    // Developer/Super Admin controls Secretary Education and Assistant Director;
+    // Admin controls Head Office, Branch and Principal; Branch controls Staff and Student accounts.
+    if (isDeveloperController) {
+      list = list.filter((u) => u.role === 'executive' || u.role === 'assistant_director');
+    } else if (currentUserRole === 'admin') {
+      list = list.filter((u) =>
+        u.role === 'head_office' || u.role === 'branch' ||
+        u.role === 'branch_manager' || u.role === 'principal'
+      );
+    } else if (currentUserRole === 'branch') {
+      list = list.filter((u) => u.role === 'user' || u.role === 'staff' || u.role === 'student' || u.role === 'branch_staff');
     }
 
     // Branch role strictly controls ONLY its own branch users!
@@ -1042,6 +1054,7 @@ export default function PermissionsTab() {
     currentUserRole,
     currentUserProfile,
     isAdminOrSuper,
+    isDeveloperController,
     selectedBranchFilter,
   ]);
 
@@ -1064,10 +1077,10 @@ export default function PermissionsTab() {
               </div>
               <div>
                 <CardTitle className="text-2xl font-black uppercase tracking-tight">
-                  Security Authorization & Permissions Bench
+                  Portal Access & Security Permissions
                 </CardTitle>
                 <CardDescription className="font-medium text-slate-600">
-                  Granular Read, Write & Edit access control for staff members governed by Admin Branch boundaries.
+                  Portal-specific access control follows the authority chain: Developer → Secretary Education / Assistant Director; Admin → Head Office / Branch / Principal; Branch → Staff / Students.
                 </CardDescription>
               </div>
             </div>
