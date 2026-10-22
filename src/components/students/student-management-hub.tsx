@@ -645,23 +645,26 @@ export function StudentManagementHub() {
             <CardHeader className="bg-indigo-50/70 border-b border-indigo-100 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle className="text-base font-black text-indigo-950">Student Portal Access Codes</CardTitle>
-                <CardDescription className="text-xs text-indigo-900/70">Create and share one access code per student. Students use it on the Student Portal login screen.</CardDescription>
+                <CardDescription className="text-xs text-indigo-900/70">Generate an access code and a separate parent passcode for each student. Download printable PDF credentials in bulk or individually.</CardDescription>
               </div>
-              <Button onClick={handleGenerateMissingAccessCodes} disabled={isGeneratingAccessCodes || !students?.length} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 font-black text-xs uppercase">
-                {isGeneratingAccessCodes ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
-                Generate Missing Codes
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {issuedCredentials.length > 0 && <Button variant="outline" onClick={() => downloadStudentCredentialsPdf(issuedCredentials)} className="rounded-xl font-black text-xs uppercase"><Download className="mr-2 h-4 w-4" />Download Latest PDF</Button>}
+                <Button onClick={handleGenerateMissingAccessCodes} disabled={isGeneratingAccessCodes || !students?.length} className="rounded-xl bg-indigo-600 hover:bg-indigo-700 font-black text-xs uppercase">
+                  {isGeneratingAccessCodes ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <KeyRound className="mr-2 h-4 w-4" />}
+                  Generate Missing + PDF
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="p-0 overflow-x-auto">
               <Table>
-                <TableHeader className="bg-slate-50"><TableRow><TableHead>Admission No.</TableHead><TableHead>Student</TableHead><TableHead>Class</TableHead><TableHead>Portal Access Code</TableHead><TableHead className="text-right">Action</TableHead></TableRow></TableHeader>
+                <TableHeader className="bg-slate-50"><TableRow><TableHead>Admission No.</TableHead><TableHead>Student</TableHead><TableHead>Class</TableHead><TableHead>Portal Access Code</TableHead><TableHead className="text-right">Credentials / PDF</TableHead></TableRow></TableHeader>
                 <TableBody>
                   {(students || []).map(student => <TableRow key={student.id}>
                     <TableCell className="font-mono text-xs">{student.admissionNo || '—'}</TableCell>
                     <TableCell className="font-bold">{student.name}</TableCell>
                     <TableCell>{classFees?.find(item => item.id === student.classId)?.name || '—'}</TableCell>
                     <TableCell className="font-mono font-black text-indigo-700">{student.studentAccessCode || 'Not created'}</TableCell>
-                    <TableCell className="text-right"><Button size="sm" variant="outline" disabled={Boolean(student.studentAccessCode) || isGeneratingAccessCodes} onClick={() => void handleGenerateStudentAccessCode(student)}><KeyRound className="mr-1.5 h-3.5 w-3.5" />{student.studentAccessCode ? 'Ready' : 'Create Code'}</Button></TableCell>
+                    <TableCell className="text-right"><Button size="sm" variant="outline" disabled={isGeneratingAccessCodes} onClick={() => void handleGenerateStudentAccessCode(student)}><Download className="mr-1.5 h-3.5 w-3.5" />{student.studentAccessCode && student.parentPasscodeSet ? 'Reissue + PDF' : 'Generate + PDF'}</Button></TableCell>
                   </TableRow>)}
                   {!students?.length && <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No students found in this branch.</TableCell></TableRow>}
                 </TableBody>
