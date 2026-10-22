@@ -466,6 +466,13 @@ export function AppSidebar() {
             icon: ClipboardCheck,
             color: 'bg-gradient-to-br from-rose-500 via-red-600 to-amber-700',
           },
+          {
+            tab: 'records',
+            href: `${executivePortalPath}?tab=records`,
+            label: isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ' : 'Branch Records',
+            icon: Building2,
+            color: 'bg-gradient-to-br from-cyan-500 via-blue-600 to-indigo-800',
+          },
         ],
       },
       {
