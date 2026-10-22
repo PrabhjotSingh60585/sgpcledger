@@ -49,7 +49,7 @@ const INITIAL_LESSON_PLANS: LessonPlanEntry[] = [];
 
 export function AcademicPlannerHub() {
   const { isPunjabi } = useLanguage();
-  const { currentUserProfile, employees, classFees } = useData();
+  const { currentUserProfile, currentBranchId, employees, classFees } = useData();
 
   const [chapters, setChapters] = useState<AcademicChapter[]>(INITIAL_CHAPTERS);
   const [lessonPlans, setLessonPlans] = useState<LessonPlanEntry[]>(INITIAL_LESSON_PLANS);
@@ -61,7 +61,7 @@ export function AcademicPlannerHub() {
   const availableClasses = useMemo(() => {
     const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
     const unique = Array.from(new Set(list));
-    return unique.length > 0 ? unique.sort() : ['Class 10th', 'Class 9th', 'Class 8th', 'Class 7th', 'Class 6th'];
+    return unique.sort();
   }, [classFees]);
 
   // Unified institutional subjects
@@ -88,7 +88,11 @@ export function AcademicPlannerHub() {
   const [newTitle, setNewTitle] = useState('');
   const [newPunjabiTitle, setNewPunjabiTitle] = useState('');
   const [newSubject, setNewSubject] = useState(availableSubjects[0]);
-  const [newClass, setNewClass] = useState(availableClasses[0] || 'Class 10th');
+  const [newClass, setNewClass] = useState(availableClasses[0] || '');
+
+  React.useEffect(() => {
+    if (!newClass && availableClasses[0]) setNewClass(availableClasses[0]);
+  }, [availableClasses, newClass]);
   const [newPlannedHours, setNewPlannedHours] = useState('10');
   const [newOutcomes, setNewOutcomes] = useState('');
 
@@ -98,7 +102,7 @@ export function AcademicPlannerHub() {
     const fetchChapters = async () => {
       try {
         setIsLoading(true);
-        const branchParam = currentUserProfile?.branchId ? `&branchId=${currentUserProfile.branchId}` : '';
+        const branchParam = currentBranchId ? `&branchId=${currentBranchId}` : currentUserProfile?.branchId ? `&branchId=${currentUserProfile.branchId}` : '';
         const res = await fetch(`/api/academics/records?module=chapters${branchParam}`);
         if (res.ok) {
           const data = await res.json();
@@ -114,7 +118,7 @@ export function AcademicPlannerHub() {
     };
     fetchChapters();
     return () => { isMounted = false; };
-  }, [currentUserProfile?.branchId]);
+  }, [currentBranchId, currentUserProfile?.branchId]);
 
   // Filtered Chapters
   const filteredChapters = useMemo(() => {
@@ -170,7 +174,7 @@ export function AcademicPlannerHub() {
           module: 'chapters',
           action: 'save',
           recordId: item.id,
-          recordData: { ...item, branchId: currentUserProfile?.branchId || 'main_branch' },
+          recordData: { ...item, branchId: currentBranchId || currentUserProfile?.branchId || 'main_branch' },
         }),
       });
     } catch {}

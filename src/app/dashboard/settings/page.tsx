@@ -860,7 +860,7 @@ export default function SettingsPage() {
             </Card>
 
             <TwoFactorSecurityCard />
-            <InstitutionalEmailSmtpCard />
+            {currentUserProfile?.role !== 'branch' && currentUserProfile?.role !== 'branch_manager' && <InstitutionalEmailSmtpCard />}
             <CacheOptimizationCard />
         </div>
       </div>

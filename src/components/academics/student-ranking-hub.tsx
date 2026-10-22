@@ -57,7 +57,7 @@ const INITIAL_AWARDS: StudentOfTheMonthAward[] = [];
 
 export function StudentRankingHub() {
   const { isPunjabi } = useLanguage();
-  const { currentUserProfile, students, classFees } = useData();
+  const { currentUserProfile, currentBranchId, students, classFees } = useData();
 
   const [evaluations, setEvaluations] = useState<StudentMonthlyEvaluation[]>(INITIAL_EVALUATIONS);
   const [awards, setAwards] = useState<StudentOfTheMonthAward[]>(INITIAL_AWARDS);
@@ -66,10 +66,10 @@ export function StudentRankingHub() {
   const availableClasses = useMemo(() => {
     const list = (classFees || []).map(c => c.name || c.className || '').filter(Boolean);
     const unique = Array.from(new Set(list));
-    return unique.length > 0 ? unique.sort() : ['Class 10th', 'Class 9th', 'Class 8th', 'Class 7th', 'Class 6th'];
+    return unique.sort();
   }, [classFees]);
 
-  const [selectedClass, setSelectedClass] = useState<string>(availableClasses[0] || 'Class 10th');
+  const [selectedClass, setSelectedClass] = useState<string>(availableClasses[0] || '');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedStudentId, setSelectedStudentId] = useState<string>('');
 
@@ -95,7 +95,7 @@ export function StudentRankingHub() {
     let isMounted = true;
     const fetchEvaluations = async () => {
       try {
-        const branchParam = currentUserProfile?.branchId ? `&branchId=${currentUserProfile.branchId}` : '';
+        const branchParam = currentBranchId ? `&branchId=${currentBranchId}` : currentUserProfile?.branchId ? `&branchId=${currentUserProfile.branchId}` : '';
         const res = await fetch(`/api/academics/records?module=student_evaluations${branchParam}`);
         if (res.ok) {
           const data = await res.json();
@@ -109,7 +109,7 @@ export function StudentRankingHub() {
     };
     fetchEvaluations();
     return () => { isMounted = false; };
-  }, [currentUserProfile?.branchId]);
+  }, [currentBranchId, currentUserProfile?.branchId]);
 
   // Dialog State
   const [isNewEvalOpen, setIsNewEvalOpen] = useState(false);
@@ -195,7 +195,7 @@ export function StudentRankingHub() {
       classId: matchedStd?.classId || `cls-${selectedClass}`,
       className: selectedClass,
       section: matchedStd?.section || 'A',
-      branchId: currentUserProfile?.branchId || matchedStd?.branchId || 'main_branch',
+      branchId: currentBranchId || currentUserProfile?.branchId || matchedStd?.branchId || 'main_branch',
       month: '2026-03',
       academicSession: '2026-2027',
       academicScore: a,

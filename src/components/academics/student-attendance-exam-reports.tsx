@@ -32,9 +32,19 @@ const todayISO = () => new Date().toISOString().slice(0, 10);
 
 export function StudentAttendanceExamReports() {
   const db = useFirestore();
-  const { students = [], classFees = [], currentUser, currentUserProfile, currentUserRole, selectedUserIdForAdmin } = useData();
+  const { students = [], classFees = [], currentUser, currentUserProfile, currentUserRole, currentBranchId, branches = [], selectedUserIdForAdmin } = useData();
   const isInstitutionAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin';
-  const branchId = selectedUserIdForAdmin || currentUserProfile?.branchId || currentUserProfile?.uid || currentUser?.uid || '';
+  const branchId = selectedUserIdForAdmin || currentBranchId || currentUserProfile?.branchId || currentUserProfile?.uid || currentUser?.uid || '';
+  const branchIds = React.useMemo(() => {
+    const selectedBranch = branches.find(branch => branch.id === branchId || branch.branchId === branchId);
+    return Array.from(new Set([
+      branchId,
+      currentUserProfile?.branchId,
+      currentUserProfile?.branchCode,
+      selectedBranch?.id,
+      selectedBranch?.branchId,
+    ].filter((value): value is string => Boolean(value))));
+  }, [branchId, branches, currentUserProfile?.branchCode, currentUserProfile?.branchId]);
   const [classId, setClassId] = React.useState('all');
   const [attendanceDate, setAttendanceDate] = React.useState(todayISO());
   const [attendance, setAttendance] = React.useState<Record<string, AttendanceStatus>>({});
@@ -63,10 +73,14 @@ export function StudentAttendanceExamReports() {
     setNotes({});
     const attendanceQuery = isInstitutionAdmin && !selectedUserIdForAdmin
       ? collection(db, 'student_attendance')
-      : query(collection(db, 'student_attendance'), where('branchId', '==', branchId));
+      : branchIds.length > 1
+        ? query(collection(db, 'student_attendance'), where('branchId', 'in', branchIds.slice(0, 10)))
+        : query(collection(db, 'student_attendance'), where('branchId', '==', branchId));
     const examsQuery = isInstitutionAdmin && !selectedUserIdForAdmin
       ? collection(db, 'academic_exams')
-      : query(collection(db, 'academic_exams'), where('branchId', '==', branchId));
+      : branchIds.length > 1
+        ? query(collection(db, 'academic_exams'), where('branchId', 'in', branchIds.slice(0, 10)))
+        : query(collection(db, 'academic_exams'), where('branchId', '==', branchId));
      const stopAttendance = onSnapshot(attendanceQuery, snapshot => {
       const next = snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudentAttendanceRecord));
       setRecords(next);
@@ -87,7 +101,7 @@ export function StudentAttendanceExamReports() {
         .sort((a, b) => a.examDate.localeCompare(b.examDate)));
     }, error => setStatusMessage(error.message || 'Unable to load exam schedule.'));
     return () => { stopAttendance(); stopExams(); };
-  }, [db, branchId, attendanceDate, isInstitutionAdmin, selectedUserIdForAdmin]);
+  }, [db, branchId, branchIds, attendanceDate, isInstitutionAdmin, selectedUserIdForAdmin]);
 
   const setAllStatus = (status: AttendanceStatus) => {
     setAttendance(previous => {
