@@ -179,13 +179,14 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
       }
     }
     const module = GRANULAR_SYSTEM_MODULES.find((item) => item.featureId === staffSlideForRoute);
-    if (module) {
-      if (!effectiveBoundary) return true;
+    if (module && effectiveBoundary) {
       const moduleBoundary = effectiveBoundary[module.id] || effectiveBoundary[staffSlideForRoute];
       if (!moduleBoundary || !Object.values(moduleBoundary).some((permission: any) => permission?.read === true)) {
         return true;
       }
     }
+
+    if (staffSlideForRoute === 'user_permissions' && isBranchAccount) return false;
 
     if (isBranchAccount) return override !== true;
     if (override === true) return false;

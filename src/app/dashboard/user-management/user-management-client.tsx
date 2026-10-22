@@ -222,7 +222,7 @@ export function UserManagementClient() {
       }
 
       try {
-        const token = await currentUser.getIdToken(true);
+        const token = await currentUser.getIdToken();
         const verifiedIds = new Set<string>();
         for (let index = 0; index < directoryUserIds.length; index += 500) {
           const response = await fetch('/api/auth/verify-users', {
