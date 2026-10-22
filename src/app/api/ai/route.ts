@@ -94,7 +94,7 @@ export async function POST(req: Request) {
                 return `ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ ਜੀ! ਮੈਂ ਸ਼੍ਰੋਮਣੀ ਗੁਰਦੁਆਰਾ ਪ੍ਰਬੰਧਕ ਕਮੇਟੀ (SGPC) ਲੈੱਜਰਲਿੰਕ ਵਿੱਤੀ ਅਤੇ ਸੰਸਥਾਗਤ ਸਹਾਇਕ ਹਾਂ।\n\nਮੈਂ ਤੁਹਾਡੇ ਸਕੂਲ/ਸੰਸਥਾ ਦੇ ਵਾਊਚਰ, ਬੈਂਕ ਮਿਲਾਨ (BRS), ਖ਼ਰੀਦ ਆਰਡਰ, ਸਟਾਫ਼ ਦਸਤਾਵੇਜ਼, ਵਿਦਿਆਰਥੀ ਫੀਸਾਂ ਅਤੇ ਤਨਖਾਹ ਰਿਕਾਰਡਾਂ ਦੀ ਪੜਤਾਲ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ।\n\nਦੱਸੋ ਜੀ, ਅੱਜ ਮੈਂ ਤੁਹਾਡੀ ਕੀ ਸਹਾਇਤਾ ਕਰਾਂ?`;
             }
 
-            return `Sat Sri Akal! I am your SGPC LedgerLink Institutional Assistant powered by OpenAI.\n\nI can help you audit vouchers, reconcile bank statements (BRS), manage procurement requisitions, verify staff faculty dossiers, and forecast payroll disbursements across your branch.\n\nHow can I assist you with your records today?`;
+            return `Sat Sri Akal! I am your SGPC Ledger Institutional Assistant powered by OpenAI.\n\nI can help you audit vouchers, reconcile bank statements (BRS), manage procurement requisitions, verify staff faculty dossiers, and forecast payroll disbursements across your branch.\n\nHow can I assist you with your records today?`;
         };
 
         // Format conversation history into OpenAI message objects
@@ -105,7 +105,7 @@ export async function POST(req: Request) {
         const openAiMessages: Array<any> = [
             {
                 role: 'system',
-                content: `You are the LedgerLink Institutional Audit, Operations and Finance Assistant powered by OpenAI for the Shiromani Gurdwara Parbandhak Committee (SGPC).\n\n${languageInstruction}\n\nYou help branch admins, auditors, and staff manage and audit school accounts, student fees & recoveries, salary & payroll (EPF 1/24, deductions), staff advances, BRS bank reconciliations, procurement purchase orders, inventory, budgets, and compliance reports.\n\nBranch Scope: ${currentBranchId || 'Global / Central'}.\nUser Role: ${role || 'User'}.\nStrict Boundary Rule: Never bypass financial approval workflows or disclose records across other unauthorized branches. Answer concisely, professionally, and accurately.`
+                content: `You are the SGPC Ledger Institutional Audit, Operations and Finance Assistant powered by OpenAI for the Shiromani Gurdwara Parbandhak Committee (SGPC).\n\n${languageInstruction}\n\nYou help branch admins, auditors, and staff manage and audit school accounts, student fees & recoveries, salary & payroll (EPF 1/24, deductions), staff advances, BRS bank reconciliations, procurement purchase orders, inventory, budgets, and compliance reports.\n\nBranch Scope: ${currentBranchId || 'Global / Central'}.\nUser Role: ${role || 'User'}.\nStrict Boundary Rule: Never bypass financial approval workflows or disclose records across other unauthorized branches. Answer concisely, professionally, and accurately.`
             }
         ];
 
@@ -230,7 +230,7 @@ export async function POST(req: Request) {
     } catch (e: any) {
         console.error("AI Route Error:", e);
         const encoder = new TextEncoder();
-        const fallbackText = "Sat Sri Akal! Your request has been recorded. LedgerLink Assistant is standing by to help with your accounts, staff dossiers, and procurement orders.";
+        const fallbackText = "Sat Sri Akal! Your request has been recorded. SGPC Ledger Assistant is standing by to help with your accounts, staff dossiers, and procurement orders.";
         return new Response(encoder.encode(fallbackText), {
             headers: {
                 "Content-Type": "text/plain; charset=utf-8",
