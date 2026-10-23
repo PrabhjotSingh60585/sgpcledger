@@ -105,12 +105,12 @@ export default function BranchLoginPage() {
       const offRes = await verifyOfflineCredentials(cleanEmail, password);
       if (offRes.success && offRes.profile) {
         if (offRes.profile.role !== 'branch') {
-          toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This is the Branch Login portal only.' });
+          toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This is the Institution Portal portal only.' });
           setIsSubmitting(false);
           return;
         }
         clearLoginLockout(cleanEmail);
-        toast({ title: '⚡ Offline Login', description: 'Branch access granted via cached credentials.' });
+        toast({ title: '⚡ Offline Login', description: 'Institution access granted via cached credentials.' });
         router.push('/dashboard');
         setIsSubmitting(false);
         return;
@@ -158,7 +158,7 @@ export default function BranchLoginPage() {
         rememberMe,
         trustDevice,
       });
-      toast({ title: 'Branch Login Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}.` });
+      toast({ title: 'Institution Portal Successful ✅', description: `Welcome, ${profile.displayName || profile.name || cleanEmail}.` });
       router.push('/dashboard');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
@@ -178,7 +178,7 @@ export default function BranchLoginPage() {
     setIsTwoFactorPending(false);
     setIsTwoFactorOpen(false);
     clearLoginLockout(e);
-    toast({ title: '2FA Verified 🟢', description: 'Branch access granted.' });
+    toast({ title: '2FA Verified 🟢', description: 'Institution access granted.' });
     router.push('/dashboard');
   };
 
@@ -187,7 +187,7 @@ export default function BranchLoginPage() {
       <div className="flex min-h-screen w-full items-center justify-center bg-[#07172c]">
         <div className="flex flex-col items-center gap-4">
           <Logo />
-          <p className="text-amber-400 text-sm font-medium animate-pulse">Verifying branch credentials...</p>
+          <p className="text-amber-400 text-sm font-medium animate-pulse">Verifying institution credentials...</p>
         </div>
       </div>
     );
@@ -275,7 +275,7 @@ export default function BranchLoginPage() {
             {/* Form */}
             <form onSubmit={handleLogin} className="space-y-4">
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Branch Email</Label>
+                <Label className="text-[10px] font-black uppercase tracking-[2px] text-amber-500/70">Institution Email</Label>
                 <Input
                   id="branch-email"
                   name="username"
@@ -358,7 +358,7 @@ export default function BranchLoginPage() {
                       <span className="h-4 w-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
                       Verifying...
                     </span>
-                  ) : 'Sign In to Branch Portal'}
+                  ) : 'Sign In to Institution Portal'}
                 </Button>
               </div>
 
@@ -374,7 +374,7 @@ export default function BranchLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
-          SGPC Ledger ERP · Branch Operations
+          SGPC Ledger ERP · Institutional Operations
         </p>
       </div>
 
