@@ -222,6 +222,19 @@ export async function GET(req: Request) {
       );
     }
 
+    const branchIdForDisplay = String(data.branchId || '').trim();
+    let resolvedBranchName = String(data.branchName || '').trim();
+    if (branchIdForDisplay && (!resolvedBranchName || resolvedBranchName === branchIdForDisplay)) {
+      try {
+        const branchDoc = await adminDb.collection('users').doc(branchIdForDisplay).get();
+        const branchProfile = branchDoc.exists ? branchDoc.data() || {} : {};
+        resolvedBranchName = String(branchProfile.displayName || branchProfile.branchName || branchProfile.name || branchProfile.schoolName || '').trim();
+      } catch (branchLookupError) {
+        console.warn('[Staff Signup] Could not resolve branch display name:', branchLookupError);
+      }
+    }
+    if (!resolvedBranchName || resolvedBranchName === branchIdForDisplay) resolvedBranchName = String(data.branchCode || 'Assigned Branch').trim();
+
     return NextResponse.json({
       success: true,
       code: data.signupCode || cleanCode,
@@ -229,7 +242,7 @@ export async function GET(req: Request) {
       officialName: data.name || '',
       designation: data.designation || 'Staff',
       branchId: data.branchId || '',
-      branchName: data.branchName || '',
+      branchName: resolvedBranchName,
       branchCode: data.branchCode || '',
       email: data.userEmail || data.personalEmail || data.officialEmail || '',
       phone: data.phoneNumber || data.phone || data.mobileNumber || '',
@@ -558,14 +571,25 @@ export async function POST(req: Request) {
     let welcomeEmail: { sent: boolean; error?: string } = { sent: false };
     try {
       const smtp = await getActiveSmtpCredentialsAsync();
-      const branchName = String(employeeData.branchName || 'Your SGPC Branch').trim();
+      const branchIdForDisplay = String(employeeData.branchId || '').trim();
+      let branchName = String(employeeData.branchName || '').trim();
+      if (branchIdForDisplay && (!branchName || branchName === branchIdForDisplay)) {
+        try {
+          const branchDoc = await adminDb.collection('users').doc(branchIdForDisplay).get();
+          const branchProfile = branchDoc.exists ? branchDoc.data() || {} : {};
+          branchName = String(branchProfile.displayName || branchProfile.branchName || branchProfile.name || branchProfile.schoolName || '').trim();
+        } catch (branchLookupError) {
+          console.warn('[Staff Signup] Could not resolve branch name for welcome email:', branchLookupError);
+        }
+      }
+      if (!branchName || branchName === branchIdForDisplay) branchName = String(employeeData.branchCode || 'Your SGPC Branch').trim();
       const safeName = escapeEmailHtml(cleanName);
       const safeBranch = escapeEmailHtml(branchName);
       const senderEmail = smtp.user || smtp.fromEmail || 'babaajapalsingh@gmail.com';
       const welcomeResult = await dispatchRealLiveEmail({
         toEmail: cleanEmail,
         subject: `Welcome to SGPC Ledger — ${branchName}`,
-        fromName: branchName,
+        fromName: `${branchName} — SGPC Ledger`,
         fromEmail: senderEmail,
         html: `<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172033;border:1px solid #dbe4f0;border-radius:16px;overflow:hidden\"><div style=\"background:#0b2545;color:white;padding:24px\"><h1 style=\"margin:0;font-size:24px\">Welcome to SGPC Ledger</h1><p style=\"margin:8px 0 0;color:#dbeafe\">${safeBranch}</p></div><div style=\"padding:24px;line-height:1.65\"><p>Dear ${safeName},</p><p>Your staff account has been created successfully and linked to the staff record for <strong>${safeBranch}</strong>.</p><p>You can now sign in using your registered email address and the password you created during signup. For your security, two-factor verification is enabled and a one-time code will be sent to your email when required.</p><p>If you need help accessing your account, please contact your Branch Administrator.</p><p style=\"margin-top:28px\">Regards,<br><strong>${safeBranch} Administration</strong><br>SGPC Ledger</p></div></div>`,
         text: `Welcome to SGPC Ledger, ${cleanName}. Your staff account has been created successfully and linked to ${branchName}. Sign in using your registered email and the password you created. Two-factor verification is enabled. For assistance, contact ${branchName} Administration.`,
