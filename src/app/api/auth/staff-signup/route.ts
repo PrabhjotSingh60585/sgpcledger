@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
 import { firebaseConfig } from '@/firebase/config';
+import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -20,6 +21,10 @@ function checkRateLimit(key: string, limit = 10, windowMs = 60000): boolean {
   }
   record.count++;
   return true;
+}
+
+function escapeEmailHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char] || char));
 }
 
 function normalizeStaffCode(value: unknown): string {
@@ -464,6 +469,7 @@ export async function POST(req: Request) {
         displayName: cleanName,
         role: 'user',
         status: 'active',
+        twoFactorEnabled: true,
         branchId,
         branchCode,
         employeeId: canonicalStaffId,
@@ -548,9 +554,32 @@ export async function POST(req: Request) {
       timestamp: new Date(),
     }).catch(() => {});
 
+    // Send a branch-branded welcome email only after account creation and dossier linking succeed.
+    let welcomeEmail: { sent: boolean; error?: string } = { sent: false };
+    try {
+      const smtp = await getActiveSmtpCredentialsAsync();
+      const branchName = String(employeeData.branchName || 'Your SGPC Branch').trim();
+      const safeName = escapeEmailHtml(cleanName);
+      const safeBranch = escapeEmailHtml(branchName);
+      const senderEmail = smtp.user || smtp.fromEmail || 'babaajapalsingh@gmail.com';
+      const welcomeResult = await dispatchRealLiveEmail({
+        toEmail: cleanEmail,
+        subject: `Welcome to SGPC Ledger — ${branchName}`,
+        fromName: branchName,
+        fromEmail: senderEmail,
+        html: `<div style=\"font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#172033;border:1px solid #dbe4f0;border-radius:16px;overflow:hidden\"><div style=\"background:#0b2545;color:white;padding:24px\"><h1 style=\"margin:0;font-size:24px\">Welcome to SGPC Ledger</h1><p style=\"margin:8px 0 0;color:#dbeafe\">${safeBranch}</p></div><div style=\"padding:24px;line-height:1.65\"><p>Dear ${safeName},</p><p>Your staff account has been created successfully and linked to the staff record for <strong>${safeBranch}</strong>.</p><p>You can now sign in using your registered email address and the password you created during signup. For your security, two-factor verification is enabled and a one-time code will be sent to your email when required.</p><p>If you need help accessing your account, please contact your Branch Administrator.</p><p style=\"margin-top:28px\">Regards,<br><strong>${safeBranch} Administration</strong><br>SGPC Ledger</p></div></div>`,
+        text: `Welcome to SGPC Ledger, ${cleanName}. Your staff account has been created successfully and linked to ${branchName}. Sign in using your registered email and the password you created. Two-factor verification is enabled. For assistance, contact ${branchName} Administration.`,
+      });
+      welcomeEmail = welcomeResult.isLiveEmailSent ? { sent: true } : { sent: false, error: welcomeResult.error || 'SMTP delivery was not confirmed.' };
+    } catch (mailError: any) {
+      console.error('[Staff Signup Welcome Email Error]:', mailError);
+      welcomeEmail = { sent: false, error: mailError?.message || 'Welcome email could not be sent.' };
+    }
+
     return NextResponse.json({
       success: true,
-      message: `Welcome, ${cleanName}! Your staff account has been registered and linked to your staff dossier.`,
+      emailDispatch: welcomeEmail,
+      message: `Welcome, ${cleanName}! Your staff account has been registered and linked to your staff dossier.${welcomeEmail.sent ? ' A welcome email has been sent.' : ' Account creation succeeded, but the welcome email could not be confirmed; please check SMTP configuration.'}`,
       staff: {
         name: employeeData.name,
         designation: employeeData.designation,
