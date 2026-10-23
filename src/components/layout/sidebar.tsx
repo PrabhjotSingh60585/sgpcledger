@@ -605,18 +605,18 @@ export function AppSidebar() {
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
-        { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ' : (isAdmin ? 'Salary Audit' : 'Salary'), icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
-        { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਬਕਾਇਆ' : (isAdmin ? 'Leave Sanctions' : isBranch ? 'Leave Desk' : 'Leaves & Balance'), icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
+        { href: '/dashboard/salary', label: isPunjabi ? 'ਤਨਖਾਹ ਡੈਸਕ' : 'Salary Desk', icon: Wallet, color: 'bg-gradient-to-br from-emerald-400 via-emerald-600 to-teal-800', notificationCount: pendingSalariesCount, duty: 'canManageSalary', featureId: 'salary' },
+        { href: '/dashboard/leaves', label: isPunjabi ? 'ਛੁੱਟੀ ਪ੍ਰਬੰਧਨ' : 'Leave Management', icon: CalendarDays, color: 'bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-700', notificationCount: pendingLeavesCount, duty: 'canViewLeaveHistory', featureId: 'leave' },
         { href: '/dashboard/user-management', label: isPunjabi ? 'ਯੂਜ਼ਰ ਪ੍ਰਬੰਧ' : 'Users & Access', icon: ShieldCheck, color: 'bg-gradient-to-br from-indigo-500 via-blue-600 to-slate-800', roles: ['admin', 'branch'], featureId: 'user_permissions' },
-        { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਕਾਰਗੁਜ਼ਾਰੀ ਅਤੇ ਰਿਕਾਰਡ' : 'Staff Performance & Records', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
-        { href: '/dashboard/acr', label: isPunjabi ? 'ਏ.ਸੀ.ਆਰ. ਕਾਰਗੁਜ਼ਾਰੀ ਮੁਲਾਂਕਣ' : 'ACR Performance', icon: FileText, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch', 'principal', 'executive'], featureId: 'acr_performance' },
+        { href: '/dashboard/staff-documents', label: isPunjabi ? 'ਸਟਾਫ਼ ਪ੍ਰਬੰਧਨ' : 'Staff Management', icon: GraduationCap, color: 'bg-gradient-to-br from-indigo-400 via-purple-600 to-violet-800', notificationCount: pendingDocumentsCount, duty: 'canRequestStaffProfileUpdates', featureId: 'staff_dossiers' },
+        { href: '/dashboard/acr', label: isPunjabi ? 'ਸਟਾਫ਼ ਕਾਰਗੁਜ਼ਾਰੀ ਅਤੇ ਰਿਕਾਰਡ' : 'Staff Performance & Records', icon: FileText, color: 'bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-800', roles: ['admin', 'branch', 'principal', 'executive'], featureId: 'acr_performance' },
       ]
     },
     {
       label: isPunjabi ? 'ਵਿੱਤ, ਲੇਖਾ ਅਤੇ ਬੈਂਕਿੰਗ' : 'FINANCE, ACCOUNTS & BANKING',
       items: [
-        { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ' : 'Purchases', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
-        { href: '/dashboard/inventory', label: isPunjabi ? 'ਸਟਾਕ' : 'Inventory', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
+        { href: '/dashboard/bill-management', label: isPunjabi ? 'ਖ਼ਰੀਦ ਪ੍ਰਬੰਧਨ' : 'Purchase Management', icon: ClipboardCheck, color: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700', duty: 'canAccessPurchaseWorkflow', featureId: 'procurement' },
+        { href: '/dashboard/inventory', label: isPunjabi ? 'ਇਨਵੈਂਟਰੀ ਪ੍ਰਬੰਧਨ' : 'Inventory Management', icon: Warehouse, color: 'bg-gradient-to-br from-orange-400 via-amber-600 to-orange-800', duty: 'canManageStock', featureId: 'inventory' },
         {
           href: '/dashboard/accounts',
           label: isPunjabi ? 'ਖਾਤਾ-ਬਹੀ ਤੇ ਰੋਜ਼ਨਾਮਚਾ' : 'General Ledger & Accounts',
