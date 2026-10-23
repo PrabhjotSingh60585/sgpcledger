@@ -61,11 +61,11 @@ const DICTIONARY: Record<string, { en: string; pa: string }> = {
   'slide.account_reports': { en: 'Reports', pa: 'ਵਿੱਤੀ ਰਿਪੋਰਟਾਂ' },
   'slide.tally': { en: 'Tally Gateway', pa: 'ਟੈਲੀ ਗੇਟਵੇ' },
 
-  'slide.salary': { en: 'Salary', pa: 'ਤਨਖਾਹ' },
-  'slide.leave': { en: 'Leaves', pa: 'ਛੁੱਟੀਆਂ' },
-  'slide.staff_dossiers': { en: 'Staff Performance & Records', pa: 'ਸਟਾਫ਼ ਕਾਰਗੁਜ਼ਾਰੀ ਅਤੇ ਰਿਕਾਰਡ' },
-  'slide.procurement': { en: 'Purchases', pa: 'ਖ਼ਰੀਦ' },
-  'slide.inventory': { en: 'Inventory', pa: 'ਸਟਾਕ' },
+  'slide.salary': { en: 'Salary Desk', pa: 'ਤਨਖਾਹ ਡੈਸਕ' },
+  'slide.leave': { en: 'Leave Management', pa: 'ਛੁੱਟੀ ਪ੍ਰਬੰਧਨ' },
+  'slide.staff_dossiers': { en: 'Staff Management', pa: 'ਸਟਾਫ਼ ਪ੍ਰਬੰਧਨ' },
+  'slide.procurement': { en: 'Purchase Management', pa: 'ਖ਼ਰੀਦ ਪ੍ਰਬੰਧਨ' },
+  'slide.inventory': { en: 'Inventory Management', pa: 'ਇਨਵੈਂਟਰੀ ਪ੍ਰਬੰਧਨ' },
 
   'slide.advances': { en: 'Advances', pa: 'ਐਡਵਾਂਸ' },
   'slide.expenses': { en: 'Expenses', pa: 'ਖ਼ਰਚੇ' },
