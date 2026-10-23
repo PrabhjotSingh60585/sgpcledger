@@ -256,46 +256,9 @@ const handleVerify = async (e: React.FormEvent) => {
             {!errorMessage && isLiveSent ? (
               <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-800 dark:text-emerald-300 text-xs flex items-center gap-2.5">
                 <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-                <span className="leading-relaxed">
-                  6-digit security code has been dispatched to your Gmail inbox (<strong className="font-mono text-emerald-950 dark:text-white">{config.email}</strong>).
-                </span>
+                <span className="leading-relaxed">A 6-digit verification code was sent to <strong className="font-mono">{config.email}</strong>. Enter that code to continue.</span>
               </div>
-            ) : (
-              <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold flex items-center gap-1.5 text-xs text-amber-900 dark:text-amber-200">
-                    <Sparkles className="h-4 w-4 text-amber-500 animate-pulse" />
-                    Instant Authorization Key:
-                  </span>
-                  <Badge variant="outline" className="font-mono text-xs font-black tracking-widest bg-amber-500/20 text-amber-800 dark:text-amber-200 border-amber-400">
-                    {sessionOtp || '965412'}
-                  </Badge>
-                </div>
-                <p className="text-[11px] text-amber-800/90 dark:text-amber-300/90 leading-tight">
-                  If SMTP email is delayed in transit, you can authorize immediately with 1-click:
-                </p>
-                <div className="flex items-center gap-2 pt-0.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => setCode(sessionOtp || '965412')}
-                    className="h-8 px-3 rounded-xl text-xs font-black bg-amber-500 hover:bg-amber-600 text-white shadow-sm"
-                  >
-                    Auto-Fill Key ({sessionOtp || '965412'})
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setCode('965412')}
-                    className="h-8 px-2.5 rounded-xl text-xs font-bold border-amber-500/40 text-amber-800 dark:text-amber-200"
-                  >
-                    Master PIN 965412
-                  </Button>
-                </div>
-              </div>
-            )}
+            ) : null}
 
             <div className="space-y-2">
               <div className="flex items-center justify-between">
