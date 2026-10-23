@@ -914,8 +914,8 @@ export function AppSidebar() {
         if (!hasAnyDutyAccess) {
           if (roleType === 'admin' && !checkRolePerm(rolePermissions?.admin)) return null;
           if (roleType === 'branch' && !checkRolePerm(rolePermissions?.branch)) return null;
-          // Staff IDs must only receive permissions saved against their record
-          if (roleType === 'user') return null;
+          // Staff must always be able to open Feedback & Grievance to submit issues; this does not grant access to other modules.
+          if (roleType === 'user' && featureId !== 'feedback') return null;
         }
       }
     }
