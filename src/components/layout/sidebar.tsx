@@ -595,6 +595,13 @@ export function AppSidebar() {
   // ADMIN / BRANCH / STAFF operational sidebar
   // ---------------------------------------------------------------------------
   const navGroups = [
+    ...(isAdmin ? [{
+      label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ' : 'BRANCH OVERSIGHT',
+      items: [
+        { href: '/dashboard?tab=approvals', label: isPunjabi ? 'ਸ਼ਾਖਾ ਮਨਜ਼ੂਰੀਆਂ' : 'Branch Approvals', icon: ShieldCheck, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-800', notificationCount: pendingApprovalsCount },
+        { href: '/dashboard?tab=data-access', label: isPunjabi ? 'ਸ਼ਾਖਾ ਰਿਕਾਰਡ (ਸਿਰਫ਼ ਪੜ੍ਹਨ ਲਈ)' : 'Branch Records (Read Only)', icon: ClipboardList, color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800' },
+      ],
+    }] : []),
     {
       label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
       items: [
@@ -755,6 +762,9 @@ export function AppSidebar() {
   ];
 
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
+    // Branch accounts must not inherit the admin-only Workflows slide through
+    // the branch operational access defaults below.
+    if (isBranch && href === '/dashboard/workflows') return null;
     // Regular Admin needs access to audit and approval slides (Salary Audit,
     // Advance Audit, Bills Approval, and workflows). Restrict operational slides
     // only for an explicitly identified Internal Auditor account.

@@ -9,7 +9,7 @@ import { useData } from '@/context/data-context';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { Filter, X, LayoutGrid, Clock, Zap, Loader2, RefreshCw } from 'lucide-react';
+import { Filter, X, LayoutGrid, Clock, Zap, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import { format, startOfMonth, endOfMonth, subMonths, startOfQuarter, endOfQuarter, min, max, isValid, parseISO } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,9 +23,11 @@ import { StaffSelfServiceDashboard } from '@/components/dashboard/staff-self-ser
 import { SystemDescriptionHub } from '@/components/dashboard/system-description-hub';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Wallet, GraduationCap, BookOpen, Database } from 'lucide-react';
+import { useSearchParams } from 'next/navigation';
 
 export default function DashboardPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { currentUserRole, currentUserProfile, selectedUserIdForAdmin, setSelectedUserIdForAdmin, safeNonAdminUsers, advances, expenses, salaries, isLoading, isSuperAdmin, rolePermissions } = useData();
   const branchAccounts = React.useMemo(() => (safeNonAdminUsers || []).filter((account: any) => ['branch', 'branch_manager'].includes(String(account.role || '').toLowerCase())), [safeNonAdminUsers]);
   const isAdmin = currentUserRole === 'admin';
@@ -34,6 +36,22 @@ export default function DashboardPage() {
   const canScopeBranch = isAdmin || isExecutive;
   const isBranch = currentUserRole === 'branch';
   const roleType = (isSuperAdmin ? 'superadmin' : (currentUserRole || 'user')) as 'superadmin' | 'admin' | 'principal' | 'branch' | 'user';
+  const [activeTab, setActiveTab] = React.useState('overview');
+
+  React.useEffect(() => {
+    const requestedTab = searchParams.get('tab');
+    const allowedTabs = isAdmin
+      ? ['overview', 'approvals', 'data-access', 'description', 'budgets', 'fees']
+      : ['overview', 'description', 'budgets', 'fees'];
+    if (requestedTab && allowedTabs.includes(requestedTab)) setActiveTab(requestedTab);
+    else if (!requestedTab) setActiveTab('overview');
+    else setActiveTab('overview');
+  }, [searchParams, isAdmin]);
+
+  const changeDashboardTab = (tab: string) => {
+    setActiveTab(tab);
+    router.replace(tab === 'overview' ? '/dashboard' : `/dashboard?tab=${tab}`, { scroll: false });
+  };
 
   const canSeeSlide = (featureId: string) => {
       if (isSuperAdmin) return true;
@@ -174,13 +192,14 @@ export default function DashboardPage() {
 
   // 3. Admin & Branch: Dedicated Respective Dashboards
   return (
-    <Tabs defaultValue="overview" className="w-full space-y-6 md:space-y-10 animate-in fade-in duration-500">
+    <Tabs value={activeTab} onValueChange={changeDashboardTab} className="w-full space-y-6 md:space-y-10 animate-in fade-in duration-500">
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
         <TabsList className="h-12 bg-white/40 dark:bg-slate-900/40 backdrop-blur-xl border shadow-sm rounded-2xl">
             <TabsTrigger value="overview" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                 <LayoutGrid className="h-4 w-4" /> Overview
             </TabsTrigger>
-            {isAdmin && <TabsTrigger value="data-access" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs"><Database className="h-4 w-4" /> Institutional Data</TabsTrigger>}
+            {isAdmin && <TabsTrigger value="approvals" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs"><ShieldCheck className="h-4 w-4" /> Branch Approvals</TabsTrigger>}
+            {isAdmin && <TabsTrigger value="data-access" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs"><Database className="h-4 w-4" /> Branch Records (Read Only)</TabsTrigger>}
             <TabsTrigger value="description" className="h-9 px-4 rounded-xl font-bold gap-2 text-xs">
                 <BookOpen className="h-4 w-4" /> Description &amp; Guide
             </TabsTrigger>
@@ -262,9 +281,6 @@ export default function DashboardPage() {
       {/* Operational Duties & Permissions Clearance Card */}
       {isBranch && <OperationalClearanceCard />}
 
-      {/* Admin Multi-Branch Approval Command Hub */}
-      {isAdmin && <AdminMultiBranchApprovalsHub />}
-
       {/* Branch Approval Dispatch — only visible to branch users */}
       {isBranch && <BranchApprovalDispatch />}
 
@@ -297,6 +313,8 @@ export default function DashboardPage() {
             </AccordionItem>
         </Accordion>
       </TabsContent>
+
+      {isAdmin && <TabsContent value="approvals" className="mt-0"><AdminMultiBranchApprovalsHub /></TabsContent>}
 
       {isAdmin && <TabsContent value="data-access" className="mt-0"><AdminInstitutionalReadDesk /></TabsContent>}
 

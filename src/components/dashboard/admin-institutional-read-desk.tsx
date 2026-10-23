@@ -139,7 +139,6 @@ export function AdminInstitutionalReadDesk({ scope = 'institution' }: { scope?: 
           </div>
           <div className="flex flex-wrap gap-2">
             <Button asChild size="sm" variant="outline"><Link href="/dashboard/reports">Open Reports <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></Button>
-            <Button asChild size="sm" variant="outline"><Link href="/dashboard/workflows">Approval Policies <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></Button>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
