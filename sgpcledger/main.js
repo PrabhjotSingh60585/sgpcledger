@@ -1654,7 +1654,18 @@ function startLocalStandaloneEngine(port) {
     path.join(process.resourcesPath || '', '.next', 'standalone', 'server.js'),
     path.join(process.resourcesPath || '', '.next', 'standalone', 'sgpcledger', 'server.js'),
   ];
-  const serverPath = candidates.find((p) => p && fs.existsSync(p));
+  // fs.existsSync() does not work with ASAR-virtualized paths in packaged apps.
+  // require.resolve() works with both regular files and ASAR archives.
+  const serverPath = candidates.find((p) => {
+    if (!p) return false;
+    if (fs.existsSync(p)) return true;
+    try {
+      require.resolve(p);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  });
 
   if (!serverPath) {
     console.warn(`[SGPC Desktop] Standalone server.js not found in candidate paths. Skipping local engine boot.`);
