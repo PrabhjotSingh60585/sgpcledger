@@ -159,7 +159,7 @@ export async function POST(req: Request) {
           inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
           inviteStatus: isInviteMode ? 'pending' : 'active',
           status: 'active',
-          twoFactorEnabled: false,
+          twoFactorEnabled: targetRole === 'user' || targetRole === 'staff',
           updatedAt: new Date().toISOString(),
           verificationStatus: employeeId ? 'verified' : (targetRole === 'user' ? 'pending_verification' : undefined),
           verificationRemarks: employeeId ? 'Matched directly with Staff Dossier' : (targetRole === 'user' ? 'Pending staff dossier verification' : undefined),
