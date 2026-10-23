@@ -227,6 +227,43 @@ export async function POST(req: Request) {
             verificationRemarks: employeeId ? 'Matched directly with Staff Dossier' : (targetRole === 'user' ? 'Pending staff dossier verification' : undefined),
           }, { merge: true });
         } catch (_) {}
+
+        // Keep the canonical branch subcollection in sync with the top-level
+        // user/teamMembers records. The Branch directory reads this collection
+        // for older accounts and real-time branch-scoped staff access.
+        if (targetRole === 'user' && finalBranchId) {
+          try {
+            await db.collection('users').doc(finalBranchId).collection('team_members').doc(finalUid).set({
+              id: finalUid,
+              uid: finalUid,
+              name: cleanName,
+              displayName: cleanName,
+              email: cleanEmail,
+              role: designation,
+              systemRole: targetRole,
+              branchId: finalBranchId,
+              ...(requester.isBranch && targetRole === 'user' && requester.profile.branchCode
+                ? { branchCode: requester.profile.branchCode.trim().toUpperCase() }
+                : {}),
+              assignedPresetId,
+              assignedDuties,
+              mustChangePassword: Boolean(isInviteMode),
+              isTemporaryPassword: Boolean(isInviteMode),
+              adminId: effectiveAdminId || null,
+              createdBy: effectiveInviterId,
+              inviteStatus: isInviteMode ? 'pending' : 'active',
+              invitedAt: new Date().toISOString(),
+              inviteExpiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+              status: 'active',
+              employeeId: employeeId || undefined,
+              linkedEmployeeDocId: employeeId || undefined,
+              verificationStatus: employeeId ? 'verified' : 'pending_verification',
+              updatedAt: new Date().toISOString(),
+            }, { merge: true });
+          } catch (membershipErr) {
+            console.warn('[create-user] Branch membership sync notice:', (membershipErr as any)?.message);
+          }
+        }
       }
     } catch (adminErr: any) {
       console.warn('[Firebase Admin SDK notice, using Identity Toolkit REST fallback]:', adminErr?.message);
