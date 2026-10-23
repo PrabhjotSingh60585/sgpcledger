@@ -274,7 +274,7 @@ export function UserManagementClient() {
     return () => { cancelled = true; };
   }, [currentUser, directoryUserIds, refreshKey]);
 
-  const normalizedRole = String(currentUserRole || currentUserProfile?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+  const normalizedRole = String(currentUserRole || currentUserProfile?.role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   const isAdmin = normalizedRole === 'admin' || normalizedRole === 'administrator';
   const isBranch = ['branch', 'branch_manager', 'branch_head'].includes(normalizedRole);
 
