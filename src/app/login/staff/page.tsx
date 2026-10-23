@@ -749,18 +749,18 @@ export default function StaffLoginPage() {
       </div>
 
       <div className="relative z-10 w-full max-w-[440px] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-6 motion-safe:duration-700 motion-reduce:animate-none">
-        {/* Top Header: Official SGPC Logo + Portal Navigation */}
+        {/* Top Header: SGPC Ledger logo + return to login portal selector */}
         <div className="flex items-center justify-between gap-3 mb-6">
-          <Link href="/" className="transition-transform hover:scale-[1.02]">
+          <Link href="/login" aria-label="SGPC Ledger home of all login portals" className="transition-transform hover:scale-[1.02]">
             <Logo size="sm" className="shadow-lg" />
           </Link>
           <Link
             href="/login"
             className="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-200 shadow-sm transition-all duration-200 hover:-translate-x-0.5 hover:border-emerald-400/50 hover:bg-emerald-500/20 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 motion-reduce:transform-none"
-            aria-label="Back to all login portals"
+            aria-label="Back to login and all portals"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            All Portals
+            Back to Login · All Portals
           </Link>
         </div>
 
