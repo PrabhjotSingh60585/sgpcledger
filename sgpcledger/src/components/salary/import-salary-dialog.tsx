@@ -187,6 +187,8 @@ export function ImportSalaryDialog({
   const previousMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
   const [month, setMonth] = React.useState<number>(initialMode === 'historical' ? previousMonthDate.getMonth() + 1 : today.getMonth() + 1);
   const [year, setYear] = React.useState<number>(initialMode === 'historical' ? previousMonthDate.getFullYear() : today.getFullYear());
+  const [historyFromMonth, setHistoryFromMonth] = React.useState('1990-01');
+  const [historyToMonth, setHistoryToMonth] = React.useState(`${previousMonthDate.getFullYear()}-${String(previousMonthDate.getMonth() + 1).padStart(2, '0')}`);
   const availableYears = React.useMemo(() => {
     const years = new Set<number>();
     for (let y = 1990; y <= Math.max(2040, today.getFullYear() + 5); y++) years.add(y);
@@ -652,11 +654,29 @@ export function ImportSalaryDialog({
         throw new Error('No valid salary rows could be extracted from this sheet.');
       }
 
-      setParsedRows(rows);
+      let previewRows = rows;
+      if (isHistoricalMode) {
+        const fromKey = Number(historyFromMonth.slice(0, 4)) * 12 + Number(historyFromMonth.slice(5, 7));
+        const toKey = Number(historyToMonth.slice(0, 4)) * 12 + Number(historyToMonth.slice(5, 7));
+        if (!historyFromMonth || !historyToMonth || fromKey > toKey) {
+          throw new Error('Choose a valid historical month range (From must be on or before To).');
+        }
+        previewRows = rows.filter((row) => {
+          const rowMonth = row.rowMonth || previousMonthDate.getMonth() + 1;
+          const rowYear = row.rowYear || previousMonthDate.getFullYear();
+          const rowKey = rowYear * 12 + rowMonth;
+          return rowKey >= fromKey && rowKey <= toKey;
+        });
+        if (!previewRows.length) {
+          throw new Error('No salary rows fall within the selected historical month range. Check the sheet Month/Year columns and date range.');
+        }
+      }
+
+      setParsedRows(previewRows);
       setStep('preview');
       toast({
         title: 'Excel Processed',
-        description: `Identified ${rows.length} records. Review the preview before importing as draft.`,
+        description: `Identified ${previewRows.length} records${isHistoricalMode ? ` within ${historyFromMonth} to ${historyToMonth}` : ''}. Review the preview before importing.`,
       });
     } catch (err: any) {
       toast({
@@ -1956,9 +1976,21 @@ export function ImportSalaryDialog({
               </div>
 
               {isHistoricalMode && (
-                <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
-                  Historical imports use the Month and Year on each spreadsheet row. Rows without a period are assigned to {format(previousMonthDate, 'MMMM yyyy')}.
-                </p>
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
+                    <div className="space-y-1.5">
+                      <Label className="text-[10px] font-black uppercase tracking-wider text-amber-900">Previous Records — From Month</Label>
+                      <Input type="month" value={historyFromMonth} onChange={(e) => setHistoryFromMonth(e.target.value)} className="h-10 bg-white" />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-[10px] font-black uppercase tracking-wider text-amber-900">Previous Records — To Month</Label>
+                      <Input type="month" value={historyToMonth} onChange={(e) => setHistoryToMonth(e.target.value)} className="h-10 bg-white" />
+                    </div>
+                  </div>
+                  <p className="text-xs font-medium text-amber-900">
+                    Only sheet rows within this inclusive month range are loaded. Each row keeps its own Month and Year; rows without a period use {format(previousMonthDate, 'MMMM yyyy')}.
+                  </p>
+                </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
