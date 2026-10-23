@@ -12,7 +12,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { FileText, RefreshCw, Send, CheckCircle2, Languages, Save, Paperclip, ShieldCheck } from 'lucide-react';
+import { FileText, RefreshCw, Send, CheckCircle2, Languages, Save, Paperclip, ShieldCheck, Search, Download, Printer, History, BarChart3 } from 'lucide-react';
 
 type Stage = 'branch' | 'principal' | 'assistant_director' | 'secretary' | 'approved';
 type ACRRecord = { id: string; branchId?: string; employeeId?: string; employeeName?: string; schoolName?: string; year?: string; subject?: string; designation?: string; status?: Stage; form?: Record<string, any>; history?: any[]; submittedBy?: string; updatedAt?: any };
@@ -49,7 +49,7 @@ export default function ACRPerformancePage() {
   const [form, setForm] = React.useState<any>(blankForm());
   const [records, setRecords] = React.useState<ACRRecord[]>([]);
   const [selectedId, setSelectedId] = React.useState('');
-  const [busy, setBusy] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);\n  const [recordSearch, setRecordSearch] = React.useState('');\n  const [statusFilter, setStatusFilter] = React.useState('all');
   const role = String(currentUserProfile?.role || '').toLowerCase();
   const stage: Stage = role === 'principal' ? 'principal' : role === 'assistant_director' ? 'assistant_director' : role === 'executive' ? 'secretary' : 'branch';
   const isSecretary = stage === 'secretary';
@@ -74,6 +74,29 @@ export default function ACRPerformancePage() {
   React.useEffect(() => { void loadRecords(); }, [loadRecords]);
   const total = (form.scores || []).reduce((sum: number, value: string) => sum + Math.max(0, Math.min(5, Number(value) || 0)), 0);
   const selectedRecord = records.find(r => r.id === selectedId);
+  const scoreForRecord = (record: ACRRecord) => (record.form?.scores || []).reduce((sum: number, value: string) => sum + Math.max(0, Math.min(5, Number(value) || 0)), 0);
+  const filteredRecords = records.filter(record => {
+    const queryText = recordSearch.trim().toLowerCase();
+    const matchesSearch = !queryText || [record.employeeName, record.schoolName, record.subject, record.designation, record.year].some(value => String(value || '').toLowerCase().includes(queryText));
+    const matchesStatus = statusFilter === 'all' || (record.status || 'branch') === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
+  const exportRecords = () => {
+    const rows = [['Employee', 'Institution', 'Year', 'Subject', 'Designation', 'Score / 100', 'Workflow status', 'Last updated']];
+    filteredRecords.forEach(record => rows.push([
+      record.employeeName || '', record.schoolName || '', record.year || '', record.subject || '',
+      record.designation || '', String(scoreForRecord(record)), record.status || 'branch',
+      record.updatedAt?.toDate ? record.updatedAt.toDate().toISOString() : ''
+    ]));
+    const csv = rows.map(row => row.map(value => '"' + String(value).replace(/"/g, '""') + '"').join(',')).join('\\r\\n');
+    const blob = new Blob(['\\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'sgpc-staff-performance-records.csv';
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
   const editable = !selectedId || (selectedRecord?.status === stage && String(selectedRecord?.status || '') !== 'approved') || (isSecretary && selectedRecord?.status === 'secretary');
   const update = (key: string, value: any) => setForm((old: any) => ({ ...old, [key]: value }));
   const selectEmployee = React.useCallback((employeeId: string) => {
@@ -156,6 +179,52 @@ export default function ACRPerformancePage() {
       {isSecretary && <Textarea value={form.secretaryRemarks} onChange={e => update('secretaryRemarks', e.target.value)} placeholder={punjabi ? 'ਸਕੱਤਰ ਸਿੱਖਿਆ ਦੀਆਂ ਟਿੱਪਣੀਆਂ' : 'Secretary Education final remarks'} disabled={!editable} />}
     </CardContent></Card>}
     <div className="flex flex-wrap gap-2"><Button disabled={busy || !editable} variant="outline" onClick={() => void save(false)}><Save className="mr-2 h-4 w-4" />{labels.save}</Button><Button disabled={busy || !editable} onClick={() => void save(true)}><Send className="mr-2 h-4 w-4" />{labels.submit}</Button>{stage === 'assistant_director' && <Button disabled={busy || !editable} className="bg-blue-600 hover:bg-blue-700" onClick={() => void save(false, false, true)}><ShieldCheck className="mr-2 h-4 w-4" />{punjabi ? 'ਮਨਜ਼ੂਰ ਕਰਕੇ ਸਕੱਤਰ ਨੂੰ ਭੇਜੋ' : 'Approve & forward to Secretary'}</Button>}{isSecretary && <Button disabled={busy || !editable} className="bg-emerald-600 hover:bg-emerald-700" onClick={() => void save(false, true)}><CheckCircle2 className="mr-2 h-4 w-4" />{labels.approve}</Button>}{selectedId && <Button variant="ghost" onClick={() => { setSelectedId(''); setForm(blankForm()); }}>New ACR</Button>}</div>
-    <Card><CardHeader><CardTitle>{labels.list}</CardTitle></CardHeader><CardContent className="space-y-3">{records.length === 0 ? <p className="text-sm text-muted-foreground">{labels.empty}</p> : records.map(record => <div key={record.id} className="flex flex-col gap-3 rounded-xl border p-4 sm:flex-row sm:items-center sm:justify-between"><div><p className="font-semibold">{record.employeeName || '—'} · {record.schoolName || '—'}</p><p className="text-sm text-muted-foreground">{record.year} · {record.subject || '—'}</p><Badge variant={record.status === 'approved' ? 'default' : 'secondary'}>{record.status === 'approved' ? 'Finally approved' : 'Awaiting ' + (record.status || 'branch').replace('_', ' ')}</Badge></div><Button variant="outline" onClick={() => openRecord(record)}>{labels.view}</Button></div>)}</CardContent></Card>
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {[
+        { label: 'Total ACR records', value: records.length, note: 'All reporting years' },
+        { label: 'Awaiting review', value: records.filter(record => record.status !== 'approved').length, note: 'In workflow' },
+        { label: 'Finally approved', value: records.filter(record => record.status === 'approved').length, note: 'Completed records' },
+        { label: 'Average score', value: records.length ? Math.round(records.reduce((sum, record) => sum + scoreForRecord(record), 0) / records.length) + '/100' : '—', note: 'Based on entered criteria' },
+      ].map(item => <Card key={item.label}><CardContent className="p-4"><div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold text-muted-foreground">{item.label}</p><BarChart3 className="h-4 w-4 text-violet-500" /></div><p className="mt-2 text-2xl font-black">{item.value}</p><p className="text-xs text-muted-foreground">{item.note}</p></CardContent></Card>)}
+    </section>
+    <Card>
+      <CardHeader className="gap-3">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div><CardTitle>{labels.list} & Staff Performance Register</CardTitle><CardDescription>Search, filter, review workflow status, export records and inspect approval history.</CardDescription></div>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={exportRecords} disabled={filteredRecords.length === 0}><Download className="mr-2 h-4 w-4" />Export CSV</Button>
+            <Button variant="outline" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Print register</Button>
+          </div>
+        </div>
+        <div className="grid gap-2 md:grid-cols-[1fr_220px]">
+          <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={recordSearch} onChange={e => setRecordSearch(e.target.value)} placeholder="Search employee, institution, subject or year..." /></div>
+          <Select value={statusFilter} onValueChange={setStatusFilter}><SelectTrigger><SelectValue placeholder="Filter workflow status" /></SelectTrigger><SelectContent>
+            <SelectItem value="all">All workflow statuses</SelectItem>
+            <SelectItem value="branch">Branch draft / review</SelectItem>
+            <SelectItem value="principal">Awaiting Principal</SelectItem>
+            <SelectItem value="assistant_director">Awaiting Assistant Director</SelectItem>
+            <SelectItem value="secretary">Awaiting Secretary Education</SelectItem>
+            <SelectItem value="approved">Finally approved</SelectItem>
+          </SelectContent></Select>
+        </div>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {filteredRecords.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{records.length ? 'No records match these filters.' : labels.empty}</p> : filteredRecords.map(record => {
+          const recordScore = scoreForRecord(record);
+          const completedCriteria = (record.form?.scores || []).filter((value: string) => value !== '' && value !== null && value !== undefined).length;
+          return <div key={record.id} className="rounded-xl border p-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2"><p className="font-bold">{record.employeeName || '—'}</p><Badge variant={record.status === 'approved' ? 'default' : 'secondary'}>{record.status === 'approved' ? 'Finally approved' : 'Awaiting ' + (record.status || 'branch').replace('_', ' ')}</Badge></div>
+                <p className="text-sm text-muted-foreground">{record.schoolName || '—'} · {record.year || '—'} · {record.subject || 'No subject listed'}</p>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>Score: <strong className="text-foreground">{recordScore}/100</strong></span><span>Criteria completed: {completedCriteria}/20</span><span>Designation: {record.designation || '—'}</span></div>
+              </div>
+              <Button variant="outline" onClick={() => openRecord(record)}>{labels.view}</Button>
+            </div>
+            {!!record.history?.length && <details className="mt-3 border-t pt-3"><summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-semibold text-muted-foreground"><History className="h-4 w-4" />Approval & activity history ({record.history.length})</summary><ol className="mt-3 space-y-2 pl-5">{record.history.slice().reverse().map((entry: any, index: number) => <li key={index} className="list-decimal text-xs"><span className="font-semibold">{entry.action || 'Record updated'}</span><span className="text-muted-foreground"> · {entry.name || 'User'} · {entry.stage || 'stage'} · {entry.at ? new Date(entry.at).toLocaleString() : 'Time unavailable'}</span></li>)}</ol></details>}
+          </div>;
+        })}
+      </CardContent>
+    </Card>
   </main>;
 }
