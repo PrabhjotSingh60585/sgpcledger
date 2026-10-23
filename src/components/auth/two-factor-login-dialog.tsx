@@ -58,7 +58,6 @@ export function TwoFactorLoginDialog({
       setCode('');
       setErrorMessage(null);
       setGmailOtpSent(false);
-      setSessionOtp(null);
       setIsLiveSent(true);
     }
   }, [open, config?.email]);
