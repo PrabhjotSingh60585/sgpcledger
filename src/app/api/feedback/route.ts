@@ -1,6 +1,29 @@
 import { NextResponse } from 'next/server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 
+export async function GET(req: Request) {
+  try {
+    const token = req.headers.get('authorization')?.replace(/^Bearer\\s+/i, '').trim();
+    if (!token) return NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
+    const adminAuth = getAdminAuth();
+    const db = getAdminDb();
+    if (!adminAuth || !db) return NextResponse.json({ success: false, error: 'Feedback service unavailable.' }, { status: 503 });
+    const decoded = await adminAuth.verifyIdToken(token);
+    const profileDoc = await db.collection('users').doc(decoded.uid).get();
+    const profile = profileDoc.exists ? profileDoc.data() || {} : {};
+    const role = String(profile.role || profile.systemRole || '').toLowerCase().replace(/[\\s-]+/g, '_');
+    const portalByRole: Record<string, string> = { branch: 'institution', auditor: 'auditor', secretary_education: 'secretary_education', assistant_director: 'assistant_director', head_office: 'head_office', developer: 'developer', superadmin: 'developer', admin: 'head_office', executive: 'secretary_education' };
+    const isPrivilegedReviewer = ['developer', 'superadmin', 'admin'].includes(role);
+    const snapshot = await db.collection('staff_grievances').orderBy('createdAt', 'desc').limit(500).get();
+    const tickets = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+    const visible = tickets.filter((ticket: any) => ticket.staffUid === decoded.uid || (portalByRole[role] && ticket.targetPortal === portalByRole[role]) || (isPrivilegedReviewer && ticket.targetPortal));
+    return NextResponse.json({ success: true, tickets: visible }, { headers: { 'Cache-Control': 'no-store, max-age=0' } });
+  } catch (error: any) {
+    console.error('[Feedback GET] Failed:', error);
+    return NextResponse.json({ success: false, error: 'Could not load feedback tickets.' }, { status: 500 });
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '').trim();
