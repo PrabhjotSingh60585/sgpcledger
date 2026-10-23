@@ -213,25 +213,25 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     return 'Baba Ajapal Singh Khalsa Public School, Nabha';
   };
 
-  // Query Firebase Authentication immediately before PDF creation so deleted Auth users never remain marked as registered from stale Firestore data.
-  const refreshRegisteredStaffFromFirebase = async (records: Employee[]): Promise<Employee[]> => {
+  // Refresh live Firebase Auth status while retaining all staff records in the PDF.
+  const refreshStaffRegistrationStatus = async (records: Employee[]): Promise<Employee[]> => {
     const userIds = Array.from(new Set(records.map((emp) => String(emp.userId || '').trim()).filter(Boolean)));
-    if (!userIds.length) return [];
-    if (!currentUser) throw new Error('Please sign in again to refresh staff account status.');
-    const token = await currentUser.getIdToken(true);
-    const response = await fetch('/api/auth/staff-account-status', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ userIds }),
-      cache: 'no-store',
-    });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result?.error || 'Unable to refresh staff accounts from Firebase.');
-    const activeIds = new Set<string>(result.activeUserIds || []);
-    return records.filter((emp) => Boolean(emp.userId) && activeIds.has(String(emp.userId).trim()));
+    let activeIds = new Set<string>();
+    if (userIds.length) {
+      if (!currentUser) throw new Error('Please sign in again to refresh staff account status.');
+      const token = await currentUser.getIdToken(true);
+      const response = await fetch('/api/auth/staff-account-status', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ userIds }), cache: 'no-store',
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result?.error || 'Unable to refresh staff accounts from Firebase.');
+      activeIds = new Set<string>(result.activeUserIds || []);
+    }
+    return records.map((emp) => ({ ...emp, signupStatus: emp.userId && activeIds.has(String(emp.userId).trim()) ? 'Registered' : 'Not Registered' }));
   };
 
-  // 1. Bulk PDF Export (registered staff accounts verified against live Firebase Auth)
+  // 1. Bulk PDF Export (registered and unregistered staff; live Firebase status)
   const handleExportBulkPdf = async () => {
     const selectedEmployees =
       selectedEmployeeIds.size > 0
@@ -240,7 +240,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     setIsGenerating(true);
     let targetEmployees: Employee[] = [];
     try {
-      targetEmployees = await refreshRegisteredStaffFromFirebase(selectedEmployees);
+      targetEmployees = await refreshStaffRegistrationStatus(selectedEmployees);
     } catch (error: any) {
       setIsGenerating(false);
       toast({ variant: 'destructive', title: 'Firebase Refresh Failed', description: error?.message || 'Could not verify live staff accounts. No PDF was generated.' });
@@ -251,8 +251,8 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
       setIsGenerating(false);
       toast({
         variant: 'destructive',
-        title: 'No Registered Staff Accounts',
-        description: 'The PDF includes registered staff accounts only. No registered accounts match your current filters or selection.',
+        title: 'No Staff Records',
+        description: 'No staff records match your current filters or selection.',
       });
       return;
     }
@@ -395,17 +395,17 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     }
   };
 
-  // 2. Individual Printable Signup Slips — registered staff accounts only
+  // 2. Individual Printable Signup Slips — registered and unregistered staff
   const handlePrintIndividualSlips = async (employeesToPrint: Employee[]) => {
     let targetEmployees: Employee[] = [];
     try {
-      targetEmployees = await refreshRegisteredStaffFromFirebase(employeesToPrint);
+      targetEmployees = await refreshStaffRegistrationStatus(employeesToPrint);
     } catch (error: any) {
       toast({ variant: 'destructive', title: 'Firebase Refresh Failed', description: error?.message || 'Could not verify live staff accounts. No PDF was generated.' });
       return;
     }
     if (targetEmployees.length === 0) {
-      toast({ variant: 'destructive', title: 'No Active Registered Accounts', description: 'No selected staff have a currently existing Firebase Authentication account.' });
+      toast({ variant: 'destructive', title: 'No Staff Records', description: 'No staff records were selected for printing.' });
       return;
     }
 
