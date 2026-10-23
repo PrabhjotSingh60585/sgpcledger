@@ -130,7 +130,8 @@ export function AppSidebar() {
   const isAdmin = effectiveRole === 'admin';
   const isPrincipal = effectiveRole === 'principal';
   // Branch manager is an alias used by older/provisioned accounts; treat it exactly like Branch.
-  const isBranch = effectiveRole === 'branch' || String(effectiveRole) === 'branch_manager';
+  const normalizedEffectiveRole = String(effectiveRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+  const isBranch = ['branch', 'branch_manager', 'branch_head'].includes(normalizedEffectiveRole);
   const isExecutive = effectiveRole === 'executive';
   const isAssistantDirector = currentUserProfile?.role === 'assistant_director';
   const isHeadOffice = currentUserProfile?.role === 'head_office';
