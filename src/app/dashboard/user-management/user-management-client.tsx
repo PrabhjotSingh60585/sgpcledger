@@ -274,8 +274,9 @@ export function UserManagementClient() {
     return () => { cancelled = true; };
   }, [currentUser, directoryUserIds, refreshKey]);
 
-  const isAdmin = currentUserRole === 'admin';
-  const isBranch = currentUserRole === 'branch';
+  const normalizedRole = String(currentUserRole || currentUserProfile?.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+  const isAdmin = normalizedRole === 'admin' || normalizedRole === 'administrator';
+  const isBranch = ['branch', 'branch_manager', 'branch_head'].includes(normalizedRole);
 
   React.useEffect(() => {
     setBranchCode(currentUserProfile?.branchCode || '');
