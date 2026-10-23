@@ -168,8 +168,6 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
 
     const role = String(currentUserProfile?.role || currentUserRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
     const isBranchAccount = ['branch', 'branch_manager', 'branch_head'].includes(role);
-    const isRestrictedBabaBranch = String(currentUser?.email || currentUserProfile?.email || '').trim().toLowerCase() === 'babaajapalsingh@gmail.com';
-    if (isRestrictedBabaBranch && staffSlideForRoute === 'user_permissions') return true;
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
     const empId = currentUserProfile?.employeeId;
@@ -184,7 +182,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
         break;
       }
     }
-    if (override === false) return true;
+    if (override === false && !(isBranchAccount && staffSlideForRoute === 'user_permissions')) return true;
 
     // Admin's granular boundary caps mapped operational modules for both Branch and Staff.
     // Slide-only features use the explicit slide assignment above.
