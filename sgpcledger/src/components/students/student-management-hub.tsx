@@ -38,9 +38,13 @@ import { StudentPaymentQrDialog } from '@/components/fees/student-payment-qr-dia
 import { BulkOperationsDialog } from '@/components/fees/bulk-operations-dialog';
 import type { Student } from '@/lib/types';
 import { generateStudentAccessCode } from '@/lib/student-access-code';
+import { useToast } from '@/hooks/use-toast';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 export function StudentManagementHub() {
   const { students, classFees, currentUserRole, currentUser, currentUserProfile, employees, allUsers, updateStudentsBatch } = useData();
+  const { toast } = useToast();
 
   const [activeTab, setActiveTab] = React.useState<'matrix' | 'admission' | 'bulk-admission'>('matrix');
   const [selectedStudentId, setSelectedStudentId] = React.useState<string | null>(null);
@@ -136,6 +140,35 @@ export function StudentManagementHub() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Student Roster');
     XLSX.writeFile(wb, `Student_Roster_${new Date().toISOString().split('T')[0]}.xlsx`);
+  };
+
+  const handleExportAccessCodesPdf = () => {
+    const rows = filteredStudents.filter((student) => student.studentAccessCode);
+    if (!rows.length) {
+      toast({ title: 'No Access Codes', description: 'Generate access codes before downloading the PDF.' });
+      return;
+    }
+
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
+    doc.setFontSize(16);
+    doc.text('Student Portal Access Codes', 40, 42);
+    doc.setFontSize(9);
+    doc.text(`Generated ${new Date().toLocaleDateString()} • ${rows.length} students`, 40, 60);
+    autoTable(doc, {
+      startY: 76,
+      head: [['Admission No.', 'Student Name', 'Class', 'Access Code']],
+      body: rows.map((student) => [
+        student.admissionNo || '',
+        student.name || '',
+        classFees?.find((cf) => cf.id === student.classId)?.name || 'N/A',
+        student.studentAccessCode || '',
+      ]),
+      styles: { fontSize: 8, cellPadding: 6, overflow: 'linebreak' },
+      headStyles: { fillColor: [15, 23, 42] },
+      columnStyles: { 3: { cellWidth: 170 } },
+      margin: { left: 40, right: 40 },
+    });
+    doc.save(`Student_Access_Codes_${new Date().toISOString().slice(0, 10)}.pdf`);
   };
 
   const handleGenerateMissingAccessCodes = async () => {
@@ -377,6 +410,15 @@ export function StudentManagementHub() {
                 className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-slate-200 text-slate-700 hover:bg-slate-100"
               >
                 <Download className="h-3.5 w-3.5 text-sky-600" /> Export Excel
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportAccessCodesPdf}
+                disabled={!filteredStudents.some((student) => student.studentAccessCode)}
+                className="h-9 rounded-xl font-bold text-xs uppercase gap-2 border-rose-200 text-rose-700 hover:bg-rose-50"
+              >
+                <Download className="h-3.5 w-3.5" /> Access Codes PDF
               </Button>
               <Button
                 variant="outline"
