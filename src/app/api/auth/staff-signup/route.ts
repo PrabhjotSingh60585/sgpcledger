@@ -202,6 +202,10 @@ export async function GET(req: Request) {
 
     const data = employeeDoc.data();
 
+    if (data.signupCodeConsumed === true || data.signupRedeemedAt || data.signupRedeemedBy) {
+      return NextResponse.json({ success: false, error: 'This signup code has already been used and cannot be reused, even if the linked account was later deleted. Contact your Branch Administrator for a new code.', isRedeemed: true }, { status: 409 });
+    }
+
     if (data.status && data.status.toLowerCase() === 'inactive') {
       return NextResponse.json(
         { success: false, error: 'This staff record is currently inactive.' },
@@ -348,6 +352,11 @@ export async function POST(req: Request) {
     const employeeData = employeeDoc.data();
     const employeeId = employeeDoc.id;
 
+    // A redeemed code is permanently consumed. Deleting an account must not reset this flag.
+    if (employeeData.signupCodeConsumed === true || employeeData.signupRedeemedAt || employeeData.signupRedeemedBy) {
+      return NextResponse.json({ success: false, error: 'This signup code has already been used and cannot be reused, even if the linked account was later deleted. Contact your Branch Administrator for a new code.' }, { status: 409 });
+    }
+
     // Check status
     if (employeeData.status && employeeData.status.toLowerCase() === 'inactive') {
       return NextResponse.json(
@@ -450,6 +459,9 @@ export async function POST(req: Request) {
         throw new Error('Staff record no longer exists.');
       }
       const latestEmp = latestEmpSnap.data()!;
+      if (latestEmp.signupCodeConsumed === true || latestEmp.signupRedeemedAt || latestEmp.signupRedeemedBy || (latestEmp.userId && latestEmp.userId !== finalUid)) {
+        throw new Error('This signup code has already been redeemed and cannot be reused. Contact your Branch Administrator for a new code.');
+      }
       if (latestEmp.userId && latestEmp.userId !== finalUid) {
         const activeOwner = await checkActiveLinkedUser(adminDb, latestEmp.userId);
         if (activeOwner) {
@@ -463,6 +475,7 @@ export async function POST(req: Request) {
         userEmail: cleanEmail,
         hasUserAccount: true,
         signupStatus: 'Registered',
+        signupCodeConsumed: true,
         signupRedeemedAt: nowIso,
         signupRedeemedBy: finalUid,
         verificationStatus: 'verified',
