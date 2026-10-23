@@ -28,7 +28,6 @@ import {
   Settings2,
   FileCheck2,
   CalendarDays,
-  CalendarCheck,
   Target,
   Warehouse,
   ShieldCheck,
