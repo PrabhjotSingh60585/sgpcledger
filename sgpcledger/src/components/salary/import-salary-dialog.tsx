@@ -77,6 +77,7 @@ interface ParsedSalaryRow {
   breakDays: number;
   baseAmount: number;
   increment: number;
+  manualComponent?: { type: 'earning' | 'deduction' | 'increment'; name: string; value: number };
   proratedBasic: number;
   employerEpf: number;
   employerEsi: number;
@@ -185,6 +186,17 @@ export function ImportSalaryDialog({
   const today = new Date();
   const [month, setMonth] = React.useState<number>(today.getMonth() + 1);
   const [year, setYear] = React.useState<number>(today.getFullYear());
+  const availableYears = React.useMemo(() => {
+    const years = new Set<number>();
+    for (let y = 1990; y <= Math.max(2040, today.getFullYear() + 5); y++) years.add(y);
+    (salaries || []).forEach((salary) => { if (salary.year) years.add(Number(salary.year)); });
+    years.add(year);
+    return Array.from(years).filter(Number.isFinite).sort((a, b) => a - b);
+  }, [salaries, year, today]);
+
+  const [manualComponentType, setManualComponentType] = React.useState<'none' | 'earning' | 'deduction' | 'increment'>('none');
+  const [manualComponentName, setManualComponentName] = React.useState('');
+  const [manualComponentAmount, setManualComponentAmount] = React.useState('');
 
   // Historical Import Mode
   const [isHistoricalMode, setIsHistoricalMode] = React.useState<boolean>(initialMode === 'historical');
@@ -352,7 +364,6 @@ export function ImportSalaryDialog({
         throw new Error('No data rows found in the selected Excel file.');
       }
 
-      const totalDaysInMonth = new Date(year, month, 0).getDate();
       const rows: ParsedSalaryRow[] = [];
 
       rawData.forEach((row, idx) => {
@@ -400,6 +411,7 @@ export function ImportSalaryDialog({
           const numY = Number(rawYear);
           if (numY >= 1990 && numY <= 2040) rowYearVal = numY;
         }
+        const rowDaysInMonth = new Date(rowYearVal || year, (rowMonthVal || month), 0).getDate();
         const nameRaw =
           cleanRow.staffname ||
           cleanRow.employeename ||
@@ -449,7 +461,7 @@ export function ImportSalaryDialog({
         // Parse days: payable days strictly decreases by break days and lwp
         const rawTotalDays = cleanRow.totaldays || cleanRow.daysinmonth || cleanRow.monthdays;
         const rowTotalDays =
-          rawTotalDays && !isNaN(Number(rawTotalDays)) ? Number(rawTotalDays) : totalDaysInMonth;
+          rawTotalDays && !isNaN(Number(rawTotalDays)) ? Number(rawTotalDays) : rowDaysInMonth;
 
         const rawPayable = cleanRow.payabledays || cleanRow.daysworked || cleanRow.presentdays || cleanRow.days;
         const cl = Number(cleanRow.cl || 0);
@@ -484,7 +496,9 @@ export function ImportSalaryDialog({
 
         // Increment
         const rawInc = cleanRow.increment || cleanRow.inc || cleanRow.adj || cleanRow.adjustment;
-        const increment = rawInc !== '' && !isNaN(Number(rawInc)) ? Number(rawInc) : 0;
+        const sheetIncrement = rawInc !== '' && !isNaN(Number(rawInc)) ? Number(rawInc) : 0;
+        const manualAmount = Math.max(0, Number(manualComponentAmount) || 0);
+        const increment = sheetIncrement + (manualComponentType === 'increment' ? manualAmount : 0);
         const effectiveBase = baseAmount + increment;
 
         // Prorated Basic
@@ -502,6 +516,9 @@ export function ImportSalaryDialog({
             proratedBasic = effectiveBase;
           }
         }
+        if (manualComponentType === 'increment' && manualAmount > 0 && rawProrated !== '' && !isNaN(Number(rawProrated)) && payableDays === rowTotalDays) {
+          proratedBasic += manualAmount;
+        }
 
         // Allowances / Earnings
         let employerEpf = Number(cleanRow.employerepf || cleanRow.mgtepf || 0);
@@ -509,7 +526,7 @@ export function ImportSalaryDialog({
         const hra = Number(cleanRow.hra || 0);
         const da = Number(cleanRow.da || 0);
         const medicalAllowance = Number(cleanRow.medicalallowance || cleanRow.medical || 0);
-        const otherAllowances = Number(cleanRow.otherallowances || cleanRow.specialallowance || 0);
+        const otherAllowances = Number(cleanRow.otherallowances || cleanRow.specialallowance || 0) + (manualComponentType === 'earning' ? manualAmount : 0);
 
         // Deductions
         let epfDeduction = Number(cleanRow.employeeepf || cleanRow.epf || cleanRow.pf || 0);
@@ -517,7 +534,7 @@ export function ImportSalaryDialog({
         let tdsDeduction = Number(cleanRow.tds || cleanRow.tdsdeduction || cleanRow.tax || 0);
         const professionalTax = Number(cleanRow.professionaltax || cleanRow.pt || 0);
         const recovery = Number(cleanRow.recovery || cleanRow.advance || 0);
-        const otherDeductions = Number(cleanRow.otherdeductions || 0);
+        const otherDeductions = Number(cleanRow.otherdeductions || 0) + (manualComponentType === 'deduction' ? manualAmount : 0);
 
         // Auto-calculate missing values using standard formulas or structure
         const isMonthlyRent = matchedEmp?.calculationSource === 'Monthly Rent';
@@ -541,7 +558,9 @@ export function ImportSalaryDialog({
 
         // Gross Salary
         const rawGross = cleanRow.grosssalary || cleanRow.gross || cleanRow.grosspay;
-        let grossSalary = rawGross !== '' && !isNaN(Number(rawGross)) ? Number(rawGross) : 0;
+        let grossSalary = rawGross !== '' && !isNaN(Number(rawGross))
+          ? Number(rawGross) + (manualComponentType === 'earning' || manualComponentType === 'increment' ? manualAmount : 0)
+          : 0;
         if (!grossSalary) {
           grossSalary = Math.round(
             proratedBasic + employerEpf + employerEsi + hra + da + medicalAllowance + otherAllowances
@@ -550,8 +569,9 @@ export function ImportSalaryDialog({
 
         // Total Deductions
         const rawTotalDed = cleanRow.totaldeductions || cleanRow.totalded || cleanRow.deductions;
-        let totalDeductions =
-          rawTotalDed !== '' && !isNaN(Number(rawTotalDed)) ? Number(rawTotalDed) : 0;
+        let totalDeductions = rawTotalDed !== '' && !isNaN(Number(rawTotalDed))
+          ? Number(rawTotalDed) + (manualComponentType === 'deduction' ? manualAmount : 0)
+          : 0;
         if (!totalDeductions) {
           totalDeductions = Math.round(
             epfDeduction + esiDeduction + tdsDeduction + professionalTax + recovery + otherDeductions
@@ -560,7 +580,9 @@ export function ImportSalaryDialog({
 
         // Net Salary
         const rawNet = cleanRow.netpay || cleanRow.netsalary || cleanRow.net;
-        let netSalary = rawNet !== '' && !isNaN(Number(rawNet)) ? Number(rawNet) : 0;
+        let netSalary = rawNet !== '' && !isNaN(Number(rawNet))
+          ? Number(rawNet) + (manualComponentType === 'earning' || manualComponentType === 'increment' ? manualAmount : 0) - (manualComponentType === 'deduction' ? manualAmount : 0)
+          : 0;
         if (!netSalary) {
           netSalary = Math.round(grossSalary - totalDeductions);
         }
@@ -575,8 +597,8 @@ export function ImportSalaryDialog({
         if (baseAmount <= 0) {
           warnings.push('Basic Salary is ₹0.');
         }
-        if (payableDays > totalDaysInMonth) {
-          warnings.push(`Payable days (${payableDays}) exceeds month days (${totalDaysInMonth}).`);
+        if (payableDays > rowDaysInMonth) {
+          warnings.push(`Payable days (${payableDays}) exceeds month days (${rowDaysInMonth}).`);
         }
 
         rows.push({
@@ -592,13 +614,14 @@ export function ImportSalaryDialog({
           groupName,
           calculationSource,
           payableDays,
-          totalDays: totalDaysInMonth,
+          totalDays: rowDaysInMonth,
           cl,
           ml,
           lwp,
           breakDays,
           baseAmount,
           increment,
+          ...(manualComponentType !== 'none' && manualAmount > 0 ? { manualComponent: { type: manualComponentType, name: manualComponentName.trim() || (manualComponentType === 'earning' ? 'Manual Earning' : manualComponentType === 'deduction' ? 'Manual Deduction' : 'Manual Increment'), value: manualAmount } } : {}),
           proratedBasic,
           employerEpf,
           employerEsi,
@@ -1314,6 +1337,8 @@ export function ImportSalaryDialog({
     }
 
     const totalDaysInMonth = new Date(year, month, 0).getDate();
+    const manualAmount = Math.max(0, Number(manualComponentAmount) || 0);
+    const manualName = manualComponentName.trim();
     const rows: ParsedSalaryRow[] = filteredStaff.map((emp, idx) => {
       const base = Math.round(Number(emp.amount) || 25000);
       const isDailyWage = emp.calculationSource === 'Daily Wage';
@@ -1323,12 +1348,15 @@ export function ImportSalaryDialog({
       const epf = (!isRent && base > 0) ? Math.round(Math.min(base, 15000) * 0.12) : 0;
       // Employer ESI at 3.25%
       const esi = (!isRent && base <= 21000) ? Math.round(base * 0.0325) : 0;
-      const gross = prorated + epf + esi;
+      const manualEarning = manualComponentType === 'earning' ? manualAmount : 0;
+      const manualDeduction = manualComponentType === 'deduction' ? manualAmount : 0;
+      const increment = manualComponentType === 'increment' ? manualAmount : 0;
+      const gross = prorated + epf + esi + manualEarning + increment;
       const empEpf = epf;
       // Employee ESI at 0.75%
       const empEsi = (!isRent && base <= 21000) ? Math.round(base * 0.0075) : 0;
       const tds = isRent ? Math.round(base * 0.01) : 0;
-      const totalDed = empEpf + empEsi + tds;
+      const totalDed = empEpf + empEsi + tds + manualDeduction;
       const net = gross - totalDed;
 
       return {
@@ -1351,20 +1379,21 @@ export function ImportSalaryDialog({
         lwp: 0,
         breakDays: 0,
         baseAmount: base,
-        increment: 0,
+        increment,
+        ...(manualComponentType !== 'none' && manualAmount > 0 ? { manualComponent: { type: manualComponentType, name: manualName || (manualComponentType === 'earning' ? 'Manual Earning' : manualComponentType === 'deduction' ? 'Manual Deduction' : 'Manual Increment'), value: manualAmount } } : {}),
         proratedBasic: prorated,
         employerEpf: epf,
         employerEsi: esi,
         hra: 0,
         da: 0,
         medicalAllowance: 0,
-        otherAllowances: 0,
+        otherAllowances: manualEarning,
         epfDeduction: empEpf,
         esiDeduction: empEsi,
         tdsDeduction: tds,
         professionalTax: 0,
         recovery: 0,
-        otherDeductions: 0,
+        otherDeductions: manualDeduction,
         totalDeductions: totalDed,
         grossSalary: gross,
         netSalary: net,
@@ -1502,7 +1531,7 @@ export function ImportSalaryDialog({
               name: 'Special Allowance',
               isCustom: true,
               calculationType: 'Fixed',
-              value: row.otherAllowances,
+              value: Math.max(0, row.otherAllowances - (row.manualComponent?.type === 'earning' ? row.manualComponent.value : 0)),
               isAttendanceBased: false,
               isApplicable: true,
             });
@@ -1571,10 +1600,16 @@ export function ImportSalaryDialog({
               name: 'Other Deductions',
               isCustom: true,
               calculationType: 'Fixed',
-              value: row.otherDeductions,
+              value: Math.max(0, row.otherDeductions - (row.manualComponent?.type === 'deduction' ? row.manualComponent.value : 0)),
               isAttendanceBased: false,
               isApplicable: true,
             });
+          }
+          if (row.manualComponent?.type === 'earning') {
+            earningsList.push({ id: uuidv4(), name: row.manualComponent.name, isCustom: true, calculationType: 'Fixed', value: row.manualComponent.value, isAttendanceBased: false, isApplicable: true });
+          }
+          if (row.manualComponent?.type === 'deduction') {
+            deductionsList.push({ id: uuidv4(), name: row.manualComponent.name, isCustom: true, calculationType: 'Fixed', value: row.manualComponent.value, isAttendanceBased: false, isApplicable: true });
           }
 
           // Target month & year (supports per-row month/year from Excel for multi-period historical sheets)
@@ -1904,7 +1939,7 @@ export function ImportSalaryDialog({
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl shadow-xl font-bold">
-                      {[2024, 2025, 2026, 2027].map((y) => (
+                  {availableYears.map((y) => (
                         <SelectItem key={y} value={String(y)}>
                           {y}
                         </SelectItem>
@@ -1912,6 +1947,30 @@ export function ImportSalaryDialog({
                     </SelectContent>
                   </Select>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider">Manual Salary Component</Label>
+                  <Select value={manualComponentType} onValueChange={(v: 'none' | 'earning' | 'deduction' | 'increment') => setManualComponentType(v)}>
+                    <SelectTrigger className="h-10 bg-white"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">No manual component</SelectItem>
+                      <SelectItem value="earning">Additional earning</SelectItem>
+                      <SelectItem value="deduction">Additional deduction</SelectItem>
+                      <SelectItem value="increment">Increment</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider">Component Name</Label>
+                  <Input value={manualComponentName} onChange={(e) => setManualComponentName(e.target.value)} placeholder="e.g. Special allowance" className="h-10 bg-white" disabled={manualComponentType === 'none'} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-[10px] font-black uppercase tracking-wider">Monthly Amount (₹)</Label>
+                  <Input value={manualComponentAmount} onChange={(e) => setManualComponentAmount(e.target.value)} type="number" min="0" placeholder="0" className="h-10 bg-white" disabled={manualComponentType === 'none'} />
+                </div>
+                <div className="self-end text-[10px] text-amber-900">Applied to each pre-loaded staff row.</div>
               </div>
 
               {/* Direct Actions: Pre-Load vs Download */}
