@@ -204,7 +204,7 @@ export function AppSidebar() {
     } else {
       // Collapse all groups
       const allCollapsed: Record<string, boolean> = {};
-      navGroups.forEach(g => {
+      organizedNavGroups.forEach(g => {
         allCollapsed[g.label] = true;
       });
       setCollapsedGroups(allCollapsed);
@@ -746,6 +746,54 @@ export function AppSidebar() {
     },
   ];
 
+  // Present operational slides in smaller, task-focused groups while preserving
+  // each slide's existing permissions, labels, links, and nested sub-items.
+  const allOperationalItems = navGroups.flatMap(group => group.items);
+  const organizedNavGroups = [
+    ...(isAdmin ? [{
+      label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ' : 'BRANCH OVERSIGHT',
+      items: allOperationalItems.filter(item => ['/dashboard?tab=approvals', '/dashboard?tab=data-access'].includes(item.href)),
+    }] : []),
+    {
+      label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
+      items: allOperationalItems.filter(item => [
+        '/dashboard/salary', '/dashboard/leaves', '/dashboard/user-management',
+        '/dashboard/staff-documents', '/dashboard/acr',
+      ].includes(item.href)),
+    },
+    {
+      label: isPunjabi ? 'ਵਿੱਤ ਅਤੇ ਬੈਂਕਿੰਗ' : 'FINANCE & BANKING',
+      items: allOperationalItems.filter(item => [
+        '/dashboard/accounts', '/dashboard/banking', '/dashboard/advances',
+        '/dashboard/fee-management', '/dashboard/budgets', '/dashboard/grant',
+      ].includes(item.href)),
+    },
+    {
+      label: isPunjabi ? 'ਖਰੀਦ ਅਤੇ ਸੰਪਤੀ ਪ੍ਰਬੰਧਨ' : 'PURCHASE & ASSET MANAGEMENT',
+      items: allOperationalItems.filter(item => [
+        '/dashboard/bill-management', '/dashboard/inventory', '/dashboard/fleet',
+      ].includes(item.href)),
+    },
+    {
+      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ ਅਤੇ ਅਧਿਆਪਨ' : 'ACADEMIC PLANNING & TEACHING',
+      items: allOperationalItems.filter(item => [
+        '/dashboard/timetable', '/dashboard/academic-planner',
+      ].includes(item.href)),
+    },
+    {
+      label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਸਕੂਲ ਸੇਵਾਵਾਂ' : 'STUDENTS & SCHOOL SERVICES',
+      items: allOperationalItems.filter(item => [
+        '/dashboard/student-management', '/dashboard/student-ranking', '/dashboard/id-cards',
+      ].includes(item.href)),
+    },
+    {
+      label: isPunjabi ? 'ਪ੍ਰਸ਼ਾਸਨ, ਸੰਚਾਰ ਅਤੇ ਰਿਪੋਰਟਾਂ' : 'ADMINISTRATION, COMMUNICATION & REPORTS',
+      items: allOperationalItems.filter(item => [
+        '/dashboard/dispatch', '/dashboard/feedback', '/dashboard/workflows', '/dashboard/reports',
+      ].includes(item.href)),
+    },
+  ].filter(group => group.items.length > 0);
+
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {
     // Branch accounts must not inherit the admin-only Workflows slide through
     // the branch operational access defaults below.
@@ -1016,12 +1064,12 @@ export function AppSidebar() {
               <span>{isAllGroupsCollapsed ? (isPunjabi ? 'ਸਾਰੇ ਗਰੁੱਪ ਖੋਲ੍ਹੋ' : 'Expand All Slides') : (isPunjabi ? 'ਸਾਰੇ ਗਰੁੱਪ ਸਮੇਟੋ' : 'Collapse All Slides')}</span>
             </span>
             <Badge variant="outline" className="text-[8px] font-bold border-white/10 bg-white/5 text-white/50 px-1.5 py-0 h-4">
-              {navGroups.length}
+              {organizedNavGroups.length}
             </Badge>
           </Button>
         </div>
 
-        {navGroups.map((group) => {
+        {organizedNavGroups.map((group) => {
           const visibleItems = group.items.map(renderItem).filter(Boolean);
           if (visibleItems.length === 0) return null;
           const isCollapsed = Boolean(collapsedGroups[group.label]);
