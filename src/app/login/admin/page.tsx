@@ -221,9 +221,9 @@ export default function AdminLoginPage() {
               <div className="text-center space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 text-indigo-400 text-[10px] font-black uppercase tracking-[2px]">
                   <ShieldCheck className="h-3 w-3" />
-                  <span>Admin Clearance Portal</span>
+                  <span>Auditor Portal</span>
                 </div>
-                <h1 className="text-3xl font-black text-white tracking-tight">Admin Clearance</h1>
+                <h1 className="text-3xl font-black text-white tracking-tight">Auditor Login</h1>
                 <p className="text-white/40 text-xs font-semibold leading-relaxed">
                   Verify Branch Data · Manage Users · Audit All Modules
                 </p>
@@ -339,7 +339,7 @@ export default function AdminLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
-          SGPC Ledger ERP · Admin Clearance
+          SGPC Ledger · Auditor Portal
         </p>
       </div>
 
