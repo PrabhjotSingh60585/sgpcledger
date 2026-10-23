@@ -113,6 +113,7 @@ export function FeedbackGrievanceClient() {
 
   // Form states
   const [ticketType, setTicketType] = React.useState<'Grievance' | 'Feedback' | 'Workplace Query' | 'Payroll Inquiry' | 'Suggestion'>('Grievance');
+  const [targetPortal, setTargetPortal] = React.useState<string>('institution');
   const [ticketCategory, setTicketCategory] = React.useState<GrievanceTicket['category']>('Salary & Allowances');
   const [priority, setPriority] = React.useState<'Normal' | 'Urgent' | 'Critical'>('Normal');
   const [subject, setSubject] = React.useState<string>('');
@@ -192,6 +193,7 @@ export function FeedbackGrievanceClient() {
         staffEmployeeId: isAnonymous ? null : (staffEmpId || null),
         branchId: currentUserProfile?.branchId || currentUserProfile?.branchCode || 'HEAD_OFFICE',
         branchName,
+        targetPortal,
       };
 
       let successTicketNo = '';
@@ -236,9 +238,10 @@ export function FeedbackGrievanceClient() {
         successTicketNo = ticketNumber;
       }
 
+      const portalLabels: Record<string, string> = { institution: 'Institution / Branch', auditor: 'Auditor', secretary_education: 'Secretary Education', assistant_director: 'Assistant Director', head_office: 'Head Office', developer: 'Developer' };
       toast({
         title: 'Grievance / Feedback Registered',
-        description: `Ticket ${successTicketNo} dispatched to the Central Governance & HR Committee.`,
+        description: `Ticket ${successTicketNo} routed to ${portalLabels[targetPortal] || 'the selected portal'}.`,
       });
 
       // Reset form
@@ -451,12 +454,27 @@ export function FeedbackGrievanceClient() {
                     Submit Workplace Grievance or Constructive Feedback
                   </CardTitle>
                   <CardDescription className="text-xs">
-                    Your submission will be immediately routed to the Head Office Administrative Redressal Committee.
+                    Select the appropriate institutional portal. Your ticket will be routed to that portal for review.
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-6 md:p-8 space-y-6">
                   <form onSubmit={handleSubmit} className="space-y-6">
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                      {/* Destination portal */}
+                      <div className="space-y-2">
+                        <Label className="text-xs font-black uppercase text-slate-700 dark:text-slate-300">Send To Portal</Label>
+                        <Select value={targetPortal} onValueChange={setTargetPortal}>
+                          <SelectTrigger className="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-bold text-xs"><SelectValue placeholder="Choose receiving portal" /></SelectTrigger>
+                          <SelectContent className="rounded-xl shadow-xl">
+                            <SelectItem value="institution">Institution / Branch</SelectItem>
+                            <SelectItem value="auditor">Auditor</SelectItem>
+                            <SelectItem value="secretary_education">Secretary Education</SelectItem>
+                            <SelectItem value="assistant_director">Assistant Director</SelectItem>
+                            <SelectItem value="head_office">Head Office</SelectItem>
+                            <SelectItem value="developer">Developer</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                       {/* Type */}
                       <div className="space-y-2">
                         <Label className="text-xs font-black uppercase text-slate-700 dark:text-slate-300">
