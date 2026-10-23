@@ -806,7 +806,7 @@ export function AppSidebar() {
     // only for an explicitly identified Internal Auditor account.
     if (isAuditorAdmin && featureId && featureId !== 'user_permissions') return null;
     if (isAuditorAdmin && ['/dashboard/bills-approval', '/dashboard/reports/salary-audit'].includes(href)) return null;
-    if (cleanEmail === 'babaajapalsingh@gmail.com' && (href === '/dashboard/user-management' || featureId === 'user_permissions')) return null;
+    if (!isBranch && cleanEmail === 'babaajapalsingh@gmail.com' && (href === '/dashboard/user-management' || featureId === 'user_permissions')) return null;
     const uid = currentUser?.uid || currentUserProfile?.uid;
     const linkedEmpId = (currentUserProfile as any)?.linkedEmployeeDocId;
     const empId = currentUserProfile?.employeeId;
@@ -823,16 +823,17 @@ export function AppSidebar() {
     }
 
     // 1. Explicit per-user override takes precedence if configured, but cannot breach Admin branch boundary
-    if (override === false) return null;
+    // Keep Users & Access visible in the Branch portal; other explicitly revoked slides remain hidden.
+    if (override === false && !(isBranch && featureId === 'user_permissions')) return null;
 
     // Check if slide visibility is turned off via Keyboard Command Center switch
     const matchingShortcut = (keyboardShortcuts || []).find((sc: any) => sc.path === href || (href.split('?')[0] && sc.path === href.split('?')[0]));
-    // A Branch with an explicit Staff Users / User Permissions grant must retain
-    // access to the delegation screen even if an unrelated shortcut toggle is off.
+    // Users & Access must remain visible in the Branch portal even if a shortcut
+    // toggle or stale per-user override was configured separately.
     if (
       matchingShortcut &&
       matchingShortcut.disabled &&
-      !(featureId === 'user_permissions' && isBranch && override === true)
+      !(featureId === 'user_permissions' && isBranch)
     ) {
       return null;
     }
