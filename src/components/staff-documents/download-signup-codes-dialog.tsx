@@ -24,7 +24,7 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { format } from 'date-fns';
 import { generateSecurePdf } from '@/lib/secure-export';
-import { firestore } from '@/firebase/firebase';
+import { auth, firestore } from '@/firebase/firebase';
 import type { Employee } from '@/lib/types';
 import { ensureEmployeeSignupCodes, extractBranchPrefix } from '@/lib/staff-signup-codes';
 
@@ -218,8 +218,10 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     const userIds = Array.from(new Set(records.map((emp) => String(emp.userId || '').trim()).filter(Boolean)));
     let activeIds = new Set<string>();
     if (userIds.length) {
-      if (!currentUser) throw new Error('Please sign in again to refresh staff account status.');
-      const token = await currentUser.getIdToken(true);
+      const firebaseUser = auth.currentUser;
+      if (!firebaseUser) throw new Error('Your Firebase session has expired. Sign in again, then refresh the PDF.');
+      const token = await firebaseUser.getIdToken(true);
+      if (token.split('.').length !== 3) throw new Error('Firebase did not return a valid ID token. Sign in again and retry.');
       const response = await fetch('/api/auth/staff-account-status', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ userIds }), cache: 'no-store',
