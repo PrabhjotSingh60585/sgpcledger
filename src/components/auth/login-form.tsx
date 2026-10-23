@@ -861,7 +861,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
                     <Building2 className="h-7 w-7" />
                   </div>
                   <Badge className="bg-amber-500 text-slate-950 font-black text-[10px] uppercase px-3 py-1 rounded-full border-none">
-                    Branch Level
+                    Institutional Access
                   </Badge>
                 </div>
                 <div>
@@ -875,7 +875,7 @@ export function LoginForm({ selectedRole }: { selectedRole: RolePortalType }) {
               </div>
 
               <div className="pt-6 flex items-center justify-between border-t border-slate-100 dark:border-slate-800 mt-4">
-                <span className="text-[11px] font-bold text-slate-500">Branch Accounts & Cashiers</span>
+                <span className="text-[11px] font-bold text-slate-500">Institution Accounts & Cashiers</span>
                 <Button
                   size="sm"
                   className="h-10 px-4 rounded-xl font-black text-[10px] uppercase tracking-wider bg-amber-500 hover:bg-amber-400 text-slate-950 group-hover:gap-2 transition-all shadow-md"
