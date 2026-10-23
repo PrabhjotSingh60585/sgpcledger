@@ -105,7 +105,7 @@ export default function BranchLoginPage() {
       const offRes = await verifyOfflineCredentials(cleanEmail, password);
       if (offRes.success && offRes.profile) {
         if (offRes.profile.role !== 'branch') {
-          toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This is the Institution Portal portal only.' });
+          toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This is the Institution Portal only.' });
           setIsSubmitting(false);
           return;
         }
