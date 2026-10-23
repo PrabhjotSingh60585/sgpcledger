@@ -226,40 +226,18 @@ export function Header() {
                     </Badge>
                 </Button>
 
-                {/* QUICK SHORTCUT NAVIGATION: desktop display + help desk */}
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button
-                            variant="outline"
-                            className="h-10 rounded-2xl border border-primary/20 bg-card px-3 gap-2 text-slate-700 dark:text-slate-200"
-                            title="Shortcut Navigation"
-                            aria-label="Shortcut Navigation"
-                        >
-                            <Zap className="h-4 w-4 text-primary" />
-                            <span className="hidden lg:inline text-[10px] font-black uppercase tracking-wide">Shortcuts</span>
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-64 mt-3 rounded-2xl shadow-2xl p-2">
-                        <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Shortcut Navigation</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            onSelect={(event) => {
-                                event.preventDefault();
-                                toggleFullScreen();
-                            }}
-                            className="cursor-pointer rounded-xl h-10 px-3"
-                        >
-                            {isFullscreen ? <Minimize className="mr-3 h-4 w-4 text-primary" /> : <Maximize2 className="mr-3 h-4 w-4 text-primary" />}
-                            <span className="font-bold text-xs">{isFullscreen ? 'Exit Desktop Full Screen' : 'Desktop / Full Screen'}</span>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                            <Link href="/dashboard/help" className="flex items-center w-full">
-                                <HelpCircle className="mr-3 h-4 w-4 text-sky-500" />
-                                <span className="font-bold text-xs">Help Desk & User Manual</span>
-                            </Link>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                {(isAdmin || currentUserRole === 'branch' || hasPermission('canAccessSettings', currentUserRole, currentUserProfile?.assignedDuties)) && (
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        asChild
+                        className="h-10 w-10 rounded-2xl border border-primary/20 bg-card text-slate-700 hover:bg-primary/10 dark:text-slate-200"
+                        title="Settings"
+                        aria-label="Settings"
+                    >
+                        <Link href="/dashboard/settings"><Settings className="h-4 w-4 text-primary" /></Link>
+                    </Button>
+                )}
 
                 {/* 5c. REFRESH SLIDE — clears cache and re-fetches all data on this slide */}
                 <Button
@@ -462,15 +440,6 @@ export function Header() {
                                         <Link href="/dashboard/reports" className="flex items-center w-full">
                                             <FileText className="mr-3 h-4 w-4 text-sky-500" />
                                             <span className="font-black uppercase text-[10px] tracking-wider">Audit Reports Hub</span>
-                                        </Link>
-                                    </DropdownMenuItem>
-                                  )}
-
-                                  {(isAdmin || currentUserRole === 'branch' || hasPermission('canAccessSettings', currentUserRole, currentUserProfile?.assignedDuties)) && (
-                                    <DropdownMenuItem asChild className="cursor-pointer rounded-xl h-10 px-3">
-                                        <Link href="/dashboard/settings" className="flex items-center w-full">
-                                            <Settings className="mr-3 h-4 w-4 text-slate-500" />
-                                            <span className="font-black uppercase text-[10px] tracking-wider">System Configuration</span>
                                         </Link>
                                     </DropdownMenuItem>
                                   )}

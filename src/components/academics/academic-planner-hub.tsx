@@ -183,17 +183,17 @@ export function AcademicPlannerHub() {
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-gradient-to-r from-blue-900/40 via-indigo-900/30 to-slate-900/40 border border-white/10 backdrop-blur-xl shadow-2xl">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-gradient-to-r from-blue-50 via-white to-indigo-50 border border-slate-200 shadow-sm">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-2xl bg-blue-500/20 text-blue-400 border border-blue-500/30">
+            <div className="p-2.5 rounded-2xl bg-blue-500/20 text-blue-700 border border-blue-500/30">
               <Target className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-black tracking-tight text-white">
+              <h1 className="text-2xl font-black tracking-tight text-slate-900">
                 {isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ ਅਤੇ ਸਿਲੇਬਸ ਪ੍ਰਬੰਧਨ' : 'Academic Planner & Syllabus Control'}
               </h1>
-              <p className="text-xs text-white/60 font-medium">
+              <p className="text-xs text-slate-500 font-medium">
                 {isPunjabi
                   ? 'ਜਮਾਤ-ਵਾਰ ਸਿਲੇਬਸ ਵੰਡ, ਪਾਠ ਯੋਜਨਾਵਾਂ, ਅਤੇ ਅਧਿਆਪਕ ਤਬਦੀਲੀ ਹੈਂਡਓਵਰ'
                   : 'Curriculum pacing, daily teacher lesson diary, learning outcomes, and substitute handover'}
@@ -205,7 +205,7 @@ export function AcademicPlannerHub() {
         <div className="flex items-center gap-2.5">
           <Button
             onClick={() => setIsAiLessonDialogOpen(true)}
-            className="rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/20 border border-white/10"
+            className="rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-500/20 border border-purple-200"
           >
             <Bot className="h-4 w-4 mr-1.5" />
             {isPunjabi ? 'AI ਪਾਠ ਯੋਜਨਾ ਬਣਾਓ' : 'AI Lesson Generator'}
@@ -222,14 +222,14 @@ export function AcademicPlannerHub() {
 
       {/* KPI Overview Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="rounded-3xl border-white/10 bg-slate-900/50 backdrop-blur-md shadow-lg">
+        <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md shadow-lg">
           <CardHeader className="pb-2">
-            <CardDescription className="text-white/60 text-xs font-semibold">
+            <CardDescription className="text-slate-500 text-xs font-semibold">
               {isPunjabi ? 'ਕੁੱਲ ਸਿਲੇਬਸ ਮੁਕੰਮਲਤਾ' : 'Curriculum Completed'}
             </CardDescription>
-            <CardTitle className="text-3xl font-black text-white flex items-center justify-between">
+            <CardTitle className="text-3xl font-black text-slate-900 flex items-center justify-between">
               {syllabusProgress}%
-              <BarChart3 className="h-6 w-6 text-blue-400" />
+              <BarChart3 className="h-6 w-6 text-blue-700" />
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -239,61 +239,61 @@ export function AcademicPlannerHub() {
                 style={{ width: `${syllabusProgress}%` }}
               />
             </div>
-            <p className="text-[11px] text-white/50 mt-2">
+            <p className="text-[11px] text-slate-500 mt-2">
               {totalCompletedHours} of {totalPlannedHours} planned hours taught
             </p>
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl border-white/10 bg-slate-900/50 backdrop-blur-md shadow-lg">
+        <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md shadow-lg">
           <CardHeader className="pb-2">
-            <CardDescription className="text-white/60 text-xs font-semibold">
+            <CardDescription className="text-slate-500 text-xs font-semibold">
               {isPunjabi ? 'ਸਰਗਰਮ ਅਧਿਆਇ' : 'Active Chapters'}
             </CardDescription>
-            <CardTitle className="text-3xl font-black text-white flex items-center justify-between">
+            <CardTitle className="text-3xl font-black text-slate-900 flex items-center justify-between">
               {chapters.length}
-              <BookOpen className="h-6 w-6 text-indigo-400" />
+              <BookOpen className="h-6 w-6 text-indigo-700" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-[11px] text-white/50">Across all registered classes & subjects</p>
+            <p className="text-[11px] text-slate-500">Across all registered classes & subjects</p>
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl border-white/10 bg-slate-900/50 backdrop-blur-md shadow-lg">
+        <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md shadow-lg">
           <CardHeader className="pb-2">
-            <CardDescription className="text-white/60 text-xs font-semibold">
+            <CardDescription className="text-slate-500 text-xs font-semibold">
               {isPunjabi ? 'ਦਰਜ ਪਾਠ ਯੋਜਨਾਵਾਂ' : 'Daily Lesson Plans'}
             </CardDescription>
-            <CardTitle className="text-3xl font-black text-white flex items-center justify-between">
+            <CardTitle className="text-3xl font-black text-slate-900 flex items-center justify-between">
               {lessonPlans.length}
-              <CalendarDays className="h-6 w-6 text-emerald-400" />
+              <CalendarDays className="h-6 w-6 text-emerald-700" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-[11px] text-emerald-400 font-medium">Logged & verified by teachers</p>
+            <p className="text-[11px] text-emerald-700 font-medium">Logged & verified by teachers</p>
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl border-white/10 bg-slate-900/50 backdrop-blur-md shadow-lg">
+        <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md shadow-lg">
           <CardHeader className="pb-2">
-            <CardDescription className="text-white/60 text-xs font-semibold">
+            <CardDescription className="text-slate-500 text-xs font-semibold">
               {isPunjabi ? 'ਤਬਦੀਲ ਅਧਿਆਪਕ ਹੈਂਡਓਵਰ' : 'Substitute Handovers'}
             </CardDescription>
-            <CardTitle className="text-3xl font-black text-white flex items-center justify-between">
+            <CardTitle className="text-3xl font-black text-slate-900 flex items-center justify-between">
               {lessonPlans.filter((lp) => lp.status === 'Handed Over').length}
-              <UserCheck className="h-6 w-6 text-amber-400" />
+              <UserCheck className="h-6 w-6 text-amber-700" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-[11px] text-amber-400 font-medium">Seamless coverage during staff leave</p>
+            <p className="text-[11px] text-amber-700 font-medium">Seamless coverage during staff leave</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Main Tabbed Interface */}
       <Tabs defaultValue="syllabus" className="w-full">
-        <TabsList className="bg-slate-900/60 p-1.5 rounded-2xl border border-white/10 backdrop-blur-md flex flex-wrap gap-1">
+        <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 backdrop-blur-md flex flex-wrap gap-1">
           <TabsTrigger
             value="syllabus"
             className="rounded-xl data-[state=active]:bg-blue-600 data-[state=active]:text-white font-bold text-xs"
@@ -320,23 +320,23 @@ export function AcademicPlannerHub() {
         {/* Tab 1: Syllabus Distribution */}
         <TabsContent value="syllabus" className="space-y-4 mt-4">
           {/* Controls Bar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-900/40 border border-white/10 backdrop-blur-md">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 backdrop-blur-md">
             <div className="relative w-full sm:w-72">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-white/40" />
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <Input
                 placeholder={isPunjabi ? 'ਅਧਿਆਇ ਜਾਂ ਵਿਸ਼ਾ ਖੋਜੋ...' : 'Search chapter or subject...'}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 bg-slate-800/60 border-white/10 rounded-xl text-xs text-white"
+                className="pl-9 bg-white border-slate-200 rounded-xl text-xs text-slate-900"
               />
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <span className="text-xs text-white/50 font-medium">Class:</span>
+              <span className="text-xs text-slate-500 font-medium">Class:</span>
               <select
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
-                className="bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white px-3 py-1.5 outline-none font-bold"
+                className="bg-white border border-slate-200 rounded-xl text-xs text-slate-900 px-3 py-1.5 outline-none font-bold"
               >
                 <option value="all">All Classes ({availableClasses.length})</option>
                 {availableClasses.map((cls) => (
@@ -358,19 +358,19 @@ export function AcademicPlannerHub() {
               return (
                 <Card
                   key={ch.id}
-                  className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md shadow-xl hover:border-blue-500/40 transition-all flex flex-col justify-between"
+                  className="rounded-3xl border-slate-200 bg-white backdrop-blur-md shadow-xl hover:border-blue-500/40 transition-all flex flex-col justify-between"
                 >
                   <CardHeader className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <Badge className="bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] font-bold">
+                      <Badge className="bg-blue-500/20 text-blue-700 border border-blue-500/30 text-[10px] font-bold">
                         {ch.className} • Ch {ch.chapterNumber}
                       </Badge>
                       <Badge
                         variant="outline"
                         className={`text-[10px] font-bold ${
                           ch.status === 'published'
-                            ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
-                            : 'text-amber-400 border-amber-500/30 bg-amber-500/10'
+                            ? 'text-emerald-700 border-emerald-500/30 bg-emerald-500/10'
+                            : 'text-amber-700 border-amber-500/30 bg-amber-500/10'
                         }`}
                       >
                         {ch.status.toUpperCase()}
@@ -378,35 +378,35 @@ export function AcademicPlannerHub() {
                     </div>
 
                     <div>
-                      <CardTitle className="text-base font-black text-white leading-tight">
+                      <CardTitle className="text-base font-black text-slate-900 leading-tight">
                         {ch.title}
                       </CardTitle>
                       {ch.punjabiTitle && (
                         <p className="text-xs font-bold text-accent mt-0.5">{ch.punjabiTitle}</p>
                       )}
-                      <p className="text-xs text-white/50 font-medium mt-1">{ch.subjectName}</p>
+                      <p className="text-xs text-slate-500 font-medium mt-1">{ch.subjectName}</p>
                     </div>
                   </CardHeader>
 
                   <CardContent className="space-y-3">
                     <div className="space-y-1">
-                      <p className="text-[10px] font-black uppercase text-white/40 tracking-wider">
+                      <p className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
                         Learning Outcomes
                       </p>
                       <ul className="space-y-1">
                         {ch.learningOutcomes.slice(0, 2).map((lo: string, idx: number) => (
-                          <li key={idx} className="text-xs text-white/70 flex items-start gap-1.5">
-                            <span className="text-blue-400 font-bold">•</span>
+                          <li key={idx} className="text-xs text-slate-600 flex items-start gap-1.5">
+                            <span className="text-blue-700 font-bold">•</span>
                             <span className="line-clamp-1">{lo}</span>
                           </li>
                         ))}
                       </ul>
                     </div>
 
-                    <div className="pt-2 border-t border-white/5 space-y-1.5">
+                    <div className="pt-2 border-t border-slate-200 space-y-1.5">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-white/60">Pacing Completion</span>
-                        <span className="font-bold text-white">{progressPct}%</span>
+                        <span className="text-slate-500">Pacing Completion</span>
+                        <span className="font-bold text-slate-900">{progressPct}%</span>
                       </div>
                       <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
                         <div
@@ -414,7 +414,7 @@ export function AcademicPlannerHub() {
                           style={{ width: `${progressPct}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-white/40">
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
                         <span>Planned: {ch.plannedHours} hrs</span>
                         <span>Taught: {ch.completedHours || 0} hrs</span>
                       </div>
@@ -428,30 +428,30 @@ export function AcademicPlannerHub() {
 
         {/* Tab 2: Teacher Lesson Diary */}
         <TabsContent value="diary" className="space-y-4 mt-4">
-          <div className="p-4 rounded-3xl bg-slate-900/50 border border-white/10 backdrop-blur-md">
-            <h3 className="text-base font-bold text-white mb-3">Logged Daily Lesson Plans</h3>
-            <div className="divide-y divide-white/5">
+          <div className="p-4 rounded-3xl bg-white border border-slate-200 backdrop-blur-md">
+            <h3 className="text-base font-bold text-slate-900 mb-3">Logged Daily Lesson Plans</h3>
+            <div className="divide-y divide-slate-200">
               {lessonPlans.map((lp) => (
                 <div key={lp.id} className="py-3 flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-white">{lp.teacherName}</span>
-                      <Badge className="bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px]">
+                      <span className="text-xs font-bold text-slate-900">{lp.teacherName}</span>
+                      <Badge className="bg-indigo-500/20 text-indigo-700 border border-indigo-500/30 text-[10px]">
                         {lp.className} - {lp.section} • {lp.subjectName}
                       </Badge>
                       <Badge
                         variant="outline"
                         className={`text-[10px] ${
                           lp.status === 'Completed'
-                            ? 'text-emerald-400 border-emerald-500/30'
-                            : 'text-amber-400 border-amber-500/30'
+                            ? 'text-emerald-700 border-emerald-500/30'
+                            : 'text-amber-700 border-amber-500/30'
                         }`}
                       >
                         {lp.status}
                       </Badge>
                     </div>
-                    <p className="text-xs text-white/70 font-semibold">{lp.chapterTitle}</p>
-                    <p className="text-xs text-white/50">
+                    <p className="text-xs text-slate-600 font-semibold">{lp.chapterTitle}</p>
+                    <p className="text-xs text-slate-500">
                       <strong>Topics:</strong> {lp.topicsPlanned.join(', ')}
                     </p>
                     {lp.homeworkAssigned && (
@@ -461,10 +461,10 @@ export function AcademicPlannerHub() {
                     )}
                   </div>
 
-                  <div className="text-right text-xs text-white/40">
+                  <div className="text-right text-xs text-slate-400">
                     <p>{lp.planDate}</p>
                     {lp.substituteTeacherName && (
-                      <p className="text-amber-300 font-medium">Sub: {lp.substituteTeacherName}</p>
+                      <p className="text-amber-800 font-medium">Sub: {lp.substituteTeacherName}</p>
                     )}
                   </div>
                 </div>
@@ -475,13 +475,13 @@ export function AcademicPlannerHub() {
 
         {/* Tab 3: Substitute Handover Desk */}
         <TabsContent value="handover" className="space-y-4 mt-4">
-          <Card className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md p-6">
+          <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md p-6">
             <CardHeader className="p-0 pb-4">
-              <CardTitle className="text-lg font-bold text-white flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-amber-400" />
+              <CardTitle className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Sparkles className="h-5 w-5 text-amber-700" />
                 Active Lesson Handovers for Absent Teachers
               </CardTitle>
-              <CardDescription className="text-xs text-white/60">
+              <CardDescription className="text-xs text-slate-500">
                 When regular teaching staff take leave, their planned syllabus and lesson instructions automatically route to the assigned substitute.
               </CardDescription>
             </CardHeader>
@@ -496,17 +496,17 @@ export function AcademicPlannerHub() {
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-xs">
+                        <Badge className="bg-amber-500/20 text-amber-800 border border-amber-500/30 font-bold text-xs">
                           {lp.className} - {lp.section}
                         </Badge>
-                        <span className="text-xs font-bold text-white">{lp.subjectName}</span>
+                        <span className="text-xs font-bold text-slate-900">{lp.subjectName}</span>
                       </div>
-                      <Badge variant="outline" className="text-amber-400 border-amber-400/40 text-[10px]">
+                      <Badge variant="outline" className="text-amber-700 border-amber-400/40 text-[10px]">
                         Pending Substitute Delivery
                       </Badge>
                     </div>
 
-                    <div className="text-xs text-white/80 space-y-1">
+                    <div className="text-xs text-slate-700 space-y-1">
                       <p>
                         <strong>Original Teacher:</strong> {lp.teacherName} (On Leave)
                       </p>
@@ -516,7 +516,7 @@ export function AcademicPlannerHub() {
                       <p>
                         <strong>Handover Notes:</strong> {lp.handoverRemarks}
                       </p>
-                      <p className="text-blue-300">
+                      <p className="text-blue-700">
                         <strong>Target Topics:</strong> {lp.topicsPlanned.join(', ')}
                       </p>
                     </div>
@@ -529,42 +529,42 @@ export function AcademicPlannerHub() {
 
       {/* Dialog: Add New Chapter */}
       <Dialog open={isNewChapterOpen} onOpenChange={setIsNewChapterOpen}>
-        <DialogContent className="sm:max-w-[500px] bg-slate-900 border border-white/10 text-white rounded-3xl">
+        <DialogContent className="sm:max-w-[500px] bg-white border border-slate-200 text-slate-900 rounded-3xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-black">Add Curriculum Chapter</DialogTitle>
-            <DialogDescription className="text-xs text-white/60">
+            <DialogDescription className="text-xs text-slate-500">
               Configure a new syllabus chapter with expected learning outcomes and planned instructional hours.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3 py-2 text-xs">
             <div>
-              <label className="text-white/70 font-semibold mb-1 block">Chapter Title (English)</label>
+              <label className="text-slate-600 font-semibold mb-1 block">Chapter Title (English)</label>
               <Input
                 placeholder="e.g. Gurmukhi Kavita Te Vartak"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs"
+                className="bg-white border-slate-200 rounded-xl text-slate-900 text-xs"
               />
             </div>
 
             <div>
-              <label className="text-white/70 font-semibold mb-1 block">Chapter Title (Gurmukhi / Punjabi)</label>
+              <label className="text-slate-600 font-semibold mb-1 block">Chapter Title (Gurmukhi / Punjabi)</label>
               <Input
                 placeholder="e.g. ਗੁਰਮੁਖੀ ਕਵਿਤਾ ਅਤੇ ਵਾਰਤਕ"
                 value={newPunjabiTitle}
                 onChange={(e) => setNewPunjabiTitle(e.target.value)}
-                className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs"
+                className="bg-white border-slate-200 rounded-xl text-slate-900 text-xs"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Subject</label>
+                <label className="text-slate-600 font-semibold mb-1 block">Subject</label>
                 <select
                   value={newSubject}
                   onChange={(e) => setNewSubject(e.target.value)}
-                  className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white p-2 font-bold"
+                  className="w-full bg-white border border-slate-200 rounded-xl text-xs text-slate-900 p-2 font-bold"
                 >
                   {availableSubjects.map((sub) => (
                     <option key={sub} value={sub}>
@@ -575,11 +575,11 @@ export function AcademicPlannerHub() {
               </div>
 
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Class</label>
+                <label className="text-slate-600 font-semibold mb-1 block">Class</label>
                 <select
                   value={newClass}
                   onChange={(e) => setNewClass(e.target.value)}
-                  className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white p-2 font-bold"
+                  className="w-full bg-white border border-slate-200 rounded-xl text-xs text-slate-900 p-2 font-bold"
                 >
                   {availableClasses.map((cls) => (
                     <option key={cls} value={cls}>
@@ -591,23 +591,23 @@ export function AcademicPlannerHub() {
             </div>
 
             <div>
-              <label className="text-white/70 font-semibold mb-1 block">Planned Teaching Hours</label>
+              <label className="text-slate-600 font-semibold mb-1 block">Planned Teaching Hours</label>
               <Input
                 type="number"
                 value={newPlannedHours}
                 onChange={(e) => setNewPlannedHours(e.target.value)}
-                className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs"
+                className="bg-white border-slate-200 rounded-xl text-slate-900 text-xs"
               />
             </div>
 
             <div>
-              <label className="text-white/70 font-semibold mb-1 block">Expected Learning Outcomes (One per line)</label>
+              <label className="text-slate-600 font-semibold mb-1 block">Expected Learning Outcomes (One per line)</label>
               <textarea
                 rows={3}
                 placeholder="Understand rhyme structure&#10;Analyze historical context"
                 value={newOutcomes}
                 onChange={(e) => setNewOutcomes(e.target.value)}
-                className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-white text-xs p-2 outline-none"
+                className="w-full bg-white border border-slate-200 rounded-xl text-slate-900 text-xs p-2 outline-none"
               />
             </div>
           </div>
@@ -616,7 +616,7 @@ export function AcademicPlannerHub() {
             <Button
               variant="outline"
               onClick={() => setIsNewChapterOpen(false)}
-              className="rounded-xl border-white/10 text-white"
+              className="rounded-xl border-slate-200 text-slate-900"
             >
               Cancel
             </Button>
@@ -632,21 +632,21 @@ export function AcademicPlannerHub() {
 
       {/* Dialog: AI Lesson Plan Assistant */}
       <Dialog open={isAiLessonDialogOpen} onOpenChange={setIsAiLessonDialogOpen}>
-        <DialogContent className="sm:max-w-[550px] bg-slate-900 border border-white/10 text-white rounded-3xl">
+        <DialogContent className="sm:max-w-[550px] bg-white border border-slate-200 text-slate-900 rounded-3xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-black flex items-center gap-2">
-              <Bot className="h-5 w-5 text-purple-400" />
+              <Bot className="h-5 w-5 text-purple-700" />
               AI Lesson Plan & Pacing Assistant
             </DialogTitle>
-            <DialogDescription className="text-xs text-white/60">
+            <DialogDescription className="text-xs text-slate-500">
               Generate curriculum-aligned lesson structures, interactive class activities, and homework assignments using school-approved curriculum standards.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-200 space-y-2">
+          <div className="p-4 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-800 space-y-2">
             <p className="font-semibold">Ready to draft lesson plan for:</p>
-            <p className="text-white font-bold">• Banda Singh Bahadur & The Khalsa Raj (Class 10th)</p>
-            <p className="text-white/70">
+            <p className="text-slate-900 font-bold">• Banda Singh Bahadur & The Khalsa Raj (Class 10th)</p>
+            <p className="text-slate-600">
               The assistant will formulate daily 45-minute lesson breakdowns, suggested visual aids, formative check questions, and age-adapted homework.
             </p>
           </div>
@@ -655,7 +655,7 @@ export function AcademicPlannerHub() {
             <Button
               variant="outline"
               onClick={() => setIsAiLessonDialogOpen(false)}
-              className="rounded-xl border-white/10 text-white"
+              className="rounded-xl border-slate-200 text-slate-900"
             >
               Close
             </Button>

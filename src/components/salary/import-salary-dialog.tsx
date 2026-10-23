@@ -187,7 +187,7 @@ export function ImportSalaryDialog({
   const [year, setYear] = React.useState<number>(today.getFullYear());
 
   // Historical Import Mode
-  const [isHistoricalMode, setIsHistoricalMode] = React.useState<boolean>(initialMode === 'historical');
+  const [isHistoricalMode, setIsHistoricalMode] = React.useState<boolean>(defaultMode === 'historical');
   // Historical import period filter (YYYY-MM, inclusive).
   const currentPeriod = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   const [historyStartPeriod, setHistoryStartPeriod] = React.useState<string>('1990-01');

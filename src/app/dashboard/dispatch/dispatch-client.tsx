@@ -7,7 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, isValid } from 'date-fns';
-import { FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, Inbox, Send, LayoutGrid, ClipboardCheck, ClipboardList, ArrowRight, Mail, AlertTriangle, Loader2, Cloud, Calendar, AlertCircle, RefreshCw, Upload, CheckCircle2, Building2, MailOpen, QrCode, ExternalLink, Sparkles, ShieldCheck } from 'lucide-react';
+import { FileText, PlusCircle, Printer, Download, Eye, Trash2, Search, X, Filter, Inbox, Send, LayoutGrid, ClipboardCheck, ClipboardList, ArrowRight, Mail, Loader2, RefreshCw, CheckCircle2, Building2, MailOpen, QrCode, ShieldCheck } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
 import { LetterEditor } from './letter-editor';
 import { useToast } from '@/hooks/use-toast';
@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { AuthorizeGmailDialog } from '../receipt/authorize-gmail-dialog';
-import { sendGmailEmailAction, listGoogleDriveFilesAction, uploadApprovedSalaryToDriveAction, createGoogleCalendarEventAction, syncGmailReceiptsAction } from '@/app/actions';
+import { sendGmailEmailAction, syncGmailReceiptsAction } from '@/app/actions';
 import type { DispatchLetter } from '@/lib/types';
 import jsPDF from 'jspdf';
 import { generateSecurePdf } from '@/lib/secure-export';
@@ -59,7 +59,6 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
 
   const canManageDispatch = can('canManageDispatch');
   const canManageReceipt = can('canManageReceipt');
-  const canSyncGmail = can('canSyncGmail');
 
   const availableTabs = React.useMemo(() => {
     return [
@@ -72,9 +71,8 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
       { id: 'letterheads', label: 'Branch Letterhead', icon: Building2 },
       { id: 'resolutions', label: 'Circulars / ਮਤੇ', icon: FileText },
       canManageDispatch && { id: 'editor', label: 'Letter Wizard', icon: PlusCircle },
-      canSyncGmail && { id: 'google-hub', label: 'Google Hub', icon: Cloud },
     ].filter(Boolean) as { id: string; label: string; icon: any }[];
-  }, [canManageDispatch, canManageReceipt, canSyncGmail, isAdmin]);
+  }, [canManageDispatch, canManageReceipt, isAdmin]);
 
   const searchParams = useSearchParams();
   const tabParam = searchParams?.get('tab') || defaultInitialTab;
@@ -128,183 +126,60 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
   const [isSendingMail, setIsSendingMail] = React.useState(false);
   const [googleAuthDialogOpen, setGoogleAuthDialogOpen] = React.useState(false);
 
-  const [driveFiles, setDriveFiles] = React.useState<any[]>([]);
-  const [isFetchingDrive, setIsFetchingDrive] = React.useState(false);
-  const [driveSearch, setDriveSearch] = React.useState('');
-  
-  const [globalReminderTitle, setGlobalReminderTitle] = React.useState('');
-  const [globalReminderDesc, setGlobalReminderDesc] = React.useState('');
-  const [globalReminderDate, setGlobalReminderDate] = React.useState(new Date().toISOString().split('T')[0]);
-  const [globalReminderTime, setGlobalReminderTime] = React.useState('12:00');
-  const [isSchedulingGlobal, setIsSchedulingGlobal] = React.useState(false);
-
-  const [uploadFileBase64, setUploadFileBase64] = React.useState<string | null>(null);
-  const [uploadFileName, setUploadFileName] = React.useState('');
-  const [isUploadingGlobal, setIsUploadingGlobal] = React.useState(false);
-
-  // Gmail Inward Letter Sync
+  // Gmail sync remains part of Inward DAK; only the Drive/Calendar hub is removed.
   const [isSyncingGmail, setIsSyncingGmail] = React.useState(false);
   const [syncDaysBack, setSyncDaysBack] = React.useState('15');
 
   const handleSyncGmailLetters = async () => {
-    if (!currentUserProfile?.gmailAuthorized) {
-      setGoogleAuthDialogOpen(true);
-      return;
-    }
-    const token = currentUserProfile?.gmailAccessToken;
-    if (!token) {
+    if (!currentUserProfile?.gmailAuthorized || !currentUserProfile?.gmailAccessToken) {
       setGoogleAuthDialogOpen(true);
       return;
     }
     setIsSyncingGmail(true);
     try {
       const days = parseInt(syncDaysBack, 10) || 15;
-      const start = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-      const end = new Date();
-      const startDate = format(start, 'yyyy-MM-dd');
-      const endDate = format(end, 'yyyy-MM-dd');
-
+      const startDate = format(new Date(Date.now() - days * 24 * 60 * 60 * 1000), 'yyyy-MM-dd');
+      const endDate = format(new Date(), 'yyyy-MM-dd');
       const { data, error } = await syncGmailReceiptsAction({
-        accessToken: token,
+        accessToken: currentUserProfile.gmailAccessToken,
         startDate,
         endDate,
-        ignoreNoReply: true
+        ignoreNoReply: true,
       });
 
       if (error) {
         if (error.includes('GMAIL_TOKEN_EXPIRED') || error.includes('401')) {
           disconnectGmail?.();
-          toast({
-            variant: 'destructive',
-            title: 'Gmail Token Expired',
-            description: 'Please reconnect your Google/Gmail account.'
-          });
+          toast({ variant: 'destructive', title: 'Gmail Token Expired', description: 'Please reconnect your Google/Gmail account.' });
           setGoogleAuthDialogOpen(true);
           return;
         }
         throw new Error(error);
       }
 
-      if (Array.isArray(data) && data.length > 0) {
-        let count = 0;
-        for (const item of data) {
-          if (item && item.isReceipt) {
-            await addReceiptLetter({
-              receiptNo: item.receiptNo || `REC/${new Date().getFullYear()}/GMAIL-${Math.floor(1000 + Math.random() * 9000)}`,
-              date: new Date(item.date).toISOString(),
-              sender: item.sender || 'Gmail External Correspondent',
-              subject: item.subject || 'Official Communication via Branch Gmail',
-              notes: `Directly fetched from Branch Gmail (${currentUserProfile?.branchName || 'Office'}). Date range: ${startDate} to ${endDate}.`,
-              fileUrl: 'https://placehold.co/600x400/png?text=Official+Gmail+Letter',
-              fileName: 'branch_gmail_letter.png',
-              fileType: 'image/png'
-            });
-            count++;
-          }
-        }
-        toast({
-          title: 'Gmail Sync Complete',
-          description: count > 0 ? `Successfully fetched and logged ${count} letter(s) into Inward DAK.` : 'No new unlogged letters found in this date window.'
+      let count = 0;
+      for (const item of Array.isArray(data) ? data : []) {
+        if (!item?.isReceipt) continue;
+        await addReceiptLetter({
+          receiptNo: item.receiptNo || `REC/${new Date().getFullYear()}/GMAIL-${Math.floor(1000 + Math.random() * 9000)}`,
+          date: new Date(item.date).toISOString(),
+          sender: item.sender || 'Gmail External Correspondent',
+          subject: item.subject || 'Official Communication via Branch Gmail',
+          notes: `Directly fetched from Branch Gmail (${currentUserProfile?.branchName || 'Office'}). Date range: ${startDate} to ${endDate}.`,
+          fileUrl: 'https://placehold.co/600x400/png?text=Official+Gmail+Letter',
+          fileName: 'branch_gmail_letter.png',
+          fileType: 'image/png',
         });
-      } else {
-        toast({
-          title: 'No Correspondence Found',
-          description: 'No new letters identified in branch Gmail for the selected period.'
-        });
+        count++;
       }
-    } catch (err: any) {
       toast({
-        variant: 'destructive',
-        title: 'Gmail Fetch Error',
-        description: err.message || 'Unable to fetch branch emails.'
+        title: count ? 'Gmail Sync Complete' : 'No Correspondence Found',
+        description: count ? `Successfully fetched and logged ${count} letter(s) into Inward DAK.` : 'No new letters identified in branch Gmail for the selected period.',
       });
+    } catch (err: any) {
+      toast({ variant: 'destructive', title: 'Gmail Fetch Error', description: err.message || 'Unable to fetch branch emails.' });
     } finally {
       setIsSyncingGmail(false);
-    }
-  };
-
-  const fetchDriveFiles = React.useCallback(async () => {
-    if (!currentUserProfile?.gmailAuthorized) return;
-    setIsFetchingDrive(true);
-    try {
-      const { data, error } = await listGoogleDriveFilesAction({
-        accessToken: currentUserProfile.gmailAccessToken || ''
-      });
-      if (error) throw new Error(error);
-      if (data) setDriveFiles(data);
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Drive Error', description: e.message || 'Failed to list files.' });
-    } finally {
-      setIsFetchingDrive(false);
-    }
-  }, [currentUserProfile, toast]);
-
-  React.useEffect(() => {
-    if (activeTab === 'google-hub') {
-      fetchDriveFiles();
-    }
-  }, [activeTab, fetchDriveFiles]);
-
-  const handleGlobalFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setUploadFileName(file.name);
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = event.target?.result as string;
-        setUploadFileBase64(result.split(',')[1]);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const submitGlobalUpload = async () => {
-    if (!uploadFileBase64) return;
-    setIsUploadingGlobal(true);
-    try {
-      const { success, fileId, error } = await uploadApprovedSalaryToDriveAction({
-        accessToken: currentUserProfile?.gmailAccessToken || '',
-        fileName: uploadFileName,
-        fileBase64: uploadFileBase64
-      });
-      if (success) {
-        toast({ title: 'Success', description: `${uploadFileName} uploaded to Drive.` });
-        setUploadFileBase64(null);
-        setUploadFileName('');
-        fetchDriveFiles();
-      } else {
-        throw new Error(error || 'Upload failed');
-      }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Upload Failed', description: err.message });
-    } finally {
-      setIsUploadingGlobal(false);
-    }
-  };
-
-  const handleCreateGlobalReminder = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!globalReminderTitle.trim()) return;
-    setIsSchedulingGlobal(true);
-    try {
-      const { success, error } = await createGoogleCalendarEventAction({
-        accessToken: currentUserProfile?.gmailAccessToken || '',
-        title: globalReminderTitle,
-        description: globalReminderDesc,
-        dateStr: globalReminderDate,
-        timeStr: globalReminderTime
-      });
-      if (success) {
-        toast({ title: 'Scheduled', description: 'Reminder added to Google Calendar.' });
-        setGlobalReminderTitle('');
-        setGlobalReminderDesc('');
-      } else {
-        throw new Error(error || 'Failed');
-      }
-    } catch (err: any) {
-      toast({ variant: 'destructive', title: 'Failed to Schedule', description: err.message });
-    } finally {
-      setIsSchedulingGlobal(false);
     }
   };
 
@@ -489,7 +364,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(parseInt(letter.fontSize || '12') || 12);
     currentY += subjectGap + bodyGap;
-    
+
     const cleanText = letter.content.replace(/<[^>]*>/g, '\n').replace(/\n\s*\n/g, '\n');
     const bodyLines = doc.splitTextToSize(cleanText, 210 - (2 * sideMargin));
     const actorId = currentUser?.uid || 'Unknown';
@@ -525,7 +400,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(parseInt(letter.fontSize || '12') || 12);
     currentY += subjectGap + bodyGap;
-    
+
     const cleanText = letter.content.replace(/<[^>]*>/g, '\n').replace(/\n\s*\n/g, '\n');
     const bodyLines = doc.splitTextToSize(cleanText, 210 - (2 * sideMargin));
     doc.text(bodyLines, sideMargin, currentY, { lineHeightFactor: parseFloat(letter.lineHeight || '1.5') || 1.5, align: 'justify' });
@@ -548,12 +423,12 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
   const handleSendMail = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mailLetter) return;
-    
+
     setIsSendingMail(true);
     try {
       const fileBase64 = await generatePdfBase64(mailLetter);
       const fileName = `Letter_${mailLetter.dispatchNo.replace(/\//g, '_')}.pdf`;
-      
+
       const { success, error, transport } = await sendGmailEmailAction({
         accessToken: currentUserProfile?.gmailAccessToken,
         to: mailTo,
@@ -562,7 +437,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
         fileName,
         fileBase64
       });
-      
+
       if (success) {
         toast({
           title: 'Success',
@@ -599,7 +474,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                 Official Correspondence, Outgoing Dispatch (DAK Out), Inward DAK Register, Executive Circulars & Speed Post Records.
             </p>
         </div>
-        
+
         <div className="flex flex-wrap items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-[2.5rem] border shadow-xl">
             {isAdmin && (
                 <div className="grid gap-1.5 px-2">
@@ -1049,189 +924,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
             <LetterEditor initialLetter={selectedLetter} onSave={handleSaveLetter} onCancel={() => setActiveTab('register')} />
         </TabsContent>
 
-        <TabsContent value="google-hub" className="m-0 focus-visible:ring-0">
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-8">
-                {/* Left Side: Drive File Hub */}
-                <div className="lg:col-span-3 space-y-6">
-                    <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden">
-                        <CardHeader className="bg-muted/30 border-b py-6 flex-row items-center justify-between">
-                            <div>
-                                <CardTitle className="text-xl font-black flex items-center gap-2">
-                                    <Cloud className="h-5 w-5 text-primary" />
-                                    Google Drive Repository
-                                </CardTitle>
-                                <CardDescription className="text-sm font-medium">Manage and upload documents to Google Drive.</CardDescription>
-                            </div>
-                            <Button 
-                                variant="ghost" 
-                                size="icon" 
-                                onClick={fetchDriveFiles} 
-                                disabled={isFetchingDrive || !currentUserProfile?.gmailAuthorized}
-                                className="h-10 w-10 rounded-xl bg-primary/5 text-primary"
-                            >
-                                <RefreshCw className={cn("h-4 w-4", isFetchingDrive && "animate-spin")} />
-                            </Button>
-                        </CardHeader>
-                        <CardContent className="p-6 space-y-6">
-                            {!currentUserProfile?.gmailAuthorized ? (
-                                <div className="py-12 flex flex-col items-center justify-center text-center space-y-4">
-                                    <AlertCircle className="h-12 w-12 text-amber-500" />
-                                    <div className="space-y-1.5 max-w-sm">
-                                        <p className="font-bold text-base text-slate-800 dark:text-slate-100">Google Services Disconnected</p>
-                                        <p className="text-xs text-muted-foreground">You must link your Google account to list and upload files directly to your Drive.</p>
-                                    </div>
-                                    <Button onClick={() => setGoogleAuthDialogOpen(true)} className="h-11 px-8 rounded-2xl font-black text-sm">
-                                        Connect Google Account
-                                    </Button>
-                                </div>
-                            ) : (
-                                <div className="space-y-6">
-                                    {/* Upload Area */}
-                                    <div className="p-6 border-2 border-dashed rounded-3xl bg-muted/20 flex flex-col items-center justify-center text-center gap-3">
-                                        <Upload className="h-8 w-8 text-primary/40" />
-                                        <div>
-                                            <p className="text-xs font-black uppercase text-slate-800 dark:text-slate-100">
-                                                {uploadFileName ? uploadFileName : 'Select file to upload'}
-                                            </p>
-                                            <p className="text-[10px] text-muted-foreground font-medium mt-1">Upload any correspondence or statement file</p>
-                                        </div>
-                                        <div className="flex gap-3 mt-2">
-                                            <Button variant="outline" size="sm" onClick={() => {
-                                                const inp = document.createElement('input');
-                                                inp.type = 'file';
-                                                inp.onchange = (e: any) => handleGlobalFileUpload(e);
-                                                inp.click();
-                                            }} className="rounded-xl font-bold h-9">
-                                                Choose File
-                                            </Button>
-                                            {uploadFileBase64 && (
-                                                <Button onClick={submitGlobalUpload} disabled={isUploadingGlobal} className="rounded-xl font-bold h-9 bg-primary text-white">
-                                                    {isUploadingGlobal ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Upload to Drive'}
-                                                </Button>
-                                            )}
-                                        </div>
-                                    </div>
 
-                                    {/* Files List */}
-                                    <div className="space-y-2">
-                                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Stored Drive Files</Label>
-                                        {isFetchingDrive ? (
-                                            <div className="p-20 text-center animate-pulse text-muted-foreground italic">Fetching Drive Index...</div>
-                                        ) : driveFiles.length > 0 ? (
-                                            <div className="border rounded-2xl overflow-hidden">
-                                                <Table>
-                                                    <TableHeader className="bg-muted/30">
-                                                        <TableRow>
-                                                            <TableHead className="text-[10px] font-black uppercase tracking-wider">File Name</TableHead>
-                                                            <TableHead className="text-[10px] font-black uppercase tracking-wider">Type</TableHead>
-                                                            <TableHead className="text-right pr-6 text-[10px] font-black uppercase tracking-wider">MIME</TableHead>
-                                                        </TableRow>
-                                                    </TableHeader>
-                                                    <TableBody>
-                                                        {driveFiles.map(file => (
-                                                            <TableRow key={file.id} className="hover:bg-muted/10">
-                                                                <TableCell className="font-bold text-xs max-w-[200px] truncate">{file.name}</TableCell>
-                                                                <TableCell className="text-[10px] font-mono uppercase font-black text-slate-500">{file.mimeType.split('/').pop()}</TableCell>
-                                                                <TableCell className="text-right pr-6 text-[10px] text-muted-foreground truncate">{file.mimeType}</TableCell>
-                                                            </TableRow>
-                                                        ))}
-                                                    </TableBody>
-                                                </Table>
-                                            </div>
-                                        ) : (
-                                            <div className="p-12 text-center border rounded-2xl text-muted-foreground italic">No files identified in your Drive scope.</div>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-                </div>
-
-                {/* Right Side: Calendar Event Scheduling */}
-                <div className="lg:col-span-2 space-y-6">
-                    <Card className="rounded-[3rem] border-none shadow-2xl overflow-hidden bg-white/50 dark:bg-slate-900/50 backdrop-blur-sm">
-                        <CardHeader className="py-6 border-b bg-muted/10">
-                            <CardTitle className="text-lg font-black flex items-center gap-2">
-                                <Calendar className="h-5 w-5 text-primary" />
-                                Add Schedule Reminder
-                            </CardTitle>
-                            <CardDescription className="text-xs font-semibold uppercase tracking-wider">Create reminders on primary Google Calendar</CardDescription>
-                        </CardHeader>
-                        <CardContent className="p-6">
-                            {!currentUserProfile?.gmailAuthorized ? (
-                                <div className="p-6 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center space-y-2">
-                                    <AlertCircle className="h-5 w-5 text-amber-600 mx-auto" />
-                                    <p className="text-[10px] font-black uppercase text-amber-800">Google Calendar Locked</p>
-                                    <p className="text-[9px] text-muted-foreground font-semibold">Please authenticate Google services on the files sync deck to manage calendar notifications.</p>
-                                </div>
-                            ) : (
-                                <form onSubmit={handleCreateGlobalReminder} className="space-y-4">
-                                    <div className="grid gap-2">
-                                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Reminder Title</Label>
-                                        <Input 
-                                            placeholder="Enter reminder summary..." 
-                                            required 
-                                            value={globalReminderTitle} 
-                                            onChange={e => setGlobalReminderTitle(e.target.value)} 
-                                            className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none font-bold shadow-inner" 
-                                        />
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="grid gap-2">
-                                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Event Date</Label>
-                                            <Input 
-                                                type="date" 
-                                                required 
-                                                value={globalReminderDate} 
-                                                onChange={e => setGlobalReminderDate(e.target.value)} 
-                                                className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none font-bold shadow-inner" 
-                                            />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Event Time</Label>
-                                            <Input 
-                                                type="time" 
-                                                required 
-                                                value={globalReminderTime} 
-                                                onChange={e => setGlobalReminderTime(e.target.value)} 
-                                                className="h-11 rounded-2xl bg-white dark:bg-slate-800 border-none font-bold shadow-inner" 
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <div className="grid gap-2">
-                                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground ml-1">Event Description</Label>
-                                        <textarea 
-                                            placeholder="Details or action notes..." 
-                                            rows={4} 
-                                            value={globalReminderDesc} 
-                                            onChange={(e: any) => setGlobalReminderDesc(e.target.value)} 
-                                            className="resize-none rounded-3xl bg-white dark:bg-slate-800 border-none font-bold p-4 shadow-inner text-slate-800 dark:text-slate-100 text-xs" 
-                                        />
-                                    </div>
-
-                                    <Button 
-                                        type="submit" 
-                                        disabled={isSchedulingGlobal} 
-                                        className="w-full h-12 rounded-3xl bg-slate-900 hover:bg-slate-800 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2"
-                                    >
-                                        {isSchedulingGlobal ? (
-                                            <Loader2 className="h-4 w-4 animate-spin" />
-                                        ) : (
-                                            <>
-                                                <Calendar className="h-4 w-4" /> Add Event
-                                            </>
-                                        )}
-                                    </Button>
-                                </form>
-                            )}
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
-        </TabsContent>
 
         {/* Executive Approvals Queue */}
         <TabsContent value="approvals" className="m-0 focus-visible:ring-0">
@@ -1265,7 +958,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
               Send PDF copy of {mailLetter?.dispatchNo} via Universal SGPC SMTP or Connected Gmail
             </DialogDescription>
           </DialogHeader>
-          
+
           {!currentUserProfile?.gmailAuthorized && (
             <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl flex items-center justify-between gap-3 text-xs text-blue-900 dark:text-blue-200">
               <div className="flex items-center gap-2">
@@ -1318,7 +1011,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                   className="w-full h-32 p-3 text-xs font-semibold rounded-xl bg-muted/40 border-none resize-none focus:ring-1 focus:ring-primary text-slate-800 dark:text-slate-100"
                 />
               </div>
-              
+
               <div className="p-3 bg-muted/30 rounded-2xl flex items-center gap-3 border border-dashed border-muted">
                 <div className="h-8 w-8 rounded-lg bg-red-500/10 flex items-center justify-center text-red-600 font-black text-xs shrink-0">PDF</div>
                 <div className="flex-1 min-w-0">
@@ -1326,7 +1019,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
                   <p className="text-[9px] text-muted-foreground uppercase font-black">Generated Attachment</p>
                 </div>
               </div>
-              
+
               <DialogFooter className="pt-2">
                 <Button type="button" variant="outline" onClick={() => setMailDialogOpen(false)} className="rounded-xl h-10 font-bold uppercase tracking-wider text-[10px]">Cancel</Button>
                 <Button type="submit" disabled={isSendingMail} className="rounded-xl h-10 font-black uppercase tracking-wider text-[10px] bg-primary text-white hover:bg-primary/95 flex items-center gap-2">
@@ -1344,7 +1037,7 @@ export function DispatchClient({ defaultInitialTab }: DispatchClientProps = {}) 
             </form>
         </DialogContent>
       </Dialog>
-      
+
       {/* Re-usable Google Auth Dialog */}
       <AuthorizeGmailDialog open={googleAuthDialogOpen} onOpenChange={setGoogleAuthDialogOpen} />
     </div>

@@ -1,8 +1,0 @@
-{
-  "extends": "./tsconfig.json",
-  "include": [
-    "src/lib/api-auth.ts",
-    "src/app/api/user-permissions/route.ts",
-    "src/components/super-admin/branch-overlord-manager.tsx"
-  ]
-}

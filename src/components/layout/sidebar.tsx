@@ -681,15 +681,6 @@ export function AppSidebar() {
           ]
         },
         {
-          href: '/dashboard/digital-diary',
-          label: isPunjabi ? 'ਡਿਜੀਟਲ ਡਾਇਰੀ' : 'Digital Diary',
-          icon: BookOpen,
-          color: 'bg-gradient-to-br from-emerald-500 via-teal-600 to-green-800',
-          roles: ['admin', 'branch'],
-          duty: 'canManageDigitalDiary',
-          featureId: 'digital_diary',
-        },
-        {
           href: '/dashboard/academic-planner',
           label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਲਰਨਿੰਗ ਹੱਬ' : 'Academic Learning Hub',
           icon: Target,
@@ -753,12 +744,6 @@ export function AppSidebar() {
         { href: '/dashboard/reports', label: isPunjabi ? 'ਆਡਿਟ ਰਿਪੋਰਟਾਂ' : 'Reports', icon: ClipboardList, color: 'bg-gradient-to-br from-amber-500 via-orange-600 to-yellow-700', duty: 'canAccessReports', featureId: 'report' },
       ]
     },
-    {
-      label: isPunjabi ? 'ਸੁਰੱਖਿਆ ਅਤੇ ਸਹਾਇਤਾ ਡੈਸਕ' : 'SECURITY & HELP DESK',
-      items: [
-        { href: '/dashboard/settings', label: isPunjabi ? 'ਸੈਟਿੰਗਾਂ' : 'Settings', icon: Settings2, color: 'bg-gradient-to-br from-slate-400 via-zinc-600 to-stone-800', duty: 'canAccessSettings', featureId: 'configuration' },
-      ]
-    }
   ];
 
   const renderItem = ({ href, label, icon: Icon, color, notificationCount, roles, duty, featureId, flyoutItems, subItems }: any) => {

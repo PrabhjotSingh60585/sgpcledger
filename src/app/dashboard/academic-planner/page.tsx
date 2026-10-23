@@ -15,13 +15,13 @@ function AcademicLearningPageContent() {
 
   return (
     <div className="mx-auto w-full max-w-[1800px] space-y-5 p-4 pb-10 md:p-8">
-      <div className="rounded-3xl bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 p-6 text-white shadow-xl md:p-8">
-        <div className="flex items-center gap-3 text-indigo-200">
+      <div className="rounded-3xl bg-gradient-to-r from-white via-indigo-50 to-slate-100 p-6 text-slate-900 shadow-xl md:p-8">
+        <div className="flex items-center gap-3 text-indigo-700">
           <BookOpen className="h-7 w-7" />
           <span className="text-xs font-black uppercase tracking-[0.2em]">Academic Learning Hub</span>
         </div>
         <h1 className="mt-2 text-2xl font-black tracking-tight md:text-4xl">Academic Planner & E-Learning</h1>
-        <p className="mt-2 max-w-3xl text-sm text-slate-300">Plan syllabus coverage and lessons, then access chapter learning resources, videos, worksheets and quizzes from one place.</p>
+        <p className="mt-2 max-w-3xl text-sm text-slate-600">Plan syllabus coverage and lessons, then access chapter learning resources, videos, worksheets and quizzes from one place.</p>
       </div>
       <Tabs defaultValue={isLearning ? "learning" : "planner"} className="space-y-5">
         <TabsList className="h-auto flex flex-wrap gap-1 rounded-2xl border bg-background p-1.5">

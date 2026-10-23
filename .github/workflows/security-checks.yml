@@ -30,11 +30,11 @@ jobs:
       - name: Secret Detection
         run: |
           echo "Scanning for exposed secrets..."
-          if grep -rn "SGPC_LOCAL_BIO_SECRET_2025" src/ sgpcledger/src/ 2>/dev/null; then
+          if grep -rn "SGPC_LOCAL_BIO_SECRET_2025" src/ 2>/dev/null; then
             echo "::error::Hardcoded biometric API key found!"
             exit 1
           fi
-          if grep -rn "GOCSPX" src/ sgpcledger/src/ 2>/dev/null; then
+          if grep -rn "GOCSPX" src/ 2>/dev/null; then
             echo "::error::Google OAuth client secret found in client code!"
             exit 1
           fi

@@ -32,6 +32,7 @@ import {
   TrendingUp,
   TrendingDown,
   Printer,
+  Download,
   Search,
   Filter,
   CheckCircle2,
@@ -176,6 +177,16 @@ export function StudentRankingHub() {
     });
   }, [evaluations, selectedClass]);
 
+  const visibleRankings = useMemo(() => rankings.filter((record) =>
+    !searchQuery ||
+    record.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    record.rollNumber.toLowerCase().includes(searchQuery.toLowerCase())
+  ), [rankings, searchQuery]);
+
+  const adaptiveStudentsCount = useMemo(() => evaluations.filter((evaluation) =>
+    Object.values(evaluation.subjectLevels || {}).some((level) => /advanced|enrichment/i.test(level))
+  ).length, [evaluations]);
+
   const handleAddEvaluation = async () => {
     if (!evalStudentName.trim()) return;
     const a = Number(evalAcademic) || 0;
@@ -243,20 +254,45 @@ export function StudentRankingHub() {
     } catch {}
   };
 
+  const handleExportRankings = () => {
+    const columns = ['Rank', 'Student', 'Roll Number', 'Class', 'Academic', 'Behaviour', 'Classwork', 'Homework', 'Attendance', 'Composite Score', 'Coordinator Remarks'];
+    const escapeCsv = (value: string | number) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+    const rows = visibleRankings.map((record) => [
+      record.rank,
+      record.studentName,
+      record.rollNumber,
+      record.className,
+      record.academicScore,
+      record.behaviourScore,
+      record.classworkScore,
+      record.homeworkScore,
+      record.attendanceScore,
+      record.overallScore,
+      record.coordinatorRemarks || '',
+    ]);
+    const csv = [columns, ...rows].map((row) => row.map(escapeCsv).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `student-rankings-${selectedClass || 'all-classes'}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Banner */}
-      <div className="p-6 rounded-3xl bg-gradient-to-r from-amber-950/60 via-yellow-950/40 to-slate-900 border border-amber-500/20 backdrop-blur-xl shadow-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div className="p-6 rounded-3xl bg-gradient-to-r from-amber-50 via-white to-slate-50 border border-amber-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
-            <div className="p-2.5 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
+            <div className="p-2.5 rounded-2xl bg-amber-500/20 text-amber-700 border border-amber-500/30">
               <Trophy className="h-6 w-6" />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-white tracking-tight">
+              <h1 className="text-2xl font-black text-slate-900 tracking-tight">
                 {isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਦਰਜਾਬੰਦੀ ਅਤੇ ਮਹੀਨੇ ਦਾ ਸਨਮਾਨ' : 'Student Performance, Ranking & Awards'}
               </h1>
-              <p className="text-xs text-white/60 font-medium">
+              <p className="text-xs text-slate-500 font-medium">
                 {isPunjabi
                   ? 'ਸਵੈ-ਚਾਲਿਤ ਨਿਰਪੱਖ ਰੈਂਕਿੰਗ, ਮਹੀਨੇ ਦਾ ਵਿਦਿਆਰਥੀ ਅਵਾਰਡ, ਅਤੇ ਅਨੁਕੂਲ ਸਿੱਖਿਆ ਪੱਧਰ'
                   : 'Fair automated rankings, Student of the Month nominations, and adaptive learning upgrades'}
@@ -276,82 +312,90 @@ export function StudentRankingHub() {
           <Button
             variant="outline"
             onClick={() => window.print()}
-            className="rounded-2xl border-white/10 text-white hover:bg-white/10 text-xs font-bold"
+            className="rounded-2xl border-slate-200 bg-white text-slate-800 hover:bg-slate-50 text-xs font-bold"
           >
             <Printer className="h-4 w-4 mr-1.5" />
             {isPunjabi ? 'ਰਿਪੋਰਟ ਪ੍ਰਿੰਟ ਕਰੋ' : 'Print Rankings'}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleExportRankings}
+            className="rounded-2xl border-slate-200 bg-white text-slate-800 hover:bg-slate-50 text-xs font-bold"
+          >
+            <Download className="h-4 w-4 mr-1.5" />
+            Export CSV
           </Button>
         </div>
       </div>
 
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md shadow-lg">
+        <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md shadow-lg">
           <CardHeader className="pb-2">
-            <CardDescription className="text-white/60 text-xs font-semibold">
+            <CardDescription className="text-slate-500 text-xs font-semibold">
               {isPunjabi ? 'ਜਮਾਤ ਦਾ ਚੋਟੀ ਦਾ ਰੈਂਕ' : 'Top Class Rank'}
             </CardDescription>
-            <CardTitle className="text-xl font-black text-amber-400 flex items-center justify-between">
+            <CardTitle className="text-xl font-black text-amber-700 flex items-center justify-between">
               {rankings[0]?.studentName || 'N/A'}
-              <CrownIcon className="h-6 w-6 text-amber-400" />
+              <CrownIcon className="h-6 w-6 text-amber-700" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-[11px] text-white/50">
-              Score: <strong>{rankings[0]?.overallScore}%</strong> • Roll No: {rankings[0]?.rollNumber}
+            <p className="text-[11px] text-slate-500">
+              Score: <strong>{rankings[0] ? `${rankings[0].overallScore}%` : 'N/A'}</strong> | Roll No: {rankings[0]?.rollNumber || 'N/A'}
             </p>
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md shadow-lg">
+        <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md shadow-lg">
           <CardHeader className="pb-2">
-            <CardDescription className="text-white/60 text-xs font-semibold">
+            <CardDescription className="text-slate-500 text-xs font-semibold">
               {isPunjabi ? 'ਮਹੀਨੇ ਦੇ ਸਨਮਾਨਿਤ ਵਿਦਿਆਰਥੀ' : 'Students of the Month'}
             </CardDescription>
-            <CardTitle className="text-3xl font-black text-white flex items-center justify-between">
+            <CardTitle className="text-3xl font-black text-slate-900 flex items-center justify-between">
               {awards.length}
-              <Star className="h-6 w-6 text-yellow-400 fill-yellow-400" />
+              <Star className="h-6 w-6 text-yellow-800 fill-yellow-400" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-[11px] text-emerald-400 font-medium">Approved & Certificates Issued</p>
+            <p className="text-[11px] text-emerald-700 font-medium">Approved & Certificates Issued</p>
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md shadow-lg">
+        <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md shadow-lg">
           <CardHeader className="pb-2">
-            <CardDescription className="text-white/60 text-xs font-semibold">
+            <CardDescription className="text-slate-500 text-xs font-semibold">
               {isPunjabi ? 'ਮੁਕੰਮਲ ਮੁਲਾਂਕਣ' : 'Evaluations Logged'}
             </CardDescription>
-            <CardTitle className="text-3xl font-black text-white flex items-center justify-between">
+            <CardTitle className="text-3xl font-black text-slate-900 flex items-center justify-between">
               {evaluations.length}
-              <ClipboardList className="h-6 w-6 text-blue-400" />
+              <ClipboardList className="h-6 w-6 text-blue-700" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-[11px] text-white/50">Class 10th - March 2026</p>
+            <p className="text-[11px] text-slate-500">Class {selectedClass || '—'} · {new Intl.DateTimeFormat(isPunjabi ? 'pa-IN' : 'en-IN', { month: 'long', year: 'numeric' }).format(new Date())}</p>
           </CardContent>
         </Card>
 
-        <Card className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md shadow-lg">
+        <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md shadow-lg">
           <CardHeader className="pb-2">
-            <CardDescription className="text-white/60 text-xs font-semibold">
+            <CardDescription className="text-slate-500 text-xs font-semibold">
               {isPunjabi ? 'ਅਨੁਕੂਲ ਸਿੱਖਿਆ ਪੱਧਰ' : 'Adaptive Upgrades'}
             </CardDescription>
-            <CardTitle className="text-3xl font-black text-purple-400 flex items-center justify-between">
-              Level 4 - 5
-              <Sparkles className="h-6 w-6 text-purple-400" />
+            <CardTitle className="text-3xl font-black text-purple-700 flex items-center justify-between">
+              {adaptiveStudentsCount}
+              <Sparkles className="h-6 w-6 text-purple-700" />
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-[11px] text-purple-300 font-medium">Enriched exercise pathways active</p>
+            <p className="text-[11px] text-purple-700 font-medium">Students with advanced subject pathways</p>
           </CardContent>
         </Card>
       </div>
 
       {/* Main Tabs */}
       <Tabs defaultValue="rankings" className="w-full">
-        <TabsList className="bg-slate-900/60 p-1.5 rounded-2xl border border-white/10 backdrop-blur-md flex flex-wrap gap-1">
+        <TabsList className="bg-white p-1.5 rounded-2xl border border-slate-200 backdrop-blur-md flex flex-wrap gap-1">
           <TabsTrigger
             value="rankings"
             className="rounded-xl data-[state=active]:bg-amber-500 data-[state=active]:text-slate-950 font-black text-xs"
@@ -384,23 +428,23 @@ export function StudentRankingHub() {
 
         {/* Tab 1: Automated Class Rankings */}
         <TabsContent value="rankings" className="space-y-4 mt-4">
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-900/40 border border-white/10 backdrop-blur-md">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200 backdrop-blur-md">
             <div className="relative w-full sm:w-72">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-white/40" />
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <Input
                 placeholder="Search student or roll number..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 bg-slate-800/60 border-white/10 rounded-xl text-xs text-white"
+                className="pl-9 bg-white border-slate-200 rounded-xl text-xs text-slate-900"
               />
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-xs text-white/50 font-medium">Class:</span>
+              <span className="text-xs text-slate-500 font-medium">Class:</span>
               <select
                 value={selectedClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
-                className="bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white px-3 py-1.5 outline-none font-bold"
+                className="bg-white border border-slate-200 rounded-xl text-xs text-slate-900 px-3 py-1.5 outline-none font-bold"
               >
                 {availableClasses.map((cls) => (
                   <option key={cls} value={cls}>
@@ -412,20 +456,20 @@ export function StudentRankingHub() {
           </div>
 
           {/* Transparent Scoring Formula Notice */}
-          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200/90 flex items-center justify-between">
+          <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-900 flex items-center justify-between">
             <span>
               <strong>Scoring Formula:</strong> Academic (40%) + Behaviour (15%) + Classwork (15%) + Homework (15%) + Attendance (15%). Joint ranks applied automatically for identical scores.
             </span>
-            <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/30 text-[10px]">
+            <Badge className="bg-amber-500/20 text-amber-800 border-amber-500/30 text-[10px]">
               SGPC Policy Compliant
             </Badge>
           </div>
 
           {/* Rankings Table */}
-          <Card className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md overflow-hidden">
+          <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs text-white/80">
-                <thead className="bg-white/5 text-white/40 uppercase text-[10px] font-black tracking-wider">
+              <table className="w-full text-left text-xs text-slate-700">
+                <thead className="bg-slate-50 text-slate-400 uppercase text-[10px] font-black tracking-wider">
                   <tr>
                     <th className="p-4">Rank</th>
                     <th className="p-4">Student</th>
@@ -438,15 +482,22 @@ export function StudentRankingHub() {
                     <th className="p-4">Coordinator Remarks</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
-                  {rankings
-                    .filter((r) =>
-                      !searchQuery ||
-                      r.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                      r.rollNumber.toLowerCase().includes(searchQuery.toLowerCase())
-                    )
-                    .map((r) => (
-                      <tr key={r.studentId} className="hover:bg-white/5 transition-colors">
+                <tbody className="divide-y divide-slate-200">
+                  {visibleRankings.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="px-6 py-14 text-center">
+                        <div className="mx-auto flex max-w-sm flex-col items-center gap-2 text-slate-500">
+                          <Trophy className="h-8 w-8 text-amber-500" />
+                          <p className="font-bold text-slate-800">No rankings to display</p>
+                          <p className="text-xs">Choose another class, clear the search, or log a monthly evaluation to build the ranking.</p>
+                          <Button size="sm" onClick={() => setIsNewEvalOpen(true)} className="mt-2 rounded-xl bg-amber-500 text-slate-950 hover:bg-amber-400">
+                            <Plus className="mr-1.5 h-4 w-4" /> Log evaluation
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : visibleRankings.map((r) => (
+                      <tr key={r.studentId} className="hover:bg-slate-50 transition-colors">
                         <td className="p-4 font-black">
                           <div className="flex items-center gap-1.5">
                             {r.rank === 1 ? (
@@ -462,10 +513,10 @@ export function StudentRankingHub() {
                                 🥉 3rd
                               </Badge>
                             ) : (
-                              <span className="text-sm font-bold text-white/70">#{r.rank}</span>
+                              <span className="text-sm font-bold text-slate-600">#{r.rank}</span>
                             )}
                             {r.isJointRank && (
-                              <span className="text-[9px] text-white/40 uppercase tracking-tighter">
+                              <span className="text-[9px] text-slate-400 uppercase tracking-tighter">
                                 (Joint)
                               </span>
                             )}
@@ -473,21 +524,21 @@ export function StudentRankingHub() {
                         </td>
                         <td className="p-4">
                           <div>
-                            <span className="font-bold text-white text-sm">{r.studentName}</span>
-                            <p className="text-[11px] text-white/40 font-mono">Roll: {r.rollNumber}</p>
+                            <span className="font-bold text-slate-900 text-sm">{r.studentName}</span>
+                            <p className="text-[11px] text-slate-400 font-mono">Roll: {r.rollNumber}</p>
                           </div>
                         </td>
-                        <td className="p-4 font-mono font-bold text-blue-300">{r.academicScore}%</td>
-                        <td className="p-4 font-mono font-bold text-emerald-300">{r.behaviourScore}%</td>
-                        <td className="p-4 font-mono font-bold text-purple-300">{r.classworkScore}%</td>
-                        <td className="p-4 font-mono font-bold text-indigo-300">{r.homeworkScore}%</td>
-                        <td className="p-4 font-mono font-bold text-teal-300">{r.attendanceScore}%</td>
+                        <td className="p-4 font-mono font-bold text-blue-700">{r.academicScore}%</td>
+                        <td className="p-4 font-mono font-bold text-emerald-700">{r.behaviourScore}%</td>
+                        <td className="p-4 font-mono font-bold text-purple-700">{r.classworkScore}%</td>
+                        <td className="p-4 font-mono font-bold text-indigo-700">{r.homeworkScore}%</td>
+                        <td className="p-4 font-mono font-bold text-teal-700">{r.attendanceScore}%</td>
                         <td className="p-4">
-                          <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 font-black font-mono text-xs">
+                          <Badge className="bg-amber-500/20 text-amber-800 border border-amber-500/30 font-black font-mono text-xs">
                             {r.overallScore}%
                           </Badge>
                         </td>
-                        <td className="p-4 text-[11px] text-white/60 max-w-xs truncate">
+                        <td className="p-4 text-[11px] text-slate-500 max-w-xs truncate">
                           {r.coordinatorRemarks || 'Satisfactory progress.'}
                         </td>
                       </tr>
@@ -501,39 +552,45 @@ export function StudentRankingHub() {
         {/* Tab 2: Student of the Month */}
         <TabsContent value="sotm" className="space-y-4 mt-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {awards.map((award) => (
+            {awards.length === 0 ? (
+              <div className="md:col-span-2 rounded-3xl border border-dashed border-amber-300 bg-amber-50/60 px-6 py-12 text-center">
+                <Star className="mx-auto h-8 w-8 text-amber-500" />
+                <p className="mt-3 font-bold text-slate-800">No awards have been recorded</p>
+                <p className="mt-1 text-xs text-slate-500">Approved student awards and certificates will appear here.</p>
+              </div>
+            ) : awards.map((award) => (
               <Card
                 key={award.id}
-                className="rounded-3xl border-amber-500/30 bg-gradient-to-br from-amber-950/40 via-slate-900 to-slate-950 backdrop-blur-md p-6 space-y-4 shadow-2xl relative overflow-hidden"
+                className="rounded-3xl border-amber-500/30 bg-gradient-to-br from-amber-50 via-white to-slate-50 p-6 space-y-4 shadow-2xl relative overflow-hidden"
               >
                 <div className="absolute top-0 right-0 p-6 opacity-10">
-                  <Trophy className="h-32 w-32 text-yellow-400" />
+                  <Trophy className="h-32 w-32 text-yellow-800" />
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <Badge className="bg-yellow-500/20 text-yellow-300 border border-yellow-500/40 font-black text-xs px-3 py-1 flex items-center gap-1.5">
+                  <Badge className="bg-yellow-500/20 text-yellow-800 border border-yellow-500/40 font-black text-xs px-3 py-1 flex items-center gap-1.5">
                     <Star className="h-3.5 w-3.5 fill-yellow-400" />
                     {award.category.toUpperCase()}
                   </Badge>
-                  <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
+                  <Badge className="bg-emerald-500/20 text-emerald-700 border border-emerald-500/30 text-[10px] font-bold">
                     Official Awardee • {award.month}
                   </Badge>
                 </div>
 
                 <div className="space-y-1">
-                  <h3 className="text-2xl font-black text-white">{award.studentName}</h3>
-                  <p className="text-xs text-white/50 font-semibold">
+                  <h3 className="text-2xl font-black text-slate-900">{award.studentName}</h3>
+                  <p className="text-xs text-slate-500 font-semibold">
                     {award.className} - {award.section} • Roll Number: {award.rollNumber}
                   </p>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-white/5 border border-white/10 text-xs text-white/80 leading-relaxed italic">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed italic">
                   &ldquo;{award.citation}&rdquo;
                 </div>
 
-                <div className="pt-2 border-t border-white/5 flex items-center justify-between text-xs">
-                  <div className="text-white/40">
-                    Approved by: <strong className="text-white/70">{award.approvedBy}</strong>
+                <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs">
+                  <div className="text-slate-400">
+                    Approved by: <strong className="text-slate-600">{award.approvedBy}</strong>
                   </div>
                   <Button
                     size="sm"
@@ -550,13 +607,13 @@ export function StudentRankingHub() {
 
         {/* Tab 3: Adaptive Learning Paths */}
         <TabsContent value="adaptive" className="space-y-4 mt-4">
-          <Card className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md p-6 space-y-4">
+          <Card className="rounded-3xl border-slate-200 bg-white backdrop-blur-md p-6 space-y-4">
             <CardHeader className="p-0">
-              <CardTitle className="text-base font-bold text-white flex items-center gap-2">
-                <Target className="h-4 w-4 text-purple-400" />
+              <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Target className="h-4 w-4 text-purple-700" />
                 Performance-Based Adaptive Academic Levels
               </CardTitle>
-              <CardDescription className="text-xs text-white/60">
+              <CardDescription className="text-xs text-slate-500">
                 Curriculum activities adapt dynamically per subject based on verified assessment performance without assigning a permanent global label to the student.
               </CardDescription>
             </CardHeader>
@@ -566,35 +623,35 @@ export function StudentRankingHub() {
                 <div
                   key={ev.id}
                   onClick={() => setSelectedStudentForLevel(ev)}
-                  className="p-4 rounded-2xl bg-slate-800/40 border border-white/10 hover:border-purple-500/40 cursor-pointer transition-all space-y-3"
+                  className="p-4 rounded-2xl bg-slate-50 border border-slate-200 hover:border-purple-500/40 cursor-pointer transition-all space-y-3"
                 >
                   <div className="flex items-center justify-between">
                     <div>
-                      <h4 className="font-bold text-white text-sm">{ev.studentName}</h4>
-                      <p className="text-[11px] text-white/40 font-mono">Roll: {ev.rollNumber}</p>
+                      <h4 className="font-bold text-slate-900 text-sm">{ev.studentName}</h4>
+                      <p className="text-[11px] text-slate-400 font-mono">Roll: {ev.rollNumber}</p>
                     </div>
-                    <Badge className="bg-purple-500/20 text-purple-300 border border-purple-500/30 text-[10px] font-bold">
+                    <Badge className="bg-purple-500/20 text-purple-700 border border-purple-500/30 text-[10px] font-bold">
                       {ev.overallScore}% Overall
                     </Badge>
                   </div>
 
                   <div className="space-y-1.5 text-xs">
-                    <p className="text-[10px] uppercase font-bold text-white/40 tracking-wider">
+                    <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
                       Subject Mastery Tiers
                     </p>
                     {Object.entries(ev.subjectLevels).map(([subj, lvl]) => (
                       <div key={subj} className="flex items-center justify-between text-[11px]">
-                        <span className="text-white/70">{subj}</span>
+                        <span className="text-slate-600">{subj}</span>
                         <Badge
                           variant="outline"
                           className={`text-[9px] font-bold ${
                             lvl.includes('Enrichment')
-                              ? 'text-yellow-400 border-yellow-400/40 bg-yellow-500/10'
+                              ? 'text-yellow-800 border-yellow-400/40 bg-yellow-500/10'
                               : lvl.includes('Advanced')
-                              ? 'text-purple-400 border-purple-400/40 bg-purple-500/10'
+                              ? 'text-purple-700 border-purple-400/40 bg-purple-500/10'
                               : lvl.includes('Developing')
-                              ? 'text-amber-400 border-amber-400/40 bg-amber-500/10'
-                              : 'text-blue-400 border-blue-400/40 bg-blue-500/10'
+                              ? 'text-amber-700 border-amber-400/40 bg-amber-500/10'
+                              : 'text-blue-700 border-blue-400/40 bg-blue-500/10'
                           }`}
                         >
                           {lvl}
@@ -603,7 +660,7 @@ export function StudentRankingHub() {
                     ))}
                   </div>
 
-                  <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[11px] text-purple-300">
+                  <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-[11px] text-purple-700">
                     <span>View Recommended Interventions</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </div>
@@ -617,43 +674,43 @@ export function StudentRankingHub() {
         <TabsContent value="evaluations" className="space-y-4 mt-4">
           <div className="space-y-3">
             {evaluations.map((ev) => (
-              <Card key={ev.id} className="rounded-3xl border-white/10 bg-slate-900/60 backdrop-blur-md p-5 space-y-3">
+              <Card key={ev.id} className="rounded-3xl border-slate-200 bg-white backdrop-blur-md p-5 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-bold text-white">{ev.studentName}</span>
-                      <Badge className="bg-white/10 text-white text-[10px]">Roll: {ev.rollNumber}</Badge>
+                      <span className="text-sm font-bold text-slate-900">{ev.studentName}</span>
+                      <Badge className="bg-white/10 text-slate-900 text-[10px]">Roll: {ev.rollNumber}</Badge>
                       <Badge
                         className={`text-[10px] ${
                           ev.status === 'Approved'
-                            ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
-                            : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                            ? 'bg-emerald-500/20 text-emerald-700 border-emerald-500/30'
+                            : 'bg-amber-500/20 text-amber-800 border-amber-500/30'
                         }`}
                       >
                         {ev.status}
                       </Badge>
                     </div>
-                    <p className="text-xs text-white/50 mt-0.5">
+                    <p className="text-xs text-slate-500 mt-0.5">
                       Evaluated by {ev.evaluatedByName} • Session {ev.academicSession}
                     </p>
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-white/60">Overall Score:</span>
-                    <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/30 font-black font-mono text-xs">
+                    <span className="text-xs text-slate-500">Overall Score:</span>
+                    <Badge className="bg-amber-500/20 text-amber-800 border border-amber-500/30 font-black font-mono text-xs">
                       {ev.overallScore}%
                     </Badge>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="p-3 rounded-2xl bg-white/5 space-y-1">
-                    <strong className="text-white">Teacher Observations:</strong>
-                    <p className="text-white/70">{ev.teacherRemarks}</p>
+                  <div className="p-3 rounded-2xl bg-slate-50 space-y-1">
+                    <strong className="text-slate-900">Teacher Observations:</strong>
+                    <p className="text-slate-600">{ev.teacherRemarks}</p>
                   </div>
-                  <div className="p-3 rounded-2xl bg-white/5 space-y-1">
-                    <strong className="text-white">Coordinator Remarks:</strong>
-                    <p className="text-white/70">{ev.coordinatorRemarks}</p>
+                  <div className="p-3 rounded-2xl bg-slate-50 space-y-1">
+                    <strong className="text-slate-900">Coordinator Remarks:</strong>
+                    <p className="text-slate-600">{ev.coordinatorRemarks}</p>
                   </div>
                 </div>
               </Card>
@@ -664,10 +721,10 @@ export function StudentRankingHub() {
 
       {/* Dialog: Log Monthly Student Evaluation */}
       <Dialog open={isNewEvalOpen} onOpenChange={setIsNewEvalOpen}>
-        <DialogContent className="sm:max-w-[550px] bg-slate-900 border border-white/10 text-white rounded-3xl">
+        <DialogContent className="sm:max-w-[550px] bg-white border border-slate-200 text-slate-900 rounded-3xl">
           <DialogHeader>
             <DialogTitle className="text-lg font-black">Monthly Student Evaluation Entry</DialogTitle>
-            <DialogDescription className="text-xs text-white/60">
+            <DialogDescription className="text-xs text-slate-500">
               Submit verified monthly performance scores across academic, behavioural, classwork, and homework categories.
             </DialogDescription>
           </DialogHeader>
@@ -675,11 +732,11 @@ export function StudentRankingHub() {
           <div className="space-y-3 py-2 text-xs">
             {classStudents.length > 0 && (
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Choose Enrolled Student ({selectedClass})</label>
+                <label className="text-slate-600 font-semibold mb-1 block">Choose Enrolled Student ({selectedClass})</label>
                 <select
                   value={selectedStudentId}
                   onChange={(e) => handleSelectStudentForEval(e.target.value)}
-                  className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-xs text-white p-2 font-bold mb-2"
+                  className="w-full bg-white border border-slate-200 rounded-xl text-xs text-slate-900 p-2 font-bold mb-2"
                 >
                   <option value="">-- Select from {classStudents.length} enrolled students --</option>
                   {classStudents.map((s) => (
@@ -693,84 +750,84 @@ export function StudentRankingHub() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Student Name</label>
+                <label className="text-slate-600 font-semibold mb-1 block">Student Name</label>
                 <Input
                   placeholder="e.g. Navjot Singh"
                   value={evalStudentName}
                   onChange={(e) => setEvalStudentName(e.target.value)}
-                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs font-bold"
+                  className="bg-white border-slate-200 rounded-xl text-slate-900 text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Roll Number / Admission No.</label>
+                <label className="text-slate-600 font-semibold mb-1 block">Roll Number / Admission No.</label>
                 <Input
                   placeholder="e.g. 10-A-15"
                   value={evalRollNo}
                   onChange={(e) => setEvalRollNo(e.target.value)}
-                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs font-mono font-bold"
+                  className="bg-white border-slate-200 rounded-xl text-slate-900 text-xs font-mono font-bold"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3">
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Academic (40%)</label>
+                <label className="text-slate-600 font-semibold mb-1 block">Academic (40%)</label>
                 <Input
                   type="number"
                   value={evalAcademic}
                   onChange={(e) => setEvalAcademic(e.target.value)}
-                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs"
+                  className="bg-white border-slate-200 rounded-xl text-slate-900 text-xs"
                 />
               </div>
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Behaviour (15%)</label>
+                <label className="text-slate-600 font-semibold mb-1 block">Behaviour (15%)</label>
                 <Input
                   type="number"
                   value={evalBehaviour}
                   onChange={(e) => setEvalBehaviour(e.target.value)}
-                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs"
+                  className="bg-white border-slate-200 rounded-xl text-slate-900 text-xs"
                 />
               </div>
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Classwork (15%)</label>
+                <label className="text-slate-600 font-semibold mb-1 block">Classwork (15%)</label>
                 <Input
                   type="number"
                   value={evalClasswork}
                   onChange={(e) => setEvalClasswork(e.target.value)}
-                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs"
+                  className="bg-white border-slate-200 rounded-xl text-slate-900 text-xs"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Homework (15%)</label>
+                <label className="text-slate-600 font-semibold mb-1 block">Homework (15%)</label>
                 <Input
                   type="number"
                   value={evalHomework}
                   onChange={(e) => setEvalHomework(e.target.value)}
-                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs"
+                  className="bg-white border-slate-200 rounded-xl text-slate-900 text-xs"
                 />
               </div>
               <div>
-                <label className="text-white/70 font-semibold mb-1 block">Attendance (15%)</label>
+                <label className="text-slate-600 font-semibold mb-1 block">Attendance (15%)</label>
                 <Input
                   type="number"
                   value={evalAttendance}
                   onChange={(e) => setEvalAttendance(e.target.value)}
-                  className="bg-slate-800/80 border-white/10 rounded-xl text-white text-xs"
+                  className="bg-white border-slate-200 rounded-xl text-slate-900 text-xs"
                 />
               </div>
             </div>
 
             <div>
-              <label className="text-white/70 font-semibold mb-1 block">Teacher Observations & Remarks</label>
+              <label className="text-slate-600 font-semibold mb-1 block">Teacher Observations & Remarks</label>
               <textarea
                 rows={3}
                 placeholder="Details of student classroom participation, concept strengths, and areas requiring attention..."
                 value={evalRemarks}
                 onChange={(e) => setEvalRemarks(e.target.value)}
-                className="w-full bg-slate-800/80 border border-white/10 rounded-xl text-white text-xs p-2.5 outline-none"
+                className="w-full bg-white border border-slate-200 rounded-xl text-slate-900 text-xs p-2.5 outline-none"
               />
             </div>
           </div>
@@ -779,7 +836,7 @@ export function StudentRankingHub() {
             <Button
               variant="outline"
               onClick={() => setIsNewEvalOpen(false)}
-              className="rounded-xl border-white/10 text-white"
+              className="rounded-xl border-slate-200 text-slate-900"
             >
               Cancel
             </Button>
@@ -796,21 +853,21 @@ export function StudentRankingHub() {
       {/* Dialog: Adaptive Learning Detail */}
       {selectedStudentForLevel && (
         <Dialog open={!!selectedStudentForLevel} onOpenChange={() => setSelectedStudentForLevel(null)}>
-          <DialogContent className="sm:max-w-[550px] bg-slate-900 border border-white/10 text-white rounded-3xl">
+          <DialogContent className="sm:max-w-[550px] bg-white border border-slate-200 text-slate-900 rounded-3xl">
             <DialogHeader>
               <DialogTitle className="text-lg font-black flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-purple-400" />
+                <Sparkles className="h-5 w-5 text-purple-700" />
                 Adaptive Learning Path: {selectedStudentForLevel.studentName}
               </DialogTitle>
-              <DialogDescription className="text-xs text-white/60">
+              <DialogDescription className="text-xs text-slate-500">
                 Automated curriculum adjustments and targeted interventions based on March 2026 evaluation.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3 py-2 text-xs">
               <div className="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/20 space-y-1.5">
-                <strong className="text-purple-300 block">Identified Concept Strengths:</strong>
-                <ul className="list-disc list-inside text-white/80 space-y-0.5">
+                <strong className="text-purple-700 block">Identified Concept Strengths:</strong>
+                <ul className="list-disc list-inside text-slate-700 space-y-0.5">
                   {selectedStudentForLevel.strengths.map((s: string, idx: number) => (
                     <li key={idx}>{s}</li>
                   ))}
@@ -818,8 +875,8 @@ export function StudentRankingHub() {
               </div>
 
               <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-1.5">
-                <strong className="text-amber-300 block">Target Intervention Areas:</strong>
-                <ul className="list-disc list-inside text-white/80 space-y-0.5">
+                <strong className="text-amber-800 block">Target Intervention Areas:</strong>
+                <ul className="list-disc list-inside text-slate-700 space-y-0.5">
                   {selectedStudentForLevel.areasOfImprovement.map((a: string, idx: number) => (
                     <li key={idx}>{a}</li>
                   ))}
@@ -827,8 +884,8 @@ export function StudentRankingHub() {
               </div>
 
               <div className="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/20 space-y-1.5">
-                <strong className="text-blue-300 block">Recommended Learning Interventions:</strong>
-                <ul className="list-disc list-inside text-white/80 space-y-0.5">
+                <strong className="text-blue-700 block">Recommended Learning Interventions:</strong>
+                <ul className="list-disc list-inside text-slate-700 space-y-0.5">
                   {selectedStudentForLevel.recommendedInterventions.map((r: string, idx: number) => (
                     <li key={idx}>{r}</li>
                   ))}
