@@ -221,10 +221,14 @@ export default function SuperAdminLoginPage() {
       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-[400px] h-[200px] rounded-full bg-red-900/20 blur-[80px] pointer-events-none" />
 
       <div className="relative z-10 w-full max-w-md">
-        {/* Top bar with SGPC Logo */}
-        <div className="flex items-center justify-between mb-8">
-          <Link href="/" className="transition-transform hover:scale-[1.02]">
+        {/* Top bar: SGPC Ledger logo and portal navigation */}
+        <div className="flex items-center justify-between gap-3 mb-8">
+          <Link href="/login" aria-label="SGPC Ledger login portals" className="transition-transform hover:scale-[1.02]">
             <Logo size="sm" variant="badge" className="border-red-900/40 bg-red-950/30" />
+          </Link>
+          <Link href="/login" className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/5 px-3.5 py-2 text-xs font-bold text-red-200 transition-all hover:bg-red-500/10 hover:text-white" aria-label="Back to login and all portals">
+            <span aria-hidden="true">←</span>
+            Back to Login · All Portals
           </Link>
         </div>
 
