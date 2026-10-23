@@ -254,7 +254,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
 
       doc.setFontSize(11);
       doc.setFont('helvetica', 'normal');
-      doc.text('DIRECTORATE OF EDUCATION · CONFIDENTIAL STAFF SIGNUP CREDENTIAL REGISTER', 421, 44, { align: 'center' });
+      doc.text('STAFF SIGNUP CREDENTIAL REGISTER', 421, 44, { align: 'center' });
 
       // Meta Strip
       doc.setTextColor(30, 41, 59);
@@ -263,7 +263,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
       doc.text(`Scope / Branch: ${branchLabel}`, 40, 80);
       doc.text(`Generated On: ${todayStr}`, 40, 95);
       doc.text(`Total Records: ${targetEmployees.length}`, 620, 80);
-      doc.text(`Authorized Officer: ${currentUserProfile?.displayName || currentUser?.email || 'Administrator'}`, 620, 95);
+      // Staff signup code PDF intentionally omits authorizer identity and office.
 
       const tableHead = [
         [
@@ -271,7 +271,6 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
           'Full Name',
           'Designation',
           'Branch / School Name',
-          'Staff Unique ID / Code',
           'Staff Signup Code',
           'Registration Status',
         ],
@@ -280,7 +279,6 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
       const tableBody = targetEmployees.map((emp, index) => {
         const branchName = getBranchLabel(emp.branchId, emp);
         // User instruction: unique code is the unique id as well
-        const staffUniqueId = emp.signupCode || emp.employeeId || emp.staffId || (emp.srNo ? `#${emp.srNo}` : emp.id.slice(0, 8));
         const code = emp.signupCode || 'PENDING';
         const regStatus = emp.status === 'Inactive' ? 'Inactive' : (emp.signupStatus || (emp.userId ? 'Registered' : 'Not Registered'));
 
@@ -289,7 +287,6 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
           emp.name,
           emp.designation || 'Staff',
           branchName,
-          staffUniqueId,
           code,
           regStatus,
         ];
@@ -319,9 +316,8 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
           1: { cellWidth: 150, fontStyle: 'bold' },
           2: { cellWidth: 120 },
           3: { cellWidth: 140 },
-          4: { cellWidth: 100, fontStyle: 'bold' },
-          5: { cellWidth: 100, fontStyle: 'bold', halign: 'center', textColor: [16, 185, 129] },
-          6: { cellWidth: 117, halign: 'center', fontStyle: 'bold' },
+          4: { cellWidth: 140, fontStyle: 'bold', halign: 'center', textColor: [16, 185, 129] },
+          5: { cellWidth: 117, halign: 'center', fontStyle: 'bold' },
         },
         didDrawPage: (data: any) => {
           const pageCount = doc.getNumberOfPages();
@@ -411,10 +407,6 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
             <div class="field-row">
               <span class="label">Designation:</span>
               <span class="val">${emp.designation || 'Staff'}</span>
-            </div>
-            <div class="field-row">
-              <span class="label">Staff Unique ID / Code:</span>
-              <span class="val mono">${staffUniqueId}</span>
             </div>
             <div class="field-row">
               <span class="label">Branch / Institution:</span>
@@ -671,7 +663,6 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
                 <th className="p-2.5 text-left font-bold">Full Name</th>
                 <th className="p-2.5 text-left font-bold">Designation</th>
                 <th className="p-2.5 text-left font-bold">Branch / School</th>
-                <th className="p-2.5 text-left font-bold">Staff Unique ID / Code</th>
                 <th className="p-2.5 text-center font-bold">Signup Code</th>
                 <th className="p-2.5 text-center font-bold">Status</th>
                 <th className="p-2.5 text-center font-bold">Slip</th>
@@ -680,7 +671,7 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
             <tbody className="divide-y divide-slate-100">
               {filteredEmployees.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-8 text-center text-muted-foreground font-semibold">
+                  <td colSpan={8} className="py-8 text-center text-muted-foreground font-semibold">
                     No matching staff records found for the selected filters.
                   </td>
                 </tr>
@@ -688,8 +679,6 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
                 filteredEmployees.map((emp, index) => {
                   const isChecked = selectedEmployeeIds.has(emp.id);
                   const branchName = getBranchLabel(emp.branchId, emp);
-                  const staffUniqueId =
-                    emp.signupCode || emp.employeeId || emp.staffId || (emp.srNo ? `#${emp.srNo}` : emp.id.slice(0, 8));
                   const code = emp.signupCode || 'PENDING';
                   const regStatus =
                     emp.status === 'Inactive'
@@ -712,7 +701,6 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
                       <td className="p-2.5 font-bold text-slate-900">{emp.name}</td>
                       <td className="p-2.5 text-muted-foreground font-medium">{emp.designation || 'Staff'}</td>
                       <td className="p-2.5 text-slate-700">{branchName}</td>
-                      <td className="p-2.5 font-mono font-bold text-slate-800">{staffUniqueId}</td>
                       <td className="p-2.5 text-center">
                         <span className="font-mono font-black text-xs px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
                           {code}
