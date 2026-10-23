@@ -928,7 +928,7 @@ export default function PermissionsTab() {
   const [selectedBranchFilter, setSelectedBranchFilter] = React.useState('all');
   const [selectedPortalFilter, setSelectedPortalFilter] = React.useState('all');
   const normalizePortalRole = (role?: string) =>
-    String(role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+    String(role || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   const normalizedCurrentRole = normalizePortalRole(currentUserProfile?.role || currentUserRole);
   const isAdminController = ['admin', 'administrator'].includes(normalizedCurrentRole);
   const isDeveloperController = Boolean(isSuperAdmin) ||
@@ -1090,6 +1090,7 @@ export default function PermissionsTab() {
     isDeveloperController,
     isBranchController,
     selectedBranchFilter,
+    selectedPortalFilter,
   ]);
 
   if (isLoading) {
