@@ -85,20 +85,16 @@ export async function POST(req: Request) {
         });
       }
 
-      // Automatically unbind and release any linked employee record so the signup code becomes valid for re-registration
-      try {
-        const empSnap = await db.collection('employees').where('userId', '==', targetUid).get();
-        empSnap.forEach((empDoc: any) => {
-          batch.update(empDoc.ref, {
-            userId: null,
-            userEmail: null,
-            hasUserAccount: false,
-            signupStatus: 'Not Registered',
-            signupRedeemedAt: null,
-            signupRedeemedBy: null,
-          });
+      // Keep the staff signup code permanently consumed after first redemption.
+      // Account deletion must never make the original signup code reusable.
+      const empSnap = await db.collection('employees').where('userId', '==', targetUid).get();
+      empSnap.forEach((empDoc: any) => {
+        batch.update(empDoc.ref, {
+          signupCodeConsumed: true,
+          signupStatus: 'Inactive',
+          accountDeletedAt: deletedAt,
         });
-      } catch (_) {}
+      });
 
       await batch.commit();
       void db.collection('audit_logs').add({
