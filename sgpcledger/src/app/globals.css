@@ -109,7 +109,7 @@
   body {
     @apply bg-background text-foreground selection:bg-primary/10 selection:text-primary min-h-full;
     font-feature-settings: "cv02", "cv03", "cv04", "tnum";
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   }
 
   /* --- GLOBAL 3D DESIGN SYSTEM --- */
