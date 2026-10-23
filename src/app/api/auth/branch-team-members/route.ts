@@ -17,10 +17,13 @@ export async function GET(req: Request) {
     }
     const branchRoots = Array.from(new Set([
       requester.uid,
+      requester.profile.uid,
       requester.profile.branchId,
       requester.profile.branchCode,
       requester.profile.email,
-    ].filter((value): value is string => Boolean(value))));
+      requester.authEmail,
+    ].map((value) => String(value || '').trim()).filter(Boolean)));
+    const normalizedRoots = new Set(branchRoots.map((value) => value.toLowerCase()));
     const snapshots = await Promise.all(
       branchRoots.map((branchRoot) =>
         db.collection('users').doc(branchRoot).collection('team_members').get()
@@ -28,11 +31,55 @@ export async function GET(req: Request) {
     );
     const members = new Map<string, TeamMember>();
 
+    const addMember = (id: string, raw: Record<string, any>, sourceRole?: string) => {
+      const memberBranchValues = [raw.branchId, raw.branchCode, raw.createdBy]
+        .map((value) => String(value || '').trim().toLowerCase())
+        .filter(Boolean);
+      const createdByThisBranch = Boolean(raw.createdBy && normalizedRoots.has(String(raw.createdBy).trim().toLowerCase()));
+      const belongsToBranch = memberBranchValues.some((value) => normalizedRoots.has(value));
+      const role = String(sourceRole || raw.systemRole || raw.role || 'user').toLowerCase();
+      if (!belongsToBranch && !createdByThisBranch) return;
+      if (role !== 'user' && role !== 'staff') return;
+      if (raw.status === 'deleted' || raw.status === 'suspended' || raw.status === 'inactive' ||
+          raw.inviteStatus === 'revoked') return;
+      members.set(id, {
+        ...raw,
+        id,
+        systemRole: role,
+        branchId: raw.branchId || requester.profile.branchId || requester.uid,
+      } as TeamMember);
+    };
+
+    // Legacy nested branch records.
     for (const snapshot of snapshots) {
       for (const document of snapshot.docs) {
-        const member = document.data() as TeamMember;
-        if (member.status === 'deleted' || member.inviteStatus === 'revoked') continue;
-        members.set(document.id, { ...member, id: document.id });
+        addMember(document.id, document.data() as Record<string, any>);
+      }
+    }
+
+    // Current onboarding writes a top-level teamMembers/{uid} record. Read it too,
+    // but include only records explicitly scoped to this branch.
+    const legacyQueries = await Promise.all([
+      ...branchRoots.map((root) => db.collection('teamMembers').where('branchId', '==', root).limit(500).get()),
+      ...branchRoots.map((root) => db.collection('teamMembers').where('branchCode', '==', root).limit(500).get()),
+      ...branchRoots.map((root) => db.collection('teamMembers').where('createdBy', '==', root).limit(500).get()),
+    ]);
+    for (const snapshot of legacyQueries) {
+      for (const document of snapshot.docs) {
+        addMember(document.id, document.data() as Record<string, any>);
+      }
+    }
+
+    // Also include account profiles created by this branch, or explicitly assigned
+    // to one of its identifiers. This covers accounts that predate team-member syncing.
+    const profileQueries = await Promise.all([
+      ...branchRoots.map((root) => db.collection('users').where('branchId', '==', root).limit(500).get()),
+      ...branchRoots.map((root) => db.collection('users').where('branchCode', '==', root).limit(500).get()),
+      ...branchRoots.map((root) => db.collection('users').where('createdBy', '==', root).limit(500).get()),
+    ]);
+    for (const snapshot of profileQueries) {
+      for (const document of snapshot.docs) {
+        addMember(document.id, document.data() as Record<string, any>, document.data().role);
       }
     }
 
