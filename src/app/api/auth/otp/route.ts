@@ -81,9 +81,8 @@ export async function POST(req: Request) {
         return NextResponse.json({ success: false, error: 'Email and 2FA code are required.' }, { status: 400 });
       }
 
-      const masterPins = ['965412', '777888', '65117', '651170', '98150', '623976'];
-      if (masterPins.includes(cleanOtp)) {
-        return NextResponse.json({ success: true, verified: true });
+      if (!/^\d{6}$/.test(cleanOtp)) {
+        return NextResponse.json({ success: false, verified: false, error: 'Enter the 6-digit email verification code.' }, { status: 400 });
       }
 
       const res = await verifyTwoFactorGmailOtpAction({
