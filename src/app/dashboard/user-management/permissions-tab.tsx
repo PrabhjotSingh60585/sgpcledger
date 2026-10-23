@@ -424,7 +424,7 @@ export function UserPermissionsSheet({
       return ['academics', 'fees', 'hr', 'leaves', 'communications', 'salary', 'fleet'];
     }
     if (targetPortalRole === 'student') {
-      return ['academics', 'fees'];
+      return ['fees', 'academics'];
     }
     // Staff accounts only receive staff-facing operational and academic modules.
     return ['academics', 'leaves', 'hr', 'salary', 'communications'];
@@ -458,7 +458,7 @@ export function UserPermissionsSheet({
     if (targetPortalRole === 'principal') {
       return ['core', 'salary', 'leaves', 'fees', 'communications', 'hr', 'fleet', 'academics', 'workflows'];
     }
-    if (targetPortalRole === 'student') return ['core', 'academics', 'surveys'];
+    if (targetPortalRole === 'student') return ['fees', 'academics'];
     return ['core', 'leaves', 'hr', 'salary', 'communications', 'academics'];
   }, [targetPortalRole]);
 
