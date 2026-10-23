@@ -251,9 +251,9 @@ export default function PrincipalLoginPage() {
               <div className="text-center space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-400 text-[10px] font-black uppercase tracking-[2px]">
                   <Landmark className="h-3 w-3" />
-                  <span>Branch Clearance Portal</span>
+                  <span>Principal Portal</span>
                 </div>
-                <h1 className="text-3xl font-black text-white tracking-tight">Branch Access</h1>
+                <h1 className="text-3xl font-black text-white tracking-tight">Principal Login</h1>
                 <p className="text-white/40 text-xs font-semibold leading-relaxed">
                   Salary · Attendance · Advances · Fee Management
                 </p>
@@ -374,7 +374,7 @@ export default function PrincipalLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
-          SGPC Ledger ERP · Principal Review & Approvals
+          SGPC Ledger · Principal Portal
         </p>
       </div>
 
