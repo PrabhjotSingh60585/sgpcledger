@@ -1,3 +1,0 @@
-﻿### C:\sgpcledger-main\sgpcledger\src\app\api\user-permissions\route.ts
-5: import { STAFF_SLIDE_FEATURES } from '@/lib/permission-presets';
-7: const SLIDE_IDS = new Set<string>(STAFF_SLIDE_FEATURES.map(({ id }) => id));

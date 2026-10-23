@@ -29,7 +29,9 @@ import { cn } from '@/lib/utils';
 import { ROLE_PORTAL_DETAILS, INSTITUTION_CATEGORIES, EXTENDED_FEATURES, type RolePortalType } from '@/components/auth/login-constants';
 
 export default function LoginLandingPage() {
-  const visibleRoles: RolePortalType[] = ['branch', 'admin', 'staff', 'student']; // Super Admin is hidden from main page
+  // Keep the Executive/Secretary portal discoverable alongside the operational portals.
+  // Super Admin remains intentionally hidden from this public selector.
+  const visibleRoles: RolePortalType[] = ['branch', 'admin', 'staff', 'student', 'executive'];
 
   return (
     <main className="min-h-screen bg-[#020813] selection:bg-amber-500/30 selection:text-amber-200 overflow-x-hidden flex flex-col justify-between relative">

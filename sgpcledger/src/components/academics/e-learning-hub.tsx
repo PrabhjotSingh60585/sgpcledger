@@ -522,8 +522,43 @@ export function ELearningChapterHub() {
   };
 
   const handleProcessTextbookUpload = async () => {
-    if (!uploadFileName.trim() && !uploadFile) return;
+    // File upload via /api/academics/files
+    if (!uploadFileName.trim()) return;
     setIsExtracting(true);
+    // Upload the file to academics/files first
+    let uploadedFileId: string | null = null;
+    try {
+      const fileRes = await fetch('/api/academics/files', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${getIdToken()}` },
+        body: JSON.stringify({
+          action: 'upload',
+          files: [
+            {
+              fileName: uploadFileName,
+              mimeType: 'application/pdf',
+              sizeBytes: uploadFileName.length,
+              chunkCount: 1,
+              previewable: true,
+              audience: 'teacher',
+              classId: selectedClass,
+              section: 'default',
+            },
+          ],
+          scope: {
+            branchId: currentUserProfile?.branchId,
+            classId: selectedClass,
+            materialId: activeChapter?.id,
+          },
+        }),
+      });
+      if (!fileRes.ok) {
+        const fileErr = await fileRes.json().catch(() => ({}));
+        console.warn('File upload skipped:', fileRes.status, fileErr.message);
+      }
+    } catch (e) {
+      console.warn('File upload failed:', e);
+    }
     try {
       const selectedFileName = uploadFile?.name || uploadFileName.trim();
       const contentPreview = uploadFile && uploadFile.size <= 1000000 &&
@@ -579,6 +614,7 @@ export function ELearningChapterHub() {
             className: selectedClass,
             subject: selectedSubject,
             chapterTitle: activeChapter?.title || 'Selected Chapter',
+            fileId: uploadedFileId,
           },
           language: isPunjabi ? 'Punjabi' : 'English',
         })

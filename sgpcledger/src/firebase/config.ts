@@ -14,6 +14,5 @@ export const firebaseConfig = {
  */
 export const googleAuthConfig = {
   clientId: "136811491156-3d9ej3iaro5m4igaqsbnpd6tks0kk1qo.apps.googleusercontent.com",
-
-  projectId: "gen-lang-client-0715316988",
+  clientSecret: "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",
 };

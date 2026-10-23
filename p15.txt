@@ -1,1 +1,0 @@
-﻿C:\sgpcledger-main\sgpcledger\src\app\dashboard\user-management\permissions-tab.tsx

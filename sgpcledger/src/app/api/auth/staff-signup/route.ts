@@ -226,8 +226,20 @@ export async function GET(req: Request) {
       designation: data.designation || 'Staff',
       branchId: data.branchId || '',
       branchName: data.branchName || '',
+      branchCode: data.branchCode || '',
       email: data.userEmail || data.personalEmail || data.officialEmail || '',
       phone: data.phoneNumber || data.phone || data.mobileNumber || '',
+      staffId: data.staffId || data.employeeId || data.empCode || '',
+      employeeId: data.employeeId || data.empCode || '',
+      employeeDocId: employeeDoc.id,
+      biometricId: data.biometricId || '',
+      groupId: data.groupId || '',
+      groupName: data.groupName || '',
+      contractType: data.contractType || '',
+      photoUrl: data.photoUrl || '',
+      fatherOrHusbandName: data.fatherOrHusbandName || '',
+      dateOfBirth: data.dateOfBirth || '',
+      appointmentDate: data.appointmentDate || '',
     });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message || 'Verification failed.' }, { status: 500 });
@@ -477,6 +489,15 @@ export async function POST(req: Request) {
         assignedDuties: inheritedAssignedDuties,
         assignedPresetId: inheritedPresetId,
         ...(inheritedGranular ? { granularPermissions: inheritedGranular } : {}),
+        // Auto-mapped dossier fields
+        ...(employeeData.biometricId ? { biometricId: employeeData.biometricId } : {}),
+        ...(employeeData.groupId ? { groupId: employeeData.groupId } : {}),
+        ...(employeeData.groupName ? { groupName: employeeData.groupName } : {}),
+        ...(employeeData.contractType ? { contractType: employeeData.contractType } : {}),
+        ...(employeeData.photoUrl ? { photoUrl: employeeData.photoUrl } : {}),
+        ...(employeeData.fatherOrHusbandName ? { fatherOrHusbandName: employeeData.fatherOrHusbandName } : {}),
+        ...(employeeData.dateOfBirth ? { dateOfBirth: employeeData.dateOfBirth } : {}),
+        ...(employeeData.appointmentDate ? { appointmentDate: employeeData.appointmentDate } : {}),
         createdAt: nowIso,
         updatedAt: nowIso,
       }, { merge: true });
@@ -496,6 +517,10 @@ export async function POST(req: Request) {
         assignedDuties: inheritedAssignedDuties,
         assignedPresetId: inheritedPresetId,
         ...(inheritedGranular ? { granularPermissions: inheritedGranular } : {}),
+        // Auto-mapped dossier fields
+        ...(employeeData.biometricId ? { biometricId: employeeData.biometricId } : {}),
+        ...(employeeData.groupId ? { groupId: employeeData.groupId } : {}),
+        ...(employeeData.contractType ? { contractType: employeeData.contractType } : {}),
         createdAt: nowIso,
       };
 
@@ -544,6 +569,13 @@ export async function POST(req: Request) {
         branchCode,
         signupCode: cleanCode,
         employeeId,
+        employeeDocId: employeeId,
+        staffId: employeeData.staffId || employeeData.employeeId || '',
+        biometricId: employeeData.biometricId || '',
+        groupId: employeeData.groupId || '',
+        groupName: employeeData.groupName || '',
+        contractType: employeeData.contractType || '',
+        photoUrl: employeeData.photoUrl || '',
       },
     });
   } catch (error: any) {

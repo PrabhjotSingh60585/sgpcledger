@@ -524,8 +524,41 @@ export function ELearningChapterHub() {
   const handleProcessTextbookUpload = async () => {
     if (!uploadFileName.trim() && !uploadFile) return;
     setIsExtracting(true);
+    let uploadedFileId: string | null = null;
+    const selectedFileName = uploadFile?.name || uploadFileName.trim();
     try {
-      const selectedFileName = uploadFile?.name || uploadFileName.trim();
+      if (uploadFile) {
+        const token = await auth?.currentUser?.getIdToken();
+        if (token) {
+          const bytes = new Uint8Array(await uploadFile.arrayBuffer());
+          let binary = '';
+          bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+          const dataUrl = `data:${uploadFile.type || 'application/octet-stream'};base64,${btoa(binary)}`;
+          const fileRes = await fetch('/api/academics/files', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({
+              action: 'upload',
+              audience: 'teacher',
+              branchId: currentUserProfile?.branchId,
+              className: selectedClass,
+              materialId: activeChapter?.id,
+              files: [{ name: selectedFileName, mimeType: uploadFile.type || 'application/octet-stream', sizeBytes: uploadFile.size, dataUrl }],
+            }),
+          });
+          if (fileRes.ok) {
+            const fileData = await fileRes.json();
+            uploadedFileId = fileData.files?.[0]?.id || null;
+          } else {
+            const fileErr = await fileRes.json().catch(() => ({}));
+            console.warn('File upload skipped:', fileRes.status, fileErr.error);
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('File upload failed:', e);
+    }
+    try {
       const contentPreview = uploadFile && uploadFile.size <= 1000000 &&
         (uploadFile.type.startsWith('text/') || /\.(txt|md|csv|json)$/i.test(uploadFile.name))
         ? (await uploadFile.text()).slice(0, 12000)
@@ -537,6 +570,7 @@ export function ELearningChapterHub() {
         fileName: selectedFileName,
         fileSizeBytes: uploadFile?.size,
         mimeType: uploadFile?.type,
+        fileId: uploadedFileId || undefined,
         contentPreview,
         chapterId: activeChapter?.id,
         uploadedAt: new Date().toISOString(),
@@ -579,6 +613,7 @@ export function ELearningChapterHub() {
             className: selectedClass,
             subject: selectedSubject,
             chapterTitle: activeChapter?.title || 'Selected Chapter',
+            fileId: uploadedFileId,
           },
           language: isPunjabi ? 'Punjabi' : 'English',
         })

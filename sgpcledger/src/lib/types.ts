@@ -2319,7 +2319,214 @@ export type DigitalDiaryEntry = {
   status: 'Published' | 'Draft' | 'published' | 'draft';
   createdAt: string;
   updatedAt?: string;
+  // --- Chapter workflow linkage (chapter workspace <-> digital diary sync) ---
+  /** What kind of activity produced this diary line item. */
+  activityType?: AcademicWorkType | 'lecture';
+  /** Manual entries and chapter-driven entries can both be opened from the diary. */
+  linkType?: 'manual' | 'chapter_assignment' | 'chapter_material';
+  chapterId?: string;
+  chapterTitle?: string;
+  chapterNumber?: number;
+  /** Set when this diary entry was published from a chapter assignment. */
+  assignmentId?: string;
+  /** Set when this diary entry was published from a chapter material upload. */
+  materialId?: string;
+  /** Mirrors the linked assignment lifecycle so the diary stays synchronized. */
+  assignmentStatus?: AcademicAssignmentStatus;
+  /** Live roll-up of submissions for the linked assignment (staff/management views). */
+  submissionStats?: AcademicSubmissionStats;
 };
+
+// ---------------------------------------------------------------------------
+// CHAPTER LEARNING WORKFLOW (CHAPTER CONTENT, CLASSWORK, HOMEWORK & SUBMISSIONS)
+// ---------------------------------------------------------------------------
+
+/** Work types a teacher can publish directly from a chapter. */
+export type AcademicWorkType =
+  | 'homework'
+  | 'classwork'
+  | 'notebook'
+  | 'worksheet'
+  | 'announcement'
+  | 'deadline';
+
+/**
+ * ASSIGNMENT STATUS (lifecycle, stored on the assignment document)
+ *  draft      -> authored but not visible to students/parents
+ *  published  -> visible to the class; students may submit (late flag after deadline)
+ *  closed     -> no further submissions accepted
+ *  completed  -> teacher finished reviewing/marking the whole task
+ *  cancelled  -> withdrawn from the class (diary entry is archived alongside)
+ */
+export type AcademicAssignmentStatus = 'draft' | 'published' | 'closed' | 'completed' | 'cancelled';
+
+/**
+ * ASSIGNMENT PHASE (derived from deadline + status, never stored)
+ *  upcoming -> before the 24h reminder window
+ *  due_soon -> deadline within the next 24 hours
+ *  overdue  -> deadline passed while still accepting work
+ *  closed   -> status is closed / completed / cancelled
+ */
+export type AcademicAssignmentPhase = 'upcoming' | 'due_soon' | 'overdue' | 'closed';
+
+/**
+ * SUBMISSION STATUS (lifecycle, stored on the submission document)
+ *  submitted         -> first hand-in by the student
+ *  under_review      -> teacher has opened the work for review
+ *  changes_requested -> teacher asked the student to correct/resubmit
+ *  resubmitted       -> student sent a new attempt after corrections
+ *  reviewed          -> marks/remarks recorded by the teacher
+ *  completed         -> work accepted and closed for the student
+ *
+ * DERIVED STATES (no submission document exists yet)
+ *  not_submitted -> deadline still open
+ *  missing       -> deadline passed with nothing handed in
+ */
+export type AcademicSubmissionStatus =
+  | 'submitted'
+  | 'under_review'
+  | 'changes_requested'
+  | 'resubmitted'
+  | 'reviewed'
+  | 'completed';
+
+export type AcademicSubmissionState = AcademicSubmissionStatus | 'not_submitted' | 'missing';
+
+/** Chapter learning-material categories uploaded by teachers. */
+export type AcademicMaterialKind = 'notebook' | 'bookwork' | 'worksheet' | 'reference' | 'other';
+
+export type AcademicMaterialStatus = 'draft' | 'published' | 'archived';
+
+/** Lightweight reference to a file stored in the `academic_files` collection. */
+export type AcademicFileRef = {
+  id: string;
+  name: string;
+  mimeType: string;
+  sizeBytes: number;
+  previewable?: boolean;
+};
+
+export type AcademicSubmissionStats = {
+  total: number;
+  submitted: number;
+  pending: number;
+  reviewed: number;
+  completed: number;
+  missing: number;
+};
+
+/** Chapter content upload (notebook work / bookwork / worksheets / references). */
+export type ChapterMaterial = {
+  id: string;
+  branchId: string;
+  branchName?: string;
+  classId: string;
+  className: string;
+  section?: string;
+  subjectId?: string;
+  subjectName: string;
+  chapterId: string;
+  chapterTitle?: string;
+  chapterNumber?: number;
+  kind: AcademicMaterialKind;
+  title: string;
+  instructions?: string;
+  dueDate?: string;
+  files: AcademicFileRef[];
+  status: AcademicMaterialStatus;
+  teacherId: string;
+  teacherName: string;
+  academicYear?: string;
+  createdAt: string;
+  updatedAt?: string;
+  publishedAt?: string;
+};
+
+/** Chapter-driven classwork / homework / notebook / worksheet / announcement / deadline. */
+export type ChapterAssignment = {
+  id: string;
+  branchId: string;
+  branchName?: string;
+  classId: string;
+  className: string;
+  /** Targeted sections; `['all']` means the whole class. */
+  sections: string[];
+  subjectId?: string;
+  subjectName: string;
+  chapterId: string;
+  chapterTitle?: string;
+  chapterNumber?: number;
+  workType: AcademicWorkType;
+  title: string;
+  instructions: string;
+  /** Submission deadline (YYYY-MM-DD or ISO timestamp). */
+  deadline?: string;
+  maxMarks?: number;
+  attachmentFiles: AcademicFileRef[];
+  linkedMaterialIds: string[];
+  status: AcademicAssignmentStatus;
+  teacherId: string;
+  teacherName: string;
+  /** Assignment-level feedback shown to students once work is completed. */
+  feedback?: string;
+  /** Digital diary entry kept in sync with this assignment. */
+  diaryEntryId?: string;
+  /** Optional targeted students (defaults to the whole class/section). */
+  targetStudentIds?: string[];
+  /** Idempotent reminder markers (ISO dates). */
+  remindersSent?: { dueSoon?: string; overdue?: string };
+  submissionSummary?: AcademicSubmissionStats;
+  academicYear?: string;
+  createdAt: string;
+  updatedAt?: string;
+  createdBy?: string;
+};
+
+/** One student's hand-in for one assignment (single doc per student + assignment). */
+export type ChapterSubmission = {
+  id: string;
+  assignmentId: string;
+  branchId: string;
+  classId: string;
+  className: string;
+  section?: string;
+  subjectName: string;
+  chapterId: string;
+  chapterTitle?: string;
+  workType: AcademicWorkType;
+  /** Denormalized copies so lists render without extra joins. */
+  assignmentTitle: string;
+  deadline?: string;
+  studentId: string;
+  studentName: string;
+  admissionNo?: string;
+  answerText?: string;
+  files: AcademicFileRef[];
+  attempt: number;
+  submittedAt: string;
+  isLate: boolean;
+  status: AcademicSubmissionStatus;
+  marks?: number;
+  remarks?: string;
+  reviewedBy?: string;
+  reviewedByName?: string;
+  reviewedAt?: string;
+  correctionRequest?: string;
+  correctionsRequestedAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+};
+
+/** In-app notification events emitted by the academic workflow. */
+export type AcademicNotificationEvent =
+  | 'assignment_published'
+  | 'material_published'
+  | 'reminder_due_soon'
+  | 'reminder_overdue'
+  | 'submission_received'
+  | 'corrections_requested'
+  | 'work_reviewed'
+  | 'work_completed';
 
 // ---------------------------------------------------------------------------
 // STUDENT & STAFF ID CARDS

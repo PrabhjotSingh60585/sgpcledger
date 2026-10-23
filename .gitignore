@@ -30,3 +30,10 @@ serviceAccountKey*.json
 assets/*.exe
 assets/*.zip
 Api_Realtime.com/Application/bin/
+
+# Inspection/Temp artifacts (do not commit)
+_inspect*.txt
+UTF8
+
+# Firebase debug logs (may contain sensitive user info)
+.firebase/logs/

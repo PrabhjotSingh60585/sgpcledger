@@ -1,8 +1,0 @@
-﻿=== data-context useCollection import ===
-11: import { useCollection } from '@/firebase/firestore/use-collection';
-657: const { data: allUsersData, isLoading: isAllUsersLoading } = useCollection<UserProfile>(allUsersCollection);
-662: const { data: adminCreatedUsersData } = useCollection<UserProfile>(adminCreatedUsersCollection);
-668: useCollection<UserProfile>(branchCreatedUsersCollection);
-678: const { data: branchCodeUsersData } = useCollection<UserProfile>(branchCodeUsersCollection);
-=== useCollection definition anywhere ===
-C:\sgpcledger-main\sgpcledger\src\firebase\firestore\use-collection.tsx:89

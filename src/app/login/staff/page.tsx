@@ -36,8 +36,19 @@ export default function StaffLoginPage() {
     designation: string;
     branchId?: string;
     branchName?: string;
+    branchCode?: string;
     email?: string;
     staffId?: string;
+    employeeId?: string;
+    employeeDocId?: string;
+    biometricId?: string;
+    groupId?: string;
+    groupName?: string;
+    contractType?: string;
+    photoUrl?: string;
+    fatherOrHusbandName?: string;
+    dateOfBirth?: string;
+    appointmentDate?: string;
   } | null>(null);
   const [codeLookupError, setCodeLookupError] = useState<string | null>(null);
 
@@ -136,8 +147,19 @@ export default function StaffLoginPage() {
           designation: data.designation,
           branchId: data.branchId,
           branchName: data.branchName || data.branchId,
+          branchCode: data.branchCode || '',
           email: data.email,
           staffId: data.staffId || data.code,
+          employeeId: data.employeeId || data.staffId || data.code,
+          employeeDocId: data.employeeDocId || '',
+          biometricId: data.biometricId || '',
+          groupId: data.groupId || '',
+          groupName: data.groupName || '',
+          contractType: data.contractType || '',
+          photoUrl: data.photoUrl || '',
+          fatherOrHusbandName: data.fatherOrHusbandName || '',
+          dateOfBirth: data.dateOfBirth || '',
+          appointmentDate: data.appointmentDate || '',
         });
         if (data.officialName || data.name) setName(data.officialName || data.name);
         if (data.email) setEmail(data.email);
@@ -148,6 +170,134 @@ export default function StaffLoginPage() {
           description: `Welcome, ${data.officialName || 'Staff Member'}! Please create your credentials to complete registration.`,
         });
         return;
+      }
+
+      // If code was already redeemed by an active account, notify user
+      if (data && data.isRedeemed) {
+        setVerifiedStaffInfo(null);
+        setIsCodeVerified(false);
+        setCodeLookupError(data.error);
+        return;
+      }
+
+      // Client-side Firestore fallback check if API was unreachable or didn't match
+      if (firestore) {
+        try {
+          const matchCode = clean.match(/^([A-Z0-9]+?)0*(\d+)$/);
+          const prefixPart = matchCode ? matchCode[1] : '';
+          const seqNum = matchCode ? parseInt(matchCode[2], 10) : null;
+          const unpadded = matchCode ? `${prefixPart}${matchCode[2]}` : clean;
+          const padded2 = matchCode && seqNum !== null ? `${prefixPart}${String(seqNum).padStart(2, '0')}` : clean;
+          const padded3 = matchCode && seqNum !== null ? `${prefixPart}${String(seqNum).padStart(3, '0')}` : clean;
+          const candidates = Array.from(new Set([clean, clean.toLowerCase(), unpadded, padded2, padded3]));
+
+          const empColl = collection(firestore, 'employees');
+          let empSnap: any = { empty: true, docs: [] };
+
+          for (const cand of candidates) {
+            let snap = await getDocs(query(empColl, where('signupCode', '==', cand)));
+            if (!snap.empty) { empSnap = snap; break; }
+            snap = await getDocs(query(empColl, where('employeeId', '==', cand)));
+            if (!snap.empty) { empSnap = snap; break; }
+            snap = await getDocs(query(empColl, where('staffId', '==', cand)));
+            if (!snap.empty) { empSnap = snap; break; }
+          }
+
+          if (empSnap.empty) {
+            const allEmp = await getDocs(empColl);
+            let matchedDoc = allEmp.docs.find(d => {
+              const data = d.data();
+              const normalizeCode = (value: unknown) => String(value ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+              const c = normalizeCode(data?.signupCode);
+              const eid = normalizeCode(data?.employeeId);
+              const sid = normalizeCode(data?.staffId);
+              const bid = normalizeCode(data?.biometricId);
+              const did = normalizeCode(d.id);
+              return (
+                candidates.some(cand => {
+                  const normalizedCandidate = normalizeCode(cand);
+                  return normalizedCandidate === c || normalizedCandidate === eid || normalizedCandidate === sid || normalizedCandidate === bid || normalizedCandidate === did;
+                })
+              );
+            });
+
+            if (!matchedDoc && prefixPart && seqNum !== null) {
+              const branchEmployees = allEmp.docs.filter(d => {
+                const data = d.data();
+                const bId = String(data?.branchId || '').trim().toUpperCase();
+                const bName = String(data?.branchName || '').trim().toUpperCase();
+                const sc = String(data?.signupCode || '').trim().toUpperCase();
+                if (prefixPart === 'YORU' || prefixPart === 'BAS') {
+                  return (
+                    bId.includes('YORU') ||
+                    bId.includes('BABA') ||
+                    bName.includes('NABHA') ||
+                    bName.includes('AJAPAL') ||
+                    sc.startsWith('YORU') ||
+                    sc.startsWith('BAS')
+                  );
+                }
+                return bId.startsWith(prefixPart) || sc.startsWith(prefixPart);
+              });
+
+              matchedDoc = branchEmployees.find((d, idx) => {
+                const data = d.data();
+                const sr = Number(data?.srNo || data?.serialNo || data?.order);
+                if (sr === seqNum) return true;
+                if (idx + 1 === seqNum) return true;
+                return false;
+              });
+            }
+
+            if (matchedDoc) {
+              empSnap = { empty: false, docs: [matchedDoc] } as any;
+            }
+          }
+
+          if (!empSnap.empty) {
+            const empData = empSnap.docs[0].data();
+            if (empData.status && String(empData.status).toLowerCase() === 'inactive') {
+              setVerifiedStaffInfo(null);
+              setIsCodeVerified(false);
+              setCodeLookupError('This staff record is currently inactive.');
+              return;
+            }
+            const offName = empData.name || '';
+            const empDocId = empSnap.docs[0].id;
+            setVerifiedStaffInfo({
+              officialName: offName,
+              designation: empData.designation || 'Staff Member',
+              branchId: empData.branchId,
+              branchName: empData.branchName || empData.branchId || '',
+              branchCode: empData.branchCode || '',
+              email: empData.userEmail || empData.personalEmail || empData.officialEmail || empData.email || '',
+              staffId: empData.employeeId || empData.staffId || clean,
+              employeeId: empData.employeeId || empData.empCode || '',
+              employeeDocId: empDocId,
+              biometricId: empData.biometricId || '',
+              groupId: empData.groupId || '',
+              groupName: empData.groupName || '',
+              contractType: empData.contractType || '',
+              photoUrl: empData.photoUrl || '',
+              fatherOrHusbandName: empData.fatherOrHusbandName || '',
+              dateOfBirth: empData.dateOfBirth || '',
+              appointmentDate: empData.appointmentDate || '',
+            });
+            if (offName) setName(offName);
+            if (empData.userEmail || empData.personalEmail || empData.email) {
+              setEmail(empData.userEmail || empData.personalEmail || empData.email);
+            }
+            setIsCodeVerified(true);
+            setCodeLookupError(null);
+            toast({
+              title: 'Code Verified Successfully',
+              description: `Welcome, ${offName || 'Staff Member'}! Please create your credentials to complete registration.`,
+            });
+            return;
+          }
+        } catch (fsErr) {
+          console.warn('[Client Firestore Code Verification Notice]:', fsErr);
+        }
       }
 
       setVerifiedStaffInfo(null);
@@ -250,9 +400,16 @@ export default function StaffLoginPage() {
             const officialDisplayName = (name || verifiedStaffInfo?.officialName || cred.user.displayName || cleanEmail.split('@')[0]).trim();
             const staffDesignation = verifiedStaffInfo?.designation || staffProfileData?.designation || 'Staff Member';
             const staffBranchId = verifiedStaffInfo?.branchId || staffProfileData?.branchId || verifiedStaffInfo?.branchName || '';
+            const staffBranchCode = verifiedStaffInfo?.branchCode || staffProfileData?.branchCode || normalizedSignupCode.replace(/\d+$/, '');
             const staffEmployeeId = verifiedStaffInfo?.staffId || staffProfileData?.employeeId || normalizedSignupCode;
+            const staffBiometricId = verifiedStaffInfo?.biometricId || staffProfileData?.biometricId || '';
+            const staffGroupId = verifiedStaffInfo?.groupId || staffProfileData?.groupId || '';
+            const staffGroupName = verifiedStaffInfo?.groupName || staffProfileData?.groupName || '';
+            const staffContractType = verifiedStaffInfo?.contractType || staffProfileData?.contractType || '';
+            const staffPhotoUrl = verifiedStaffInfo?.photoUrl || staffProfileData?.photoUrl || '';
+            const linkedEmpDocId = verifiedStaffInfo?.employeeDocId || staffProfileData?.employeeDocId || '';
 
-            const profileToSave = {
+            const profileToSave: Record<string, any> = {
               uid: userUid,
               email: cleanEmail,
               name: officialDisplayName,
@@ -260,31 +417,49 @@ export default function StaffLoginPage() {
               role: 'user', // Staff canonical role
               status: 'active',
               branchId: staffBranchId,
+              branchCode: staffBranchCode,
               designation: staffDesignation,
               employeeId: staffEmployeeId,
               signupCode: normalizedSignupCode,
+              linkedEmployeeDocId: linkedEmpDocId,
               verificationStatus: 'verified',
               updatedAt: new Date().toISOString(),
               createdAt: new Date().toISOString(),
             };
+
+            // Map all dossier fields automatically
+            if (staffBiometricId) profileToSave.biometricId = staffBiometricId;
+            if (staffGroupId) profileToSave.groupId = staffGroupId;
+            if (staffGroupName) profileToSave.groupName = staffGroupName;
+            if (staffContractType) profileToSave.contractType = staffContractType;
+            if (staffPhotoUrl) profileToSave.photoUrl = staffPhotoUrl;
+            if (verifiedStaffInfo?.fatherOrHusbandName) profileToSave.fatherOrHusbandName = verifiedStaffInfo.fatherOrHusbandName;
+            if (verifiedStaffInfo?.dateOfBirth) profileToSave.dateOfBirth = verifiedStaffInfo.dateOfBirth;
+            if (verifiedStaffInfo?.appointmentDate) profileToSave.appointmentDate = verifiedStaffInfo.appointmentDate;
 
             if (firestore) {
               try {
                 await setDoc(doc(firestore, 'users', userUid), profileToSave, { merge: true });
                 
                 // Also update top-level teamMembers document
-                const teamMemberPayload = {
+                const teamMemberPayload: Record<string, any> = {
                   id: userUid,
                   name: officialDisplayName,
                   email: cleanEmail,
                   role: staffDesignation,
                   branchId: staffBranchId,
+                  branchCode: staffBranchCode,
                   employeeId: staffEmployeeId,
                   signupCode: normalizedSignupCode,
+                  linkedEmployeeDocId: linkedEmpDocId,
                   status: 'active',
                   verificationStatus: 'verified',
                   createdAt: new Date().toISOString(),
                 };
+                if (staffBiometricId) teamMemberPayload.biometricId = staffBiometricId;
+                if (staffGroupId) teamMemberPayload.groupId = staffGroupId;
+                if (staffContractType) teamMemberPayload.contractType = staffContractType;
+
                 await setDoc(doc(firestore, 'teamMembers', userUid), teamMemberPayload, { merge: true });
 
                 // Also update branch subcollection users/{branchId}/team_members/{userUid}
@@ -294,17 +469,25 @@ export default function StaffLoginPage() {
                   } catch (_) {}
                 }
 
-                // Also update matching employee record in Firestore to mark registered
-                const empQuery = query(collection(firestore, 'employees'), where('signupCode', '==', normalizedSignupCode));
-                const empSnap = await getDocs(empQuery);
-                if (!empSnap.empty) {
-                  const empDocRef = doc(firestore, 'employees', empSnap.docs[0].id);
+                // Update matching employee record — prefer stored employeeDocId to avoid extra query
+                let empDocRef: any = null;
+                if (linkedEmpDocId) {
+                  empDocRef = doc(firestore, 'employees', linkedEmpDocId);
+                } else {
+                  const empQuery = query(collection(firestore, 'employees'), where('signupCode', '==', normalizedSignupCode));
+                  const empSnap = await getDocs(empQuery);
+                  if (!empSnap.empty) {
+                    empDocRef = doc(firestore, 'employees', empSnap.docs[0].id);
+                  }
+                }
+                if (empDocRef) {
                   await updateDoc(empDocRef, {
                     userId: userUid,
                     userEmail: cleanEmail,
                     hasUserAccount: true,
                     signupStatus: 'Registered',
                     signupRedeemedAt: new Date().toISOString(),
+                    signupRedeemedBy: userUid,
                   });
                 }
               } catch (fsErr) {
