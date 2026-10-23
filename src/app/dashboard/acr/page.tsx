@@ -49,7 +49,9 @@ export default function ACRPerformancePage() {
   const [form, setForm] = React.useState<any>(blankForm());
   const [records, setRecords] = React.useState<ACRRecord[]>([]);
   const [selectedId, setSelectedId] = React.useState('');
-  const [busy, setBusy] = React.useState(false);\n  const [recordSearch, setRecordSearch] = React.useState('');\n  const [statusFilter, setStatusFilter] = React.useState('all');
+  const [busy, setBusy] = React.useState(false);
+  const [recordSearch, setRecordSearch] = React.useState('');
+  const [statusFilter, setStatusFilter] = React.useState('all');
   const role = String(currentUserProfile?.role || '').toLowerCase();
   const stage: Stage = role === 'principal' ? 'principal' : role === 'assistant_director' ? 'assistant_director' : role === 'executive' ? 'secretary' : 'branch';
   const isSecretary = stage === 'secretary';
