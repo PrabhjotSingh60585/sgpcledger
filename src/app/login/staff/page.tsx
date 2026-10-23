@@ -540,13 +540,13 @@ export default function StaffLoginPage() {
         const r = (offRes.profile.role || '').toLowerCase();
         const nonStaffRoles = ['superadmin', 'super-admin', 'admin', 'branch', 'branch_manager'];
         if (nonStaffRoles.includes(r)) {
-          toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This is the Staff Login portal only.' });
+          toast({ variant: 'destructive', title: 'Wrong Portal', description: 'This is the Staff Portal portal only.' });
           setIsSubmitting(false);
           return;
         }
         clearLoginLockout(cleanEmail);
         setActiveOfflineSession(offRes.profile);
-        toast({ title: '⚡ Offline Staff Login', description: 'Staff access granted.' });
+        toast({ title: '⚡ Offline Staff Portal', description: 'Staff access granted.' });
         router.push('/dashboard');
         setIsSubmitting(false);
         return;
@@ -569,7 +569,7 @@ export default function StaffLoginPage() {
             profile = snap.data();
           }
         } catch (readErr) {
-          console.warn('[Staff Login Profile Read Notice]:', readErr);
+          console.warn('[Staff Portal Profile Read Notice]:', readErr);
         }
 
         // If profile is missing or role is missing/unknown, check employees collection
@@ -702,7 +702,7 @@ export default function StaffLoginPage() {
         rememberMe,
         trustDevice,
       });
-      toast({ title: 'Staff Login Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}.` });
+      toast({ title: 'Staff Portal Successful ✅', description: `Welcome, ${profile.displayName || cleanEmail}.` });
       router.push('/dashboard');
     } catch (err: any) {
       const updated = recordFailedLoginAttempt(cleanEmail);
