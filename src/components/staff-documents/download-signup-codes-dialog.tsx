@@ -213,18 +213,21 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     return 'Baba Ajapal Singh Khalsa Public School, Nabha';
   };
 
-  // 1. Bulk PDF Export (Comprehensive tabular report)
+  const isStaffRegistered = (emp: Employee) => emp.signupStatus === 'Registered' || Boolean(emp.userId);
+
+  // 1. Bulk PDF Export (registered staff accounts only)
   const handleExportBulkPdf = async () => {
-    const targetEmployees =
+    const selectedEmployees =
       selectedEmployeeIds.size > 0
         ? filteredEmployees.filter((e) => selectedEmployeeIds.has(e.id))
         : filteredEmployees;
+    const targetEmployees = selectedEmployees.filter(isStaffRegistered);
 
     if (targetEmployees.length === 0) {
       toast({
         variant: 'destructive',
-        title: 'No Staff Records',
-        description: 'Please adjust your filters or selection to export signup codes.',
+        title: 'No Registered Staff Accounts',
+        description: 'The PDF includes registered staff accounts only. No registered accounts match your current filters or selection.',
       });
       return;
     }
@@ -368,9 +371,13 @@ export function DownloadSignupCodesDialog({ trigger }: DownloadSignupCodesDialog
     }
   };
 
-  // 2. Individual Printable Signup Slips
-  const handlePrintIndividualSlips = (targetEmployees: Employee[]) => {
-    if (targetEmployees.length === 0) return;
+  // 2. Individual Printable Signup Slips — registered staff accounts only
+  const handlePrintIndividualSlips = (employeesToPrint: Employee[]) => {
+    const targetEmployees = employeesToPrint.filter(isStaffRegistered);
+    if (targetEmployees.length === 0) {
+      toast({ variant: 'destructive', title: 'No Registered Staff Accounts', description: 'Only registered staff accounts can be included in printable signup slips.' });
+      return;
+    }
 
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
