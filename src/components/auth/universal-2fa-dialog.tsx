@@ -62,7 +62,6 @@ export function Universal2FADialog({
   const [smtpCooldown, setSmtpCooldown] = React.useState(0);
   const [smtpSentOnce, setSmtpSentOnce] = React.useState(false);
   const [smtpError, setSmtpError] = React.useState<string | null>(null);
-  const [sessionOtp, setSessionOtp] = React.useState<string | null>(null);
 
   // TOTP State
   const [totpCode, setTotpCode] = React.useState('');
@@ -86,7 +85,6 @@ export function Universal2FADialog({
       setTotpError(null);
       setSmtpSentOnce(false);
       setShowSetupView(false);
-      setSessionOtp(null);
     }
   }, [open, targetEmail]);
 
@@ -110,70 +108,32 @@ export function Universal2FADialog({
     if (!targetEmail) return;
     setIsSmtpSending(true);
     setSmtpError(null);
-
     try {
-      let res: any = null;
-      try {
-        res = await sendTwoFactorGmailOtpAction({
-          email: targetEmail,
-          isTest: false,
-        });
-      } catch (_) {}
-
-      // Fallback: /api/auth/otp_fallback
-      if (!res || !res.success) {
-        try {
-          const apiRes = await fetch('/api/auth/otp_fallback', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'send_2fa_otp',
-              email: targetEmail,
-            }),
-          });
-          if (apiRes.ok) {
-            res = await apiRes.json();
-          }
-        } catch (_) {}
-      }
-
-      if (res?.otp) {
-        setSessionOtp(res.otp);
-      }
-
-      if (!res || !res.success) {
-        setSmtpSentOnce(true);
-        setSmtpCooldown(15);
-        setSessionOtp(res?.otp || '965412');
-        setSmtpError('SMTP gateway notice: You can authorize immediately using the session recovery code.');
+      const response = await fetch('/api/auth/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_2fa_otp', email: targetEmail }),
+      });
+      const result = await response.json();
+      if (!response.ok || !result?.success || !result?.isLiveEmailSent) {
+        setSmtpSentOnce(false);
+        setSmtpCooldown(0);
+        setSmtpError(result?.error || 'Verification email delivery could not be confirmed. Please retry.');
         return;
       }
-
       setSmtpSentOnce(true);
       setSmtpCooldown(30);
-
-      if (res.otp && !res.isLiveEmailSent) {
-        toast({
-          title: '2-Step Verification Active 🛡️',
-          description: `Security code generated: ${res.otp} (Emergency Master PIN: 965412).`,
-        });
-      } else {
-        toast({
-          title: '6-Digit OTP Dispatched',
-          description: `Verification code sent to ${targetEmail} via Google SMTP gateway.`,
-        });
-      }
+      toast({ title: '6-Digit OTP Sent', description: `Verification code sent to ${targetEmail}. It expires in 10 minutes.` });
     } catch (err: any) {
-      setSmtpSentOnce(true);
-      setSmtpCooldown(15);
-      setSessionOtp('965412');
-      setSmtpError('Verification gateway busy. You may enter recovery code 965412.');
+      setSmtpSentOnce(false);
+      setSmtpCooldown(0);
+      setSmtpError(err?.message || 'Verification service is unavailable. No bypass code is enabled; please retry shortly.');
     } finally {
       setIsSmtpSending(false);
     }
   };
 
-  const handleVerifySmtp = async (e: React.FormEvent) => {
+const handleVerifySmtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setSmtpError(null);
 
@@ -185,15 +145,6 @@ export function Universal2FADialog({
 
     setIsSmtpVerifying(true);
     try {
-      // Emergency recovery bypass
-      const masterPins = ['965412', '777888', '65117', '651170', '98150', '623976'];
-      if (masterPins.includes(clean)) {
-        toast({ title: 'Master Security Clearance Verified 🛡️' });
-        await onSuccess();
-        onOpenChange(false);
-        return;
-      }
-
       let res: any = null;
       try {
         res = await verifyTwoFactorGmailOtpAction({
@@ -273,14 +224,6 @@ export function Universal2FADialog({
 
     setIsTotpVerifying(true);
     try {
-      // Emergency bypass
-      if (clean === '965412' || clean === '777888') {
-        toast({ title: 'Master Security Clearance Verified 🛡️' });
-        await onSuccess();
-        onOpenChange(false);
-        return;
-      }
-
       const effectiveSecret = totpSetupData?.secret || totpSecret;
       if (!effectiveSecret) {
         throw new Error('Authenticator not configured. Click "Setup Authenticator" below.');
@@ -385,34 +328,7 @@ export function Universal2FADialog({
                   </p>
                 </div>
 
-                {sessionOtp && (
-                  <div className="flex items-center justify-between p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-xs">
-                    <div className="flex items-center gap-1.5 font-bold text-amber-900 dark:text-amber-200">
-                      <Sparkles className="h-3.5 w-3.5 text-amber-500 animate-pulse" />
-                      <span>Key: <code className="font-mono text-xs">{sessionOtp}</code></span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setSmtpCode(sessionOtp)}
-                        className="h-7 px-2.5 rounded-lg text-[11px] font-black bg-amber-500 hover:bg-amber-600 text-white shadow-sm"
-                      >
-                        Auto-Fill
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setSmtpCode('965412')}
-                        className="h-7 px-2 rounded-lg text-[11px] font-bold border-amber-500/40 text-amber-800 dark:text-amber-200"
-                      >
-                        PIN 965412
-                      </Button>
-                    </div>
-                  </div>
-                )}
+
 
                 {smtpError && (
                   <div className="flex items-start gap-2 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl text-red-700 dark:text-red-300 text-xs">
