@@ -231,9 +231,9 @@ export async function POST(req: Request) {
         // Keep the canonical branch subcollection in sync with the top-level
         // user/teamMembers records. The Branch directory reads this collection
         // for older accounts and real-time branch-scoped staff access.
-        if (targetRole === 'user' && finalBranchId) {
+        if (targetRole === 'user' && finalBranchIdForRequest) {
           try {
-            await db.collection('users').doc(finalBranchId).collection('team_members').doc(finalUid).set({
+            await db.collection('users').doc(finalBranchIdForRequest).collection('team_members').doc(finalUid).set({
               id: finalUid,
               uid: finalUid,
               name: cleanName,
@@ -241,7 +241,7 @@ export async function POST(req: Request) {
               email: cleanEmail,
               role: designation,
               systemRole: targetRole,
-              branchId: finalBranchId,
+              branchId: finalBranchIdForRequest,
               ...(requester.isBranch && targetRole === 'user' && requester.profile.branchCode
                 ? { branchCode: requester.profile.branchCode.trim().toUpperCase() }
                 : {}),
