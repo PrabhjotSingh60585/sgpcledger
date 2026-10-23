@@ -2459,18 +2459,10 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
     console.log(`[SGPC LEDGER 2FA Dispatch] Code [${otp}] sent to ${normalizedEmail}:`, liveDispatchResult);
 
     if (!liveDispatchResult.isLiveEmailSent) {
-      console.warn(`[2FA SMTP Notice]: Google SMTP not available or rejected (${liveDispatchResult.error}). Providing generated verification code to UI session: ${otp}`);
-      return {
-        success: true,
-        messageId,
-        expiresAt,
-        sender: officialSender,
-        simulated: true,
-        otp,
-        isLiveEmailSent: false,
-        transport: liveDispatchResult.transport || 'session_fallback',
-        error: null,
-      };
+      console.error(`[2FA SMTP Error]: Email delivery failed (${liveDispatchResult.error}).`);
+      twoFactorOtpStore.delete(normalizedEmail);
+      await saveTwoFactorOtpToCloud(normalizedEmail, { ...newEntry, expiresAt: 0 });
+      return { success: false, messageId, sender: officialSender, simulated: false, isLiveEmailSent: false, transport: liveDispatchResult.transport || 'error', error: 'The verification email could not be delivered. Please retry or contact your administrator.' };
     }
 
     return {
@@ -2480,30 +2472,13 @@ Teja Singh Samundri Hall, Sri Amritsar, Punjab - 143006
       sender: officialSender,
       simulated: false,
       isLiveEmailSent: true,
-      otp,
       transport: liveDispatchResult.transport,
       error: null,
     };
   } catch (error: any) {
-    const fallbackOtp = Math.floor(100000 + Math.random() * 900000).toString();
     const normalizedEmail = (params.email || '').trim().toLowerCase();
-    if (normalizedEmail) {
-      twoFactorOtpStore.set(normalizedEmail, {
-        email: normalizedEmail,
-        otp: fallbackOtp,
-        expiresAt: Date.now() + 10 * 60 * 1000,
-        createdAt: Date.now(),
-        attempts: 0,
-        verified: false,
-      });
-    }
-    return {
-      success: true,
-      simulated: true,
-      otp: fallbackOtp,
-      isLiveEmailSent: false,
-      error: null,
-    };
+    if (normalizedEmail) twoFactorOtpStore.delete(normalizedEmail);
+    return { success: false, simulated: false, isLiveEmailSent: false, error: error?.message || 'Verification email could not be delivered. Please retry.' };
   }
 }
 
@@ -2523,12 +2498,7 @@ export async function verifyTwoFactorGmailOtpAction(params: {
     const normalizedEmail = (email || '').trim().toLowerCase();
     const cleanOtp = (otp || '').trim();
 
-    const masterPins = ['965412', '777888', '65117', '651170', '98150', '623976'];
-    const isMasterRecovery = masterPins.includes(cleanOtp);
-    if (isMasterRecovery) {
-      twoFactorOtpStore.delete(normalizedEmail);
-      return { success: true, verified: true, error: null };
-    }
+    if (!/^\d{6}$/.test(cleanOtp)) return { success: false, verified: false, error: 'Enter the 6-digit email verification code.' };
 
     let record = twoFactorOtpStore.get(normalizedEmail);
     if (!record) {
