@@ -787,7 +787,7 @@ export default function StaffLoginPage() {
               <div className="text-center space-y-1.5">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-[10px] font-black uppercase tracking-[2px]">
                   {isSignUp ? <UserPlus className="h-3 w-3" /> : <Users className="h-3 w-3" />}
-                  <span>{isSignUp ? 'Staff Signup Portal' : 'Staff Access Portal'}</span>
+                  <span>{isSignUp ? 'Staff Portal · Registration' : 'Staff Portal'}</span>
                 </div>
                 <h1 className="text-3xl font-black text-white tracking-tight">{isSignUp ? 'Staff Signup' : 'Staff Access'}</h1>
                 <p className="text-white/40 text-xs font-semibold leading-relaxed">
@@ -1083,7 +1083,7 @@ export default function StaffLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/15 font-bold uppercase tracking-[3px] mt-6">
-          SGPC Ledger ERP · Staff Operations
+          SGPC Ledger · Staff Portal
         </p>
       </div>
 
