@@ -143,9 +143,17 @@ export default function StudentLoginPage() {
 
       <div className="relative z-10 w-full max-w-[440px]">
         {/* Top Header */}
-        <div className="flex items-center justify-between mb-6">
-          <Link href="/" className="transition-transform hover:scale-[1.02]">
+        <div className="flex items-center justify-between gap-3 mb-6">
+          <Link href="/login" aria-label="SGPC Ledger login portals" className="transition-transform hover:scale-[1.02]">
             <Logo size="sm" className="shadow-lg" />
+          </Link>
+          <Link
+            href="/login"
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-bold text-white/80 shadow-sm transition-all duration-200 hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            aria-label="Back to login and all portals"
+          >
+            <span aria-hidden="true">←</span>
+            Back to Login · All Portals
           </Link>
         </div>
 
