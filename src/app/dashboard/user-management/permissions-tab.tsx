@@ -926,10 +926,30 @@ export default function PermissionsTab() {
 
   const [search, setSearch] = React.useState('');
   const [selectedBranchFilter, setSelectedBranchFilter] = React.useState('all');
-  const isAdminController = currentUserRole === 'admin';
-  const isDeveloperController = Boolean(isSuperAdmin) || String(currentUserRole) === 'superadmin' || String(currentUserRole) === 'super-admin' ||
-    String(currentUserProfile?.role || '') === 'superadmin' || String(currentUserProfile?.role || '') === 'super-admin';
-  const isBranchController = currentUserRole === 'branch' || currentUserProfile?.role === 'branch_manager';
+  const [selectedPortalFilter, setSelectedPortalFilter] = React.useState('all');
+  const normalizePortalRole = (role?: string) =>
+    String(role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+  const normalizedCurrentRole = normalizePortalRole(currentUserProfile?.role || currentUserRole);
+  const isAdminController = ['admin', 'administrator'].includes(normalizedCurrentRole);
+  const isDeveloperController = Boolean(isSuperAdmin) ||
+    ['superadmin', 'super_admin', 'developer'].includes(normalizedCurrentRole);
+  const isBranchController = ['branch', 'branch_manager', 'branch_head'].includes(normalizedCurrentRole);
+  const portalForRole = (role?: string) => {
+    const normalized = normalizePortalRole(role);
+    if (['executive', 'secretary_education'].includes(normalized)) return 'secretary_education';
+    if (normalized === 'assistant_director') return 'assistant_director';
+    if (normalized === 'head_office') return 'head_office';
+    if (['branch', 'branch_manager', 'branch_head'].includes(normalized)) return 'branch';
+    if (normalized === 'principal') return 'principal';
+    if (normalized === 'student') return 'student';
+    if (['user', 'staff', 'teacher', 'accountant'].includes(normalized)) return 'staff';
+    return 'other';
+  };
+  const portalFilterOptions = isDeveloperController
+    ? [{ value: 'all', label: 'All permitted portals' }, { value: 'secretary_education', label: 'Secretary Education' }, { value: 'assistant_director', label: 'Assistant Director' }]
+    : isAdminController
+      ? [{ value: 'all', label: 'All permitted portals' }, { value: 'head_office', label: 'Head Office' }, { value: 'branch', label: 'Branch' }, { value: 'principal', label: 'Principal' }]
+      : [{ value: 'all', label: 'All permitted portals' }, { value: 'staff', label: 'Staff' }, { value: 'student', label: 'Student' }];
 
   const filteredUsers = React.useMemo(() => {
     if (!allUsers || !currentUser) return [];
@@ -981,14 +1001,18 @@ export default function PermissionsTab() {
     // Developer/Super Admin controls Secretary Education and Assistant Director;
     // Admin controls Head Office, Branch and Principal; Branch controls Staff and Student accounts.
     if (isDeveloperController) {
-      list = list.filter((u) => ['executive', 'secretary_education', 'assistant_director'].includes(String(u.role || '').toLowerCase()));
-    } else if (currentUserRole === 'admin') {
+      list = list.filter((u) => ['executive', 'secretary_education', 'assistant_director'].includes(normalizePortalRole(u.role)));
+    } else if (isAdminController) {
       list = list.filter((u) =>
-        u.role === 'head_office' || u.role === 'branch' ||
-        u.role === 'branch_manager' || u.role === 'principal'
+        ['head_office', 'branch', 'branch_manager', 'branch_head', 'principal'].includes(normalizePortalRole(u.role))
       );
     } else if (isBranchController) {
-      list = list.filter((u) => ['user', 'staff', 'student'].includes(String(u.role || '').toLowerCase()));
+      list = list.filter((u) => ['user', 'staff', 'teacher', 'accountant', 'student'].includes(normalizePortalRole(u.role)));
+    }
+
+    // The visible portal filter is always limited to the controller's allowed hierarchy.
+    if (selectedPortalFilter !== 'all') {
+      list = list.filter((u) => portalForRole(u.role) === selectedPortalFilter);
     }
 
     // Branch role strictly controls ONLY its own branch users!
@@ -1214,14 +1238,29 @@ export default function PermissionsTab() {
         </CardHeader>
 
         <CardContent className="p-10 text-slate-900">
-          <div className="relative mb-8 max-w-xl">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
-            <Input
-              placeholder="Search personnel by name, email, or designation..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-12 h-14 rounded-3xl bg-muted/30 border-none font-bold text-base shadow-inner focus-visible:ring-primary/20 text-slate-900"
-            />
+          <div className="mb-8 grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,1fr)_240px]">
+            <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+              <Input
+                placeholder="Search personnel by name, email, or designation..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-12 h-14 rounded-3xl bg-muted/30 border-none font-bold text-base shadow-inner focus-visible:ring-primary/20 text-slate-900"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="ml-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Filter by Portal</Label>
+              <Select value={selectedPortalFilter} onValueChange={setSelectedPortalFilter}>
+                <SelectTrigger className="h-14 rounded-2xl bg-white font-bold text-sm shadow-sm border-primary/20">
+                  <SelectValue placeholder="Select portal" />
+                </SelectTrigger>
+                <SelectContent className="rounded-xl shadow-xl">
+                  {portalFilterOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           <div className="grid gap-3">
