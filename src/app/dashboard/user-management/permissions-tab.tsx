@@ -408,6 +408,28 @@ export function UserPermissionsSheet({
   }, [branchPermissionBoundaries, user.branchId, user.branchCode, currentUserProfile]);
 
   // Is target user a teaching staff member?
+  const targetPortalRole = String(user.role || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+  // Keep the permission editor scoped to the target account's portal workflow.
+  const allowedGranularModuleIds = React.useMemo(() => {
+    if (['secretary_education', 'executive', 'assistant_director'].includes(targetPortalRole)) {
+      return ['finance', 'procurement', 'communications', 'hr', 'inventory', 'fleet', 'salary', 'leaves', 'fees', 'academics'];
+    }
+    if (['head_office', 'admin', 'administrator'].includes(targetPortalRole)) {
+      return ['salary', 'leaves', 'finance', 'fees', 'procurement', 'inventory', 'communications', 'hr', 'fleet', 'academics'];
+    }
+    if (['branch', 'branch_manager', 'branch_head'].includes(targetPortalRole)) {
+      return ['salary', 'leaves', 'finance', 'fees', 'procurement', 'inventory', 'communications', 'hr', 'fleet', 'academics'];
+    }
+    if (targetPortalRole === 'principal') {
+      return ['academics', 'fees', 'hr', 'leaves', 'communications', 'salary', 'fleet'];
+    }
+    if (targetPortalRole === 'student') {
+      return ['academics', 'fees'];
+    }
+    // Staff accounts only receive staff-facing operational and academic modules.
+    return ['academics', 'leaves', 'hr', 'salary', 'communications'];
+  }, [targetPortalRole]);
+
   const isStudentPortal = String(user.role || '').toLowerCase() === 'student';
   const isTeacher = React.useMemo(() => {
     return isStudentPortal || isTeachingStaff(user.designation || user.role);
@@ -733,7 +755,7 @@ export function UserPermissionsSheet({
               </div>
 
               <div className="space-y-4">
-                {GRANULAR_SYSTEM_MODULES.map((mod) => {
+                {GRANULAR_SYSTEM_MODULES.filter((mod) => allowedGranularModuleIds.includes(mod.id)).map((mod) => {
                   // Academic modules are hidden from non-teaching staff
                   if (mod.isAcademic && !isTeacher) {
                     return null;
