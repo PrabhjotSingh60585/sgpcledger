@@ -237,7 +237,7 @@ export default function SuperAdminLoginPage() {
           <h1 className="text-3xl font-black tracking-tighter text-white">
             DEVELOPER <span className="text-red-500">PORTAL</span>
           </h1>
-          <p className="text-white/20 text-xs font-bold uppercase tracking-widest">SGPC SGPC Ledger — Command Centre</p>
+          <p className="text-white/20 text-xs font-bold uppercase tracking-widest">SGPC Ledger · Developer Portal</p>
           {/* Live blinking cursor */}
           <div className="flex items-center justify-center gap-2">
             <div className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
@@ -354,7 +354,7 @@ export default function SuperAdminLoginPage() {
         </div>
 
         <p className="text-center text-[9px] text-white/8 font-black uppercase tracking-[0.4em] mt-6">
-          SGPC SGPC Ledger · Root Command Shell · v2.0
+          SGPC Ledger · Developer Portal
         </p>
       </div>
 
