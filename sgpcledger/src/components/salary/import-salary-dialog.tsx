@@ -184,8 +184,9 @@ export function ImportSalaryDialog({
 
   // Default to current or previous month
   const today = new Date();
-  const [month, setMonth] = React.useState<number>(today.getMonth() + 1);
-  const [year, setYear] = React.useState<number>(today.getFullYear());
+  const previousMonthDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const [month, setMonth] = React.useState<number>(initialMode === 'historical' ? previousMonthDate.getMonth() + 1 : today.getMonth() + 1);
+  const [year, setYear] = React.useState<number>(initialMode === 'historical' ? previousMonthDate.getFullYear() : today.getFullYear());
   const availableYears = React.useMemo(() => {
     const years = new Set<number>();
     for (let y = 1990; y <= Math.max(2040, today.getFullYear() + 5); y++) years.add(y);
@@ -411,7 +412,9 @@ export function ImportSalaryDialog({
           const numY = Number(rawYear);
           if (numY >= 1990 && numY <= 2040) rowYearVal = numY;
         }
-        const rowDaysInMonth = new Date(rowYearVal || year, (rowMonthVal || month), 0).getDate();
+        const fallbackMonth = isHistoricalMode ? previousMonthDate.getMonth() + 1 : month;
+        const fallbackYear = isHistoricalMode ? previousMonthDate.getFullYear() : year;
+        const rowDaysInMonth = new Date(rowYearVal || fallbackYear, (rowMonthVal || fallbackMonth), 0).getDate();
         const nameRaw =
           cleanRow.staffname ||
           cleanRow.employeename ||
@@ -1613,8 +1616,9 @@ export function ImportSalaryDialog({
           }
 
           // Target month & year (supports per-row month/year from Excel for multi-period historical sheets)
-          const targetMonth = row.rowMonth || month;
-          const targetYear = row.rowYear || year;
+          const fallbackDate = isHistoricalMode ? previousMonthDate : new Date(year, month - 1, 1);
+          const targetMonth = row.rowMonth || fallbackDate.getMonth() + 1;
+          const targetYear = row.rowYear || fallbackDate.getFullYear();
 
           // Check if salary record already exists for this employee for this target month/year
           const existingSalary = (salaries || []).find(
@@ -1910,6 +1914,7 @@ export function ImportSalaryDialog({
                   </Select>
                 </div>
 
+                {!isHistoricalMode && <>
                 {/* Target Month */}
                 <div className="space-y-1.5">
                   <Label className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
@@ -1947,7 +1952,14 @@ export function ImportSalaryDialog({
                     </SelectContent>
                   </Select>
                 </div>
+                </>}
               </div>
+
+              {isHistoricalMode && (
+                <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+                  Historical imports use the Month and Year on each spreadsheet row. Rows without a period are assigned to {format(previousMonthDate, 'MMMM yyyy')}.
+                </p>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-3 rounded-2xl border border-amber-200 bg-amber-50/60 p-4">
                 <div className="space-y-1.5">
