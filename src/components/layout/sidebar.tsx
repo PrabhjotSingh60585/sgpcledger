@@ -746,51 +746,76 @@ export function AppSidebar() {
     },
   ];
 
-  // Present operational slides in smaller, task-focused groups while preserving
-  // each slide's existing permissions, labels, links, and nested sub-items.
+  // Organize each operational slide into a focused, task-based sidebar group.
+  // The original item objects are reused so routes, permissions, notifications,
+  // and nested sub-items remain unchanged.
   const allOperationalItems = navGroups.flatMap(group => group.items);
+  const itemsFor = (paths: string[]) =>
+    allOperationalItems.filter(item => paths.includes(item.href));
   const organizedNavGroups = [
     ...(isAdmin ? [{
       label: isPunjabi ? 'ਸ਼ਾਖਾ ਨਿਗਰਾਨੀ' : 'BRANCH OVERSIGHT',
-      items: allOperationalItems.filter(item => ['/dashboard?tab=approvals', '/dashboard?tab=data-access'].includes(item.href)),
+      items: itemsFor(['/dashboard?tab=approvals', '/dashboard?tab=data-access']),
     }] : []),
     {
-      label: isPunjabi ? 'ਮਨੁੱਖੀ ਵਸੀਲੇ' : 'HUMAN RESOURCES',
-      items: allOperationalItems.filter(item => [
-        '/dashboard/salary', '/dashboard/leaves', '/dashboard/user-management',
-        '/dashboard/staff-documents', '/dashboard/acr',
-      ].includes(item.href)),
+      label: isPunjabi ? 'ਤਨਖਾਹ ਅਤੇ ਪੇਰੋਲ' : 'SALARY & PAYROLL',
+      items: itemsFor(['/dashboard/salary']),
     },
     {
-      label: isPunjabi ? 'ਵਿੱਤ ਅਤੇ ਬੈਂਕਿੰਗ' : 'FINANCE & BANKING',
-      items: allOperationalItems.filter(item => [
-        '/dashboard/accounts', '/dashboard/banking', '/dashboard/advances',
-        '/dashboard/fee-management', '/dashboard/budgets', '/dashboard/grant',
-      ].includes(item.href)),
+      label: isPunjabi ? 'ਸਟਾਫ਼ ਰਿਕਾਰਡ ਅਤੇ ਯੂਜ਼ਰ ਪਹੁੰਚ' : 'STAFF RECORDS & USER ACCESS',
+      items: itemsFor(['/dashboard/staff-documents', '/dashboard/acr', '/dashboard/user-management']),
     },
     {
-      label: isPunjabi ? 'ਖਰੀਦ ਅਤੇ ਸੰਪਤੀ ਪ੍ਰਬੰਧਨ' : 'PURCHASE & ASSET MANAGEMENT',
-      items: allOperationalItems.filter(item => [
-        '/dashboard/bill-management', '/dashboard/inventory', '/dashboard/fleet',
-      ].includes(item.href)),
+      label: isPunjabi ? 'ਛੁੱਟੀਆਂ ਅਤੇ ਸਟਾਫ਼ ਸੇਵਾਵਾਂ' : 'LEAVE & STAFF SERVICES',
+      items: itemsFor(['/dashboard/leaves']),
     },
     {
-      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ ਅਤੇ ਅਧਿਆਪਨ' : 'ACADEMIC PLANNING & TEACHING',
-      items: allOperationalItems.filter(item => [
-        '/dashboard/timetable', '/dashboard/academic-planner',
-      ].includes(item.href)),
+      label: isPunjabi ? 'ਲੇਖਾ-ਜੋਖਾ ਅਤੇ ਬੈਂਕਿੰਗ' : 'ACCOUNTS & BANKING',
+      items: itemsFor(['/dashboard/accounts', '/dashboard/banking']),
     },
     {
-      label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਸਕੂਲ ਸੇਵਾਵਾਂ' : 'STUDENTS & SCHOOL SERVICES',
-      items: allOperationalItems.filter(item => [
-        '/dashboard/student-management', '/dashboard/student-ranking', '/dashboard/id-cards',
-      ].includes(item.href)),
+      label: isPunjabi ? 'ਫੀਸ ਅਤੇ ਵਸੂਲੀ' : 'FEES & COLLECTIONS',
+      items: itemsFor(['/dashboard/fee-management']),
     },
     {
-      label: isPunjabi ? 'ਪ੍ਰਸ਼ਾਸਨ, ਸੰਚਾਰ ਅਤੇ ਰਿਪੋਰਟਾਂ' : 'ADMINISTRATION, COMMUNICATION & REPORTS',
-      items: allOperationalItems.filter(item => [
-        '/dashboard/dispatch', '/dashboard/feedback', '/dashboard/workflows', '/dashboard/reports',
-      ].includes(item.href)),
+      label: isPunjabi ? 'ਐਡਵਾਂਸ ਅਤੇ ਪੇਸ਼ਗੀਆਂ' : 'ADVANCES & SANCTIONS',
+      items: itemsFor(['/dashboard/advances']),
+    },
+    {
+      label: isPunjabi ? 'ਬਜਟ ਅਤੇ ਗ੍ਰਾਂਟਾਂ' : 'BUDGETS & GRANTS',
+      items: itemsFor(['/dashboard/budgets', '/dashboard/grant']),
+    },
+    {
+      label: isPunjabi ? 'ਖਰੀਦ ਅਤੇ ਸਟਾਕ' : 'PURCHASES & INVENTORY',
+      items: itemsFor(['/dashboard/bill-management', '/dashboard/inventory']),
+    },
+    {
+      label: isPunjabi ? 'ਵਾਹਨ ਅਤੇ ਟਰਾਂਸਪੋਰਟ' : 'FLEET & TRANSPORT',
+      items: itemsFor(['/dashboard/fleet']),
+    },
+    {
+      label: isPunjabi ? 'ਅਕਾਦਮਿਕ ਯੋਜਨਾਬੰਦੀ ਅਤੇ ਟਾਈਮ ਟੇਬਲ' : 'ACADEMIC PLANNING & TIMETABLE',
+      items: itemsFor(['/dashboard/academic-planner', '/dashboard/timetable']),
+    },
+    {
+      label: isPunjabi ? 'ਵਿਦਿਆਰਥੀ ਅਤੇ ਜਮਾਤਾਂ' : 'STUDENTS & CLASSES',
+      items: itemsFor(['/dashboard/student-management', '/dashboard/student-ranking']),
+    },
+    {
+      label: isPunjabi ? 'ਆਈ.ਡੀ. ਕਾਰਡ ਅਤੇ ਸਰਟੀਫਿਕੇਟ' : 'ID CARDS & CERTIFICATES',
+      items: itemsFor(['/dashboard/id-cards']),
+    },
+    {
+      label: isPunjabi ? 'ਸੰਚਾਰ ਅਤੇ ਸ਼ਿਕਾਇਤਾਂ' : 'COMMUNICATION & GRIEVANCES',
+      items: itemsFor(['/dashboard/dispatch', '/dashboard/feedback']),
+    },
+    {
+      label: isPunjabi ? 'ਮਨਜ਼ੂਰੀਆਂ ਅਤੇ ਕਾਰਜ-ਪ੍ਰਣਾਲੀ' : 'APPROVALS & WORKFLOWS',
+      items: itemsFor(['/dashboard/workflows']),
+    },
+    {
+      label: isPunjabi ? 'ਰਿਪੋਰਟਾਂ ਅਤੇ ਆਡਿਟ' : 'REPORTS & AUDIT',
+      items: itemsFor(['/dashboard/reports']),
     },
   ].filter(group => group.items.length > 0);
 
