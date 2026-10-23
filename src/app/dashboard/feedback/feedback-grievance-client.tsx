@@ -126,34 +126,23 @@ export function FeedbackGrievanceClient() {
   const [resolutionRemarks, setResolutionRemarks] = React.useState<string>('');
   const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
 
-  // Load tickets from Firestore
+  // Load tickets through the authenticated API, scoped to submitter and receiving portal.
   const loadTickets = React.useCallback(async () => {
-    if (!firestore || !userUid) return;
+    if (!currentUser || !userUid) return;
     setIsLoadingTickets(true);
     try {
-      const ticketsRef = collection(firestore, 'staff_grievances');
-      let q = query(ticketsRef, orderBy('createdAt', 'desc'));
-
-      // If normal staff member, query their own tickets only
-      if (isStaff) {
-        q = query(ticketsRef, where('staffUid', '==', userUid));
-      }
-
-      const snap = await getDocs(q);
-      const list: GrievanceTicket[] = [];
-      snap.forEach((d) => {
-        list.push({ id: d.id, ...(d.data() as any) });
-      });
-
-      // Sort client-side in case index requires fallback
+      const token = await currentUser.getIdToken();
+      const response = await fetch('/api/feedback', { method: 'GET', headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' });
+      const result = await response.json();
+      if (!response.ok || !result?.success) throw new Error(result?.error || 'Unable to load routed tickets.');
+      const list = (result.tickets || []) as GrievanceTicket[];
       list.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
       setTickets(list);
     } catch (err) {
       console.warn('Error loading grievance tickets:', err);
-    } finally {
-      setIsLoadingTickets(false);
-    }
-  }, [firestore, userUid, isStaff]);
+      toast({ variant: 'destructive', title: 'Inbox unavailable', description: 'Could not load tickets for this portal. Please retry.' });
+    } finally { setIsLoadingTickets(false); }
+  }, [currentUser, userUid, toast]);
 
   React.useEffect(() => {
     loadTickets();
@@ -226,6 +215,8 @@ export function FeedbackGrievanceClient() {
           ...ticketPayload,
           ticketNo: ticketNumber,
           status: 'Open',
+          targetPortal,
+          targetRole: ({ institution: 'branch', auditor: 'auditor', secretary_education: 'secretary_education', assistant_director: 'assistant_director', head_office: 'head_office', developer: 'developer' } as Record<string, string>)[targetPortal] || 'branch',
           staffUid: userUid || 'staff-user',
           createdAt: new Date().toISOString(),
         };
