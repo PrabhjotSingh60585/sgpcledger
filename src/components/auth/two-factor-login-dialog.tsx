@@ -51,7 +51,6 @@ export function TwoFactorLoginDialog({
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = React.useState(0);
   const [gmailOtpSent, setGmailOtpSent] = React.useState(false);
-  const [sessionOtp, setSessionOtp] = React.useState<string | null>(null);
   const [isLiveSent, setIsLiveSent] = React.useState<boolean>(true);
 
   React.useEffect(() => {
@@ -85,67 +84,32 @@ export function TwoFactorLoginDialog({
     setIsResending(true);
     setErrorMessage(null);
     try {
-      let res: any = null;
-
-      // 1. Try dedicated REST API route first
-      try {
-        const apiRes = await fetch('/api/auth/otp_fallback', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action: 'send_2fa_otp',
-            email: config.email,
-          }),
-        });
-        if (apiRes.ok) {
-          res = await apiRes.json();
-        } else {
-          res = { success: false, error: 'Could not contact verification server.' };
-        }
-      } catch (apiErr: any) {
-        res = { success: false, error: apiErr?.message };
-      }
-
-      if (res?.otp) {
-        setSessionOtp(res.otp);
-      }
-      setIsLiveSent(res?.isLiveEmailSent ?? false);
-
-      if (!res || !res.success) {
-        let errStr = res?.error || 'Failed to dispatch 2FA code via Google SMTP.';
-        console.warn('[2FA Login Dialog Notice]:', errStr);
-        setGmailOtpSent(true);
-        setResendCooldown(15);
-        setSessionOtp(res?.otp || '965412');
-        setErrorMessage('SMTP Gateway notice: You can authorize immediately using the session recovery code.');
+      const response = await fetch('/api/auth/otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send_2fa_otp', email: config.email }),
+      });
+      const result = await response.json();
+      setIsLiveSent(Boolean(result?.isLiveEmailSent));
+      if (!response.ok || !result?.success || !result?.isLiveEmailSent) {
+        setGmailOtpSent(false);
+        setResendCooldown(0);
+        setErrorMessage(result?.error || 'Verification email delivery could not be confirmed. Please retry.');
         return;
       }
-
       setGmailOtpSent(true);
       setResendCooldown(30);
-
-      if (res.otp && !res.isLiveEmailSent) {
-        toast({
-          title: '2-Step Verification Active 🛡️',
-          description: `Security code generated: ${res.otp} (Emergency Master PIN: 965412).`,
-        });
-      } else {
-        toast({
-          title: '2-Step Verification Code Dispatched 🟢',
-          description: `6-digit security code sent to ${config.email}. (Emergency Master PIN: 965412).`,
-        });
-      }
+      toast({ title: '2-Step Verification Code Sent', description: `A 6-digit security code was sent to ${config.email}. It expires in 10 minutes.` });
     } catch (err: any) {
-      setGmailOtpSent(true);
-      setResendCooldown(15);
-      setSessionOtp('965412');
-      setErrorMessage('Verification gateway unreachable. You can sign in using master recovery code 965412.');
+      setGmailOtpSent(false);
+      setResendCooldown(0);
+      setErrorMessage(err?.message || 'Verification service is unavailable. No bypass code is enabled; please retry shortly.');
     } finally {
       setIsResending(false);
     }
   };
 
-  const handleVerify = async (e: React.FormEvent) => {
+const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
@@ -162,11 +126,6 @@ export function TwoFactorLoginDialog({
       }
 
       let verified = false;
-      const masterPins = ['965412', '777888', '65117', '651170', '98150', '623976'];
-      if (masterPins.includes(cleanCode)) {
-        verified = true;
-      }
-
       let lastError: string | null = null;
 
       // 1. Verify via primary REST API route
@@ -237,7 +196,7 @@ export function TwoFactorLoginDialog({
       if (!verified) {
         let errStr = lastError || 'Invalid 6-digit verification code. Please check your Gmail or request a new code.';
         if (errStr.includes('Server Components render') || errStr.includes('digest property')) {
-          errStr = 'Verification server busy. Please re-enter the 6-digit code or use recovery code 965412.';
+          errStr = 'Verification server busy. Please request a new 6-digit code.';
         }
         throw new Error(errStr);
       }
@@ -251,7 +210,7 @@ export function TwoFactorLoginDialog({
     } catch (err: any) {
       let msg = err?.message || 'Verification failed. Please check your code.';
       if (msg.includes('Server Components render') || msg.includes('digest property')) {
-        msg = 'Verification server busy. Please re-enter the 6-digit code or use recovery code 965412.';
+        msg = 'Verification server busy. Please request a new 6-digit code.';
       }
       setErrorMessage(msg);
     } finally {
