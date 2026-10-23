@@ -37,9 +37,13 @@ export async function GET(req: Request) {
         .filter(Boolean);
       const createdByThisBranch = Boolean(raw.createdBy && normalizedRoots.has(String(raw.createdBy).trim().toLowerCase()));
       const belongsToBranch = memberBranchValues.some((value) => normalizedRoots.has(value));
-      const role = String(sourceRole || raw.systemRole || raw.role || 'user').toLowerCase();
+      const explicitSystemRole = String(sourceRole || raw.systemRole || raw.accountRole || '').trim().toLowerCase();
+      const role = explicitSystemRole || 'user';
       if (!belongsToBranch && !createdByThisBranch) return;
-      if (role !== 'user' && role !== 'staff') return;
+      // Top-level teamMembers records historically store the staff designation in
+      // `role` (for example "Teacher"), not the account's system role. Only enforce
+      // the system-role filter when an actual account role is available.
+      if (explicitSystemRole && role !== 'user' && role !== 'staff') return;
       if (raw.status === 'deleted' || raw.status === 'suspended' || raw.status === 'inactive' ||
           raw.inviteStatus === 'revoked') return;
       members.set(id, {
