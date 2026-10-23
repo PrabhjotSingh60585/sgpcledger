@@ -34,7 +34,11 @@ export async function POST(req: Request) {
       staffEmployeeId,
       branchId,
       branchName,
+      targetPortal = 'institution',
     } = body;
+
+    const allowedPortals = ['institution', 'auditor', 'secretary_education', 'assistant_director', 'head_office', 'developer'];
+    const resolvedTargetPortal = allowedPortals.includes(String(targetPortal)) ? String(targetPortal) : 'institution';
 
     if (!subject?.trim() || !description?.trim()) {
       return NextResponse.json({ success: false, error: 'Subject and description are required.' }, { status: 400 });
@@ -80,6 +84,8 @@ export async function POST(req: Request) {
       staffEmployeeId: resolvedStaffEmployeeId,
       branchId: resolvedBranchId,
       branchName: resolvedBranchName,
+      targetPortal: resolvedTargetPortal,
+      targetRole: ({ institution: 'branch', auditor: 'auditor', secretary_education: 'secretary_education', assistant_director: 'assistant_director', head_office: 'head_office', developer: 'developer' } as Record<string, string>)[resolvedTargetPortal],
       createdAt: new Date().toISOString(),
     };
 
