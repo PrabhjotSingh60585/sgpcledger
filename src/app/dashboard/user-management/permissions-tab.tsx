@@ -448,6 +448,20 @@ export function UserPermissionsSheet({
     setLocalGranular(enforceBoundaryConstraints(baseGranular, branchBoundary));
   }, [user, userPermissionOverrides, branchBoundary, open, isStudentPortal]);
 
+  const allowedDutyCategoryIds = React.useMemo(() => {
+    if (['secretary_education', 'executive', 'assistant_director'].includes(targetPortalRole)) {
+      return ['core', 'salary', 'leaves', 'finance', 'fees', 'bills', 'inventory', 'communications', 'hr', 'fleet', 'workflows', 'surveys'];
+    }
+    if (['head_office', 'admin', 'administrator', 'branch', 'branch_manager', 'branch_head'].includes(targetPortalRole)) {
+      return ['core', 'salary', 'leaves', 'finance', 'fees', 'bills', 'inventory', 'communications', 'hr', 'fleet', 'academics', 'workflows', 'surveys'];
+    }
+    if (targetPortalRole === 'principal') {
+      return ['core', 'salary', 'leaves', 'fees', 'communications', 'hr', 'fleet', 'academics', 'workflows'];
+    }
+    if (targetPortalRole === 'student') return ['core', 'academics', 'surveys'];
+    return ['core', 'leaves', 'hr', 'salary', 'communications', 'academics'];
+  }, [targetPortalRole]);
+
   const summary = React.useMemo(() => getDutySummary(localDuties), [localDuties]);
   const matchedPreset = React.useMemo(() => {
     if (localPresetId) {
@@ -863,7 +877,7 @@ export function UserPermissionsSheet({
             </div>
           ) : (
             <div className="space-y-6">
-              {DUTY_CATEGORIES.map((category) => {
+              {DUTY_CATEGORIES.filter((category) => allowedDutyCategoryIds.includes(category.id)).map((category) => {
                 // Academic duties hidden from non-teaching staff
                 if (category.id === 'academics' && !isTeacher) {
                   return null;
