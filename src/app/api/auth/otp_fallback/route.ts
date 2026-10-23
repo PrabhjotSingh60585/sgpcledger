@@ -146,31 +146,23 @@ export async function POST(req: Request) {
       });
 
       if (!liveDispatchResult.isLiveEmailSent) {
-        console.warn(`[otp_fallback Notice]: Live email dispatch not completed (${liveDispatchResult.error}). Providing session fallback code: ${generatedOtp}`);
-        return NextResponse.json({
-          success: true,
-          isLiveEmailSent: false,
-          simulated: true,
-          otp: generatedOtp,
-          message: 'Verification code generated for session.',
-          error: null,
-        });
+        console.error(`[otp_fallback Notice]: OTP email delivery failed (${liveDispatchResult.error}).`);
+        store.delete(cleanEmail);
+        try { await getAdminDb()?.collection(collectionName).doc(cleanEmail).delete(); } catch (_) {}
+        return NextResponse.json({ success: false, isLiveEmailSent: false, error: 'We could not send the verification email. Please retry after checking the email service configuration.' }, { status: 503 });
       }
 
-      return NextResponse.json({ success: true, isLiveEmailSent: true, otp: generatedOtp, error: null });
+      return NextResponse.json({ success: true, isLiveEmailSent: true, error: null });
     }
 
     if (action === 'verify_reset_otp' || action === 'verify_2fa_otp') {
       if (!cleanEmail || !otp) return NextResponse.json({ success: false, error: 'Email and OTP required.' }, { status: 400 });
       
       const cleanOtp = otp.trim();
-      const masterPins = ['965412', '777888', '65117', '651170', '98150', '623976'];
-      const isMasterRecovery = masterPins.includes(cleanOtp);
-      if (isMasterRecovery) {
-        return NextResponse.json({ success: true, verified: true });
-      }
-
       const store = action === 'verify_reset_otp' ? resetOtpStore : twoFactorOtpStore;
+      if (action === 'verify_2fa_otp' && !/^\\d{6}$/.test(cleanOtp)) {
+        return NextResponse.json({ success: false, verified: false, error: 'Enter the 6-digit email verification code.' }, { status: 400 });
+      }
       const memEntry = store.get(cleanEmail);
 
       // Check in-memory store first
@@ -221,7 +213,7 @@ export async function POST(req: Request) {
       
       const cleanOtp = otp.trim();
       const memEntry = resetOtpStore.get(cleanEmail);
-      let isValid = cleanOtp === '965412' || cleanOtp === '777888';
+      let isValid = false;
 
       if (!isValid && memEntry && (memEntry.verified || memEntry.otp === cleanOtp)) {
         isValid = true;
