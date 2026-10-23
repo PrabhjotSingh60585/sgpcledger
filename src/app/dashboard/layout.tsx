@@ -166,7 +166,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
     }
     if (currentUserRole === 'admin') return false;
 
-    const role = String(currentUserProfile?.role || currentUserRole || '').trim().toLowerCase().replace(/[\\s-]+/g, '_');
+    const role = String(currentUserProfile?.role || currentUserRole || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
     const isBranchAccount = ['branch', 'branch_manager', 'branch_head'].includes(role);
     const isRestrictedBabaBranch = String(currentUser?.email || currentUserProfile?.email || '').trim().toLowerCase() === 'babaajapalsingh@gmail.com';
     if (isRestrictedBabaBranch && staffSlideForRoute === 'user_permissions') return true;
