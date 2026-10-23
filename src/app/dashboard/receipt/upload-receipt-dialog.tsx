@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { PlusCircle, Upload, Camera, FileText, X, Loader2 } from 'lucide-react';
 import Image from 'next/image';
-import { scanInboundLetterAction } from '@/app/actions';
+import { generateFirebaseAIJson } from '@/lib/firebase-ai';
 
 const receiptFormSchema = z.object({
   receiptNo: z.string().min(1, 'Receipt number is required.'),
@@ -123,13 +123,15 @@ export function UploadReceiptDialog() {
     
     setIsScanning(true);
     try {
-      const base64Data = file.dataUrl.split(',')[1];
-      const { data, error } = await scanInboundLetterAction({
-        fileBase64: base64Data,
-        fileType: file.fileType
-      });
-      
-      if (error) throw new Error(error);
+      const data = await generateFirebaseAIJson<{
+        sender?: string;
+        date?: string;
+        subject?: string;
+        refNo?: string;
+      }>(
+        'Read this scanned incoming institutional letter and extract sender, letter date in YYYY-MM-DD format, subject or brief summary, and printed reference or dispatch number. Return JSON with sender, date, subject, and refNo. Use empty strings when a field is not legible.',
+        { mediaUrl: file.dataUrl, systemInstruction: 'You are a document OCR assistant. Transcribe only what is visible in the supplied document. Do not infer missing sender names, dates, or reference numbers.' },
+      );
       if (data) {
         if (data.sender) form.setValue('sender', data.sender);
         if (data.subject) form.setValue('subject', data.subject);

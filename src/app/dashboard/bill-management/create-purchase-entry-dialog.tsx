@@ -25,6 +25,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
+import { generateFirebaseAIJson } from '@/lib/firebase-ai';
 import { useData } from '@/context/data-context';
 import type { PurchaseOrder } from '@/lib/types';
 import { Upload, Camera, Trash2, ShoppingCart, X, Sparkles, Loader2 } from 'lucide-react';
@@ -81,20 +82,15 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
     if (!billDocument?.dataUrl) return;
     setIsExtracting(true);
     try {
-      const response = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: "Analyze this invoice document and extract the billing details. Return ONLY a valid JSON object in raw text format, containing these keys: vendorName (string matching one of the vendors if possible), billNumber (string), purchaseDate (string in YYYY-MM-DD format), and estimatedRates (array of numbers corresponding to estimated rates for each line-item). Do not wrap the JSON object in markdown formatting or backticks.",
-          mediaUrl: billDocument.dataUrl
-        })
-      });
-
-      if (!response.ok) throw new Error("AI extraction failed");
-
-      const text = await response.text();
-      const cleanJson = text.replace(/```json/g, '').replace(/```/g, '').trim();
-      const parsed = JSON.parse(cleanJson);
+      const parsed = await generateFirebaseAIJson<{
+        vendorName?: string;
+        billNumber?: string;
+        purchaseDate?: string;
+        estimatedRates?: number[];
+      }>(
+        "Analyze this invoice document and extract billing details. Return vendorName (string matching one of the provided vendors if possible), billNumber (string), purchaseDate (YYYY-MM-DD string), and estimatedRates (array of numbers corresponding to line items).",
+        { mediaUrl: billDocument.dataUrl },
+      );
 
       if (parsed.billNumber) {
         form.setValue('billNumber', parsed.billNumber);
@@ -104,7 +100,8 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
       }
       
       if (parsed.vendorName) {
-        const matchedVendor = vendors.find(v => v.name.toLowerCase().includes(parsed.vendorName.toLowerCase()) || parsed.vendorName.toLowerCase().includes(v.name.toLowerCase()));
+        const vendorName = parsed.vendorName.toLowerCase();
+        const matchedVendor = vendors.find(v => v.name.toLowerCase().includes(vendorName) || vendorName.includes(v.name.toLowerCase()));
         if (matchedVendor) {
           form.setValue('vendorId', matchedVendor.id);
         }
@@ -112,9 +109,10 @@ export function CreatePurchaseEntryDialog({ po }: { po: PurchaseOrder }) {
 
       if (Array.isArray(parsed.estimatedRates)) {
         const currentItems = form.getValues('items') || [];
+        const estimatedRates = parsed.estimatedRates;
         const updatedItems = currentItems.map((item, idx) => ({
           ...item,
-          rate: parsed.estimatedRates[idx] !== undefined ? parsed.estimatedRates[idx] : item.rate
+          rate: estimatedRates[idx] !== undefined ? estimatedRates[idx] : item.rate
         }));
         form.setValue('items', updatedItems);
       }

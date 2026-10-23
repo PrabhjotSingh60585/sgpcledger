@@ -43,7 +43,7 @@ const DEVELOPER_INFO = {
   division: 'SGPC IT & Digital Systems Architecture',
   email: 'babaajapalsingh@gmail.com',
   portal: 'https://sgpcledger.org',
-  version: '1.0.5',
+  version: '1.0.6',
 };
 
 // Persistent configuration path in user application data
@@ -511,7 +511,6 @@ async function restartApp(reason = 'User Requested Restart') {
   try {
     if (session.defaultSession) {
       await session.defaultSession.clearCache();
-      await session.defaultSession.clearStorageData();
     }
   } catch (_) {}
   app.relaunch();
@@ -1259,12 +1258,11 @@ function buildApplicationMenu(currentUrl, mode = 'local') {
         },
         { type: 'separator' },
         {
-          label: '🧹 Clear Offline Cache & Hard Reload',
+          label: '🧹 Clear Temporary Cache & Hard Reload',
           accelerator: 'CmdOrCtrl+Shift+R',
           click: async () => {
             if (session.defaultSession && mainWindow) {
               await session.defaultSession.clearCache();
-              await session.defaultSession.clearStorageData();
               mainWindow.webContents.reloadIgnoringCache();
             }
           },

@@ -29,7 +29,10 @@ function copyFolderSync(from, to) {
 // 1. Run Next.js production build to compile latest code changes
 const skipBuild = process.argv.includes('--skip-next-build');
 if (!skipBuild) {
-  console.log('Executing Next.js production build...');
+  // Keep the desktop source tree in sync with the same root `src` used by the
+  // Vercel build before compiling the standalone runtime.
+  console.log('Synchronizing source and executing Next.js production build...');
+  require('./sync-subfolder.js');
   execSync('cmd.exe /c "npm run build"', { cwd: rootDir, stdio: 'inherit' });
 } else {
   console.log('Using existing standalone build (--skip-next-build specified)...');

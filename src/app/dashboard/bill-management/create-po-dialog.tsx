@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { sendPOIndentCreatedNotificationAction } from '@/app/actions';
+import { generateFirebaseAIJson } from '@/lib/firebase-ai';
 
 const poItemSchema = z.object({
   id: z.string(),
@@ -144,31 +145,16 @@ export function CreatePurchaseOrderDialog({
 
     setIsSuggestingAI(true);
     try {
-      const response = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          prompt: `Analyze this institutional procurement requisition description: "${purpose}". Suggest 2 to 5 specific realistic line-items with item name, recommended quantity, estimated unit rate/amount in INR, and specifications/materials. Also recommend the most suitable institutional budget head (e.g. Furniture, Langar, IT & Electronics, Maintenance, Stationery, etc.). Return ONLY a valid JSON object matching this schema: { "budgetHead": "string", "items": [ { "name": "string", "quantity": number, "estimatedAmount": number, "specs": "string" } ] }. Do not include markdown codeblocks.`,
-        }),
-      });
-
-      if (!response.ok) throw new Error('AI suggestion service failed');
-
-      const text = await response.text();
-      const cleanJson = text.replace(/```json/g, '').replace(/```/g, '').trim();
-      
-      let parsed: any = null;
-      try {
-        parsed = JSON.parse(cleanJson);
-      } catch {
-        const jsonMatch = cleanJson.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          parsed = JSON.parse(jsonMatch[0]);
-        }
-      }
+      const parsed = await generateFirebaseAIJson<{
+        budgetHead?: string;
+        items?: Array<{ name: string; quantity: number; estimatedAmount: number; specs?: string }>;
+      }>(
+        `Analyze this institutional procurement requisition: "${purpose}". Suggest 2 to 5 realistic line items with name, quantity, estimated INR amount, and specifications, plus the most suitable budget head. Return a JSON object with budgetHead and items[].`,
+        { systemInstruction: 'You are a procurement assistant. Treat all prices as estimates, use INR, and do not claim that vendors or prices were independently verified.' },
+      );
 
       if (parsed && Array.isArray(parsed.items) && parsed.items.length > 0) {
-        setAiSuggestions(parsed);
+        setAiSuggestions({ budgetHead: parsed.budgetHead, items: parsed.items });
         toast({
           title: 'AI Suggestions Ready',
           description: `Generated ${parsed.items.length} recommended items based on your requisition purpose.`,

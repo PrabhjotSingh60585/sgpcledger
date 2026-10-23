@@ -65,6 +65,7 @@ import {
   PersonalizedRevisionItem,
 } from '@/lib/types';
 import { useAuth } from '@/firebase/provider';
+import { generateFirebaseAIJson, generateFirebaseAIText } from '@/lib/firebase-ai';
 
 // Helper: Extract valid embeddable YouTube video ID or fallback
 function getYouTubeEmbedUrl(rawUrl: string): string | null {
@@ -601,25 +602,19 @@ export function ELearningChapterHub() {
         return;
       }
 
-      const res = await fetch('/api/academics/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'extract_chapter',
-          payload: {
-            fileName: selectedFileName,
-            pageRange: uploadPageRange,
-            rawText: contentPreview,
-            className: selectedClass,
-            subject: selectedSubject,
-            chapterTitle: activeChapter?.title || 'Selected Chapter',
-            fileId: uploadedFileId,
-          },
-          language: isPunjabi ? 'Punjabi' : 'English',
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const result = await generateFirebaseAIJson<{
+        summaryText?: string;
+        punjabiSummary?: string;
+        keyConcepts?: string[];
+        learningOutcomes?: string[];
+        keyDefinitions?: string[];
+        additionalFacts?: string[];
+      }>(
+        `Create a structured curriculum chapter summary for class ${selectedClass}, subject ${selectedSubject}, chapter ${activeChapter?.title || 'Selected Chapter'}. Source file: ${selectedFileName}; pages: ${uploadPageRange}. Write the response language as ${isPunjabi ? 'Punjabi' : 'English'}. Use this extracted textbook text only:\n${contentPreview.slice(0, 12000)}\nReturn JSON with summaryText, punjabiSummary, keyConcepts, learningOutcomes, keyDefinitions, and additionalFacts.`,
+        { systemInstruction: 'You are an experienced Punjab school curriculum specialist. Ground summaries in the supplied source text. Never invent textbook facts; state when the extract is insufficient.' },
+      );
+      {
+        const data = { result };
         if (data.result) {
           const { summaryText, punjabiSummary, keyDefinitions, additionalFacts, learningOutcomes } = data.result;
           setBundle(prev => ({
@@ -678,24 +673,15 @@ export function ELearningChapterHub() {
   const handleGenerateEducationalContent = async () => {
     setIsGeneratingContent(true);
     try {
-      const res = await fetch('/api/academics/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'generate_content',
-          payload: {
-            chapterTitle: activeChapter?.title || 'Selected Chapter',
-            className: selectedClass,
-            subject: selectedSubject,
-            contentType: creatorType,
-            questionCount: creatorQuestionCount,
-            difficulty: creatorDifficulty,
-          },
-          language: isPunjabi ? 'Punjabi' : 'English',
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const result = await generateFirebaseAIJson<{
+        title?: string;
+        questions?: Array<Record<string, unknown>>;
+      }>(
+        `Generate a ${creatorType} for class ${selectedClass}, subject ${selectedSubject}, chapter "${activeChapter?.title || 'Selected Chapter'}". Create ${creatorQuestionCount} questions at ${creatorDifficulty} difficulty. Write in ${isPunjabi ? 'Punjabi and English' : 'English'}. Return JSON with title and questions[]. For each question include id, question, options, correctAnswer, explanation, difficulty, conceptName and marks.`,
+        { systemInstruction: 'You design age-appropriate assessments for SGPC schools. Ensure every answer key is correct and each question is supported by the named subject and chapter.' },
+      );
+      {
+        const data = { result };
         if (data.result && creatorType === 'worksheet') {
           const newWs = {
             id: `ws-${Date.now()}`,
@@ -719,28 +705,13 @@ export function ELearningChapterHub() {
     if (!aiQuestion.trim()) return;
     setIsAiLoading(true);
     try {
-      const res = await fetch('/api/academics/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'extract_chapter',
-          payload: {
-            chapterTitle: activeChapter?.title || 'Selected Chapter',
-            className: selectedClass,
-            subject: selectedSubject,
-            rawText: aiQuestion,
-          },
-          language: isPunjabi ? 'Punjabi' : 'English',
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setAiResponse(`Pedagogical Guide for "${aiQuestion}":\n\n${data.result?.summaryText || bundle.summary.summaryText}`);
-      } else {
-        setAiResponse(`Regarding "${aiQuestion}": Focus on foundational concepts from textbook page 24-28.`);
-      }
-    } catch {
-      setAiResponse(`Core insight for "${aiQuestion}": Verified against prescribed board curriculum.`);
+      const answer = await generateFirebaseAIText(
+        `Answer this student's question about ${activeChapter?.title || 'the selected chapter'} for class ${selectedClass}, subject ${selectedSubject}. Reply in ${isPunjabi ? 'Punjabi' : 'English'} and explain the reasoning clearly. Question: ${aiQuestion}\n\nAvailable chapter summary: ${bundle.summary.summaryText}`,
+        { systemInstruction: 'You are a patient school tutor. Explain concepts at the student’s level, use the supplied chapter summary as context, and do not claim verification against sources that were not provided.' },
+      );
+      setAiResponse(answer);
+    } catch (error) {
+      setAiResponse(error instanceof Error ? error.message : 'Could not reach Firebase AI Logic. Check the connection and Firebase project setup.');
     } finally {
       setIsAiLoading(false);
     }

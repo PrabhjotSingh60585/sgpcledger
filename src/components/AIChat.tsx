@@ -5,9 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Sparkles, Loader2, Send } from 'lucide-react';
 import { useData } from '@/context/data-context';
+import { streamFirebaseAIText } from '@/lib/firebase-ai';
 
 export default function AIChat() {
-  const { currentUser, currentBranchId, currentUserRole } = useData();
+  const { currentBranchId, currentUserRole } = useData();
   const [prompt, setPrompt] = React.useState('');
   const [response, setResponse] = React.useState('');
   const [loading, setLoading] = React.useState(false);
@@ -20,32 +21,14 @@ export default function AIChat() {
     setResponse('');
     
     try {
-      const res = await fetch('/api/ai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          prompt,
-          branchId: currentBranchId,
-          role: currentUserRole,
-          userId: currentUser?.uid
-        }),
+      const context = `Institutional role: ${currentUserRole || 'staff'}; selected branch: ${currentBranchId || 'current institution'}.`;
+      await streamFirebaseAIText(`${context}\n\n${prompt}`, (chunk) => {
+        setResponse((prev) => prev + chunk);
+      }, {
+        systemInstruction: 'You are an institutional finance assistant. Analyze only information supplied in the conversation. Do not claim to read private account records unless the user includes them. State uncertainty clearly and do not invent figures.',
       });
-      
-      if (!res.ok) throw new Error("Failed to fetch");
-
-      const reader = res.body?.getReader();
-      const decoder = new TextDecoder();
-
-      if (reader) {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          const chunk = decoder.decode(value, { stream: true });
-          setResponse(prev => prev + chunk);
-        }
-      }
     } catch (err) {
-      setResponse('Failed to connect to the AI service. Please check your connection.');
+      setResponse(err instanceof Error ? err.message : 'Firebase AI request failed. Please check the connection and Firebase AI Logic setup.');
     } finally {
       setLoading(false);
     }
@@ -56,7 +39,7 @@ export default function AIChat() {
       <CardHeader className="bg-primary/5 border-b py-6">
         <CardTitle className="text-xl font-black flex items-center gap-2 text-slate-900">
           <Sparkles className="h-5 w-5 text-primary" />
-          Latest Finance Assistant (OpenAI)
+          Institutional Finance Assistant
         </CardTitle>
       </CardHeader>
       <CardContent className="p-8 space-y-6">

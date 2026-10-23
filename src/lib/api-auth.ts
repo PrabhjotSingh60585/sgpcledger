@@ -114,9 +114,6 @@ export async function getAdminRequestContext(req: Request): Promise<AdminRequest
     return null;
   }
 }
-<<<<<<< HEAD
-=======
-
 /**
  * Broadened principal used by the academic workflow endpoints (chapter content,
  * classwork/homework, submissions and the Digital Diary feed).
@@ -199,4 +196,3 @@ export async function getRequestPrincipal(req: Request): Promise<RequestPrincipa
     return null;
   }
 }
->>>>>>> 388d760 (Merge: Update academics workflow, API fixes, salary & auth improvements, remove test files)

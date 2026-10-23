@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Sparkles, Loader2, ChevronLeft, TrendingUp, Coins, Landmark } from 'lucide-react';
 import { useData } from '@/context/data-context';
 import { useRouter } from 'next/navigation';
+import { streamFirebaseAIText } from '@/lib/firebase-ai';
 
 export default function VarianceForecastReportPage() {
     const router = useRouter();
@@ -42,29 +43,13 @@ export default function VarianceForecastReportPage() {
                 totalPayrollDisbursed: totalSalaries
             };
 
-            const res = await fetch('/api/ai', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    prompt: `I need an AI Financial Health and Variance Forecast report based on this summary data:\n${JSON.stringify(dataSummary, null, 2)}\n\nPlease perform variance analysis comparing total budgets vs total expenses, payroll cost forecast for next 3 months, and identify potential budget shortfalls or optimization opportunities.`
-                })
-            });
-
-            if (!res.ok) throw new Error("Failed to query AI");
-
-            const reader = res.body?.getReader();
-            const decoder = new TextDecoder();
-
-            if (reader) {
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    const chunk = decoder.decode(value, { stream: true });
-                    setAnalysis(prev => prev + chunk);
-                }
-            }
+            await streamFirebaseAIText(
+                `Prepare a financial health and variance forecast from this supplied summary:\n${JSON.stringify(dataSummary, null, 2)}\n\nCompare budget allotments with expenses, estimate payroll for the next three months using only the supplied totals, and identify possible shortfalls or savings. Explicitly label assumptions and avoid presenting estimates as actuals.`,
+                (chunk) => setAnalysis((prev) => prev + chunk),
+                { systemInstruction: 'You are an institutional finance analyst. Use only supplied figures, show calculations where practical, and distinguish observed totals from forecasts.' },
+            );
         } catch (err) {
-            setAnalysis('Failed to complete AI Auditing scan. Please check your network connection.');
+            setAnalysis(err instanceof Error ? err.message : 'Firebase AI request failed. Please check the connection and Firebase AI Logic setup.');
         } finally {
             setLoading(false);
         }

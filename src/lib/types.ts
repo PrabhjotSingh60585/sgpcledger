@@ -3072,6 +3072,7 @@ export interface AcademicUploadedMaterial {
   type: AcademicMaterialType;
   title: string;
   fileName: string;
+  fileId?: string;
   fileSizeBytes?: number;
   mimeType?: string;
   contentPreview?: string;

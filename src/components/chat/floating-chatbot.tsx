@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import Image from 'next/image';
 import { useData } from '@/context/data-context';
+import { streamFirebaseAIText } from '@/lib/firebase-ai';
 
 interface Message {
     id: string;
@@ -55,7 +56,7 @@ const QUICK_ACTIONS = [
 
 export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
     const { toast } = useToast();
-    const { currentUser, currentBranchId, currentUserRole } = useData();
+    const { currentBranchId, currentUserRole } = useData();
     const [isSoundEnabled, setIsSoundEnabled] = React.useState(true);
     const [isListening, setIsListening] = React.useState(false);
     const [query, setQuery] = React.useState('');
@@ -64,7 +65,7 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
         { 
             id: 'welcome', 
             role: 'model', 
-            content: 'Sat Sri Akal! I am your Latest Finance Assistant. Powered by OpenAI, I can analyze your document scans and stream answers in real-time. How can I help you?' 
+            content: 'Sat Sri Akal! I can help with institutional finance questions, analyze document scans, and explain information you share. How can I help you?'
         }
     ]);
     const [language, setLanguage] = React.useState<'English' | 'Punjabi'>('English');
@@ -189,42 +190,26 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
         
         try {
             const history = messages.filter(m => m.id !== 'welcome' && m.id !== 'reset').map(m => ({
-                role: m.role === 'model' ? 'model' : 'user',
+                role: (m.role === 'model' ? 'model' : 'user') as 'model' | 'user',
                 content: [{ text: m.content }]
             }));
 
-            const response = await fetch('/api/ai', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ 
-                    prompt: activeQuery, 
-                    history, 
-                    mediaUrl: currentMedia,
-                    language,
-                    branchId: currentBranchId,
-                    role: currentUserRole,
-                    userId: currentUser?.uid
-                }),
-            });
-
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                throw new Error(errorData.error || "Network response was not ok");
-            }
-
-            const reader = response.body?.getReader();
-            const decoder = new TextDecoder();
             let accumulatedContent = '';
-
-            if (reader) {
-                while (true) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    const chunk = decoder.decode(value, { stream: true });
+            await streamFirebaseAIText(
+                `${language === 'Punjabi' ? 'Reply in Punjabi.' : 'Reply in English.'}\nInstitutional role: ${currentUserRole || 'staff'}; branch: ${currentBranchId || 'current institution'}.\n\n${activeQuery || 'Analyze the attached document.'}`,
+                (chunk) => {
                     accumulatedContent += chunk;
                     setMessages(prev => prev.map(msg => msg.id === aiMsgId ? { ...msg, content: accumulatedContent } : msg));
-                }
-            }
+                },
+                {
+                    history: history.map((message) => ({
+                        role: message.role,
+                        content: message.content.map((part: { text?: string }) => part.text || '').join(''),
+                    })),
+                    mediaUrl: currentMedia || undefined,
+                    systemInstruction: 'You are SGPC Ledger’s institutional assistant. Use only the information provided in this conversation and attached files; you do not have access to live account records. Never invent financial figures or claim an action was completed.',
+                },
+            );
 
             if (accumulatedContent) {
                 setMessages(prev => prev.map(msg => msg.id === aiMsgId ? { ...msg, isAudioLoading: true } : msg));
@@ -255,7 +240,7 @@ export function FloatingChatbot({ isOpen, onClose }: { isOpen: boolean; onClose:
             }
         } catch (e: any) {
             console.error("Chat Error:", e);
-            setMessages(prev => prev.map(msg => msg.id === aiMsgId ? { ...msg, content: `Error: ${e.message}. Please check your API configuration.` } : msg));
+            setMessages(prev => prev.map(msg => msg.id === aiMsgId ? { ...msg, content: `AI assistant unavailable: ${e.message || 'Firebase AI request failed.'}` } : msg));
         } finally {
             setIsProcessing(false);
         }
