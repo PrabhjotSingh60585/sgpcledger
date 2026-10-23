@@ -658,7 +658,7 @@ export default function HomePage() {
               <Badge className="bg-amber-500/20 text-amber-300 border-amber-500/40 text-[10px]">
                 INSTITUTIONAL OPERATIONS
               </Badge>
-              <h3 className="text-2xl font-black text-white">Branch Login Portal</h3>
+              <h3 className="text-2xl font-black text-white">Institution Portal</h3>
               <p className="text-xs text-slate-300 leading-relaxed">
                 Sub-offices, Gurdwaras, colleges: Submit salary bills, record fee receipts, request budget advances, and log local DAK.
               </p>
@@ -700,7 +700,7 @@ export default function HomePage() {
               <Badge className="bg-emerald-500/20 text-emerald-300 border-emerald-500/40 text-[10px]">
                 STAFF & TEACHER SELF-SERVICE
               </Badge>
-              <h3 className="text-2xl font-black text-white">Staff Login</h3>
+              <h3 className="text-2xl font-black text-white">Staff Portal</h3>
               <p className="text-xs text-slate-300 leading-relaxed">
                 A dedicated workspace for staff and teachers to access assigned duties and authorized modules, submit leave requests, review attendance and salary details, manage staff documents, and support academic activities according to branch permissions.
               </p>
