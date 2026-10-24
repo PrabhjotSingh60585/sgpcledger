@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { createHash } from 'node:crypto';
 import { getAdminDb, getAdminAuth } from '@/lib/firebase-admin';
 import { firebaseConfig } from '@/firebase/config';
 import { dispatchRealLiveEmail, getActiveSmtpCredentialsAsync } from '@/lib/smtp';
@@ -25,6 +26,15 @@ function checkRateLimit(key: string, limit = 10, windowMs = 60000): boolean {
 
 function escapeEmailHtml(value: unknown): string {
   return String(value ?? '').replace(/[&<>\"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', "'": '&#39;' }[char] || char));
+}
+
+function signupCodeHash(code: string): string {
+  return createHash('sha256').update(normalizeStaffCode(code)).digest('hex');
+}
+
+async function isRetiredSignupCode(adminDb: any, code: string): Promise<boolean> {
+  const retired = await adminDb.collection('staffSignupCodeHistory').doc(signupCodeHash(code)).get();
+  return retired.exists;
 }
 
 function normalizeStaffCode(value: unknown): string {
@@ -192,6 +202,10 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: 'Database service unavailable.' }, { status: 503 });
     }
 
+    if (await isRetiredSignupCode(adminDb, cleanCode)) {
+      return NextResponse.json({ success: false, error: 'This signup code has been retired and can never be reused. Request a newly generated code from an authorized administrator.', isRedeemed: true }, { status: 410 });
+    }
+
     const employeeDoc = await findEmployeeByCodeOrId(adminDb, cleanCode);
     if (!employeeDoc) {
       return NextResponse.json(
@@ -335,6 +349,11 @@ export async function POST(req: Request) {
         { success: false, error: 'Database service is currently initializing. Please try again.' },
         { status: 503 }
       );
+    }
+
+    // A retired code remains unusable forever, even if its former staff account is deleted.
+    if (await isRetiredSignupCode(adminDb, cleanCode)) {
+      return NextResponse.json({ success: false, error: 'This signup code has been retired and can never be reused. Request a newly generated code from an authorized administrator.' }, { status: 410 });
     }
 
     // 1. Find employee by signupCode or Staff ID
