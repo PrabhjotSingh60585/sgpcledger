@@ -753,7 +753,75 @@ export function UserPermissionsSheet({
         </SheetHeader>
 
         <ScrollArea className="flex-1 p-6">
-          {activeTab === 'granular' ? (
+          {isStudentPortal ? (
+            <div className="space-y-5">
+              <Card className="rounded-2xl border-blue-200 bg-blue-50/70 shadow-sm">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm font-black text-blue-950">Student Information</CardTitle>
+                  <CardDescription className="text-xs text-blue-800">Confirm the student account before assigning portal access.</CardDescription>
+                </CardHeader>
+                <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div><span className="text-muted-foreground">Student name</span><p className="font-bold">{user.displayName || user.name || 'Not available'}</p></div>
+                  <div><span className="text-muted-foreground">Student ID</span><p className="font-bold">{(user as any).studentId || user.uid}</p></div>
+                  <div><span className="text-muted-foreground">Class</span><p className="font-bold">{(user as any).className || (user as any).class || 'Not available'}</p></div>
+                  <div><span className="text-muted-foreground">Branch</span><p className="font-bold">{user.branchId || user.branchCode || 'Not available'}</p></div>
+                </CardContent>
+              </Card>
+              {([
+                { id: 'academics', label: 'Academic Criteria', description: 'Student access to academic criteria, learning content and academic information.', icon: GraduationCap },
+                { id: 'fees', label: 'Fees Hub', description: 'Student/parent access to fee information, dues and fee receipts.', icon: Receipt },
+              ] as const).map((item) => {
+                const IconComponent = item.icon;
+                const subModules = GRANULAR_SYSTEM_MODULES.find((m) => m.id === item.id)?.subModules || [];
+                const permissions = subModules.map((sub) => localGranular[item.id]?.[sub.id] || { read: false, write: false, edit: false, submit: false, print: false });
+                const actions = [
+                  { id: 'read', label: 'Read', color: 'text-blue-700' },
+                  { id: 'write', label: 'Write', color: 'text-emerald-700' },
+                  { id: 'edit', label: 'Edit', color: 'text-amber-700' },
+                  { id: 'submit', label: 'Submit', color: 'text-violet-700' },
+                  { id: 'print', label: 'Print', color: 'text-cyan-700' },
+                ] as const;
+                return (
+                  <Card key={item.id} className="rounded-2xl border-slate-200 shadow-sm overflow-hidden">
+                    <CardHeader className="bg-slate-50 border-b py-4">
+                      <div className="flex items-center gap-3">
+                        <div className="rounded-xl bg-primary/10 p-2 text-primary"><IconComponent className="h-5 w-5" /></div>
+                        <div><CardTitle className="text-sm font-black">{item.label}</CardTitle><CardDescription className="text-xs">{item.description}</CardDescription></div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="p-4 flex flex-wrap gap-4">
+                      {actions.map(({ id: action, label, color }) => {
+                        const checked = permissions.length > 0 && permissions.every((p) => Boolean((p as any)[action]));
+                        const disabled = action !== 'read' && !permissions.some((p) => p.read);
+                        return (
+                          <label key={action} className={`flex items-center gap-2 text-xs font-bold ${disabled ? 'opacity-40' : 'cursor-pointer'}`}>
+                            <Checkbox checked={checked} disabled={disabled || isSaving} onCheckedChange={(value) => {
+                              const enabled = Boolean(value);
+                              setLocalGranular((prev) => {
+                                const next = { ...prev, [item.id]: { ...(prev[item.id] || {}) } };
+                                subModules.forEach((sub) => {
+                                  const current = next[item.id][sub.id] || { read: false, write: false, edit: false, submit: false, approve: false, print: false };
+                                  const updated = { ...current, [action]: enabled };
+                                  if (action === 'read' && !enabled) {
+                                    updated.write = false; updated.edit = false; updated.submit = false; updated.print = false;
+                                  }
+                                  if (action === 'write' && !enabled) updated.submit = false;
+                                  next[item.id][sub.id] = updated;
+                                });
+                                return enforceBoundaryConstraints(next, branchBoundary);
+                              });
+                            }} />
+                            <span className={color}>{label}</span>
+                          </label>
+                        );
+                      })}
+                    </CardContent>
+                  </Card>
+                );
+              })}
+              <p className="text-[11px] text-muted-foreground">Only Academic Criteria and Fees Hub are configurable for student accounts. Print and Submit access are controlled independently and saved with the student permission record.</p>
+            </div>
+          ) : activeTab === 'granular' ? (
             <div className="space-y-6">
               <div className="p-3 bg-muted/40 rounded-2xl flex items-center justify-between text-xs font-bold text-slate-700">
                 <div className="flex items-center gap-2">
