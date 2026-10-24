@@ -888,19 +888,6 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
               isUpdating={isBulkUpdating2FA}
             />
           )}
-          {(isAdmin || isBranch) && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleCleanupOrphans}
-              disabled={isCleaningOrphans}
-              className="h-9 rounded-xl font-bold text-xs border border-amber-500/30 text-amber-700 dark:text-amber-400 hover:bg-amber-500/10 gap-1.5 shadow-sm"
-              title="Delete users from Firebase Auth backend who were already removed from the app"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", isCleaningOrphans && "animate-spin")} />
-              <span>Purge Backend Orphans</span>
-            </Button>
-          )}
           <Button
             variant="outline"
             size="sm"
@@ -912,58 +899,7 @@ Issued By: ${currentUserProfile?.displayName || 'Administration'}`;
             <RefreshCw className={cn("h-3.5 w-3.5", (isRefreshingDirectory || isVerifyingDirectoryAccounts) && "animate-spin text-primary")} />
             <span>Refresh Staff Directory</span>
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setIsSmtpDialogOpen(true)}
-            className="h-9 rounded-xl font-bold text-xs border border-primary/30 text-primary hover:bg-primary/10 gap-1.5 shadow-sm"
-            title="Configure Gmail SMTP Gateway for automated live emails and invitations"
-          >
-            <Settings className="h-3.5 w-3.5 text-primary" />
-            <span>Gmail Gateway</span>
-          </Button>
-          {isBranch && !isAdmin && currentUserProfile && (
-            <div className="flex items-center gap-2 mr-2">
-              <div className="relative">
-                <Input 
-                  placeholder="e.g. BAS"
-                  value={branchCode}
-                  onChange={(event) => setBranchCode(event.target.value.toUpperCase())}
-                  className="h-9 w-32 rounded-xl text-xs font-bold uppercase placeholder:normal-case"
-                  title="Save a branch code such as BAS for future staff accounts"
-                />
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void handleSaveBranchCode()}
-                disabled={isSavingBranchCode || branchCode.trim().toUpperCase() === (currentUserProfile.branchCode || '')}
-                className="h-9 rounded-xl gap-1.5 text-[10px] font-black"
-              >
-                {isSavingBranchCode ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                Save Code
-              </Button>
-              <span className="hidden xl:inline text-[10px] font-bold text-muted-foreground/70">
-                Applies to future accounts
-              </span>
-            </div>
-          )}
-          {currentUserRole === 'admin' && (
-            <BackendAccountManagerDialog />
-          )}
           {isBranch && <MapExistingStaffAccountsDialog />}
-          {isBranch && <BulkUploadUsersDialog />}
-          {(isAdmin || isBranch) && (
-            <Button
-              onClick={() => setActiveTab('onboard')}
-              size="sm"
-              className="h-9 rounded-xl font-black text-xs uppercase tracking-wider bg-primary text-white hover:bg-primary/90 shadow-md gap-1.5 px-3.5"
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              <span>{isAdmin ? 'Onboard Branch User' : 'Onboard Staff'}</span>
-            </Button>
-          )}
         </div>
       </div>
 
