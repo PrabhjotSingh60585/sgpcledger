@@ -106,6 +106,35 @@ export async function GET(req: Request) {
       }
     }
 
+    // Final recovery source: the Staff Dossier is the canonical record for signup-code
+    // registration. If a previous deployment wrote the employee link but the user/team
+    // directory sync was missed, discover linked employees scoped to this branch and
+    // hydrate their current user profiles into the directory response.
+    const employeeQueries = await Promise.all([
+      ...branchRoots.map((root) => db.collection('employees').where('branchId', '==', root).limit(1000).get()),
+      ...branchRoots.map((root) => db.collection('employees').where('branchCode', '==', root).limit(1000).get()),
+    ]);
+    const linkedUserIds = new Set<string>();
+    for (const snapshot of employeeQueries) {
+      for (const document of snapshot.docs) {
+        const employee = document.data() as Record<string, any>;
+        const linkedUid = String(employee.userId || '').trim();
+        if (!linkedUid || employee.signupStatus === 'Inactive' || employee.status === 'inactive') continue;
+        linkedUserIds.add(linkedUid);
+      }
+    }
+    for (const uid of linkedUserIds) {
+      const userDoc = await db.collection('users').doc(uid).get();
+      if (!userDoc.exists) continue;
+      const profile = userDoc.data() as Record<string, any>;
+      addMember(uid, {
+        ...profile,
+        id: uid,
+        branchId: profile.branchId || requester.profile.branchId || requester.uid,
+        branchCode: profile.branchCode || requester.profile.branchCode,
+      }, profile.role || 'user');
+    }
+
     return NextResponse.json({ success: true, members: Array.from(members.values()) });
   } catch (error) {
     console.error('[branch-team-members] Could not load branch team members:', error);
